@@ -1,0 +1,71 @@
+# Cassetta developer tasks. `make check` is the gate before every push: there is no CI.
+SHELL := bash
+.SHELLFLAGS := -eu -o pipefail -c
+.DEFAULT_GOAL := help
+MAKEFLAGS += --no-print-directory
+
+GO_TOOL  := go tool -modfile=tools/go.mod
+WEB      := web
+WEB_DEPS := $(WEB)/node_modules/.package-lock.json
+# Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
+REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
+
+.PHONY: help check test fmt build hooks refcheck \
+        go-test go-lint go-fmt-check go-vuln \
+        web-check web-test web-lint web-typecheck web-format-check web-audit
+
+help: ## List the targets
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
+
+check: refcheck go-fmt-check go-lint go-test go-vuln web-check ## Everything that must pass before a push
+	@echo "make check: all green"
+
+test: go-test web-test ## All tests
+
+fmt: $(WEB_DEPS) ## Format Go and web files in place
+	$(GO_TOOL) golangci-lint fmt
+	cd $(WEB) && npx prettier --write .
+
+build: $(WEB_DEPS) ## Build the web bundle and a static binary into bin/
+	cd $(WEB) && npm run build
+	CGO_ENABLED=0 go build -trimpath -o bin/cassetta ./cmd/cassetta
+
+hooks: ## Use the repo's git hooks (.githooks/)
+	git config core.hooksPath .githooks
+	@echo "git hooks: .githooks"
+
+refcheck: ## Fail if a tracked file or path mentions the predecessor project
+	@if git ls-files | grep -iE '$(REF_PATTERN)' || git grep -nIiE '$(REF_PATTERN)'; then \
+		echo "refcheck: forbidden reference found (see above)"; exit 1; fi
+
+go-test: ## Go tests
+	go test -count=1 ./...
+
+go-lint: ## golangci-lint
+	$(GO_TOOL) golangci-lint run ./...
+
+go-fmt-check: ## Fail if Go files need formatting
+	$(GO_TOOL) golangci-lint fmt --diff
+
+go-vuln: ## Known vulnerabilities in Go dependencies
+	$(GO_TOOL) govulncheck ./...
+
+$(WEB_DEPS): $(WEB)/package.json $(WEB)/package-lock.json
+	cd $(WEB) && npm ci --no-audit --no-fund
+
+web-check: web-format-check web-lint web-typecheck web-test web-audit ## All web checks
+
+web-test: $(WEB_DEPS) ## Web unit and component tests
+	cd $(WEB) && npm test
+
+web-lint: $(WEB_DEPS) ## ESLint
+	cd $(WEB) && npm run lint
+
+web-typecheck: $(WEB_DEPS) ## TypeScript
+	cd $(WEB) && npm run typecheck
+
+web-format-check: $(WEB_DEPS) ## Prettier
+	cd $(WEB) && npm run format:check
+
+web-audit: $(WEB_DEPS) ## Known vulnerabilities in runtime web dependencies
+	cd $(WEB) && npm audit --omit=dev
