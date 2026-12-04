@@ -1,0 +1,103 @@
+# Cassetta HTTP API. Spec first (ADR-0004): an endpoint is added here before its handler exists.
+# M0 holds only the shared error model; operations are added from M1 on.
+openapi: 3.1.0
+info:
+  title: Cassetta API
+  version: 0.0.0
+  description: |
+    JSON API of a self-hosted ListenBrainz statistics app. Errors are RFC 9457 problem details
+    (application/problem+json) and never disclose internal details (ADR-0025).
+servers:
+  - url: /
+paths: {}
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: cassetta_session
+      description: Admin session (ADR-0015). Guests send no credentials.
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details. For 5xx, title and detail are always generic.
+      required: [type, title, status, requestId]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        requestId:
+          type: string
+          description: Also sent as the X-Request-Id header; finds the detailed server log line.
+    ValidationProblem:
+      description: A 400 that lists the failing fields and rules, never the submitted values.
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [errors]
+          properties:
+            errors:
+              type: array
+              items:
+                type: object
+                required: [path, rule]
+                properties:
+                  path:
+                    type: string
+                    description: JSON pointer or parameter name of the failing field.
+                  rule:
+                    type: string
+                    description: The validation rule that failed, e.g. "maxLength".
+  responses:
+    BadRequest:
+      description: The request failed validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ValidationProblem"
+    Unauthorized:
+      description: No valid admin session.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: Not allowed for this role (e.g. a timeframe hidden from guests).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: Not found, or hidden from guests.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: Rate limited. Retry-After says when to try again.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalError:
+      description: Generic server error. Details are only in the server log.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"

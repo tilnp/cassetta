@@ -1,0 +1,69 @@
+# Architecture
+
+Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
+and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
+
+> Status: M0. Only `cmd/cassetta` (a `version` command) and the web scaffold exist. The layout below is the plan
+> that milestones M1–M8 fill in.
+
+## Layers
+
+```
+            HTTP (browser, Uptime Kuma, Docker HEALTHCHECK)
+                               │
+ internal/api        generated strict server (oapi-codegen) · request validation (kin-openapi)
+                     middleware: request id, recover, security headers, auth/session, CSRF, rate limits,
+                     problem+json · SPA + bootstrap JSON
+                               │  calls
+ internal/services   use cases: setup, auth, settings, ingest, importexport, sync, scheduler, stats, period,
+                     rewind, changes, search, images, backup, health
+                               │  through interfaces
+ internal/persistence          Store / Tx interfaces
+        ▲
+        │ implements
+ internal/persistence/sqlite   goose migrations · sqlc queries · store implementation
+
+ internal/domain     types, errors, Period; pure logic: keys, credits (split), resolve, time (LocalTS)
+                     importable by every layer, imports nothing internal
+ internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
+ cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
+```
+
+Dependencies point inward only: `api → services → persistence` (interfaces) `← persistence/sqlite`. An
+architecture test fails the build when a package skips a layer (ADR-0002).
+
+## Repository layout
+
+```
+cmd/cassetta/              entry point and subcommands
+internal/…                 the layers above
+web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
+e2e/                       Playwright tests + a fake ListenBrainz / Cover Art Archive server   (from M1)
+docs/                      this page, schema.md, api/openapi.yaml, adr/, TODO.md
+tools/go.mod               pinned Go tools (golangci-lint, govulncheck; codegen tools join in M1/M3)
+.githooks/                 pre-commit and commit-msg hooks (make hooks)
+local/                     gitignored: plan, machine notes, deploy scripts
+```
+
+## Data flow
+
+**Ingest** (export import and sync share it): raw listen → validate identity (ADR-0006) → split the artist credit
+(ADR-0008) → derive match keys (ADR-0010) → find or create artist, credit, release, track (ADR-0007, ADR-0009) →
+compute `local_ts` (ADR-0014) and the excluded bit (ADR-0012) → insert, ignoring duplicates. Batches of ~1,000 in
+one transaction through the single writer.
+
+**Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions;
+the stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation`
+(ADR-0013).
+
+**Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after
+a `VACUUM INTO` snapshot (ADR-0011). Payloads hold natural references so `cassetta rebuild` can replay them
+(ADR-0028).
+
+## Runtime layout
+
+- One process, one port (`CASSETTA_LISTEN_ADDR`, default `:8080`), behind a TLS reverse proxy.
+- `/data` (volume): `cassetta.db` (+ WAL), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
+- `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA.
+- Docker: a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the runtime image
+  is distroless/static, non-root (from M1).
