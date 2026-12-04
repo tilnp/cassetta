@@ -134,11 +134,11 @@ CREATE TABLE listens (
   UNIQUE (account_id, listened_at, recording_msid)
 );
 CREATE INDEX listens_stats   ON listens(account_id, local_ts, excluded, track_id, release_id, credit_id, duration_ms);
-CREATE INDEX listens_track   ON listens(account_id, track_id, local_ts);
-CREATE INDEX listens_release ON listens(account_id, release_id, local_ts);
-CREATE INDEX listens_credit  ON listens(account_id, credit_id, local_ts);
--- Pending ADR-0013 amendment (owner decision before M3): make the three entity indexes covering,
--- (account_id, <entity>_id, local_ts, excluded, duration_ms), to meet the 250 ms budget for all-time top lists.
+-- ADR-0013: covering per-entity indexes. Long ranges and all-time top lists group in index order (no temp B-tree);
+-- short ranges and the heatmap use listens_stats. The planner chooses, so keep statistics fresh (ANALYZE/optimize).
+CREATE INDEX listens_track   ON listens(account_id, track_id,   local_ts, excluded, duration_ms);
+CREATE INDEX listens_release ON listens(account_id, release_id, local_ts, excluded, duration_ms);
+CREATE INDEX listens_credit  ON listens(account_id, credit_id,  local_ts, excluded, duration_ms);
 
 CREATE TABLE settings (                              -- timezone, guest visibility, sync schedule, theme,
   key   TEXT PRIMARY KEY,                            -- separators, never-split list, key_version, …

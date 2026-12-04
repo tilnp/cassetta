@@ -1,6 +1,6 @@
 # 0013. Stats without counters
 
-- **Status:** Accepted; **amendment proposed (owner decision needed before M3)**, see the M0 benchmark below
+- **Status:** Accepted; amended 2026-12-04 after the M0 benchmark (see [Amendment](#amendment-2026-12-04))
 - **Date:** 2026-12-04
 
 ## Context
@@ -15,8 +15,9 @@ is applied, and need their own repair code.
   `db_generation` number that every write bumps.
 - Top artists aggregates per `credit_id` first, then joins `credit_artists` (WITHOUT ROWID, clustered on
   `credit_id`).
-- Budget: **p95 ≤ 250 ms at 1M listens** for all-time and per-year top artists, releases and tracks, the heatmap
-  and totals, measured on the pure-Go driver.
+- Budget: **p95 ≤ 250 ms at 1M listens** for all-time and per-year top artists, releases and tracks and the
+  heatmap, measured on the pure-Go driver. Totals have a separate **cold-path budget of p95 ≤ 1 s** and are served
+  warm from the cache (see the amendment).
 - A rollup table (e.g. `daily_counts`) is added only if the budget fails and no index fixes it.
 
 ## M0 benchmark (2026-12-04)
@@ -68,23 +69,27 @@ throughput with the wider indexes was not re-measured (32.7k listens/s with the 
 Other measurements: rebuilding `local_ts` for 1M rows after a timezone change takes 13.3 s in one transaction
 (ADR-0014); FTS5 trigram is available (ADR-0027).
 
-## Proposed amendment (not applied; owner decides before M3)
+## Amendment (2026-12-04)
 
-1. Replace the narrow entity indexes with covering ones: `(account_id, track_id, local_ts, excluded, duration_ms)`,
-   and the same for `release_id` and `credit_id`. Keep the `stats` index for short ranges and the heatmap.
-2. Keep modernc (static build). The covering indexes meet the budget without cgo; mattn stays a fallback.
-3. Run `ANALYZE` after an import and `PRAGMA optimize` after a sync or Apply, so the planner keeps choosing well
-   (ADR-0003).
-4. Totals: don't compute three `COUNT(DISTINCT)` in one query. Take the distinct counts from the top lists'
-   `COUNT(*) OVER ()` totals or from the cache; re-measure in M7.
-5. No rollup table for now.
-6. Re-measure ingest throughput with the wider indexes in M3, and the whole set in M7.
+Accepted by the owner after the benchmark above:
 
-Alternatives: switch to mattn/go-sqlite3 (about 2× faster, loses the static build and adds cgo to the image), or a
-daily rollup (fast at any range, but a second source of truth to keep in sync under merges).
+1. **Covering per-entity indexes** replace the narrow ones: `(account_id, track_id, local_ts, excluded, duration_ms)`,
+   and the same for `release_id` and `credit_id`. The `stats` index stays, for short ranges and the heatmap.
+2. **Stay on modernc.org/sqlite** (static build, no cgo). The covering indexes meet the budget without the cgo driver.
+3. `ANALYZE` after an import and `PRAGMA optimize` after a sync or Apply, so the planner keeps choosing the right
+   index per range (ADR-0003).
+4. **Totals:** the all-time totals of the current account are **warmed into the result cache after every ingest
+   (import), sync and Apply**, so the dashboard normally reads them from the cache. Computing them cold has its own
+   budget: **p95 ≤ 1 s at 1M listens** (measured 585 ms in M0).
+5. No rollup table.
+6. Ingest throughput is re-measured with the wider indexes in M3; the whole set, including the cold totals, in M7.
+
+Not chosen: the mattn/go-sqlite3 driver (about 2× faster, but loses the static build and adds cgo to the image), and
+a daily rollup (fast at any range, but a second source of truth to keep in sync under merges).
 
 ## Consequences
 
-- Stats are always consistent with edits; the cache must be invalidated on every write (generation bump).
+- Stats are always consistent with edits; the cache must be invalidated on every write (generation bump), and the
+  writes that end an ingest, sync or Apply re-warm the all-time totals.
 - Index design is part of the stats contract: M7 adds the benchmarks with these budgets (`make bench`), run before
   every PR that touches stats queries or listen indexes.

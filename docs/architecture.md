@@ -54,7 +54,7 @@ one transaction through the single writer.
 
 **Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions;
 the stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation`
-(ADR-0013).
+(ADR-0013). Every ingest, sync and Apply ends by re-warming the all-time totals in the cache.
 
 **Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after
 a `VACUUM INTO` snapshot (ADR-0011). Payloads hold natural references so `cassetta rebuild` can replay them

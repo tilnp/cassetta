@@ -17,7 +17,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0010](0010-folding-and-title-keys.md) | Folding and title keys (key version 1) | Accepted, export scan pending |
 | [0011](0011-staged-edits.md) | Staged edits, Apply is final | Accepted |
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted |
-| [0013](0013-stats-without-counters.md) | Stats without counters | Accepted, **amendment proposed** |
+| [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted |
 | [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted |
