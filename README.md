@@ -1,0 +1,76 @@
+# Cassetta
+
+Self-hosted listening statistics for one [ListenBrainz](https://listenbrainz.org) user. Cassetta imports your
+ListenBrainz export, keeps up with new listens through the ListenBrainz API, and shows dashboards and a Rewind for
+any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
+(merge, rename, hide, exclude) and decide what guests can see.
+
+> **Status: M0, foundations.** No features yet: this repository holds the architecture decisions, the plan and the
+> tooling. Progress is tracked in [docs/TODO.md](docs/TODO.md).
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md): layers, packages, data flow, runtime layout
+- [docs/schema.md](docs/schema.md): the database schema and its invariants
+- [docs/api/openapi.yaml](docs/api/openapi.yaml): the HTTP API (spec first)
+- [docs/adr/](docs/adr/README.md): architecture decision records
+- [docs/TODO.md](docs/TODO.md): features, milestones, status
+- [CLAUDE.md](CLAUDE.md): working rules for contributors and AI agents
+
+## Requirements
+
+- Go 1.27
+- Node.js 24 and npm
+- GNU make, git
+- Docker (for the image, from M1)
+
+## Development
+
+```bash
+git clone git@github.com:tilnp/cassetta.git && cd cassetta
+make hooks      # use the repo's git hooks: pre-commit checks and Conventional Commit messages
+make check      # everything that must pass before a push
+```
+
+| Command | What it does |
+|---|---|
+| `make check` | Reference check, Go format/lint/tests/`govulncheck`, web format/lint/typecheck/tests/`npm audit` |
+| `make test` | Go and web tests |
+| `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
+| `make build` | Web bundle and a static binary in `bin/cassetta` |
+| `make help` | All targets |
+| `cd web && npm run dev` | Vite dev server for the frontend |
+
+Go tools (golangci-lint, govulncheck) are pinned in `tools/go.mod` and run with
+`go tool -modfile=tools/go.mod <tool>`; nothing needs installing globally. Web dependencies are pinned exactly in
+`web/package-lock.json`; `make` runs `npm ci` when the lockfile changes.
+
+Workflow: one branch per milestone, Conventional Commits, `make check` before every push, one pull request per
+milestone. There is no CI; `make check` is the gate. See [ADR-0026](docs/adr/0026-repo-and-workflow.md).
+
+## Configuration
+
+Configuration comes from environment variables (each also accepts `*_FILE`, a path to a file holding the value).
+Copy [.env.example](.env.example) to `.env` (gitignored). Runtime settings (ListenBrainz username, timezone, guest
+visibility, sync schedule) are set in the web UI. Nothing reads these variables yet: they are implemented in M1
+and M4.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CASSETTA_ADMIN_PASSWORD_HASH` | (required) | argon2id hash of the admin password, from `cassetta hash-password` |
+| `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches |
+| `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address |
+| `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries |
+| `CASSETTA_TRUSTED_PROXIES` | (none) | CIDRs whose `X-Forwarded-For` is trusted |
+| `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network |
+| `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+
+## Running
+
+From M1 on, Cassetta ships as one Docker image: build it with `docker build -t cassetta .`, mount a volume at
+`/data`, set the variables above and publish port 8080 behind a TLS reverse proxy. Health endpoints: `/livez` and
+`/readyz` (suitable for Uptime Kuma). Deployment scripts are personal and not part of this repository.
+
+## License
+
+Not decided yet. Code adapted from [Koito](https://github.com/gabehf/Koito) (MIT) keeps its notice.
