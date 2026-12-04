@@ -66,10 +66,20 @@ Every feature and task, with its status. Updated in every change that starts, fi
 - [x] README, `docs/architecture.md`, `docs/schema.md`, `docs/api/openapi.yaml` (error model)
 - [x] ADRs 0001–0028, CLAUDE.md, this file
 - [x] Private GitHub repo, branch `chore/m0-foundations`, PR #1
+- [x] Handoff
 
-### Handoff (M0)
+### Handoff (M0, 2026-12-04)
 
-_Filled in when the PR is open; see below._
+- **Done:** repo and tooling, `make check`, git hooks, web scaffold, README, architecture, planned schema, API error
+  model, ADRs 0001–0028, CLAUDE.md, this file. Spikes 1 (benchmark) and 3 (FTS5) ran; results are in ADR-0013 and
+  ADR-0027.
+- **PR:** https://github.com/tilnp/cassetta/pull/1 (waiting for the owner's review).
+- **Changed from the plan:** Go 1.27 (not 1.25); plain `.githooks/` instead of lefthook (it didn't build with the
+  other pinned tools); ESLint 9 (plugins don't support 10 yet).
+- **Open:** question A (ADR-0013 amendment, before M3) and B (an export for spike 2, ideally before M2). See
+  [Open questions](#open-questions).
+- **Next:** after PR #1 is merged, M1 (walking skeleton) in a new session opened in this repository, starting with
+  the toolchain bump (GO-2026-6859).
 
 ## M1 Walking skeleton
 
