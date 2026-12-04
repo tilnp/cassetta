@@ -141,7 +141,7 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 | 0010 | Key version 1: fold = lower(NFC(trim)); track key strips remaster/feat.; album key strips edition labels. |
 | 0011 | Edits staged in a tray, previewed in a SAVEPOINT, Apply final after a VACUUM INTO snapshot; every UNIQUE handled. |
 | 0012 | Hidden: out of charts, still in totals. Excluded: counts nowhere. `excluded` bits kept by one function. |
-| 0013 | No counters: GROUP BY over covering indexes + generation cache; 250 ms p95 at 1M. **Amendment proposed (M0).** |
+| 0013 | No counters: GROUP BY over covering per-entity indexes on modernc; 250 ms p95 at 1M; all-time totals warmed after ingest/sync/Apply, cold ≤ 1 s. |
 | 0014 | Raw UTC `listened_at` + derived `local_ts` (one writer); periods are integer ranges; never SQLite `'localtime'`. |
 | 0015 | One admin (argon2id hash in env), DB sessions (hashed tokens), httpOnly SameSite=Strict, CSRF header, rate limits. |
 | 0016 | LB username only in `accounts` (one current); shared catalog; user change = keep (dormant) or delete (+ cleanup). |

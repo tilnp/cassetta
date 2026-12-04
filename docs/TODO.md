@@ -16,7 +16,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | in review | #1 |
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | todo | |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | todo | |
-| M3 | Persistence + ingest | 1 | todo (blocked on the ADR-0013 decision) | |
+| M3 | Persistence + ingest | 1 | todo | |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
@@ -69,6 +69,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 - [x] Handoff
 - [x] Race detector in `make check`; Go checks limited to `./cmd/... ./internal/...` (not `web/node_modules`)
 - [x] Bug and code review procedure in CLAUDE.md; read-only `bug-reviewer` agent (`.claude/agents/`)
+- [x] ADR-0013 amendment accepted: covering per-entity indexes, modernc, warmed all-time totals (cold ≤ 1 s)
 
 ### Handoff (M0, 2026-12-04)
 
@@ -78,8 +79,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 - **PR:** https://github.com/tilnp/cassetta/pull/1 (waiting for the owner's review).
 - **Changed from the plan:** Go 1.27 (not 1.25); plain `.githooks/` instead of lefthook (it didn't build with the
   other pinned tools); ESLint 9 (plugins don't support 10 yet).
-- **Open:** question A (ADR-0013 amendment, before M3) and B (an export for spike 2, ideally before M2). See
-  [Open questions](#open-questions).
+- **Open:** question B (an export for spike 2): M2's first slice checks for it and stops if it's missing. Question A
+  (ADR-0013) was settled on 2026-12-04. See [Open questions](#open-questions).
 - **Next:** after PR #1 is merged, M1 (walking skeleton) in a new session opened in this repository, starting with
   the toolchain bump (GO-2026-6859).
 
@@ -109,6 +110,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 
 ## M2 Domain core (pure)
 
+- [ ] Check that a ListenBrainz export exists in `local/` and run `local/spikes/exportscan`; if missing, stop and
+      ask the owner. Record the counts as amendments to ADR-0006/0009/0010
 - [ ] `keys.Fold`: NFC, lowercase, trim, collapse whitespace; golden table; property: idempotent
 - [ ] Track title key: strip remaster tags
 - [ ] Track title key: strip feat. parts and return the parsed names (never "with")
@@ -127,9 +130,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 
 ## M3 Persistence + ingest
 
-Prerequisite: the owner's decision on the ADR-0013 amendment (entity index shape).
-
-- [ ] Migration `0001` (iteration-1 tables, [schema.md](schema.md)); FK pragma test
+- [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma test
 - [ ] Partial unique indexes refuse a second current account and a second draft
 - [ ] RESTRICT FKs refuse a dangling delete
 - [ ] Insert listen + dedupe on `(account_id, listened_at, recording_msid)`; API and export copies dedupe
@@ -142,7 +143,7 @@ Prerequisite: the owner's decision on the ADR-0013 amendment (entity index shape
 - [ ] `RecomputeExcluded`; bit 2 matches visibility
 - [ ] `IngestBatch`: re-ingest is a no-op; every listen has a track and a credit; keys unique
 - [ ] `cassetta check` runs the invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3))
-- [ ] Ingest throughput at 1M listens with the chosen indexes
+- [ ] Ingest throughput at 1M listens with the covering per-entity indexes (ADR-0013); `ANALYZE` / `PRAGMA optimize` hooks
 
 ## M4 Auth, setup, settings
 
@@ -193,7 +194,10 @@ Prerequisite: the owner's decision on the ADR-0013 amendment (entity index shape
 - [ ] Heatmap (days)
 - [ ] Totals and streaks
 - [ ] Result cache keyed by `db_generation`
-- [ ] `tools/synth` + benchmarks at 1M listens with the ADR-0013 budgets (`make bench`)
+- [ ] Warm the all-time totals after every ingest (import) and sync (Apply joins in M11); test: a read right after
+      ingest is a cache hit
+- [ ] `tools/synth` + benchmarks at 1M listens with the ADR-0013 budgets (`make bench`): top lists and heatmap
+      p95 ≤ 250 ms, cold totals p95 ≤ 1 s
 
 ## M8 Frontend, iteration 1
 
@@ -212,7 +216,7 @@ Prerequisite: the owner's decision on the ADR-0013 amendment (entity index shape
 ## Iterations 2 and 3
 
 Sliced when they start. Order: M9 backup export/import, then the LB user change; M10 Rewind; M11 changes engine,
-editing UI and `cassetta rebuild` (slices op by op, each op's constraint collisions first, then the random-merge
+editing UI and `cassetta rebuild` (Apply re-warms the all-time totals; slices op by op, each op's constraint collisions first, then the random-merge
 property test); M12 cover art; then themes, keyboard shortcuts, search with the guest toggle, merge suggestions.
 
 ## Open questions
@@ -221,7 +225,7 @@ Defaults are assumed until the owner says otherwise.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
-| A | ADR-0013 amendment: covering entity indexes, keep modernc, no rollup? | Proposed in ADR-0013 | **needs decision before M3** |
+| A | ADR-0013 amendment: covering entity indexes, keep modernc, no rollup? | Accepted; totals warmed in the cache, cold ≤ 1 s | settled |
 | B | A real ListenBrainz export in `local/` for spike 2 (msid coverage, release artist, title tags) | — | **waiting for the export** |
 | 1 | Editing and search still in scope (iterations 2 and 3)? | Yes | assumed |
 | 2 | "Keep" on user change: stats show only the current account; one shared catalog | Yes | settled |
