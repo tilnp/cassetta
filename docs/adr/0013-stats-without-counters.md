@@ -12,7 +12,10 @@ is applied, and need their own repair code.
 ## Decision
 
 - No counters. Stats are live `GROUP BY` queries over covering indexes on `listens`, plus a result cache keyed by a
-  `db_generation` number that every write bumps.
+  `db_generation` number. It is bumped only by writes that can change a statistic: listens (ingest, sync, deletes),
+  entities, keys, credits, visibility, the timezone rebuild, Apply, restore and rebuild. Sessions and settings that
+  don't affect stats (e.g. the theme) don't bump it. It is stored in the database (a `settings` row, bumped in the
+  same transaction as the write), so a CLI `cassetta rebuild` invalidates the server's cache too.
 - Top artists aggregates per `credit_id` first, then joins `credit_artists` (WITHOUT ROWID, clustered on
   `credit_id`).
 - Budget: **p95 ≤ 250 ms at 1M listens** for all-time and per-year top artists, releases and tracks and the
@@ -25,7 +28,8 @@ is applied, and need their own repair code.
 Synthetic data on the development machine: 1M listens over 2016–2026 (more recent years denser), 8,000 artists,
 12,000 credits (30% with 2–3 artists), 12,000 releases, 40,000 tracks with Zipf-distributed popularity.
 modernc.org/sqlite v1.64.0 (SQLite 3.54.1), WAL, `ANALYZE` run. The spike code is throwaway and not committed; M3
-adds a proper synthetic generator (`tools/synth`, for the ingest throughput test) and M7 the stats benchmarks.
+adds a proper synthetic generator (`internal/synth`, a package the benchmarks import, for the ingest throughput
+test) and M7 the stats benchmarks.
 
 **1. Planned indexes** (`stats (account_id, local_ts, excluded, track_id, release_id, credit_id, duration_ms)` plus
 narrow entity indexes `(account_id, <entity>_id, local_ts)`): **the budget fails** for all-time.
@@ -77,7 +81,8 @@ Accepted by the owner after the benchmark above:
    and the same for `release_id` and `credit_id`. The `stats` index stays, for short ranges and the heatmap.
 2. **Stay on modernc.org/sqlite** (static build, no cgo). The covering indexes meet the budget without the cgo driver.
 3. `ANALYZE` after an import and `PRAGMA optimize` after a sync or Apply, so the planner keeps choosing the right
-   index per range (ADR-0003).
+   index per range (ADR-0003). Extended in the PR #1 review: `ANALYZE` after every bulk operation (import,
+   full/range-sync swap, restore, rebuild, timezone rebuild), `PRAGMA optimize` after an incremental sync or Apply.
 4. **Totals:** the all-time totals of the current account are **warmed into the result cache after every ingest
    (import), sync and Apply**, so the dashboard normally reads them from the cache. Computing them cold has its own
    budget: **p95 ≤ 1 s at 1M listens** (measured 585 ms in M0).
@@ -89,7 +94,7 @@ a daily rollup (fast at any range, but a second source of truth to keep in sync 
 
 ## Consequences
 
-- Stats are always consistent with edits; the cache must be invalidated on every write (generation bump), and the
-  writes that end an ingest, sync or Apply re-warm the all-time totals.
+- Stats are always consistent with edits; the cache is invalidated by every stats-changing write (generation bump),
+  and the writes that end an ingest, sync or Apply re-warm the all-time totals.
 - Index design is part of the stats contract: M7 adds the benchmarks with these budgets (`make bench`), run before
   every PR that touches stats queries or listen indexes.

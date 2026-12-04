@@ -13,9 +13,9 @@ is not an outage of Cassetta: the stats still work from the local database.
 - `GET /livez`: 200 while the process serves HTTP. No dependencies checked.
 - `GET /readyz`: 200 when the database answers a trivial query and the migration version matches the binary's;
   otherwise 503. ListenBrainz is **never** checked.
-- Both are unauthenticated and return a small JSON body: `status`, `version`, and `lastSync {at, ok}` on `/readyz`
-  (from the latest `sync_runs` row; `null` before the first sync). No usernames, paths or error messages. The same
-  body is returned with 503, not a problem+json: the health endpoints are the documented exception to ADR-0004.
+- Both are unauthenticated and return a small JSON body: `status`, `version`, and `lastSync {at, ok}` on `/readyz` (from
+  the latest finished run that wasn't `skipped`; `null` before the first). No usernames, paths or error messages. The
+  same body is returned with 503, not a problem+json: the health endpoints are the documented exception to ADR-0004.
 - `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1, so the distroless image needs no
   shell or curl for its HEALTHCHECK.
 

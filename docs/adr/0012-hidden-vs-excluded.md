@@ -11,7 +11,9 @@ count at all (white-noise tracks, a sleep playlist, test scrobbles).
 ## Decision
 
 - `visibility` on artists, releases and tracks: `0` shown, `1` hidden, `2` excluded.
-  - **Hidden:** not in top lists or guest search; its listens still count in totals, heatmap and time.
+  - **Hidden:** not in top lists or guest search; its listens still count in play totals, heatmap and time. For
+    guests, **distinct counts** (artists, releases, tracks) leave hidden entities out, so a count never reveals that
+    a hidden item exists; the admin's distinct counts include them.
   - **Excluded:** its listens don't count anywhere, including listens of it that arrive later.
 - Listens carry `excluded INTEGER NOT NULL`: bit 1 = excluded by hand (a single listen), bit 2 = excluded through an
   excluded entity. Stats filter `excluded = 0`.

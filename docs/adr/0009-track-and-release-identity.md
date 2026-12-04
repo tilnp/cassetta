@@ -14,10 +14,12 @@ a different artist on every track; grouping a compilation by track artist splits
 - A **track** is a song across releases: keyed by its **primary artist** + track title key (ADR-0010). Each listen
   still records its **release**.
 - A **release** is keyed by its **album artist** + release title key. The release title key is derived from the
-  **submitted `release_name`** (edition labels stripped, ADR-0010), never from `release_group_name`: LB's
+  **submitted `release_name`** (edition labels stripped, ADR-0010), never from MusicBrainz data: LB's
   MusicBrainz mapping can be wrong, and correcting wrong matches is what this app is for. A listen without a
   submitted release name has no release (`release_id` NULL).
-- `release_group_name` and `release_group_mbid` are attributes and merge-suggestion signals only (ADR-0007).
+- `release_group_mbid` (sent by some submitters in `additional_info`; LB's mapping has no release-group fields) and
+  the mapping's `release_mbid` are attributes and merge-suggestion signals only (ADR-0007). There is no
+  release-group name to use: no source carries one.
 - The album artist is, in order:
   1. the submitted `additional_info.release_artist_name` / `release_artist_names`, stored raw on the listen as
      `release_artist_name`;

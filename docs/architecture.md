@@ -37,6 +37,7 @@ architecture test fails the build when a package skips a layer (ADR-0002).
 ```
 cmd/cassetta/              entry point and subcommands
 internal/…                 the layers above
+internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
 web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
 e2e/                       Playwright tests + a fake ListenBrainz / Cover Art Archive server   (from M1)
 docs/                      this page, schema.md, api/openapi.yaml, adr/, TODO.md
@@ -50,22 +51,28 @@ local/                     gitignored: plan, machine notes, deploy scripts
 **Ingest** (export import and sync share it): raw listen → validate identity (ADR-0006) → split the artist credit
 (ADR-0008) → derive match keys (ADR-0010) → find or create artist, credit, release, track (ADR-0007, ADR-0009) →
 compute `local_ts` (ADR-0014) and the excluded bit (ADR-0012) → insert. A duplicate (same listen identity) never
-changes its submitted columns; if its LB mapping columns changed, they are updated and the listen is re-resolved
-through these same steps (ADR-0017), otherwise it is ignored. Batches of ~1,000 in one transaction through the
-single writer. Every committed write bumps `db_generation` (from M3).
+changes its submitted columns. From an import it changes nothing at all; from a sync, if its LB mapping columns
+changed, they are updated and the listen is re-resolved through these same steps, then entities left without
+listens are cleaned up (ADR-0017). Batches of ~1,000 in one transaction through the single writer. Every write
+that can change a statistic bumps `db_generation`, a `settings` row (ADR-0013).
 
-**Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions;
-the stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation`
-(ADR-0013). Every ingest, sync and Apply ends by re-warming the all-time totals in the cache.
+**Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions; the
+stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation` (ADR-0013), which it
+reads from the database, so a CLI rebuild invalidates the cache too. Every ingest, sync and Apply ends by re-warming the
+all-time totals in the cache.
 
-**Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after
-a `VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural references so `cassetta rebuild` can replay them
-(ADR-0028).
+**Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a
+`VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural
+references so `cassetta rebuild` can replay them (ADR-0028).
 
 ## Runtime layout
 
 - One process, one port (`CASSETTA_LISTEN_ADDR`, default `:8080`), behind a TLS reverse proxy.
 - `/data` (volume): `cassetta.db` (+ WAL), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
 - `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA.
+- Long jobs (import, sync, timezone rebuild, Apply, restore, `cassetta rebuild`) are mutually exclusive through one
+  OS file lock, `/data/cassetta.lock`, shared by the server and the CLI (ADR-0017).
+- Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
+  base URLs can point at the fake servers (ADR-0020).
 - Docker: a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the runtime image
   is distroless/static, non-root (from M1).

@@ -23,9 +23,10 @@ gain; a single file under `/data` is easy to back up and move.
 - Schema changes are versioned `goose` migrations embedded in the binary. Never edit a released migration.
 - Queries are written in SQL and compiled with `sqlc` into typed Go. Parameterized SQL only; dynamic SQL is limited
   to choosing among fixed fragments (e.g. a sort column from an enum).
-- After bulk writes the store refreshes the planner's statistics: `ANALYZE` after an import, `PRAGMA optimize` after
-  every sync (incremental, full or range) and after Apply, because the query planner's index choice depends on
-  statistics (ADR-0013, amendment item 3).
+- After bulk writes the store refreshes the planner's statistics, because the query planner's index choice depends
+  on them (ADR-0013, amendment item 3): `ANALYZE` after every bulk operation (import, full/range-sync swap, restore,
+  rebuild, timezone rebuild), `PRAGMA optimize` after an incremental sync and after Apply. One store function,
+  called with the operation's kind, chooses.
 
 ## Consequences
 
