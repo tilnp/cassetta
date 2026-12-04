@@ -1,0 +1,105 @@
+# Cassetta: instructions for Claude and other agents
+
+## Working rhythm (very important)
+
+**Work in small slices.** Pick one small piece of code: write its tests, implement it, and run the tests, plus the
+whole suite for that layer. Only when everything is green, move on to the next piece. A regression then shows up
+right after the change that caused it. Never write several pieces before running tests. Break every larger task or
+TODO into small steps first, each one test → implement → green. Record the steps as sub-items in `docs/TODO.md`.
+
+## Session scope (very important)
+
+- One prompt = one unit of work: the single milestone (or TODO item) named in the prompt. Nothing more.
+- When that unit is done (all slices green, `make check` passes, pushed, PR opened, docs/TODO.md updated), STOP and
+  end the session. Do not start the next milestone, even if it seems small or obvious.
+- Before stopping, write a short handoff in docs/TODO.md under the unit: what was done, the PR link, what's next, and
+  any open question.
+- If blocked (a failing test you can't fix, an unclear requirement, a decision that needs the owner): commit the work
+  in progress on the branch, write the blocker in the handoff, open a draft PR, and stop. Never guess on a decision
+  that belongs in an ADR.
+- Never start work on a branch whose PR is still open/unmerged unless the prompt says to address review comments on it.
+- After every green slice: commit, push the branch, and tick the slice's sub-item in docs/TODO.md. Never leave more
+  than one slice of work unpushed.
+- When starting or resuming: check the branch, `git status` and the docs/TODO.md handoff, run `make check`, and only
+  then continue with the first unticked slice. If there are uncommitted changes, finish that slice or discard it.
+  Never build on top of work you haven't verified.
+
+## What this is
+
+Cassetta is a self-hosted listening-statistics app for one ListenBrainz user: it imports a ListenBrainz export,
+syncs new listens from the ListenBrainz API, and shows dashboards and Rewind for any period, with an admin who fixes
+the catalog (merges, renames, hides) and controls what guests see. Go backend (api → services → persistence),
+SQLite, React frontend, one Docker image. Start with [README.md](README.md), [docs/architecture.md](docs/architecture.md),
+[docs/schema.md](docs/schema.md) and [docs/TODO.md](docs/TODO.md).
+
+## Commands
+
+```bash
+make check        # the gate before every push: refcheck, Go fmt/lint/tests/govulncheck, web format/lint/types/tests/audit
+make test         # Go + web tests
+make fmt          # format Go and web files in place
+make build        # web bundle + static binary in bin/
+make hooks        # once per clone: use .githooks (pre-commit checks, Conventional Commits)
+go test ./internal/version -run TestStringDefaultsToDev      # one Go test
+(cd web && npx vitest run src/App.test.tsx)                    # one web test file
+go tool -modfile=tools/go.mod golangci-lint run ./...        # pinned Go tools run from tools/go.mod
+```
+
+Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
+
+## Rules
+
+- **Workflow** (ADR-0026): branch per milestone (`feat/m1-walking-skeleton`, …), never commit on `main`.
+  Conventional Commits, one concern each. `make check` passes before every push. One PR per milestone with `gh`;
+  then **pause** for the owner's review. Never merge a PR, never force-push, never rewrite pushed history.
+- **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
+  and docs, README, OpenAPI and `docs/TODO.md` updated in the same change.
+- **Spec first** (ADR-0004): a new endpoint goes into `docs/api/openapi.yaml` before its handler.
+- **Error disclosure** (ADR-0025): a 5xx is always a generic 500 problem+json with a `requestId`: no stack traces,
+  SQL, paths, upstream or library messages. 4xx are generic per status; 400 lists field paths and rules, never values;
+  every login failure is the same 401. Details go only to the server log. Test both the body and the log line.
+- **Assume users are malicious** (ADR-0020): validate all input, enforce authorization and guest visibility in
+  services, parameterized SQL only, outbound HTTP only to the allowlist, no secrets or PII in logs.
+- **Identity keys** come only from `internal/domain/keys` (ADR-0010). Never derive a key with `strings.ToLower` or
+  `norm.*` anywhere else.
+- **Decisions** that are expensive to change are ADRs (`docs/adr/`, template `0000-template.md`). Update the digest
+  below in the same change. Never guess a decision that belongs in an ADR: ask the owner.
+- **No references to the private predecessor project** in tracked files, code, tests, commits or PRs. Justify
+  decisions on their own terms. `make refcheck` and the pre-commit hook enforce it.
+- **Local-only files** go in the gitignored `local/` folder: the working plan (`local/PLAN.md`), machine notes
+  (`local/notes.md`), deploy scripts and deploy examples (never committed: everyone has their own setup). Secrets
+  only in `.env` (gitignored); `.env.example` holds placeholders.
+- Third-party code (e.g. adapted from Koito, MIT) keeps its license notice.
+
+## ADR digest
+
+| # | Decision |
+|---|---|
+| 0001 | Decisions are ADRs; this digest is updated with them; never guess an ADR-level decision. |
+| 0002 | Go 1.27; api → services → persistence (interfaces) ← sqlite; domain is pure; an architecture test enforces it. |
+| 0003 | SQLite (modernc, pure Go), WAL, single writer; pragmas via DSN; CASCADE only for owned rows; goose; sqlc. |
+| 0004 | OpenAPI 3.1 spec first; oapi-codegen strict server; kin-openapi validation; RFC 9457 problem+json. |
+| 0005 | React 19/Vite/TS strict/Tailwind/TanStack Query; eight view states; skeletons are the real layout. |
+| 0006 | Listen identity `UNIQUE(account_id, listened_at, recording_msid)`; no msid or fractional time → rejected and counted. |
+| 0007 | Write-time entities; folded match keys decide identity; merges move keys; MBIDs are never match keys. |
+| 0008 | Credits: override > MB list > `artist_names` > separators, + title feats; a play counts for every credited artist. |
+| 0009 | Track = primary artist + title key (song across releases); release = album artist + title key; Various Artists. |
+| 0010 | Key version 1: fold = lower(NFC(trim)); track key strips remaster/feat.; album key strips edition labels. |
+| 0011 | Edits staged in a tray, previewed in a SAVEPOINT, Apply final after a VACUUM INTO snapshot; every UNIQUE handled. |
+| 0012 | Hidden: out of charts, still in totals. Excluded: counts nowhere. `excluded` bits kept by one function. |
+| 0013 | No counters: GROUP BY over covering indexes + generation cache; 250 ms p95 at 1M. **Amendment proposed (M0).** |
+| 0014 | Raw UTC `listened_at` + derived `local_ts` (one writer); periods are integer ranges; never SQLite `'localtime'`. |
+| 0015 | One admin (argon2id hash in env), DB sessions (hashed tokens), httpOnly SameSite=Strict, CSRF header, rate limits. |
+| 0016 | LB username only in `accounts` (one current); shared catalog; user change = keep (dormant) or delete (+ cleanup). |
+| 0017 | Sync: backward `max_ts` paging, 429 handling, 7-day lookback, staging + atomic swap, vanished guard. |
+| 0018 | Import: streamed upload, magic bytes, zip read in bounded streams, names validated, nothing extracted, fuzzed. |
+| 0019 | Backup: logical zip (manifest + NDJSON); restore into a fresh DB, validate, swap; never open an uploaded SQLite file. |
+| 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist; no secrets/PII in logs; vuln checks. |
+| 0021 | `/livez` (process), `/readyz` (DB + migration version, never LB); `cassetta healthcheck` for Docker. |
+| 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
+| 0023 | TDD in small slices; error paths tested; `make check` before every push; plain `.githooks` (lefthook dropped). |
+| 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
+| 0025 | Generic 5xx with `requestId`; generic 4xx; details only in logs. |
+| 0026 | Conventional Commits, branch per milestone, PR per milestone then pause; `local/` for plan/notes/deploy. |
+| 0027 | Search: FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by visibility and current-account plays. |
+| 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays; incremental == rebuilt. |
