@@ -13,7 +13,7 @@ fi
 
 if echo "$staged" | grep -qE '\.go$|(^|/)go\.(mod|sum)$|^\.golangci\.yml$'; then
   go tool -modfile=tools/go.mod golangci-lint fmt --diff
-  go tool -modfile=tools/go.mod golangci-lint run ./...
+  go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...
 fi
 
 web=$(echo "$staged" | grep -E '^web/' | sed 's|^web/||' || true)

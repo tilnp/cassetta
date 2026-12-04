@@ -19,7 +19,7 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 
 ## Requirements
 
-- Go 1.27
+- Go 1.27, plus a C compiler (gcc or clang) for the race detector in `make check`
 - Node.js 24 and npm
 - GNU make, git
 - Docker (for the image, from M1)
@@ -34,7 +34,7 @@ make check      # everything that must pass before a push
 
 | Command | What it does |
 |---|---|
-| `make check` | Reference check, Go format/lint/tests/`govulncheck`, web format/lint/typecheck/tests/`npm audit` |
+| `make check` | Reference check, Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit` |
 | `make test` | Go and web tests |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |

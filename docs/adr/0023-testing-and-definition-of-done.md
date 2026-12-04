@@ -21,7 +21,8 @@ regression must show up right after the change that caused it.
 - **Error paths are tested as well as happy paths:** every endpoint's 4xx and 5xx responses, every service error,
   every view's error state.
 - **`make check`** (tests, lint, format, types, vulnerability checks, the reference check) must pass locally before
-  every push and every PR. Git hooks in `.githooks/` run the fast part on each commit and enforce Conventional
+  every push and every PR. Go tests run with the race detector (`-race`), which needs cgo and a C compiler for the
+  tests only; the shipped binary stays static (ADR-0003). Git hooks in `.githooks/` run the fast part on each commit and enforce Conventional
   Commits (`make hooks` enables them). Lefthook was planned for this but its dependencies conflict with the other
   pinned Go tools in `tools/go.mod`, so plain git hooks are used.
 - **Definition of done** for any item in `docs/TODO.md`: tests written (happy and error paths), implemented, the
