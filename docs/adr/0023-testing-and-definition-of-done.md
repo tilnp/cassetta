@@ -25,6 +25,9 @@ regression must show up right after the change that caused it.
   tests only; the shipped binary stays static (ADR-0003). Git hooks in `.githooks/` run the fast part on each commit and enforce Conventional
   Commits (`make hooks` enables them). Lefthook was planned for this but its dependencies conflict with the other
   pinned Go tools in `tools/go.mod`, so plain git hooks are used.
+- **Reviews** follow the bug and code review procedure in `CLAUDE.md`: `/code-review` (and `/security-review` for
+  sensitive areas) before every PR; full-area reviews by a read-only `bug-reviewer` subagent with a coverage
+  manifest; every accepted finding is reproduced by a failing test before it is fixed.
 - **Definition of done** for any item in `docs/TODO.md`: tests written (happy and error paths), implemented, the
   whole suite green, and lint, types, docs, README, OpenAPI and TODO all updated.
 

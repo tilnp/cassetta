@@ -24,6 +24,60 @@ TODO into small steps first, each one test → implement → green. Record the s
   then continue with the first unticked slice. If there are uncommitted changes, finish that slice or discard it.
   Never build on top of work you haven't verified.
 
+## Bug and code review procedure
+
+Goal: find real defects systematically, not a sample. A review is done when its coverage manifest is complete, not
+when "enough" bugs were found.
+
+### When
+
+- Before every PR: run `/code-review` on the branch diff. Run `/security-review` too when the diff touches auth,
+  sessions, import/upload, backup/restore, outbound HTTP, SQL, or guest visibility.
+- On request ("review area X") or at the end of each iteration: a full-area review using the steps below.
+
+### Steps (full-area review)
+
+1. Scope: split the code into areas (one package or one feature each, max ~1,500 lines). Never review "the whole
+   repo" in one pass.
+2. Find (read-only): for each area, launch a fresh `bug-reviewer` subagent (`.claude/agents/bug-reviewer.md`). Give
+   it: the area's file list, the relevant ADR numbers, docs/schema.md, and the checklist below. It must not edit code.
+3. Coverage manifest: each subagent returns every file it read, and for each file which checklist items it checked.
+   Files not read = review not done; re-run for them.
+4. Findings format (one per finding): area, file:line, checklist item, triggering input or sequence, expected vs
+   actual behaviour, severity (critical / major / minor), confidence 0–100. No style or naming opinions.
+5. Verify: for every finding with confidence ≥ 50, write a failing test that reproduces it. If no test can be made
+   to fail, drop the finding as a false positive and note why. Unverified findings are never fixed.
+6. Fix: one finding = one slice: failing test → fix → whole suite + `make check` green → commit. Then search the
+   codebase for the same pattern ("where else does this occur?") and fix every instance, each with its own test.
+7. Re-review: launch a new `bug-reviewer` subagent (fresh context, never the one that found or fixed it) on the
+   changed areas only.
+8. Repeat steps 2–7 until a fresh pass returns no critical or major findings. Record the result (areas, passes,
+   findings, fixed, dropped) in docs/TODO.md under the milestone.
+
+### Checklist (every area)
+
+- Correctness against the ADRs and docs/schema.md: identity keys only via `internal/domain/keys`; invariants from
+  `cassetta check`; credit, track and album rules (ADR-0008/0009/0010).
+- Error paths: every error is handled, wrapped and mapped to problem+json; no partial writes on failure
+  (transactions and rollbacks); generic 5xx bodies (ADR-0025).
+- Input: validation at the boundary, size limits, malicious files (ADR-0018), unicode/NFC, empty, huge, duplicate,
+  out-of-order input.
+- Auth and visibility: every admin path enforced server-side; guests never see hidden or excluded data, counts or
+  totals (ADR-0012/0015/0027).
+- Time: DST, New Year, ISO week 53, timezone change rebuild (ADR-0014).
+- Concurrency: single writer, sync vs. import vs. Apply overlap, cancellation, goroutine leaks, data races.
+- Merges: every UNIQUE/PK collision rule (ADR-0011); edits survive rebuild (ADR-0028).
+- Resources: bounded memory, closed files/rows/bodies, timeouts on outbound HTTP.
+- Frontend: every view state handled; no unescaped HTML; API errors surfaced, not swallowed.
+
+### Rules
+
+- Finding and fixing never happen in the same context. The reviewer is read-only.
+- Don't stop after the first findings; finish the manifest.
+- A bug without a regression test is not fixed.
+- Recurring bug patterns become a new checklist item or a lint/test rule, in the same change (here, in the
+  `bug-reviewer` agent's checklist, and in ADR-0023 if it changes how we test).
+
 ## What this is
 
 Cassetta is a self-hosted listening-statistics app for one ListenBrainz user: it imports a ListenBrainz export,
@@ -97,7 +151,7 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist; no secrets/PII in logs; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` before every push; plain `.githooks` (lefthook dropped). |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push; plain `.githooks`. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Generic 5xx with `requestId`; generic 4xx; details only in logs. |
 | 0026 | Conventional Commits, branch per milestone, PR per milestone then pause; `local/` for plan/notes/deploy. |
