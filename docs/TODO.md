@@ -67,6 +67,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 - [x] ADRs 0001–0028, CLAUDE.md, this file
 - [x] Private GitHub repo, branch `chore/m0-foundations`, PR #1
 - [x] Handoff
+- [x] Race detector in `make check`; Go checks limited to `./cmd/... ./internal/...` (not `web/node_modules`)
+- [x] Bug and code review procedure in CLAUDE.md; read-only `bug-reviewer` agent (`.claude/agents/`)
 
 ### Handoff (M0, 2026-12-04)
 
