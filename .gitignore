@@ -1,0 +1,30 @@
+# Local-only material: plans, machine notes, deploy setups, spikes. Never committed.
+/local/
+.env
+*.env.local
+
+# Data
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Go
+/bin/
+/dist/
+coverage.out
+
+# Web
+node_modules/
+/web/dist/
+/web/coverage/
+/e2e/test-results/
+/e2e/playwright-report/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+*.tsbuildinfo
