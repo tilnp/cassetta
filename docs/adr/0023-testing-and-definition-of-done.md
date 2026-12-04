@@ -1,0 +1,33 @@
+# 0023. Testing and the definition of done
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+
+## Context
+
+There is no CI: the local gate is the only gate. Most work is done in small slices by an AI assistant, so a
+regression must show up right after the change that caused it.
+
+## Decision
+
+- **Test first, in small slices:** one small piece at a time: write its tests, implement it, run them and the whole
+  suite of that layer; only when green, move on.
+- **Go:** unit tests; integration tests on a temp SQLite file; property tests (`pgregory.net/rapid`) for keys,
+  credit splitting, resolution and merges; fuzz tests for parsers (zip, JSONL, timeframes); an architecture test
+  (ADR-0002); API tests through the real router with response validation against the spec.
+- **Web:** Vitest + Testing Library + MSW; every view has a test per view state (ADR-0005).
+- **End to end:** Playwright with `@axe-core/playwright` for every user flow, against the real binary and a fake
+  ListenBrainz / Cover Art Archive server.
+- **Error paths are tested as well as happy paths:** every endpoint's 4xx and 5xx responses, every service error,
+  every view's error state.
+- **`make check`** (tests, lint, format, types, vulnerability checks, the reference check) must pass locally before
+  every push and every PR. Git hooks in `.githooks/` run the fast part on each commit and enforce Conventional
+  Commits (`make hooks` enables them). Lefthook was planned for this but its dependencies conflict with the other
+  pinned Go tools in `tools/go.mod`, so plain git hooks are used.
+- **Definition of done** for any item in `docs/TODO.md`: tests written (happy and error paths), implemented, the
+  whole suite green, and lint, types, docs, README, OpenAPI and TODO all updated.
+
+## Consequences
+
+- Slower first steps, fewer surprises later.
+- Playwright and axe are added with the first UI flow (M1 smoke test).

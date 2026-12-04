@@ -1,0 +1,24 @@
+# 0021. Health checks
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+
+## Context
+
+The container needs a Docker HEALTHCHECK, and the owner monitors the app with Uptime Kuma. A ListenBrainz outage
+is not an outage of Cassetta: the stats still work from the local database.
+
+## Decision
+
+- `GET /livez`: 200 while the process serves HTTP. No dependencies checked.
+- `GET /readyz`: 200 when the database answers a trivial query and the migration version matches the binary's;
+  otherwise 503. ListenBrainz is **never** checked.
+- Both are unauthenticated and return a small JSON body: `status`, `version`, and `lastSync {at, ok}` on `/readyz`.
+  No usernames, paths or error messages.
+- `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1, so the distroless image needs no
+  shell or curl for its HEALTHCHECK.
+
+## Consequences
+
+- Uptime Kuma monitors `/readyz` (HTTP keyword or JSON query on `status`).
+- A failed sync is visible in the admin UI and in `lastSync.ok`, not as downtime.
