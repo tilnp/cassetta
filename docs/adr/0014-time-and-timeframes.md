@@ -13,7 +13,8 @@
 - Store the raw UTC `listened_at` (never rewritten) and a derived **`local_ts`**: the wall-clock time in the
   configured IANA zone, written as seconds as if that wall clock were UTC.
 - One writer: `domain/time.LocalTS(listened_at, zone)`. A timezone change rebuilds the column in one transaction
-  and bumps the cache generation (M0: 13.3 s for 1M listens).
+  under the global job lock (ADR-0017), then runs `ANALYZE` (ADR-0003) and bumps the cache generation (M0: 13.3 s
+  for 1M listens).
 - Calendar periods are half-open integer ranges on `local_ts` (`[start, end)`), so no DST arithmetic happens at query
   time. Day = `local_ts / 86400`; hour and weekday by integer math; month and year from
   `date(local_ts, 'unixepoch')`. SQLite's `'localtime'` is never used.

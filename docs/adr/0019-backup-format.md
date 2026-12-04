@@ -18,7 +18,11 @@ untrusted database file (a large attack surface) and would tie backups to the sc
   cache (rebuildable), the admin credential (env).
 - **Restore** streams the zip with the same limits as the import (ADR-0018) into a **fresh database**, validates
   counts and checksums, runs migrations (older format versions are converted) and the invariant checks, then swaps
-  it in atomically. The live database is untouched until the swap. An uploaded SQLite file is never opened.
+  it in atomically. The live database is untouched until the swap. An uploaded SQLite file is never opened. Restore
+  takes the global job lock (ADR-0017), runs `ANALYZE` (ADR-0003) and bumps `db_generation` (ADR-0013).
+- **Format versions per milestone:** from M9 on, every milestone that adds or changes a table bumps the backup
+  format version in the same change, adds the table to the backup, and adds a test that restores a backup of the
+  previous format version.
 
 ## Consequences
 

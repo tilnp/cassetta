@@ -24,6 +24,8 @@ TODO into small steps first, each one test → implement → green. Record the s
   review comments on it. Before that, sessions continue on the milestone branch; a draft WIP PR doesn't block the
   session that resumes after the owner has resolved the blocker, and that PR becomes the milestone's PR when it is
   marked ready.
+- First step of every milestone: re-check that milestone's slices against the ADRs and schema. Every slice must
+  name its test and a checkable done criterion, and be small. Fix docs/TODO.md in the first commit before any code.
 - After every green slice: commit, push the branch, and tick the slice's sub-item in docs/TODO.md. Never leave more
   than one slice of work unpushed.
 - When starting or resuming: check the branch, `git status` and the docs/TODO.md handoff, run `make check`, and only
@@ -57,8 +59,9 @@ when "enough" bugs were found.
    codebase for the same pattern ("where else does this occur?") and fix every instance, each with its own test.
 7. Re-review: launch a new `bug-reviewer` subagent (fresh context, never the one that found or fixed it) on the
    changed areas only.
-8. Repeat steps 2–7 until a fresh pass returns no critical or major findings. Record the result (areas, passes,
-   findings, fixed, dropped) in docs/TODO.md under the milestone.
+8. Repeat steps 2–7 until a fresh pass returns no critical or major finding with confidence ≥ 50 (ADR-0023 defines
+   when a finding is accepted). Record the result (areas, passes, findings, fixed, dropped) in docs/TODO.md under
+   the milestone.
 
 ### Checklist (every area)
 
@@ -116,10 +119,11 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
   and docs, README, OpenAPI and `docs/TODO.md` updated in the same change.
 - **Spec first** (ADR-0004): a new endpoint goes into `docs/api/openapi.yaml` before its handler.
-- **Error disclosure** (ADR-0025): a 5xx is one of a fixed set of generic problem+json responses (500 by default,
-  503 "Service temporarily unavailable") with a `requestId`: no stack traces, SQL, paths, upstream or library
-  messages. `/livez` and `/readyz` are the exception: their 503 carries the health JSON body (ADR-0021). 4xx are generic per status; 400 lists field paths and rules, never values;
-  every login failure is the same 401. Details go only to the server log. Test both the body and the log line.
+- **Error disclosure** (ADR-0025): a 5xx is one of a fixed set of generic problem+json responses (500 by default, 503
+  "Service temporarily unavailable") with a `requestId`: no stack traces, SQL, paths, upstream or library messages.
+  `/livez` and `/readyz` are the exception: their 503 carries the health JSON body (ADR-0021). 4xx are generic per
+  status; 400 lists field paths and rules, never values; every login failure is the same 401. Details go only to the
+  server log. Test both the body and the log line.
 - **Assume users are malicious** (ADR-0020): validate all input, enforce authorization and guest visibility in
   services, parameterized SQL only, outbound HTTP only to the allowlist, no secrets or PII in logs.
 - **Identity keys** come only from `internal/domain/keys` (ADR-0010). `strings.ToLower` and `norm.*` appear only in
@@ -139,27 +143,27 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 |---|---|
 | 0001 | Decisions are ADRs; this digest is updated with them; never guess an ADR-level decision. |
 | 0002 | Go 1.27; api → services → persistence (interfaces) ← sqlite; domain is pure; an architecture test enforces it. |
-| 0003 | SQLite (modernc, pure Go), WAL, single writer; pragmas via DSN; CASCADE only for owned rows; goose; sqlc. |
+| 0003 | SQLite (modernc, pure Go), WAL, single writer; pragmas via DSN; CASCADE only for owned rows; goose; sqlc; `ANALYZE` after bulk operations. |
 | 0004 | OpenAPI 3.1 spec first; oapi-codegen strict server; kin-openapi validation; RFC 9457 problem+json. |
 | 0005 | React 19/Vite/TS strict/Tailwind/TanStack Query; eight view states; skeletons are the real layout. |
-| 0006 | Listen identity `UNIQUE(account_id, listened_at, recording_msid)`; no msid or fractional time → rejected and counted; submitted columns never rewritten, LB mapping columns may be. |
+| 0006 | Listen identity `UNIQUE(account_id, listened_at, recording_msid)`; no msid or fractional time → rejected and counted; submitted columns never rewritten; only sync updates LB mapping columns. |
 | 0007 | Write-time entities; folded match keys decide identity; merges move keys; MBIDs are never match keys. |
-| 0008 | Credits: override > MB list > `artist_names` > separators, + title feats; both lists stored; a play counts for every credited artist. |
+| 0008 | Credits: override > MB list > `artist_names` > separators, + title feats; both lists stored, canonical JSON; a play counts for every credited artist. |
 | 0009 | Track = primary artist + title key (song across releases); release = album artist + submitted release-name key; Various Artists. |
 | 0010 | Key version 1: fold = lower(NFC(trim)); track key strips remaster/feat.; album key strips edition labels. |
 | 0011 | Edits staged in a tray, previewed in a SAVEPOINT, Apply final after a VACUUM INTO snapshot; every UNIQUE handled. |
-| 0012 | Hidden: out of charts, still in totals. Excluded: counts nowhere. `excluded` bits kept by one function. |
-| 0013 | No counters: GROUP BY over covering per-entity indexes on modernc; 250 ms p95 at 1M; all-time totals warmed after ingest/sync/Apply, cold ≤ 1 s. |
+| 0012 | Hidden: out of charts, still in play totals (guests' distinct counts leave it out). Excluded: counts nowhere. `excluded` bits kept by one function. |
+| 0013 | No counters: GROUP BY over covering per-entity indexes on modernc; 250 ms p95 at 1M; all-time totals warmed after ingest/sync/Apply, cold ≤ 1 s; cache keyed by `db_generation` (DB row, stats-changing writes). |
 | 0014 | Raw UTC `listened_at` + derived `local_ts` (one writer); periods are integer ranges; never SQLite `'localtime'`. |
 | 0015 | One admin (argon2id hash in env), DB sessions (hashed tokens), httpOnly SameSite=Strict, CSRF header, rate limits. |
 | 0016 | LB username only in `accounts` (one current); shared catalog; user change = keep (dormant) or delete (+ cleanup). |
-| 0017 | Sync: backward `max_ts` paging, 429 handling, 7-day lookback, re-mapped listens re-resolved, staging + atomic swap, vanished guard. |
+| 0017 | Sync: backward `max_ts` paging, 429 handling, 7-day lookback, re-mapped listens re-resolved, orphans cleaned, staging + atomic swap, vanished guard; one global job lock. |
 | 0018 | Import: streamed upload, magic bytes, zip read in bounded streams, names validated, nothing extracted, fuzzed. |
 | 0019 | Backup: logical zip (manifest + NDJSON); restore into a fresh DB, validate, swap; never open an uploaded SQLite file. |
-| 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist; no secrets/PII in logs; vuln checks. |
+| 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist (fake servers only in `e2e` builds); no secrets/PII in logs; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push; plain `.githooks`. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push; plain `.githooks`; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs. |
 | 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; draft WIP PR when blocked; `local/` for plan/notes/deploy. |

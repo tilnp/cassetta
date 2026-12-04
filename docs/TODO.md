@@ -74,6 +74,9 @@ Every feature and task, with its status. Updated in every change that starts, fi
 - [x] PR #1 review fixes: ADRs, schema.md and architecture.md made consistent; owner decisions recorded (listen
       column groups, release key source, credit lists, track release rules, session scope, WIP drafts); open
       questions settled; M1–M8 re-sliced test-first
+- [x] Second review fixes: only sync updates LB mapping columns; one global job lock; `e2e` build for the fake
+      servers; track release rule merges; orphan cleanup; `db_generation` in the DB; credit lists split and
+      canonical; MBID column sources checked against the real export; slices given tests and done criteria
 
 ### Handoff (M0, 2026-12-04)
 
@@ -94,32 +97,46 @@ Each slice updates README, architecture.md and this file in the same commit (ADR
 slice.
 
 - [ ] Architecture test (ADR-0002), before any feature code: layer rules over `go list -deps` (`api` → `services` →
-      `persistence` interfaces ← `persistence/sqlite`; `domain` imports nothing outside `internal/domain`); a
-      test-only fixture breaking each rule proves the test fails
-- [ ] Go toolchain ≥ 1.27.4 (`toolchain` line in `go.mod`): GO-2026-6859, an HTTP/1 server crash via a
-      `MaxBytesReader` race in `net/http`, fixed in go1.27.4; `govulncheck` will flag it once the server exists
-- [ ] Config: env → typed `Config`, fail fast naming the variable; `*_FILE` variants; tests per variable and error
-- [ ] `cassetta serve`: HTTP server with timeouts and graceful shutdown
-- [ ] Request-id middleware + JSON `slog` logger (request id, route, status, duration; no PII)
-- [ ] problem+json writer; error mapping in one place; the fixed 5xx set, 500 and 503 (ADR-0025)
-- [ ] Recover middleware: a panic → generic 500 with `requestId`, detail only in the captured log
-- [ ] Forced internal error → generic 500; log line has the error chain
-- [ ] Security headers + CSP on every response (table test over all routes, incl. 404 and errors)
-- [ ] OpenAPI: `/livez` and `/readyz` in the spec; `oapi-codegen` strict server generated and routed; test: both
+      `persistence` interfaces ← `persistence/sqlite`; `domain` imports nothing outside `internal/domain`). Done
+      when a test-only fixture breaking each rule makes the test fail
+- [ ] Go toolchain ≥ 1.27.4 (`toolchain` line in `go.mod`) for GO-2026-6859 (an HTTP/1 server crash via a
+      `MaxBytesReader` race in `net/http`). Done when `govulncheck` reports no standard-library finding
+- [ ] Config: env → typed `Config`, fail fast naming the variable (never its value); `*_FILE` variants. Tests per
+      variable and error; a test fails when a variable is missing from `.env.example` or the README table
+- [ ] `cassetta serve`. Test: the `http.Server` has read-header, read, write and idle timeouts; on SIGTERM an
+      in-flight request completes and the process exits 0 within the shutdown timeout
+- [ ] Request id: generated per request (an incoming header is ignored), sent as `X-Request-Id`. Test: present on
+      every response, incl. 404, 400 and a panic's 500
+- [ ] JSON `slog` request log: one line per request with request id, route pattern, status, duration. Test: the line
+      never contains the query string, body, cookies or a username
+- [ ] problem+json writer; typed errors mapped in one place; the fixed 5xx set, 500 and 503 (ADR-0025). Test: each
+      typed error → its status and generic body; an unknown error → 500
+- [ ] Recover middleware: a panic → generic 500 with `requestId`; test: detail only in the captured log
+- [ ] Forced internal error → generic 500; test: the log line has the error chain, the body doesn't
+- [ ] Strict JSON request decoding (ADR-0020). Tests: an unknown field → 400, trailing data → 400, a body over the
+      cap → 413
+- [ ] Security headers + CSP on every response, HSTS when secure cookies are on. Table test over all routes, incl.
+      404 and errors
+- [ ] OpenAPI: `/livez` and `/readyz` in the spec; `oapi-codegen` strict server generated and routed. Test: both
       answer through the generated server
-- [ ] `make check` fails when generated server code is stale; test: a hand-edited generated file fails the check
+- [ ] `make check` fails when generated server code is stale. Test: a hand-edited generated file fails the check
 - [ ] Request validation (`kin-openapi`) → 400 lists fields and rules, never values; response validation in tests
-- [ ] SQLite open: DSN pragmas, single writer, read pool; test `foreign_keys = 1` on every pooled connection
-- [ ] goose runner with embedded migrations; version check helper (tested with a test-only migrations FS)
+- [ ] SQLite open with DSN pragmas. Test: `foreign_keys = 1`, `journal_mode = wal` and `busy_timeout` on every pooled
+      connection
+- [ ] Single writer. Test: 50 concurrent write transactions all commit; none gets `SQLITE_BUSY`
+- [ ] Read pool. Test: a read completes while a write transaction is open (WAL)
+- [ ] goose runner with embedded migrations; version check helper. Tests with a test-only migrations FS: up, and
+      "behind" detected
 - [ ] `/livez` 200; `/readyz` 200 / 503 (DB down, migrations behind), both with the health body, not problem+json
-      (ADR-0021); ListenBrainz never consulted
-- [ ] `cassetta healthcheck` (exit 0/1)
-- [ ] SPA: embedded `web/dist`; unknown non-API paths serve the shell; test: a deep link returns the shell
-- [ ] SPA: bootstrap JSON in `<script type="application/json">` via `html/template`; test: a value containing
+      (ADR-0021). Test per case; a test asserts no outbound request is made
+- [ ] `cassetta healthcheck`. Test: exit 0 against a ready server, 1 against a 503 and against no server
+- [ ] SPA: embedded `web/dist`; unknown non-API paths serve the shell. Test: a deep link returns the shell
+- [ ] SPA: bootstrap JSON in `<script type="application/json">` via `html/template`. Test: a value containing
       `</script>` can't break out
-- [ ] SPA: cache headers (hashed assets immutable, the shell `no-cache`); test per asset kind
+- [ ] SPA: cache headers (hashed assets immutable, the shell `no-cache`). Test per asset kind
 - [ ] Unknown `/api/…` → problem 404, never the SPA shell
-- [ ] Playwright + axe setup, smoke test against the built binary; `make e2e`, wired into `make check`
+- [ ] Playwright + axe setup; `make e2e` builds the binary with `-tags e2e` (ADR-0020) and runs a smoke test against
+      it; `make e2e` is wired into `make check`. Done when `make check` fails if the smoke test fails
 - [ ] Dockerfile: web stage, Go stage (static), distroless non-root runtime, `/data`, HEALTHCHECK. `make docker-test`
       builds the image and asserts: the image user is not root/0; the binary is static (`CGO_ENABLED=0` in
       `go version -m`); a HEALTHCHECK is defined and the container becomes healthy with an empty `/data`. It needs
@@ -127,10 +144,11 @@ slice.
 
 ## M2 Domain core (pure)
 
-- [ ] Export scan (spike 2, moved from M0) on `local/listenbrainz_tilnp_1796421579.zip`. First extend
-      `local/spikes/exportscan` to also report the largest line, the entry count and per-entry and total
-      uncompressed bytes, and to print 50 random examples per title-tag class. Then run it and apply these rules
-      (shares are of all listens):
+- [ ] Export scan (spike 2, moved from M0) on `local/listenbrainz_tilnp_1796421579.zip`. First fix and extend
+      `local/spikes/exportscan`: LB's `mbid_mapping` has no `release_group_mbid`, so count `mbid_mapping.release_mbid`
+      and `additional_info.release_group_mbid` instead; also report the largest line, the entry count and per-entry
+      and total uncompressed bytes, and print 50 random examples per title-tag class. Then run it and apply these
+      rules (shares are of all listens):
       - ADR-0006: missing `recording_msid` or fractional `listened_at` above 0.1 % → **stop and ask the owner**
         (rejecting them would drop real listens); otherwise record the counts.
       - ADR-0009: missing `release_name` above 10 % → stop and ask (that many listens would have no release). The
@@ -141,129 +159,185 @@ slice.
         stop and ask (the default needs raising); otherwise record them.
 - [ ] Record the results as amendments to ADR-0006/0009/0010/0018; remove their "pending" lines and statuses; update
       the ADR index and the CLAUDE.md digest; note the result on M0's spike 2 line and on question B
-- [ ] `keys.Fold`: NFC, lowercase, trim, collapse whitespace; golden table; property: idempotent
-- [ ] Track title key: strip remaster tags
-- [ ] Track title key: strip feat. parts and return the parsed names (never "with")
-- [ ] Release title key: strip edition labels
-- [ ] Fallback when stripping leaves nothing; `keys.Version = 1`; golden table file pins version 1
-- [ ] `search.Fold` (diacritics removed), for search only
-- [ ] Lint test: no `strings.ToLower` / `norm.*` outside `domain/keys` and `domain/search`
-- [ ] `credits.Split`: separators (case-insensitive, trimmed, empties dropped, deduped)
-- [ ] Never-split list, also inside longer strings
-- [ ] Source precedence: override > MusicBrainz list > `artist_names` > separators; both lists kept in the source
-- [ ] Title feats appended after artist-field artists, deduped; property: never empty
-- [ ] `resolve.Listen`: credit identity, primary artist, track key scope
-- [ ] `resolve.Listen`: release key from the submitted `release_name` only (`release_group_name` never used); no
-      release name → no release
-- [ ] Album artist order: submitted release artist > primary artist; "Various Artists" → compilation
-- [ ] Property: resolution doesn't depend on input order
-- [ ] `time.LocalTS`: DST spring/fall, New Year, ISO week 53, +5:45 zone
+- [ ] `keys.Fold`: NFC, lowercase, trim, collapse whitespace. Golden cases: NFD and NFC "Björk" equal; "Björk" ≠
+      "Bjork"; tabs, newlines and repeated spaces collapse; empty stays empty. Property: idempotent
+- [ ] Track title key: strip remaster tags. Golden cases: "Song - Remastered 2011", "Song (2011 Remaster)",
+      "Song [Remastered]", "Song - 2011 Remaster" → "song"; "(Live)", "(Remix)", "(Edit)", "(Demo)", "(Acoustic)",
+      "(… Version)" stay
+- [ ] Track title key: strip feat. parts and return the parsed names. Golden cases: "(feat. X)", "[ft. X]",
+      "(featuring X)", trailing " feat. X", "feat. X & Y" (two names); "(with X)" stays
+- [ ] Release title key: strip edition labels. Golden cases: each label of ADR-0010 bracketed and dashed, with and
+      without a year; nested brackets; a non-English title with a label
+- [ ] Fallback when stripping leaves nothing ("Remastered", "(Deluxe Edition)" as whole titles); `keys.Version = 1`;
+      a golden table file pins version 1 (test: any changed output fails until the version is bumped)
+- [ ] `search.Fold` (diacritics removed), for search only. Cases: "Björk" = "Bjork"; property: idempotent
+- [ ] Lint test: no `strings.ToLower` / `norm.*` outside `domain/keys` and `domain/search`. Test: a fixture file
+      using `strings.ToLower` elsewhere makes it fail
+- [ ] `credits.Split`: separators. Cases: `", "`, `"•"`, `" feat. "`, `" ft. "`, `" featuring "` in any case;
+      "A, , B" (empty dropped); "A, A" (deduped); a string that splits to nothing stays one artist
+- [ ] Never-split list. Cases: "Tyler, The Creator" alone, inside "Tyler, The Creator, Frank Ocean", in another case
+- [ ] Source precedence: override > MusicBrainz list > `artist_names` > separators. Test: each step wins when it and
+      all lower steps are present
+- [ ] Canonical JSON for `artist_names`, `mb_artists`, `title_feats` (ADR-0008). Tests: equal lists → equal
+      strings regardless of input key order or whitespace; absent → `''`; property: re-serializing changes nothing
+- [ ] Title feats appended after artist-field artists, deduped. Cases: a feat. artist already in the artist field
+      appears once; property: never empty
+- [ ] `resolve.Listen`: credit identity, primary artist, track key scope. Test: two scrobbles of a song with
+      different credit strings but the same primary artist resolve to one track key
+- [ ] `resolve.Listen`: release key from the submitted `release_name` only. Tests: changing `release_mbid`,
+      `release_group_mbid` or the mapping doesn't change the key; no release name → no release
+- [ ] Album artist order: submitted release artist > primary artist. Tests: "Various Artists" by MBID and by name
+      (any case) → compilation; no release artist → the primary artist
+- [ ] Property: resolution doesn't depend on input order (a shuffled batch resolves every listen the same way)
+- [ ] `time.LocalTS`. Cases: DST spring and fall days, New Year, ISO week 53, a +5:45 zone
 
 ## M3 Persistence + ingest
 
-- [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma test
+- [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
+      test
 - [ ] Partial unique index refuses a second current account
 - [ ] RESTRICT FKs refuse a dangling delete; CASCADE removes only owned rows (listens, sync runs and import jobs by
       account; staging listens by run)
 - [ ] `sqlc` pinned in `tools/go.mod`, first queries; `make check` runs `sqlc diff` and fails when generated code is
-      stale; test: a changed query without regenerating fails the check
-- [ ] `db_generation`: the store bumps it once per committed write; test: every write path bumps it, a rolled-back
-      write doesn't
+      stale. Test: a changed query without regenerating fails the check
+- [ ] `db_generation` as a `settings` row (ADR-0013), bumped in the same transaction by stats-changing writes only.
+      Tests: each stats-changing write bumps it once; a session write or a theme change doesn't; a rolled-back write
+      doesn't
+- [ ] Global job lock (ADR-0017): exclusive non-blocking `flock` on `/data/cassetta.lock`. Race test (`-race`): many
+      goroutines and a second process try at once, exactly one holds it, the rest get `ErrBusy`; the lock is free
+      again after its holder process is killed
 - [ ] Insert listen + dedupe on `(account_id, listened_at, recording_msid)`; API and export copies dedupe
-- [ ] Duplicate with a changed LB mapping: mapping columns updated and the listen re-resolved; the stored copy's
-      submitted columns never change (ADR-0006, ADR-0017)
-- [ ] Rejections counted: missing msid, fractional `listened_at`
-- [ ] Credit upsert (identity incl. both artist lists, `credit_artists`, primary artist, display name)
+- [ ] `IngestBatch` takes the batch origin (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs
+      changes nothing (the stored row is byte-identical); a sync duplicate with a changed mapping updates the
+      mapping columns and re-resolves; the submitted columns never change in either case
+- [ ] Rejections counted per reason: missing msid, fractional `listened_at`
+- [ ] Credit upsert (identity incl. both canonical artist lists, `credit_artists`, primary artist, display name).
+      Test: the same lists in a different JSON spelling reuse the credit
 - [ ] Artist keys: find or create
 - [ ] Release keys (album artist, compilation) and track keys
-- [ ] Display names: most-played spelling unless locked
-- [ ] `local_ts` on insert; timezone change rebuilds it in one transaction and bumps `db_generation`
-- [ ] `RecomputeExcluded`; bit 2 matches visibility
+- [ ] `entity_mbids` written at ingest from their source fields (schema.md): artist from `mb_artists`, recording
+      from `recording_mbid`, release group from `release_group_mbid`. Test: no MBID → no row; re-ingest adds none
+- [ ] Display names: most-played spelling unless locked. Tests: 3 vs 2 plays → the 3; a tie keeps the current name;
+      a locked name never changes
+- [ ] `local_ts` on insert; a timezone change rebuilds it in one transaction under the job lock, then `ANALYZE` and a
+      `db_generation` bump. Tests: every `local_ts` equals `LocalTS` afterwards; an import started meanwhile gets
+      `ErrBusy`
+- [ ] `RecomputeExcluded`; test: bit 2 matches visibility after ingest
+- [ ] Orphan cleanup (ADR-0016), one function scoped to candidate entities. Tests: an entity still used by any
+      account's listen stays; an orphaned track, release, credit or artist is removed with its keys and MBIDs
 - [ ] `IngestBatch`: re-ingest of identical listens is a no-op; every listen has a track and a credit; keys unique
-- [ ] `cassetta check` runs the invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3))
-- [ ] `tools/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
-      credits); test: the same seed gives the same output
-- [ ] Ingest throughput benchmark (`make bench`): 1M `tools/synth` listens through `IngestBatch` with the covering
-      indexes, **≥ 10,000 listens/s** in batches of 1,000 (M0 measured 32.7k/s with the narrower indexes); below
-      that → stop and ask (ADR-0013 amendment item 6)
-- [ ] Statistics hooks: `ANALYZE` after an import, `PRAGMA optimize` after a sync (ADR-0003); test: each runs once
-      per run
+- [ ] `cassetta check` runs the invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3)); test: one
+      broken fixture per invariant is reported
+- [ ] `internal/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
+      credits). Test: the same seed gives the same output
+- [ ] Ingest throughput benchmark (`make bench`): 1M `internal/synth` listens through `IngestBatch` with the
+      covering indexes, **≥ 10,000 listens/s** in batches of 1,000 (M0 measured 32.7k/s with the narrower indexes);
+      below that → stop and ask (ADR-0013 amendment item 6)
+- [ ] `AfterBulkWrite(kind)` (ADR-0003): `ANALYZE` for import, full/range-sync swap, restore, rebuild and timezone
+      rebuild; `PRAGMA optimize` for incremental sync and Apply. Test: per kind, the right statement runs once
 
 ## M4 Auth, setup, settings
 
-- [ ] `cassetta hash-password` (argon2id)
-- [ ] Login: verify hash in constant time; one 401 for every failure
-- [ ] Sessions: create, look up, idle and absolute expiry, logout
-- [ ] Session cookie attributes (`HttpOnly`, `Secure`, `SameSite=Strict`)
-- [ ] CSRF: required header + `Origin` / `Sec-Fetch-Site` check on mutations
-- [ ] Login rate limit with backoff; client IP via trusted proxies only
+- [ ] `cassetta hash-password` (argon2id). Test: the output verifies; parameters match ADR-0015
+- [ ] Login: verify hash in constant time; one 401 for every failure (unknown input, wrong password, malformed hash)
+- [ ] Sessions: create, look up, idle and absolute expiry, logout. Tests: each expiry with a fake clock; logout
+      deletes the row
+- [ ] Session cookie attributes (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`)
+- [ ] CSRF: required header + `Origin` / `Sec-Fetch-Site` check on mutations. Tests: missing header → 403, a
+      cross-site `Origin` → 403
+- [ ] Login rate limit with backoff; client IP via trusted proxies only. Test: `X-Forwarded-For` from an untrusted
+      peer is ignored
 - [ ] Spec-generated test: every admin operation refuses a guest (401/403)
-- [ ] First-run setup: set the LB username (creates the current account)
-- [ ] Settings: timezone (triggers the `local_ts` rebuild), guest-visible timeframe kinds
-- [ ] Guest-hidden timeframes refused server-side
+- [ ] First-run setup: set the LB username (creates the current account). Test: a second setup call → 409
+- [ ] Settings: timezone. Starts the `local_ts` rebuild job; 409 while another job holds the lock
+- [ ] Settings: guest-visible timeframe kinds; test: round-trips, unknown kind → 400
+- [ ] Settings: sync schedule: an interval in hours (1, 2, 3, 4, 6, 8, 12 or 24) aligned to local midnight, or
+      `off`; default 6. Tests: round-trips; any other value → 400 naming the field
+- [ ] Guest-hidden timeframes refused server-side; test per timeframe kind
 
 ## M5 Export import
 
-- [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`
-- [ ] Import rate limit (ADR-0020): one import job at a time (a second upload while one runs → 409); uploads
-      rate-limited (429 + `Retry-After`)
-- [ ] Magic-byte type check
-- [ ] Zip walker: entry cap, name validation, only expected entries, nothing extracted
-- [ ] Bounded reader: uncompressed bytes counted while reading (per entry and total)
+- [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
+      left in `/data/tmp`
+- [ ] Import job takes the global job lock: an upload while any job runs → 409 before anything is written
+- [ ] Import rate limit (ADR-0020): 429 + `Retry-After` past the limit
+- [ ] Magic-byte type check; test: a renamed non-zip → 400
+- [ ] Zip walker: entry cap, name validation, only expected entries, nothing extracted. Test: the temp directory
+      holds only the upload during the walk
+- [ ] Bounded reader: uncompressed bytes counted while reading (per entry and total); test: a lying header is caught
 - [ ] JSONL reader: max line length, strict decode, bad-line count and cap
-- [ ] `user.json` username vs. the account: mismatch needs confirmation
-- [ ] Import job: progress, batches through `IngestBatch`, final report (rejections per reason); `ANALYZE` afterwards
+- [ ] `user.json` username vs. the account: mismatch needs confirmation; test: no confirmation → 409, nothing written
+- [ ] Import job: progress, `export` batches through `IngestBatch`, final report (read, inserted, rejected per
+      reason, duplicates = read − inserted − rejected), then `AfterBulkWrite(import)`. Test: re-importing the same
+      export inserts 0 and changes no row
+- [ ] Temp upload deleted when the job ends (success and failure) and at startup. Test per case
 - [ ] Fuzz tests: zip walker, JSONL reader
-- [ ] Malicious fixtures: zip bomb, nested zip, `../` and absolute names, huge line, wrong magic, oversize upload,
-      truncated archive
-- [ ] Bounded memory with a large synthetic export; re-import is idempotent
+- [ ] Malicious archives: zip bomb, nested zip, `../` and absolute names, truncated archive. Test per fixture: the
+      job fails cleanly, no listen is written, the temp file is gone
+- [ ] Malicious input: huge line, wrong magic, oversize upload. Test per fixture as above
+- [ ] Bounded memory: peak Go heap ≤ 64 MiB while importing an `internal/synth` export of 1M listens
 
 ## M6 Sync
 
-- [ ] Fake ListenBrainz server for tests (reached through a test-only dialer, so the address checks below stay on)
-- [ ] Outbound HTTP client (ADR-0020): host allowlist (ListenBrainz API); test: any other host refused
-- [ ] Redirects re-checked against the allowlist; test: a redirect off the allowlist is refused
-- [ ] Private, loopback and link-local addresses refused after DNS resolution; tests per range, incl. an allowlisted
+- [ ] Fake ListenBrainz server for tests (Go tests reach it through an injected client)
+- [ ] Outbound HTTP client (ADR-0020): host allowlist (ListenBrainz API). Test: any other host refused
+- [ ] Redirects re-checked against the allowlist. Test: a redirect off the allowlist is refused
+- [ ] Private, loopback and link-local addresses refused after DNS resolution. Tests per range, incl. an allowlisted
       name resolving to `127.0.0.1`
+- [ ] `e2e` build tag (ADR-0020): only `-tags e2e` builds read `CASSETTA_E2E_LB_BASE_URL` and allow loopback.
+      Test in the default build: with the variable set, the client still targets the real host and refuses
+      loopback. Playwright's fake LB server is reached this way
 - [ ] `lbclient`: fetch a page by `max_ts`; timeouts; never `min_ts` + `max_ts` together
-- [ ] Same-second listens across page boundaries
-- [ ] 429 with `X-RateLimit-Reset-In`; bounded retries with backoff
+- [ ] Same-second listens across page boundaries; test: none lost or duplicated
+- [ ] 429 with `X-RateLimit-Reset-In`; bounded retries with backoff; test: gives up after the bound
 - [ ] `listen-count`
-- [ ] Incremental sync with a 7-day lookback (late listens caught; re-mapped listens keep their ids, get the new
-      mapping and are re-resolved; counted in `sync_runs.updated`)
-- [ ] Full / range sync through `staging_listens` + atomic swap; a failed sync leaves live data identical
-- [ ] Vanished-listens guard
-- [ ] Reconciliation with `listen-count`: `lb_count` and `local_count` stored; duplicates or collapsed listens reported
+- [ ] Incremental sync with a 7-day lookback: late listens caught; re-mapped listens keep their ids, get the new
+      mapping and are re-resolved (`sync_runs.updated`); ends with `AfterBulkWrite(incremental)`
+- [ ] Orphan cleanup after re-resolution. Test: a listen re-mapped to a new credit removes the old credit when no
+      listen uses it any more, and keeps it when another listen does
+- [ ] Full / range sync through `staging_listens` + atomic swap, then the orphan cleanup and
+      `AfterBulkWrite(swap)`. Test: a failed sync leaves live data byte-identical
+- [ ] Vanished-listens guard: the swap is refused when it would remove more than max(10, 1 % of the range's stored
+      listens). Tests on both sides of the threshold
+- [ ] Reconciliation (ADR-0006): `lb_count = local_count + rejected`; a mismatch is a difference above max(5, 0.1 %
+      of `lb_count`). Tests on both sides of the threshold; a mismatch is stored and flagged
 - [ ] Rejections per reason in `sync_runs.rejected`
-- [ ] `PRAGMA optimize` after every sync; test: runs once per finished sync
-- [ ] Scheduler in the configured timezone; test with a fake clock, incl. a DST day
+- [ ] Scheduler: reads the schedule setting, fires in the configured timezone. Tests with a fake clock: each
+      interval, a DST day, a schedule change applies without a restart
 - [ ] Manual trigger: admin only, rate-limited (429 + `Retry-After`)
-- [ ] One sync at a time: a trigger or scheduled run while one is running is refused and recorded
+- [ ] Job lock: a manual trigger while any job holds the lock → 409; a scheduled run → a `skipped` run is recorded.
+      Race test (`-race`): an import and a sync started together, exactly one runs
 - [ ] `sync_runs` status: running → ok / failed, counts, error class only (no upstream text); test the failed path
-- [ ] `/readyz` reports `lastSync {at, ok}` from the latest run (`null` before the first); a failed sync keeps 200
+- [ ] `/readyz` reports `lastSync {at, ok}` from the latest finished run that wasn't skipped (`null` before the
+      first); a failed sync keeps 200
 
 ## M7 Stats API
 
-- [ ] Timeframe → `local_ts` range: presets, calendar anchors (ISO weeks), custom, all time; DST
+- [ ] Timeframe → `local_ts` range: presets, calendar anchors (ISO weeks), custom, all time. Tests per kind, incl. a
+      DST day and ISO week 53
 - [ ] Fuzz test for the timeframe parser (ADR-0023): no panic; every accepted input gives a range with start < end
-- [ ] Guest timeframe visibility enforced in the service
-- [ ] Top artists (per credit first), `RANK() OVER`, total, `limit ≤ 500`, `offset`; hidden entities filtered
-- [ ] Top tracks
-- [ ] Top releases (listens without a release left out)
-- [ ] Heatmap (days)
+- [ ] Guest timeframe visibility enforced in the service; test per kind
+- [ ] Top artists (per credit first), `RANK() OVER`, total, `limit ≤ 500`, `offset`. Tests: a two-artist credit
+      counts for both; hidden entities left out; ties share a rank
+- [ ] Top tracks, same contract. Test: a song's single and album versions count as one track
+- [ ] Top releases, same contract. Tests: listens without a release left out; a compilation counts as one release
+- [ ] Heatmap: one entry per local day with plays (count, duration). Tests: a DST day counts once; excluded listens
+      left out, hidden ones counted (ADR-0012)
 - [ ] Totals for a timeframe: plays, listening time (sum of `duration_ms`), distinct artists, releases and tracks.
-      Done when they match a hand-computed fixture: an artist in several credits counts once, hidden entities'
-      listens still count, excluded listens don't (ADR-0012)
+      Done when they match a hand-computed fixture: an artist in several credits counts once; hidden entities'
+      listens count in plays and time; excluded listens don't; a guest's distinct counts leave hidden entities out,
+      the admin's include them (ADR-0012)
 - [ ] Streaks. A **streak** is a run of consecutive local days (`local_ts / 86400`) each with at least one counted
       listen (`excluded = 0`). The API returns the longest streak inside the timeframe (first day, last day, length;
       the earliest on a tie; a run crossing the timeframe's edge is cut at the edge) and, when the timeframe includes
       today, the current streak (the run ending today, or yesterday if today has no listen yet; else 0). Done when a
       fixture covers: a gap day breaks a run, a DST day counts once, a run cut at the edge, a day with only excluded
       listens breaks a run, today without listens keeps yesterday's run
-- [ ] Result cache keyed by `db_generation` (from M3)
-- [ ] Warm the all-time totals after every ingest (import) and sync (Apply joins in M11); test: a read right after
+- [ ] Result cache keyed by `db_generation`, read from the database. Test: a bump from another connection (as a CLI
+      rebuild would) invalidates the cache
+- [ ] Warm the all-time totals after every ingest (import) and sync (Apply joins in M11). Test: a read right after
       ingest is a cache hit
-- [ ] Stats benchmarks at 1M listens (`tools/synth` from M3) with the ADR-0013 budgets (`make bench`): top lists and
+- [ ] Stats benchmarks at 1M listens (`internal/synth`) with the ADR-0013 budgets (`make bench`): top lists and
       heatmap p95 ≤ 250 ms, cold totals p95 ≤ 1 s
 
 ## M8 Frontend, iteration 1
@@ -272,29 +346,34 @@ Every slice starts with its tests: component tests for each view state (Vitest +
 check for a view and the named Playwright flow, then the implementation until green. README and docs change in the
 same commit.
 
-- [ ] Generated API client (`openapi-typescript` + `openapi-fetch`); `make check` fails when it is stale; test: a
+- [ ] Generated API client (`openapi-typescript` + `openapi-fetch`); `make check` fails when it is stale. Test: a
       typed call against MSW
-- [ ] TanStack Query setup: API errors → view states (401 unauthorized, 404 not-found, network offline, 5xx error
-      with the request id); a test per mapping
-- [ ] Theme tokens (CSS variables) and the app shell layout
+- [ ] TanStack Query setup: API errors → view states (401 unauthorized, 404 not-found, network offline, 409 busy,
+      5xx error with the request id). A test per mapping
+- [ ] Theme tokens and the app shell. Tests: header, nav and main landmarks render; every token resolves to a CSS
+      variable
 - [ ] Router: routes; an unknown route → the not-found page
-- [ ] View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline)
+- [ ] View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline). A test per
+      state: its text and, where it has one, its retry action
 - [ ] Skeleton geometry harness (Playwright): a view's skeleton bounding boxes equal its loaded layout; every view
       slice below adds its case
-- [ ] Login page (success, 401, 429)
+- [ ] Login page (success, 401, 429) and logout
 - [ ] First-run setup wizard (LB username); Playwright: fresh start → setup → empty homepage
 - [ ] Admin settings: LB user
-- [ ] Admin settings: sync status and manual trigger (incl. 429)
-- [ ] Admin settings: timezone (rebuild running → done)
+- [ ] Admin settings: sync status (last runs incl. `skipped`, a reconciliation mismatch flagged) and manual trigger
+      (incl. 409 and 429)
+- [ ] Admin settings: sync schedule (interval or off; invalid input shows the field error)
+- [ ] Admin settings: timezone (rebuild running → done; 409 while another job runs)
 - [ ] Admin settings: guest-visible timeframes
-- [ ] Export import: upload with progress, report, errors (oversize, wrong type); Playwright: setup → import →
-      homepage
+- [ ] Export import: upload with progress, report, errors (oversize, wrong type, 409 busy); Playwright: setup →
+      import → homepage
 - [ ] Timeframe picker (guest-hidden kinds absent); its skeleton has the real number of buttons
 - [ ] Homepage: heatmap
 - [ ] Homepage: all-time stats (totals, streaks)
 - [ ] Homepage: top artists, tracks and albums with "show more" / pagination
-- [ ] Playwright: guest vs admin (admin controls absent for guests, guest-hidden timeframes refused)
-- [ ] Playwright: sync trigger end to end against the fake ListenBrainz server
+- [ ] Playwright: guest vs admin (admin controls absent for guests, guest-hidden timeframes refused, hidden entities
+      absent from guest counts)
+- [ ] Playwright: sync trigger end to end against the fake ListenBrainz server (`e2e` build)
 - [ ] Playwright: error, empty and not-found pages
 - [ ] Playwright: keyboard navigation and axe on every page; reduced motion
 - [ ] Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against the
@@ -302,11 +381,25 @@ same commit.
 
 ## Iterations 2 and 3
 
-Sliced when they start. Order: M9 backup export/import, then the LB user change; M10 Rewind; M11 changes engine,
-editing UI and `cassetta rebuild` (its migration adds `changesets`, `changes` and `track_release_rules`; Apply
-re-warms the all-time totals; slices op by op, incl. move track to release, each op's constraint collisions first,
-then the random-merge property test); M12 cover art; then themes, keyboard shortcuts, search with the guest toggle
-(incl. `search_keys` for short queries), merge suggestions.
+Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
+already known:
+
+- **M9 backup export/import, then the LB user change.** Backup format version 1 and a restore test; restore takes
+  the job lock, runs `ANALYZE` and bumps `db_generation`. From M9 on, every milestone that adds or changes a table
+  bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
+  removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
+  that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog.
+- **M10 Rewind.**
+- **M11 changes engine, editing UI, `cassetta rebuild`.** Its migration adds `changesets`, `changes` and
+  `track_release_rules`. Apply takes the job lock and re-warms the all-time totals. Slices op by op, including move
+  track to release, each op's constraint collisions first, then the random-merge property test. Collision tests for
+  `track_release_rules` (ADR-0011): a primary-key clash keeps the target's rule and drops the source's; a rule that
+  becomes A → A is deleted; creating a rule collapses chains to the final target; a move that would form a cycle is
+  rejected when staged. Rebuild takes the job lock, runs `ANALYZE`, bumps `db_generation`; the incremental ==
+  rebuilt test includes re-mapped listens and the orphan cleanup.
+- **M12 cover art** (the `e2e` build adds `CASSETTA_E2E_CAA_BASE_URL`).
+- **Then** themes, keyboard shortcuts, search with the guest toggle (incl. `search_keys` for short queries), merge
+  suggestions.
 
 ## Open questions
 

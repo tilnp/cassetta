@@ -24,9 +24,13 @@ at rows that no longer exist after a rebuild.
 - **Rebuild** (`cassetta rebuild`): re-ingest all raw listens into fresh tables with the current key version, replay
   the applied changesets in order (re-resolving refs through their raw spellings), re-attach art, pins, dismissals
   and track release rules by their refs (rules are upserted by their key, so a replayed "move track to release"
-  and the re-attach can't duplicate one), run the invariant checks, then swap atomically. A ref that no longer resolves is reported, not
-  guessed.
-- Key test: after any sequence of ingests and edits, **incremental state equals rebuilt state**.
+  and the re-attach can't duplicate one), run the invariant checks, then swap atomically. A ref that no longer
+  resolves is reported, not guessed. Rebuild takes the global job lock (ADR-0017), runs `ANALYZE` (ADR-0003) and
+  bumps `db_generation` in the database, so a running server's cache is invalidated (ADR-0013).
+- A rebuild never creates an entity without listens, so the incremental path must not keep one either: entities
+  left with no listen after sync re-resolution or a full-sync swap are cleaned up (ADR-0016, ADR-0017).
+- Key test: after any sequence of ingests, syncs (including re-mapped listens) and edits, **incremental state equals
+  rebuilt state**.
 - From M3 on, nothing may depend on entity ids surviving a rebuild (URLs use ids but tolerate a 404 after a rebuild;
   bookmarks resolve through refs where it matters).
 
