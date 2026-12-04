@@ -1,0 +1,237 @@
+# Database schema (planned)
+
+The target schema, designed up front so later features don't need a redesign. Migration `0001` (M3) creates the
+iteration-1 tables; later iterations add theirs in new migrations. Until then this page is the plan; from M3 on the
+migrations are the source of truth and this page explains them. Reasons are in the ADRs referenced per table.
+
+Conventions:
+- Times are unix seconds (UTC) unless named `local_ts`. JSON columns are `TEXT` holding JSON.
+- `PRAGMA foreign_keys = ON` on every connection. `ON DELETE CASCADE` only for owned rows; `RESTRICT` otherwise
+  (ADR-0003).
+- "Raw" columns are written once at ingest and never rewritten. "Derived" columns are rebuildable (ADR-0028).
+
+## Iteration 1
+
+```sql
+-- ADR-0016: the only place the ListenBrainz username lives.
+CREATE TABLE accounts (
+  id           INTEGER PRIMARY KEY,
+  lb_username  TEXT    NOT NULL UNIQUE,
+  created_at   INTEGER NOT NULL,
+  is_current   INTEGER NOT NULL DEFAULT 0 CHECK (is_current IN (0, 1))
+);
+CREATE UNIQUE INDEX accounts_one_current ON accounts(is_current) WHERE is_current = 1;
+
+-- ADR-0007, ADR-0009, ADR-0012: one catalog shared by all accounts. visibility: 0 shown, 1 hidden, 2 excluded.
+CREATE TABLE artists (
+  id           INTEGER PRIMARY KEY,
+  name         TEXT    NOT NULL,                 -- display name: most-played spelling, or an admin rename
+  name_locked  INTEGER NOT NULL DEFAULT 0,       -- 1 after a rename: ingest no longer updates the display name
+  visibility   INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
+  created_at   INTEGER NOT NULL
+);
+CREATE TABLE releases (
+  id             INTEGER PRIMARY KEY,
+  artist_id      INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,   -- album artist
+  title          TEXT    NOT NULL,
+  title_locked   INTEGER NOT NULL DEFAULT 0,
+  is_compilation INTEGER NOT NULL DEFAULT 0,
+  visibility     INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
+  created_at     INTEGER NOT NULL
+);
+CREATE TABLE tracks (
+  id           INTEGER PRIMARY KEY,
+  artist_id    INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,     -- primary artist
+  title        TEXT    NOT NULL,
+  title_locked INTEGER NOT NULL DEFAULT 0,
+  visibility   INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
+  created_at   INTEGER NOT NULL
+);
+
+-- ADR-0007, ADR-0010: match keys (derived, produced by keys.Version = settings.key_version). Merges move keys.
+CREATE TABLE artist_keys (
+  key        TEXT    PRIMARY KEY,
+  artist_id  INTEGER NOT NULL REFERENCES artists ON DELETE CASCADE
+) WITHOUT ROWID;
+CREATE INDEX artist_keys_artist ON artist_keys(artist_id);
+CREATE TABLE release_keys (
+  scope_artist_id INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,
+  key             TEXT    NOT NULL,
+  release_id      INTEGER NOT NULL REFERENCES releases ON DELETE CASCADE,
+  PRIMARY KEY (scope_artist_id, key)
+) WITHOUT ROWID;
+CREATE INDEX release_keys_release ON release_keys(release_id);
+CREATE TABLE track_keys (
+  scope_artist_id INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,
+  key             TEXT    NOT NULL,
+  track_id        INTEGER NOT NULL REFERENCES tracks ON DELETE CASCADE,
+  PRIMARY KEY (scope_artist_id, key)
+) WITHOUT ROWID;
+CREATE INDEX track_keys_track ON track_keys(track_id);
+
+-- ADR-0007: MusicBrainz ids are attributes and a suggestion signal, never match keys. Polymorphic, so no FK:
+-- merges and deletes maintain it; `cassetta check` asserts there are no orphans.
+CREATE TABLE entity_mbids (
+  kind       TEXT    NOT NULL CHECK (kind IN ('artist', 'release', 'track')),
+  entity_id  INTEGER NOT NULL,
+  mbid       TEXT    NOT NULL,                   -- artist, release-group or recording MBID by kind
+  is_primary INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (kind, entity_id, mbid)
+) WITHOUT ROWID;
+CREATE INDEX entity_mbids_mbid ON entity_mbids(kind, mbid);
+
+-- ADR-0008: credits. Identity = (raw string, LB list as received, title feats).
+CREATE TABLE credits (
+  id                INTEGER PRIMARY KEY,
+  raw_name          TEXT    NOT NULL,
+  source            TEXT    NOT NULL DEFAULT '',   -- JSON list from LB/submitter, '' when none
+  title_feats       TEXT    NOT NULL DEFAULT '',   -- JSON list parsed from the title's feat. part, '' when none
+  primary_artist_id INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,
+  display_name      TEXT    NOT NULL,              -- "A, B"
+  UNIQUE (raw_name, source, title_feats)
+);
+CREATE TABLE credit_artists (
+  credit_id     INTEGER NOT NULL REFERENCES credits ON DELETE CASCADE,
+  position      INTEGER NOT NULL,
+  artist_id     INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,
+  credited_name TEXT    NOT NULL,
+  mbid          TEXT,
+  PRIMARY KEY (credit_id, position),
+  UNIQUE (credit_id, artist_id)
+) WITHOUT ROWID;
+CREATE INDEX credit_artists_artist ON credit_artists(artist_id, credit_id);
+CREATE TABLE credit_split_overrides (                -- admin data, keyed by the raw string across sources
+  raw_name TEXT PRIMARY KEY,
+  names    TEXT NOT NULL                             -- JSON array of artist names, in order
+);
+
+-- ADR-0006: listens. UNIQUE(account_id, listened_at, recording_msid) mirrors ListenBrainz's own key.
+CREATE TABLE listens (
+  id                  INTEGER PRIMARY KEY,
+  account_id          INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+  -- raw
+  listened_at         INTEGER NOT NULL,
+  recording_msid      TEXT    NOT NULL,
+  inserted_at         INTEGER,
+  artist_name         TEXT    NOT NULL,
+  track_name          TEXT    NOT NULL,
+  release_name        TEXT,
+  release_artist_name TEXT,                        -- additional_info.release_artist_name(s), ADR-0009
+  release_group_name  TEXT,
+  recording_mbid      TEXT,
+  release_group_mbid  TEXT,
+  caa_release_mbid    TEXT,
+  artist_mbids        TEXT,                        -- JSON
+  credit_source       TEXT,                        -- JSON: the artist list LB / the submitter sent, ADR-0008
+  duration_ms         INTEGER,
+  origin              TEXT    NOT NULL CHECK (origin IN ('api', 'export')),
+  -- derived
+  local_ts            INTEGER NOT NULL,            -- ADR-0014, written only by domain/time.LocalTS
+  track_id            INTEGER NOT NULL REFERENCES tracks   ON DELETE RESTRICT,
+  release_id          INTEGER          REFERENCES releases ON DELETE RESTRICT,
+  credit_id           INTEGER NOT NULL REFERENCES credits  ON DELETE RESTRICT,
+  excluded            INTEGER NOT NULL DEFAULT 0,  -- bit 1 manual, bit 2 via an excluded entity (ADR-0012)
+  UNIQUE (account_id, listened_at, recording_msid)
+);
+CREATE INDEX listens_stats   ON listens(account_id, local_ts, excluded, track_id, release_id, credit_id, duration_ms);
+CREATE INDEX listens_track   ON listens(account_id, track_id, local_ts);
+CREATE INDEX listens_release ON listens(account_id, release_id, local_ts);
+CREATE INDEX listens_credit  ON listens(account_id, credit_id, local_ts);
+-- Pending ADR-0013 amendment (owner decision before M3): make the three entity indexes covering,
+-- (account_id, <entity>_id, local_ts, excluded, duration_ms), to meet the 250 ms budget for all-time top lists.
+
+CREATE TABLE settings (                              -- timezone, guest visibility, sync schedule, theme,
+  key   TEXT PRIMARY KEY,                            -- separators, never-split list, key_version, …
+  value TEXT NOT NULL                                -- JSON. Never the LB username (that is accounts).
+);
+
+CREATE TABLE sessions (                              -- ADR-0015
+  token_hash   BLOB    PRIMARY KEY,                  -- SHA-256 of the cookie token
+  created_at   INTEGER NOT NULL,
+  expires_at   INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE sync_runs (                             -- ADR-0017
+  id          INTEGER PRIMARY KEY,
+  account_id  INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+  mode        TEXT    NOT NULL CHECK (mode IN ('incremental', 'full', 'range')),
+  status      TEXT    NOT NULL CHECK (status IN ('running', 'ok', 'failed')),
+  started_at  INTEGER NOT NULL,
+  finished_at INTEGER,
+  fetched     INTEGER NOT NULL DEFAULT 0,
+  inserted    INTEGER NOT NULL DEFAULT 0,
+  updated     INTEGER NOT NULL DEFAULT 0,
+  vanished    INTEGER NOT NULL DEFAULT 0,
+  error       TEXT                                   -- an error class, never upstream text or personal data
+);
+CREATE TABLE staging_listens (                       -- full/range sync, swapped in atomically
+  run_id INTEGER NOT NULL REFERENCES sync_runs ON DELETE CASCADE
+  -- + the raw listen columns
+);
+CREATE TABLE import_jobs (                           -- ADR-0018
+  id         INTEGER PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+  status     TEXT    NOT NULL CHECK (status IN ('queued', 'running', 'ok', 'failed')),
+  bytes      INTEGER NOT NULL DEFAULT 0,
+  listens    INTEGER NOT NULL DEFAULT 0,
+  inserted   INTEGER NOT NULL DEFAULT 0,
+  rejected   TEXT,                                   -- JSON: counts per rejection reason
+  error      TEXT,
+  created_at INTEGER NOT NULL,
+  finished_at INTEGER
+);
+```
+
+## Later iterations
+
+```sql
+-- Iteration 2 (M11): staged edits, ADR-0011 / ADR-0028.
+CREATE TABLE changesets (
+  id            INTEGER PRIMARY KEY,
+  status        TEXT    NOT NULL CHECK (status IN ('draft', 'applied', 'discarded')),
+  created_at    INTEGER NOT NULL,
+  applied_at    INTEGER,
+  snapshot_path TEXT,
+  summary       TEXT
+);
+CREATE UNIQUE INDEX changesets_one_draft ON changesets(status) WHERE status = 'draft';
+CREATE TABLE changes (
+  id           INTEGER PRIMARY KEY,
+  changeset_id INTEGER NOT NULL REFERENCES changesets ON DELETE CASCADE,
+  seq          INTEGER NOT NULL,
+  op           TEXT    NOT NULL,                     -- rename, merge, hide, exclude, split_off, set_album_artist, …
+  key_version  INTEGER NOT NULL,
+  payload      TEXT    NOT NULL,                     -- JSON with natural entity refs, never only ids
+  UNIQUE (changeset_id, seq)
+);
+CREATE TABLE track_release_rules (
+  track_id        INTEGER NOT NULL REFERENCES tracks   ON DELETE CASCADE,
+  from_release_id INTEGER NOT NULL REFERENCES releases ON DELETE CASCADE,
+  to_release_id   INTEGER NOT NULL REFERENCES releases ON DELETE RESTRICT,
+  PRIMARY KEY (track_id, from_release_id)
+);
+
+-- Iteration 2 (M12) / 3: art, pins, suggestions, themes. Each entity reference also stores entity_ref JSON so a
+-- rebuild can re-resolve it (ADR-0028).
+CREATE TABLE images (kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL, source TEXT NOT NULL,
+                     mbid TEXT, PRIMARY KEY (kind, entity_id));
+CREATE TABLE image_cache (key TEXT PRIMARY KEY, path TEXT NOT NULL, bytes INTEGER NOT NULL, fetched_at INTEGER NOT NULL,
+                          last_accessed INTEGER NOT NULL);
+CREATE TABLE home_pins (slot INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL);
+CREATE TABLE suggestion_dismissals (kind TEXT NOT NULL, a_id INTEGER NOT NULL, b_id INTEGER NOT NULL,
+                                    a_ref TEXT NOT NULL, b_ref TEXT NOT NULL, PRIMARY KEY (kind, a_id, b_id));
+CREATE TABLE themes (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, tokens TEXT NOT NULL, builtin INTEGER NOT NULL);
+
+-- Iteration 3: search, ADR-0027. Kept in sync by triggers on entity names and keys.
+CREATE VIRTUAL TABLE search_fts USING fts5(text, kind UNINDEXED, entity_id UNINDEXED, tokenize = 'trigram');
+```
+
+## Invariants (`cassetta check`, from M3)
+
+- Every listen has a track and a credit; every credit has at least one `credit_artists` row and its
+  `primary_artist_id` is the artist at position 0.
+- Keys are unique per scope and point at existing entities; `entity_mbids` has no orphans.
+- `excluded` bit 2 matches the visibility of the listen's track, release and credit artists.
+- `local_ts` equals `domain/time.LocalTS(listened_at, settings.timezone)` for every listen.
+- At most one current account and at most one draft changeset (also enforced by partial unique indexes).
