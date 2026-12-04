@@ -8,7 +8,9 @@ Conventions:
 - Times are unix seconds (UTC) unless named `local_ts`. JSON columns are `TEXT` holding JSON.
 - `PRAGMA foreign_keys = ON` on every connection. `ON DELETE CASCADE` only for owned rows; `RESTRICT` otherwise
   (ADR-0003).
-- "Raw" columns are written once at ingest and never rewritten. "Derived" columns are rebuildable (ADR-0028).
+- Listen columns come in three groups (ADR-0006). "Submitted" columns are written once at ingest and never
+  rewritten. "LB mapping" columns may be updated by a sync when ListenBrainz re-maps a listen, which then re-resolves
+  it (ADR-0017). Together they are the raw input. "Derived" columns are rebuildable (ADR-0028).
 
 ## Iteration 1
 
@@ -80,11 +82,11 @@ CREATE TABLE entity_mbids (
 ) WITHOUT ROWID;
 CREATE INDEX entity_mbids_mbid ON entity_mbids(kind, mbid);
 
--- ADR-0008: credits. Identity = (raw string, LB list as received, title feats).
+-- ADR-0008: credits. Identity = (raw string, artist lists as received, title feats).
 CREATE TABLE credits (
   id                INTEGER PRIMARY KEY,
   raw_name          TEXT    NOT NULL,
-  source            TEXT    NOT NULL DEFAULT '',   -- JSON list from LB/submitter, '' when none
+  source            TEXT    NOT NULL DEFAULT '',   -- JSON {mb, artist_names}: each list as received, '' when none
   title_feats       TEXT    NOT NULL DEFAULT '',   -- JSON list parsed from the title's feat. part, '' when none
   primary_artist_id INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,
   display_name      TEXT    NOT NULL,              -- "A, B"
@@ -109,22 +111,23 @@ CREATE TABLE credit_split_overrides (                -- admin data, keyed by the
 CREATE TABLE listens (
   id                  INTEGER PRIMARY KEY,
   account_id          INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
-  -- raw
+  -- submitted: written once at insert, never rewritten
   listened_at         INTEGER NOT NULL,
   recording_msid      TEXT    NOT NULL,
   inserted_at         INTEGER,
   artist_name         TEXT    NOT NULL,
   track_name          TEXT    NOT NULL,
-  release_name        TEXT,
+  release_name        TEXT,                        -- source of the release title key, ADR-0009
   release_artist_name TEXT,                        -- additional_info.release_artist_name(s), ADR-0009
-  release_group_name  TEXT,
+  duration_ms         INTEGER,
+  origin              TEXT    NOT NULL CHECK (origin IN ('api', 'export')),
+  -- LB mapping: a sync may update these; the listen is then re-resolved (ADR-0017)
+  release_group_name  TEXT,                        -- attribute and suggestion signal only, ADR-0009
   recording_mbid      TEXT,
   release_group_mbid  TEXT,
   caa_release_mbid    TEXT,
   artist_mbids        TEXT,                        -- JSON
-  credit_source       TEXT,                        -- JSON: the artist list LB / the submitter sent, ADR-0008
-  duration_ms         INTEGER,
-  origin              TEXT    NOT NULL CHECK (origin IN ('api', 'export')),
+  credit_source       TEXT,                        -- JSON {mb, artist_names}: both artist lists as received, ADR-0008
   -- derived
   local_ts            INTEGER NOT NULL,            -- ADR-0014, written only by domain/time.LocalTS
   track_id            INTEGER NOT NULL REFERENCES tracks   ON DELETE RESTRICT,
@@ -163,15 +166,18 @@ CREATE TABLE sync_runs (                             -- ADR-0017
   inserted    INTEGER NOT NULL DEFAULT 0,
   updated     INTEGER NOT NULL DEFAULT 0,
   vanished    INTEGER NOT NULL DEFAULT 0,
+  rejected    TEXT,                                  -- JSON: counts per rejection reason (ADR-0006)
+  lb_count    INTEGER,                               -- full sync: LB's listen-count, for reconciliation (ADR-0006)
+  local_count INTEGER,                               -- full sync: the account's listens after the swap
   error       TEXT                                   -- an error class, never upstream text or personal data
 );
 CREATE TABLE staging_listens (                       -- full/range sync, swapped in atomically
-  run_id INTEGER NOT NULL REFERENCES sync_runs ON DELETE CASCADE
-  -- + the raw listen columns
+  run_id INTEGER NOT NULL REFERENCES sync_runs ON DELETE CASCADE   -- owned by its run (ADR-0003)
+  -- + the submitted and LB mapping listen columns
 );
 CREATE TABLE import_jobs (                           -- ADR-0018
   id         INTEGER PRIMARY KEY,
-  account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
+  account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,   -- owned by its account (ADR-0003)
   status     TEXT    NOT NULL CHECK (status IN ('queued', 'running', 'ok', 'failed')),
   bytes      INTEGER NOT NULL DEFAULT 0,
   listens    INTEGER NOT NULL DEFAULT 0,
@@ -186,7 +192,7 @@ CREATE TABLE import_jobs (                           -- ADR-0018
 ## Later iterations
 
 ```sql
--- Iteration 2 (M11): staged edits, ADR-0011 / ADR-0028.
+-- Iteration 2 (M11): staged edits, ADR-0011 / ADR-0028. Created by the M11 migration, not by 0001.
 CREATE TABLE changesets (
   id            INTEGER PRIMARY KEY,
   status        TEXT    NOT NULL CHECK (status IN ('draft', 'applied', 'discarded')),
@@ -200,20 +206,25 @@ CREATE TABLE changes (
   id           INTEGER PRIMARY KEY,
   changeset_id INTEGER NOT NULL REFERENCES changesets ON DELETE CASCADE,
   seq          INTEGER NOT NULL,
-  op           TEXT    NOT NULL,                     -- rename, merge, hide, exclude, split_off, set_album_artist, …
+  op           TEXT    NOT NULL,                     -- rename, merge, hide, exclude, split_off, set_album_artist,
+                                                     -- move_track_release, …
   key_version  INTEGER NOT NULL,
   payload      TEXT    NOT NULL,                     -- JSON with natural entity refs, never only ids
   UNIQUE (changeset_id, seq)
 );
+-- Created only by the move_track_release op (ADR-0011); merges repoint them; RESTRICT so none is lost silently.
 CREATE TABLE track_release_rules (
-  track_id        INTEGER NOT NULL REFERENCES tracks   ON DELETE CASCADE,
-  from_release_id INTEGER NOT NULL REFERENCES releases ON DELETE CASCADE,
-  to_release_id   INTEGER NOT NULL REFERENCES releases ON DELETE RESTRICT,
+  track_id         INTEGER NOT NULL REFERENCES tracks   ON DELETE RESTRICT,
+  from_release_id  INTEGER NOT NULL REFERENCES releases ON DELETE RESTRICT,
+  to_release_id    INTEGER NOT NULL REFERENCES releases ON DELETE RESTRICT,
+  track_ref        TEXT    NOT NULL,                 -- natural refs (JSON), ADR-0028
+  from_release_ref TEXT    NOT NULL,
+  to_release_ref   TEXT    NOT NULL,
   PRIMARY KEY (track_id, from_release_id)
 );
 
--- Iteration 2 (M12) / 3: art, pins, suggestions, themes. Each entity reference also stores entity_ref JSON so a
--- rebuild can re-resolve it (ADR-0028).
+-- Iteration 2 (M12) / 3: art, pins, suggestions, themes. Each entity reference also stores a *_ref JSON column
+-- (entity_ref, or a_ref / b_ref for pairs) so a rebuild can re-resolve it (ADR-0028).
 CREATE TABLE images (kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL, source TEXT NOT NULL,
                      mbid TEXT, PRIMARY KEY (kind, entity_id));
 CREATE TABLE image_cache (key TEXT PRIMARY KEY, path TEXT NOT NULL, bytes INTEGER NOT NULL, fetched_at INTEGER NOT NULL,
@@ -225,6 +236,13 @@ CREATE TABLE themes (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, tokens T
 
 -- Iteration 3: search, ADR-0027. Kept in sync by triggers on entity names and keys.
 CREATE VIRTUAL TABLE search_fts USING fts5(text, kind UNINDEXED, entity_id UNINDEXED, tokenize = 'trigram');
+-- Queries under 3 characters (below the trigram length): prefix range scan on the folded search key.
+CREATE TABLE search_keys (
+  fold      TEXT    NOT NULL,                        -- SearchFold of a name or match key (ADR-0010)
+  kind      TEXT    NOT NULL,
+  entity_id INTEGER NOT NULL
+);
+CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
 ```
 
 ## Invariants (`cassetta check`, from M3)
@@ -234,4 +252,5 @@ CREATE VIRTUAL TABLE search_fts USING fts5(text, kind UNINDEXED, entity_id UNIND
 - Keys are unique per scope and point at existing entities; `entity_mbids` has no orphans.
 - `excluded` bit 2 matches the visibility of the listen's track, release and credit artists.
 - `local_ts` equals `domain/time.LocalTS(listened_at, settings.timezone)` for every listen.
-- At most one current account and at most one draft changeset (also enforced by partial unique indexes).
+- At most one current account (also enforced by a partial unique index). From M11: at most one draft changeset
+  (likewise).

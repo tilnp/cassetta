@@ -14,10 +14,14 @@ no CI. Deployment setups are personal.
   hook in `.githooks/` (enable with `make hooks`).
 - **Branches:** one per milestone (`chore/m0-foundations`, `feat/m1-walking-skeleton`, …), never work on `main`.
   Pushed history is never rewritten (no force-push).
-- **Gate:** `make check` passes locally before every push.
-- **PRs:** at least one per iteration; by default one per milestone. After a PR opens, work pauses until the owner
-  has reviewed it; the owner merges (squash). Work continues from the updated `main`.
-- **One session = one unit of work** (a milestone or a TODO item), ending with a handoff in `docs/TODO.md`.
+- **Gate:** `make check` passes locally before every push. Exception: blocked work is pushed and opened as a
+  **draft** PR titled `WIP: …`, with the blocker and the failing check in the handoff; only such a draft may be red.
+  A PR marked ready needs a green `make check`.
+- **PRs:** at least one per iteration; by default one per milestone, opened (or marked ready, if it began as a WIP
+  draft) when the milestone is complete. After that, work on the branch pauses until the owner has reviewed it; the
+  owner merges (squash). Work continues from the updated `main`.
+- **One session = one unit of work:** one milestone by default. A prompt may name a single TODO item; that session
+  continues on the milestone branch. Each session ends with a handoff in `docs/TODO.md`.
 - **Local-only files** live in the gitignored `local/` folder: the working plan, machine notes, deploy scripts and
   deploy examples (everyone has their own deploy setup, so none is committed). Secrets live in `.env` (gitignored);
   `.env.example` is committed with placeholders.

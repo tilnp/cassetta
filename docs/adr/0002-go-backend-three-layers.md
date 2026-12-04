@@ -25,13 +25,14 @@ Options considered: TypeScript/Node, Python, Go.
   - `internal/api`: HTTP only (generated server, middleware, handlers that call services);
   - `internal/services`: use cases; depends on persistence *interfaces*;
   - `internal/persistence`: interfaces, with the SQLite implementation in `internal/persistence/sqlite`.
-  - `internal/domain`: types and pure logic (keys, credit splitting, resolution, time); imports nothing internal.
+  - `internal/domain`: types and pure logic (keys, credit splitting, resolution, time, search folding); imports
+    nothing outside `internal/domain` (its packages may import each other, e.g. `resolve` uses `keys` and `credits`).
 - An architecture test (built on `go list -deps`) fails when a layer skips another, e.g. `api` importing
-  `persistence/sqlite`, or `domain` importing anything internal.
+  `persistence/sqlite`, or a `domain` package importing anything outside `internal/domain`.
 - Logging with `log/slog` (JSON). `net/http` routing, with `chi` only if routing needs it.
 
 ## Consequences
 
 - Two languages in the repo (Go and TypeScript). The OpenAPI spec (ADR-0004) generates the types on both sides.
 - Swapping the database or the HTTP layer touches one layer.
-- The architecture test must be in place before feature code (M1).
+- The architecture test must be in place before feature code: it is M1's first slice.

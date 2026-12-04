@@ -3,8 +3,8 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M0. Only `cmd/cassetta` (a `version` command) and the web scaffold exist. The layout below is the plan
-> that milestones M1–M8 fill in.
+> Status: M0. Only `cmd/cassetta` (a `version` command) and the web scaffold exist. The layout below is the plan for
+> all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search and `rebuild` arrive from M9 on.
 
 ## Layers
 
@@ -23,8 +23,8 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
         │ implements
  internal/persistence/sqlite   goose migrations · sqlc queries · store implementation
 
- internal/domain     types, errors, Period; pure logic: keys, credits (split), resolve, time (LocalTS)
-                     importable by every layer, imports nothing internal
+ internal/domain     types, errors, Period; pure logic: keys, credits (split), resolve, time (LocalTS),
+                     search (SearchFold); importable by every layer, imports nothing outside internal/domain
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
 ```
@@ -49,15 +49,17 @@ local/                     gitignored: plan, machine notes, deploy scripts
 
 **Ingest** (export import and sync share it): raw listen → validate identity (ADR-0006) → split the artist credit
 (ADR-0008) → derive match keys (ADR-0010) → find or create artist, credit, release, track (ADR-0007, ADR-0009) →
-compute `local_ts` (ADR-0014) and the excluded bit (ADR-0012) → insert, ignoring duplicates. Batches of ~1,000 in
-one transaction through the single writer.
+compute `local_ts` (ADR-0014) and the excluded bit (ADR-0012) → insert. A duplicate (same listen identity) never
+changes its submitted columns; if its LB mapping columns changed, they are updated and the listen is re-resolved
+through these same steps (ADR-0017), otherwise it is ignored. Batches of ~1,000 in one transaction through the
+single writer. Every committed write bumps `db_generation` (from M3).
 
 **Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions;
 the stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation`
 (ADR-0013). Every ingest, sync and Apply ends by re-warming the all-time totals in the cache.
 
 **Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after
-a `VACUUM INTO` snapshot (ADR-0011). Payloads hold natural references so `cassetta rebuild` can replay them
+a `VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural references so `cassetta rebuild` can replay them
 (ADR-0028).
 
 ## Runtime layout

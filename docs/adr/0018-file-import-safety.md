@@ -28,5 +28,5 @@ traversal, huge lines, wrong file types, memory exhaustion).
 
 ## Consequences
 
-- Limits are configurable but have safe defaults; the defaults are checked against a real export once one is
-  available.
+- Limits are configurable but have safe defaults; the defaults are checked against the real export in `local/` in
+  M2's first slice (largest line, entry count, uncompressed size).

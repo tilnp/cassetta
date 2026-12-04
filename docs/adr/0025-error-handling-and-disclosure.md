@@ -11,9 +11,11 @@ enumeration.
 
 ## Decision
 
-- **5xx:** always `500` `application/problem+json` with a generic title and detail ("Something went wrong") and a
-  `requestId`. Never stack traces, SQL, file paths, upstream (ListenBrainz/CAA) messages or library errors. A small,
-  fixed set of generic 5xx messages may exist (e.g. "Service temporarily unavailable" with 503), nothing dynamic.
+- **5xx:** one of a fixed set of generic `application/problem+json` responses, each with a fixed title and detail
+  and a `requestId`: `500` "Something went wrong" (the default for every unexpected error) and `503` "Service
+  temporarily unavailable". Nothing dynamic. Never stack traces, SQL, file paths, upstream (ListenBrainz/CAA)
+  messages or library errors. Adding a status to the set is a change to this ADR. The health endpoints are the
+  exception: their 503 carries the health body (ADR-0021).
 - **4xx:** generic per status. A 400 lists only the failing field paths and the rule that failed, from validation;
   it never echoes submitted values. A 401 is the same for every login failure. 404 doesn't say whether something
   exists but is hidden from guests (hidden = not found for a guest).
