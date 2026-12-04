@@ -35,14 +35,14 @@ SQLite, React frontend, one Docker image. Start with [README.md](README.md), [do
 ## Commands
 
 ```bash
-make check        # the gate before every push: refcheck, Go fmt/lint/tests/govulncheck, web format/lint/types/tests/audit
+make check        # the gate before every push: refcheck, Go fmt/lint/tests (-race)/govulncheck, web format/lint/types/tests/audit
 make test         # Go + web tests
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
 make hooks        # once per clone: use .githooks (pre-commit checks, Conventional Commits)
 go test ./internal/version -run TestStringDefaultsToDev      # one Go test
 (cd web && npx vitest run src/App.test.tsx)                    # one web test file
-go tool -modfile=tools/go.mod golangci-lint run ./...        # pinned Go tools run from tools/go.mod
+go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...   # pinned Go tools (tools/go.mod); not ./..., which reaches web/node_modules
 ```
 
 Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).

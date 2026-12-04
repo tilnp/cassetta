@@ -5,6 +5,8 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 GO_TOOL  := go tool -modfile=tools/go.mod
+# Not ./...: npm packages may ship Go code under web/node_modules, which must not be tested, linted or scanned.
+GO_PKGS  := ./cmd/... ./internal/...
 WEB      := web
 WEB_DEPS := $(WEB)/node_modules/.package-lock.json
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
@@ -38,17 +40,18 @@ refcheck: ## Fail if a tracked file or path mentions the predecessor project
 	@if git ls-files | grep -iE '$(REF_PATTERN)' || git grep -nIiE '$(REF_PATTERN)'; then \
 		echo "refcheck: forbidden reference found (see above)"; exit 1; fi
 
-go-test: ## Go tests
-	go test -count=1 ./...
+# The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
+go-test: ## Go tests with the race detector
+	CGO_ENABLED=1 go test -race -count=1 $(GO_PKGS)
 
 go-lint: ## golangci-lint
-	$(GO_TOOL) golangci-lint run ./...
+	$(GO_TOOL) golangci-lint run $(GO_PKGS)
 
 go-fmt-check: ## Fail if Go files need formatting
 	$(GO_TOOL) golangci-lint fmt --diff
 
 go-vuln: ## Known vulnerabilities in Go dependencies
-	$(GO_TOOL) govulncheck ./...
+	$(GO_TOOL) govulncheck $(GO_PKGS)
 
 $(WEB_DEPS): $(WEB)/package.json $(WEB)/package-lock.json
 	cd $(WEB) && npm ci --no-audit --no-fund
