@@ -1,6 +1,6 @@
 # 0009. Track and release identity
 
-- **Status:** Accepted (export field coverage pending the M0 export scan)
+- **Status:** Accepted (export field coverage pending the export scan in M2's first slice)
 - **Date:** 2026-12-04
 
 ## Context
@@ -13,7 +13,12 @@ a different artist on every track; grouping a compilation by track artist splits
 
 - A **track** is a song across releases: keyed by its **primary artist** + track title key (ADR-0010). Each listen
   still records its **release**.
-- A **release** is keyed by its **album artist** + release title key. The album artist is, in order:
+- A **release** is keyed by its **album artist** + release title key. The release title key is derived from the
+  **submitted `release_name`** (edition labels stripped, ADR-0010), never from `release_group_name`: LB's
+  MusicBrainz mapping can be wrong, and correcting wrong matches is what this app is for. A listen without a
+  submitted release name has no release (`release_id` NULL).
+- `release_group_name` and `release_group_mbid` are attributes and merge-suggestion signals only (ADR-0007).
+- The album artist is, in order:
   1. the submitted `additional_info.release_artist_name` / `release_artist_names`, stored raw on the listen as
      `release_artist_name`;
   2. later, optionally, the MusicBrainz release-group artist (needs MusicBrainz lookups; turning it on is a key
@@ -27,5 +32,6 @@ a different artist on every track; grouping a compilation by track artist splits
 ## Consequences
 
 - Top tracks merges a song's single and album versions; top albums keeps releases apart unless edited.
-- **Pending:** how often scrobbles carry `release_artist_name(s)` decides how much step 3 is used. The M0 export scan
-  measures it once an export is supplied; the result is added here as an amendment.
+- **Pending:** how often scrobbles carry `release_artist_name(s)` decides how much step 3 is used, and how often
+  they lack a `release_name` decides how many listens have no release. The export is in `local/`; M2's first slice
+  measures both and adds the result here as an amendment.

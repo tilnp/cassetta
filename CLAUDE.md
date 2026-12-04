@@ -9,15 +9,21 @@ TODO into small steps first, each one test → implement → green. Record the s
 
 ## Session scope (very important)
 
-- One prompt = one unit of work: the single milestone (or TODO item) named in the prompt. Nothing more.
-- When that unit is done (all slices green, `make check` passes, pushed, PR opened, docs/TODO.md updated), STOP and
-  end the session. Do not start the next milestone, even if it seems small or obvious.
-- Before stopping, write a short handoff in docs/TODO.md under the unit: what was done, the PR link, what's next, and
-  any open question.
+- One prompt = one unit of work. By default the unit is one milestone. A prompt may name a single TODO item instead;
+  that work continues on the milestone's branch (created by the first session of the milestone). Nothing more.
+- When that unit is done (all slices green, `make check` passes, pushed, docs/TODO.md updated), STOP and end the
+  session. The milestone's PR opens when the whole milestone is complete, not after a single TODO item. Do not start
+  the next milestone, even if it seems small or obvious.
+- Before stopping, write a short handoff in docs/TODO.md under the unit: what was done, the PR link (if any), what's
+  next, and any open question.
 - If blocked (a failing test you can't fix, an unclear requirement, a decision that needs the owner): commit the work
-  in progress on the branch, write the blocker in the handoff, open a draft PR, and stop. Never guess on a decision
-  that belongs in an ADR.
-- Never start work on a branch whose PR is still open/unmerged unless the prompt says to address review comments on it.
+  in progress, write the blocker in the handoff, push the branch, open a **draft** PR whose title starts with `WIP:`,
+  and stop. Only such a draft WIP PR may be pushed with `make check` failing (the handoff names the failing check); a
+  PR marked ready always needs a green `make check`. Never guess on a decision that belongs in an ADR.
+- Once a milestone's PR is open (ready for review), never start work on that branch unless the prompt says to address
+  review comments on it. Before that, sessions continue on the milestone branch; a draft WIP PR doesn't block the
+  session that resumes after the owner has resolved the blocker, and that PR becomes the milestone's PR when it is
+  marked ready.
 - After every green slice: commit, push the branch, and tick the slice's sub-item in docs/TODO.md. Never leave more
   than one slice of work unpushed.
 - When starting or resuming: check the branch, `git status` and the docs/TODO.md handoff, run `make check`, and only
@@ -104,18 +110,20 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 ## Rules
 
 - **Workflow** (ADR-0026): branch per milestone (`feat/m1-walking-skeleton`, …), never commit on `main`.
-  Conventional Commits, one concern each. `make check` passes before every push. One PR per milestone with `gh`;
-  then **pause** for the owner's review. Never merge a PR, never force-push, never rewrite pushed history.
+  Conventional Commits, one concern each. `make check` passes before every push (the only exception is a draft
+  `WIP:` PR for blocked work, see Session scope). One PR per milestone with `gh`, opened when the milestone is
+  complete; then **pause** for the owner's review. Never merge a PR, never force-push, never rewrite pushed history.
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
   and docs, README, OpenAPI and `docs/TODO.md` updated in the same change.
 - **Spec first** (ADR-0004): a new endpoint goes into `docs/api/openapi.yaml` before its handler.
-- **Error disclosure** (ADR-0025): a 5xx is always a generic 500 problem+json with a `requestId`: no stack traces,
-  SQL, paths, upstream or library messages. 4xx are generic per status; 400 lists field paths and rules, never values;
+- **Error disclosure** (ADR-0025): a 5xx is one of a fixed set of generic problem+json responses (500 by default,
+  503 "Service temporarily unavailable") with a `requestId`: no stack traces, SQL, paths, upstream or library
+  messages. `/livez` and `/readyz` are the exception: their 503 carries the health JSON body (ADR-0021). 4xx are generic per status; 400 lists field paths and rules, never values;
   every login failure is the same 401. Details go only to the server log. Test both the body and the log line.
 - **Assume users are malicious** (ADR-0020): validate all input, enforce authorization and guest visibility in
   services, parameterized SQL only, outbound HTTP only to the allowlist, no secrets or PII in logs.
-- **Identity keys** come only from `internal/domain/keys` (ADR-0010). Never derive a key with `strings.ToLower` or
-  `norm.*` anywhere else.
+- **Identity keys** come only from `internal/domain/keys` (ADR-0010). `strings.ToLower` and `norm.*` appear only in
+  `internal/domain/keys` and `internal/domain/search` (SearchFold); a lint test forbids them elsewhere.
 - **Decisions** that are expensive to change are ADRs (`docs/adr/`, template `0000-template.md`). Update the digest
   below in the same change. Never guess a decision that belongs in an ADR: ask the owner.
 - **No references to the private predecessor project** in tracked files, code, tests, commits or PRs. Justify
@@ -134,10 +142,10 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 | 0003 | SQLite (modernc, pure Go), WAL, single writer; pragmas via DSN; CASCADE only for owned rows; goose; sqlc. |
 | 0004 | OpenAPI 3.1 spec first; oapi-codegen strict server; kin-openapi validation; RFC 9457 problem+json. |
 | 0005 | React 19/Vite/TS strict/Tailwind/TanStack Query; eight view states; skeletons are the real layout. |
-| 0006 | Listen identity `UNIQUE(account_id, listened_at, recording_msid)`; no msid or fractional time → rejected and counted. |
+| 0006 | Listen identity `UNIQUE(account_id, listened_at, recording_msid)`; no msid or fractional time → rejected and counted; submitted columns never rewritten, LB mapping columns may be. |
 | 0007 | Write-time entities; folded match keys decide identity; merges move keys; MBIDs are never match keys. |
-| 0008 | Credits: override > MB list > `artist_names` > separators, + title feats; a play counts for every credited artist. |
-| 0009 | Track = primary artist + title key (song across releases); release = album artist + title key; Various Artists. |
+| 0008 | Credits: override > MB list > `artist_names` > separators, + title feats; both lists stored; a play counts for every credited artist. |
+| 0009 | Track = primary artist + title key (song across releases); release = album artist + submitted release-name key; Various Artists. |
 | 0010 | Key version 1: fold = lower(NFC(trim)); track key strips remaster/feat.; album key strips edition labels. |
 | 0011 | Edits staged in a tray, previewed in a SAVEPOINT, Apply final after a VACUUM INTO snapshot; every UNIQUE handled. |
 | 0012 | Hidden: out of charts, still in totals. Excluded: counts nowhere. `excluded` bits kept by one function. |
@@ -145,7 +153,7 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 | 0014 | Raw UTC `listened_at` + derived `local_ts` (one writer); periods are integer ranges; never SQLite `'localtime'`. |
 | 0015 | One admin (argon2id hash in env), DB sessions (hashed tokens), httpOnly SameSite=Strict, CSRF header, rate limits. |
 | 0016 | LB username only in `accounts` (one current); shared catalog; user change = keep (dormant) or delete (+ cleanup). |
-| 0017 | Sync: backward `max_ts` paging, 429 handling, 7-day lookback, staging + atomic swap, vanished guard. |
+| 0017 | Sync: backward `max_ts` paging, 429 handling, 7-day lookback, re-mapped listens re-resolved, staging + atomic swap, vanished guard. |
 | 0018 | Import: streamed upload, magic bytes, zip read in bounded streams, names validated, nothing extracted, fuzzed. |
 | 0019 | Backup: logical zip (manifest + NDJSON); restore into a fresh DB, validate, swap; never open an uploaded SQLite file. |
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist; no secrets/PII in logs; vuln checks. |
@@ -153,7 +161,7 @@ Go 1.27 (`go.mod`), Node 24 (`web/package.json` engines).
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
 | 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push; plain `.githooks`. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
-| 0025 | Generic 5xx with `requestId`; generic 4xx; details only in logs. |
-| 0026 | Conventional Commits, branch per milestone, PR per milestone then pause; `local/` for plan/notes/deploy. |
+| 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs. |
+| 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; draft WIP PR when blocked; `local/` for plan/notes/deploy. |
 | 0027 | Search: FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by visibility and current-account plays. |
 | 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays; incremental == rebuilt. |

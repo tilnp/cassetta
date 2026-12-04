@@ -11,15 +11,20 @@ at rows that no longer exist after a rebuild.
 
 ## Decision
 
-- Entities, keys and credits are a **materialization** of raw listens + applied edits. Raw listen columns are never
-  rewritten.
+- Entities, keys and credits are a **materialization** of raw listens + applied edits. A raw listen is its
+  **submitted** columns, never rewritten, plus its **LB mapping** columns, which a sync may update when ListenBrainz
+  re-maps the listen; the listen is then re-resolved through the ingest path (ADR-0006, ADR-0017). A rebuild uses
+  the mapping as currently stored.
 - `keys.Version` is stored as `settings.key_version`.
 - Every change payload records **natural references**: entity kind, scope artist key, key under its version, and the
-  raw spellings involved at apply time. Ids are only a cache. The same holds for art overrides, home pins and
-  suggestion dismissals (`entity_ref` JSON).
+  raw spellings involved at apply time. Ids are only a cache. The same holds for every other table that points at
+  entities, with one `*_ref` JSON column per referenced entity: `entity_ref` for art overrides (`images`) and home
+  pins, `a_ref` / `b_ref` for suggestion dismissals, `track_ref` / `from_release_ref` / `to_release_ref` for track
+  release rules.
 - **Rebuild** (`cassetta rebuild`): re-ingest all raw listens into fresh tables with the current key version, replay
-  the applied changesets in order (re-resolving refs through their raw spellings), re-attach art, pins and
-  dismissals, run the invariant checks, then swap atomically. A ref that no longer resolves is reported, not
+  the applied changesets in order (re-resolving refs through their raw spellings), re-attach art, pins, dismissals
+  and track release rules by their refs (rules are upserted by their key, so a replayed "move track to release"
+  and the re-attach can't duplicate one), run the invariant checks, then swap atomically. A ref that no longer resolves is reported, not
   guessed.
 - Key test: after any sequence of ingests and edits, **incremental state equals rebuilt state**.
 - From M3 on, nothing may depend on entity ids surviving a rebuild (URLs use ids but tolerate a 404 after a rebuild;

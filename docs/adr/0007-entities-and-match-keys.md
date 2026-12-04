@@ -19,12 +19,14 @@ track, and the admin needs to merge and split them.
   target without any rule lookup at read time.
 - MusicBrainz ids (`entity_mbids`) are **attributes and a merge-suggestion signal, never match keys**: matching on
   them would import exactly the mis-matches the app is meant to correct.
-- Each listen stores its resolved `track_id`, `release_id` and `credit_id` next to its raw columns. Apply rewrites
-  the resolved columns; raw columns are never rewritten.
+- Each listen stores its resolved `track_id`, `release_id` and `credit_id` next to its submitted and LB mapping
+  columns (ADR-0006). Apply and re-resolution after a mapping change rewrite the resolved columns; submitted columns
+  are never rewritten, and mapping columns change only through sync (ADR-0017).
 - All of this is derived from raw listens + applied edits and can be rebuilt (ADR-0028).
 
 ## Consequences
 
 - Reads are plain joins on ids, with no alias resolution per query.
 - Merges are writes that touch listens and keys and must handle every unique constraint they cross (ADR-0011).
-- One package owns all key derivation; a lint test forbids ad-hoc `strings.ToLower`/`norm.*` elsewhere.
+- One package owns all key derivation; a lint test forbids `strings.ToLower`/`norm.*` outside `domain/keys` and
+  `domain/search` (SearchFold, ADR-0010).

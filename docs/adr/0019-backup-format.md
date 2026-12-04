@@ -12,8 +12,9 @@ untrusted database file (a large attack surface) and would tie backups to the sc
 
 - A backup is a **logical zip**: `manifest.json` (format version, app version, created at, per-table row counts and
   SHA-256 checksums) plus one NDJSON file per table.
-- Contents: accounts, listens (raw and resolved columns), entities, keys, credits, credit overrides, settings,
-  themes, art overrides, pins, dismissals and the applied changeset history. Not included: sessions and the image
+- Contents: accounts, listens (submitted, LB mapping and resolved columns), entities, keys, credits, credit
+  overrides, settings, themes, art overrides, pins, dismissals, track release rules and the applied changeset
+  history. Not included: sessions and the image
   cache (rebuildable), the admin credential (env).
 - **Restore** streams the zip with the same limits as the import (ADR-0018) into a **fresh database**, validates
   counts and checksums, runs migrations (older format versions are converted) and the invariant checks, then swaps

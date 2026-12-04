@@ -24,8 +24,8 @@ is applied, and need their own repair code.
 
 Synthetic data on the development machine: 1M listens over 2016–2026 (more recent years denser), 8,000 artists,
 12,000 credits (30% with 2–3 artists), 12,000 releases, 40,000 tracks with Zipf-distributed popularity.
-modernc.org/sqlite v1.64.0 (SQLite 3.54.1), WAL, `ANALYZE` run. The spike code is throwaway and not committed; M7
-adds a proper synthetic generator and benchmarks to the repo.
+modernc.org/sqlite v1.64.0 (SQLite 3.54.1), WAL, `ANALYZE` run. The spike code is throwaway and not committed; M3
+adds a proper synthetic generator (`tools/synth`, for the ingest throughput test) and M7 the stats benchmarks.
 
 **1. Planned indexes** (`stats (account_id, local_ts, excluded, track_id, release_id, credit_id, duration_ms)` plus
 narrow entity indexes `(account_id, <entity>_id, local_ts)`): **the budget fails** for all-time.

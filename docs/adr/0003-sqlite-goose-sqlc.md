@@ -16,14 +16,16 @@ gain; a single file under `/data` is easy to back up and move.
   use a pool.
 - Every pooled connection sets its pragmas through the DSN: `foreign_keys(1)`, `busy_timeout`, `journal_mode(WAL)`.
   A test checks `PRAGMA foreign_keys` on every connection of the pool.
-- Foreign keys: `ON DELETE CASCADE` only where the child is owned by its parent (listens and sync runs by their
-  account, match keys by their entity, credit artists by their credit, changes by their changeset). `RESTRICT`
-  everywhere else, so a missed reference fails loudly instead of deleting data.
+- Foreign keys: `ON DELETE CASCADE` only where the child is owned by its parent (listens, sync runs and import jobs
+  by their account, staging listens by their sync run, match keys by their entity, credit artists by their credit,
+  changes by their changeset). `RESTRICT` everywhere else (including `track_release_rules`, which edits maintain),
+  so a missed reference fails loudly instead of deleting data.
 - Schema changes are versioned `goose` migrations embedded in the binary. Never edit a released migration.
 - Queries are written in SQL and compiled with `sqlc` into typed Go. Parameterized SQL only; dynamic SQL is limited
   to choosing among fixed fragments (e.g. a sort column from an enum).
-- After bulk writes (import, full sync, Apply) the store runs `PRAGMA optimize` (and `ANALYZE` after an import),
-  because the query planner's index choice depends on statistics (see ADR-0013).
+- After bulk writes the store refreshes the planner's statistics: `ANALYZE` after an import, `PRAGMA optimize` after
+  every sync (incremental, full or range) and after Apply, because the query planner's index choice depends on
+  statistics (ADR-0013, amendment item 3).
 
 ## Consequences
 

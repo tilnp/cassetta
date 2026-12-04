@@ -20,11 +20,13 @@ Listens belong to an LB user; catalog fixes (merges, renames, hides) are about m
     reactivates it.
   - **Delete:** a typed confirmation, and a backup export is offered first (ADR-0019). Then in one transaction: the
     account's listens and owned rows are deleted (explicit ordered deletes, not a cascade chain), then the entities
-    (with their keys, credits, MBIDs and art) no longer referenced by any remaining listen of any account. The
+    (with their keys, credits, MBIDs, art and track release rules) no longer referenced by any remaining listen of any account. The
     cleanup is scoped to what this delete orphaned, so dormant accounts keep their catalog. With no other account
     left this is a full data reset; settings and themes stay.
 - Search only returns entities with at least one counted listen in the current account (ADR-0027), so a dormant
-  account's catalog doesn't leak into the current one's search.
+  account's catalog doesn't leak into the current one's search. The one exception is admin-only: the admin may opt
+  to include zero-play entities (to find and fix catalog rows), which can show the admin a dormant account's
+  catalog. Guests never get zero-play entities.
 
 ## Consequences
 

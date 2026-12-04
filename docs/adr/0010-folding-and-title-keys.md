@@ -1,6 +1,6 @@
 # 0010. Folding and title keys (key version 1)
 
-- **Status:** Accepted (export tag frequencies pending the M0 export scan)
+- **Status:** Accepted (export tag frequencies pending the export scan in M2's first slice)
 - **Date:** 2026-12-04
 
 ## Context
@@ -31,5 +31,5 @@ noise that doesn't change the song: remaster tags, featured-artist parts, editio
 
 - "Song - Remastered 2011" and "Song" are one track; "Song (Live)" is another.
 - A lint test forbids `strings.ToLower`/`norm.*` outside `domain/keys` and `domain/search`.
-- **Pending:** the M0 export scan counts feat., remaster and edition tags in a real export, to check these rules
-  against real data before M2.
+- **Pending:** the export scan (M2's first slice, on the export in `local/`) counts feat., remaster and edition tags,
+  to check these rules against real data before the key slices.
