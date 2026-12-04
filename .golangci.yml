@@ -1,0 +1,15 @@
+version: "2"
+run:
+  timeout: 5m
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable: [bodyclose, errorlint, gosec, misspell, nilerr, noctx, revive, rowserrcheck, sqlclosecheck, unparam]
+  exclusions:
+    paths: [local/, web/]
+formatters:
+  enable: [gofumpt, goimports]
+  settings:
+    goimports:
+      local-prefixes: [github.com/tilnp/cassetta]
+  exclusions:
+    paths: [local/, web/]
