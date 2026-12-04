@@ -1,0 +1,30 @@
+# 0007. Entities and match keys
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+
+## Context
+
+Scrobblers spell the same artist, album or track differently, and ListenBrainz's MusicBrainz mapping is sometimes
+wrong; wrong matches are a main reason this app exists. Statistics need a stable entity per artist, release and
+track, and the admin needs to merge and split them.
+
+## Decision
+
+- Artists, releases and tracks are rows created at **write time** (ingest), one catalog shared by all accounts.
+- Identity is decided by **match keys**: folded strings produced only by `domain/keys` (ADR-0010).
+  `artist_keys(key → artist_id)`, `release_keys(scope_artist_id, key → release_id)`,
+  `track_keys(scope_artist_id, key → track_id)`.
+- A merge **moves the source's keys to the target**, so later scrobbles of the merged-away spelling resolve to the
+  target without any rule lookup at read time.
+- MusicBrainz ids (`entity_mbids`) are **attributes and a merge-suggestion signal, never match keys**: matching on
+  them would import exactly the mis-matches the app is meant to correct.
+- Each listen stores its resolved `track_id`, `release_id` and `credit_id` next to its raw columns. Apply rewrites
+  the resolved columns; raw columns are never rewritten.
+- All of this is derived from raw listens + applied edits and can be rebuilt (ADR-0028).
+
+## Consequences
+
+- Reads are plain joins on ids, with no alias resolution per query.
+- Merges are writes that touch listens and keys and must handle every unique constraint they cross (ADR-0011).
+- One package owns all key derivation; a lint test forbids ad-hoc `strings.ToLower`/`norm.*` elsewhere.

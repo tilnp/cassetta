@@ -1,0 +1,90 @@
+# 0013. Stats without counters
+
+- **Status:** Accepted; **amendment proposed (owner decision needed before M3)**, see the M0 benchmark below
+- **Date:** 2026-12-04
+
+## Context
+
+Every statistic is asked for over an arbitrary period (all time, a year, a month, a custom range) and must survive
+merges and exclusions. Stored counters (plays per entity) only serve all time, drift whenever a merge or exclusion
+is applied, and need their own repair code.
+
+## Decision
+
+- No counters. Stats are live `GROUP BY` queries over covering indexes on `listens`, plus a result cache keyed by a
+  `db_generation` number that every write bumps.
+- Top artists aggregates per `credit_id` first, then joins `credit_artists` (WITHOUT ROWID, clustered on
+  `credit_id`).
+- Budget: **p95 ≤ 250 ms at 1M listens** for all-time and per-year top artists, releases and tracks, the heatmap
+  and totals, measured on the pure-Go driver.
+- A rollup table (e.g. `daily_counts`) is added only if the budget fails and no index fixes it.
+
+## M0 benchmark (2026-12-04)
+
+Synthetic data on the development machine: 1M listens over 2016–2026 (more recent years denser), 8,000 artists,
+12,000 credits (30% with 2–3 artists), 12,000 releases, 40,000 tracks with Zipf-distributed popularity.
+modernc.org/sqlite v1.64.0 (SQLite 3.54.1), WAL, `ANALYZE` run. The spike code is throwaway and not committed; M7
+adds a proper synthetic generator and benchmarks to the repo.
+
+**1. Planned indexes** (`stats (account_id, local_ts, excluded, track_id, release_id, credit_id, duration_ms)` plus
+narrow entity indexes `(account_id, <entity>_id, local_ts)`): **the budget fails** for all-time.
+
+| Query | p50 | p95 |
+|---|---|---|
+| top artists, all time | 1243 ms | 1323 ms |
+| top tracks, all time | 1287 ms | 1751 ms |
+| top releases, all time | 1273 ms | 1344 ms |
+| top artists / tracks / releases, one year | 63 / 549 / 60 ms | 71 / 1163 / 64 ms |
+| heatmap (days), all time / one year | 239 / 37 ms | 239 / 37 ms |
+| totals incl. 3× `COUNT(DISTINCT)`, all time / one year | 550 / 92 ms | 585 / 92 ms |
+| one artist's latest listens | 0.1 ms | 0.4 ms |
+
+The query plans show why: the stats index is read in `local_ts` order and every `GROUP BY` sorts in a temp B-tree.
+
+**2. Driver comparison** on the same database (same queries, all time):
+
+| | modernc (pure Go) | mattn (cgo) |
+|---|---|---|
+| top tracks, stats index only | 1640 ms | 892 ms |
+| top artists, stats index only | 1633 ms | 874 ms |
+| top tracks, + covering `(account_id, track_id, excluded, duration_ms)` | 127 ms | 65 ms |
+| top artists, + covering `(account_id, credit_id, excluded, duration_ms)` | 99 ms | 50 ms |
+
+The cgo driver is about 2× faster, but the index matters far more than the driver.
+
+**3. Entity indexes made covering and ranged**, `(account_id, <entity>_id, local_ts, excluded, duration_ms)` for
+track, release and credit, replacing the narrow ones; modernc; the planner chooses (p50 / max of 9 runs):
+
+| Query | all time | one year (2025) | one month | an early year (2017) |
+|---|---|---|---|---|
+| top artists | 119 / 119 ms | 61 / 62 ms | 9 / 10 ms | 20 / 25 ms |
+| top tracks | 150 / 180 ms | 77 / 78 ms | 7 / 8 ms | 13 / 13 ms |
+| top releases | 117 / 118 ms | 60 / 60 ms | 7 / 7 ms | 12 / 12 ms |
+
+With statistics present, SQLite picks the entity index for all time (no temp B-tree for tracks) and the stats
+index for short ranges. Building the three indexes took 3.6 s; the database grew from 303 MB to 320 MB. Ingest
+throughput with the wider indexes was not re-measured (32.7k listens/s with the narrow ones, batches of 1,000).
+
+Other measurements: rebuilding `local_ts` for 1M rows after a timezone change takes 13.3 s in one transaction
+(ADR-0014); FTS5 trigram is available (ADR-0027).
+
+## Proposed amendment (not applied; owner decides before M3)
+
+1. Replace the narrow entity indexes with covering ones: `(account_id, track_id, local_ts, excluded, duration_ms)`,
+   and the same for `release_id` and `credit_id`. Keep the `stats` index for short ranges and the heatmap.
+2. Keep modernc (static build). The covering indexes meet the budget without cgo; mattn stays a fallback.
+3. Run `ANALYZE` after an import and `PRAGMA optimize` after a sync or Apply, so the planner keeps choosing well
+   (ADR-0003).
+4. Totals: don't compute three `COUNT(DISTINCT)` in one query. Take the distinct counts from the top lists'
+   `COUNT(*) OVER ()` totals or from the cache; re-measure in M7.
+5. No rollup table for now.
+6. Re-measure ingest throughput with the wider indexes in M3, and the whole set in M7.
+
+Alternatives: switch to mattn/go-sqlite3 (about 2× faster, loses the static build and adds cgo to the image), or a
+daily rollup (fast at any range, but a second source of truth to keep in sync under merges).
+
+## Consequences
+
+- Stats are always consistent with edits; the cache must be invalidated on every write (generation bump).
+- Index design is part of the stats contract: M7 adds the benchmarks with these budgets (`make bench`), run before
+  every PR that touches stats queries or listen indexes.

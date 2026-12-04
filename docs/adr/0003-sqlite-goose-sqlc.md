@@ -1,0 +1,33 @@
+# 0003. SQLite with goose migrations and sqlc
+
+- **Status:** Accepted
+- **Date:** 2026-12-04
+
+## Context
+
+One user's listening history is at most a few million rows. A database server would add operations work for no
+gain; a single file under `/data` is easy to back up and move.
+
+## Decision
+
+- SQLite through `modernc.org/sqlite` (pure Go, so `CGO_ENABLED=0` and a static binary). M0 measured v1.64.0,
+  which bundles SQLite 3.54.1.
+- One file, `/data/cassetta.db`, in WAL mode. Writes go through a single writer (one connection or a mutex); reads
+  use a pool.
+- Every pooled connection sets its pragmas through the DSN: `foreign_keys(1)`, `busy_timeout`, `journal_mode(WAL)`.
+  A test checks `PRAGMA foreign_keys` on every connection of the pool.
+- Foreign keys: `ON DELETE CASCADE` only where the child is owned by its parent (listens and sync runs by their
+  account, match keys by their entity, credit artists by their credit, changes by their changeset). `RESTRICT`
+  everywhere else, so a missed reference fails loudly instead of deleting data.
+- Schema changes are versioned `goose` migrations embedded in the binary. Never edit a released migration.
+- Queries are written in SQL and compiled with `sqlc` into typed Go. Parameterized SQL only; dynamic SQL is limited
+  to choosing among fixed fragments (e.g. a sort column from an enum).
+- After bulk writes (import, full sync, Apply) the store runs `PRAGMA optimize` (and `ANALYZE` after an import),
+  because the query planner's index choice depends on statistics (see ADR-0013).
+
+## Consequences
+
+- No cgo, simple cross-builds, distroless static image.
+- The pure-Go driver is about 2× slower than the cgo one on heavy aggregates (M0 spike, ADR-0013); the index design
+  has to compensate.
+- `sqlc diff` and a check that generated code is up to date join `make check` when queries exist (M3).

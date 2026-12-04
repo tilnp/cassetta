@@ -1,0 +1,35 @@
+# Architecture decision records
+
+One file per decision: `NNNN-title.md`, from [the template](0000-template.md). Superseded records stay, marked as
+such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-go-backend-three-layers.md) | Go backend in three layers | Accepted |
+| [0003](0003-sqlite-goose-sqlc.md) | SQLite with goose migrations and sqlc | Accepted |
+| [0004](0004-openapi-spec-first-problem-json.md) | OpenAPI spec first, RFC 9457 errors | Accepted |
+| [0005](0005-frontend-stack-and-view-states.md) | Frontend stack and view-state model | Accepted |
+| [0006](0006-listen-identity.md) | Listen identity | Accepted, export scan pending |
+| [0007](0007-entities-and-match-keys.md) | Entities and match keys | Accepted |
+| [0008](0008-artist-credits.md) | Artist credits | Accepted |
+| [0009](0009-track-and-release-identity.md) | Track and release identity | Accepted, export scan pending |
+| [0010](0010-folding-and-title-keys.md) | Folding and title keys (key version 1) | Accepted, export scan pending |
+| [0011](0011-staged-edits.md) | Staged edits, Apply is final | Accepted |
+| [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted |
+| [0013](0013-stats-without-counters.md) | Stats without counters | Accepted, **amendment proposed** |
+| [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted |
+| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted |
+| [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted |
+| [0017](0017-sync.md) | Sync with ListenBrainz | Accepted |
+| [0018](0018-file-import-safety.md) | File import safety | Accepted |
+| [0019](0019-backup-format.md) | Backup format | Accepted |
+| [0020](0020-security-baseline.md) | Security baseline | Accepted |
+| [0021](0021-health-checks.md) | Health checks | Accepted |
+| [0022](0022-cover-art.md) | Cover art | Accepted |
+| [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted |
+| [0024](0024-config.md) | Configuration | Accepted |
+| [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted |
+| [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted |
+| [0027](0027-search.md) | Search | Accepted |
+| [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted |
