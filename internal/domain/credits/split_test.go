@@ -52,3 +52,19 @@ func TestSplitCustomSeparators(t *testing.T) {
 	r = credits.Rules{Separators: []string{" f", " feat. "}}
 	checkSplit(t, r, map[string][]string{"A feat. B": {"A", "B"}})
 }
+
+func TestSplitNeverSplit(t *testing.T) {
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Tyler, The Creator":                     {"Tyler, The Creator"},
+		"Tyler, The Creator, Frank Ocean":        {"Tyler, The Creator", "Frank Ocean"},
+		"Frank Ocean, Tyler, The Creator":        {"Frank Ocean", "Tyler, The Creator"},
+		"Frank Ocean feat. tyler, the creator":   {"Frank Ocean", "tyler, the creator"},
+		"TYLER,   THE CREATOR":                   {"TYLER,   THE CREATOR"},
+		"Tyler, The Creatorz":                    {"Tyler", "The Creatorz"},
+		"Earth, Wind & Fire, Tyler, The Creator": {"Earth, Wind & Fire", "Tyler, The Creator"},
+		"Tyler, The Creator, Tyler, The Creator": {"Tyler, The Creator"},
+	})
+	r := credits.Rules{Separators: []string{", "}, NeverSplit: []string{"A, B", "A, B, C"}}
+	// The longest never-split entry wins.
+	checkSplit(t, r, map[string][]string{"A, B, C, D": {"A, B, C", "D"}, "A, B, D": {"A, B", "D"}})
+}

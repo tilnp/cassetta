@@ -14,31 +14,53 @@ import (
 type Rules struct {
 	// Separators split a raw artist string, matched case-insensitively.
 	Separators []string
+	// NeverSplit names contain a separator but are one artist. They match by identity fold, only as whole
+	// separator-delimited parts, so "Tyler, The Creatorz" still splits.
+	NeverSplit []string
 }
 
 // DefaultRules are the rules of a fresh installation.
 func DefaultRules() Rules {
 	return Rules{
 		Separators: []string{", ", "•", " feat. ", " ft. ", " featuring "},
+		NeverSplit: []string{
+			"Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills, Nash & Young", "Crosby, Stills & Nash",
+			"Emerson, Lake & Palmer", "Blood, Sweat & Tears", "Peter, Bjorn and John",
+		},
 	}
 }
 
-// Split splits a raw artist string on the separators. Parts are trimmed, empty parts dropped and duplicates
-// (by identity fold) removed, keeping the first spelling. A string that splits to nothing stays one artist, so the
-// result is never empty.
+// Split splits a raw artist string on the separators, keeping never-split names whole (the longest match wins).
+// Parts are trimmed, empty parts dropped and duplicates (by identity fold) removed, keeping the first spelling. A
+// string that splits to nothing stays one artist, so the result is never empty.
 func (r Rules) Split(raw string) []string {
-	var parts []string
+	var segs [][2]int // [start, end) of each part between separators
 	start := 0
 	for i := 0; i < len(raw); {
 		if n := r.separatorAt(raw, i); n > 0 {
-			parts = append(parts, raw[start:i])
+			segs = append(segs, [2]int{start, i})
 			i += n
 			start = i
 			continue
 		}
 		i++
 	}
-	parts = append(parts, raw[start:])
+	segs = append(segs, [2]int{start, len(raw)})
+	never := map[string]bool{}
+	for _, n := range r.NeverSplit {
+		never[keys.Fold(n)] = true
+	}
+	var parts []string
+	for i := 0; i < len(segs); {
+		end := i
+		for j := i + 1; j < len(segs); j++ {
+			if never[keys.Fold(raw[segs[i][0]:segs[j][1]])] {
+				end = j
+			}
+		}
+		parts = append(parts, raw[segs[i][0]:segs[end][1]])
+		i = end + 1
+	}
 	if names := dedupe(parts); len(names) > 0 {
 		return names
 	}
