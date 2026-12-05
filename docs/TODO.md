@@ -135,7 +135,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
 - [x] SQLite open with DSN pragmas (`internal/persistence/sqlite`). Test: `foreign_keys = 1`, `journal_mode = wal` and
       `busy_timeout` on every pooled connection
 - [x] Single writer. Test: 50 concurrent write transactions all commit; none gets `SQLITE_BUSY`
-- [ ] Read pool. Test: a read completes while a write transaction is open (WAL)
+- [x] Read pool. Test: a read completes while a write transaction is open (WAL)
 - [ ] goose runner with embedded migrations (none until M3's `0001`); version check helper. Tests with a test-only
       migrations FS: up, "behind" and "ahead" detected, an empty FS is current at version 0
 - [ ] `/livez` 200; `/readyz` 200 / 503 (DB down, migrations behind), both with the health body, not problem+json
