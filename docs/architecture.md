@@ -95,7 +95,8 @@ JSON lines on stderr (`log/slog`, level from `CASSETTA_LOG_LEVEL`). Every reques
 id, method, route pattern, status, duration. Never the query string, headers, cookies, bodies or path values, which
 may carry usernames or secrets (ADR-0020). The request id is also the `X-Request-Id` response header and the
 `requestId` of a problem body, so a user's report leads to the log line (ADR-0025). A 5xx logs the error chain (`request failed`) and a
-panic logs its value and stack (`panic`); the response body stays generic.
+panic logs its value and stack (`panic`); the response body stays generic. A panic after the response has started
+aborts the connection (`http.ErrAbortHandler`), so the client never takes a truncated body for a complete one.
 
 ## Runtime layout
 

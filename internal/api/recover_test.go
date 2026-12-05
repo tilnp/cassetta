@@ -3,7 +3,9 @@ package api_test
 import (
 	"bytes"
 	"io"
+	"log"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -56,17 +58,35 @@ func TestRecoverPanicIsGeneric500(t *testing.T) {
 	}
 }
 
-func TestRecoverAfterResponseStartedWritesNothingMore(t *testing.T) {
+// A panic after the response started must not end it as if it were complete: the connection is aborted so the
+// client sees a broken response, never a truncated 200 it could cache or parse.
+func TestRecoverAfterResponseStartedAbortsTheConnection(t *testing.T) {
 	var buf bytes.Buffer
 	h := panicChain(&buf, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, "partial")
+		_, _ = io.WriteString(w, `{"partial":`)
+		_ = http.NewResponseController(w).Flush()
 		panic("late")
 	}))
-	rec := serve(t, h, newReq(t, http.MethodGet, "/", nil))
-	if rec.Code != 200 || rec.Body.String() != "partial" {
-		t.Fatalf("got %d %q, want the partial response untouched", rec.Code, rec.Body)
+	srv := httptest.NewUnstartedServer(h)
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(buf.String(), `"msg":"panic"`) {
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err == nil {
+		t.Fatalf("read %q without an error, want an aborted connection", body)
+	}
+	srv.Close() // waits for the handler, so the log is complete
+	if !strings.Contains(buf.String(), `"msg":"panic"`) || !strings.Contains(buf.String(), "late") {
 		t.Fatalf("panic not logged: %s", buf.String())
 	}
 }
