@@ -12,7 +12,7 @@ import (
 var dashes = []string{" - ", " – ", " — "}
 
 // trailingGroup splits s into what comes before its last group and that group's content. ok is false when s ends in
-// neither a bracket group nor a dashed tail, or the brackets don't balance.
+// neither a bracket group nor a dashed tail (cut only outside brackets), or the brackets don't balance.
 func trailingGroup(s string) (rest, content string, ok bool) {
 	if strings.HasSuffix(s, ")") || strings.HasSuffix(s, "]") {
 		open := matchingOpen(s)
@@ -21,16 +21,35 @@ func trailingGroup(s string) (rest, content string, ok bool) {
 		}
 		return strings.TrimRight(s[:open], " "), s[open+1 : len(s)-1], true
 	}
-	at, width := -1, 0
-	for _, d := range dashes {
-		if i := strings.LastIndex(s, d); i > at {
-			at, width = i, len(d)
-		}
-	}
+	at, width := lastTopDash(s)
 	if at < 0 {
 		return "", "", false
 	}
 	return s[:at], s[at+width:], true
+}
+
+// lastTopDash returns the index and width of the last dash separator outside brackets, or -1.
+func lastTopDash(s string) (at, width int) {
+	at = -1
+	depth := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(', '[':
+			depth++
+		case ')', ']':
+			depth = max(0, depth-1)
+		case ' ':
+			if depth > 0 {
+				continue
+			}
+			for _, d := range dashes {
+				if strings.HasPrefix(s[i:], d) {
+					at, width = i, len(d)
+				}
+			}
+		}
+	}
+	return at, width
 }
 
 // matchingOpen returns the index of the bracket that opens the group closed by s's last byte, or -1. Round and

@@ -1,0 +1,19 @@
+package keys_test
+
+import "testing"
+
+// Regression tests for the M2 branch review (docs/TODO.md, M2 review).
+
+// A dash inside brackets is not a dashed tail.
+func TestDashInsideBrackets(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song (Live - 2011) Remastered", key: "song (live - 2011) remastered"},
+		{in: "Song (Live - 2011) - Remastered", key: "song (live - 2011)"},
+		{in: "Song [A - B] x", key: "song [a - b] x"},
+	})
+	checkRelease(t, map[string]string{
+		"Album (Vol - Deluxe) Edition":  "album (vol - deluxe) edition",
+		"Song (Live - 2011) Remastered": "song (live - 2011) remastered",
+		"Album (Vol - 2) - Deluxe":      "album (vol - 2)",
+	})
+}
