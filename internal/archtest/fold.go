@@ -37,7 +37,7 @@ var caseFuncs = []string{
 var foldFuncs = map[string][]string{
 	"strings": caseFuncs,
 	"bytes":   caseFuncs,
-	"unicode": {"ToLower", "ToUpper", "ToTitle", "To", "SimpleFold", "SpecialCase", "TurkishCase", "AzeriCase"},
+	"unicode": {"ToLower", "ToUpper", "ToTitle", "To", "SimpleFold", "SpecialCase", "TurkishCase", "AzeriCase", "CaseRanges"},
 }
 
 // FoldUse is one forbidden use of a folding function or package.
@@ -139,10 +139,12 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
 			if id, ok := x.X.(*ast.Ident); ok {
-				if pkg, ok := local[id.Name]; ok && slices.Contains(foldFuncs[pkg], x.Sel.Name) {
-					use(x.Pos(), pkg+"."+x.Sel.Name)
+				if pkg, ok := local[id.Name]; ok {
+					if slices.Contains(foldFuncs[pkg], x.Sel.Name) {
+						use(x.Pos(), pkg+"."+x.Sel.Name)
+					}
+					return false
 				}
-				return false
 			}
 			inspect(x.X)
 			return false
