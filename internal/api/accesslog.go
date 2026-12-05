@@ -23,7 +23,8 @@ func Routed(mux http.Handler) http.Handler {
 	})
 }
 
-// AccessLog writes one JSON line per request: request id, method, route pattern, status and duration. Never the
+// AccessLog writes one JSON line per request: request id, method, route pattern, status and duration, plus
+// aborted=true when the connection was dropped. Never the
 // path's values, the query string, headers, cookies or the body: they may hold usernames or secrets (ADR-0020).
 func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -32,13 +33,28 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 			rt := &route{}
 			sw := &statusWriter{ResponseWriter: w}
 			defer func() {
-				logger.LogAttrs(r.Context(), slog.LevelInfo, "request",
+				// A panic reaching here is http.ErrAbortHandler (Recover turns every other one into a 500, or into
+				// this when the response had started): the connection is dropped, so the line says so, with the
+				// status actually sent (0 if none), and the panic goes on to net/http.
+				v := recover()
+				status := sw.statusOr200()
+				if v != nil {
+					status = sw.status
+				}
+				attrs := []slog.Attr{
 					slog.String("requestId", RequestIDFrom(r.Context())),
 					slog.String("method", r.Method),
 					slog.String("route", rt.pattern),
-					slog.Int("status", sw.statusOr200()),
+					slog.Int("status", status),
 					slog.Float64("durationMs", float64(time.Since(start).Microseconds())/1000),
-				)
+				}
+				if v != nil {
+					attrs = append(attrs, slog.Bool("aborted", true))
+				}
+				logger.LogAttrs(r.Context(), slog.LevelInfo, "request", attrs...)
+				if v != nil {
+					panic(v)
+				}
 			}()
 			next.ServeHTTP(sw, r.WithContext(context.WithValue(r.Context(), routeKey, rt)))
 		})
