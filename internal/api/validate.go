@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -57,17 +58,22 @@ func (v *Validator) FindRoute(r *http.Request) (*routers.Route, map[string]strin
 	if !ok {
 		return nil, nil, false
 	}
-	return route, pathParams(route.Path, r.URL.Path), true
+	return route, pathParams(route.Path, r.URL.EscapedPath()), true
 }
 
-// pathParams maps {name} segments of an OpenAPI path template to the request path's segments. The ServeMux has
-// already matched the template, so the segments line up.
-func pathParams(template, path string) map[string]string {
+// pathParams maps {name} segments of an OpenAPI path template to the request path's segments. Like the ServeMux,
+// it splits the escaped path and unescapes each segment, so "%2F" stays inside its segment and the value checked is
+// the value r.PathValue gives the handler.
+func pathParams(template, escapedPath string) map[string]string {
 	params := map[string]string{}
-	ts, ps := strings.Split(template, "/"), strings.Split(path, "/")
+	ts, ps := strings.Split(template, "/"), strings.Split(escapedPath, "/")
 	for i, seg := range ts {
 		if i < len(ps) && strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") {
-			params[seg[1:len(seg)-1]] = ps[i]
+			v, err := url.PathUnescape(ps[i])
+			if err != nil {
+				v = ps[i] // the ServeMux matched it, so it unescapes; keep the raw form if not
+			}
+			params[seg[1:len(seg)-1]] = v
 		}
 	}
 	return params

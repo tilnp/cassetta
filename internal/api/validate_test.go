@@ -244,3 +244,17 @@ func TestValidationNeverLogsSubmittedValues(t *testing.T) {
 		t.Errorf("the log has the submitted parameter: %s", buf.String())
 	}
 }
+
+// TestValidationSeesTheParameterTheHandlerGets: the ServeMux matches escaped segments, so "1%2Fx" is one segment
+// whose value is "1/x"; validation must check that value, not "1".
+func TestValidationSeesTheParameterTheHandlerGets(t *testing.T) {
+	h := validated(t)
+	for _, path := range []string{"/things/1%2Fx", "/things/1%2F2"} {
+		if rec := serve(t, h, newReq(t, http.MethodGet, path, nil)); rec.Code != 400 {
+			t.Errorf("GET %s = %d, want 400 (id is not an integer)", path, rec.Code)
+		}
+	}
+	if rec := serve(t, h, newReq(t, http.MethodGet, "/things/%31", nil)); rec.Code != 200 {
+		t.Errorf("GET /things/%%31 (id 1) = %d, want 200", rec.Code)
+	}
+}
