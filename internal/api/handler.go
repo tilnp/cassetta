@@ -23,8 +23,15 @@ func NewHandler(opts Options) http.Handler {
 	}
 	ew := NewErrorWriter(logger)
 	mux := newRouter(strictServer{version: opts.Version, health: opts.Health}, ew)
-	validator := mustValidator(ew)
-	return RequestID(SecurityHeaders(opts.SecureCookies)(AccessLog(logger)(Recover(ew)(Routed(validator.Middleware(mux))))))
+	// Innermost first; the request reaches them in the reverse order.
+	var h http.Handler = mux
+	h = mustValidator(ew).Middleware(h)
+	h = StrictJSON(MaxBodyBytes, ew)(h)
+	h = Routed(h)
+	h = Recover(ew)(h)
+	h = AccessLog(logger)(h)
+	h = SecurityHeaders(opts.SecureCookies)(h)
+	return RequestID(h)
 }
 
 // mustValidator builds the request validator from the spec embedded at generation time. It can only fail if the

@@ -82,7 +82,9 @@ spec, so it matches the generated routes exactly). A 400 lists field paths and r
 undeclared content type is a 415.
 
 Outermost first: request id → security headers (CSP, `nosniff`, referrer and opener policies, HSTS when secure
-cookies are on; ADR-0020) → access log → recover → router. Headers are set before the handler runs, so errors and
+cookies are on; ADR-0020) → access log → recover → strict body (1 MiB cap → 413; JSON must be exactly one value, else
+400) → request validation → router. Unknown JSON fields fail validation because every request-body object schema sets
+`additionalProperties: false`, which a spec lint test enforces. Headers are set before the handler runs, so errors and
 panics carry them too.
 
 ## Logs
