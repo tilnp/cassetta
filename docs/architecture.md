@@ -47,7 +47,7 @@ internal/synth             seeded synthetic listens for benchmarks and large-inp
 web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
 e2e/                       Playwright tests + a fake ListenBrainz / Cover Art Archive server   (from M1)
 docs/                      this page, schema.md, api/openapi.yaml, adr/, TODO.md
-tools/go.mod               pinned Go tools (golangci-lint, govulncheck; codegen tools join in M1/M3)
+tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen; sqlc joins in M3)
 .githooks/                 pre-commit and commit-msg hooks (make hooks)
 local/                     gitignored: plan, machine notes, deploy scripts
 ```
@@ -72,6 +72,10 @@ all-time totals in the cache.
 references so `cassetta rebuild` can replay them (ADR-0028).
 
 ## Middleware
+
+The generated `net/http` strict server (`internal/api/gen`, from `make gen`) registers each operation on a standard
+`ServeMux` as `METHOD /path`; a fallback catches the rest: a known path with another method → 405 problem with
+`Allow`, an unknown `/api/…` path → 404 problem, any other `GET` → the SPA.
 
 Outermost first: request id → security headers (CSP, `nosniff`, referrer and opener policies, HSTS when secure
 cookies are on; ADR-0020) → access log → recover → router. Headers are set before the handler runs, so errors and

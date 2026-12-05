@@ -1,5 +1,5 @@
 # Cassetta HTTP API. Spec first (ADR-0004): an endpoint is added here before its handler exists.
-# M0 holds only the shared error model; operations are added from M1 on.
+# Go server code is generated from this file into internal/api/gen (make gen); a test fails when it is stale.
 openapi: 3.1.0
 info:
   title: Cassetta API
@@ -9,7 +9,46 @@ info:
     (application/problem+json) and never disclose internal details (ADR-0025).
 servers:
   - url: /
-paths: {}
+tags:
+  - name: health
+    description: Liveness and readiness for Docker and monitors (ADR-0021). Unauthenticated, no problem+json.
+paths:
+  /livez:
+    get:
+      operationId: getLivez
+      tags: [health]
+      summary: Liveness
+      description: 200 while the process serves HTTP. Checks no dependency.
+      security: []
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Liveness"
+  /readyz:
+    get:
+      operationId: getReadyz
+      tags: [health]
+      summary: Readiness
+      description: |
+        200 when the database answers and its migration version matches the binary's; otherwise 503 with the same
+        body (not a problem). ListenBrainz is never checked: a failed sync shows in lastSync.ok, not as downtime.
+      security: []
+      responses:
+        "200":
+          description: Ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: Not ready (database down or migrations not at the binary's version).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
 components:
   securitySchemes:
     session:
@@ -18,6 +57,43 @@ components:
       name: cassetta_session
       description: Admin session (ADR-0015). Guests send no credentials.
   schemas:
+    Liveness:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        version:
+          type: string
+          description: Build version ("dev" for local builds).
+    Readiness:
+      type: object
+      additionalProperties: false
+      required: [status, version, lastSync]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]
+        version:
+          type: string
+          description: Build version ("dev" for local builds).
+        lastSync:
+          description: The latest finished sync that wasn't skipped; null before the first (always null until M6).
+          oneOf:
+            - $ref: "#/components/schemas/LastSync"
+            - type: "null"
+    LastSync:
+      type: object
+      additionalProperties: false
+      required: [at, ok]
+      properties:
+        at:
+          type: string
+          format: date-time
+        ok:
+          type: boolean
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.
