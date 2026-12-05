@@ -287,7 +287,7 @@ Slices:
 - [x] Title feats: the raw feat. parts split on the separators plus `" & "` (never-split applies), appended after the
       artist-field artists, deduped by fold. Test `TestTitleFeats`: "A & B" → two names; a feat. artist already in
       the artist field appears once; property: a credit is never empty
-- [ ] `resolve.Listen`: credit identity (raw name, canonical lists, title feats), artists with keys, primary artist,
+- [x] `resolve.Listen`: credit identity (raw name, canonical lists, title feats), artists with keys, primary artist,
       track key scoped to the primary artist key. Test: two scrobbles of a song with different credit strings but the
       same primary artist give one track key
 - [ ] `resolve.Listen` release: key from the submitted `release_name` only, scoped to the album artist key. Tests:

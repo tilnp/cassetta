@@ -1,0 +1,81 @@
+// Package resolve turns one raw listen into the keys of its catalog entities (ADR-0007/0008/0009/0010): the credit
+// identity and its artists, the track key and the release key. It is pure: persistence finds or creates the rows
+// for these keys. Resolution depends only on the listen and the rules, never on other listens or their order, so
+// incremental ingest and a rebuild agree (ADR-0028).
+package resolve
+
+import (
+	"strings"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/keys"
+)
+
+// Input is a listen's raw columns as stored (ADR-0006): submitted and LB mapping.
+type Input struct {
+	ArtistName  string             // track_metadata.artist_name
+	TrackName   string             // track_metadata.track_name
+	ArtistNames []string           // additional_info.artist_names, the submitter's list
+	MBArtists   []credits.MBArtist // mbid_mapping.artists, the MusicBrainz list
+}
+
+// Artist is a credited artist with its match key.
+type Artist struct {
+	Name string // as credited
+	MBID string // from the MusicBrainz list, when it supplied the artist
+	Key  string // artist_keys.key
+}
+
+// CreditIdentity is the UNIQUE key of a credit (ADR-0008), with the JSON columns in canonical form.
+type CreditIdentity struct {
+	RawName     string
+	ArtistNames string
+	MBArtists   string
+	TitleFeats  string
+}
+
+// Track is the listen's track: a song across releases, keyed under its primary artist (ADR-0009).
+type Track struct {
+	ScopeKey string // the primary artist's key (track_keys.scope_artist_id)
+	Key      string // the track title key (track_keys.key)
+	Title    string // the raw title, a display-name candidate
+}
+
+// Resolved is everything ingest needs to find or create a listen's entities.
+type Resolved struct {
+	Credit  CreditIdentity
+	Artists []Artist // credited artists in order; the first is the primary artist; never empty
+	Track   Track
+}
+
+// Primary is the credit's primary artist (credits.primary_artist_id).
+func (r Resolved) Primary() Artist { return r.Artists[0] }
+
+// CreditDisplay is the credit's display name: the credited names joined with ", ".
+func (r Resolved) CreditDisplay() string {
+	names := make([]string, len(r.Artists))
+	for i, a := range r.Artists {
+		names[i] = a.Name
+	}
+	return strings.Join(names, ", ")
+}
+
+// Listen resolves one listen under the given credit rules.
+func Listen(in Input, rules credits.Rules) Resolved {
+	title := keys.Track(in.TrackName)
+	c := rules.Credit(in.ArtistName, in.ArtistNames, in.MBArtists, title.Feats)
+	out := Resolved{
+		Credit: CreditIdentity{
+			RawName:     in.ArtistName,
+			ArtistNames: credits.CanonicalNames(in.ArtistNames),
+			MBArtists:   credits.CanonicalMBArtists(in.MBArtists),
+			TitleFeats:  credits.CanonicalNames(c.TitleFeats),
+		},
+		Artists: make([]Artist, len(c.Artists)),
+	}
+	for i, a := range c.Artists {
+		out.Artists[i] = Artist{Name: a.Name, MBID: a.MBID, Key: keys.Fold(a.Name)}
+	}
+	out.Track = Track{ScopeKey: out.Primary().Key, Key: title.Key, Title: in.TrackName}
+	return out
+}
