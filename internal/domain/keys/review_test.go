@@ -81,3 +81,14 @@ func TestDashLeftByFeat(t *testing.T) {
 		{in: "Song - Live (feat. X)", key: "song - live", feats: []string{"X"}},
 	})
 }
+
+// Only a dash next to a removed feat. part goes; other dashes keep the title's own key (M2 re-review pass 2).
+func TestOnlyAdjacentDashGoes(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "- Song (feat. X)", key: "- song", feats: []string{"X"}},
+		{in: "Song - - Remix (feat. X)", key: "song - - remix", feats: []string{"X"}},
+		{in: "(feat. X) - Song", key: "song", feats: []string{"X"}},
+		{in: "Song - (feat. X) - (feat. Y)", key: "song", feats: []string{"X", "Y"}},
+		{in: "Song - (feat. X)(feat. Y)", key: "song", feats: []string{"X", "Y"}},
+	})
+}

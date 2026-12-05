@@ -366,7 +366,7 @@ set per feat. part, 40; a never-split entry with a no-break space after its comm
 critical/major; 1 minor at confidence 50 fixed; 2 dropped (Turkish "FEATURİNG", 40; case-fold variants such as
 µ/μ beyond final sigma, 30: a key change, so only with a version bump):
 
-- [ ] Only a dash next to a removed feat. part goes ("- Song (feat. X)" → "- song", "Song - - Remix (feat. X)" keeps
+- [x] Only a dash next to a removed feat. part goes ("- Song (feat. X)" → "- song", "Song - - Remix (feat. X)" keeps
       its dashes)
 
 The loop ended: pass 2 had no critical or major finding in any area.
