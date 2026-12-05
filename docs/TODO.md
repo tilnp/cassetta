@@ -300,6 +300,25 @@ Slices:
       both sides of each change and the repeated hour), New Year in UTC+1 (UTC Dec 31 23:30 → local Jan 1),
       ISO week 53 (2026-W53 from local `local_ts`), a +5:45 zone (Asia/Kathmandu)
 
+### Review (2026-12-05)
+
+Branch review (`/code-review`, high) before the PR: 9 findings (4 important, 5 nits), each verified with a failing
+test and fixed in its own slice:
+
+- [ ] A dashed tail is only cut at bracket depth 0 ("Song (Live - 2011) Remastered" kept whole, not "song (live")
+- [ ] A removed bracketed feat. part leaves a space ("Song(feat. X)Remix" → "song remix")
+- [ ] A blank artist or track name is rejected (owner decision 2026-12-05: reject and count, ADR-0006 amended):
+      `resolve.Listen` returns `ErrBlankArtist` / `ErrBlankTrack`
+- [ ] A dash left before a stripped bracket tag goes too ("Song - (Remastered)" → "song")
+- [ ] Feat. parts come back in title order ("Song feat. A (feat. B)" → A, B)
+- [ ] The fold lint also forbids `unicode.ToLower/ToUpper/ToTitle`, `strings`/`bytes` `ToUpper`/`ToTitle` and their
+      `Special` forms, and the `x/text/runes` and `x/text/transform` imports (`EqualFold` stays allowed: it compares
+      protocol tokens and separators, it derives no key)
+- [ ] The fold lint reports "uses", sorted by file and line
+- [ ] `.gitattributes` keeps golden tables byte-exact (`-text`); `-update` starts a new version's table from the
+      previous version's inputs
+- [ ] `words()` documents `;` as a separator (pinned by key version 1)
+
 ## M3 Persistence + ingest
 
 - [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
