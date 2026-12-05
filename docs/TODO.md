@@ -328,7 +328,7 @@ at confidence ≥ 50, each fixed with a failing test; 1 dropped (LocalTS overflo
       or composite-literal keys)
 - [x] Fold lint: `x/text/secure/precis` and `x/text/width` imports are forbidden too
 - [x] Fold lint: `strings.Title` / `bytes.Title` are forbidden too
-- [ ] Fold lint: a root with no Go files, or a tree it can't read, is an error; the module test takes the root from
+- [x] Fold lint: a root with no Go files, or a tree it can't read, is an error; the module test takes the root from
       the test's directory (not `go list -m`, which lists every workspace module)
 
 Re-review, area "credits and resolution": 1 major, fixed with a failing test; 3 minor dropped below confidence 50

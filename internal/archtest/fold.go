@@ -56,6 +56,7 @@ func (u FoldUse) String() string {
 // doesn't parse is an error: an unchecked file must not pass.
 func CheckFolding(root string) ([]FoldUse, error) {
 	var out []FoldUse
+	files := 0
 	fset := token.NewFileSet()
 	for _, top := range []string{"cmd", "internal"} {
 		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
@@ -80,6 +81,7 @@ func CheckFolding(root string) ([]FoldUse, error) {
 			if err != nil {
 				return fmt.Errorf("parse %s: %w", rel, err)
 			}
+			files++
 			out = append(out, foldUses(fset, f, rel)...)
 			return nil
 		})
@@ -87,16 +89,20 @@ func CheckFolding(root string) ([]FoldUse, error) {
 			return nil, err
 		}
 	}
+	if files == 0 {
+		return nil, fmt.Errorf("no Go files under %s/cmd or %s/internal: nothing was checked", root, root)
+	}
 	slices.SortFunc(out, func(a, b FoldUse) int {
 		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.Use, b.Use))
 	})
 	return out, nil
 }
 
-// isMissingRoot reports whether err only says that root/top doesn't exist (a fixture tree without cmd/).
+// isMissingRoot reports whether err only says that root/top doesn't exist (a fixture tree without cmd/). Any other
+// error, such as an unreadable tree, fails the check.
 func isMissingRoot(err error, root, top string) bool {
 	var pe *fs.PathError
-	return errors.As(err, &pe) && pe.Path == filepath.Join(root, top)
+	return errors.As(err, &pe) && pe.Path == filepath.Join(root, top) && errors.Is(err, fs.ErrNotExist)
 }
 
 // foldUses lists one file's forbidden imports and calls.
