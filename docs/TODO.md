@@ -58,8 +58,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 
 - [x] Spike 1: 1M-listen benchmark on modernc (prototype schema, synthetic data) → ADR-0013
 - [x] Spike 1b: modernc vs mattn, and covering entity indexes (all-time and ranged) → ADR-0013
-- Spike 2: field coverage in a real ListenBrainz export → ADR-0006, 0009, 0010, 0018: **moved** to M2's first slice
-  (the export is in `local/`)
+- [x] Spike 2: field coverage in a real ListenBrainz export → ADR-0006, 0009, 0010, 0018: **moved** to M2's first
+  slice and run there (2026-12-05); results in the ADRs' amendments
 - [x] Spike 3: FTS5 trigram in modernc → ADR-0027
 - [x] Repo: `.gitignore`, `go.mod`, `cmd/cassetta version`, `tools/go.mod` (golangci-lint, govulncheck)
 - [x] Web scaffold: React 19, Vite, TS strict, Vitest, ESLint (strict, jsx-a11y), Prettier
@@ -229,7 +229,7 @@ Re-checked against ADR-0006/0008/0009/0010/0014/0018/0028 and schema.md on 2026-
 
 Slices:
 
-- [ ] Export scan (spike 2, moved from M0) on `local/listenbrainz_tilnp_1796421579.zip`: `local/spikes/exportscan`
+- [x] Export scan (spike 2, moved from M0) on `local/listenbrainz_tilnp_1796421579.zip`: `local/spikes/exportscan`
       fixed (release MBID and the submitter's release-group MBID), extended (limits, 50 random examples per
       title-tag class, a tally of bracketed and dashed suffixes) and run. Done when the counts are recorded and each
       rule below is applied:
@@ -238,7 +238,7 @@ Slices:
       - ADR-0010: a reviewed example the v1 rules strip wrongly, or a missed tag spelling above 0.1 % → stop and
         ask (it did; answered, see above).
       - ADR-0018: the largest line, the entry count or the uncompressed total above half its default → stop and ask.
-- [ ] Record the results and the owner's decisions as amendments to ADR-0006/0008/0009/0010/0018; remove their
+- [x] Record the results and the owner's decisions as amendments to ADR-0006/0008/0009/0010/0018; remove their
       "pending" lines and statuses; update the ADR index and the CLAUDE.md digest; note the result on M0's spike 2
       line and on question B. Done when `make refcheck` passes and no ADR says "pending" for the scan
 - [ ] `keys.Fold`: NFC, lowercase, trim, collapse whitespace. Test `TestFold`: NFD and NFC "Björk" equal; "Björk" ≠
@@ -522,7 +522,7 @@ All settled: on 2026-12-04 the owner accepted the plan defaults (PR #1 review) a
 | # | Question | Default / answer | Status |
 |---|---|---|---|
 | A | ADR-0013 amendment: covering entity indexes, keep modernc, no rollup? | Accepted; totals warmed in the cache, cold ≤ 1 s | settled |
-| B | A real ListenBrainz export in `local/` for spike 2 (msid coverage, release artist, title tags) | Supplied (`local/`); M2's first slice scans it | settled |
+| B | A real ListenBrainz export in `local/` for spike 2 (msid coverage, release artist, title tags) | Supplied (`local/`); scanned in M2 (2026-12-05), results in ADR-0006/0008/0009/0010/0018 | settled |
 | 1 | Editing and search still in scope (iterations 2 and 3)? | Yes | settled |
 | 2 | "Keep" on user change: stats show only the current account; one shared catalog | Yes | settled |
 | 3 | Admin password only as an env argon2id hash, no web setup | Yes | settled |
