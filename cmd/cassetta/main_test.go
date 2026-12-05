@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -15,6 +18,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/config"
 )
 
 func TestRunVersionPrintsVersion(t *testing.T) {
@@ -106,12 +110,9 @@ func TestServeExitsZeroOnSIGTERM(t *testing.T) {
 	go func() { code <- run([]string{"serve"}, io.Discard, &stderr) }()
 
 	addr, _ := waitForLog(t, &stderr, "listening")["addr"].(string)
-	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/", nil)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("request to the running server: %v", err)
+	if code := getStatus(t, "http://"+addr+"/livez"); code != 200 {
+		t.Fatalf("/livez = %d, want 200", code)
 	}
-	_ = resp.Body.Close()
 
 	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
 		t.Fatal(err)
@@ -149,4 +150,97 @@ func TestServeFailsWhenTheAddressIsTaken(t *testing.T) {
 	if code := run([]string{"serve"}, io.Discard, io.Discard); code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
+}
+
+// getStatus GETs url with its own transport, so a test can watch http.DefaultTransport for outbound requests.
+func getStatus(t *testing.T, url string) int {
+	t.Helper()
+	client := &http.Client{Transport: &http.Transport{}, Timeout: 5 * time.Second}
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("GET %s: %v", url, err)
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}
+
+// recordingTransport fails every outbound request and counts it.
+type recordingTransport struct {
+	mu    sync.Mutex
+	hosts []string
+}
+
+func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.hosts = append(r.hosts, req.URL.Host)
+	return nil, errors.New("outbound request refused in tests")
+}
+
+// TestReadyzIsReadyAndMakesNoOutboundRequest runs the real server on a fresh data directory (ADR-0021: ListenBrainz
+// is never checked).
+func TestReadyzIsReadyAndMakesNoOutboundRequest(t *testing.T) {
+	rec := &recordingTransport{}
+	orig := http.DefaultTransport
+	http.DefaultTransport = rec
+	t.Cleanup(func() { http.DefaultTransport = orig })
+
+	setServeEnv(t)
+	t.Setenv("CASSETTA_DATA_DIR", filepath.Join(t.TempDir(), "new", "data")) // created by serve
+	var stderr syncBuffer
+	code := make(chan int, 1)
+	go func() { code <- run([]string{"serve"}, io.Discard, &stderr) }()
+	addr, _ := waitForLog(t, &stderr, "listening")["addr"].(string)
+
+	if got := getStatus(t, "http://"+addr+"/readyz"); got != 200 {
+		t.Fatalf("/readyz = %d, want 200; stderr:\n%s", got, stderr.String())
+	}
+	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	if c := <-code; c != 0 {
+		t.Fatalf("exit code = %d", c)
+	}
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	if len(rec.hosts) > 0 {
+		t.Fatalf("outbound requests to %v", rec.hosts)
+	}
+}
+
+func TestReadyzIs503WhenTheDatabaseIsDown(t *testing.T) {
+	cfg, err := config.Load(config.Source{
+		Getenv:   func(string) (string, bool) { return "", false },
+		ReadFile: os.ReadFile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := openDB(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHandler(cfg, slog.New(slog.DiscardHandler), db)
+	_ = db.Close()
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/readyz", nil))
+	if rec.Code != 503 || !strings.Contains(rec.Body.String(), `"status":"unavailable"`) {
+		t.Fatalf("/readyz = %d %s, want 503 with the health body", rec.Code, rec.Body)
+	}
+}
+
+func TestServeFailsWhenTheDataDirIsUnusable(t *testing.T) {
+	setServeEnv(t)
+	file := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CASSETTA_DATA_DIR", file)
+	var stderr syncBuffer
+	if code := run([]string{"serve"}, io.Discard, &stderr); code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	waitForLog(t, &stderr, "database unavailable")
 }

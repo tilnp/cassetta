@@ -138,7 +138,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
 - [x] Read pool. Test: a read completes while a write transaction is open (WAL)
 - [x] goose runner with embedded migrations (none until M3's `0001`); version check helper. Tests with a test-only
       migrations FS: up, "behind" and "ahead" detected, an empty FS is current at version 0
-- [ ] `/livez` 200; `/readyz` 200 / 503 (DB down, migrations behind), both with the health body, not problem+json
+- [x] `/livez` 200; `/readyz` 200 / 503 (DB down, migrations behind), both with the health body, not problem+json
       (ADR-0021); `lastSync` is `null` until M6. `serve` opens the DB and migrates up at startup. Test per case; a
       test asserts no outbound request is made
 - [ ] `cassetta healthcheck`. Test: exit 0 against a ready server, 1 against a 503 and against no server
