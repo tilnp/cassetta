@@ -25,8 +25,8 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
  internal/persistence/sqlite   goose migrations · sqlc queries · store implementation
 
  internal/domain     types, typed errors (domain/errs, mapped to problem+json by api), Period; pure logic: keys,
-                     credits (split), resolve, time (LocalTS), search (SearchFold); importable by every layer,
-                     imports nothing outside internal/domain
+                     credits (split), resolve (one listen → entity keys), time (LocalTS), search (SearchFold);
+                     importable by every layer, imports nothing outside internal/domain
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
@@ -42,7 +42,8 @@ test in `internal/archtest` runs these rules over `go list -json` and fails the 
 ```
 cmd/cassetta/              entry point and subcommands
 internal/…                 the layers above
-internal/archtest          the layer rules of ADR-0002 and the test that runs them over the module
+internal/archtest          the layer rules of ADR-0002, the fold lint (ADR-0010: no ToLower/norm outside
+                           domain/keys and domain/search) and the tests that run them over the module
 internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
 web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
                            embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta
