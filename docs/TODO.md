@@ -338,6 +338,18 @@ M5's decoder replaces invalid bytes; whitespace variants of a separator, 25):
 - [x] `credits.Split` does bounded work: the never-split scan looks ahead only as many parts as the longest entry
       has, and not at all without entries. Test: a 100 KB artist string of `"A, "` splits within the deadline
 
+Re-review, area "domain keys": no critical/major; 4 minor at confidence ≥ 50, each fixed with a failing test; 4
+dropped below 50 ("Song - Remastered (2011)", 40; "( feat. X )" with inner padding, 45; an unclosed "(" before a
+tag, 35; "(2011 - Remaster)", 35):
+
+- [ ] An unbracketed feat. part stops where a bracketed one starts ("Song feat. X (feat. Y) Z" → "song z", feats
+      X, Y); inline parts are found in one pass over the original title
+- [ ] Key derivation is linear: the dashed tail is found scanning back from the end, bracket depth and the next
+      stop are precomputed. Test: 1 MiB crafted titles (many feat. parts, many remaster tails, one huge group)
+      finish within the deadline
+- [ ] A dash left by a stripped feat. part goes too ("Song - (feat. X)", "Song - feat. X" → "song")
+- [ ] The fold maps final sigma to sigma ("ΣΊΣΥΦΟΣ" = "Σίσυφος"), as case folding does (ADR-0010 amended)
+
 ## M3 Persistence + ingest
 
 - [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
