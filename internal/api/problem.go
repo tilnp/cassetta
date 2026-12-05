@@ -118,7 +118,8 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 	}
 	var rl *errs.RateLimitedError
 	if errors.As(err, &rl) {
-		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(rl.RetryAfter.Seconds()))))
+		// At least 1: 0 invites a tight retry loop, and a negative value is invalid (RFC 9110).
+		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(rl.RetryAfter.Seconds())))))
 	}
 	writeProblem(w, p)
 }
