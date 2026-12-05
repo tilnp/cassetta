@@ -241,7 +241,7 @@ Slices:
 - [x] Record the results and the owner's decisions as amendments to ADR-0006/0008/0009/0010/0018; remove their
       "pending" lines and statuses; update the ADR index and the CLAUDE.md digest; note the result on M0's spike 2
       line and on question B. Done when `make refcheck` passes and no ADR says "pending" for the scan
-- [ ] `keys.Fold`: NFC, lowercase, trim, collapse whitespace. Test `TestFold`: NFD and NFC "Björk" equal; "Björk" ≠
+- [x] `keys.Fold`: NFC, lowercase, trim, collapse whitespace. Test `TestFold`: NFD and NFC "Björk" equal; "Björk" ≠
       "Bjork"; tabs, newlines and repeated spaces collapse; empty stays empty. Property `TestFoldIdempotent`
 - [ ] `keys.Track` remaster tags: a trailing bracketed or dashed group made only of remaster words (Remaster(ed),
       a year, Digital(ly), Version). Test `TestTrackRemaster`: "Song - Remastered 2011", "Song (2011 Remaster)",
