@@ -69,10 +69,16 @@ when "enough" bugs were found.
   `cassetta check`; credit, track and album rules (ADR-0008/0009/0010).
 - Error paths: every error is handled, wrapped and mapped to problem+json; no partial writes on failure
   (transactions and rollbacks); generic 5xx bodies (ADR-0025).
+  No error body written by a library (`http.Error`, `ServeFile*`, `ServeContent`, the `ServeMux`) bypasses the
+  ErrorWriter; a problem never keeps the failed body's headers; a failure after the response started aborts the
+  connection.
 - Input: validation at the boundary, size limits, malicious files (ADR-0018), unicode/NFC, empty, huge, duplicate,
   out-of-order input.
+  Escaping: a value put into a URI, DSN, path or other syntax is escaped for it (`url.URL`, not concatenation):
+  `%`, `?`, `#` and IPv6 zones in paths and hosts.
 - Logs: no submitted values, secrets or PII in any log line, debug included; library error texts (validation, JSON,
-  parsing) often quote their input, so they are not logged as they are.
+  parsing) often quote their input, so they are not logged as they are; nor are file system errors, which name a
+  path taken from the request.
 - Auth and visibility: every admin path enforced server-side; guests never see hidden or excluded data, counts or
   totals (ADR-0012/0015/0027).
 - Time: DST, New Year, ISO week 53, timezone change rebuild (ADR-0014).
