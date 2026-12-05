@@ -27,6 +27,8 @@ func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter) *http.ServeMu
 	})
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseRouter: mux,
+		// API and health answers describe the current state: never cached by a browser or proxy.
+		Middlewares: []gen.MiddlewareFunc{noStore},
 		// Parameter binding errors; request validation (kin-openapi) normally rejects these first.
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, _ error) { ew.Write(w, r, &errs.ValidationError{}) },
 	})
@@ -74,4 +76,11 @@ func allowedMethods(mux *http.ServeMux, r *http.Request) []string {
 		return nil // the route exists for this method; not a 405
 	}
 	return allow
+}
+
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
 }

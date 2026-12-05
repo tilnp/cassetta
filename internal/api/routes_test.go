@@ -127,3 +127,15 @@ func TestHeadLivez(t *testing.T) {
 }
 
 func readyReport(ready bool) health.Report { return health.Report{Ready: ready} }
+
+func TestHealthResponsesAreNotCached(t *testing.T) {
+	for _, ready := range []bool{true, false} {
+		h := api.NewHandler(api.Options{Health: stubHealth{readyReport(ready)}})
+		for _, path := range []string{"/livez", "/readyz"} {
+			rec := serve(t, h, newReq(t, http.MethodGet, path, nil))
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Errorf("%s (ready %v) Cache-Control = %q, want no-store", path, ready, got)
+			}
+		}
+	}
+}
