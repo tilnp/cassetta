@@ -284,7 +284,7 @@ Slices:
 - [x] Source precedence: override (exact raw string) > MusicBrainz list > `artist_names` > separators. Test
       `TestCreditPrecedence`: each step wins when it and all lower steps are present; the MusicBrainz step carries
       the MBIDs
-- [ ] Title feats: the raw feat. parts split on the separators plus `" & "` (never-split applies), appended after the
+- [x] Title feats: the raw feat. parts split on the separators plus `" & "` (never-split applies), appended after the
       artist-field artists, deduped by fold. Test `TestTitleFeats`: "A & B" → two names; a feat. artist already in
       the artist field appears once; property: a credit is never empty
 - [ ] `resolve.Listen`: credit identity (raw name, canonical lists, title feats), artists with keys, primary artist,
