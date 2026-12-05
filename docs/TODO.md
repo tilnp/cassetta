@@ -270,6 +270,10 @@ Re-check notes (2026-12-05):
       cross-site `Origin` → 403
 - [ ] Login rate limit with backoff; client IP via trusted proxies only. Test: `X-Forwarded-For` from an untrusted
       peer is ignored
+- [ ] Generated-server binding and body-decoding errors (`ErrorHandlerFunc`, `RequestErrorHandlerFunc` in
+      `internal/api/router.go`) become a 400 naming the parameter and rule, and the debug log says why, never with
+      the value (M1 code-review finding, not reproducible in M1: no operation had parameters or a body). Test with
+      the first operation that has a body: a body the validator accepts but the decoder rejects
 - [ ] Spec-generated test: every admin operation refuses a guest (401/403)
 - [ ] First-run setup: set the LB username (creates the current account). Test: a second setup call → 409
 - [ ] Settings: timezone. Starts the `local_ts` rebuild job; 409 while another job holds the lock
