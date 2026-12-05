@@ -21,6 +21,9 @@ type spa struct {
 	shellErr  error
 }
 
+// cacheImmutable is for content-hashed files: a new build has new names.
+const cacheImmutable = "public, max-age=31536000, immutable"
+
 // Bootstrap is the data the shell carries for the app's first render, as JSON in a
 // <script type="application/json" id="cassetta-bootstrap"> element (no inline script, so the CSP needs no
 // 'unsafe-inline'; ADR-0020).
@@ -63,6 +66,11 @@ func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if info, err := fs.Stat(s.files, name); err == nil && !info.IsDir() {
+		if strings.HasPrefix(name, "assets/") {
+			w.Header().Set("Cache-Control", cacheImmutable) // Vite puts a content hash in every name under assets/
+		} else {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
 		http.ServeFileFS(w, r, s.files, name) //nolint:gosec // name is path.Clean of a rooted path, and fs.FS refuses ".."
 		return
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -87,6 +95,7 @@ func (s *spa) serveShell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache") // revalidate: it names the current hashed bundle
 	if r.Method == http.MethodHead {
 		return
 	}

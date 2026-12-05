@@ -146,7 +146,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       non-API `GET` paths serve the shell, a missing `/assets/…` file is a 404. Test: a deep link returns the shell
 - [x] SPA: bootstrap JSON in `<script type="application/json">` via `html/template`. Test: a value containing
       `</script>` can't break out
-- [ ] SPA: cache headers (hashed assets immutable, the shell `no-cache`). Test per asset kind
+- [x] SPA: cache headers (hashed assets immutable, the shell `no-cache`). Test per asset kind
 - [ ] Unknown `/api/…` → problem 404, never the SPA shell. Test per method
 - [ ] Playwright + axe in `e2e/` (own `package.json`); `make e2e` builds the binary with `-tags e2e` (ADR-0020) and
       runs a smoke test against it (shell renders, no axe violations, `/readyz` ok); `make e2e` is wired into
