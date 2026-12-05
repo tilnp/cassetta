@@ -28,7 +28,9 @@ var foldImports = []string{
 }
 
 // caseFuncs change letter case: any of them can derive a second, different key.
-var caseFuncs = []string{"ToLower", "ToUpper", "ToTitle", "ToLowerSpecial", "ToUpperSpecial", "ToTitleSpecial"}
+var caseFuncs = []string{
+	"ToLower", "ToUpper", "ToTitle", "Title", "ToLowerSpecial", "ToUpperSpecial", "ToTitleSpecial",
+}
 
 // foldFuncs are the forbidden functions per standard package, referenced or called. strings.EqualFold stays
 // allowed: it compares protocol tokens and separators and derives no key.
