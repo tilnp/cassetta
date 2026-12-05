@@ -21,12 +21,20 @@ const RuleFoldOnlyInKeys = "fold-only-in-domain-keys-and-search"
 var foldAllowed = []string{"internal/domain/keys", "internal/domain/search"}
 
 // foldImports may only be imported where folding is allowed.
-var foldImports = []string{"golang.org/x/text/unicode/norm", "golang.org/x/text/cases"}
+var foldImports = []string{
+	"golang.org/x/text/unicode/norm", "golang.org/x/text/cases", "golang.org/x/text/runes",
+	"golang.org/x/text/transform",
+}
 
-// foldFuncs are the forbidden functions per standard package.
+// caseFuncs change letter case: any of them can derive a second, different key.
+var caseFuncs = []string{"ToLower", "ToUpper", "ToTitle", "ToLowerSpecial", "ToUpperSpecial", "ToTitleSpecial"}
+
+// foldFuncs are the forbidden functions per standard package, referenced or called. strings.EqualFold stays
+// allowed: it compares protocol tokens and separators and derives no key.
 var foldFuncs = map[string][]string{
-	"strings": {"ToLower", "ToLowerSpecial"},
-	"bytes":   {"ToLower", "ToLowerSpecial"},
+	"strings": caseFuncs,
+	"bytes":   caseFuncs,
+	"unicode": {"ToLower", "ToUpper", "ToTitle", "To", "SimpleFold"},
 }
 
 // CheckFolding parses every Go file (tests included) under root's cmd/ and internal/ trees, skipping testdata, and
