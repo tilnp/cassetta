@@ -243,7 +243,7 @@ Slices:
       line and on question B. Done when `make refcheck` passes and no ADR says "pending" for the scan
 - [x] `keys.Fold`: NFC, lowercase, trim, collapse whitespace. Test `TestFold`: NFD and NFC "Björk" equal; "Björk" ≠
       "Bjork"; tabs, newlines and repeated spaces collapse; empty stays empty. Property `TestFoldIdempotent`
-- [ ] `keys.Track` remaster tags: a trailing bracketed or dashed group made only of remaster words (Remaster(ed),
+- [x] `keys.Track` remaster tags: a trailing bracketed or dashed group made only of remaster words (Remaster(ed),
       a year, Digital(ly), Version). Test `TestTrackRemaster`: "Song - Remastered 2011", "Song (2011 Remaster)",
       "Song [Remastered]", "Song - 2011 Remaster" → "song"; "Song - Radio Edit - Remastered 2026" → "song - radio
       edit"; "(Live)", "(Remix)", "(Edit)", "(Demo)", "(Acoustic)", "(… Version)", "(Re-Recorded / Remastered)" stay
