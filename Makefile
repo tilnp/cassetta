@@ -13,12 +13,13 @@ WEB_DEPS := $(WEB)/node_modules/.package-lock.json
 WEB_DIST := $(WEB)/dist/index.html
 # From the working tree, not the git index: a deleted or new file must not break or skip the build. The directories
 # are listed too, web/ itself included: deleting a file or a whole directory drops it from this list but changes its
-# parent directory's mtime, which triggers a build.
-WEB_SRC  := $(WEB) $(shell find $(WEB)/src $(WEB)/public \( -type f -o -type d \) 2>/dev/null) $(wildcard $(WEB)/index.html $(WEB)/vite.config.ts $(WEB)/tsconfig.json)
+# parent directory's mtime, which triggers a build. -L follows symlinks as Vite does, so a linked file or directory is
+# tracked through its target.
+WEB_SRC  := $(WEB) $(shell find -L $(WEB)/src $(WEB)/public \( -type f -o -type d \) 2>/dev/null) $(wildcard $(WEB)/index.html $(WEB)/vite.config.ts $(WEB)/tsconfig.json)
 # make splits prerequisites on whitespace, ends them at ':', ';', '|' or '=', reads "a(b)" as an archive member, and
 # expands '%', '$', '#', '\' and globs in them, so such a name can't be tracked: building the bundle stops and names
 # it, before the rule could break every target.
-WEB_BAD  := $(shell find $(WEB)/src $(WEB)/public -name '*[][:space:]:;*?%$$\#\\=|()]*' -print -quit 2>/dev/null)
+WEB_BAD  := $(shell find -L $(WEB)/src $(WEB)/public -name '*[][:space:]:;*?%$$\#\\=|()]*' -print -quit 2>/dev/null)
 ifneq ($(WEB_BAD),)
 WEB_SRC  := web-src-names
 endif
