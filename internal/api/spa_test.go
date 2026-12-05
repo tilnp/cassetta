@@ -194,3 +194,47 @@ func TestSPAFileServingErrorIsAProblem(t *testing.T) {
 		t.Fatalf("the 500 was not logged at error level: %s", buf.String())
 	}
 }
+
+// brokenFS fails Stat or Open with a *fs.PathError that names the client's path.
+type brokenFS struct {
+	fstest.MapFS
+	statFails, openFails bool
+	plain                bool // a plain error with the name in its text instead of a *fs.PathError
+}
+
+var errDisk = errors.New("disk on fire")
+
+func (b brokenFS) Stat(name string) (fs.FileInfo, error) {
+	if b.statFails && name != "index.html" {
+		if b.plain {
+			return nil, errors.New("stat " + name + ": " + errDisk.Error())
+		}
+		return nil, &fs.PathError{Op: "stat", Path: name, Err: errDisk}
+	}
+	return fs.Stat(fstest.MapFS{"index.html": b.MapFS["index.html"], name: {Data: []byte("x")}}, name)
+}
+
+func (b brokenFS) Open(name string) (fs.File, error) {
+	if b.openFails && name != "index.html" {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: errDisk}
+	}
+	return b.MapFS.Open(name)
+}
+
+// A file system error is a 500 whose log line keeps the cause but never the path the client sent.
+func TestSPAFileSystemErrorNeverLogsThePath(t *testing.T) {
+	for _, b := range []brokenFS{{spaFS(), true, false, false}, {spaFS(), false, true, false}, {spaFS(), true, false, true}} {
+		var buf bytes.Buffer
+		h := api.NewHandler(api.Options{SPA: b, Logger: testLogger(&buf)})
+		rec := serve(t, h, newReq(t, http.MethodGet, "/xsecretpath.txt", nil))
+		if rec.Code != 500 {
+			t.Fatalf("stat %v open %v: status = %d, want 500", b.statFails, b.openFails, rec.Code)
+		}
+		if strings.Contains(buf.String(), "xsecretpath") {
+			t.Errorf("stat %v open %v: the log has the path: %s", b.statFails, b.openFails, buf.String())
+		}
+		if !b.plain && !strings.Contains(buf.String(), "disk on fire") {
+			t.Errorf("stat %v open %v: the log lost the cause: %s", b.statFails, b.openFails, buf.String())
+		}
+	}
+}

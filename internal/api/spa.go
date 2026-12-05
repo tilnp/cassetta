@@ -80,10 +80,20 @@ func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveFile(w, r, name, info)
 		return
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrInvalid) {
-		s.ew.Write(w, r, err)
+		s.ew.Write(w, r, withoutPath("stat", err))
 		return
 	}
 	s.serveMissing(w, r, name)
+}
+
+// withoutPath keeps the cause of a file system error but not the file name, which comes from the request path and
+// must not be logged (ADR-0020). An error of another type may hold the name in its text, so only its type is kept.
+func withoutPath(op string, err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return fmt.Errorf("spa: %s: %w", op, pe.Err)
+	}
+	return fmt.Errorf("spa: %s failed (%T)", op, err)
 }
 
 // unservedHeaders are request headers http.ServeContent could answer with its own plain-text 416 or 412. Bundle
@@ -96,7 +106,7 @@ var unservedHeaders = []string{"Range", "If-Range", "If-Match", "If-Unmodified-S
 func (s *spa) serveFile(w http.ResponseWriter, r *http.Request, name string, info fs.FileInfo) {
 	f, err := s.files.Open(name)
 	if err != nil {
-		s.ew.Write(w, r, err)
+		s.ew.Write(w, r, withoutPath("open", err))
 		return
 	}
 	defer func() { _ = f.Close() }()
