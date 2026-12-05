@@ -30,6 +30,6 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted |
 | [0024](0024-config.md) | Configuration | Accepted |
 | [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted |
-| [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted |
+| [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge) |
 | [0027](0027-search.md) | Search | Accepted |
 | [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted |
