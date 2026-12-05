@@ -44,7 +44,7 @@ func (e *ValidationError) Error() string {
 	return "validation failed: " + strings.Join(parts, ", ")
 }
 
-// RateLimitedError is a 429; RetryAfter is sent as the Retry-After header (whole seconds, rounded up).
+// RateLimitedError is a 429; RetryAfter is sent as the Retry-After header (whole seconds, rounded up, at least 1).
 type RateLimitedError struct {
 	RetryAfter time.Duration
 }

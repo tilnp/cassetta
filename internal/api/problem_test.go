@@ -193,3 +193,14 @@ func TestProblemDropsTheHandlersRepresentationHeaders(t *testing.T) {
 		})
 	}
 }
+
+// Retry-After is at least 1: 0 invites a tight retry loop and a negative value is invalid (RFC 9110).
+func TestRetryAfterIsAtLeastOneSecond(t *testing.T) {
+	for _, d := range []time.Duration{0, -time.Second, -time.Nanosecond, time.Nanosecond} {
+		rec := serve(t, errorHandler(api.NewErrorWriter(nil), &errs.RateLimitedError{RetryAfter: d}),
+			newReq(t, http.MethodGet, "/", nil))
+		if got := rec.Header().Get("Retry-After"); got != "1" {
+			t.Errorf("RetryAfter %v: Retry-After = %q, want 1", d, got)
+		}
+	}
+}
