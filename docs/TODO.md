@@ -249,7 +249,7 @@ Slices:
       edit"; "(Live)", "(Remix)", "(Edit)", "(Demo)", "(Acoustic)", "(… Version)", "(Re-Recorded / Remastered)" stay
 - [x] `keys.Track` bonus tags: a trailing group "Bonus" or "Bonus Track". Test `TestTrackBonus`: "Song - Bonus
       Track", "Song (Bonus Track)", "Song (Bonus)" → "song"; "Song (Bonus Remix)" stays
-- [ ] `keys.Track` feat. parts, returned raw: bracketed "(feat. X)", "[ft. X]", "(featuring X)" anywhere; an
+- [x] `keys.Track` feat. parts, returned raw: bracketed "(feat. X)", "[ft. X]", "(featuring X)" anywhere; an
       unbracketed " feat. X" / " ft. X" / " featuring X" up to the end, the next " - " or bracket. Test
       `TestTrackFeat`: each form; "Waves [feat. A & B] - C Remix" → "waves - c remix" with feat part "A & B";
       "Song feat. X (Bonus)" → "song"; "(with X)" stays and returns no feat
