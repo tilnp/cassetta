@@ -1,6 +1,6 @@
 # 0010. Folding and title keys (key version 1)
 
-- **Status:** Accepted (export tag frequencies pending the export scan in M2's first slice)
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
 - **Date:** 2026-12-04
 
 ## Context
@@ -31,5 +31,28 @@ noise that doesn't change the song: remaster tags, featured-artist parts, editio
 
 - "Song - Remastered 2011" and "Song" are one track; "Song (Live)" is another.
 - A lint test forbids `strings.ToLower`/`norm.*` outside `domain/keys` and `domain/search`.
-- **Pending:** the export scan (M2's first slice, on the export in `local/`) counts feat., remaster and edition tags,
-  to check these rules against real data before the key slices.
+
+## Amendment (2026-12-05)
+
+The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries) counted the title tags (shares of all listens). Four spellings the rules above missed
+were each above 0.1 %, so the owner was asked before the key slices and decided on 2026-12-05. No key had been
+derived yet, so the rules below are still **key version 1**:
+
+- **Release title key** also strips Complete and Ultimate ("(Complete Edition)" 0.15 %); allows a leading "The", a
+  year, an ordinal or "N Year" before a label ("(The Deluxe Edition)", "(2026 Deluxe Edition)", "(10th Anniversary
+  Edition)"); strips any trailing group whose last word is "Edition" ("- The Paradise Edition" 0.11 %, "(Belgian
+  Edition)"); and strips the store type suffix "EP" or "Single" ("- EP" 0.19 %). "… Version" groups stay unless
+  made of label words ("(Deluxe Version)" goes, "(Afro House Version)" and "(International Deluxe Version)" stay).
+  Trailing groups are stripped repeatedly ("(Deluxe Edition) [Remastered]").
+- **Track title key** also strips a "Bonus" or "Bonus Track" group ("- Bonus Track", "(Bonus)": 0.19 %), the same
+  recording, not a new performance. A remaster group is stripped only when it holds nothing but remaster words
+  (Remaster(ed), Digital(ly), a year, Version), so "(Re-Recorded / Remastered)" stays (a re-recording is another
+  performance).
+- Feat. parts: bracketed "(feat. X)", "[ft. X]", "(featuring X)" anywhere in the title (6.5 % of listens carry one),
+  and an unbracketed " feat. X" running to the end, the next " - " or bracket. "with" stays ("(with X)": 0.72 %);
+  an unbracketed "ft" without a dot (0.008 %) is not recognised.
+- Recorded only: live/remix/edit/version tags on 1.6 % (they stay); remaster tags on 0.03 % of track titles; v1
+  edition labels on 2.2 % of release names; "(feat. X)" in 3.4 % of release names (singles; the release key strips
+  edition labels only, so it stays).
+- Tags are matched case-insensitively on the NFC, trimmed, whitespace-collapsed title; only the remainder is
+  lower-cased, so parsed feat. names keep their spelling for credits.

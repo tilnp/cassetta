@@ -1,6 +1,6 @@
 # 0018. File import safety
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
 - **Date:** 2026-12-04
 
 ## Context
@@ -33,5 +33,10 @@ traversal, huge lines, wrong file types, memory exhaustion).
 
 ## Consequences
 
-- Limits are configurable but have safe defaults; the defaults are checked against the real export in `local/` in
-  M2's first slice (largest line, entry count, uncompressed size).
+- Limits are configurable but have safe defaults, checked against a real export (amendment below).
+
+## Amendment (2026-12-05)
+
+The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries) (14.2 MB compressed) stays far below half of every default, so the defaults stand:
+largest line 2,754 B (limit 1 MiB), 47 entries (limit 10,000), largest entry 5.4 MB and total 75.5 MB uncompressed
+(limit 4 GiB).

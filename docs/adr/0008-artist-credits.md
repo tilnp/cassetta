@@ -1,6 +1,6 @@
 # 0008. Artist credits
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
 - **Date:** 2026-12-04
 
 ## Context
@@ -49,3 +49,19 @@ collaboration would become a separate "artist" and split its tracks from the sam
   (ADR-0013).
 - Merging two artists that appear in the same credit must delete one `credit_artists` row before repointing
   (ADR-0011).
+
+## Amendment (2026-12-05)
+
+The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries):
+
+- Sources: the MusicBrainz list on 64.9 % of listens (more than one artist on 29.3 %); the submitter's
+  `artist_names` on 22.4 % (more than one on 9.1 %). The raw `artist_name` contains `", "` on 47.2 % and `"•"` on
+  1.7 %; `" & "` on 1.6 % (not a separator: "Simon & Garfunkel"); `" feat. "` almost never (0.002 %).
+- Every `mbid_mapping.artists` entry has exactly `artist_credit_name`, `artist_mbid` and `join_phrase`. The
+  canonical `mb_artists` JSON is an array of objects with these three keys in this order (other keys dropped);
+  `artist_names` and `title_feats` are arrays of strings; empty or absent lists are `''`; no HTML escaping.
+- An override matches the raw string exactly. Separator splitting dedupes by the identity fold (ADR-0010) and keeps
+  the first spelling. A never-split entry matches case-insensitively and only as whole separator-delimited parts
+  (it is not found inside a longer name).
+- Title feat. parts (ADR-0010) are split into names on the separators plus `" & "` ("feat. A & B" credits two
+  artists), with the never-split list applied.

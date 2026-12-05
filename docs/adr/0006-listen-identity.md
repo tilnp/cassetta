@@ -1,6 +1,6 @@
 # 0006. Listen identity
 
-- **Status:** Accepted (pending one measurement: the export scan in M2's first slice, see below)
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
 - **Date:** 2026-12-04
 
 ## Context
@@ -51,5 +51,15 @@ The export format (a zip with `user.json` and `listens/<year>/<month>.jsonl`, mo
     through the same ingest path. LB's mapping carries no release-group fields (checked against a real export), so
     `release_group_mbid` is the submitter's and there is no release-group name column;
   - **derived** (`local_ts`, track, release, credit, `excluded`): rebuildable (ADR-0007, ADR-0028).
-- **Pending:** the scan of a real export for missing msids and fractional timestamps. The export is in `local/`;
-  M2's first slice runs the scan and adds the result here as an amendment.
+
+## Amendment (2026-12-05)
+
+The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries), counted per listen:
+
+- Missing `recording_msid`: 0. Fractional `listened_at`: 0. Both are under the 0.1 % that would have needed the
+  owner, so rejecting them stays as decided.
+- Every `listened_at` is written as an integral float literal (`1678376068.0`); `inserted_at` is a plain integer.
+  The JSONL reader (M5) therefore accepts an integral float literal and rejects only a fractional value.
+- LB mapping coverage: `mbid_mapping` present on 64.9 % of listens (`artists` 64.9 %, more than one artist
+  29.3 %, `recording_mbid` 64.9 %, `release_mbid` 63.5 %, `caa_release_mbid` 59.5 %); the submitter's
+  `additional_info.release_group_mbid` on 1.9 %. The mapping has no release-group field, as stated above.

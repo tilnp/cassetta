@@ -1,6 +1,6 @@
 # 0009. Track and release identity
 
-- **Status:** Accepted (export field coverage pending the export scan in M2's first slice)
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
 - **Date:** 2026-12-04
 
 ## Context
@@ -34,6 +34,19 @@ a different artist on every track; grouping a compilation by track artist splits
 ## Consequences
 
 - Top tracks merges a song's single and album versions; top albums keeps releases apart unless edited.
-- **Pending:** how often scrobbles carry `release_artist_name(s)` decides how much step 3 is used, and how often
-  they lack a `release_name` decides how many listens have no release. The export is in `local/`; M2's first slice
-  measures both and adds the result here as an amendment.
+
+## Amendment (2026-12-05)
+
+The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries):
+
+- No listen lacks a `release_name` (0 %, the limit to stop and ask was 10 %), so `release_id` NULL stays rare.
+- `release_artist_name` is sent on 96.6 % of listens, so the primary-artist fallback (step 3) runs for 3.4 %;
+  `release_artist_names` on 19.1 %, and wherever both are sent the name is the list joined with `", "`. "Various
+  Artists" is the release artist on 6.5 %.
+- **Album artist of a multi-artist string** (owner decision, 2026-12-05): 34.3 % of listens send a
+  `release_artist_name` naming several artists ("A, B"). Taken whole it would create composite artists, so the album
+  artist is the **first artist** of `release_artist_name` split by the credit rules (override, separators,
+  never-split; ADR-0008). Only the stored column is used, so a rebuild resolves the same way (ADR-0028); ingest
+  stores `release_artist_names` joined with `", "` when only the list is sent. The raw string stays on the listen.
+- "Various Artists" is recognised by the folded name of the album artist, or by its MBID when the album artist is
+  the primary-artist fallback (no source sends a release-artist MBID).
