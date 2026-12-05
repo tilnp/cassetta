@@ -97,3 +97,51 @@ func TestHandlerLogsEveryRequest(t *testing.T) {
 		t.Fatalf("log lines = %v, want one request line", lines)
 	}
 }
+
+// An aborted request (http.ErrAbortHandler, also what Recover sends for a panic after the response started) is
+// logged as aborted with the status actually sent, never as a plain 200; the panic still reaches net/http.
+func TestAccessLogMarksAbortedRequests(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		h      http.HandlerFunc
+		status float64
+	}{
+		{"before the response", func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, 0},
+		{"mid-response", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, "partial")
+			panic("late")
+		}, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logger := testLogger(&buf)
+			h := api.RequestID(api.AccessLog(logger)(api.Recover(api.NewErrorWriter(logger))(tc.h)))
+			func() {
+				defer func() {
+					if v := recover(); v != http.ErrAbortHandler { //nolint:errorlint // the sentinel itself
+						t.Errorf("recovered %v, want http.ErrAbortHandler", v)
+					}
+				}()
+				serve(t, h, newReq(t, http.MethodGet, "/", nil))
+			}()
+			var line map[string]any
+			for _, l := range logLines(t, &buf) {
+				if l["msg"] == "request" {
+					line = l
+				}
+			}
+			if line == nil || line["aborted"] != true || line["status"] != tc.status {
+				t.Fatalf("access log line = %v, want aborted with status %v", line, tc.status)
+			}
+		})
+	}
+}
+
+func TestAccessLogCompletedRequestIsNotAborted(t *testing.T) {
+	var buf bytes.Buffer
+	h := api.AccessLog(testLogger(&buf))(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	serve(t, h, newReq(t, http.MethodGet, "/", nil))
+	if l := logLines(t, &buf)[0]; l["aborted"] != nil {
+		t.Fatalf("log line = %v, want no aborted field", l)
+	}
+}

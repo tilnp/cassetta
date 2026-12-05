@@ -92,7 +92,8 @@ panics carry them too.
 ## Logs
 
 JSON lines on stderr (`log/slog`, level from `CASSETTA_LOG_LEVEL`). Every request gets one `request` line: request
-id, method, route pattern, status, duration. Never the query string, headers, cookies, bodies or path values, which
+id, method, route pattern, status, duration, and `aborted: true` with the status actually sent (0 if none) when the
+connection was dropped. Never the query string, headers, cookies, bodies or path values, which
 may carry usernames or secrets (ADR-0020). The request id is also the `X-Request-Id` response header and the
 `requestId` of a problem body, so a user's report leads to the log line (ADR-0025). A 5xx logs the error chain (`request failed`) and a
 panic logs its value and stack (`panic`); the response body stays generic. A panic after the response has started
