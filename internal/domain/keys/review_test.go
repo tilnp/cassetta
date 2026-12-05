@@ -26,3 +26,18 @@ func TestFeatRemovalKeepsWordsApart(t *testing.T) {
 		{in: "A[ft. X]B", key: "a b", feats: []string{"X"}},
 	})
 }
+
+// A dash before a stripped bracket tag goes with it.
+func TestDashBeforeBracketTag(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song - (Remastered)", key: "song"},
+		{in: "Song – [Bonus Track]", key: "song"},
+		{in: "Song - (Live)", key: "song - (live)"},
+		{in: "Song - Radio Edit - (Remastered 2011)", key: "song - radio edit"},
+	})
+	checkRelease(t, map[string]string{
+		"Album - (Deluxe Edition)": "album",
+		"Album — [EP]":             "album",
+		"- (Deluxe)":               "- (deluxe)",
+	})
+}
