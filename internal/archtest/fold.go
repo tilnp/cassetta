@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -37,11 +38,22 @@ var foldFuncs = map[string][]string{
 	"unicode": {"ToLower", "ToUpper", "ToTitle", "To", "SimpleFold"},
 }
 
+// FoldUse is one forbidden use of a folding function or package.
+type FoldUse struct {
+	File string // relative to the module root, slash-separated
+	Line int
+	Use  string // "strings.ToLower" or an import path
+}
+
+func (u FoldUse) String() string {
+	return fmt.Sprintf("%s: %s:%d uses %s", RuleFoldOnlyInKeys, u.File, u.Line, u.Use)
+}
+
 // CheckFolding parses every Go file (tests included) under root's cmd/ and internal/ trees, skipping testdata, and
-// reports each forbidden import or call outside the allowed directories, sorted. A file that doesn't parse is an
-// error: an unchecked file must not pass.
-func CheckFolding(root string) ([]Violation, error) {
-	var out []Violation
+// reports each forbidden import or reference outside the allowed directories, sorted by file and line. A file that
+// doesn't parse is an error: an unchecked file must not pass.
+func CheckFolding(root string) ([]FoldUse, error) {
+	var out []FoldUse
 	fset := token.NewFileSet()
 	for _, top := range []string{"cmd", "internal"} {
 		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
@@ -73,7 +85,9 @@ func CheckFolding(root string) ([]Violation, error) {
 			return nil, err
 		}
 	}
-	slices.SortFunc(out, func(a, b Violation) int { return strings.Compare(a.String(), b.String()) })
+	slices.SortFunc(out, func(a, b FoldUse) int {
+		return cmp.Or(strings.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), strings.Compare(a.Use, b.Use))
+	})
 	return out, nil
 }
 
@@ -84,9 +98,9 @@ func isMissingRoot(err error, root, top string) bool {
 }
 
 // foldUses lists one file's forbidden imports and calls.
-func foldUses(fset *token.FileSet, f *ast.File, rel string) []Violation {
-	var out []Violation
-	at := func(p token.Pos) string { return fmt.Sprintf("%s:%d", rel, fset.Position(p).Line) }
+func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
+	var out []FoldUse
+	use := func(p token.Pos, what string) { out = append(out, FoldUse{rel, fset.Position(p).Line, what}) }
 	local := map[string]string{} // local name → standard package with forbidden functions
 	dot := map[string]bool{}     // dot-imported packages with forbidden functions
 	for _, imp := range f.Imports {
@@ -95,7 +109,7 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []Violation {
 			continue
 		}
 		if slices.Contains(foldImports, path) {
-			out = append(out, Violation{RuleFoldOnlyInKeys, at(imp.Pos()), path})
+			use(imp.Pos(), path)
 		}
 		if _, ok := foldFuncs[path]; !ok {
 			continue
@@ -117,13 +131,13 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []Violation {
 				return true
 			}
 			if pkg, ok := local[id.Name]; ok && slices.Contains(foldFuncs[pkg], x.Sel.Name) {
-				out = append(out, Violation{RuleFoldOnlyInKeys, at(x.Pos()), pkg + "." + x.Sel.Name})
+				use(x.Pos(), pkg+"."+x.Sel.Name)
 			}
 			return false // the selector's name is not a dot-imported identifier
 		case *ast.Ident:
 			for pkg := range dot {
 				if slices.Contains(foldFuncs[pkg], x.Name) {
-					out = append(out, Violation{RuleFoldOnlyInKeys, at(x.Pos()), pkg + "." + x.Name})
+					use(x.Pos(), pkg+"."+x.Name)
 				}
 			}
 		}

@@ -35,19 +35,22 @@ func TestCheckFoldingReportsEachUse(t *testing.T) {
 		s = append(s, v.String())
 	}
 	want := []string{
-		archtest.RuleFoldOnlyInKeys + ": cmd/tool/main.go:4 imports golang.org/x/text/cases",
-		archtest.RuleFoldOnlyInKeys + ": cmd/tool/main.go:5 imports golang.org/x/text/unicode/norm",
-		archtest.RuleFoldOnlyInKeys + ": internal/api/alias_test.go:5 imports strings.ToLower",
-		archtest.RuleFoldOnlyInKeys + ": internal/api/dot.go:10 imports bytes.ToLower",
-		archtest.RuleFoldOnlyInKeys + ": internal/api/dot.go:8 imports strings.ToLower",
-		archtest.RuleFoldOnlyInKeys + ": internal/domain/keysextra/extra.go:5 imports strings.ToLower",
-		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:11 imports unicode.ToLower",
-		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:13 imports strings.ToTitle",
-		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:13 imports strings.ToUpper",
-		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:19 imports unicode.SimpleFold",
-		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:7 imports golang.org/x/text/runes",
-		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:8 imports golang.org/x/text/transform",
-		archtest.RuleFoldOnlyInKeys + ": internal/services/stats/stats.go:5 imports strings.ToLower",
+		"cmd/tool/main.go:4 uses golang.org/x/text/cases",
+		"cmd/tool/main.go:5 uses golang.org/x/text/unicode/norm",
+		"internal/api/alias_test.go:5 uses strings.ToLower",
+		"internal/api/dot.go:8 uses strings.ToLower",
+		"internal/api/dot.go:10 uses bytes.ToLower",
+		"internal/domain/keysextra/extra.go:5 uses strings.ToLower",
+		"internal/services/case/case.go:7 uses golang.org/x/text/runes",
+		"internal/services/case/case.go:8 uses golang.org/x/text/transform",
+		"internal/services/case/case.go:11 uses unicode.ToLower",
+		"internal/services/case/case.go:13 uses strings.ToTitle",
+		"internal/services/case/case.go:13 uses strings.ToUpper",
+		"internal/services/case/case.go:19 uses unicode.SimpleFold",
+		"internal/services/stats/stats.go:5 uses strings.ToLower",
+	}
+	for i := range want {
+		want[i] = archtest.RuleFoldOnlyInKeys + ": " + want[i]
 	}
 	if !slices.Equal(s, want) {
 		t.Errorf("CheckFolding =\n%v\nwant\n%v", s, want)
