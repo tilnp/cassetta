@@ -281,7 +281,7 @@ Slices:
       no HTML escaping, list order kept, `''` for absent or empty. Tests `TestCanonical*`: equal lists → equal
       strings regardless of key order or whitespace; absent → `''`; invalid JSON → error; property: re-serializing
       changes nothing
-- [ ] Source precedence: override (exact raw string) > MusicBrainz list > `artist_names` > separators. Test
+- [x] Source precedence: override (exact raw string) > MusicBrainz list > `artist_names` > separators. Test
       `TestCreditPrecedence`: each step wins when it and all lower steps are present; the MusicBrainz step carries
       the MBIDs
 - [ ] Title feats: the raw feat. parts split on the separators plus `" & "` (never-split applies), appended after the
