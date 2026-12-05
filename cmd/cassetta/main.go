@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -68,7 +67,7 @@ func serve(stderr io.Writer) int {
 	}
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
-	srv := api.NewHTTPServer(http.NotFoundHandler(), logger)
+	srv := api.NewHTTPServer(api.NewHandler(api.Options{Logger: logger}), logger)
 	if err := api.Run(ctx, srv, ln, api.ShutdownTimeout); err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1
