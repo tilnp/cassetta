@@ -1,0 +1,5 @@
+# Migrations
+
+goose SQL migrations, embedded in the binary and applied by `cassetta serve` at startup (ADR-0003). Files are named
+`NNNNN_description.sql` with `-- +goose Up` and `-- +goose Down` sections. Never edit a released migration: add a new
+one. Migration `00001` (M3) creates the iteration-1 tables of [docs/schema.md](../../../../docs/schema.md).
