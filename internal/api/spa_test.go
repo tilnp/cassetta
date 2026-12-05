@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"io/fs"
 	"net/http"
 	"strings"
 	"testing"
@@ -92,5 +93,20 @@ func TestWithoutSPAUnknownPathsAre404(t *testing.T) {
 	rec := serve(t, api.NewHandler(api.Options{}), newReq(t, http.MethodGet, "/stats", nil))
 	if rec.Code != 404 {
 		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+}
+
+// web.Dist() is an fs.Sub, which answers fs.ErrInvalid (not ErrNotExist) for names that fail fs.ValidPath.
+func TestSPAInvalidPathNameIsNotA500(t *testing.T) {
+	sub, err := fs.Sub(fstest.MapFS{"dist/index.html": spaFS()["index.html"]}, "dist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := api.NewHandler(api.Options{SPA: sub})
+	for _, path := range []string{"/%FF", "/a/%FF%FE", "/assets/%FF"} {
+		rec := serve(t, h, newReq(t, http.MethodGet, path, nil))
+		if rec.Code >= 500 {
+			t.Errorf("GET %s = %d, want no 5xx", path, rec.Code)
+		}
 	}
 }
