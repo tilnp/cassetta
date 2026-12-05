@@ -100,6 +100,7 @@ SQLite, React frontend, one Docker image. Start with [README.md](README.md), [do
 ```bash
 make check        # the gate before every push: refcheck, Go fmt/lint/tests (-race)/govulncheck, web format/lint/types/tests/audit
 make test         # Go + web tests
+make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part of make check
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
 make hooks        # once per clone: use .githooks (pre-commit checks, Conventional Commits)

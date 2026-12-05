@@ -12,24 +12,28 @@ WEB_DEPS := $(WEB)/node_modules/.package-lock.json
 # The Go binary embeds the web bundle (package web), so every Go target needs it built first.
 WEB_DIST := $(WEB)/dist/index.html
 WEB_SRC  := $(shell git ls-files $(WEB)/src $(WEB)/public $(WEB)/index.html $(WEB)/vite.config.ts $(WEB)/tsconfig.json 2>/dev/null)
+E2E      := e2e
+E2E_DEPS := $(E2E)/node_modules/.package-lock.json
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
 .PHONY: help check test fmt build gen hooks refcheck \
         go-test go-lint go-fmt-check go-vuln \
-        web-check web-test web-lint web-typecheck web-format-check web-audit
+        web-check web-test web-lint web-typecheck web-format-check web-audit \
+        e2e e2e-bin e2e-check
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
-check: refcheck go-fmt-check go-lint go-test go-vuln web-check ## Everything that must pass before a push
+check: refcheck go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
 	@echo "make check: all green"
 
 test: go-test web-test ## All tests
 
-fmt: $(WEB_DEPS) ## Format Go and web files in place
+fmt: $(WEB_DEPS) $(E2E_DEPS) ## Format Go, web and e2e files in place
 	$(GO_TOOL) golangci-lint fmt
 	cd $(WEB) && npx prettier --write .
+	cd $(E2E) && npx prettier --write .
 
 build: $(WEB_DIST) ## Build the web bundle and a static binary into bin/
 	CGO_ENABLED=0 go build -trimpath -o bin/cassetta ./cmd/cassetta
@@ -80,3 +84,19 @@ web-format-check: $(WEB_DEPS) ## Prettier
 
 web-audit: $(WEB_DEPS) ## Known vulnerabilities in runtime web dependencies
 	cd $(WEB) && npm audit --omit=dev
+
+# End-to-end (ADR-0023): Playwright + axe against a binary built with the e2e tag (ADR-0020). The Playwright config
+# gives each run a fresh, empty data directory under the OS temp directory.
+$(E2E_DEPS): $(E2E)/package.json $(E2E)/package-lock.json
+	cd $(E2E) && npm ci --no-audit --no-fund
+	cd $(E2E) && npx playwright install chromium
+
+e2e-bin: $(WEB_DIST) ## Build bin/cassetta-e2e (-tags e2e)
+	CGO_ENABLED=0 go build -tags e2e -trimpath -o bin/cassetta-e2e ./cmd/cassetta
+
+e2e: e2e-bin $(E2E_DEPS) ## Playwright smoke and flow tests against bin/cassetta-e2e
+	cd $(E2E) && npx playwright test
+
+e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests
+	cd $(E2E) && npm run format:check
+	cd $(E2E) && npm run typecheck
