@@ -20,7 +20,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 .PHONY: help check test fmt build gen hooks refcheck \
         go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
-        e2e e2e-bin e2e-check
+        e2e e2e-bin e2e-check docker docker-test
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
@@ -100,3 +100,9 @@ e2e: e2e-bin $(E2E_DEPS) ## Playwright smoke and flow tests against bin/cassetta
 e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests
 	cd $(E2E) && npm run format:check
 	cd $(E2E) && npm run typecheck
+
+docker: ## Build the Docker image cassetta:dev
+	docker build --build-arg VERSION=dev -t cassetta:dev .
+
+docker-test: ## Build the image and check it: non-root, static, HEALTHCHECK, healthy on an empty /data (needs Docker)
+	scripts/docker-test.sh

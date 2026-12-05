@@ -117,5 +117,6 @@ panic logs its value and stack (`panic`); the response body stays generic.
   OS file lock, `/data/cassetta.lock`, shared by the server and the CLI (ADR-0017).
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
   base URLs can point at the fake servers (ADR-0020).
-- Docker: a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the runtime image
-  is distroless/static, non-root (from M1).
+- Docker (`Dockerfile`): a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the
+  runtime image is `distroless/static-debian13:nonroot` (UID 65532) with `/data` owned by that user, a
+  `HEALTHCHECK` running `cassetta healthcheck`, and `serve` as the default command. `make docker-test` checks it.

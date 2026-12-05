@@ -25,7 +25,7 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 - Playwright's Chromium for the end-to-end tests: `make` installs it on first use (`npx playwright install chromium`);
   a fresh Linux may also need its system libraries (`cd e2e && npx playwright install-deps chromium`)
 - GNU make, git
-- Docker (for the image, from M1)
+- Docker (for the image)
 
 ## Development
 
@@ -42,6 +42,7 @@ make check      # everything that must pass before a push
 | `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`) |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
+| `make docker-test` | Build the Docker image and check it; needs Docker, run before every PR that touches the image |
 | `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml`; commit the result (a test fails while it is stale) |
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
@@ -78,8 +79,17 @@ M4 (admin login) on.
 
 ## Running
 
-From M1 on, Cassetta ships as one Docker image: build it with `docker build -t cassetta .`, mount a volume at
-`/data`, set the variables above and publish port 8080 behind a TLS reverse proxy. At startup the server creates the
+Cassetta ships as one Docker image (distroless, static binary, runs as UID 65532): build it with
+`docker build --build-arg VERSION=v0.1.0 -t cassetta .` (or `make docker`), mount a volume at `/data`, set the
+variables above and publish port 8080 behind a TLS reverse proxy:
+
+```bash
+docker run -d --name cassetta -p 8080:8080 -v cassetta-data:/data cassetta
+```
+
+A named volume starts out writable by the image's user; a bind-mounted host directory must be writable by UID 65532.
+`make docker-test` builds the image and checks it (non-root, static binary, HEALTHCHECK, healthy on an empty
+`/data`). At startup the server creates the
 data directory if needed, opens `cassetta.db` and applies its migrations. Health endpoints: `/livez` (the process is
 up) and `/readyz` (the database answers and its migrations match the binary; ListenBrainz is never checked), both
 suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
