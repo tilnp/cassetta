@@ -350,6 +350,17 @@ tag, 35; "(2011 - Remaster)", 35):
 - [x] A dash left by a stripped feat. part goes too ("Song - (feat. X)", "Song - feat. X" → "song")
 - [x] The fold maps final sigma to sigma ("ΣΊΣΥΦΟΣ" = "Σίσυφος"), as case folding does (ADR-0010 amended)
 
+Re-review pass 2 (fresh `bug-reviewer`s on the changed areas). Area "fold lint": no critical/major; 4 minor at
+confidence ≥ 50, each fixed with a failing test; 3 dropped (a nested subpackage of keys/search may fold, 45: they
+are part of the owning package's tree; `x/text/collate` and `x/text/search`, 35: outside ADR-0010's list, owner's
+call if ever needed; SQL `lower()`/`NOCASE`, 25: M3's queries must match on keys, never on SQL folds):
+
+- [ ] Fold lint: under a dot import, `TurkishCase.ToLower` and `SpecialCase`/`CaseRanges` are reported
+- [ ] Fold lint: under a dot import, names the file declares itself (variables, types, parameters, range
+      variables, labels) are not reported
+- [ ] Fold lint: `web/` (part of the module) is walked, `node_modules` skipped
+- [ ] Fold lint: files and directories Go ignores (`.` or `_` prefix) are skipped
+
 ## M3 Persistence + ingest
 
 - [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
