@@ -10,7 +10,7 @@ import (
 func album(t *testing.T, in resolve.Input, r credits.Rules) resolve.Release {
 	t.Helper()
 	in.TrackName, in.ReleaseName = "Song", "Album"
-	got := resolve.Listen(in, r).Release
+	got := listen(t, in, r).Release
 	if got == nil {
 		t.Fatal("no release")
 	}

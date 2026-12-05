@@ -5,10 +5,17 @@
 package resolve
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/keys"
+)
+
+// Errors for listens without an identity; ingest rejects and counts them per reason (ADR-0006).
+var (
+	ErrBlankArtist = errors.New("resolve: blank artist name")
+	ErrBlankTrack  = errors.New("resolve: blank track name")
 )
 
 // Input is a listen's raw columns as stored (ADR-0006): submitted and LB mapping.
@@ -85,8 +92,15 @@ func (r Resolved) CreditDisplay() string {
 	return strings.Join(names, ", ")
 }
 
-// Listen resolves one listen under the given credit rules.
-func Listen(in Input, rules credits.Rules) Resolved {
+// Listen resolves one listen under the given credit rules. A blank artist or track name is an error
+// (ErrBlankArtist, ErrBlankTrack): it has no identity to resolve.
+func Listen(in Input, rules credits.Rules) (Resolved, error) {
+	if keys.Fold(in.ArtistName) == "" {
+		return Resolved{}, ErrBlankArtist
+	}
+	if keys.Fold(in.TrackName) == "" {
+		return Resolved{}, ErrBlankTrack
+	}
 	title := keys.Track(in.TrackName)
 	c := rules.Credit(in.ArtistName, in.ArtistNames, in.MBArtists, title.Feats)
 	out := Resolved{
@@ -103,7 +117,7 @@ func Listen(in Input, rules credits.Rules) Resolved {
 	}
 	out.Track = Track{ScopeKey: out.Primary().Key, Key: title.Key, Title: in.TrackName}
 	out.Release = release(in, out.albumArtist(in.ReleaseArtistName, rules))
-	return out
+	return out, nil
 }
 
 // albumArtist is the first artist of the submitted release artist string, split by the credit rules (override,
