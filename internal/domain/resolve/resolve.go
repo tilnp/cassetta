@@ -16,7 +16,13 @@ type Input struct {
 	ArtistName  string             // track_metadata.artist_name
 	TrackName   string             // track_metadata.track_name
 	ArtistNames []string           // additional_info.artist_names, the submitter's list
+	ReleaseName string             // track_metadata.release_name; '' when none
 	MBArtists   []credits.MBArtist // mbid_mapping.artists, the MusicBrainz list
+
+	// Attributes only: they never change a key (ADR-0007, ADR-0009).
+	ReleaseGroupMBID string // additional_info.release_group_mbid
+	RecordingMBID    string // mbid_mapping.recording_mbid
+	ReleaseMBID      string // mbid_mapping.release_mbid
 }
 
 // Artist is a credited artist with its match key.
@@ -41,11 +47,20 @@ type Track struct {
 	Title    string // the raw title, a display-name candidate
 }
 
+// Release is the listen's release, keyed under its album artist (ADR-0009).
+type Release struct {
+	AlbumArtist Artist
+	ScopeKey    string // the album artist's key (release_keys.scope_artist_id)
+	Key         string // the release title key of the submitted release name (release_keys.key)
+	Title       string // the raw release name, a display-name candidate
+}
+
 // Resolved is everything ingest needs to find or create a listen's entities.
 type Resolved struct {
 	Credit  CreditIdentity
 	Artists []Artist // credited artists in order; the first is the primary artist; never empty
 	Track   Track
+	Release *Release // nil when the listen has no submitted release name
 }
 
 // Primary is the credit's primary artist (credits.primary_artist_id).
@@ -77,5 +92,14 @@ func Listen(in Input, rules credits.Rules) Resolved {
 		out.Artists[i] = Artist{Name: a.Name, MBID: a.MBID, Key: keys.Fold(a.Name)}
 	}
 	out.Track = Track{ScopeKey: out.Primary().Key, Key: title.Key, Title: in.TrackName}
+	out.Release = release(in, out.Primary())
 	return out
+}
+
+// release keys the release by the submitted release name only, never MusicBrainz data (ADR-0009).
+func release(in Input, album Artist) *Release {
+	if strings.TrimSpace(in.ReleaseName) == "" {
+		return nil
+	}
+	return &Release{AlbumArtist: album, ScopeKey: album.Key, Key: keys.Release(in.ReleaseName), Title: in.ReleaseName}
 }
