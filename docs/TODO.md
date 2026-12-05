@@ -276,7 +276,7 @@ Slices:
       "A, A"; "a, A"; a string that splits to nothing stays one artist
 - [x] Never-split list. Test `TestSplitNeverSplit`: "Tyler, The Creator" alone, inside "Tyler, The Creator, Frank
       Ocean", in another case, and not matched inside a longer name ("Tyler, The Creatorz")
-- [ ] Canonical JSON (ADR-0008): `artist_names` and `title_feats` as string arrays, `mb_artists` as objects with the
+- [x] Canonical JSON (ADR-0008): `artist_names` and `title_feats` as string arrays, `mb_artists` as objects with the
       three keys LB sends (`artist_credit_name`, `artist_mbid`, `join_phrase`, in that order; others dropped), compact,
       no HTML escaping, list order kept, `''` for absent or empty. Tests `TestCanonical*`: equal lists → equal
       strings regardless of key order or whitespace; absent → `''`; invalid JSON → error; property: re-serializing
