@@ -125,3 +125,5 @@ func TestHeadLivez(t *testing.T) {
 		t.Fatalf("HEAD /livez = %d, want 200", rec.Code)
 	}
 }
+
+func readyReport(ready bool) health.Report { return health.Report{Ready: ready} }

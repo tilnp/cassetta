@@ -1,0 +1,214 @@
+package api_test
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+
+	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/api/gen"
+)
+
+// testSpec has operations with parameters and a body, which the real spec doesn't have yet.
+const testSpec = `
+openapi: 3.1.0
+info: {title: test, version: "0"}
+paths:
+  /things/{id}:
+    get:
+      operationId: getThing
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
+        - {name: limit, in: query, schema: {type: integer, maximum: 500}}
+      responses:
+        "200": {description: ok}
+  /things:
+    post:
+      operationId: createThing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, maxLength: 5}
+                tags: {type: array, items: {type: string, maxLength: 3}}
+      responses:
+        "200": {description: ok}
+`
+
+func loadTestSpec(t *testing.T) *openapi3.T {
+	t.Helper()
+	doc, err := openapi3.NewLoader().LoadFromData([]byte(testSpec))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.Validate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+// echo answers 200 with the body it received, so tests see the body survived validation.
+var echo = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	b, _ := io.ReadAll(r.Body)
+	_, _ = w.Write(b)
+})
+
+func validated(t *testing.T) http.Handler {
+	t.Helper()
+	v, err := api.NewValidator(loadTestSpec(t), api.NewErrorWriter(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return api.RequestID(v.Middleware(echo))
+}
+
+func postThing(t *testing.T, body string) *http.Request {
+	t.Helper()
+	r := newReq(t, http.MethodPost, "/things", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	return r
+}
+
+func TestValidationRejectsWithFieldsAndRulesOnly(t *testing.T) {
+	h := validated(t)
+	cases := []struct {
+		name   string
+		req    *http.Request
+		fields []string // path:rule
+		value  string   // must not appear in the body
+	}{
+		{"path param type", newReq(t, http.MethodGet, "/things/abcvalue", nil), []string{"id:type"}, "abcvalue"},
+		{"path param minimum", newReq(t, http.MethodGet, "/things/0", nil), []string{"id:minimum"}, ""},
+		{"query maximum", newReq(t, http.MethodGet, "/things/1?limit=98765", nil), []string{"limit:maximum"}, "98765"},
+		{"body maxLength", postThing(t, `{"name":"toolongvalue"}`), []string{"/name:maxLength"}, "toolongvalue"},
+		{"body unknown field", postThing(t, `{"name":"ok","xsecretkey":"xsecretval"}`), []string{":additionalProperties"}, "xsecret"},
+		{"body missing required", postThing(t, `{}`), []string{"/name:required"}, ""},
+		{"nested array item", postThing(t, `{"name":"a","tags":["ok","waytoolong"]}`), []string{"/tags/1:maxLength"}, "waytoolong"},
+		{"body missing", postThing(t, ``), []string{":required"}, ""},
+		{"malformed JSON", postThing(t, `{"name":"zzbroken`), []string{":parse"}, "zzbroken"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := serve(t, h, tc.req)
+			if rec.Code != 400 {
+				t.Fatalf("status = %d, want 400; body %s", rec.Code, rec.Body)
+			}
+			p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+			var got []string
+			for _, e := range p.Errors {
+				got = append(got, e.Path+":"+e.Rule)
+			}
+			for _, f := range tc.fields {
+				if !slices.Contains(got, f) {
+					t.Errorf("errors = %v, want %s", got, f)
+				}
+			}
+			if tc.value != "" && strings.Contains(rec.Body.String(), tc.value) {
+				t.Errorf("body echoes the submitted value %q: %s", tc.value, rec.Body)
+			}
+		})
+	}
+}
+
+func TestValidationWrongContentTypeIs415(t *testing.T) {
+	r := newReq(t, http.MethodPost, "/things", strings.NewReader(`name=x`))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if rec := serve(t, validated(t), r); rec.Code != 415 {
+		t.Fatalf("status = %d, want 415", rec.Code)
+	}
+}
+
+func TestValidationPassesValidRequestsWithBodyIntact(t *testing.T) {
+	h := validated(t)
+	body := `{"name":"ok","tags":["a"]}`
+	if rec := serve(t, h, postThing(t, body)); rec.Code != 200 || rec.Body.String() != body {
+		t.Fatalf("POST = %d %q, want 200 with the body echoed", rec.Code, rec.Body)
+	}
+	if rec := serve(t, h, newReq(t, http.MethodGet, "/things/7?limit=500", nil)); rec.Code != 200 {
+		t.Fatalf("GET = %d, want 200", rec.Code)
+	}
+	if rec := serve(t, h, newReq(t, http.MethodGet, "/not/in/spec", nil)); rec.Code != 200 {
+		t.Fatalf("a path outside the spec = %d, want it passed through", rec.Code)
+	}
+}
+
+// validateResponse checks a recorded response against the real spec (ADR-0004: responses validated in tests).
+func validateResponse(t *testing.T, req *http.Request, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	spec, err := gen.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := api.NewValidator(spec, api.NewErrorWriter(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	route, params, ok := v.FindRoute(req)
+	if !ok {
+		t.Fatalf("%s %s is not in the spec", req.Method, req.URL.Path)
+	}
+	err = openapi3filter.ValidateResponse(t.Context(), &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route},
+		Status:                 rec.Code,
+		Header:                 rec.Header(),
+		Body:                   io.NopCloser(strings.NewReader(rec.Body.String())),
+		Options:                &openapi3filter.Options{IncludeResponseStatus: true, MultiError: true},
+	})
+	if err != nil {
+		t.Fatalf("%s %s → %d does not match the spec: %v\nbody: %s", req.Method, req.URL.Path, rec.Code, err, rec.Body)
+	}
+}
+
+func TestHealthResponsesMatchTheSpec(t *testing.T) {
+	for _, rep := range []bool{true, false} {
+		h := api.NewHandler(api.Options{Version: "dev", Health: stubHealth{readyReport(rep)}})
+		for _, path := range []string{"/livez", "/readyz"} {
+			req := newReq(t, http.MethodGet, path, nil)
+			validateResponse(t, req, serve(t, h, req))
+		}
+	}
+}
+
+func TestResponseValidationCatchesAMismatch(t *testing.T) {
+	req := newReq(t, http.MethodGet, "/livez", nil)
+	rec := httptest.NewRecorder()
+	rec.Header().Set("Content-Type", "application/json")
+	rec.WriteHeader(200)
+	_, _ = io.WriteString(rec, `{"status":"ok"}`) // version missing
+	spec, _ := gen.GetSpec()
+	v, _ := api.NewValidator(spec, api.NewErrorWriter(nil))
+	route, params, _ := v.FindRoute(req)
+	err := openapi3filter.ValidateResponse(t.Context(), &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route},
+		Status:                 rec.Code, Header: rec.Header(), Body: io.NopCloser(rec.Body),
+	})
+	if err == nil {
+		t.Fatal("a body without version passed response validation")
+	}
+}
+
+func TestHandlerValidatesAndLogsTheRoute(t *testing.T) {
+	var buf bytes.Buffer
+	h := api.NewHandler(api.Options{Logger: testLogger(&buf)})
+	rec := serve(t, h, newReq(t, http.MethodGet, "/livez", nil))
+	if rec.Code != 200 {
+		t.Fatalf("GET /livez = %d", rec.Code)
+	}
+	for _, l := range logLines(t, &buf) {
+		if l["msg"] == "request" && l["route"] != "GET /livez" {
+			t.Fatalf("route = %v, want GET /livez", l["route"])
+		}
+	}
+}
