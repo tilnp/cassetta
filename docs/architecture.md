@@ -42,8 +42,8 @@ test in `internal/archtest` runs these rules over `go list -json` and fails the 
 ```
 cmd/cassetta/              entry point and subcommands
 internal/…                 the layers above
-internal/archtest          the layer rules of ADR-0002, the fold lint (ADR-0010: no ToLower/norm outside
-                           domain/keys and domain/search) and the tests that run them over the module
+internal/archtest          the layer rules of ADR-0002, the fold lint (ADR-0010: no case changes or x/text
+                           normalization outside domain/keys and domain/search) and the tests that run them
 internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
 web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
                            embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta

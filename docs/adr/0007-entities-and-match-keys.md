@@ -28,5 +28,5 @@ track, and the admin needs to merge and split them.
 
 - Reads are plain joins on ids, with no alias resolution per query.
 - Merges are writes that touch listens and keys and must handle every unique constraint they cross (ADR-0011).
-- One package owns all key derivation; a lint test forbids `strings.ToLower`/`norm.*` outside `domain/keys` and
-  `domain/search` (SearchFold, ADR-0010).
+- One package owns all key derivation; a lint test forbids case changes (`ToLower`, `ToUpper`, `ToTitle`…) and the
+  `x/text` normalization and transform packages outside `domain/keys` and `domain/search` (SearchFold, ADR-0010).

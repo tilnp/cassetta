@@ -30,7 +30,8 @@ noise that doesn't change the song: remaster tags, featured-artist parts, editio
 ## Consequences
 
 - "Song - Remastered 2011" and "Song" are one track; "Song (Live)" is another.
-- A lint test forbids `strings.ToLower`/`norm.*` outside `domain/keys` and `domain/search`.
+- A lint test forbids case changes (`ToLower`, `ToUpper`, `ToTitle`… of `strings`, `bytes`, `unicode`) and the
+  `x/text` `norm`, `cases`, `runes` and `transform` packages outside `domain/keys` and `domain/search`.
 
 ## Amendment (2026-12-05)
 
