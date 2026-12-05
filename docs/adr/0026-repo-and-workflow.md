@@ -1,6 +1,6 @@
 # 0026. Repository and workflow
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 2026-12-05: rebase merge)
 - **Date:** 2026-12-04
 
 ## Context
@@ -19,7 +19,8 @@ no CI. Deployment setups are personal.
   A PR marked ready needs a green `make check`.
 - **PRs:** at least one per iteration; by default one per milestone, opened (or marked ready, if it began as a WIP
   draft) when the milestone is complete. After that, work on the branch pauses until the owner has reviewed it; the
-  owner merges (squash). Work continues from the updated `main`.
+  owner merges with **rebase merge** (keeps the green slice commits for bisect); no squash, no merge commits. Work
+  continues from the updated `main`.
 - **One session = one unit of work:** one milestone by default. A prompt may name a single TODO item; that session
   continues on the milestone branch. Each session ends with a handoff in `docs/TODO.md`.
 - **Local-only files** live in the gitignored `local/` folder: the working plan, machine notes, deploy scripts and
@@ -31,5 +32,6 @@ no CI. Deployment setups are personal.
 
 ## Consequences
 
-- Review happens at milestone granularity; slices inside a milestone are visible as commits.
+- Review happens at milestone granularity; slices inside a milestone are visible as commits, and they stay
+  individual commits on `main`, so `git bisect` lands on one green slice.
 - The repository is private on GitHub (`tilnp/cassetta`).
