@@ -24,7 +24,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
         │ implements
  internal/persistence/sqlite   goose migrations · sqlc queries · store implementation
 
- internal/domain     types, errors, Period; pure logic: keys, credits (split), resolve, time (LocalTS),
+ internal/domain     types, typed errors (domain/errs, mapped to problem+json in api), Period; pure logic: keys, credits (split), resolve, time (LocalTS),
                      search (SearchFold); importable by every layer, imports nothing outside internal/domain
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)

@@ -95,8 +95,26 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: Conflicts with the current state, e.g. another job holds the job lock.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ContentTooLarge:
+      description: The request body is over its size cap.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ServiceUnavailable:
+      description: Generic "Service temporarily unavailable" (one of the fixed 5xx set, ADR-0025).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     InternalError:
-      description: Generic server error. Details are only in the server log.
+      description: Generic "Something went wrong" (the default 5xx, ADR-0025). Details are only in the server log.
       content:
         application/problem+json:
           schema:

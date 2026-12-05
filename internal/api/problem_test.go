@@ -1,0 +1,138 @@
+package api_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+)
+
+type problemBody struct {
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	Status    int    `json:"status"`
+	Detail    string `json:"detail"`
+	RequestID string `json:"requestId"`
+	Errors    []struct {
+		Path string `json:"path"`
+		Rule string `json:"rule"`
+	} `json:"errors"`
+}
+
+// decodeProblem checks the content type and the request id and returns the body.
+func decodeProblem(t *testing.T, header http.Header, body []byte) problemBody {
+	t.Helper()
+	if ct := header.Get("Content-Type"); ct != "application/problem+json" {
+		t.Fatalf("Content-Type = %q, want application/problem+json", ct)
+	}
+	var p problemBody
+	dec := json.NewDecoder(bytes.NewReader(body))
+	if err := dec.Decode(&p); err != nil {
+		t.Fatalf("problem body %q: %v", body, err)
+	}
+	if p.RequestID == "" || p.RequestID != header.Get("X-Request-Id") {
+		t.Fatalf("requestId %q, X-Request-Id %q: want equal and non-empty", p.RequestID, header.Get("X-Request-Id"))
+	}
+	if p.Type != "about:blank" || p.Title == "" || p.Detail == "" {
+		t.Fatalf("problem = %+v, want type about:blank and a generic title and detail", p)
+	}
+	return p
+}
+
+// errorHandler serves err through the ErrorWriter behind the RequestID middleware.
+func errorHandler(ew *api.ErrorWriter, err error) http.Handler {
+	return api.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { ew.Write(w, r, err) }))
+}
+
+func TestTypedErrorsMapToTheirStatus(t *testing.T) {
+	cases := []struct {
+		err    error
+		status int
+	}{
+		{errs.ErrNotFound, 404},
+		{errs.ErrConflict, 409},
+		{errs.ErrBusy, 409},
+		{errs.ErrUnauthorized, 401},
+		{errs.ErrForbidden, 403},
+		{errs.ErrTooLarge, 413},
+		{errs.ErrUnsupported, 415},
+		{errs.ErrUnavailable, 503},
+		{&errs.ValidationError{Fields: []errs.FieldError{{Path: "/name", Rule: "maxLength"}}}, 400},
+		{&errs.RateLimitedError{RetryAfter: 1500 * time.Millisecond}, 429},
+		{errors.New("disk on fire at /data/cassetta.db"), 500},
+		{fmt.Errorf("load user %q: %w", "alice", errs.ErrNotFound), 404},
+	}
+	ew := api.NewErrorWriter(nil)
+	titles := map[int]string{}
+	for _, tc := range cases {
+		t.Run(fmt.Sprint(tc.err), func(t *testing.T) {
+			rec := serve(t, errorHandler(ew, tc.err), newReq(t, http.MethodGet, "/", nil))
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+			p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+			if p.Status != tc.status {
+				t.Fatalf("body status = %d, want %d", p.Status, tc.status)
+			}
+			if prev, ok := titles[tc.status]; ok && prev != p.Title {
+				t.Fatalf("status %d has two titles: %q and %q (must be generic per status)", tc.status, prev, p.Title)
+			}
+			titles[tc.status] = p.Title
+			for _, leak := range []string{"alice", "/data", "disk", "fire"} {
+				if bytes.Contains(rec.Body.Bytes(), []byte(leak)) {
+					t.Fatalf("body %s leaks %q", rec.Body, leak)
+				}
+			}
+		})
+	}
+}
+
+func TestFixed5xxSet(t *testing.T) {
+	ew := api.NewErrorWriter(nil)
+	for status, title := range map[int]string{500: "Something went wrong", 503: "Service temporarily unavailable"} {
+		err := errors.New("boom")
+		if status == 503 {
+			err = errs.ErrUnavailable
+		}
+		rec := serve(t, errorHandler(ew, err), newReq(t, http.MethodGet, "/", nil))
+		if p := decodeProblem(t, rec.Header(), rec.Body.Bytes()); p.Title != title {
+			t.Errorf("%d title = %q, want %q", status, p.Title, title)
+		}
+	}
+	for _, status := range []int{501, 502, 504, 599, 418, 0} {
+		rec := serve(t, api.RequestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ew.WriteStatus(w, r, status)
+		})), newReq(t, http.MethodGet, "/", nil))
+		if rec.Code != 500 {
+			t.Errorf("WriteStatus(%d) = %d, want 500 (outside the fixed set)", status, rec.Code)
+		}
+	}
+}
+
+func TestValidationErrorListsFieldsAndRules(t *testing.T) {
+	err := &errs.ValidationError{Fields: []errs.FieldError{{Path: "/name", Rule: "maxLength"}, {Path: "limit", Rule: "maximum"}}}
+	rec := serve(t, errorHandler(api.NewErrorWriter(nil), err), newReq(t, http.MethodGet, "/", nil))
+	p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+	got := []string{}
+	for _, e := range p.Errors {
+		got = append(got, e.Path+":"+e.Rule)
+	}
+	if !slices.Equal(got, []string{"/name:maxLength", "limit:maximum"}) {
+		t.Fatalf("errors = %v", got)
+	}
+}
+
+func TestRateLimitedSetsRetryAfter(t *testing.T) {
+	rec := serve(t, errorHandler(api.NewErrorWriter(nil), &errs.RateLimitedError{RetryAfter: 1500 * time.Millisecond}),
+		newReq(t, http.MethodGet, "/", nil))
+	if got := rec.Header().Get("Retry-After"); got != "2" {
+		t.Fatalf("Retry-After = %q, want 2 (rounded up)", got)
+	}
+}

@@ -113,7 +113,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       every response, incl. 404 and 400 (a panic's 500 is asserted in the recover slice)
 - [x] JSON `slog` request log: one line per request with request id, method, route pattern, status, duration. Test:
       the line never contains the query string, body, cookies or a username
-- [ ] problem+json writer; typed errors (`internal/domain/errs`) mapped in one place; the fixed 5xx set, 500 and
+- [x] problem+json writer; typed errors (`internal/domain/errs`) mapped in one place; the fixed 5xx set, 500 and
       503 (ADR-0025). Test: each typed error → its status and generic body; an unknown error → 500
 - [ ] Recover middleware: a panic → generic 500 with `requestId`; test: detail (panic value, stack) only in the
       captured log

@@ -1,0 +1,139 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"math"
+	"net/http"
+	"strconv"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+)
+
+// problem is an RFC 9457 problem details body (ADR-0004, ADR-0025).
+type problem struct {
+	Type      string           `json:"type"`
+	Title     string           `json:"title"`
+	Status    int              `json:"status"`
+	Detail    string           `json:"detail"`
+	RequestID string           `json:"requestId"`
+	Errors    []fieldErrorJSON `json:"errors,omitempty"`
+}
+
+type fieldErrorJSON struct {
+	Path string `json:"path"`
+	Rule string `json:"rule"`
+}
+
+// generic holds the one fixed title and detail per status. A 5xx outside this table is sent as a 500: adding one is
+// a change to ADR-0025.
+var generic = map[int]struct{ title, detail string }{
+	400: {"Bad request", "The request is not valid."},
+	401: {"Unauthorized", "Sign in to continue."},
+	403: {"Forbidden", "This is not allowed."},
+	404: {"Not found", "Nothing here."},
+	405: {"Method not allowed", "This method is not allowed here."},
+	409: {"Conflict", "The request conflicts with the current state; try again later."},
+	413: {"Content too large", "The request body is too large."},
+	415: {"Unsupported media type", "This content type is not accepted."},
+	429: {"Too many requests", "Too many requests; try again later."},
+	500: {"Something went wrong", "Something went wrong. Report the request id if it keeps happening."},
+	503: {"Service temporarily unavailable", "The service is temporarily unavailable; try again later."},
+}
+
+// ErrorWriter maps errors to problems in one place and logs the detail that the response leaves out.
+type ErrorWriter struct {
+	logger *slog.Logger
+}
+
+// NewErrorWriter returns an ErrorWriter. A nil logger discards the log lines.
+func NewErrorWriter(logger *slog.Logger) *ErrorWriter {
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+	return &ErrorWriter{logger: logger}
+}
+
+// statusOf maps a typed error to its status; anything unknown is a 500.
+func statusOf(err error) int {
+	var ve *errs.ValidationError
+	var rl *errs.RateLimitedError
+	switch {
+	case errors.As(err, &ve):
+		return http.StatusBadRequest
+	case errors.As(err, &rl):
+		return http.StatusTooManyRequests
+	case errors.Is(err, errs.ErrNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, errs.ErrConflict), errors.Is(err, errs.ErrBusy):
+		return http.StatusConflict
+	case errors.Is(err, errs.ErrUnauthorized):
+		return http.StatusUnauthorized
+	case errors.Is(err, errs.ErrForbidden):
+		return http.StatusForbidden
+	case errors.Is(err, errs.ErrTooLarge):
+		return http.StatusRequestEntityTooLarge
+	case errors.Is(err, errs.ErrUnsupported):
+		return http.StatusUnsupportedMediaType
+	case errors.Is(err, errs.ErrUnavailable):
+		return http.StatusServiceUnavailable
+	default:
+		return http.StatusInternalServerError
+	}
+}
+
+// Write sends the problem for err. A 5xx logs the full error chain at error level; a 4xx logs it at debug level
+// (its text may hold submitted values).
+func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) {
+	status := statusOf(err)
+	level := slog.LevelDebug
+	if status >= 500 {
+		level = slog.LevelError
+	}
+	ew.logger.LogAttrs(r.Context(), level, "request failed",
+		slog.String("requestId", RequestIDFrom(r.Context())),
+		slog.String("method", r.Method),
+		slog.Int("status", status),
+		slog.String("err", err.Error()),
+	)
+
+	p := newProblem(r, status)
+	var ve *errs.ValidationError
+	if errors.As(err, &ve) {
+		for _, f := range ve.Fields {
+			p.Errors = append(p.Errors, fieldErrorJSON{Path: f.Path, Rule: f.Rule})
+		}
+	}
+	var rl *errs.RateLimitedError
+	if errors.As(err, &rl) {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(rl.RetryAfter.Seconds()))))
+	}
+	writeProblem(w, p)
+}
+
+// WriteStatus sends the generic problem for a status. A status outside the table becomes a 500.
+func (ew *ErrorWriter) WriteStatus(w http.ResponseWriter, r *http.Request, status int) {
+	writeProblem(w, newProblem(r, status))
+}
+
+func newProblem(r *http.Request, status int) problem {
+	g, ok := generic[status]
+	if !ok {
+		status = http.StatusInternalServerError
+		g = generic[status]
+	}
+	return problem{
+		Type: "about:blank", Title: g.title, Status: status, Detail: g.detail,
+		RequestID: RequestIDFrom(r.Context()),
+	}
+}
+
+func writeProblem(w http.ResponseWriter, p problem) {
+	h := w.Header()
+	h.Set("Content-Type", "application/problem+json")
+	h.Set("Cache-Control", "no-store")
+	h.Del("Content-Length")
+	w.WriteHeader(p.Status)
+	_ = json.NewEncoder(w).Encode(p) // the status is sent; a failed body write has no one left to tell
+}
