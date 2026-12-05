@@ -144,7 +144,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
 - [x] `cassetta healthcheck`. Test: exit 0 against a ready server, 1 against a 503 and against no server
 - [x] SPA: `web/dist` embedded through a Go package in `web/` (the Go make targets build the bundle first); unknown
       non-API `GET` paths serve the shell, a missing `/assets/…` file is a 404. Test: a deep link returns the shell
-- [ ] SPA: bootstrap JSON in `<script type="application/json">` via `html/template`. Test: a value containing
+- [x] SPA: bootstrap JSON in `<script type="application/json">` via `html/template`. Test: a value containing
       `</script>` can't break out
 - [ ] SPA: cache headers (hashed assets immutable, the shell `no-cache`). Test per asset kind
 - [ ] Unknown `/api/…` → problem 404, never the SPA shell. Test per method

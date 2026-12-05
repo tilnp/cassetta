@@ -108,7 +108,9 @@ panic logs its value and stack (`panic`); the response body stays generic.
   `goose_db_version`) with the binary's latest.
 - `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA: a file
   of the bundle if it exists, else the shell (`index.html`) so client routes deep-link. A missing `/assets/…` file
-  is a 404, never the shell.
+  is a 404, never the shell. The shell carries bootstrap data (M1: `version`) as JSON in
+  `<script type="application/json" id="cassetta-bootstrap">`, rendered with `html/template`, so the CSP needs no
+  inline script (ADR-0020).
 - Long jobs (import, sync, timezone rebuild, Apply, restore, `cassetta rebuild`) are mutually exclusive through one
   OS file lock, `/data/cassetta.lock`, shared by the server and the CLI (ADR-0017).
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive

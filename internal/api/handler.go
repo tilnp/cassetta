@@ -26,7 +26,7 @@ func NewHandler(opts Options) http.Handler {
 	ew := NewErrorWriter(logger)
 	var app http.Handler
 	if opts.SPA != nil {
-		app = &spa{files: opts.SPA, ew: ew}
+		app = newSPA(opts.SPA, Bootstrap{Version: opts.Version}, ew)
 	}
 	mux := newRouter(strictServer{version: opts.Version, health: opts.Health}, app, ew)
 	// Innermost first; the request reaches them in the reverse order.
