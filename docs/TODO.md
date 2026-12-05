@@ -356,7 +356,7 @@ are part of the owning package's tree; `x/text/collate` and `x/text/search`, 35:
 call if ever needed; SQL `lower()`/`NOCASE`, 25: M3's queries must match on keys, never on SQL folds):
 
 - [x] Fold lint: under a dot import, `TurkishCase.ToLower` and `SpecialCase`/`CaseRanges` are reported
-- [ ] Fold lint: under a dot import, names the file declares itself (variables, types, parameters, range
+- [x] Fold lint: under a dot import, names the file declares itself (variables, types, parameters, range
       variables, labels) are not reported
 - [ ] Fold lint: `web/` (part of the module) is walked, `node_modules` skipped
 - [ ] Fold lint: files and directories Go ignores (`.` or `_` prefix) are skipped
