@@ -324,7 +324,7 @@ at confidence ≥ 50, each fixed with a failing test; 1 dropped (LocalTS overflo
 `MaxInt64`, confidence 15: M5 bounds `listened_at` at the boundary):
 
 - [x] Fold lint: `unicode.SpecialCase` values (`TurkishCase`, `AzeriCase`) are forbidden too
-- [ ] Fold lint: dot imports report only references to the package's functions (no selector names, declared names
+- [x] Fold lint: dot imports report only references to the package's functions (no selector names, declared names
       or composite-literal keys)
 - [ ] Fold lint: `x/text/secure/precis` and `x/text/width` imports are forbidden too
 - [ ] Fold lint: `strings.Title` / `bytes.Title` are forbidden too

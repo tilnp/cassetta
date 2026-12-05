@@ -123,17 +123,39 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 			local[imp.Name.Name] = path
 		}
 	}
-	ast.Inspect(f, func(n ast.Node) bool {
+	// visit reports references to the forbidden functions. Names that only look like one are skipped: a
+	// selector's name, a declared function, method or field name, and a composite-literal field key.
+	var visit func(ast.Node) bool
+	inspect := func(n ast.Node) { ast.Inspect(n, visit) }
+	visit = func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
-			id, ok := x.X.(*ast.Ident)
-			if !ok {
-				return true
+			if id, ok := x.X.(*ast.Ident); ok {
+				if pkg, ok := local[id.Name]; ok && slices.Contains(foldFuncs[pkg], x.Sel.Name) {
+					use(x.Pos(), pkg+"."+x.Sel.Name)
+				}
+				return false
 			}
-			if pkg, ok := local[id.Name]; ok && slices.Contains(foldFuncs[pkg], x.Sel.Name) {
-				use(x.Pos(), pkg+"."+x.Sel.Name)
+			inspect(x.X)
+			return false
+		case *ast.FuncDecl:
+			if x.Recv != nil {
+				inspect(x.Recv)
 			}
-			return false // the selector's name is not a dot-imported identifier
+			inspect(x.Type)
+			if x.Body != nil {
+				inspect(x.Body)
+			}
+			return false
+		case *ast.Field:
+			inspect(x.Type)
+			return false
+		case *ast.KeyValueExpr:
+			if _, ok := x.Key.(*ast.Ident); !ok {
+				inspect(x.Key)
+			}
+			inspect(x.Value)
+			return false
 		case *ast.Ident:
 			for pkg := range dot {
 				if slices.Contains(foldFuncs[pkg], x.Name) {
@@ -142,6 +164,7 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 			}
 		}
 		return true
-	})
+	}
+	inspect(f)
 	return out
 }
