@@ -70,6 +70,13 @@ all-time totals in the cache.
 `VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural
 references so `cassetta rebuild` can replay them (ADR-0028).
 
+## Logs
+
+JSON lines on stderr (`log/slog`, level from `CASSETTA_LOG_LEVEL`). Every request gets one `request` line: request
+id, method, route pattern, status, duration. Never the query string, headers, cookies, bodies or path values, which
+may carry usernames or secrets (ADR-0020). The request id is also the `X-Request-Id` response header and the
+`requestId` of a problem body, so a user's report leads to the log line (ADR-0025).
+
 ## Runtime layout
 
 - One process, one port (`CASSETTA_LISTEN_ADDR`, default `:8080`), behind a TLS reverse proxy.

@@ -1,0 +1,99 @@
+package api_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/api"
+)
+
+// logLines decodes every JSON log line in buf.
+func logLines(t *testing.T, buf *bytes.Buffer) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for line := range strings.SplitSeq(strings.TrimSpace(buf.String()), "\n") {
+		if line == "" {
+			continue
+		}
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("log line is not JSON: %q", line)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func testLogger(buf *bytes.Buffer) *slog.Logger {
+	return slog.New(slog.NewJSONHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+}
+
+func TestAccessLogOneLinePerRequest(t *testing.T) {
+	var buf bytes.Buffer
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /things/{id}", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTeapot)
+	})
+	h := api.RequestID(api.AccessLog(testLogger(&buf))(api.Routed(mux)))
+
+	rec := serve(t, h, newReq(t, http.MethodGet, "/things/42?token=abc", nil))
+	lines := logLines(t, &buf)
+	if len(lines) != 1 {
+		t.Fatalf("got %d log lines, want 1", len(lines))
+	}
+	l := lines[0]
+	if l["msg"] != "request" || l["method"] != "GET" || l["route"] != "GET /things/{id}" ||
+		l["status"] != float64(http.StatusTeapot) || l["requestId"] != rec.Header().Get("X-Request-Id") {
+		t.Fatalf("log line = %v", l)
+	}
+	if _, ok := l["durationMs"].(float64); !ok {
+		t.Fatalf("log line has no durationMs: %v", l)
+	}
+}
+
+func TestAccessLogDefaultsToStatus200AndUnmatchedRoute(t *testing.T) {
+	var buf bytes.Buffer
+	h := api.AccessLog(testLogger(&buf))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "ok")
+	}))
+	serve(t, h, newReq(t, http.MethodGet, "/", nil))
+	l := logLines(t, &buf)[0]
+	if l["status"] != float64(200) || l["route"] != "" {
+		t.Fatalf("log line = %v, want status 200 and an empty route", l)
+	}
+}
+
+func TestAccessLogNeverLogsQueryBodyCookiesOrUsername(t *testing.T) {
+	var buf bytes.Buffer
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.WriteHeader(http.StatusUnauthorized)
+	})
+	h := api.RequestID(api.AccessLog(testLogger(&buf))(api.Routed(mux)))
+
+	r := newReq(t, http.MethodPost, "/login?next=qsecret", strings.NewReader(`{"username":"usecret","password":"psecret"}`))
+	r.Header.Set("Cookie", "cassetta_session=csecret")
+	r.SetBasicAuth("usecret", "psecret")
+	serve(t, h, r)
+
+	out := buf.String()
+	for _, secret := range []string{"qsecret", "usecret", "psecret", "csecret", "next="} {
+		if strings.Contains(out, secret) {
+			t.Errorf("log contains %q: %s", secret, out)
+		}
+	}
+}
+
+func TestHandlerLogsEveryRequest(t *testing.T) {
+	var buf bytes.Buffer
+	serve(t, api.NewHandler(api.Options{Logger: testLogger(&buf)}), newReq(t, http.MethodGet, "/nope", nil))
+	if lines := logLines(t, &buf); len(lines) != 1 || lines[0]["msg"] != "request" {
+		t.Fatalf("log lines = %v, want one request line", lines)
+	}
+}

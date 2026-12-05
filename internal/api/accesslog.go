@@ -1,0 +1,75 @@
+package api
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+)
+
+// route holds the pattern the router matched, filled in by Routed and read by AccessLog.
+type route struct{ pattern string }
+
+// Routed wraps the router so the matched pattern (r.Pattern, set by http.ServeMux) reaches the access log, also when
+// the handler panics.
+func Routed(mux http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rt, ok := r.Context().Value(routeKey).(*route); ok {
+				rt.pattern = r.Pattern
+			}
+		}()
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// AccessLog writes one JSON line per request: request id, method, route pattern, status and duration. Never the
+// path's values, the query string, headers, cookies or the body: they may hold usernames or secrets (ADR-0020).
+func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			rt := &route{}
+			sw := &statusWriter{ResponseWriter: w}
+			defer func() {
+				logger.LogAttrs(r.Context(), slog.LevelInfo, "request",
+					slog.String("requestId", RequestIDFrom(r.Context())),
+					slog.String("method", r.Method),
+					slog.String("route", rt.pattern),
+					slog.Int("status", sw.statusOr200()),
+					slog.Float64("durationMs", float64(time.Since(start).Microseconds())/1000),
+				)
+			}()
+			next.ServeHTTP(sw, r.WithContext(context.WithValue(r.Context(), routeKey, rt)))
+		})
+	}
+}
+
+// statusWriter records the status code. Unwrap keeps http.ResponseController working through it.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(b)
+}
+
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *statusWriter) statusOr200() int {
+	if w.status == 0 {
+		return http.StatusOK
+	}
+	return w.status
+}

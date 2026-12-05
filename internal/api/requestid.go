@@ -8,7 +8,10 @@ import (
 
 type ctxKey int
 
-const requestIDKey ctxKey = iota
+const (
+	requestIDKey ctxKey = iota
+	routeKey
+)
 
 // RequestID gives every request a fresh random id, sent as X-Request-Id and kept in the context for logs and
 // problem bodies (ADR-0025). An incoming X-Request-Id is ignored: a client must not choose ids in our logs.
