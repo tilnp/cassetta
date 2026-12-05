@@ -317,7 +317,7 @@ test and fixed in its own slice:
 - [x] The fold lint reports "uses", sorted by file and line
 - [x] `.gitattributes` keeps golden tables byte-exact (`-text`); `-update` starts a new version's table from the
       previous version's inputs
-- [ ] `words()` documents `;` as a separator (pinned by key version 1)
+- [x] `words()` documents `;` as a separator (pinned by key version 1)
 
 ## M3 Persistence + ingest
 
