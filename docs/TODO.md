@@ -260,7 +260,7 @@ Slices:
       dashed, with and without a year; "(The Deluxe Edition)", "(2026 Deluxe Edition)", "(10th Anniversary
       Edition)", "- The Paradise Edition", "- EP"; nested brackets "(Deluxe (Remastered))"; a non-English title with
       a label; "(Afro House Version)", "(Edition)", "(International Deluxe Version)" stay
-- [ ] Fallback when stripping leaves nothing ("Remastered", "(Deluxe Edition)", "(feat. X)" as whole titles: the
+- [x] Fallback when stripping leaves nothing ("Remastered", "(Deluxe Edition)", "(feat. X)" as whole titles: the
       unstripped fold, no feat. parts). Test `TestWholeTitleTags`
 - [ ] `keys.Version = 1` and the golden table `testdata/keys_v1.golden` (track key, feat. parts, release key per
       input; non-English, nested brackets, whole-title tags). Test `TestGolden`: any changed output fails; the
