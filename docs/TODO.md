@@ -136,7 +136,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       `busy_timeout` on every pooled connection
 - [x] Single writer. Test: 50 concurrent write transactions all commit; none gets `SQLITE_BUSY`
 - [x] Read pool. Test: a read completes while a write transaction is open (WAL)
-- [ ] goose runner with embedded migrations (none until M3's `0001`); version check helper. Tests with a test-only
+- [x] goose runner with embedded migrations (none until M3's `0001`); version check helper. Tests with a test-only
       migrations FS: up, "behind" and "ahead" detected, an empty FS is current at version 0
 - [ ] `/livez` 200; `/readyz` 200 / 503 (DB down, migrations behind), both with the health body, not problem+json
       (ADR-0021); `lastSync` is `null` until M6. `serve` opens the DB and migrates up at startup. Test per case; a
