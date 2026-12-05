@@ -271,7 +271,7 @@ Slices:
       `x/text/cases` outside `domain/keys` and `domain/search` (test files included). Test: a fixture tree using
       `strings.ToLower` (also under an import alias) elsewhere fails; the same call in `domain/keys` passes; the real
       module passes
-- [ ] `credits.Split`: separators `", "`, `"•"`, `" feat. "`, `" ft. "`, `" featuring "`, any case; trimmed, empties
+- [x] `credits.Split`: separators `", "`, `"•"`, `" feat. "`, `" ft. "`, `" featuring "`, any case; trimmed, empties
       dropped, deduped by `keys.Fold` (first spelling kept). Test `TestSplitSeparators`: each separator; "A, , B";
       "A, A"; "a, A"; a string that splits to nothing stays one artist
 - [ ] Never-split list. Test `TestSplitNeverSplit`: "Tyler, The Creator" alone, inside "Tyler, The Creator, Frank
