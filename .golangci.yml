@@ -6,6 +6,11 @@ linters:
   enable: [bodyclose, errorlint, gosec, misspell, nilerr, noctx, revive, rowserrcheck, sqlclosecheck, unparam]
   exclusions:
     paths: [local/, web/]
+    rules:
+      # Tests read fixture files by path and use fake secrets on purpose.
+      - path: _test\.go
+        linters: [gosec]
+        text: "G101|G304"
 formatters:
   enable: [gofumpt, goimports]
   settings:

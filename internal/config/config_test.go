@@ -1,0 +1,260 @@
+package config_test
+
+import (
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/config"
+)
+
+// env is a fake environment plus a fake file system for the *_FILE variants.
+type env struct {
+	vars  map[string]string
+	files map[string]string
+}
+
+func (e env) source() config.Source {
+	return config.Source{
+		Getenv: func(k string) (string, bool) { v, ok := e.vars[k]; return v, ok },
+		ReadFile: func(p string) ([]byte, error) {
+			if v, ok := e.files[p]; ok {
+				return []byte(v), nil
+			}
+			return nil, fs.ErrNotExist
+		},
+	}
+}
+
+func load(t *testing.T, vars map[string]string) (config.Config, error) {
+	t.Helper()
+	return config.Load(env{vars: vars}.source())
+}
+
+func TestDefaults(t *testing.T) {
+	c, err := load(t, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.DataDir != "/data" || c.ListenAddr != ":8080" || c.Timezone.String() != "UTC" ||
+		len(c.TrustedProxies) != 0 || !c.SecureCookies || c.LogLevel != slog.LevelInfo {
+		t.Fatalf("defaults = %+v", c)
+	}
+}
+
+func TestEmptyValueMeansDefault(t *testing.T) {
+	vars := map[string]string{}
+	for _, v := range config.Vars {
+		vars[v] = ""
+	}
+	c, err := load(t, vars)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.DataDir != "/data" || !c.SecureCookies {
+		t.Fatalf("got %+v, want defaults", c)
+	}
+}
+
+func TestValidValues(t *testing.T) {
+	c, err := load(t, map[string]string{
+		"CASSETTA_DATA_DIR":        "/srv/cassetta/",
+		"CASSETTA_LISTEN_ADDR":     "127.0.0.1:9000",
+		"CASSETTA_TIMEZONE":        "Asia/Kathmandu",
+		"CASSETTA_TRUSTED_PROXIES": "10.0.0.0/8, 192.168.1.7/32,fd00::/8",
+		"CASSETTA_SECURE_COOKIES":  "false",
+		"CASSETTA_LOG_LEVEL":       "debug",
+	})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	want := []netip.Prefix{
+		netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("192.168.1.7/32"), netip.MustParsePrefix("fd00::/8"),
+	}
+	switch {
+	case c.DataDir != "/srv/cassetta":
+		t.Errorf("DataDir = %q", c.DataDir)
+	case c.ListenAddr != "127.0.0.1:9000":
+		t.Errorf("ListenAddr = %q", c.ListenAddr)
+	case c.Timezone.String() != "Asia/Kathmandu":
+		t.Errorf("Timezone = %v", c.Timezone)
+	case !slices.Equal(c.TrustedProxies, want):
+		t.Errorf("TrustedProxies = %v", c.TrustedProxies)
+	case c.SecureCookies:
+		t.Errorf("SecureCookies = true")
+	case c.LogLevel != slog.LevelDebug:
+		t.Errorf("LogLevel = %v", c.LogLevel)
+	}
+}
+
+func TestEachLogLevel(t *testing.T) {
+	for in, want := range map[string]slog.Level{
+		"debug": slog.LevelDebug, "info": slog.LevelInfo, "warn": slog.LevelWarn, "error": slog.LevelError,
+	} {
+		c, err := load(t, map[string]string{"CASSETTA_LOG_LEVEL": in})
+		if err != nil || c.LogLevel != want {
+			t.Errorf("%s: level %v, err %v", in, c.LogLevel, err)
+		}
+	}
+}
+
+// secret is a value that must never appear in an error message.
+const secret = "s3cr3t-Value-42"
+
+func TestInvalidValuesNameTheVariableNotTheValue(t *testing.T) {
+	cases := map[string]string{
+		"CASSETTA_DATA_DIR":        "relative/" + secret,
+		"CASSETTA_LISTEN_ADDR":     secret,
+		"CASSETTA_TIMEZONE":        "Mars/" + secret,
+		"CASSETTA_TRUSTED_PROXIES": "10.0.0.0/8," + secret,
+		"CASSETTA_SECURE_COOKIES":  secret,
+		"CASSETTA_LOG_LEVEL":       secret,
+	}
+	for name, value := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := load(t, map[string]string{name: value})
+			assertVarError(t, err, name)
+		})
+	}
+}
+
+func TestMoreInvalidValues(t *testing.T) {
+	cases := []struct{ name, value string }{
+		{"CASSETTA_LISTEN_ADDR", "localhost"},        // no port
+		{"CASSETTA_LISTEN_ADDR", ":99999"},           // port out of range
+		{"CASSETTA_LISTEN_ADDR", ":http"},            // named port
+		{"CASSETTA_TIMEZONE", "Local"},               // depends on the machine
+		{"CASSETTA_TRUSTED_PROXIES", "10.0.0.0/8,,"}, // empty entry
+		{"CASSETTA_TRUSTED_PROXIES", "10.0.0.1"},     // not a CIDR
+		{"CASSETTA_TRUSTED_PROXIES", "10.0.0.1/8"},   // host bits set
+		{"CASSETTA_SECURE_COOKIES", "1"},             // only true/false
+		{"CASSETTA_LOG_LEVEL", "INFO"},               // lower case only
+		{"CASSETTA_DATA_DIR", "./data"},              // relative
+	}
+	for _, tc := range cases {
+		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
+			_, err := load(t, map[string]string{tc.name: tc.value})
+			assertVarError(t, err, tc.name)
+		})
+	}
+}
+
+func TestAllErrorsAreReported(t *testing.T) {
+	_, err := load(t, map[string]string{"CASSETTA_LOG_LEVEL": "x", "CASSETTA_SECURE_COOKIES": "y"})
+	for _, name := range []string{"CASSETTA_LOG_LEVEL", "CASSETTA_SECURE_COOKIES"} {
+		assertVarError(t, err, name)
+	}
+}
+
+func assertVarError(t *testing.T, err error, name string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("Load succeeded, want an error for %s", name)
+	}
+	var found bool
+	for _, e := range flatten(err) {
+		var ve *config.VarError
+		if errors.As(e, &ve) && ve.Var == name {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("error %q does not report %s", err, name)
+	}
+	if !strings.Contains(err.Error(), name) {
+		t.Errorf("message %q does not name %s", err, name)
+	}
+	if strings.Contains(err.Error(), secret) {
+		t.Errorf("message %q leaks the value", err)
+	}
+}
+
+func flatten(err error) []error {
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		return j.Unwrap()
+	}
+	return []error{err}
+}
+
+func TestFileVariant(t *testing.T) {
+	e := env{
+		vars:  map[string]string{"CASSETTA_TIMEZONE_FILE": "/run/secrets/tz"},
+		files: map[string]string{"/run/secrets/tz": "Europe/Ljubljana\n"},
+	}
+	c, err := config.Load(e.source())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.Timezone.String() != "Europe/Ljubljana" {
+		t.Fatalf("Timezone = %v, want the file's value without the newline", c.Timezone)
+	}
+}
+
+func TestFileVariantErrors(t *testing.T) {
+	t.Run("both set", func(t *testing.T) {
+		e := env{
+			vars:  map[string]string{"CASSETTA_LOG_LEVEL": "info", "CASSETTA_LOG_LEVEL_FILE": "/x"},
+			files: map[string]string{"/x": "debug"},
+		}
+		_, err := config.Load(e.source())
+		assertVarError(t, err, "CASSETTA_LOG_LEVEL")
+	})
+	t.Run("unreadable file", func(t *testing.T) {
+		e := env{vars: map[string]string{"CASSETTA_LOG_LEVEL_FILE": "/" + secret}}
+		_, err := config.Load(e.source())
+		assertVarError(t, err, "CASSETTA_LOG_LEVEL_FILE")
+	})
+	t.Run("invalid value in the file", func(t *testing.T) {
+		e := env{
+			vars:  map[string]string{"CASSETTA_LOG_LEVEL_FILE": "/x"},
+			files: map[string]string{"/x": secret},
+		}
+		_, err := config.Load(e.source())
+		assertVarError(t, err, "CASSETTA_LOG_LEVEL_FILE")
+	})
+}
+
+func TestOSSource(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "level")
+	if err := os.WriteFile(path, []byte("warn"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CASSETTA_LOG_LEVEL_FILE", path)
+	c, err := config.Load(config.OSSource())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.LogLevel != slog.LevelWarn {
+		t.Fatalf("LogLevel = %v, want warn", c.LogLevel)
+	}
+}
+
+// TestEveryVariableIsDocumented keeps .env.example and the README table in step with what Load reads (ADR-0024).
+func TestEveryVariableIsDocumented(t *testing.T) {
+	example := readRepoFile(t, ".env.example")
+	readme := readRepoFile(t, "README.md")
+	for _, v := range config.Vars {
+		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(v) + `=`).MatchString(example) {
+			t.Errorf("%s is missing from .env.example", v)
+		}
+		if !regexp.MustCompile(`(?m)^\| ` + "`" + regexp.QuoteMeta(v) + "`" + ` \|`).MatchString(readme) {
+			t.Errorf("%s is missing from the README configuration table", v)
+		}
+	}
+}
+
+func readRepoFile(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}

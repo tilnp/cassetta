@@ -53,16 +53,17 @@ milestone. There is no CI; `make check` is the gate. See [ADR-0026](docs/adr/002
 
 Configuration comes from environment variables (each also accepts `*_FILE`, a path to a file holding the value).
 Copy [.env.example](.env.example) to `.env` (gitignored). Runtime settings (ListenBrainz username, timezone, guest
-visibility, sync schedule) are set in the web UI. Nothing reads these variables yet: they are implemented in M1
-and M4.
+visibility, sync schedule) are set in the web UI. An empty value means the default; an invalid value stops the
+server at startup with a message naming the variable (never its value). `CASSETTA_ADMIN_PASSWORD_HASH` is read from
+M4 (admin login) on.
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `CASSETTA_ADMIN_PASSWORD_HASH` | (required) | argon2id hash of the admin password, from `cassetta hash-password` |
-| `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches |
+| `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches (an absolute path) |
 | `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address |
 | `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries |
-| `CASSETTA_TRUSTED_PROXIES` | (none) | CIDRs whose `X-Forwarded-For` is trusted |
+| `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs whose `X-Forwarded-For` is trusted |
 | `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network |
 | `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
