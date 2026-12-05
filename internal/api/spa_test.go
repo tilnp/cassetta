@@ -1,8 +1,11 @@
 package api_test
 
 import (
+	"bytes"
+	"errors"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -108,5 +111,86 @@ func TestSPAInvalidPathNameIsNotA500(t *testing.T) {
 		if rec.Code >= 500 {
 			t.Errorf("GET %s = %d, want no 5xx", path, rec.Code)
 		}
+	}
+}
+
+// assertNoLibraryError fails when a response is an error not written by the ErrorWriter (ADR-0025).
+func assertNoLibraryError(t *testing.T, what string, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	if strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") {
+		t.Errorf("%s: library error %d %q", what, rec.Code, rec.Body)
+	}
+	if rec.Code >= 400 {
+		p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+		if p.RequestID == "" || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: problem %+v with Cache-Control %q", what, p, rec.Header().Get("Cache-Control"))
+		}
+	}
+}
+
+// Ranges and preconditions on bundle files are ignored: the files are small, and http.ServeContent answers them
+// with its own plain-text 416 or 412.
+func TestSPAIgnoresRangesAndPreconditions(t *testing.T) {
+	h := spaHandler(t)
+	for _, hdr := range [][2]string{
+		{"Range", "bytes=999999999-"},
+		{"Range", "bytes=0-3"},
+		{"If-Range", "\"x\""},
+		{"If-Match", `"nope"`},
+		{"If-Unmodified-Since", "Mon, 01 Jan 1990 00:00:00 GMT"},
+	} {
+		r := newReq(t, http.MethodGet, "/assets/index-abc123.js", nil)
+		r.Header.Set(hdr[0], hdr[1])
+		rec := serve(t, h, r)
+		assertNoLibraryError(t, hdr[0]+": "+hdr[1], rec)
+		if rec.Code != 200 || rec.Body.String() != "console.log(1)" || rec.Header().Get("Content-Range") != "" {
+			t.Errorf("%s: got %d %q %v, want the whole file", hdr[0], rec.Code, rec.Body, rec.Header())
+		}
+	}
+}
+
+// An encoded "..": the name is cleaned and confined by the handler, not refused by the library as a plain-text 400.
+func TestSPAEncodedDotDotIsNoLibraryError(t *testing.T) {
+	h := spaHandler(t)
+	for _, p := range []string{"/assets/..%2Ffavicon.svg", "/x/..%2Ffavicon.svg", "/assets/..%2F..%2F..%2Fetc%2Fpasswd"} {
+		rec := serve(t, h, newReq(t, http.MethodGet, p, nil))
+		assertNoLibraryError(t, p, rec)
+		if strings.Contains(rec.Body.String(), "root:") {
+			t.Errorf("%s escaped the bundle", p)
+		}
+	}
+}
+
+// failingSeekFS serves files whose Seek fails with a message that must never reach the client.
+type failingSeekFS struct{ fstest.MapFS }
+
+type failingSeekFile struct{ fs.File }
+
+func (failingSeekFile) Read([]byte) (int, error) { return 0, errors.New("secret read detail") }
+func (failingSeekFile) Seek(int64, int) (int64, error) {
+	return 0, errors.New("secret seek detail")
+}
+
+func (f failingSeekFS) Open(name string) (fs.File, error) {
+	file, err := f.MapFS.Open(name)
+	if err != nil || name == "index.html" {
+		return file, err
+	}
+	return failingSeekFile{file}, nil
+}
+
+func TestSPAFileServingErrorIsAProblem(t *testing.T) {
+	var buf bytes.Buffer
+	h := api.NewHandler(api.Options{SPA: failingSeekFS{spaFS()}, Logger: testLogger(&buf)})
+	rec := serve(t, h, newReq(t, http.MethodGet, "/assets/index-abc123.js", nil))
+	if rec.Code != 500 {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	assertNoLibraryError(t, "failing seek", rec)
+	if strings.Contains(rec.Body.String(), "secret") {
+		t.Fatalf("body leaks the error: %s", rec.Body)
+	}
+	if !strings.Contains(buf.String(), `"level":"ERROR","msg":"request failed"`) {
+		t.Fatalf("the 500 was not logged at error level: %s", buf.String())
 	}
 }
