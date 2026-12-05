@@ -60,3 +60,12 @@ func TestGroupWordSeparators(t *testing.T) {
 		"Album (Deluxe/Remastered)": "album (deluxe/remastered)",
 	})
 }
+
+// An unbracketed feat. part stops where a bracketed one starts (M2 re-review).
+func TestInlineFeatStopsAtBracketedFeat(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song feat. X (feat. Y) Z", key: "song z", feats: []string{"X", "Y"}},
+		{in: "Song feat. X [ft. Y]", key: "song", feats: []string{"X", "Y"}},
+		{in: "Song feat. A feat. B", key: "song", feats: []string{"A feat. B"}},
+	})
+}

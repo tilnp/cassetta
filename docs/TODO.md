@@ -342,7 +342,7 @@ Re-review, area "domain keys": no critical/major; 4 minor at confidence ≥ 50, 
 dropped below 50 ("Song - Remastered (2011)", 40; "( feat. X )" with inner padding, 45; an unclosed "(" before a
 tag, 35; "(2011 - Remaster)", 35):
 
-- [ ] An unbracketed feat. part stops where a bracketed one starts ("Song feat. X (feat. Y) Z" → "song z", feats
+- [x] An unbracketed feat. part stops where a bracketed one starts ("Song feat. X (feat. Y) Z" → "song z", feats
       X, Y); inline parts are found in one pass over the original title
 - [ ] Key derivation is linear: the dashed tail is found scanning back from the end, bracket depth and the next
       stop are precomputed. Test: 1 MiB crafted titles (many feat. parts, many remaster tails, one huge group)
