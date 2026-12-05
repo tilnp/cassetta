@@ -128,7 +128,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
 - [x] Request validation (`kin-openapi`, routed by a `ServeMux` built from the spec) → 400 lists fields and rules,
       never values. Tests with a test-only spec: a bad parameter and a bad body each give their path and rule, the
       submitted value appears nowhere in the body. Response validation helper for API tests
-- [ ] Strict JSON request bodies (ADR-0020): a middleware caps the body (over the cap → 413) and rejects invalid
+- [x] Strict JSON request bodies (ADR-0020): a middleware caps the body (over the cap → 413) and rejects invalid
       JSON or trailing data (400); unknown fields → 400 because every request-body object schema sets
       `additionalProperties: false`, which a spec lint test enforces. Tests per case, the lint test with a fixture
       spec that breaks the rule
