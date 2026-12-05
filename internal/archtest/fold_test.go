@@ -47,6 +47,9 @@ func TestCheckFoldingReportsEachUse(t *testing.T) {
 		"internal/services/case/case.go:13 uses strings.ToTitle",
 		"internal/services/case/case.go:13 uses strings.ToUpper",
 		"internal/services/case/case.go:19 uses unicode.SimpleFold",
+		"internal/services/special/special.go:8 uses unicode.TurkishCase",
+		"internal/services/special/special.go:10 uses unicode.AzeriCase",
+		"internal/services/special/special.go:10 uses unicode.SpecialCase",
 		"internal/services/stats/stats.go:5 uses strings.ToLower",
 	}
 	for i := range want {

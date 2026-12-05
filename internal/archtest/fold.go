@@ -35,7 +35,7 @@ var caseFuncs = []string{"ToLower", "ToUpper", "ToTitle", "ToLowerSpecial", "ToU
 var foldFuncs = map[string][]string{
 	"strings": caseFuncs,
 	"bytes":   caseFuncs,
-	"unicode": {"ToLower", "ToUpper", "ToTitle", "To", "SimpleFold"},
+	"unicode": {"ToLower", "ToUpper", "ToTitle", "To", "SimpleFold", "SpecialCase", "TurkishCase", "AzeriCase"},
 }
 
 // FoldUse is one forbidden use of a folding function or package.
