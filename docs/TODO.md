@@ -358,8 +358,8 @@ call if ever needed; SQL `lower()`/`NOCASE`, 25: M3's queries must match on keys
 - [x] Fold lint: under a dot import, `TurkishCase.ToLower` and `SpecialCase`/`CaseRanges` are reported
 - [x] Fold lint: under a dot import, names the file declares itself (variables, types, parameters, range
       variables, labels) are not reported
-- [ ] Fold lint: `web/` (part of the module) is walked, `node_modules` skipped
-- [ ] Fold lint: files and directories Go ignores (`.` or `_` prefix) are skipped
+- [x] Fold lint: `web/` (part of the module) is walked, `node_modules` skipped
+- [x] Fold lint: files and directories Go ignores (`.` or `_` prefix) are skipped
 
 ## M3 Persistence + ingest
 
