@@ -305,7 +305,7 @@ Slices:
 Branch review (`/code-review`, high) before the PR: 9 findings (4 important, 5 nits), each verified with a failing
 test and fixed in its own slice:
 
-- [ ] A dashed tail is only cut at bracket depth 0 ("Song (Live - 2011) Remastered" kept whole, not "song (live")
+- [x] A dashed tail is only cut at bracket depth 0 ("Song (Live - 2011) Remastered" kept whole, not "song (live")
 - [ ] A removed bracketed feat. part leaves a space ("Song(feat. X)Remix" → "song remix")
 - [ ] A blank artist or track name is rejected (owner decision 2026-12-05: reject and count, ADR-0006 amended):
       `resolve.Listen` returns `ErrBlankArtist` / `ErrBlankTrack`
