@@ -50,3 +50,10 @@ func TestFoldIdempotent(t *testing.T) {
 		}
 	}
 }
+
+// TestFoldFinalSigma: all-caps and mixed-case Greek fold to one key (M2 re-review); lower-casing alone keeps ς.
+func TestFoldFinalSigma(t *testing.T) {
+	if a, b := keys.Fold("ΣΊΣΥΦΟΣ"), keys.Fold("Σίσυφος"); a != b {
+		t.Errorf("Fold(ΣΊΣΥΦΟΣ) = %q, Fold(Σίσυφος) = %q; want equal", a, b)
+	}
+}

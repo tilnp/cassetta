@@ -22,7 +22,8 @@ func clean(s string) string {
 	return strings.Join(strings.FieldsFunc(norm.NFC.String(s), unicode.IsSpace), " ")
 }
 
-// lower lower-cases s and re-normalizes, because lower-casing can leave a string that is not NFC.
+// lower lower-cases s, maps final sigma to sigma (as case folding does: "ΣΊΣΥΦΟΣ" and "Σίσυφος" are one word) and
+// re-normalizes, because lower-casing can leave a string that is not NFC.
 func lower(s string) string {
-	return norm.NFC.String(strings.ToLower(s))
+	return norm.NFC.String(strings.ReplaceAll(strings.ToLower(s), "ς", "σ"))
 }

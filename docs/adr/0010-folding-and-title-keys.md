@@ -57,3 +57,5 @@ derived yet, so the rules below are still **key version 1**:
   edition labels only, so it stays).
 - Tags are matched case-insensitively on the NFC, trimmed, whitespace-collapsed title; only the remainder is
   lower-cased, so parsed feat. names keep their spelling for credits.
+- The identity fold also maps final sigma (ς) to σ, as Unicode case folding does, so all-caps and mixed-case Greek
+  spellings are one key (found in the M2 re-review).
