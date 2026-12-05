@@ -65,6 +65,11 @@ func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveShell(w, r)
 		return
 	}
+	// A name fs.FS can't hold (e.g. invalid UTF-8 from /%FF) is a missing file, not a server error.
+	if !fs.ValidPath(name) {
+		s.serveMissing(w, r, name)
+		return
+	}
 	if info, err := fs.Stat(s.files, name); err == nil && !info.IsDir() {
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", cacheImmutable) // Vite puts a content hash in every name under assets/
@@ -73,10 +78,15 @@ func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		http.ServeFileFS(w, r, s.files, name) //nolint:gosec // name is path.Clean of a rooted path, and fs.FS refuses ".."
 		return
-	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrInvalid) {
 		s.ew.Write(w, r, err)
 		return
 	}
+	s.serveMissing(w, r, name)
+}
+
+// serveMissing answers a path with no file: a 404 under assets/, the shell anywhere else.
+func (s *spa) serveMissing(w http.ResponseWriter, r *http.Request, name string) {
 	if strings.HasPrefix(name, "assets/") {
 		s.ew.WriteStatus(w, r, http.StatusNotFound)
 		return
