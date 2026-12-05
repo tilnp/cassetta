@@ -57,11 +57,17 @@ func webFixture(t *testing.T) string {
 // makeBundle runs make with args for the bundle of web and returns its output and exit code.
 func makeBundle(t *testing.T, web string, args ...string) (string, int) {
 	t.Helper()
+	return makeIn(t, web, append(args, filepath.Join(web, "dist", "index.html"))...)
+}
+
+// makeIn runs make with WEB=web and args and returns its output and exit code.
+func makeIn(t *testing.T, web string, args ...string) (string, int) {
+	t.Helper()
 	makefile, err := filepath.Abs("../../Makefile")
 	if err != nil {
 		t.Fatal(err)
 	}
-	args = append(args, "-f", makefile, "WEB="+web, filepath.Join(web, "dist", "index.html"))
+	args = append([]string{"-f", makefile, "WEB=" + web}, args...)
 	cmd := exec.CommandContext(t.Context(), "make", args...)
 	cmd.Dir = filepath.Dir(makefile)
 	// Run as a fresh make, not as a sub-make of `make check`.
@@ -136,13 +142,18 @@ func TestWebBundleRebuildsWhenAnInputChanges(t *testing.T) {
 	}
 }
 
-// make splits prerequisites on whitespace, so a web input whose name has a space must stop the build with a message
-// naming the cause, not "No rule to make target" for half of the name.
-func TestWebInputWithWhitespaceInItsNameIsAClearError(t *testing.T) {
+// make splits prerequisites on whitespace, ends them at ':', ';', '|' or '=', reads "a(b)" as an archive member, and
+// expands '%', '$', '#', globs and escapes in them, so a web input whose name has such a character can't be tracked. Building the bundle must stop with a message
+// naming the cause; other targets (help) keep working.
+func TestWebInputWithAMakeSpecialNameIsAClearError(t *testing.T) {
 	if _, err := exec.LookPath("make"); err != nil {
 		t.Skip("make is not installed")
 	}
-	for _, name := range []string{"src/my component.tsx", "public/a dir/x.txt"} {
+	for _, name := range []string{
+		"src/my component.tsx", "public/a dir/x.txt", "src/tab\tname.ts",
+		"public/a:b.png", "src/a;b.ts", "src/[id].tsx", "src/x*y.ts", "src/q?.ts",
+		"src/100%.ts", "src/a#b.ts", "src/a$b.ts", "src/a\\b.ts", "src/a=b.ts", "src/a|b.ts", "src/(group)/page.tsx",
+	} {
 		web := webFixture(t)
 		p := filepath.Join(web, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
@@ -152,8 +163,31 @@ func TestWebInputWithWhitespaceInItsNameIsAClearError(t *testing.T) {
 			t.Fatal(err)
 		}
 		out, code := makeBundle(t, web, "-n")
-		if code == 0 || !strings.Contains(out, "whitespace") {
-			t.Errorf("%s: make exited %d with %q, want an error that names the whitespace", name, code, out)
+		if code == 0 || !strings.Contains(out, "make cannot track") {
+			t.Errorf("%q: make exited %d with %q, want an error that names the cause", name, code, out)
+		}
+		if out, code := makeIn(t, web, "help"); code != 0 {
+			t.Errorf("%q: make help exited %d: %s", name, code, out)
+		}
+	}
+}
+
+// Names make handles are not refused.
+func TestWebInputWithAnOrdinaryUnusualNameIsTracked(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is not installed")
+	}
+	for _, name := range []string{"src/@scope/a-b_c.d+e,f.ts", "public/ünïcode-ŽŠČ.svg"} {
+		web := webFixture(t)
+		p := filepath.Join(web, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, code := makeBundle(t, web, "-n"); code != 0 {
+			t.Errorf("%q: make exited %d: %s", name, code, out)
 		}
 	}
 }
