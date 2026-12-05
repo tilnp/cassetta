@@ -265,7 +265,7 @@ Slices:
 - [x] `keys.Version = 1` and the golden table `testdata/keys_v1.golden` (track key, feat. parts, release key per
       input; non-English, nested brackets, whole-title tags). Test `TestGolden`: any changed output fails; the
       file's SHA-256 is pinned per version, so regenerating v1 without bumping `keys.Version` fails too
-- [ ] `search.Fold`: identity fold + diacritics removed, for search only. Test `TestSearchFold`: "Björk" = "Bjork";
+- [x] `search.Fold`: identity fold + diacritics removed, for search only. Test `TestSearchFold`: "Björk" = "Bjork";
       "Ø" stays; property: idempotent
 - [ ] Lint test in `internal/archtest`: no `strings.ToLower`, `bytes.ToLower` or import of `x/text/unicode/norm` /
       `x/text/cases` outside `domain/keys` and `domain/search` (test files included). Test: a fixture tree using
