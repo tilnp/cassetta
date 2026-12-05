@@ -5,6 +5,7 @@ package errs
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -31,7 +32,17 @@ type ValidationError struct {
 	Fields []FieldError
 }
 
-func (e *ValidationError) Error() string { return "validation failed" }
+// Error lists the failing fields and rules (never values), for the debug log.
+func (e *ValidationError) Error() string {
+	if len(e.Fields) == 0 {
+		return "validation failed"
+	}
+	parts := make([]string, len(e.Fields))
+	for i, f := range e.Fields {
+		parts[i] = f.Path + " " + f.Rule
+	}
+	return "validation failed: " + strings.Join(parts, ", ")
+}
 
 // RateLimitedError is a 429; RetryAfter is sent as the Retry-After header (whole seconds, rounded up).
 type RateLimitedError struct {

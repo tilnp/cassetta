@@ -71,6 +71,8 @@ when "enough" bugs were found.
   (transactions and rollbacks); generic 5xx bodies (ADR-0025).
 - Input: validation at the boundary, size limits, malicious files (ADR-0018), unicode/NFC, empty, huge, duplicate,
   out-of-order input.
+- Logs: no submitted values, secrets or PII in any log line, debug included; library error texts (validation, JSON,
+  parsing) often quote their input, so they are not logged as they are.
 - Auth and visibility: every admin path enforced server-side; guests never see hidden or excluded data, counts or
   totals (ADR-0012/0015/0027).
 - Time: DST, New Year, ISO week 53, timezone change rebuild (ADR-0014).

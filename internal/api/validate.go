@@ -98,15 +98,16 @@ func (v *Validator) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// toClientError turns a validation error into a typed error that names fields and rules only. The original error is
-// kept (wrapped) for the debug log.
+// toClientError turns a validation error into a typed error that names fields and rules only. The kin-openapi error
+// is dropped, not wrapped: its text quotes the submitted values, which must not reach even the debug log (ADR-0020).
+// ValidationError's own message lists the fields and rules for the log.
 func toClientError(err error) error {
 	c := &collector{}
 	c.collect(err, "", false)
 	if c.unsupported {
-		return errors.Join(errs.ErrUnsupported, err)
+		return errs.ErrUnsupported
 	}
-	return errors.Join(&errs.ValidationError{Fields: c.fields}, err)
+	return &errs.ValidationError{Fields: c.fields}
 }
 
 type collector struct {

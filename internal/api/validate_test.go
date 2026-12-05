@@ -212,3 +212,35 @@ func TestHandlerValidatesAndLogsTheRoute(t *testing.T) {
 		}
 	}
 }
+
+// TestValidationNeverLogsSubmittedValues: the debug log line of a 400 names fields and rules, never values (ADR-0020).
+func TestValidationNeverLogsSubmittedValues(t *testing.T) {
+	var buf bytes.Buffer
+	ew := api.NewErrorWriter(testLogger(&buf))
+	v, err := api.NewValidator(loadTestSpec(t), ew)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := api.RequestID(v.Middleware(echo))
+	for _, body := range []string{
+		`{"name":"hunter2-secret"}`,
+		`{"name":"ok","password":"hunter2-secret"}`,
+		`{"name":"ok","tags":["hunter2-secret"]}`,
+	} {
+		buf.Reset()
+		if rec := serve(t, h, postThing(t, body)); rec.Code != 400 {
+			t.Fatalf("%s: status %d, want 400", body, rec.Code)
+		}
+		if strings.Contains(buf.String(), "hunter2") {
+			t.Errorf("the log has the submitted value: %s", buf.String())
+		}
+		if !strings.Contains(buf.String(), `"msg":"request failed"`) {
+			t.Errorf("no log line for the 400: %s", buf.String())
+		}
+	}
+	buf.Reset()
+	serve(t, h, newReq(t, http.MethodGet, "/things/1?limit=hunter2", nil))
+	if strings.Contains(buf.String(), "hunter2") {
+		t.Errorf("the log has the submitted parameter: %s", buf.String())
+	}
+}
