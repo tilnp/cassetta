@@ -13,13 +13,18 @@ var (
 	isBonus        = oneOf("bonus")
 )
 
-// Track derives the track title key (ADR-0010): the identity fold with trailing remaster and bonus-track tags
-// stripped. Live, acoustic, remix, edit, demo and version tags stay: they are different performances or mixes.
+// Track derives the track title key (ADR-0010): the identity fold with feat. parts and trailing remaster and
+// bonus-track tags stripped. Live, acoustic, remix, edit, demo and version tags stay: they are different
+// performances or mixes. The stripped feat. parts are returned for crediting (ADR-0008).
 func Track(title string) TrackTitle {
 	whole := clean(title)
-	s := stripTrailing(whole, isTrackTag)
-	key, _ := finish(s, whole)
-	return TrackTitle{Key: key}
+	s, feats := stripFeats(whole)
+	s = stripTrailing(s, isTrackTag)
+	key, fellBack := finish(s, whole)
+	if fellBack {
+		feats = nil
+	}
+	return TrackTitle{Key: key, Feats: feats}
 }
 
 // isTrackTag accepts a group made only of remaster words (Remaster(ed), Digital(ly), Version, a year), or only of
