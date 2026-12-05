@@ -71,7 +71,7 @@ M4 (admin login) on.
 |---|---|---|
 | `CASSETTA_ADMIN_PASSWORD_HASH` | (required) | argon2id hash of the admin password, from `cassetta hash-password` |
 | `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches (an absolute path) |
-| `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address |
+| `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address (port `0` picks a free port: for tests only, `cassetta healthcheck` can't follow it) |
 | `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries |
 | `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs whose `X-Forwarded-For` is trusted |
 | `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network |
