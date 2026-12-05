@@ -51,14 +51,15 @@ func (u FoldUse) String() string {
 	return fmt.Sprintf("%s: %s:%d uses %s", RuleFoldOnlyInKeys, u.File, u.Line, u.Use)
 }
 
-// CheckFolding parses every Go file (tests included) under root's cmd/ and internal/ trees, skipping testdata, and
-// reports each forbidden import or reference outside the allowed directories, sorted by file and line. A file that
-// doesn't parse is an error: an unchecked file must not pass.
+// CheckFolding parses every Go file (tests included) under root's cmd/, internal/ and web/ trees, skipping what the
+// go tool ignores (testdata, names starting with "." or "_") and node_modules, and reports each forbidden import or
+// reference outside the allowed directories, sorted by file and line. A file that doesn't parse is an error: an
+// unchecked file must not pass.
 func CheckFolding(root string) ([]FoldUse, error) {
 	var out []FoldUse
 	files := 0
 	fset := token.NewFileSet()
-	for _, top := range []string{"cmd", "internal"} {
+	for _, top := range []string{"cmd", "internal", "web"} {
 		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -69,12 +70,13 @@ func CheckFolding(root string) ([]FoldUse, error) {
 			}
 			rel = filepath.ToSlash(rel)
 			if d.IsDir() {
-				if d.Name() == "testdata" || slices.ContainsFunc(foldAllowed, func(a string) bool { return rel == a }) {
+				if rel != top && (ignored(d.Name()) || d.Name() == "testdata" || d.Name() == "node_modules") ||
+					slices.ContainsFunc(foldAllowed, func(a string) bool { return rel == a }) {
 					return filepath.SkipDir
 				}
 				return nil
 			}
-			if !strings.HasSuffix(rel, ".go") {
+			if !strings.HasSuffix(rel, ".go") || ignored(d.Name()) {
 				return nil
 			}
 			f, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
@@ -97,6 +99,9 @@ func CheckFolding(root string) ([]FoldUse, error) {
 	})
 	return out, nil
 }
+
+// ignored reports whether the go tool ignores a file or directory of this name.
+func ignored(name string) bool { return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") }
 
 // isMissingRoot reports whether err only says that root/top doesn't exist (a fixture tree without cmd/). Any other
 // error, such as an unreadable tree, fails the check.
