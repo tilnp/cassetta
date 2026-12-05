@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR that touches
+# the image. Asserts: a non-root user, a static binary, a HEALTHCHECK, and that a container on an empty /data becomes
+# healthy.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+image=cassetta:docker-test
+name=cassetta-docker-test-$$
+fail() { echo "docker-test: FAIL: $*" >&2; exit 1; }
+
+docker build --quiet --build-arg VERSION=docker-test -t "$image" . >/dev/null
+echo "docker-test: built $image"
+
+user=$(docker image inspect -f '{{.Config.User}}' "$image")
+case "${user%%:*}" in
+  "" | root | 0) fail "the image runs as root (User=\"$user\")" ;;
+esac
+echo "docker-test: ok: runs as $user"
+
+healthcheck=$(docker image inspect -f '{{json .Config.Healthcheck}}' "$image")
+[[ "$healthcheck" == *healthcheck* ]] || fail "no HEALTHCHECK running cassetta healthcheck (got $healthcheck)"
+echo "docker-test: ok: HEALTHCHECK defined"
+
+cid=$(docker create "$image")
+mkdir -p bin
+docker cp -q "$cid:/cassetta" bin/cassetta-docker-test
+docker rm "$cid" >/dev/null
+go version -m bin/cassetta-docker-test | grep -qE '^\s+build\s+CGO_ENABLED=0$' || fail "the binary is not static"
+echo "docker-test: ok: static binary (CGO_ENABLED=0)"
+
+cleanup() { docker rm -f -v "$name" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+# A fresh anonymous volume at /data: empty, as on a first start. Secure cookies stay on (the default).
+docker run -d --name "$name" --mount type=volume,dst=/data "$image" >/dev/null
+for _ in $(seq 1 60); do
+  status=$(docker inspect -f '{{.State.Health.Status}}' "$name")
+  case "$status" in
+    healthy) echo "docker-test: ok: healthy on an empty /data"; exit 0 ;;
+    unhealthy) docker logs "$name" >&2; fail "the container is unhealthy" ;;
+  esac
+  if [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then
+    docker logs "$name" >&2; fail "the container exited"
+  fi
+  sleep 1
+done
+docker logs "$name" >&2
+fail "not healthy after 60 s (status: $status)"

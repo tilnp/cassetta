@@ -41,7 +41,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | todo | |
 | Health checks (`/livez`, `/readyz`, `cassetta healthcheck`) | P0 | 1 | M1 | in progress | |
 | Accessibility baseline, view-state model, exact skeletons | P0 | 1 | M8 | todo | |
-| Docker image | P0 | 1 | M1, M8 | in progress | |
+| Docker image | P0 | 1 | M1, M8 | in progress (M1 part done) | |
 | Backup export + import | P1 | 2 | M9 | todo | |
 | Change LB user (keep / delete) | P1 | 2 | M9 | todo | |
 | Rewind (any period) | P1 | 2 | M10 | todo | |
@@ -151,7 +151,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
 - [x] Playwright + axe in `e2e/` (own `package.json`); `make e2e` builds the binary with `-tags e2e` (ADR-0020) and
       runs a smoke test against it (shell renders, no axe violations, `/readyz` ok); `make e2e` is wired into
       `make check`. Done when `make check` fails if the smoke test fails
-- [ ] Dockerfile: web stage, Go stage (static), distroless non-root runtime, `/data`, HEALTHCHECK. `make docker-test`
+- [x] Dockerfile: web stage, Go stage (static), distroless non-root runtime, `/data`, HEALTHCHECK. `make docker-test`
       builds the image and asserts: the image user is not root/0; the binary is static (`CGO_ENABLED=0` in
       `go version -m`); a HEALTHCHECK is defined and the container becomes healthy with an empty `/data`. It needs
       Docker, so it runs before every PR that touches the image rather than in `make check`

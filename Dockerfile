@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1
+# Cassetta: a Node stage builds the web app, a Go stage builds a static binary with the bundle embedded, and the
+# runtime is distroless/static, non-root (ADR-0003, ADR-0020). Check it with: make docker-test
+
+FROM node:24.23.0-trixie-slim AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+FROM golang:1.27.4-trixie AS go
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY web/embed.go web/
+COPY --from=web /src/web/dist web/dist
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/tilnp/cassetta/internal/version.version=${VERSION}" \
+      -o /out/cassetta ./cmd/cassetta \
+ && mkdir /out/data
+
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=go /out/cassetta /cassetta
+# Owned by the nonroot user, so a fresh named or anonymous volume mounted here starts writable.
+COPY --from=go --chown=65532:65532 /out/data /data
+USER 65532:65532
+ENV CASSETTA_DATA_DIR=/data \
+    CASSETTA_LISTEN_ADDR=:8080
+EXPOSE 8080
+VOLUME /data
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
+  CMD ["/cassetta", "healthcheck"]
+ENTRYPOINT ["/cassetta"]
+CMD ["serve"]

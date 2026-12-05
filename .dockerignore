@@ -1,0 +1,13 @@
+# Only what the Dockerfile copies matters; keep the build context small and free of local data and secrets.
+.git
+.env
+*.env.local
+local/
+bin/
+data/
+*.db
+*.db-*
+**/node_modules
+web/dist
+e2e/
+docs/
