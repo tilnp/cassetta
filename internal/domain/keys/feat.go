@@ -48,27 +48,75 @@ func stripFeats(s string) (rest string, feats []string) {
 		}
 		feats = append(feats, p.text)
 	}
-	rest = clean(string(b))
-	if len(parts) > 0 {
-		rest = dropDanglingDashes(rest)
+	spans := make([][2]int, len(parts))
+	for i, p := range parts {
+		spans[i] = [2]int{p.from, p.to}
 	}
-	return rest, feats
+	dropAdjacentDashes(b, spans)
+	return clean(string(b)), feats
 }
 
-// dropDanglingDashes removes the dash separators a removed part left behind: one that now starts or ends the
-// title, or is followed directly by another ("Song - (feat. X) - Remix" → "Song - Remix"). s is cleaned, so its
-// words are single-space separated.
-func dropDanglingDashes(s string) string {
-	isDash := func(w string) bool { return w == "-" || w == "–" || w == "—" }
-	words := strings.Split(s, " ")
-	out := words[:0]
-	for i, w := range words {
-		if isDash(w) && (len(out) == 0 || i == len(words)-1 || isDash(words[i+1])) {
-			continue
-		}
-		out = append(out, w)
+// dropAdjacentDashes blanks the dash separator a removed part (spans, sorted, already blanked in b) left dangling:
+// the dash just before the part when the part ended the title or another dash follows it ("Song - (feat. X)",
+// "Song - (feat. X) - Remix"), or the dash just after a part that started the title ("(feat. X) - Song"). Dashes
+// elsewhere are the title's own. Neighbours are precomputed, so the work stays linear.
+func dropAdjacentDashes(b []byte, spans [][2]int) {
+	if len(spans) == 0 {
+		return
 	}
-	return strings.Join(out, " ")
+	n := len(b)
+	prev := make([]int, n+1) // prev[i]: the last non-space index before i, or -1
+	prev[0] = -1
+	for i := 0; i < n; i++ {
+		prev[i+1] = prev[i]
+		if b[i] != ' ' {
+			prev[i+1] = i
+		}
+	}
+	next := make([]int, n+1) // next[i]: the first non-space index at or after i, or n
+	next[n] = n
+	for i := n - 1; i >= 0; i-- {
+		next[i] = next[i+1]
+		if b[i] != ' ' {
+			next[i] = i
+		}
+	}
+	// dashEnding returns the start of a dash word whose last byte is at i.
+	dashEnding := func(i int) (int, bool) {
+		for _, d := range []string{"-", "–", "—"} {
+			start := i + 1 - len(d)
+			if start >= 0 && string(b[start:i+1]) == d && (start == 0 || b[start-1] == ' ') {
+				return start, true
+			}
+		}
+		return 0, false
+	}
+	// dashStarting returns the end of a dash word that starts at i.
+	dashStarting := func(i int) (int, bool) {
+		for _, d := range []string{"-", "–", "—"} {
+			end := i + len(d)
+			if end <= n && string(b[i:end]) == d && (end == n || b[end] == ' ') {
+				return end, true
+			}
+		}
+		return 0, false
+	}
+	blank := func(from, to int) {
+		for i := from; i < to; i++ {
+			b[i] = ' '
+		}
+	}
+	for _, sp := range spans {
+		l, r := prev[sp[0]], next[sp[1]]
+		_, rightDash := dashStarting(r)
+		if l >= 0 {
+			if start, ok := dashEnding(l); ok && (r == n || rightDash) {
+				blank(start, l+1)
+			}
+		} else if end, ok := dashStarting(r); ok {
+			blank(r, end)
+		}
+	}
 }
 
 // depths returns the bracket depth before each byte of s (and at len(s)).
