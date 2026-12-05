@@ -44,6 +44,10 @@ make check      # everything that must pass before a push
 | `cd web && npm run dev` | Vite dev server for the frontend |
 | `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta serve` | Run the server locally (stops gracefully on SIGTERM or Ctrl-C) |
 
+The binary embeds the built frontend (`web/dist`, through the Go package in `web/`), so the Go make targets run
+`npm run build` first when `web/` changed. Go tooling outside `make` (an editor, `go test` by hand) needs it built once:
+`make web/dist/index.html`.
+
 Go tools (golangci-lint, govulncheck, oapi-codegen) are pinned in `tools/go.mod` and run with
 `go tool -modfile=tools/go.mod <tool>`; nothing needs installing globally. Web dependencies are pinned exactly in
 `web/package-lock.json`; `make` runs `npm ci` when the lockfile changes.

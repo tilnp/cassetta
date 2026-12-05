@@ -18,7 +18,7 @@ var methods = []string{
 }
 
 // newRouter registers the generated operations on a standard ServeMux, plus the fallback.
-func newRouter(ss strictServer, ew *ErrorWriter) *http.ServeMux {
+func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter) *http.ServeMux {
 	mux := http.NewServeMux()
 	strict := gen.NewStrictHandlerWithOptions(ss, nil, gen.StrictHTTPServerOptions{
 		// A body the generated code can't decode is a client error; a failure while responding is ours.
@@ -30,13 +30,13 @@ func newRouter(ss strictServer, ew *ErrorWriter) *http.ServeMux {
 		// Parameter binding errors; request validation (kin-openapi) normally rejects these first.
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, _ error) { ew.Write(w, r, &errs.ValidationError{}) },
 	})
-	mux.Handle(fallbackPattern, fallback(mux, ew))
+	mux.Handle(fallbackPattern, fallback(mux, app, ew))
 	return mux
 }
 
 // fallback answers what no route matched: a known path with another method → 405 with Allow; an unknown /api/
-// path → 404 problem (never the SPA shell); any other GET/HEAD → the SPA (from a later slice: 404 for now).
-func fallback(mux *http.ServeMux, ew *ErrorWriter) http.Handler {
+// path → 404 problem (never the SPA shell); any other GET/HEAD → the SPA (404 without one).
+func fallback(mux *http.ServeMux, app http.Handler, ew *ErrorWriter) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if allow := allowedMethods(mux, r); len(allow) > 0 {
 			w.Header().Set("Allow", strings.Join(allow, ", "))
@@ -52,7 +52,11 @@ func fallback(mux *http.ServeMux, ew *ErrorWriter) http.Handler {
 			ew.WriteStatus(w, r, http.StatusMethodNotAllowed)
 			return
 		}
-		ew.WriteStatus(w, r, http.StatusNotFound)
+		if app == nil {
+			ew.WriteStatus(w, r, http.StatusNotFound)
+			return
+		}
+		app.ServeHTTP(w, r)
 	})
 }
 

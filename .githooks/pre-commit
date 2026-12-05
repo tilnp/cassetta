@@ -12,6 +12,7 @@ if echo "$staged" | grep -iE "$pattern" || git grep --cached -nIiE "$pattern" --
 fi
 
 if echo "$staged" | grep -qE '\.go$|(^|/)go\.(mod|sum)$|^\.golangci\.yml$'; then
+  make -s web/dist/index.html # the Go code embeds the web bundle
   go tool -modfile=tools/go.mod golangci-lint fmt --diff
   go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...
 fi

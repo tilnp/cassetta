@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io/fs"
 	"log/slog"
 	"net/http"
 
@@ -13,6 +14,7 @@ type Options struct {
 	SecureCookies bool          // also turns on HSTS
 	Version       string        // build version for the health bodies
 	Health        HealthChecker // nil: /readyz reports unavailable
+	SPA           fs.FS         // the built frontend (web/dist); nil: unknown paths are 404
 }
 
 // NewHandler returns the complete HTTP handler: middleware around the router.
@@ -22,7 +24,11 @@ func NewHandler(opts Options) http.Handler {
 		logger = slog.New(slog.DiscardHandler)
 	}
 	ew := NewErrorWriter(logger)
-	mux := newRouter(strictServer{version: opts.Version, health: opts.Health}, ew)
+	var app http.Handler
+	if opts.SPA != nil {
+		app = &spa{files: opts.SPA, ew: ew}
+	}
+	mux := newRouter(strictServer{version: opts.Version, health: opts.Health}, app, ew)
 	// Innermost first; the request reaches them in the reverse order.
 	var h http.Handler = mux
 	h = mustValidator(ew).Middleware(h)

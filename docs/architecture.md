@@ -45,6 +45,7 @@ internal/…                 the layers above
 internal/archtest          the layer rules of ADR-0002 and the test that runs them over the module
 internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
 web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
+                           embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta
 e2e/                       Playwright tests + a fake ListenBrainz / Cover Art Archive server   (from M1)
 docs/                      this page, schema.md, api/openapi.yaml, adr/, TODO.md
 tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen; sqlc joins in M3)
@@ -105,7 +106,9 @@ panic logs its value and stack (`panic`); the response body stays generic.
 - Migrations: goose SQL files embedded from `internal/persistence/sqlite/migrations` (none until M3's `00001`),
   applied by `cassetta serve` at startup; the readiness check compares the applied version (read-only query on
   `goose_db_version`) with the binary's latest.
-- `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA.
+- `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA: a file
+  of the bundle if it exists, else the shell (`index.html`) so client routes deep-link. A missing `/assets/…` file
+  is a 404, never the shell.
 - Long jobs (import, sync, timezone rebuild, Apply, restore, `cassetta rebuild`) are mutually exclusive through one
   OS file lock, `/data/cassetta.lock`, shared by the server and the CLI (ADR-0017).
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
