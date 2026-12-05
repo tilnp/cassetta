@@ -48,7 +48,27 @@ func stripFeats(s string) (rest string, feats []string) {
 		}
 		feats = append(feats, p.text)
 	}
-	return clean(string(b)), feats
+	rest = clean(string(b))
+	if len(parts) > 0 {
+		rest = dropDanglingDashes(rest)
+	}
+	return rest, feats
+}
+
+// dropDanglingDashes removes the dash separators a removed part left behind: one that now starts or ends the
+// title, or is followed directly by another ("Song - (feat. X) - Remix" → "Song - Remix"). s is cleaned, so its
+// words are single-space separated.
+func dropDanglingDashes(s string) string {
+	isDash := func(w string) bool { return w == "-" || w == "–" || w == "—" }
+	words := strings.Split(s, " ")
+	out := words[:0]
+	for i, w := range words {
+		if isDash(w) && (len(out) == 0 || i == len(words)-1 || isDash(words[i+1])) {
+			continue
+		}
+		out = append(out, w)
+	}
+	return strings.Join(out, " ")
 }
 
 // depths returns the bracket depth before each byte of s (and at len(s)).

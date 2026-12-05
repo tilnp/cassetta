@@ -347,7 +347,7 @@ tag, 35; "(2011 - Remaster)", 35):
 - [x] Key derivation is linear: the dashed tail is found scanning back from the end, bracket depth and the next
       stop are precomputed. Test: 1 MiB crafted titles (many feat. parts, many remaster tails, one huge group)
       finish within the deadline
-- [ ] A dash left by a stripped feat. part goes too ("Song - (feat. X)", "Song - feat. X" → "song")
+- [x] A dash left by a stripped feat. part goes too ("Song - (feat. X)", "Song - feat. X" → "song")
 - [ ] The fold maps final sigma to sigma ("ΣΊΣΥΦΟΣ" = "Σίσυφος"), as case folding does (ADR-0010 amended)
 
 ## M3 Persistence + ingest
