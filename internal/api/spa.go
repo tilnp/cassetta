@@ -1,7 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
+	"html/template"
 	"io/fs"
 	"net/http"
 	"path"
@@ -11,8 +14,46 @@ import (
 // spa serves the built frontend: files that exist, and the shell (index.html) for every other path so client-side
 // routes deep-link. A missing file under assets/ is a 404, never the shell: a stale hashed bundle must fail visibly.
 type spa struct {
-	files fs.FS
-	ew    *ErrorWriter
+	files     fs.FS
+	ew        *ErrorWriter
+	bootstrap Bootstrap
+	shell     *template.Template // nil when index.html can't be used; the shell then answers 500
+	shellErr  error
+}
+
+// Bootstrap is the data the shell carries for the app's first render, as JSON in a
+// <script type="application/json" id="cassetta-bootstrap"> element (no inline script, so the CSP needs no
+// 'unsafe-inline'; ADR-0020).
+type Bootstrap struct {
+	Version string `json:"version"`
+}
+
+func newSPA(files fs.FS, bootstrap Bootstrap, ew *ErrorWriter) *spa {
+	s := &spa{files: files, ew: ew, bootstrap: bootstrap}
+	s.shell, s.shellErr = parseShell(files)
+	return s
+}
+
+// parseShell turns index.html into an html/template that adds the bootstrap element before </head>. Braces already
+// in the file are escaped first, so only the injected action is a template action. html/template treats an
+// application/json script as a JS context: the value is JSON-encoded with <, > and & escaped, so it can't close the
+// element.
+func parseShell(files fs.FS) (*template.Template, error) {
+	b, err := fs.ReadFile(files, "index.html")
+	if err != nil {
+		return nil, fmt.Errorf("spa: read index.html: %w", err)
+	}
+	src := strings.ReplaceAll(string(b), "{{", `{{"{{"}}`)
+	i := strings.LastIndex(src, "</head>")
+	if i < 0 {
+		return nil, errors.New("spa: index.html has no </head>")
+	}
+	src = src[:i] + `<script type="application/json" id="cassetta-bootstrap">{{.}}</script>` + src[i:]
+	t, err := template.New("shell").Parse(src)
+	if err != nil {
+		return nil, fmt.Errorf("spa: parse index.html: %w", err)
+	}
+	return t, nil
 }
 
 func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -36,14 +77,18 @@ func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *spa) serveShell(w http.ResponseWriter, r *http.Request) {
-	b, err := fs.ReadFile(s.files, "index.html")
-	if err != nil {
-		s.ew.Write(w, r, err)
+	if s.shellErr != nil {
+		s.ew.Write(w, r, s.shellErr)
+		return
+	}
+	var buf bytes.Buffer
+	if err := s.shell.Execute(&buf, s.bootstrap); err != nil {
+		s.ew.Write(w, r, fmt.Errorf("spa: render the shell: %w", err))
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if r.Method == http.MethodHead {
 		return
 	}
-	_, _ = w.Write(b)
+	_, _ = w.Write(buf.Bytes())
 }
