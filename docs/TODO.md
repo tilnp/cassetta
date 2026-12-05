@@ -338,7 +338,8 @@ test and fixed in its own slice:
 - [ ] `IngestBatch` takes the batch origin (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs
       changes nothing (the stored row is byte-identical); a sync duplicate with a changed mapping updates the
       mapping columns and re-resolves; the submitted columns never change in either case
-- [ ] Rejections counted per reason: missing msid, fractional `listened_at`
+- [ ] Rejections counted per reason: missing msid, fractional `listened_at`, blank artist or track name
+      (`resolve.ErrBlankArtist` / `ErrBlankTrack`)
 - [ ] Credit upsert (identity incl. both canonical artist lists, `credit_artists`, primary artist, display name).
       Test: the same lists in a different JSON spelling reuse the credit
 - [ ] Artist keys: find or create

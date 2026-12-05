@@ -34,7 +34,8 @@ func DefaultRules() Rules {
 
 // Split splits a raw artist string on the separators, keeping never-split names whole (the longest match wins).
 // Parts are trimmed, empty parts dropped and duplicates (by identity fold) removed, keeping the first spelling. A
-// string that splits to nothing stays one artist, so the result is never empty.
+// string that splits to nothing stays one artist, so the result is never empty; for a blank string that one artist
+// is blank (resolve rejects such listens).
 func (r Rules) Split(raw string) []string {
 	var segs [][2]int // [start, end) of each part between separators
 	start := 0
