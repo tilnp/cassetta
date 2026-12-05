@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -17,7 +18,7 @@ type spa struct {
 	files     fs.FS
 	ew        *ErrorWriter
 	bootstrap Bootstrap
-	shell     *template.Template // nil when index.html can't be used; the shell then answers 500
+	shell     *shell // nil when index.html can't be used; the shell then answers 500
 	shellErr  error
 }
 
@@ -37,26 +38,30 @@ func newSPA(files fs.FS, bootstrap Bootstrap, ew *ErrorWriter) *spa {
 	return s
 }
 
-// parseShell turns index.html into an html/template that adds the bootstrap element before </head>. Braces already
-// in the file are escaped first, so only the injected action is a template action. html/template treats an
-// application/json script as a JS context: the value is JSON-encoded with <, > and & escaped, so it can't close the
-// element.
-func parseShell(files fs.FS) (*template.Template, error) {
+// shell is index.html split where the bootstrap element goes: before the last </head>.
+type shell struct {
+	before, after []byte
+}
+
+// bootstrapTmpl renders only the bootstrap element. html/template treats an application/json script as a JS context:
+// the value is JSON-encoded with <, > and & escaped, so it can't close the element. The rest of index.html is written
+// as is, never parsed as a template.
+var bootstrapTmpl = template.Must(template.New("bootstrap").Parse(
+	`<script type="application/json" id="cassetta-bootstrap">{{.}}</script>`))
+
+var headEnd = regexp.MustCompile(`(?i)</head\s*>`)
+
+func parseShell(files fs.FS) (*shell, error) {
 	b, err := fs.ReadFile(files, "index.html")
 	if err != nil {
 		return nil, fmt.Errorf("spa: read index.html: %w", err)
 	}
-	src := strings.ReplaceAll(string(b), "{{", `{{"{{"}}`)
-	i := strings.LastIndex(src, "</head>")
-	if i < 0 {
+	all := headEnd.FindAllIndex(b, -1)
+	if len(all) == 0 {
 		return nil, errors.New("spa: index.html has no </head>")
 	}
-	src = src[:i] + `<script type="application/json" id="cassetta-bootstrap">{{.}}</script>` + src[i:]
-	t, err := template.New("shell").Parse(src)
-	if err != nil {
-		return nil, fmt.Errorf("spa: parse index.html: %w", err)
-	}
-	return t, nil
+	i := all[len(all)-1][0]
+	return &shell{before: b[:i], after: b[i:]}, nil
 }
 
 func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -100,7 +105,8 @@ func (s *spa) serveShell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var buf bytes.Buffer
-	if err := s.shell.Execute(&buf, s.bootstrap); err != nil {
+	buf.Write(s.shell.before)
+	if err := bootstrapTmpl.Execute(&buf, s.bootstrap); err != nil {
 		s.ew.Write(w, r, fmt.Errorf("spa: render the shell: %w", err))
 		return
 	}
@@ -109,5 +115,6 @@ func (s *spa) serveShell(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
+	buf.Write(s.shell.after)
 	_, _ = w.Write(buf.Bytes())
 }

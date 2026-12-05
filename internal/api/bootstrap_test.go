@@ -67,3 +67,17 @@ func TestShellWithoutHeadIsAnError(t *testing.T) {
 		t.Fatalf("status = %d, want 500", rec.Code)
 	}
 }
+
+// TestShellIsServedVerbatimAroundTheBootstrap: only the bootstrap element is templated; braces in scripts and
+// attributes stay as they are, and </HEAD> in any case is found.
+func TestShellIsServedVerbatimAroundTheBootstrap(t *testing.T) {
+	head := `<html><head><script>var a = "{{x}}";</script><link rel="icon" href="/i.svg?{{v}}">`
+	tail := `</HEAD><body data-x="{{y}}"></body></html>`
+	fs := spaFS()
+	fs["index.html"].Data = []byte(head + tail)
+	rec := serve(t, api.NewHandler(api.Options{SPA: fs, Version: "v1"}), newReq(t, http.MethodGet, "/", nil))
+	want := head + `<script type="application/json" id="cassetta-bootstrap">{"version":"v1"}</script>` + tail
+	if rec.Code != 200 || rec.Body.String() != want {
+		t.Fatalf("got %d\n%s\nwant\n%s", rec.Code, rec.Body, want)
+	}
+}
