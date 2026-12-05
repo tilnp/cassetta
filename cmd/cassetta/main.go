@@ -7,14 +7,21 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/version"
 )
+
+// dbFile is the database's file name inside the data directory.
+const dbFile = "cassetta.db"
 
 const usage = `usage: cassetta <command>
 
@@ -59,6 +66,13 @@ func serve(stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
+	db, err := openDB(ctx, cfg.DataDir)
+	if err != nil {
+		logger.Error("database unavailable", "err", err)
+		return 1
+	}
+	defer func() { _ = db.Close() }()
+
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.ListenAddr)
 	if err != nil {
@@ -67,11 +81,38 @@ func serve(stderr io.Writer) int {
 	}
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
-	srv := api.NewHTTPServer(api.NewHandler(api.Options{Logger: logger, SecureCookies: cfg.SecureCookies, Version: version.String()}), logger)
+	srv := api.NewHTTPServer(newHandler(cfg, logger, db), logger)
 	if err := api.Run(ctx, srv, ln, api.ShutdownTimeout); err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1
 	}
 	logger.Info("stopped")
 	return 0
+}
+
+// openDB creates the data directory if needed, opens the database and applies the embedded migrations.
+func openDB(ctx context.Context, dataDir string) (*sqlite.DB, error) {
+	if err := os.MkdirAll(dataDir, 0o750); err != nil {
+		return nil, fmt.Errorf("create the data directory: %w", err)
+	}
+	db, err := sqlite.Open(ctx, filepath.Join(dataDir, dbFile))
+	if err != nil {
+		return nil, err
+	}
+	if err := sqlite.Migrate(ctx, db, sqlite.EmbeddedMigrations()); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+// newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
+func newHandler(cfg config.Config, logger *slog.Logger, db *sqlite.DB) http.Handler {
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	return api.NewHandler(api.Options{
+		Logger:        logger,
+		SecureCookies: cfg.SecureCookies,
+		Version:       version.String(),
+		Health:        health.NewService(store, logger),
+	})
 }
