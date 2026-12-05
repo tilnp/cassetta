@@ -77,6 +77,10 @@ The generated `net/http` strict server (`internal/api/gen`, from `make gen`) reg
 `ServeMux` as `METHOD /path`; a fallback catches the rest: a known path with another method → 405 problem with
 `Allow`, an unknown `/api/…` path → 404 problem, any other `GET` → the SPA.
 
+Requests for spec operations are validated first (`kin-openapi`, routed by a `ServeMux` built from the embedded
+spec, so it matches the generated routes exactly). A 400 lists field paths and rules, never submitted values; an
+undeclared content type is a 415.
+
 Outermost first: request id → security headers (CSP, `nosniff`, referrer and opener policies, HSTS when secure
 cookies are on; ADR-0020) → access log → recover → router. Headers are set before the handler runs, so errors and
 panics carry them too.

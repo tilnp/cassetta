@@ -132,10 +132,14 @@ components:
                 properties:
                   path:
                     type: string
-                    description: JSON pointer or parameter name of the failing field.
+                    description: |
+                      Parameter name, or JSON pointer into the body ("" is the body itself). A missing required
+                      property is named; an unknown property is reported at its object, since its name is input.
                   rule:
                     type: string
-                    description: The validation rule that failed, e.g. "maxLength".
+                    description: |
+                      The rule that failed: a JSON Schema keyword such as "maxLength", "required",
+                      "additionalProperties", or "type" (a parameter not of its type), "parse" (malformed body).
   responses:
     BadRequest:
       description: The request failed validation.
