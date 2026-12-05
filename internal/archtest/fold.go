@@ -24,7 +24,7 @@ var foldAllowed = []string{"internal/domain/keys", "internal/domain/search"}
 // foldImports may only be imported where folding is allowed.
 var foldImports = []string{
 	"golang.org/x/text/unicode/norm", "golang.org/x/text/cases", "golang.org/x/text/runes",
-	"golang.org/x/text/transform",
+	"golang.org/x/text/transform", "golang.org/x/text/secure/precis", "golang.org/x/text/width",
 }
 
 // caseFuncs change letter case: any of them can derive a second, different key.

@@ -138,7 +138,7 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 - **Assume users are malicious** (ADR-0020): validate all input, enforce authorization and guest visibility in
   services, parameterized SQL only, outbound HTTP only to the allowlist, no secrets or PII in logs.
 - **Identity keys** come only from `internal/domain/keys` (ADR-0010). Case changes (`strings`/`bytes`/`unicode`
-  `ToLower`, `ToUpper`, `ToTitle`…) and `x/text` `norm`, `cases`, `runes`, `transform` appear only in
+  `ToLower`, `ToUpper`, `ToTitle`…) and `x/text` `norm`, `cases`, `runes`, `transform`, `secure/precis`, `width` appear only in
   `internal/domain/keys` and `internal/domain/search` (SearchFold); a lint test (`internal/archtest`) forbids them
   elsewhere, tests included.
 - **Decisions** that are expensive to change are ADRs (`docs/adr/`, template `0000-template.md`). Update the digest
