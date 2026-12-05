@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -83,5 +84,18 @@ func TestReadyzURL(t *testing.T) {
 		if got := readyzURL(in); got != want {
 			t.Errorf("readyzURL(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// An IPv6 zone holds a '%', which a URL must carry as "%25": a raw one makes the URL unparseable, and the
+// healthcheck would report unhealthy forever.
+func TestReadyzURLEscapesAnIPv6Zone(t *testing.T) {
+	raw := readyzURL("[fe80::1%eth0]:8080")
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("readyzURL gave %q, which does not parse: %v", raw, err)
+	}
+	if u.Hostname() != "fe80::1%eth0" || u.Port() != "8080" || u.Path != "/readyz" {
+		t.Fatalf("parsed %q as host %q port %q path %q", raw, u.Hostname(), u.Port(), u.Path)
 	}
 }
