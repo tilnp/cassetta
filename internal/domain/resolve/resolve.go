@@ -13,11 +13,14 @@ import (
 
 // Input is a listen's raw columns as stored (ADR-0006): submitted and LB mapping.
 type Input struct {
-	ArtistName  string             // track_metadata.artist_name
-	TrackName   string             // track_metadata.track_name
-	ArtistNames []string           // additional_info.artist_names, the submitter's list
-	ReleaseName string             // track_metadata.release_name; '' when none
-	MBArtists   []credits.MBArtist // mbid_mapping.artists, the MusicBrainz list
+	ArtistName  string   // track_metadata.artist_name
+	TrackName   string   // track_metadata.track_name
+	ArtistNames []string // additional_info.artist_names, the submitter's list
+	ReleaseName string   // track_metadata.release_name; '' when none
+	// ReleaseArtistName is additional_info.release_artist_name (release_artist_names joined with ", " when only
+	// the list was sent); '' when none.
+	ReleaseArtistName string
+	MBArtists         []credits.MBArtist // mbid_mapping.artists, the MusicBrainz list
 
 	// Attributes only: they never change a key (ADR-0007, ADR-0009).
 	ReleaseGroupMBID string // additional_info.release_group_mbid
@@ -47,12 +50,19 @@ type Track struct {
 	Title    string // the raw title, a display-name candidate
 }
 
+// VariousArtistsMBID is MusicBrainz's "Various Artists": an ordinary artist whose releases are compilations.
+const VariousArtistsMBID = "89ad4ac3-39f7-470e-963a-56509c546377"
+
+// variousArtistsKey is the key of the name "Various Artists".
+var variousArtistsKey = keys.Fold("Various Artists")
+
 // Release is the listen's release, keyed under its album artist (ADR-0009).
 type Release struct {
-	AlbumArtist Artist
-	ScopeKey    string // the album artist's key (release_keys.scope_artist_id)
-	Key         string // the release title key of the submitted release name (release_keys.key)
-	Title       string // the raw release name, a display-name candidate
+	AlbumArtist   Artist
+	ScopeKey      string // the album artist's key (release_keys.scope_artist_id)
+	Key           string // the release title key of the submitted release name (release_keys.key)
+	Title         string // the raw release name, a display-name candidate
+	IsCompilation bool   // the album artist is Various Artists, by name or MBID
 }
 
 // Resolved is everything ingest needs to find or create a listen's entities.
@@ -92,8 +102,26 @@ func Listen(in Input, rules credits.Rules) Resolved {
 		out.Artists[i] = Artist{Name: a.Name, MBID: a.MBID, Key: keys.Fold(a.Name)}
 	}
 	out.Track = Track{ScopeKey: out.Primary().Key, Key: title.Key, Title: in.TrackName}
-	out.Release = release(in, out.Primary())
+	out.Release = release(in, out.albumArtist(in.ReleaseArtistName, rules))
 	return out
+}
+
+// albumArtist is the first artist of the submitted release artist string, split by the credit rules (override,
+// separators, never-split), else the primary artist (ADR-0009 amendment). A credited artist with the same key lends
+// its MBID: no source sends a release-artist MBID.
+func (r Resolved) albumArtist(releaseArtist string, rules credits.Rules) Artist {
+	if strings.TrimSpace(releaseArtist) == "" {
+		return r.Primary()
+	}
+	first, _ := rules.Artists(releaseArtist, nil, nil)
+	a := Artist{Name: first[0].Name, Key: keys.Fold(first[0].Name)}
+	for _, c := range r.Artists {
+		if c.Key == a.Key && c.MBID != "" {
+			a.MBID = c.MBID
+			break
+		}
+	}
+	return a
 }
 
 // release keys the release by the submitted release name only, never MusicBrainz data (ADR-0009).
@@ -101,5 +129,11 @@ func release(in Input, album Artist) *Release {
 	if strings.TrimSpace(in.ReleaseName) == "" {
 		return nil
 	}
-	return &Release{AlbumArtist: album, ScopeKey: album.Key, Key: keys.Release(in.ReleaseName), Title: in.ReleaseName}
+	return &Release{
+		AlbumArtist:   album,
+		ScopeKey:      album.Key,
+		Key:           keys.Release(in.ReleaseName),
+		Title:         in.ReleaseName,
+		IsCompilation: album.Key == variousArtistsKey || album.MBID == VariousArtistsMBID,
+	}
 }

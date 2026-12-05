@@ -292,7 +292,7 @@ Slices:
       same primary artist give one track key
 - [x] `resolve.Listen` release: key from the submitted `release_name` only, scoped to the album artist key. Tests:
       changing `release_mbid`, `release_group_mbid` or the mapping doesn't change the key; no release name → no release
-- [ ] Album artist: the first artist of `release_artist_name` split by the credit rules (override, separators,
+- [x] Album artist: the first artist of `release_artist_name` split by the credit rules (override, separators,
       never-split), else the primary artist. Tests: "A, B" → A; no release artist → the primary artist (with its
       MBID); "Various Artists" by name (any case) and as the primary artist by MBID → compilation
 - [ ] Property: resolution doesn't depend on input order (a shuffled batch resolves every listen the same way)

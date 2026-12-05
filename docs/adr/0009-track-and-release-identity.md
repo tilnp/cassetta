@@ -48,5 +48,6 @@ The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to 
   artist is the **first artist** of `release_artist_name` split by the credit rules (override, separators,
   never-split; ADR-0008). Only the stored column is used, so a rebuild resolves the same way (ADR-0028); ingest
   stores `release_artist_names` joined with `", "` when only the list is sent. The raw string stays on the listen.
-- "Various Artists" is recognised by the folded name of the album artist, or by its MBID when the album artist is
-  the primary-artist fallback (no source sends a release-artist MBID).
+- "Various Artists" is recognised by the folded name of the album artist, or by its MBID. No source sends a
+  release-artist MBID, so the album artist takes the MBID of the credited artist with the same key (the same artist
+  entity), which covers the primary-artist fallback.
