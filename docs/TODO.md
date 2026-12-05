@@ -148,7 +148,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       `</script>` can't break out
 - [x] SPA: cache headers (hashed assets immutable, the shell `no-cache`). Test per asset kind
 - [x] Unknown `/api/…` → problem 404, never the SPA shell. Test per method
-- [ ] Playwright + axe in `e2e/` (own `package.json`); `make e2e` builds the binary with `-tags e2e` (ADR-0020) and
+- [x] Playwright + axe in `e2e/` (own `package.json`); `make e2e` builds the binary with `-tags e2e` (ADR-0020) and
       runs a smoke test against it (shell renders, no axe violations, `/readyz` ok); `make e2e` is wired into
       `make check`. Done when `make check` fails if the smoke test fails
 - [ ] Dockerfile: web stage, Go stage (static), distroless non-root runtime, `/data`, HEALTHCHECK. `make docker-test`

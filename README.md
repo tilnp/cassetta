@@ -22,6 +22,8 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 - Go 1.27 (the `toolchain` line in `go.mod` makes the `go` command fetch 1.27.4, which fixes GO-2026-6859), plus a C
   compiler (gcc or clang) for the race detector in `make check`
 - Node.js 24 and npm
+- Playwright's Chromium for the end-to-end tests: `make` installs it on first use (`npx playwright install chromium`);
+  a fresh Linux may also need its system libraries (`cd e2e && npx playwright install-deps chromium`)
 - GNU make, git
 - Docker (for the image, from M1)
 
@@ -35,8 +37,9 @@ make check      # everything that must pass before a push
 
 | Command | What it does |
 |---|---|
-| `make check` | Reference check, Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit` |
+| `make check` | Reference check, Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
 | `make test` | Go and web tests |
+| `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`) |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
 | `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml`; commit the result (a test fails while it is stale) |
