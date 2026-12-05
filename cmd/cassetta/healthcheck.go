@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/config"
@@ -60,5 +61,6 @@ func readyzURL(listenAddr string) string {
 	case "::":
 		host = "::1"
 	}
-	return "http://" + net.JoinHostPort(host, port) + "/readyz"
+	// url.URL escapes the host: an IPv6 zone's '%' must be "%25" in a URL.
+	return (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, port), Path: "/readyz"}).String()
 }
