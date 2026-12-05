@@ -131,6 +131,7 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 			local[imp.Name.Name] = path
 		}
 	}
+	var declared map[string]bool // names the file declares itself, which shadow a dot import
 	// visit reports references to the forbidden functions. Names that only look like one are skipped: a
 	// selector's name, a declared function, method or field name, and a composite-literal field key.
 	var visit func(ast.Node) bool
@@ -167,6 +168,9 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 			inspect(x.Value)
 			return false
 		case *ast.Ident:
+			if declared[x.Name] {
+				return true
+			}
 			for pkg := range dot {
 				if slices.Contains(foldFuncs[pkg], x.Name) {
 					use(x.Pos(), pkg+"."+x.Name)
@@ -175,6 +179,54 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 		}
 		return true
 	}
+	if len(dot) > 0 {
+		declared = declaredNames(f)
+	}
 	inspect(f)
 	return out
+}
+
+// declaredNames lists the names a file declares itself: variables, constants, types, parameters, results, range
+// and type-switch variables, and labels. Under a dot import such a name shadows the package's function, so its uses
+// are not references to it. Without type information this is file-wide: a file that both shadows a name and uses
+// the dot-imported function of that name is not reported (revive already rejects dot imports).
+func declaredNames(f *ast.File) map[string]bool {
+	names := map[string]bool{}
+	add := func(ids ...*ast.Ident) {
+		for _, id := range ids {
+			if id != nil {
+				names[id.Name] = true
+			}
+		}
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.AssignStmt:
+			if x.Tok == token.DEFINE {
+				for _, e := range x.Lhs {
+					if id, ok := e.(*ast.Ident); ok {
+						add(id)
+					}
+				}
+			}
+		case *ast.RangeStmt:
+			if x.Tok == token.DEFINE {
+				for _, e := range []ast.Expr{x.Key, x.Value} {
+					if id, ok := e.(*ast.Ident); ok {
+						add(id)
+					}
+				}
+			}
+		case *ast.ValueSpec:
+			add(x.Names...)
+		case *ast.TypeSpec:
+			add(x.Name)
+		case *ast.Field:
+			add(x.Names...)
+		case *ast.LabeledStmt:
+			add(x.Label)
+		}
+		return true
+	})
+	return names
 }
