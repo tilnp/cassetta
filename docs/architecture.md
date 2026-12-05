@@ -25,6 +25,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
 
  internal/domain     types, errors, Period; pure logic: keys, credits (split), resolve, time (LocalTS),
                      search (SearchFold); importable by every layer, imports nothing outside internal/domain
+ internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
 ```
