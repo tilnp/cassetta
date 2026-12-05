@@ -191,3 +191,43 @@ func TestWebInputWithAnOrdinaryUnusualNameIsTracked(t *testing.T) {
 		}
 	}
 }
+
+// make follows symlinks for mtimes, and Vite follows them into the bundle: a linked file or directory is tracked
+// through its target.
+func TestWebBundleRebuildsWhenASymlinkTargetChanges(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is not installed")
+	}
+	for _, link := range []string{"src/theme.css", "public/shared"} {
+		t.Run(link, func(t *testing.T) {
+			web := webFixture(t)
+			outside := t.TempDir()
+			edited, target := filepath.Join(outside, "theme.css"), filepath.Join(outside, "theme.css")
+			if link == "public/shared" {
+				target = outside // a linked directory
+			}
+			if err := os.WriteFile(edited, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(target, filepath.Join(web, link)); err != nil {
+				t.Fatal(err)
+			}
+			old := time.Now().Add(-2 * time.Hour)
+			for _, p := range []string{edited, outside, filepath.Dir(filepath.Join(web, link))} {
+				if err := os.Chtimes(p, old, old); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !bundleUpToDate(t, web) {
+				t.Fatal("the fixture's bundle is not up to date before the change")
+			}
+			now := time.Now()
+			if err := os.Chtimes(edited, now, now); err != nil {
+				t.Fatal(err)
+			}
+			if bundleUpToDate(t, web) {
+				t.Fatalf("editing the target of %s left the bundle up to date", link)
+			}
+		})
+	}
+}
