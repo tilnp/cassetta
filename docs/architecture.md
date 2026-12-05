@@ -24,8 +24,9 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
         │ implements
  internal/persistence/sqlite   goose migrations · sqlc queries · store implementation
 
- internal/domain     types, typed errors (domain/errs, mapped to problem+json in api), Period; pure logic: keys, credits (split), resolve, time (LocalTS),
-                     search (SearchFold); importable by every layer, imports nothing outside internal/domain
+ internal/domain     types, typed errors (domain/errs, mapped to problem+json by api), Period; pure logic: keys,
+                     credits (split), resolve, time (LocalTS), search (SearchFold); importable by every layer,
+                     imports nothing outside internal/domain
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
@@ -75,7 +76,8 @@ references so `cassetta rebuild` can replay them (ADR-0028).
 JSON lines on stderr (`log/slog`, level from `CASSETTA_LOG_LEVEL`). Every request gets one `request` line: request
 id, method, route pattern, status, duration. Never the query string, headers, cookies, bodies or path values, which
 may carry usernames or secrets (ADR-0020). The request id is also the `X-Request-Id` response header and the
-`requestId` of a problem body, so a user's report leads to the log line (ADR-0025).
+`requestId` of a problem body, so a user's report leads to the log line (ADR-0025). A 5xx logs the error chain (`request failed`) and a
+panic logs its value and stack (`panic`); the response body stays generic.
 
 ## Runtime layout
 

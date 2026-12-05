@@ -17,5 +17,6 @@ func NewHandler(opts Options) http.Handler {
 		logger = slog.New(slog.DiscardHandler)
 	}
 	mux := http.NewServeMux()
-	return RequestID(AccessLog(logger)(Routed(mux)))
+	ew := NewErrorWriter(logger)
+	return RequestID(AccessLog(logger)(Recover(ew)(Routed(mux))))
 }

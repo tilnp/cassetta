@@ -115,7 +115,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       the line never contains the query string, body, cookies or a username
 - [x] problem+json writer; typed errors (`internal/domain/errs`) mapped in one place; the fixed 5xx set, 500 and
       503 (ADR-0025). Test: each typed error → its status and generic body; an unknown error → 500
-- [ ] Recover middleware: a panic → generic 500 with `requestId`; test: detail (panic value, stack) only in the
+- [x] Recover middleware: a panic → generic 500 with `requestId`; test: detail (panic value, stack) only in the
       captured log
 - [ ] Forced internal error → generic 500; test: the log line has the error chain, the body doesn't
 - [ ] Security headers + CSP on every response, HSTS when secure cookies are on (ADR-0020). Table test over all
