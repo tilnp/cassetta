@@ -344,7 +344,7 @@ tag, 35; "(2011 - Remaster)", 35):
 
 - [x] An unbracketed feat. part stops where a bracketed one starts ("Song feat. X (feat. Y) Z" → "song z", feats
       X, Y); inline parts are found in one pass over the original title
-- [ ] Key derivation is linear: the dashed tail is found scanning back from the end, bracket depth and the next
+- [x] Key derivation is linear: the dashed tail is found scanning back from the end, bracket depth and the next
       stop are precomputed. Test: 1 MiB crafted titles (many feat. parts, many remaster tails, one huge group)
       finish within the deadline
 - [ ] A dash left by a stripped feat. part goes too ("Song - (feat. X)", "Song - feat. X" → "song")

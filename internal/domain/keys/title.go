@@ -36,15 +36,16 @@ func trailingGroup(s string) (rest, content string, ok bool) {
 	return s[:at], s[at+width:], true
 }
 
-// lastTopDash returns the index and width of the last dash separator outside brackets, or -1.
+// lastTopDash returns the index and width of the last dash separator outside brackets, or -1. It scans back from
+// the end, so its cost is the length of the tail it returns, which keeps repeated stripping linear. Brackets are
+// balanced from the end: an unclosed "(" earlier in the title doesn't hide a dash after it.
 func lastTopDash(s string) (at, width int) {
-	at = -1
 	depth := 0
-	for i := 0; i < len(s); i++ {
+	for i := len(s) - 1; i >= 0; i-- {
 		switch s[i] {
-		case '(', '[':
-			depth++
 		case ')', ']':
+			depth++
+		case '(', '[':
 			depth = max(0, depth-1)
 		case ' ':
 			if depth > 0 {
@@ -52,12 +53,12 @@ func lastTopDash(s string) (at, width int) {
 			}
 			for _, d := range dashes {
 				if strings.HasPrefix(s[i:], d) {
-					at, width = i, len(d)
+					return i, len(d)
 				}
 			}
 		}
 	}
-	return at, width
+	return -1, 0
 }
 
 // matchingOpen returns the index of the bracket that opens the group closed by s's last byte, or -1. Round and
