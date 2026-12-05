@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"net/http"
 	"path"
@@ -76,12 +77,7 @@ func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if info, err := fs.Stat(s.files, name); err == nil && !info.IsDir() {
-		if strings.HasPrefix(name, "assets/") {
-			w.Header().Set("Cache-Control", cacheImmutable) // Vite puts a content hash in every name under assets/
-		} else {
-			w.Header().Set("Cache-Control", "no-cache")
-		}
-		http.ServeFileFS(w, r, s.files, name) //nolint:gosec // name is path.Clean of a rooted path, and fs.FS refuses ".."
+		s.serveFile(w, r, name, info)
 		return
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrInvalid) {
 		s.ew.Write(w, r, err)
@@ -89,6 +85,69 @@ func (s *spa) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	s.serveMissing(w, r, name)
 }
+
+// unservedHeaders are request headers http.ServeContent could answer with its own plain-text 416 or 412. Bundle
+// files are small and are always sent whole.
+var unservedHeaders = []string{"Range", "If-Range", "If-Match", "If-Unmodified-Since"}
+
+// serveFile sends one file of the bundle. name is path.Clean of a rooted path and fs.FS refuses "..", so it stays
+// inside the bundle; http.ServeContent is used rather than ServeFileFS, whose own ".." check on the raw URL path
+// answers a plain-text 400.
+func (s *spa) serveFile(w http.ResponseWriter, r *http.Request, name string, info fs.FileInfo) {
+	f, err := s.files.Open(name)
+	if err != nil {
+		s.ew.Write(w, r, err)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	content, ok := f.(io.ReadSeeker)
+	if !ok {
+		s.ew.Write(w, r, errors.New("spa: a bundle file is not seekable"))
+		return
+	}
+	if strings.HasPrefix(name, "assets/") {
+		w.Header().Set("Cache-Control", cacheImmutable) // Vite puts a content hash in every name under assets/
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	r = r.Clone(r.Context())
+	for _, h := range unservedHeaders {
+		r.Header.Del(h)
+	}
+	http.ServeContent(&problemOnError{ResponseWriter: w, r: r, ew: s.ew}, r, name, info.ModTime(), content)
+}
+
+// problemOnError turns an error status written by a library handler into the generic problem (ADR-0025) and
+// drops the library's body, which may carry its error text.
+type problemOnError struct {
+	http.ResponseWriter
+	r      *http.Request
+	ew     *ErrorWriter
+	failed bool
+}
+
+func (p *problemOnError) WriteHeader(code int) {
+	if code < 400 {
+		p.ResponseWriter.WriteHeader(code)
+		return
+	}
+	p.failed = true
+	if code >= 500 {
+		// Logged at error level like any 5xx; the library's message is dropped with its body.
+		p.ew.Write(p.ResponseWriter, p.r, fmt.Errorf("spa: serving a bundle file failed with status %d", code))
+		return
+	}
+	p.ew.WriteStatus(p.ResponseWriter, p.r, code)
+}
+
+func (p *problemOnError) Write(b []byte) (int, error) {
+	if p.failed {
+		return len(b), nil
+	}
+	return p.ResponseWriter.Write(b)
+}
+
+func (p *problemOnError) Unwrap() http.ResponseWriter { return p.ResponseWriter }
 
 // serveMissing answers a path with no file: a 404 under assets/, the shell anywhere else.
 func (s *spa) serveMissing(w http.ResponseWriter, r *http.Request, name string) {
