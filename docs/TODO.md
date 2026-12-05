@@ -326,7 +326,7 @@ at confidence ≥ 50, each fixed with a failing test; 1 dropped (LocalTS overflo
 - [x] Fold lint: `unicode.SpecialCase` values (`TurkishCase`, `AzeriCase`) are forbidden too
 - [x] Fold lint: dot imports report only references to the package's functions (no selector names, declared names
       or composite-literal keys)
-- [ ] Fold lint: `x/text/secure/precis` and `x/text/width` imports are forbidden too
+- [x] Fold lint: `x/text/secure/precis` and `x/text/width` imports are forbidden too
 - [ ] Fold lint: `strings.Title` / `bytes.Title` are forbidden too
 - [ ] Fold lint: a root with no Go files, or a tree it can't read, is an error; the module test takes the root from
       the test's directory (not `go list -m`, which lists every workspace module)

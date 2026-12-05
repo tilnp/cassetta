@@ -47,6 +47,8 @@ func TestCheckFoldingReportsEachUse(t *testing.T) {
 		"internal/services/case/case.go:13 uses strings.ToTitle",
 		"internal/services/case/case.go:13 uses strings.ToUpper",
 		"internal/services/case/case.go:19 uses unicode.SimpleFold",
+		"internal/services/precis/precis.go:4 uses golang.org/x/text/secure/precis",
+		"internal/services/precis/precis.go:5 uses golang.org/x/text/width",
 		"internal/services/special/special.go:8 uses unicode.TurkishCase",
 		"internal/services/special/special.go:10 uses unicode.AzeriCase",
 		"internal/services/special/special.go:10 uses unicode.SpecialCase",
