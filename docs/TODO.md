@@ -331,6 +331,13 @@ at confidence ≥ 50, each fixed with a failing test; 1 dropped (LocalTS overflo
 - [ ] Fold lint: a root with no Go files, or a tree it can't read, is an error; the module test takes the root from
       the test's directory (not `go list -m`, which lists every workspace module)
 
+Re-review, area "credits and resolution": 1 major, fixed with a failing test; 3 minor dropped below confidence 50
+(per-listen `IsCompilation`, 35: M3 needs a release-level rule, noted there; canonical JSON of invalid UTF-8, 35:
+M5's decoder replaces invalid bytes; whitespace variants of a separator, 25):
+
+- [ ] `credits.Split` does bounded work: the never-split scan looks ahead only as many parts as the longest entry
+      has, and not at all without entries. Test: a 100 KB artist string of `"A, "` splits within the deadline
+
 ## M3 Persistence + ingest
 
 - [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
@@ -355,7 +362,9 @@ at confidence ≥ 50, each fixed with a failing test; 1 dropped (LocalTS overflo
 - [ ] Credit upsert (identity incl. both canonical artist lists, `credit_artists`, primary artist, display name).
       Test: the same lists in a different JSON spelling reuse the credit
 - [ ] Artist keys: find or create
-- [ ] Release keys (album artist, compilation) and track keys
+- [ ] Release keys (album artist, compilation) and track keys. `is_compilation` is a release-level rule (M2
+      re-review): set while any current listen of the release resolves its album artist to Various Artists, so
+      incremental and rebuilt state agree (ADR-0028); test: ingest order and a re-map that drops the MBID
 - [ ] `entity_mbids` written at ingest from their source fields (schema.md): artist from `mb_artists`, recording
       from `recording_mbid`, release group from `release_group_mbid`. Test: no MBID → no row; re-ingest adds none
 - [ ] Display names: most-played spelling unless locked. Tests: 3 vs 2 plays → the 3; a tie keeps the current name;
