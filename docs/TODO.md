@@ -361,6 +361,16 @@ call if ever needed; SQL `lower()`/`NOCASE`, 25: M3's queries must match on keys
 - [x] Fold lint: `web/` (part of the module) is walked, `node_modules` skipped
 - [x] Fold lint: files and directories Go ignores (`.` or `_` prefix) are skipped
 
+Pass 2, area "credits and resolution": no critical/major; 2 minor dropped (`TitleFeats` rebuilds the never-split
+set per feat. part, 40; a never-split entry with a no-break space after its comma, 15). Area "domain keys": no
+critical/major; 1 minor at confidence 50 fixed; 2 dropped (Turkish "FEATURİNG", 40; case-fold variants such as
+µ/μ beyond final sigma, 30: a key change, so only with a version bump):
+
+- [ ] Only a dash next to a removed feat. part goes ("- Song (feat. X)" → "- song", "Song - - Remix (feat. X)" keeps
+      its dashes)
+
+The loop ended: pass 2 had no critical or major finding in any area.
+
 ## M3 Persistence + ingest
 
 - [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
@@ -383,6 +393,8 @@ call if ever needed; SQL `lower()`/`NOCASE`, 25: M3's queries must match on keys
 - [ ] Rejections counted per reason: missing msid, fractional `listened_at`, blank artist or track name
       (`resolve.ErrBlankArtist` / `ErrBlankTrack`)
 - [ ] Credit upsert (identity incl. both canonical artist lists, `credit_artists`, primary artist, display name).
+      After a merge two folds of one credit can map to one `artist_id` (M2 re-review): dedupe by id, renumber
+      positions, keep `UNIQUE(credit_id, artist_id)`.
       Test: the same lists in a different JSON spelling reuse the credit
 - [ ] Artist keys: find or create
 - [ ] Release keys (album artist, compilation) and track keys. `is_compilation` is a release-level rule (M2
