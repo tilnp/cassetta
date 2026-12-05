@@ -355,7 +355,7 @@ confidence ≥ 50, each fixed with a failing test; 3 dropped (a nested subpackag
 are part of the owning package's tree; `x/text/collate` and `x/text/search`, 35: outside ADR-0010's list, owner's
 call if ever needed; SQL `lower()`/`NOCASE`, 25: M3's queries must match on keys, never on SQL folds):
 
-- [ ] Fold lint: under a dot import, `TurkishCase.ToLower` and `SpecialCase`/`CaseRanges` are reported
+- [x] Fold lint: under a dot import, `TurkishCase.ToLower` and `SpecialCase`/`CaseRanges` are reported
 - [ ] Fold lint: under a dot import, names the file declares itself (variables, types, parameters, range
       variables, labels) are not reported
 - [ ] Fold lint: `web/` (part of the module) is walked, `node_modules` skipped
