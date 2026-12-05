@@ -133,8 +133,9 @@ components:
                   path:
                     type: string
                     description: |
-                      Parameter name, or JSON pointer into the body ("" is the body itself). A missing required
-                      property is named; an unknown property is reported at its object, since its name is input.
+                      Parameter name, or JSON pointer into the body ("" is the body itself). Only declared names
+                      appear: a missing required property is named, a map key is "*", and an unknown property is
+                      reported at its object, since those names are input.
                   rule:
                     type: string
                     description: |

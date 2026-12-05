@@ -119,6 +119,7 @@ func toClientError(err error) error {
 type collector struct {
 	fields      []errs.FieldError
 	unsupported bool
+	body        *openapi3.Schema // the operation's JSON body schema, to tell declared names from input
 }
 
 func (c *collector) add(path, rule string) {
@@ -153,6 +154,11 @@ func (c *collector) requestError(e *openapi3filter.RequestError) {
 	if param {
 		base = e.Parameter.Name
 	}
+	if e.RequestBody != nil {
+		if mt := e.RequestBody.Content.Get("application/json"); mt != nil && mt.Schema != nil {
+			c.body = mt.Schema.Value
+		}
+	}
 	switch {
 	case strings.HasPrefix(e.Reason, "header Content-Type has unexpected value"):
 		c.unsupported = true
@@ -171,7 +177,11 @@ func (c *collector) requestError(e *openapi3filter.RequestError) {
 // from the input); an unknown property is reported at its object, because its name is submitted input.
 func (c *collector) schemaError(e *openapi3.SchemaError, base string) {
 	path := base
-	if ptr := e.JSONPointer(); len(ptr) > 0 {
+	ptr := e.JSONPointer()
+	if base == "" {
+		ptr = declaredPointer(c.body, ptr)
+	}
+	if len(ptr) > 0 {
 		path = base + "/" + strings.Join(ptr, "/")
 	}
 	rule := e.SchemaField
@@ -191,4 +201,43 @@ func (c *collector) schemaError(e *openapi3.SchemaError, base string) {
 		}
 	}
 	c.add(path, rule)
+}
+
+// declaredPointer keeps only what the schema declares: property names and array indexes. A map key (a name the
+// client chose) becomes "*"; anything else ends the pointer there, so the error is reported at the enclosing object.
+func declaredPointer(root *openapi3.Schema, ptr []string) []string {
+	out := make([]string, 0, len(ptr))
+	s := root
+	for _, elem := range ptr {
+		if s == nil {
+			break
+		}
+		if p := property(s, elem); p != nil {
+			out, s = append(out, elem), p
+		} else if _, err := strconv.Atoi(elem); err == nil && s.Items != nil {
+			out, s = append(out, elem), s.Items.Value
+		} else if s.AdditionalProperties.Schema != nil {
+			out, s = append(out, "*"), s.AdditionalProperties.Schema.Value
+		} else {
+			break
+		}
+	}
+	return out
+}
+
+// property finds a declared property, also inside allOf/oneOf/anyOf.
+func property(s *openapi3.Schema, name string) *openapi3.Schema {
+	if p, ok := s.Properties[name]; ok && p != nil {
+		return p.Value
+	}
+	for _, group := range []openapi3.SchemaRefs{s.AllOf, s.OneOf, s.AnyOf} {
+		for _, r := range group {
+			if r != nil && r.Value != nil {
+				if p := property(r.Value, name); p != nil {
+					return p
+				}
+			}
+		}
+	}
+	return nil
 }
