@@ -41,6 +41,12 @@ func TestCheckFoldingReportsEachUse(t *testing.T) {
 		archtest.RuleFoldOnlyInKeys + ": internal/api/dot.go:10 imports bytes.ToLower",
 		archtest.RuleFoldOnlyInKeys + ": internal/api/dot.go:8 imports strings.ToLower",
 		archtest.RuleFoldOnlyInKeys + ": internal/domain/keysextra/extra.go:5 imports strings.ToLower",
+		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:11 imports unicode.ToLower",
+		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:13 imports strings.ToTitle",
+		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:13 imports strings.ToUpper",
+		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:19 imports unicode.SimpleFold",
+		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:7 imports golang.org/x/text/runes",
+		archtest.RuleFoldOnlyInKeys + ": internal/services/case/case.go:8 imports golang.org/x/text/transform",
 		archtest.RuleFoldOnlyInKeys + ": internal/services/stats/stats.go:5 imports strings.ToLower",
 	}
 	if !slices.Equal(s, want) {
