@@ -60,6 +60,9 @@ The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to 
   owner, so rejecting them stays as decided.
 - Every `listened_at` is written as an integral float literal (`1678376068.0`); `inserted_at` is a plain integer.
   The JSONL reader (M5) therefore accepts an integral float literal and rejects only a fractional value.
+- **Blank names** (owner decision after the M2 code review): a listen whose `artist_name` or `track_name` is blank
+  (empty or whitespace) has no identity to resolve, so it is **rejected and counted** like a missing msid (reasons
+  "blank artist_name", "blank track_name"). ListenBrainz refuses such submissions, and the scan found none.
 - LB mapping coverage: `mbid_mapping` present on 64.9 % of listens (`artists` 64.9 %, more than one artist
   29.3 %, `recording_mbid` 64.9 %, `release_mbid` 63.5 %, `caa_release_mbid` 59.5 %); the submitter's
   `additional_info.release_group_mbid` on 1.9 %. The mapping has no release-group field, as stated above.
