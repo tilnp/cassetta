@@ -11,8 +11,9 @@ WEB      := web
 WEB_DEPS := $(WEB)/node_modules/.package-lock.json
 # The Go binary embeds the web bundle (package web), so every Go target needs it built first.
 WEB_DIST := $(WEB)/dist/index.html
-# From the working tree, not the git index: a deleted or new file must not break or skip the build.
-WEB_SRC  := $(shell find $(WEB)/src $(WEB)/public -type f 2>/dev/null) $(wildcard $(WEB)/index.html $(WEB)/vite.config.ts $(WEB)/tsconfig.json)
+# From the working tree, not the git index: a deleted or new file must not break or skip the build. The directories
+# are listed too: deleting a file drops it from this list but changes its directory's mtime, which triggers a build.
+WEB_SRC  := $(shell find $(WEB)/src $(WEB)/public \( -type f -o -type d \) 2>/dev/null) $(wildcard $(WEB)/index.html $(WEB)/vite.config.ts $(WEB)/tsconfig.json)
 E2E      := e2e
 E2E_DEPS := $(E2E)/node_modules/.package-lock.json
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
