@@ -19,7 +19,15 @@ func trailingGroup(s string) (rest, content string, ok bool) {
 		if open < 0 {
 			return "", "", false
 		}
-		return strings.TrimRight(s[:open], " "), s[open+1 : len(s)-1], true
+		rest = strings.TrimRight(s[:open], " ")
+		for _, d := range dashes { // a dash before the group belongs to it: "Song - (Remastered)"
+			if d = strings.TrimSpace(d); rest == d {
+				rest = ""
+			} else if r, ok := strings.CutSuffix(rest, " "+d); ok {
+				rest = strings.TrimRight(r, " ")
+			}
+		}
+		return rest, s[open+1 : len(s)-1], true
 	}
 	at, width := lastTopDash(s)
 	if at < 0 {
