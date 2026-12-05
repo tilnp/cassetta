@@ -323,7 +323,7 @@ Re-review (`bug-reviewer`, fresh contexts), area "local time, search fold, fold 
 at confidence ≥ 50, each fixed with a failing test; 1 dropped (LocalTS overflow within one UTC offset of
 `MaxInt64`, confidence 15: M5 bounds `listened_at` at the boundary):
 
-- [ ] Fold lint: `unicode.SpecialCase` values (`TurkishCase`, `AzeriCase`) are forbidden too
+- [x] Fold lint: `unicode.SpecialCase` values (`TurkishCase`, `AzeriCase`) are forbidden too
 - [ ] Fold lint: dot imports report only references to the package's functions (no selector names, declared names
       or composite-literal keys)
 - [ ] Fold lint: `x/text/secure/precis` and `x/text/width` imports are forbidden too
