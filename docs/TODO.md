@@ -15,7 +15,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 |---|---|---|---|---|
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
-| M2 | Domain core: keys, credit splitting, resolution, local time | 1 | in progress | |
+| M2 | Domain core: keys, credit splitting, resolution, local time | 1 | PR #3 open (review) | |
 | M3 | Persistence + ingest | 1 | todo | |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
@@ -369,7 +369,23 @@ critical/major; 1 minor at confidence 50 fixed; 2 dropped (Turkish "FEATURİNG",
 - [x] Only a dash next to a removed feat. part goes ("- Song (feat. X)" → "- song", "Song - - Remix (feat. X)" keeps
       its dashes)
 
-The loop ended: pass 2 had no critical or major finding in any area.
+The loop ended: pass 2 had no critical or major finding in any area. The last fix (adjacent dashes) had no third
+reviewer pass; it has its own regression tests. `/security-review` was not needed: the diff touches no auth, upload,
+SQL, outbound HTTP or visibility code. `make docker-test` not needed: the image is unchanged.
+
+### Handoff (M2, 2026-12-05)
+
+- **Done:** every M2 slice: the export scan and ADR amendments, `domain/keys` (key version 1 with a golden table),
+  `domain/search`, `domain/credits`, `domain/resolve`, `domain/time.LocalTS`, and the fold lint. Code review and two
+  re-review passes, every accepted finding fixed with a regression test; `make check` green. Sanity run on the real
+  export (throwaway test): 65,848 listens resolved in 1.3 s with no rejection.
+- **Owner decisions (2026-12-05):** more edition labels, "… Edition", EP/Single and bonus-track tags (ADR-0010);
+  album artist = first artist of `release_artist_name` (ADR-0009); blank artist/track names rejected (ADR-0006).
+  M1 was merged by the owner's instruction at the start of this session.
+- **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
+- **Open:** none blocking. For M3: `is_compilation` needs a release-level rule, and the credit upsert must dedupe
+  by `artist_id` after merges (both noted on M3's slices). M5's JSONL reader must accept `N.0` timestamps (noted).
+- **Next:** the owner reviews PR #3. After it is merged, M3 (persistence + ingest) in a new session.
 
 ## M3 Persistence + ingest
 
