@@ -18,6 +18,7 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/version"
+	"github.com/tilnp/cassetta/web"
 )
 
 // dbFile is the database's file name inside the data directory.
@@ -117,5 +118,6 @@ func newHandler(cfg config.Config, logger *slog.Logger, db *sqlite.DB) http.Hand
 		SecureCookies: cfg.SecureCookies,
 		Version:       version.String(),
 		Health:        health.NewService(store, logger),
+		SPA:           web.Dist(),
 	})
 }

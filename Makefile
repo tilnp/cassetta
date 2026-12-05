@@ -9,6 +9,9 @@ GO_TOOL  := go tool -modfile=tools/go.mod
 GO_PKGS  := ./cmd/... ./internal/...
 WEB      := web
 WEB_DEPS := $(WEB)/node_modules/.package-lock.json
+# The Go binary embeds the web bundle (package web), so every Go target needs it built first.
+WEB_DIST := $(WEB)/dist/index.html
+WEB_SRC  := $(shell git ls-files $(WEB)/src $(WEB)/public $(WEB)/index.html $(WEB)/vite.config.ts $(WEB)/tsconfig.json 2>/dev/null)
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
@@ -28,8 +31,7 @@ fmt: $(WEB_DEPS) ## Format Go and web files in place
 	$(GO_TOOL) golangci-lint fmt
 	cd $(WEB) && npx prettier --write .
 
-build: $(WEB_DEPS) ## Build the web bundle and a static binary into bin/
-	cd $(WEB) && npm run build
+build: $(WEB_DIST) ## Build the web bundle and a static binary into bin/
 	CGO_ENABLED=0 go build -trimpath -o bin/cassetta ./cmd/cassetta
 
 gen: ## Regenerate code from the OpenAPI spec (internal/api/gen)
@@ -44,17 +46,20 @@ refcheck: ## Fail if a tracked file or path mentions the predecessor project
 		echo "refcheck: forbidden reference found (see above)"; exit 1; fi
 
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
-go-test: ## Go tests with the race detector
+go-test: $(WEB_DIST) ## Go tests with the race detector
 	CGO_ENABLED=1 go test -race -count=1 $(GO_PKGS)
 
-go-lint: ## golangci-lint
+go-lint: $(WEB_DIST) ## golangci-lint
 	$(GO_TOOL) golangci-lint run $(GO_PKGS)
 
 go-fmt-check: ## Fail if Go files need formatting
 	$(GO_TOOL) golangci-lint fmt --diff
 
-go-vuln: ## Known vulnerabilities in Go dependencies
+go-vuln: $(WEB_DIST) ## Known vulnerabilities in Go dependencies
 	$(GO_TOOL) govulncheck $(GO_PKGS)
+
+$(WEB_DIST): $(WEB_DEPS) $(WEB_SRC)
+	cd $(WEB) && npm run build
 
 $(WEB_DEPS): $(WEB)/package.json $(WEB)/package-lock.json
 	cd $(WEB) && npm ci --no-audit --no-fund

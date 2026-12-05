@@ -244,3 +244,20 @@ func TestServeFailsWhenTheDataDirIsUnusable(t *testing.T) {
 	}
 	waitForLog(t, &stderr, "database unavailable")
 }
+
+// TestServesTheEmbeddedFrontend checks the real bundle from web/dist is embedded and served for deep links.
+func TestServesTheEmbeddedFrontend(t *testing.T) {
+	db, err := openDB(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	h := newHandler(config.Config{}, slog.New(slog.DiscardHandler), db)
+	for _, path := range []string{"/", "/some/deep/link"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `<div id="root">`) {
+			t.Fatalf("GET %s = %d, want the app shell", path, rec.Code)
+		}
+	}
+}

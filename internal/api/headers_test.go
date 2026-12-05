@@ -46,7 +46,7 @@ func assertSecurityHeaders(t *testing.T, h http.Header, secure bool) {
 
 func TestSecurityHeadersOnEveryRoute(t *testing.T) {
 	for _, secure := range []bool{true, false} {
-		h := api.NewHandler(api.Options{SecureCookies: secure})
+		h := api.NewHandler(api.Options{SecureCookies: secure, SPA: spaFS()})
 		for _, rc := range allRoutes {
 			t.Run(rc.name, func(t *testing.T) {
 				rec := serve(t, h, newReq(t, rc.method, rc.path, nil))
