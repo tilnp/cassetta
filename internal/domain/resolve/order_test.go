@@ -54,7 +54,7 @@ func TestResolutionIgnoresOrder(t *testing.T) {
 	in := batch(rng, 2000)
 	first := make([]resolve.Resolved, len(in))
 	for i, l := range in {
-		first[i] = resolve.Listen(l, r)
+		first[i] = listen(t, l, r)
 	}
 	// Shuffled rounds run concurrently: under -race, a resolver that writes to the shared rules is caught.
 	var wg sync.WaitGroup
@@ -62,7 +62,7 @@ func TestResolutionIgnoresOrder(t *testing.T) {
 		perm := rng.Perm(len(in))
 		wg.Go(func() {
 			for _, i := range perm {
-				if got := resolve.Listen(in[i], r); !reflect.DeepEqual(got, first[i]) {
+				if got, err := resolve.Listen(in[i], r); err != nil || !reflect.DeepEqual(got, first[i]) {
 					t.Errorf("round %d: listen %d resolved differently:\n got  %+v\n want %+v", round, i, got, first[i])
 					return
 				}

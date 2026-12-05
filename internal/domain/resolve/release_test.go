@@ -9,7 +9,7 @@ import (
 
 func TestReleaseKeyFromSubmittedName(t *testing.T) {
 	base := resolve.Input{ArtistName: "A", TrackName: "Song", ReleaseName: "Album (Deluxe Edition)"}
-	got := resolve.Listen(base, rules)
+	got := listen(t, base, rules)
 	if got.Release == nil {
 		t.Fatal("no release for a listen with a release name")
 	}
@@ -30,7 +30,7 @@ func TestReleaseKeyFromSubmittedName(t *testing.T) {
 	v.MBArtists = []credits.MBArtist{{CreditName: "A", MBID: "a-1"}}
 	variants["mapping"] = v
 	for name, in := range variants {
-		r := resolve.Listen(in, rules).Release
+		r := listen(t, in, rules).Release
 		if r == nil || r.Key != got.Release.Key || r.ScopeKey != got.Release.ScopeKey {
 			t.Errorf("%s changed the release: %+v", name, r)
 		}
@@ -40,7 +40,7 @@ func TestReleaseKeyFromSubmittedName(t *testing.T) {
 func TestNoReleaseName(t *testing.T) {
 	for _, name := range []string{"", "   "} {
 		in := resolve.Input{ArtistName: "A", TrackName: "Song", ReleaseName: name, ReleaseMBID: "rel-1"}
-		if r := resolve.Listen(in, rules).Release; r != nil {
+		if r := listen(t, in, rules).Release; r != nil {
 			t.Errorf("release name %q gave a release: %+v", name, *r)
 		}
 	}

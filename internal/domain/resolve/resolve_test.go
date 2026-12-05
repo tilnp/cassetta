@@ -10,8 +10,18 @@ import (
 
 var rules = credits.DefaultRules()
 
+// listen resolves in and fails the test on an error.
+func listen(t *testing.T, in resolve.Input, r credits.Rules) resolve.Resolved {
+	t.Helper()
+	got, err := resolve.Listen(in, r)
+	if err != nil {
+		t.Fatalf("Listen(%+v): %v", in, err)
+	}
+	return got
+}
+
 func TestListenCredit(t *testing.T) {
-	got := resolve.Listen(resolve.Input{
+	got := listen(t, resolve.Input{
 		ArtistName:  "A, B",
 		TrackName:   "Song (feat. C) - Remastered",
 		ArtistNames: []string{"A", "B"},
@@ -44,7 +54,7 @@ func TestListenCredit(t *testing.T) {
 }
 
 func TestListenCreditAbsentLists(t *testing.T) {
-	got := resolve.Listen(resolve.Input{ArtistName: "A", TrackName: "Song"}, rules)
+	got := listen(t, resolve.Input{ArtistName: "A", TrackName: "Song"}, rules)
 	if got.Credit != (resolve.CreditIdentity{RawName: "A"}) {
 		t.Errorf("Credit = %+v, want only the raw name", got.Credit)
 	}
@@ -53,9 +63,9 @@ func TestListenCreditAbsentLists(t *testing.T) {
 // TestTrackKeyAcrossCredits: a song is keyed by its primary artist, so two scrobbles with different credit strings
 // but the same primary artist are one track (ADR-0009).
 func TestTrackKeyAcrossCredits(t *testing.T) {
-	a := resolve.Listen(resolve.Input{ArtistName: "Artist feat. Guest", TrackName: "Song"}, rules)
-	b := resolve.Listen(resolve.Input{ArtistName: "ARTIST", TrackName: "Song (feat. Guest)"}, rules)
-	c := resolve.Listen(resolve.Input{ArtistName: "Artist, Other", TrackName: "Song - Remastered 2011"}, rules)
+	a := listen(t, resolve.Input{ArtistName: "Artist feat. Guest", TrackName: "Song"}, rules)
+	b := listen(t, resolve.Input{ArtistName: "ARTIST", TrackName: "Song (feat. Guest)"}, rules)
+	c := listen(t, resolve.Input{ArtistName: "Artist, Other", TrackName: "Song - Remastered 2011"}, rules)
 	if a.Track.ScopeKey != b.Track.ScopeKey || a.Track.Key != b.Track.Key ||
 		a.Track.ScopeKey != c.Track.ScopeKey || a.Track.Key != c.Track.Key {
 		t.Errorf("one song gave different track keys: %+v, %+v, %+v", a.Track, b.Track, c.Track)
@@ -63,7 +73,7 @@ func TestTrackKeyAcrossCredits(t *testing.T) {
 	if a.Credit == b.Credit || a.Credit == c.Credit {
 		t.Error("different credit strings gave one credit identity")
 	}
-	other := resolve.Listen(resolve.Input{ArtistName: "Guest, Artist", TrackName: "Song"}, rules)
+	other := listen(t, resolve.Input{ArtistName: "Guest, Artist", TrackName: "Song"}, rules)
 	if other.Track.ScopeKey == a.Track.ScopeKey {
 		t.Error("another primary artist shares the track scope")
 	}
