@@ -85,7 +85,18 @@ func statusOf(err error) int {
 
 // Write sends the problem for err. A 5xx logs the full error chain at error level; a 4xx logs it at debug level
 // (its text may hold submitted values).
+//
+// If the response has already started (a body write failed, e.g. the client went away), nothing more can be sent:
+// it logs "response write failed" at warn level instead of claiming a 500.
 func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) {
+	if responseStarted(w) {
+		ew.logger.LogAttrs(r.Context(), slog.LevelWarn, "response write failed",
+			slog.String("requestId", RequestIDFrom(r.Context())),
+			slog.String("method", r.Method),
+			slog.String("err", err.Error()),
+		)
+		return
+	}
 	status := statusOf(err)
 	level := slog.LevelDebug
 	if status >= 500 {
@@ -114,7 +125,25 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 
 // WriteStatus sends the generic problem for a status. A status outside the table becomes a 500.
 func (ew *ErrorWriter) WriteStatus(w http.ResponseWriter, r *http.Request, status int) {
+	if responseStarted(w) {
+		return
+	}
 	writeProblem(w, newProblem(r, status))
+}
+
+// responseStarted reports whether a statusWriter in w's Unwrap chain has sent the headers.
+func responseStarted(w http.ResponseWriter) bool {
+	for w != nil {
+		if sw, ok := w.(*statusWriter); ok {
+			return sw.status != 0
+		}
+		u, ok := w.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			return false
+		}
+		w = u.Unwrap()
+	}
+	return false
 }
 
 func newProblem(r *http.Request, status int) problem {
