@@ -17,3 +17,12 @@ func TestDashInsideBrackets(t *testing.T) {
 		"Album (Vol - 2) - Deluxe":      "album (vol - 2)",
 	})
 }
+
+// A removed bracketed feat. part leaves a space, so the words around it stay apart.
+func TestFeatRemovalKeepsWordsApart(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song(feat. X)Remix", key: "song remix", feats: []string{"X"}},
+		{in: "Song (feat. X)Remix", key: "song remix", feats: []string{"X"}},
+		{in: "A[ft. X]B", key: "a b", feats: []string{"X"}},
+	})
+}

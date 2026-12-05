@@ -24,6 +24,7 @@ func stripFeats(s string) (rest string, feats []string) {
 			continue
 		}
 		b.WriteString(s[last:g[0]])
+		b.WriteByte(' ')
 		last = g[1]
 		feats = append(feats, strings.TrimSpace(m[1]))
 	}
