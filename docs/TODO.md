@@ -96,7 +96,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 Each slice updates README, architecture.md and this file in the same commit (ADR-0026); there is no separate docs
 slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of this section).
 
-- [ ] Architecture test (ADR-0002), before any feature code: the layer rules run over a package → imports map built
+- [x] Architecture test (ADR-0002), before any feature code: the layer rules run over a package → imports map built
       from `go list -json` (`api` → `services` → `persistence` interfaces ← `persistence/sqlite`; only `cmd/…`
       imports `persistence/sqlite`; `domain` imports no module package outside `internal/domain`). Done when a
       test-only fixture map breaking each rule makes the check report it, and the real module passes

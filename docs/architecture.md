@@ -29,14 +29,17 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
 ```
 
-Dependencies point inward only: `api → services → persistence` (interfaces) `← persistence/sqlite`. An
-architecture test fails the build when a package skips a layer (ADR-0002).
+Dependencies point inward only: `api → services → persistence` (interfaces) `← persistence/sqlite`; only `cmd/…`
+wires `persistence/sqlite` in, and `domain` reaches no module package outside `internal/domain`. The architecture
+test in `internal/archtest` runs these rules over `go list -json` and fails the build when a package breaks one
+(ADR-0002).
 
 ## Repository layout
 
 ```
 cmd/cassetta/              entry point and subcommands
 internal/…                 the layers above
+internal/archtest          the layer rules of ADR-0002 and the test that runs them over the module
 internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
 web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
 e2e/                       Playwright tests + a fake ListenBrainz / Cover Art Archive server   (from M1)
