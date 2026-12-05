@@ -69,3 +69,15 @@ func TestInlineFeatStopsAtBracketedFeat(t *testing.T) {
 		{in: "Song feat. A feat. B", key: "song", feats: []string{"A feat. B"}},
 	})
 }
+
+// A dash left by a stripped feat. part goes too (M2 re-review).
+func TestDashLeftByFeat(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song - (feat. X)", key: "song", feats: []string{"X"}},
+		{in: "Song - feat. X", key: "song", feats: []string{"X"}},
+		{in: "Song - (feat. X) - Remix", key: "song - remix", feats: []string{"X"}},
+		{in: "Song – [ft. X] – Remix", key: "song – remix", feats: []string{"X"}},
+		{in: "Song - Remix", key: "song - remix"},
+		{in: "Song - Live (feat. X)", key: "song - live", feats: []string{"X"}},
+	})
+}
