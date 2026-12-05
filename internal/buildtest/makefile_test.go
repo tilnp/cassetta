@@ -48,6 +48,9 @@ func webFixture(t *testing.T) string {
 	if err := os.Chtimes(dist, built, built); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chtimes(web, old, old); err != nil { // creating dist/ changed it
+		t.Fatal(err)
+	}
 	return web
 }
 
@@ -84,13 +87,16 @@ func TestWebBundleRebuildsWhenAnInputIsDeleted(t *testing.T) {
 	if _, err := exec.LookPath("make"); err != nil {
 		t.Skip("make is not installed")
 	}
-	for _, f := range []string{"public/robots.txt", "src/unused.ts", "src/deep/nested/util.ts"} {
+	for _, f := range []string{
+		"public/robots.txt", "src/unused.ts", "src/deep/nested/util.ts", // inside a listed directory
+		"public", "src/deep", "vite.config.ts", "tsconfig.json", "index.html", // a whole top-level input
+	} {
 		t.Run(f, func(t *testing.T) {
 			web := webFixture(t)
 			if !bundleUpToDate(t, web) {
 				t.Fatal("the fixture's bundle is not up to date before the change")
 			}
-			if err := os.Remove(filepath.Join(web, f)); err != nil {
+			if err := os.RemoveAll(filepath.Join(web, f)); err != nil {
 				t.Fatal(err)
 			}
 			if bundleUpToDate(t, web) {
