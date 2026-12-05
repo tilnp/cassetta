@@ -1,0 +1,70 @@
+package resolve_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/resolve"
+)
+
+var rules = credits.DefaultRules()
+
+func TestListenCredit(t *testing.T) {
+	got := resolve.Listen(resolve.Input{
+		ArtistName:  "A, B",
+		TrackName:   "Song (feat. C) - Remastered",
+		ArtistNames: []string{"A", "B"},
+		MBArtists:   []credits.MBArtist{{CreditName: "A", MBID: "mbid-a", JoinPhrase: ", "}, {CreditName: "B"}},
+	}, rules)
+	want := resolve.CreditIdentity{
+		RawName:     "A, B",
+		ArtistNames: `["A","B"]`,
+		MBArtists:   `[{"artist_credit_name":"A","artist_mbid":"mbid-a","join_phrase":", "},{"artist_credit_name":"B","artist_mbid":"","join_phrase":""}]`,
+		TitleFeats:  `["C"]`,
+	}
+	if got.Credit != want {
+		t.Errorf("Credit = %+v, want %+v", got.Credit, want)
+	}
+	wantArtists := []resolve.Artist{
+		{Name: "A", MBID: "mbid-a", Key: "a"}, {Name: "B", Key: "b"}, {Name: "C", Key: "c"},
+	}
+	if !slices.Equal(got.Artists, wantArtists) {
+		t.Errorf("Artists = %+v, want %+v", got.Artists, wantArtists)
+	}
+	if got.Primary() != wantArtists[0] {
+		t.Errorf("Primary = %+v", got.Primary())
+	}
+	if got.Track != (resolve.Track{ScopeKey: "a", Key: "song", Title: "Song (feat. C) - Remastered"}) {
+		t.Errorf("Track = %+v", got.Track)
+	}
+	if got.CreditDisplay() != "A, B, C" {
+		t.Errorf("CreditDisplay = %q", got.CreditDisplay())
+	}
+}
+
+func TestListenCreditAbsentLists(t *testing.T) {
+	got := resolve.Listen(resolve.Input{ArtistName: "A", TrackName: "Song"}, rules)
+	if got.Credit != (resolve.CreditIdentity{RawName: "A"}) {
+		t.Errorf("Credit = %+v, want only the raw name", got.Credit)
+	}
+}
+
+// TestTrackKeyAcrossCredits: a song is keyed by its primary artist, so two scrobbles with different credit strings
+// but the same primary artist are one track (ADR-0009).
+func TestTrackKeyAcrossCredits(t *testing.T) {
+	a := resolve.Listen(resolve.Input{ArtistName: "Artist feat. Guest", TrackName: "Song"}, rules)
+	b := resolve.Listen(resolve.Input{ArtistName: "ARTIST", TrackName: "Song (feat. Guest)"}, rules)
+	c := resolve.Listen(resolve.Input{ArtistName: "Artist, Other", TrackName: "Song - Remastered 2011"}, rules)
+	if a.Track.ScopeKey != b.Track.ScopeKey || a.Track.Key != b.Track.Key ||
+		a.Track.ScopeKey != c.Track.ScopeKey || a.Track.Key != c.Track.Key {
+		t.Errorf("one song gave different track keys: %+v, %+v, %+v", a.Track, b.Track, c.Track)
+	}
+	if a.Credit == b.Credit || a.Credit == c.Credit {
+		t.Error("different credit strings gave one credit identity")
+	}
+	other := resolve.Listen(resolve.Input{ArtistName: "Guest, Artist", TrackName: "Song"}, rules)
+	if other.Track.ScopeKey == a.Track.ScopeKey {
+		t.Error("another primary artist shares the track scope")
+	}
+}
