@@ -136,3 +136,60 @@ func TestRateLimitedSetsRetryAfter(t *testing.T) {
 		t.Fatalf("Retry-After = %q, want 2 (rounded up)", got)
 	}
 }
+
+// representationHeaders describe a response body; a problem replaces that body, so none of them may survive.
+var representationHeaders = map[string]string{
+	"Content-Encoding":    "gzip",
+	"Content-Disposition": `attachment; filename="backup.zip"`,
+	"Content-Range":       "bytes 0-9/100",
+	"Content-Language":    "sl",
+	"Content-Location":    "/elsewhere",
+	"ETag":                `"v1"`,
+	"Last-Modified":       "Mon, 01 Jan 2024 00:00:00 GMT",
+	"Accept-Ranges":       "bytes",
+	"Expires":             "Mon, 01 Jan 2124 00:00:00 GMT",
+}
+
+func setRepresentationHeaders(w http.ResponseWriter) {
+	for k, v := range representationHeaders {
+		w.Header().Set(k, v)
+	}
+}
+
+func assertNoRepresentationHeaders(t *testing.T, h http.Header) {
+	t.Helper()
+	for k := range representationHeaders {
+		if v := h.Get(k); v != "" {
+			t.Errorf("problem carries %s: %q", k, v)
+		}
+	}
+}
+
+// A handler that set headers for its own body and then fails: the problem must not be labelled with them.
+func TestProblemDropsTheHandlersRepresentationHeaders(t *testing.T) {
+	ew := api.NewErrorWriter(nil)
+	for _, tc := range []struct {
+		name string
+		h    http.Handler
+	}{
+		{"error", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			setRepresentationHeaders(w)
+			w.Header().Set("Allow", "GET") // a header of the problem itself stays
+			ew.Write(w, r, errs.ErrNotFound)
+		})},
+		{"panic", api.Recover(ew)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			setRepresentationHeaders(w)
+			w.Header().Set("Allow", "GET")
+			panic("boom")
+		}))},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := serve(t, api.RequestID(tc.h), newReq(t, http.MethodGet, "/", nil))
+			decodeProblem(t, rec.Header(), rec.Body.Bytes())
+			assertNoRepresentationHeaders(t, rec.Header())
+			if rec.Header().Get("Allow") != "GET" {
+				t.Errorf("Allow = %q, want it kept", rec.Header().Get("Allow"))
+			}
+		})
+	}
+}

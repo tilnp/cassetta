@@ -158,11 +158,20 @@ func newProblem(r *http.Request, status int) problem {
 	}
 }
 
+// representationHeaders describe the body a handler meant to send. A problem replaces that body, so writeProblem
+// drops them: a 500 labelled gzip, or as an attachment, would not reach the client as a problem.
+var representationHeaders = []string{
+	"Content-Length", "Content-Encoding", "Content-Disposition", "Content-Range", "Content-Language",
+	"Content-Location", "ETag", "Last-Modified", "Accept-Ranges", "Expires",
+}
+
 func writeProblem(w http.ResponseWriter, p problem) {
 	h := w.Header()
+	for _, k := range representationHeaders {
+		h.Del(k)
+	}
 	h.Set("Content-Type", "application/problem+json")
 	h.Set("Cache-Control", "no-store")
-	h.Del("Content-Length")
 	w.WriteHeader(p.Status)
 	_ = json.NewEncoder(w).Encode(p) // the status is sent; a failed body write has no one left to tell
 }
