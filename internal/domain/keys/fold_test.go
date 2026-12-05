@@ -1,0 +1,52 @@
+package keys_test
+
+import (
+	"testing"
+	"testing/quick"
+
+	"github.com/tilnp/cassetta/internal/domain/keys"
+)
+
+func TestFold(t *testing.T) {
+	const (
+		nfc = "Björk"  // ö as one code point
+		nfd = "Björk" // o + combining diaeresis
+	)
+	cases := []struct{ name, in, want string }{
+		{"nfc", nfc, "björk"},
+		{"nfd becomes nfc", nfd, "björk"},
+		{"diacritics kept", "Bjork", "bjork"},
+		{"trim", "  Song \t", "song"},
+		{"tabs and newlines collapse", "A\tB\nC\r\nD", "a b c d"},
+		{"repeated spaces collapse", "A    B", "a b"},
+		{"unicode spaces collapse", "A  B", "a b"},
+		{"empty", "", ""},
+		{"only spaces", " \t\n ", ""},
+		{"non-latin lower", "ΣΊΣΥΦΟΣ", "σίσυφοσ"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := keys.Fold(c.in); got != c.want {
+				t.Errorf("Fold(%q) = %q, want %q", c.in, got, c.want)
+			}
+		})
+	}
+	if keys.Fold(nfc) != keys.Fold(nfd) {
+		t.Error("NFC and NFD spellings fold differently")
+	}
+	if keys.Fold(nfc) == keys.Fold("Bjork") {
+		t.Error(`"Björk" and "Bjork" fold equal; diacritics must be kept`)
+	}
+}
+
+func TestFoldIdempotent(t *testing.T) {
+	f := func(s string) bool { return keys.Fold(keys.Fold(s)) == keys.Fold(s) }
+	if err := quick.Check(f, &quick.Config{MaxCount: 5000}); err != nil {
+		t.Error(err)
+	}
+	for _, s := range []string{"Björk", "İstanbul", "ǅ", "ﬀ", "AͅΙ"} {
+		if !f(s) {
+			t.Errorf("Fold not idempotent for %q: %q → %q", s, keys.Fold(s), keys.Fold(keys.Fold(s)))
+		}
+	}
+}
