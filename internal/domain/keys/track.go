@@ -9,10 +9,12 @@ type TrackTitle struct {
 var (
 	isRemasterWord = oneOf("remaster", "remastered", "digital", "digitally", "version")
 	isRemaster     = oneOf("remaster", "remastered")
+	isBonusWord    = oneOf("bonus", "track")
+	isBonus        = oneOf("bonus")
 )
 
-// Track derives the track title key (ADR-0010): the identity fold with remaster tags stripped. Live, acoustic,
-// remix, edit, demo and version tags stay: they are different performances or mixes.
+// Track derives the track title key (ADR-0010): the identity fold with trailing remaster and bonus-track tags
+// stripped. Live, acoustic, remix, edit, demo and version tags stay: they are different performances or mixes.
 func Track(title string) TrackTitle {
 	whole := clean(title)
 	s := stripTrailing(whole, isTrackTag)
@@ -20,7 +22,9 @@ func Track(title string) TrackTitle {
 	return TrackTitle{Key: key}
 }
 
-// isTrackTag accepts a group made only of remaster words (Remaster(ed), Digital(ly), Version, a year).
+// isTrackTag accepts a group made only of remaster words (Remaster(ed), Digital(ly), Version, a year), or only of
+// "Bonus" and "Track".
 func isTrackTag(ws []string) bool {
-	return allIn(ws, func(w string) bool { return isRemasterWord(w) || isYear(w) }, isRemaster)
+	return allIn(ws, func(w string) bool { return isRemasterWord(w) || isYear(w) }, isRemaster) ||
+		allIn(ws, isBonusWord, isBonus)
 }

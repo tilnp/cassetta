@@ -53,3 +53,17 @@ func TestTrackRemaster(t *testing.T) {
 		{in: "  Song   [Remastered]  ", key: "song"},
 	})
 }
+
+func TestTrackBonus(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song - Bonus Track", key: "song"},
+		{in: "Song (Bonus Track)", key: "song"},
+		{in: "Song (Bonus)", key: "song"},
+		{in: "Song [BONUS TRACK]", key: "song"},
+		{in: "Song - Bonus", key: "song"},
+		{in: "Song - Afro House Remix - Bonus Track", key: "song - afro house remix"},
+		{in: "Song - Bonus Track - Remastered", key: "song"},
+		{in: "Song (Bonus Remix)", key: "song (bonus remix)"},
+		{in: "Song (Track)", key: "song (track)"},
+	})
+}

@@ -247,7 +247,7 @@ Slices:
       a year, Digital(ly), Version). Test `TestTrackRemaster`: "Song - Remastered 2011", "Song (2011 Remaster)",
       "Song [Remastered]", "Song - 2011 Remaster" → "song"; "Song - Radio Edit - Remastered 2026" → "song - radio
       edit"; "(Live)", "(Remix)", "(Edit)", "(Demo)", "(Acoustic)", "(… Version)", "(Re-Recorded / Remastered)" stay
-- [ ] `keys.Track` bonus tags: a trailing group "Bonus" or "Bonus Track". Test `TestTrackBonus`: "Song - Bonus
+- [x] `keys.Track` bonus tags: a trailing group "Bonus" or "Bonus Track". Test `TestTrackBonus`: "Song - Bonus
       Track", "Song (Bonus Track)", "Song (Bonus)" → "song"; "Song (Bonus Remix)" stays
 - [ ] `keys.Track` feat. parts, returned raw: bracketed "(feat. X)", "[ft. X]", "(featuring X)" anywhere; an
       unbracketed " feat. X" / " ft. X" / " featuring X" up to the end, the next " - " or bracket. Test
