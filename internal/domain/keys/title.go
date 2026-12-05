@@ -89,8 +89,9 @@ func stripTrailing(s string, drop func(words []string) bool) string {
 	}
 }
 
-// words lower-cases a group's content and splits it into words. Nested brackets, commas and colons separate words;
-// other punctuation stays, so "re-recorded" and "/" are words of their own. Curly apostrophes become straight.
+// words lower-cases a group's content and splits it into words. Nested brackets, commas, colons and semicolons
+// separate words; other punctuation stays, so "re-recorded" and "/" are words of their own. Curly apostrophes
+// become straight.
 func words(content string) []string {
 	content = strings.ReplaceAll(lower(content), "’", "'")
 	return strings.FieldsFunc(content, func(r rune) bool {

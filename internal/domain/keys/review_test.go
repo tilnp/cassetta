@@ -50,3 +50,13 @@ func TestFeatsInTitleOrder(t *testing.T) {
 		{in: "Song (feat. B) feat. A", key: "song", feats: []string{"B", "A"}},
 	})
 }
+
+// Commas, colons and semicolons separate a group's words (key version 1).
+func TestGroupWordSeparators(t *testing.T) {
+	checkRelease(t, map[string]string{
+		"Album (Deluxe;Remastered)": "album",
+		"Album (Deluxe,Remastered)": "album",
+		"Album (Deluxe:Remastered)": "album",
+		"Album (Deluxe/Remastered)": "album (deluxe/remastered)",
+	})
+}
