@@ -120,7 +120,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
 - [x] Forced internal error → generic 500; test: the log line has the error chain, the body doesn't
 - [x] Security headers + CSP on every response, HSTS when secure cookies are on (ADR-0020). Table test over all
       routes (`allRoutes`, extended by every later route slice), incl. 404, 405, errors and panics
-- [ ] OpenAPI: `/livez` and `/readyz` in the spec (health body, ADR-0021); `oapi-codegen` (pinned in `tools/go.mod`)
+- [x] OpenAPI: `/livez` and `/readyz` in the spec (health body, ADR-0021); `oapi-codegen` (pinned in `tools/go.mod`)
       generates the strict `net/http` server into `internal/api/gen`, routed on the standard `ServeMux`. Test: both
       answer through the generated server (health service stubbed); a wrong method → 405 problem with `Allow`
 - [ ] Generated code freshness: a Go test regenerates the server from the spec and fails when the committed file

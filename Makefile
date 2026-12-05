@@ -12,7 +12,7 @@ WEB_DEPS := $(WEB)/node_modules/.package-lock.json
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
-.PHONY: help check test fmt build hooks refcheck \
+.PHONY: help check test fmt build gen hooks refcheck \
         go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit
 
@@ -31,6 +31,9 @@ fmt: $(WEB_DEPS) ## Format Go and web files in place
 build: $(WEB_DEPS) ## Build the web bundle and a static binary into bin/
 	cd $(WEB) && npm run build
 	CGO_ENABLED=0 go build -trimpath -o bin/cassetta ./cmd/cassetta
+
+gen: ## Regenerate code from the OpenAPI spec (internal/api/gen)
+	$(GO_TOOL) oapi-codegen -config internal/api/gen/oapi-codegen.yaml docs/api/openapi.yaml
 
 hooks: ## Use the repo's git hooks (.githooks/)
 	git config core.hooksPath .githooks

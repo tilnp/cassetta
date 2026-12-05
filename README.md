@@ -39,11 +39,12 @@ make check      # everything that must pass before a push
 | `make test` | Go and web tests |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
+| `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml` (commit the result) |
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
 | `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta serve` | Run the server locally (stops gracefully on SIGTERM or Ctrl-C) |
 
-Go tools (golangci-lint, govulncheck) are pinned in `tools/go.mod` and run with
+Go tools (golangci-lint, govulncheck, oapi-codegen) are pinned in `tools/go.mod` and run with
 `go tool -modfile=tools/go.mod <tool>`; nothing needs installing globally. Web dependencies are pinned exactly in
 `web/package-lock.json`; `make` runs `npm ci` when the lockfile changes.
 
