@@ -310,7 +310,7 @@ test and fixed in its own slice:
 - [x] A blank artist or track name is rejected (owner decision 2026-12-05: reject and count, ADR-0006 amended):
       `resolve.Listen` returns `ErrBlankArtist` / `ErrBlankTrack`
 - [x] A dash left before a stripped bracket tag goes too ("Song - (Remastered)" → "song")
-- [ ] Feat. parts come back in title order ("Song feat. A (feat. B)" → A, B)
+- [x] Feat. parts come back in title order ("Song feat. A (feat. B)" → A, B)
 - [ ] The fold lint also forbids `unicode.ToLower/ToUpper/ToTitle`, `strings`/`bytes` `ToUpper`/`ToTitle` and their
       `Special` forms, and the `x/text/runes` and `x/text/transform` imports (`EqualFold` stays allowed: it compares
       protocol tokens and separators, it derives no key)

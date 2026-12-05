@@ -2,6 +2,7 @@ package keys
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -12,32 +13,41 @@ var (
 	featInline = regexp.MustCompile(`(?i) (?:feat\.|ft\.|featuring) `)
 )
 
-// stripFeats removes feat. parts from cleaned title s and returns what is left and each part's raw text: every
-// top-level bracket group that holds a feat. part, then every top-level unbracketed one, which runs to the end, the
-// next dashed tail or the next bracket. "with" is never a feat. (ADR-0010).
+// stripFeats removes feat. parts from cleaned title s and returns what is left and each part's raw text in title
+// order: every top-level bracket group that holds a feat. part, and every top-level unbracketed one, which runs to
+// the end, the next dashed tail or the next bracket. "with" is never a feat. (ADR-0010). Removed parts are blanked
+// in place, so positions keep title order and the words around a part stay apart.
 func stripFeats(s string) (rest string, feats []string) {
-	var b strings.Builder
-	last := 0
+	type part struct {
+		at   int
+		text string
+	}
+	var parts []part
+	b := []byte(s)
+	blank := func(from, to int) {
+		for i := from; i < to; i++ {
+			b[i] = ' '
+		}
+	}
 	for _, g := range topGroups(s) {
-		m := featGroup.FindStringSubmatch(s[g[0]+1 : g[1]-1])
-		if m == nil {
-			continue
+		if m := featGroup.FindStringSubmatch(s[g[0]+1 : g[1]-1]); m != nil {
+			parts = append(parts, part{g[0], strings.TrimSpace(m[1])})
+			blank(g[0], g[1])
 		}
-		b.WriteString(s[last:g[0]])
-		b.WriteByte(' ')
-		last = g[1]
-		feats = append(feats, strings.TrimSpace(m[1]))
 	}
-	b.WriteString(s[last:])
-	s = clean(b.String())
 	for {
-		start, end, name, ok := inlineFeat(s)
+		start, end, name, ok := inlineFeat(string(b))
 		if !ok {
-			return s, feats
+			break
 		}
-		feats = append(feats, name)
-		s = clean(s[:start] + " " + s[end:])
+		parts = append(parts, part{start, name})
+		blank(start, end)
 	}
+	slices.SortFunc(parts, func(x, y part) int { return x.at - y.at })
+	for _, p := range parts {
+		feats = append(feats, p.text)
+	}
+	return clean(string(b)), feats
 }
 
 // inlineFeat finds the first top-level unbracketed feat. part of s with a non-empty name.

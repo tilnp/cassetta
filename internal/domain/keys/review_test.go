@@ -41,3 +41,12 @@ func TestDashBeforeBracketTag(t *testing.T) {
 		"- (Deluxe)":               "- (deluxe)",
 	})
 }
+
+// Feat. parts come back in title order, bracketed or not.
+func TestFeatsInTitleOrder(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song feat. A (feat. B)", key: "song", feats: []string{"A", "B"}},
+		{in: "Song feat. A - Remix (feat. B) feat. C", key: "song - remix", feats: []string{"A", "B", "C"}},
+		{in: "Song (feat. B) feat. A", key: "song", feats: []string{"B", "A"}},
+	})
+}
