@@ -295,7 +295,7 @@ Slices:
 - [x] Album artist: the first artist of `release_artist_name` split by the credit rules (override, separators,
       never-split), else the primary artist. Tests: "A, B" → A; no release artist → the primary artist (with its
       MBID); "Various Artists" by name (any case) and as the primary artist by MBID → compilation
-- [ ] Property: resolution doesn't depend on input order (a shuffled batch resolves every listen the same way)
+- [x] Property: resolution doesn't depend on input order (a shuffled batch resolves every listen the same way)
 - [ ] `time.LocalTS(listenedAt, *time.Location)`. Test `TestLocalTS`: the DST spring and fall days (Europe/Ljubljana,
       both sides of each change and the repeated hour), New Year in UTC+1 (UTC Dec 31 23:30 → local Jan 1),
       ISO week 53 (2026-W53 from local `local_ts`), a +5:45 zone (Asia/Kathmandu)
