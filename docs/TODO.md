@@ -117,7 +117,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       503 (ADR-0025). Test: each typed error → its status and generic body; an unknown error → 500
 - [x] Recover middleware: a panic → generic 500 with `requestId`; test: detail (panic value, stack) only in the
       captured log
-- [ ] Forced internal error → generic 500; test: the log line has the error chain, the body doesn't
+- [x] Forced internal error → generic 500; test: the log line has the error chain, the body doesn't
 - [ ] Security headers + CSP on every response, HSTS when secure cookies are on (ADR-0020). Table test over all
       routes, incl. 404, 405 and errors
 - [ ] OpenAPI: `/livez` and `/readyz` in the spec (health body, ADR-0021); `oapi-codegen` (pinned in `tools/go.mod`)
