@@ -100,7 +100,8 @@ panic logs its value and stack (`panic`); the response body stays generic.
 - One process, one port (`CASSETTA_LISTEN_ADDR`, default `:8080`), behind a TLS reverse proxy.
   `cassetta serve` sets read-header, read, write and idle timeouts and, on SIGTERM or SIGINT, lets in-flight
   requests finish for up to 8 s (inside Docker's 10 s stop grace period) before it exits 0.
-- `/data` (volume): `cassetta.db` (+ WAL), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
+- `/data` (volume): `cassetta.db` (+ WAL; one writer connection with `BEGIN IMMEDIATE`, a query-only read pool of
+  8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
 - `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA.
 - Long jobs (import, sync, timezone rebuild, Apply, restore, `cassetta rebuild`) are mutually exclusive through one
   OS file lock, `/data/cassetta.lock`, shared by the server and the CLI (ADR-0017).

@@ -132,7 +132,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       JSON or trailing data (400); unknown fields → 400 because every request-body object schema sets
       `additionalProperties: false`, which a spec lint test enforces. Tests per case, the lint test with a fixture
       spec that breaks the rule
-- [ ] SQLite open with DSN pragmas (`internal/persistence/sqlite`). Test: `foreign_keys = 1`, `journal_mode = wal` and
+- [x] SQLite open with DSN pragmas (`internal/persistence/sqlite`). Test: `foreign_keys = 1`, `journal_mode = wal` and
       `busy_timeout` on every pooled connection
 - [ ] Single writer. Test: 50 concurrent write transactions all commit; none gets `SQLITE_BUSY`
 - [ ] Read pool. Test: a read completes while a write transaction is open (WAL)
