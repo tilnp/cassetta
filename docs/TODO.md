@@ -123,7 +123,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
 - [x] OpenAPI: `/livez` and `/readyz` in the spec (health body, ADR-0021); `oapi-codegen` (pinned in `tools/go.mod`)
       generates the strict `net/http` server into `internal/api/gen`, routed on the standard `ServeMux`. Test: both
       answer through the generated server (health service stubbed); a wrong method → 405 problem with `Allow`
-- [ ] Generated code freshness: a Go test regenerates the server from the spec and fails when the committed file
+- [x] Generated code freshness: a Go test regenerates the server from the spec and fails when the committed file
       differs, so `make check` fails when it is stale. Test: a hand-edited copy of the generated file is reported
 - [ ] Request validation (`kin-openapi`, routed by a `ServeMux` built from the spec) → 400 lists fields and rules,
       never values. Tests with a test-only spec: a bad parameter and a bad body each give their path and rule, the
