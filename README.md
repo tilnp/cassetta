@@ -19,7 +19,8 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 
 ## Requirements
 
-- Go 1.27, plus a C compiler (gcc or clang) for the race detector in `make check`
+- Go 1.27 (the `toolchain` line in `go.mod` makes the `go` command fetch 1.27.4, which fixes GO-2026-6859), plus a C
+  compiler (gcc or clang) for the race detector in `make check`
 - Node.js 24 and npm
 - GNU make, git
 - Docker (for the image, from M1)

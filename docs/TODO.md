@@ -100,7 +100,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       from `go list -json` (`api` → `services` → `persistence` interfaces ← `persistence/sqlite`; only `cmd/…`
       imports `persistence/sqlite`; `domain` imports no module package outside `internal/domain`). Done when a
       test-only fixture map breaking each rule makes the check report it, and the real module passes
-- [ ] Go toolchain ≥ 1.27.4 (`toolchain` line in `go.mod`) for GO-2026-6859 (an HTTP/1 server crash via a
+- [x] Go toolchain ≥ 1.27.4 (`toolchain` line in `go.mod`) for GO-2026-6859 (an HTTP/1 server crash via a
       `MaxBytesReader` race in `net/http`). Done when `govulncheck` reports no standard-library finding with
       `net/http` in use
 - [ ] Config (ADR-0024): env → typed `Config` for `CASSETTA_DATA_DIR`, `_LISTEN_ADDR`, `_TIMEZONE` (IANA, tzdata
