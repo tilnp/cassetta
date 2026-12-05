@@ -109,7 +109,7 @@ func (v *Validator) Middleware(next http.Handler) http.Handler {
 // ValidationError's own message lists the fields and rules for the log.
 func toClientError(err error) error {
 	c := &collector{}
-	c.collect(err, "", false)
+	c.collect(err, "", false, nil)
 	if c.unsupported {
 		return errs.ErrUnsupported
 	}
@@ -119,7 +119,6 @@ func toClientError(err error) error {
 type collector struct {
 	fields      []errs.FieldError
 	unsupported bool
-	body        *openapi3.Schema // the operation's JSON body schema, to tell declared names from input
 }
 
 func (c *collector) add(path, rule string) {
@@ -127,17 +126,18 @@ func (c *collector) add(path, rule string) {
 }
 
 // collect walks the error tree with direct type switches: errors.As would see through a RequestError into its
-// wrapped MultiError and lose the parameter name.
-func (c *collector) collect(err error, base string, param bool) {
+// wrapped MultiError and lose the parameter name. root is the schema of the body or parameter being reported, to
+// tell declared names from input.
+func (c *collector) collect(err error, base string, param bool, root *openapi3.Schema) {
 	switch e := err.(type) { //nolint:errorlint // deliberate: errors.As would look through a RequestError
 	case openapi3.MultiError:
 		for _, x := range e {
-			c.collect(x, base, param)
+			c.collect(x, base, param, root)
 		}
 	case *openapi3filter.RequestError:
 		c.requestError(e)
 	case *openapi3.SchemaError:
-		c.schemaError(e, base)
+		c.schemaError(e, base, root)
 	case *openapi3filter.ParseError:
 		if param {
 			c.add(base, "type") // not a value of the declared type
@@ -151,12 +151,14 @@ func (c *collector) collect(err error, base string, param bool) {
 
 func (c *collector) requestError(e *openapi3filter.RequestError) {
 	base, param := "", e.Parameter != nil
-	if param {
+	var root *openapi3.Schema
+	switch {
+	case param:
 		base = e.Parameter.Name
-	}
-	if e.RequestBody != nil {
+		root = parameterSchema(e.Parameter)
+	case e.RequestBody != nil:
 		if mt := e.RequestBody.Content.Get("application/json"); mt != nil && mt.Schema != nil {
-			c.body = mt.Schema.Value
+			root = mt.Schema.Value
 		}
 	}
 	switch {
@@ -169,18 +171,29 @@ func (c *collector) requestError(e *openapi3filter.RequestError) {
 	case errors.Is(e.Err, openapi3filter.ErrInvalidEmptyValue):
 		c.add(base, "nonEmpty")
 	default:
-		c.collect(e.Err, base, param)
+		c.collect(e.Err, base, param, root)
 	}
 }
 
-// schemaError reports the failing location and rule. Missing required properties are named from the schema (never
-// from the input); an unknown property is reported at its object, because its name is submitted input.
-func (c *collector) schemaError(e *openapi3.SchemaError, base string) {
-	path := base
-	ptr := e.JSONPointer()
-	if base == "" {
-		ptr = declaredPointer(c.body, ptr)
+// parameterSchema is a parameter's schema, given directly or through its single content entry.
+func parameterSchema(p *openapi3.Parameter) *openapi3.Schema {
+	if p.Schema != nil {
+		return p.Schema.Value
 	}
+	for _, mt := range p.Content {
+		if mt != nil && mt.Schema != nil {
+			return mt.Schema.Value
+		}
+	}
+	return nil
+}
+
+// schemaError reports the failing location and rule, for a body and a parameter alike. Missing required properties
+// are named from the schema (never from the input); an unknown property is reported at its object, because its name
+// is submitted input.
+func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *openapi3.Schema) {
+	path := base
+	ptr := declaredPointer(root, e.JSONPointer())
 	if len(ptr) > 0 {
 		path = base + "/" + strings.Join(ptr, "/")
 	}

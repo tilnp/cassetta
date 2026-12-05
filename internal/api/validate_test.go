@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -27,6 +28,22 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: integer, minimum: 1}}
         - {name: limit, in: query, schema: {type: integer, maximum: 500}}
+      responses:
+        "200": {description: ok}
+  /search:
+    get:
+      operationId: search
+      parameters:
+        - name: filter
+          in: query
+          style: deepObject
+          explode: true
+          schema: {type: object, additionalProperties: {type: string, maxLength: 3}}
+        - name: where
+          in: query
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: {type: string, maxLength: 3}}
       responses:
         "200": {description: ok}
   /things:
@@ -273,5 +290,33 @@ func TestValidationPathNeverEchoesAMapKey(t *testing.T) {
 	p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
 	if len(p.Errors) != 1 || p.Errors[0].Path != "/labels/*" || p.Errors[0].Rule != "maxLength" {
 		t.Fatalf("errors = %+v, want /labels/* maxLength", p.Errors)
+	}
+}
+
+// TestValidationParameterPathNeverEchoesAMapKey: an object parameter's keys are input too; like a body, the path
+// names the parameter and a "*", in the body and in the debug log.
+func TestValidationParameterPathNeverEchoesAMapKey(t *testing.T) {
+	var buf bytes.Buffer
+	v, err := api.NewValidator(loadTestSpec(t), api.NewErrorWriter(testLogger(&buf)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := api.RequestID(v.Middleware(echo))
+	for target, want := range map[string]string{
+		"/search?filter[xsecretkey]=toolong":                           "filter/*",
+		"/search?where=" + url.QueryEscape(`{"xsecretkey":"toolong"}`): "where/*",
+	} {
+		buf.Reset()
+		rec := serve(t, h, newReq(t, http.MethodGet, target, nil))
+		if rec.Code != 400 {
+			t.Fatalf("%s: status = %d, want 400", target, rec.Code)
+		}
+		if strings.Contains(rec.Body.String(), "xsecretkey") || strings.Contains(buf.String(), "xsecretkey") {
+			t.Errorf("%s: a submitted key is echoed: body %s log %s", target, rec.Body, buf.String())
+		}
+		p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+		if len(p.Errors) != 1 || p.Errors[0].Path != want || p.Errors[0].Rule != "maxLength" {
+			t.Errorf("%s: errors = %+v, want %s maxLength", target, p.Errors, want)
+		}
 	}
 }
