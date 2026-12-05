@@ -17,6 +17,8 @@ type Rules struct {
 	// NeverSplit names contain a separator but are one artist. They match by identity fold, only as whole
 	// separator-delimited parts, so "Tyler, The Creatorz" still splits.
 	NeverSplit []string
+	// Overrides map a raw artist string, matched exactly, to its artists in order (credit_split_overrides).
+	Overrides map[string][]string
 }
 
 // DefaultRules are the rules of a fresh installation.
