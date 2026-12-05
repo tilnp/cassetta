@@ -14,7 +14,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | # | Milestone | Iter. | Status | PR |
 |---|---|---|---|---|
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
-| M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | in progress | |
+| M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | PR #2 open (review) | |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | todo | |
 | M3 | Persistence + ingest | 1 | todo | |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
@@ -164,6 +164,49 @@ Re-check notes (2026-12-05):
 - The generated-code check is a Go test (it runs `oapi-codegen` from `tools/go.mod`), so `make check` covers it
   without a separate target; the same pattern serves `sqlc` (M3) and the TS client (M8).
 - Server timeouts are fixed constants; M5's upload route extends its own deadlines with `http.ResponseController`.
+
+### Review (2026-12-05)
+
+Branch review (`/code-review`) before the PR: 9 findings (2 important, 7 nits), all verified with a failing test and
+fixed, one commit each:
+
+- [x] A panic after the response started aborts the connection (no truncated 200)
+- [x] SQLite opens the path literally (no `file:` URI); `CASSETTA_DATA_DIR` rejects `%`, `?`, `#`
+- [x] SPA file errors are generic problems: `http.ServeContent`, Range/preconditions ignored
+- [x] A parameter's 400 path never echoes a submitted key
+- [x] A problem drops the failed body's representation headers
+- [x] `Retry-After` ≥ 1
+- [x] The access log marks aborted requests (`aborted: true`, status actually sent)
+- [x] Deleting a web source file rebuilds the bundle
+- [x] SPA file system errors never log the request path
+- [x] Same pattern elsewhere: the healthcheck URL escapes an IPv6 zone's `%`
+- [x] Recurring patterns added to the checklist (CLAUDE.md, `bug-reviewer`): library error bodies, escaping into
+      URIs/DSNs, file system errors in logs
+
+Re-review (`bug-reviewer`, fresh contexts):
+
+- Pass 1, area "M1 error handling, file serving, DB path, build" (recover, accesslog, problem, spa, validate,
+  handler, sqlite/open, config, healthcheck, Makefile): no critical/major. 3 minor: two fixed (a deleted top-level
+  web input rebuilds the bundle; a name with whitespace stops with a clear error), one dropped at confidence 20
+  (a `ResponseController.Flush` before any write isn't seen as "started"; no handler does that yet).
+- Pass 2, area "web bundle build rules" (Makefile, buildtest): no critical/major. 3 minor: two fixed (every name make
+  treats specially stops with a clear error; inputs tracked through symlinks), one dropped at confidence 35 (other
+  top-level Vite inputs such as `web/.env*` or a future `postcss`/`tailwind` config aren't prerequisites; none
+  exist yet; add them to `WEB_SRC` when one is added).
+- The loop ended because both passes had no critical or major finding. The last two Makefile fixes had no third
+  reviewer pass; each has its own tests.
+
+`/security-review` of the branch: no findings. `make docker-test` green.
+
+### Handoff (M1, 2026-12-05)
+
+- **Done:** every M1 slice; the branch review's 9 findings and the re-review's 4 fixed with regression tests;
+  `/security-review` clean; `make check` and `make docker-test` green.
+- **PR:** https://github.com/tilnp/cassetta/pull/2 (open, waiting for the owner's review).
+- **Open:** none blocking. Two dropped minor findings are noted above (a `Flush` before the first write; other
+  top-level Vite inputs) for when streaming endpoints or new web config files arrive.
+- **Next:** the owner reviews PR #2. After it is merged, M2 (domain core) starts in a new session with the export
+  scan (its first slice).
 
 ## M2 Domain core (pure)
 
