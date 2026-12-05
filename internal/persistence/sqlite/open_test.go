@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"database/sql"
+	"os"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -86,5 +87,27 @@ func TestOpenFailsOnAnUnwritableDirectory(t *testing.T) {
 	if db, err := sqlite.Open(t.Context(), "/proc/cassetta-test/cassetta.db"); err == nil {
 		_ = db.Close()
 		t.Fatal("Open in a missing directory succeeded")
+	}
+}
+
+// The path is used literally: a '%' in it is never percent-decoded into another file.
+func TestOpenUsesThePathLiterally(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{"a%41b", "100%zz", "sp ace"} {
+		if err := os.Mkdir(filepath.Join(root, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(root, dir, "cassetta.db")
+		db, err := sqlite.Open(t.Context(), p)
+		if err != nil {
+			t.Fatalf("Open(%q): %v", p, err)
+		}
+		_ = db.Close()
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("Open(%q) did not create that file: %v", p, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "aAb")); err == nil {
+		t.Error("Open decoded %41 and created aAb")
 	}
 }

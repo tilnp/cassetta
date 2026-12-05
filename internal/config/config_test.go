@@ -137,6 +137,9 @@ func TestMoreInvalidValues(t *testing.T) {
 		{"CASSETTA_SECURE_COOKIES", "1"},             // only true/false
 		{"CASSETTA_LOG_LEVEL", "INFO"},               // lower case only
 		{"CASSETTA_DATA_DIR", "./data"},              // relative
+		{"CASSETTA_DATA_DIR", "/srv/a%41b"},          // '%' (a SQLite URI would decode it)
+		{"CASSETTA_DATA_DIR", "/srv/a?mode=memory"},  // '?' (starts a DSN query)
+		{"CASSETTA_DATA_DIR", "/srv/a#b"},            // '#' (a URI fragment)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name+"="+tc.value, func(t *testing.T) {
