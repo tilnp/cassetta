@@ -290,7 +290,7 @@ Slices:
 - [x] `resolve.Listen`: credit identity (raw name, canonical lists, title feats), artists with keys, primary artist,
       track key scoped to the primary artist key. Test: two scrobbles of a song with different credit strings but the
       same primary artist give one track key
-- [ ] `resolve.Listen` release: key from the submitted `release_name` only, scoped to the album artist key. Tests:
+- [x] `resolve.Listen` release: key from the submitted `release_name` only, scoped to the album artist key. Tests:
       changing `release_mbid`, `release_group_mbid` or the mapping doesn't change the key; no release name → no release
 - [ ] Album artist: the first artist of `release_artist_name` split by the credit rules (override, separators,
       never-split), else the primary artist. Tests: "A, B" → A; no release artist → the primary artist (with its
