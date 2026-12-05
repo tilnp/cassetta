@@ -109,8 +109,8 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       and error; a test fails when a variable `Config` reads is missing from `.env.example` or the README table
 - [x] `cassetta serve`. Test: the `http.Server` has read-header, read, write and idle timeouts; on SIGTERM an
       in-flight request completes and `serve` returns exit code 0 within the shutdown timeout
-- [ ] Request id: generated per request (an incoming header is ignored), sent as `X-Request-Id`. Test: present on
-      every response, incl. 404, 400 and a panic's 500
+- [x] Request id: generated per request (an incoming header is ignored), sent as `X-Request-Id`. Test: present on
+      every response, incl. 404 and 400 (a panic's 500 is asserted in the recover slice)
 - [ ] JSON `slog` request log: one line per request with request id, method, route pattern, status, duration. Test:
       the line never contains the query string, body, cookies or a username
 - [ ] problem+json writer; typed errors (`internal/domain/errs`) mapped in one place; the fixed 5xx set, 500 and
