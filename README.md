@@ -5,8 +5,8 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M0, foundations.** No features yet: this repository holds the architecture decisions, the plan and the
-> tooling. Progress is tracked in [docs/TODO.md](docs/TODO.md).
+> **Status: M1, walking skeleton (in progress).** The server, configuration, health checks and the empty web app
+> are being built; no listening features yet. Progress is tracked in [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -41,6 +41,7 @@ make check      # everything that must pass before a push
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
+| `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta serve` | Run the server locally (stops gracefully on SIGTERM or Ctrl-C) |
 
 Go tools (golangci-lint, govulncheck) are pinned in `tools/go.mod` and run with
 `go tool -modfile=tools/go.mod <tool>`; nothing needs installing globally. Web dependencies are pinned exactly in

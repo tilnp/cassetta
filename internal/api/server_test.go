@@ -1,0 +1,124 @@
+package api_test
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/api"
+)
+
+func TestHTTPServerHasTimeouts(t *testing.T) {
+	srv := api.NewHTTPServer(http.NotFoundHandler(), nil)
+	if srv.ReadHeaderTimeout <= 0 || srv.ReadTimeout <= 0 || srv.WriteTimeout <= 0 || srv.IdleTimeout <= 0 {
+		t.Fatalf("timeouts: read-header %v, read %v, write %v, idle %v",
+			srv.ReadHeaderTimeout, srv.ReadTimeout, srv.WriteTimeout, srv.IdleTimeout)
+	}
+	if srv.ReadHeaderTimeout > srv.ReadTimeout {
+		t.Errorf("read-header timeout %v exceeds read timeout %v", srv.ReadHeaderTimeout, srv.ReadTimeout)
+	}
+	if api.ShutdownTimeout >= 10*time.Second {
+		t.Errorf("shutdown timeout %v must end before Docker's default 10 s stop grace period", api.ShutdownTimeout)
+	}
+}
+
+func listen(t *testing.T) net.Listener {
+	t.Helper()
+	var lc net.ListenConfig
+	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ln
+}
+
+func TestRunCompletesInFlightRequestOnShutdown(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(started)
+		<-release
+		_, _ = io.WriteString(w, "done")
+	})
+	ln := listen(t)
+	ctx, stop := context.WithCancel(t.Context())
+	runErr := make(chan error, 1)
+	go func() { runErr <- api.Run(ctx, api.NewHTTPServer(h, nil), ln, 5*time.Second) }()
+
+	type result struct {
+		body string
+		err  error
+	}
+	got := make(chan result, 1)
+	go func() {
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+ln.Addr().String(), nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			got <- result{err: err}
+			return
+		}
+		defer func() { _ = resp.Body.Close() }()
+		b, err := io.ReadAll(resp.Body)
+		got <- result{string(b), err}
+	}()
+
+	<-started
+	stop() // as SIGTERM does
+	select {
+	case err := <-runErr:
+		t.Fatalf("Run returned %v while a request was in flight", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+
+	if r := <-got; r.err != nil || r.body != "done" {
+		t.Fatalf("in-flight request: body %q, err %v", r.body, r.err)
+	}
+	select {
+	case err := <-runErr:
+		if err != nil {
+			t.Fatalf("Run = %v, want nil", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not return after shutdown")
+	}
+}
+
+func TestRunFailsWhenShutdownTimesOut(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	defer close(release)
+	h := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(started)
+		<-release
+	})
+	ln := listen(t)
+	ctx, stop := context.WithCancel(t.Context())
+	runErr := make(chan error, 1)
+	go func() { runErr <- api.Run(ctx, api.NewHTTPServer(h, nil), ln, 50*time.Millisecond) }()
+	go func() {
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+ln.Addr().String(), nil)
+		if resp, err := http.DefaultClient.Do(req); err == nil {
+			_ = resp.Body.Close()
+		}
+	}()
+	<-started
+	stop()
+	select {
+	case err := <-runErr:
+		if err == nil {
+			t.Fatal("Run = nil, want a shutdown timeout error")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not give up after the shutdown timeout")
+	}
+}
+
+func TestRunReturnsServeError(t *testing.T) {
+	ln := listen(t)
+	_ = ln.Close()
+	if err := api.Run(t.Context(), api.NewHTTPServer(http.NotFoundHandler(), nil), ln, time.Second); err == nil {
+		t.Fatal("Run on a closed listener = nil, want an error")
+	}
+}

@@ -107,7 +107,7 @@ slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of th
       embedded), `_TRUSTED_PROXIES` (CIDRs), `_SECURE_COOKIES`, `_LOG_LEVEL`; `CASSETTA_ADMIN_PASSWORD_HASH` joins in
       M4. Fail fast naming the variable (never its value); `*_FILE` variants (both set → error). Tests per variable
       and error; a test fails when a variable `Config` reads is missing from `.env.example` or the README table
-- [ ] `cassetta serve`. Test: the `http.Server` has read-header, read, write and idle timeouts; on SIGTERM an
+- [x] `cassetta serve`. Test: the `http.Server` has read-header, read, write and idle timeouts; on SIGTERM an
       in-flight request completes and `serve` returns exit code 0 within the shutdown timeout
 - [ ] Request id: generated per request (an incoming header is ignored), sent as `X-Request-Id`. Test: present on
       every response, incl. 404, 400 and a panic's 500

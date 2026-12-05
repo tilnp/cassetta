@@ -3,7 +3,8 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M0. Only `cmd/cassetta` (a `version` command) and the web scaffold exist. The layout below is the plan for
+> Status: M1 in progress. `cmd/cassetta` has `serve` and `version`; `internal/config`, `internal/api` and the web
+> scaffold exist. The layout below is the plan for
 > all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search and `rebuild` arrive from M9 on.
 
 ## Layers
@@ -72,6 +73,8 @@ references so `cassetta rebuild` can replay them (ADR-0028).
 ## Runtime layout
 
 - One process, one port (`CASSETTA_LISTEN_ADDR`, default `:8080`), behind a TLS reverse proxy.
+  `cassetta serve` sets read-header, read, write and idle timeouts and, on SIGTERM or SIGINT, lets in-flight
+  requests finish for up to 8 s (inside Docker's 10 s stop grace period) before it exits 0.
 - `/data` (volume): `cassetta.db` (+ WAL), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
 - `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA.
 - Long jobs (import, sync, timezone rebuild, Apply, restore, `cassetta rebuild`) are mutually exclusive through one
