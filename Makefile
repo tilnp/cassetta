@@ -15,8 +15,10 @@ WEB_DIST := $(WEB)/dist/index.html
 # are listed too, web/ itself included: deleting a file or a whole directory drops it from this list but changes its
 # parent directory's mtime, which triggers a build.
 WEB_SRC  := $(WEB) $(shell find $(WEB)/src $(WEB)/public \( -type f -o -type d \) 2>/dev/null) $(wildcard $(WEB)/index.html $(WEB)/vite.config.ts $(WEB)/tsconfig.json)
-# make splits prerequisites on whitespace, so such a name can't be tracked: building the bundle stops and names it.
-WEB_BAD  := $(shell find $(WEB)/src $(WEB)/public -name '*[[:space:]]*' -print -quit 2>/dev/null)
+# make splits prerequisites on whitespace, ends them at ':', ';', '|' or '=', reads "a(b)" as an archive member, and
+# expands '%', '$', '#', '\' and globs in them, so such a name can't be tracked: building the bundle stops and names
+# it, before the rule could break every target.
+WEB_BAD  := $(shell find $(WEB)/src $(WEB)/public -name '*[][:space:]:;*?%$$\#\\=|()]*' -print -quit 2>/dev/null)
 ifneq ($(WEB_BAD),)
 WEB_SRC  := web-src-names
 endif
@@ -74,7 +76,7 @@ $(WEB_DIST): $(WEB_DEPS) $(WEB_SRC)
 	cd $(WEB) && npm run build
 
 web-src-names:
-	$(error a file or directory name under $(WEB)/src or $(WEB)/public contains whitespace, which make cannot track: "$(WEB_BAD)")
+	$(error a file or directory name under $(WEB)/src or $(WEB)/public contains whitespace or a character make treats specially, which make cannot track: "$(WEB_BAD)")
 
 $(WEB_DEPS): $(WEB)/package.json $(WEB)/package-lock.json
 	cd $(WEB) && npm ci --no-audit --no-fund
