@@ -335,7 +335,7 @@ Re-review, area "credits and resolution": 1 major, fixed with a failing test; 3 
 (per-listen `IsCompilation`, 35: M3 needs a release-level rule, noted there; canonical JSON of invalid UTF-8, 35:
 M5's decoder replaces invalid bytes; whitespace variants of a separator, 25):
 
-- [ ] `credits.Split` does bounded work: the never-split scan looks ahead only as many parts as the longest entry
+- [x] `credits.Split` does bounded work: the never-split scan looks ahead only as many parts as the longest entry
       has, and not at all without entries. Test: a 100 KB artist string of `"A, "` splits within the deadline
 
 ## M3 Persistence + ingest

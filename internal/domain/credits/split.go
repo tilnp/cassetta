@@ -37,26 +37,21 @@ func DefaultRules() Rules {
 // string that splits to nothing stays one artist, so the result is never empty; for a blank string that one artist
 // is blank (resolve rejects such listens).
 func (r Rules) Split(raw string) []string {
-	var segs [][2]int // [start, end) of each part between separators
-	start := 0
-	for i := 0; i < len(raw); {
-		if n := r.separatorAt(raw, i); n > 0 {
-			segs = append(segs, [2]int{start, i})
-			i += n
-			start = i
-			continue
-		}
-		i++
-	}
-	segs = append(segs, [2]int{start, len(raw)})
+	segs := r.segments(raw)
+	// A never-split name spans at most as many parts as its longest entry has, so the look-ahead is bounded by
+	// that, which keeps the work linear in the input even for a huge string.
 	never := map[string]bool{}
+	span := 0
 	for _, n := range r.NeverSplit {
-		never[keys.Fold(n)] = true
+		if k := keys.Fold(n); k != "" {
+			never[k] = true
+			span = max(span, len(r.segments(n)))
+		}
 	}
 	var parts []string
 	for i := 0; i < len(segs); {
 		end := i
-		for j := i + 1; j < len(segs); j++ {
+		for j := i + 1; j < min(len(segs), i+span); j++ {
 			if never[keys.Fold(raw[segs[i][0]:segs[j][1]])] {
 				end = j
 			}
@@ -68,6 +63,22 @@ func (r Rules) Split(raw string) []string {
 		return names
 	}
 	return []string{strings.TrimSpace(raw)}
+}
+
+// segments returns the [start, end) spans of s's parts between separators.
+func (r Rules) segments(s string) [][2]int {
+	var segs [][2]int
+	start := 0
+	for i := 0; i < len(s); {
+		if n := r.separatorAt(s, i); n > 0 {
+			segs = append(segs, [2]int{start, i})
+			i += n
+			start = i
+			continue
+		}
+		i++
+	}
+	return append(segs, [2]int{start, len(s)})
 }
 
 // separatorAt returns the length of the longest separator starting at s[i], or 0.

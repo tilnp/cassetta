@@ -2,7 +2,9 @@ package credits_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 )
@@ -67,4 +69,20 @@ func TestSplitNeverSplit(t *testing.T) {
 	r := credits.Rules{Separators: []string{", "}, NeverSplit: []string{"A, B", "A, B, C"}}
 	// The longest never-split entry wins.
 	checkSplit(t, r, map[string][]string{"A, B, C, D": {"A, B, C", "D"}, "A, B, D": {"A, B", "D"}})
+}
+
+// TestSplitBoundedWork: a huge artist string (an import line may hold 1 MiB) splits in roughly linear time; the
+// never-split scan must not try every later part for every part.
+func TestSplitBoundedWork(t *testing.T) {
+	raw := strings.Repeat("A, ", 100_000/3)
+	done := make(chan []string, 1)
+	go func() { done <- credits.DefaultRules().Split(raw) }()
+	select {
+	case got := <-done:
+		if len(got) != 1 || got[0] != "A" {
+			t.Errorf("Split = %d names, want [A]", len(got))
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Split of a 100 KB string did not finish within 10 s")
+	}
 }
