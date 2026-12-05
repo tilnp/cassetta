@@ -112,6 +112,11 @@ func (l *loader) dataDir() string {
 		l.fail(from, "must be an absolute path")
 		return ""
 	}
+	// The database path is passed to SQLite in a DSN, where these characters would change which file opens.
+	if strings.ContainsAny(v, "%?#") {
+		l.fail(from, "must not contain '%', '?' or '#'")
+		return ""
+	}
 	return filepath.Clean(v)
 }
 

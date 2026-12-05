@@ -32,13 +32,16 @@ var pragmas = "_pragma=foreign_keys(1)&_pragma=busy_timeout(" + strconv.Itoa(Bus
 	"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 
 // Open opens (creating if needed) the database file at path, an absolute path.
+//
+// The DSN is the plain path, never a "file:" URI: SQLite percent-decodes a URI, so a '%' in the path would open
+// another file. The driver cuts a plain name at the first '?', which is why a path holding one is refused.
 func Open(ctx context.Context, path string) (*DB, error) {
 	if !filepath.IsAbs(path) || strings.ContainsAny(path, "?#") {
 		return nil, errors.New("sqlite: the database path must be absolute and contain no '?' or '#'")
 	}
 	// The writer begins transactions with BEGIN IMMEDIATE: it takes the write lock up front instead of failing
 	// with SQLITE_BUSY when a deferred transaction later tries to upgrade.
-	w, err := sql.Open("sqlite", "file:"+path+"?"+pragmas+"&_txlock=immediate")
+	w, err := sql.Open("sqlite", path+"?"+pragmas+"&_txlock=immediate")
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: open writer: %w", err)
 	}
@@ -51,7 +54,7 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		return nil, fmt.Errorf("sqlite: ping writer: %w", err)
 	}
 
-	r, err := sql.Open("sqlite", "file:"+path+"?"+pragmas+"&_pragma=query_only(1)")
+	r, err := sql.Open("sqlite", path+"?"+pragmas+"&_pragma=query_only(1)")
 	if err != nil {
 		_ = w.Close()
 		return nil, fmt.Errorf("sqlite: open reader: %w", err)
