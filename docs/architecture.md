@@ -3,7 +3,7 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M1 in progress. `cmd/cassetta` has `serve` and `version`; `internal/config`, `internal/api` and the web
+> Status: M1 in progress. `cmd/cassetta` has `serve`, `healthcheck` and `version`; `internal/config`, `internal/api` and the web
 > scaffold exist. The layout below is the plan for
 > all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search and `rebuild` arrive from M9 on.
 

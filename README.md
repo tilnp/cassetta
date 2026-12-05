@@ -75,7 +75,8 @@ From M1 on, Cassetta ships as one Docker image: build it with `docker build -t c
 `/data`, set the variables above and publish port 8080 behind a TLS reverse proxy. At startup the server creates the
 data directory if needed, opens `cassetta.db` and applies its migrations. Health endpoints: `/livez` (the process is
 up) and `/readyz` (the database answers and its migrations match the binary; ListenBrainz is never checked), both
-suitable for Uptime Kuma. Deployment scripts are personal and not part of this repository.
+suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
+image's Docker HEALTHCHECK uses it. Deployment scripts are personal and not part of this repository.
 
 ## License
 

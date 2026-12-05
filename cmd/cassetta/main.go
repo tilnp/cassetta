@@ -26,8 +26,9 @@ const dbFile = "cassetta.db"
 const usage = `usage: cassetta <command>
 
 commands:
-  serve     run the HTTP server (configuration from CASSETTA_* variables)
-  version   print the build version
+  healthcheck  exit 0 if the local server's /readyz answers 200, else 1 (Docker HEALTHCHECK)
+  serve        run the HTTP server (configuration from CASSETTA_* variables)
+  version      print the build version
 `
 
 func main() {
@@ -41,6 +42,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	switch args[0] {
+	case "healthcheck":
+		return healthcheck(stderr)
 	case "serve":
 		return serve(stderr)
 	case "version":
