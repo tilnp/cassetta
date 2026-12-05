@@ -43,6 +43,7 @@ paths:
               properties:
                 name: {type: string, maxLength: 5}
                 tags: {type: array, items: {type: string, maxLength: 3}}
+                labels: {type: object, additionalProperties: {type: string, maxLength: 3}}
       responses:
         "200": {description: ok}
 `
@@ -256,5 +257,21 @@ func TestValidationSeesTheParameterTheHandlerGets(t *testing.T) {
 	}
 	if rec := serve(t, h, newReq(t, http.MethodGet, "/things/%31", nil)); rec.Code != 200 {
 		t.Errorf("GET /things/%%31 (id 1) = %d, want 200", rec.Code)
+	}
+}
+
+// TestValidationPathNeverEchoesAMapKey: keys of a map (additionalProperties schema) are input; the path names the
+// map and a "*" instead.
+func TestValidationPathNeverEchoesAMapKey(t *testing.T) {
+	rec := serve(t, validated(t), postThing(t, `{"name":"a","labels":{"xsecretkey":"toolong"}}`))
+	if rec.Code != 400 {
+		t.Fatalf("status = %d, want 400", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "xsecretkey") {
+		t.Fatalf("the body echoes a submitted key: %s", rec.Body)
+	}
+	p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+	if len(p.Errors) != 1 || p.Errors[0].Path != "/labels/*" || p.Errors[0].Rule != "maxLength" {
+		t.Fatalf("errors = %+v, want /labels/* maxLength", p.Errors)
 	}
 }

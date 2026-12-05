@@ -111,8 +111,13 @@ func lintSchema(s *openapi3.Schema, where string, out *[]string, seen map[*opena
 	}
 	seen[s] = true
 	isObject := (s.Type != nil && s.Type.Includes("object")) || len(s.Properties) > 0
-	if isObject && (s.AdditionalProperties.Has == nil || *s.AdditionalProperties.Has) {
-		*out = append(*out, where+": object without additionalProperties: false")
+	closed := s.AdditionalProperties.Has != nil && !*s.AdditionalProperties.Has
+	typedMap := s.AdditionalProperties.Schema != nil // a map: any key, values of one schema
+	if isObject && !closed && !typedMap {
+		*out = append(*out, where+": object without additionalProperties: false (or a schema for a map)")
+	}
+	if typedMap {
+		lintSchema(s.AdditionalProperties.Schema.Value, where+"/*", out, seen)
 	}
 	for name, p := range s.Properties {
 		lintSchema(p.Value, where+"/"+name, out, seen)
