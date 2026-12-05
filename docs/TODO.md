@@ -319,6 +319,18 @@ test and fixed in its own slice:
       previous version's inputs
 - [x] `words()` documents `;` as a separator (pinned by key version 1)
 
+Re-review (`bug-reviewer`, fresh contexts), area "local time, search fold, fold lint": no critical/major; 5 minor
+at confidence ≥ 50, each fixed with a failing test; 1 dropped (LocalTS overflow within one UTC offset of
+`MaxInt64`, confidence 15: M5 bounds `listened_at` at the boundary):
+
+- [ ] Fold lint: `unicode.SpecialCase` values (`TurkishCase`, `AzeriCase`) are forbidden too
+- [ ] Fold lint: dot imports report only references to the package's functions (no selector names, declared names
+      or composite-literal keys)
+- [ ] Fold lint: `x/text/secure/precis` and `x/text/width` imports are forbidden too
+- [ ] Fold lint: `strings.Title` / `bytes.Title` are forbidden too
+- [ ] Fold lint: a root with no Go files, or a tree it can't read, is an error; the module test takes the root from
+      the test's directory (not `go list -m`, which lists every workspace module)
+
 ## M3 Persistence + ingest
 
 - [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
