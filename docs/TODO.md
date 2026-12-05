@@ -262,7 +262,7 @@ Slices:
       a label; "(Afro House Version)", "(Edition)", "(International Deluxe Version)" stay
 - [x] Fallback when stripping leaves nothing ("Remastered", "(Deluxe Edition)", "(feat. X)" as whole titles: the
       unstripped fold, no feat. parts). Test `TestWholeTitleTags`
-- [ ] `keys.Version = 1` and the golden table `testdata/keys_v1.golden` (track key, feat. parts, release key per
+- [x] `keys.Version = 1` and the golden table `testdata/keys_v1.golden` (track key, feat. parts, release key per
       input; non-English, nested brackets, whole-title tags). Test `TestGolden`: any changed output fails; the
       file's SHA-256 is pinned per version, so regenerating v1 without bumping `keys.Version` fails too
 - [ ] `search.Fold`: identity fold + diacritics removed, for search only. Test `TestSearchFold`: "Björk" = "Bjork";
