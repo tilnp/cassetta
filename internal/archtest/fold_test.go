@@ -1,8 +1,8 @@
 package archtest_test
 
 import (
-	"bytes"
-	"os/exec"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -12,11 +12,12 @@ import (
 // TestModuleFoldsOnlyInKeysAndSearch is the lint test of ADR-0007/ADR-0010: identity folding happens only in
 // internal/domain/keys (and SearchFold in internal/domain/search).
 func TestModuleFoldsOnlyInKeysAndSearch(t *testing.T) {
-	root, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}").Output()
-	if err != nil {
-		t.Fatalf("go list -m: %v", err)
+	// The module root is two levels up from this package; `go list -m` would list every module of a workspace.
+	root := filepath.Join("..", "..")
+	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
+		t.Fatalf("module root: %v", err)
 	}
-	v, err := archtest.CheckFolding(string(bytes.TrimSpace(root)))
+	v, err := archtest.CheckFolding(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,5 +68,37 @@ func TestCheckFoldingReportsEachUse(t *testing.T) {
 func TestCheckFoldingFailsOnUnparsableFile(t *testing.T) {
 	if _, err := archtest.CheckFolding("testdata/foldbroken"); err == nil {
 		t.Fatal("CheckFolding on a file that doesn't parse returned no error")
+	}
+}
+
+// TestCheckFoldingFailsWithNothingChecked: a root with no Go files (a wrong path, a workspace listing several
+// modules) or a tree it can't read must not pass as clean.
+func TestCheckFoldingFailsWithNothingChecked(t *testing.T) {
+	for name, root := range map[string]string{
+		"empty root":   t.TempDir(),
+		"missing root": filepath.Join(t.TempDir(), "nope"),
+		"two roots":    "../..\n../../tools",
+	} {
+		if _, err := archtest.CheckFolding(root); err == nil {
+			t.Errorf("%s: CheckFolding returned no error", name)
+		}
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("root reads unreadable directories")
+	}
+	root := t.TempDir()
+	dir := filepath.Join(root, "internal", "x")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "internal", "ok.go"), []byte("package internal\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a directory needs its x bit to be removed
+	if _, err := archtest.CheckFolding(root); err == nil {
+		t.Error("unreadable directory: CheckFolding returned no error")
 	}
 }
