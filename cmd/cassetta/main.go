@@ -67,7 +67,7 @@ func serve(stderr io.Writer) int {
 	}
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
-	srv := api.NewHTTPServer(api.NewHandler(api.Options{Logger: logger}), logger)
+	srv := api.NewHTTPServer(api.NewHandler(api.Options{Logger: logger, SecureCookies: cfg.SecureCookies}), logger)
 	if err := api.Run(ctx, srv, ln, api.ShutdownTimeout); err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1

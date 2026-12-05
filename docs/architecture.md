@@ -71,6 +71,12 @@ all-time totals in the cache.
 `VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural
 references so `cassetta rebuild` can replay them (ADR-0028).
 
+## Middleware
+
+Outermost first: request id → security headers (CSP, `nosniff`, referrer and opener policies, HSTS when secure
+cookies are on; ADR-0020) → access log → recover → router. Headers are set before the handler runs, so errors and
+panics carry them too.
+
 ## Logs
 
 JSON lines on stderr (`log/slog`, level from `CASSETTA_LOG_LEVEL`). Every request gets one `request` line: request
