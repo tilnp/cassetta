@@ -14,8 +14,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | # | Milestone | Iter. | Status | PR |
 |---|---|---|---|---|
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
-| M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | PR #2 open (review) | |
-| M2 | Domain core: keys, credit splitting, resolution, local time | 1 | todo | |
+| M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
+| M2 | Domain core: keys, credit splitting, resolution, local time | 1 | in progress | |
 | M3 | Persistence + ingest | 1 | todo | |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
@@ -35,11 +35,11 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | todo | |
 | ListenBrainz export import (secure) | P0 | 1 | M5, M8 | todo | |
 | Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | todo | |
-| Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | todo | |
+| Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | in progress | |
 | Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | todo | |
 | Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | todo | |
 | Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | todo | |
-| Health checks (`/livez`, `/readyz`, `cassetta healthcheck`) | P0 | 1 | M1 | in progress | |
+| Health checks (`/livez`, `/readyz`, `cassetta healthcheck`) | P0 | 1 | M1 | done | #2 |
 | Accessibility baseline, view-state model, exact skeletons | P0 | 1 | M8 | todo | |
 | Docker image | P0 | 1 | M1, M8 | in progress (M1 part done) | |
 | Backup export + import | P1 | 2 | M9 | todo | |
@@ -91,7 +91,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 - **Next:** after PR #1 is merged, M1 (walking skeleton) in a new session opened in this repository, starting with
   the architecture test, then the toolchain bump (GO-2026-6859).
 
-## M1 Walking skeleton
+## M1 Walking skeleton (done, PR #2 merged 2026-12-05)
 
 Each slice updates README, architecture.md and this file in the same commit (ADR-0026); there is no separate docs
 slice. Re-checked against the ADRs on 2026-12-05 (see the notes at the end of this section).
@@ -202,7 +202,7 @@ Re-review (`bug-reviewer`, fresh contexts):
 
 - **Done:** every M1 slice; the branch review's 9 findings and the re-review's 4 fixed with regression tests;
   `/security-review` clean; `make check` and `make docker-test` green.
-- **PR:** https://github.com/tilnp/cassetta/pull/2 (open, waiting for the owner's review).
+- **PR:** https://github.com/tilnp/cassetta/pull/2 (merged 2026-12-05).
 - **Open:** none blocking. Two dropped minor findings are noted above (a `Flush` before the first write; other
   top-level Vite inputs) for when streaming endpoints or new web config files arrive.
 - **Next:** the owner reviews PR #2. After it is merged, M2 (domain core) starts in a new session with the export
@@ -210,52 +210,95 @@ Re-review (`bug-reviewer`, fresh contexts):
 
 ## M2 Domain core (pure)
 
-- [ ] Export scan (spike 2, moved from M0) on `local/listenbrainz_tilnp_1796421579.zip`. First fix and extend
-      `local/spikes/exportscan`: LB's `mbid_mapping` has no `release_group_mbid`, so count `mbid_mapping.release_mbid`
-      and `additional_info.release_group_mbid` instead; also report the largest line, the entry count and per-entry
-      and total uncompressed bytes, and print 50 random examples per title-tag class. Then run it and apply these
-      rules (shares are of all listens):
-      - ADR-0006: missing `recording_msid` or fractional `listened_at` above 0.1 % → **stop and ask the owner**
-        (rejecting them would drop real listens); otherwise record the counts.
-      - ADR-0009: missing `release_name` above 10 % → stop and ask (that many listens would have no release). The
-        `release_artist_name(s)` share is recorded only: it decides how often the primary-artist fallback runs.
-      - ADR-0010: a reviewed example that the v1 rules strip wrongly, or a tag spelling they miss in more than
-        0.1 % → stop and ask before the key slices; otherwise record the counts.
-      - ADR-0018: the largest line, the entry count or the uncompressed total above half of its default limit →
-        stop and ask (the default needs raising); otherwise record them.
-- [ ] Record the results as amendments to ADR-0006/0009/0010/0018; remove their "pending" lines and statuses; update
-      the ADR index and the CLAUDE.md digest; note the result on M0's spike 2 line and on question B
-- [ ] `keys.Fold`: NFC, lowercase, trim, collapse whitespace. Golden cases: NFD and NFC "Björk" equal; "Björk" ≠
-      "Bjork"; tabs, newlines and repeated spaces collapse; empty stays empty. Property: idempotent
-- [ ] Track title key: strip remaster tags. Golden cases: "Song - Remastered 2011", "Song (2011 Remaster)",
-      "Song [Remastered]", "Song - 2011 Remaster" → "song"; "(Live)", "(Remix)", "(Edit)", "(Demo)", "(Acoustic)",
-      "(… Version)" stay
-- [ ] Track title key: strip feat. parts and return the parsed names. Golden cases: "(feat. X)", "[ft. X]",
-      "(featuring X)", trailing " feat. X", "feat. X & Y" (two names); "(with X)" stays
-- [ ] Release title key: strip edition labels. Golden cases: each label of ADR-0010 bracketed and dashed, with and
-      without a year; nested brackets; a non-English title with a label
-- [ ] Fallback when stripping leaves nothing ("Remastered", "(Deluxe Edition)" as whole titles); `keys.Version = 1`;
-      a golden table file pins version 1 (test: any changed output fails until the version is bumped)
-- [ ] `search.Fold` (diacritics removed), for search only. Cases: "Björk" = "Bjork"; property: idempotent
-- [ ] Lint test: no `strings.ToLower` / `norm.*` outside `domain/keys` and `domain/search`. Test: a fixture file
-      using `strings.ToLower` elsewhere makes it fail
-- [ ] `credits.Split`: separators. Cases: `", "`, `"•"`, `" feat. "`, `" ft. "`, `" featuring "` in any case;
-      "A, , B" (empty dropped); "A, A" (deduped); a string that splits to nothing stays one artist
-- [ ] Never-split list. Cases: "Tyler, The Creator" alone, inside "Tyler, The Creator, Frank Ocean", in another case
-- [ ] Source precedence: override > MusicBrainz list > `artist_names` > separators. Test: each step wins when it and
-      all lower steps are present
-- [ ] Canonical JSON for `artist_names`, `mb_artists`, `title_feats` (ADR-0008). Tests: equal lists → equal
-      strings regardless of input key order or whitespace; absent → `''`; property: re-serializing changes nothing
-- [ ] Title feats appended after artist-field artists, deduped. Cases: a feat. artist already in the artist field
-      appears once; property: never empty
-- [ ] `resolve.Listen`: credit identity, primary artist, track key scope. Test: two scrobbles of a song with
-      different credit strings but the same primary artist resolve to one track key
-- [ ] `resolve.Listen`: release key from the submitted `release_name` only. Tests: changing `release_mbid`,
-      `release_group_mbid` or the mapping doesn't change the key; no release name → no release
-- [ ] Album artist order: submitted release artist > primary artist. Tests: "Various Artists" by MBID and by name
-      (any case) → compilation; no release artist → the primary artist
+Re-checked against ADR-0006/0008/0009/0010/0014/0018/0028 and schema.md on 2026-12-05. Changes from the plan:
+
+- The export scan triggered ADR-0010's "stop and ask": four tag spellings the v1 rules missed were each above 0.1 %
+  of listens, and ADR-0009 left the album artist of a multi-artist `release_artist_name` (34 % of listens) open. The
+  owner decided on 2026-12-05 (recorded in the ADR amendments): the release key also strips Complete and Ultimate,
+  a leading "The", a year or ordinal before the label, any trailing group whose last word is "Edition", and
+  "- EP"/"- Single"; the track key strips "Bonus"/"Bonus Track" groups; the album artist is the first artist of
+  the release artist string split by the credit rules. Nothing was derived yet, so this is still key version 1.
+- Packages: `domain/keys` (folds, title keys, version, golden table), `domain/search` (SearchFold),
+  `domain/credits` (split, precedence, canonical JSON), `domain/resolve` (one listen → keys), `domain/time`
+  (LocalTS). The lint test lives in `internal/archtest`.
+- `keys` matches tags case-insensitively on the NFC, trimmed, whitespace-collapsed text and lower-cases only the
+  remainder, so the parsed feat. names keep their spelling for credits. It returns the raw feat. parts; `credits`
+  splits them into names (never-split applies there).
+- The album artist uses only the stored `release_artist_name` (a rebuild has nothing else, ADR-0028); "Various
+  Artists" by MBID can only come from the primary-artist fallback (no source sends a release-artist MBID).
+
+Slices:
+
+- [ ] Export scan (spike 2, moved from M0) on `local/listenbrainz_tilnp_1796421579.zip`: `local/spikes/exportscan`
+      fixed (release MBID and the submitter's release-group MBID), extended (limits, 50 random examples per
+      title-tag class, a tally of bracketed and dashed suffixes) and run. Done when the counts are recorded and each
+      rule below is applied:
+      - ADR-0006: missing `recording_msid` or fractional `listened_at` above 0.1 % → stop and ask; else record.
+      - ADR-0009: missing `release_name` above 10 % → stop and ask; record the `release_artist_name(s)` share.
+      - ADR-0010: a reviewed example the v1 rules strip wrongly, or a missed tag spelling above 0.1 % → stop and
+        ask (it did; answered, see above).
+      - ADR-0018: the largest line, the entry count or the uncompressed total above half its default → stop and ask.
+- [ ] Record the results and the owner's decisions as amendments to ADR-0006/0008/0009/0010/0018; remove their
+      "pending" lines and statuses; update the ADR index and the CLAUDE.md digest; note the result on M0's spike 2
+      line and on question B. Done when `make refcheck` passes and no ADR says "pending" for the scan
+- [ ] `keys.Fold`: NFC, lowercase, trim, collapse whitespace. Test `TestFold`: NFD and NFC "Björk" equal; "Björk" ≠
+      "Bjork"; tabs, newlines and repeated spaces collapse; empty stays empty. Property `TestFoldIdempotent`
+- [ ] `keys.Track` remaster tags: a trailing bracketed or dashed group made only of remaster words (Remaster(ed),
+      a year, Digital(ly), Version). Test `TestTrackRemaster`: "Song - Remastered 2011", "Song (2011 Remaster)",
+      "Song [Remastered]", "Song - 2011 Remaster" → "song"; "Song - Radio Edit - Remastered 2026" → "song - radio
+      edit"; "(Live)", "(Remix)", "(Edit)", "(Demo)", "(Acoustic)", "(… Version)", "(Re-Recorded / Remastered)" stay
+- [ ] `keys.Track` bonus tags: a trailing group "Bonus" or "Bonus Track". Test `TestTrackBonus`: "Song - Bonus
+      Track", "Song (Bonus Track)", "Song (Bonus)" → "song"; "Song (Bonus Remix)" stays
+- [ ] `keys.Track` feat. parts, returned raw: bracketed "(feat. X)", "[ft. X]", "(featuring X)" anywhere; an
+      unbracketed " feat. X" / " ft. X" / " featuring X" up to the end, the next " - " or bracket. Test
+      `TestTrackFeat`: each form; "Waves [feat. A & B] - C Remix" → "waves - c remix" with feat part "A & B";
+      "Song feat. X (Bonus)" → "song"; "(with X)" stays and returns no feat
+- [ ] `keys.Release` edition labels: a trailing bracketed or dashed group made of label words (Deluxe, Super,
+      Expanded, Remaster(ed), Anniversary, Special, Collector's, Complete, Ultimate, Bonus, Track(s)) with an optional
+      leading "The", a year, an ordinal or "N Year", and Edition/Version; or any group whose last word is "Edition";
+      or "EP"/"Single". Groups are stripped from the end repeatedly. Test `TestReleaseLabels`: each label bracketed and
+      dashed, with and without a year; "(The Deluxe Edition)", "(2026 Deluxe Edition)", "(10th Anniversary
+      Edition)", "- The Paradise Edition", "- EP"; nested brackets "(Deluxe (Remastered))"; a non-English title with
+      a label; "(Afro House Version)", "(Edition)", "(International Deluxe Version)" stay
+- [ ] Fallback when stripping leaves nothing ("Remastered", "(Deluxe Edition)", "(feat. X)" as whole titles: the
+      unstripped fold, no feat. parts). Test `TestWholeTitleTags`
+- [ ] `keys.Version = 1` and the golden table `testdata/keys_v1.golden` (track key, feat. parts, release key per
+      input; non-English, nested brackets, whole-title tags). Test `TestGolden`: any changed output fails; the
+      file's SHA-256 is pinned per version, so regenerating v1 without bumping `keys.Version` fails too
+- [ ] `search.Fold`: identity fold + diacritics removed, for search only. Test `TestSearchFold`: "Björk" = "Bjork";
+      "Ø" stays; property: idempotent
+- [ ] Lint test in `internal/archtest`: no `strings.ToLower`, `bytes.ToLower` or import of `x/text/unicode/norm` /
+      `x/text/cases` outside `domain/keys` and `domain/search` (test files included). Test: a fixture tree using
+      `strings.ToLower` (also under an import alias) elsewhere fails; the same call in `domain/keys` passes; the real
+      module passes
+- [ ] `credits.Split`: separators `", "`, `"•"`, `" feat. "`, `" ft. "`, `" featuring "`, any case; trimmed, empties
+      dropped, deduped by `keys.Fold` (first spelling kept). Test `TestSplitSeparators`: each separator; "A, , B";
+      "A, A"; "a, A"; a string that splits to nothing stays one artist
+- [ ] Never-split list. Test `TestSplitNeverSplit`: "Tyler, The Creator" alone, inside "Tyler, The Creator, Frank
+      Ocean", in another case, and not matched inside a longer name ("Tyler, The Creatorz")
+- [ ] Canonical JSON (ADR-0008): `artist_names` and `title_feats` as string arrays, `mb_artists` as objects with the
+      three keys LB sends (`artist_credit_name`, `artist_mbid`, `join_phrase`, in that order; others dropped), compact,
+      no HTML escaping, list order kept, `''` for absent or empty. Tests `TestCanonical*`: equal lists → equal
+      strings regardless of key order or whitespace; absent → `''`; invalid JSON → error; property: re-serializing
+      changes nothing
+- [ ] Source precedence: override (exact raw string) > MusicBrainz list > `artist_names` > separators. Test
+      `TestCreditPrecedence`: each step wins when it and all lower steps are present; the MusicBrainz step carries
+      the MBIDs
+- [ ] Title feats: the raw feat. parts split on the separators plus `" & "` (never-split applies), appended after the
+      artist-field artists, deduped by fold. Test `TestTitleFeats`: "A & B" → two names; a feat. artist already in
+      the artist field appears once; property: a credit is never empty
+- [ ] `resolve.Listen`: credit identity (raw name, canonical lists, title feats), artists with keys, primary artist,
+      track key scoped to the primary artist key. Test: two scrobbles of a song with different credit strings but the
+      same primary artist give one track key
+- [ ] `resolve.Listen` release: key from the submitted `release_name` only, scoped to the album artist key. Tests:
+      changing `release_mbid`, `release_group_mbid` or the mapping doesn't change the key; no release name → no release
+- [ ] Album artist: the first artist of `release_artist_name` split by the credit rules (override, separators,
+      never-split), else the primary artist. Tests: "A, B" → A; no release artist → the primary artist (with its
+      MBID); "Various Artists" by name (any case) and as the primary artist by MBID → compilation
 - [ ] Property: resolution doesn't depend on input order (a shuffled batch resolves every listen the same way)
-- [ ] `time.LocalTS`. Cases: DST spring and fall days, New Year, ISO week 53, a +5:45 zone
+- [ ] `time.LocalTS(listenedAt, *time.Location)`. Test `TestLocalTS`: the DST spring and fall days (Europe/Ljubljana,
+      both sides of each change and the repeated hour), New Year in UTC+1 (UTC Dec 31 23:30 → local Jan 1),
+      ISO week 53 (2026-W53 from local `local_ts`), a +5:45 zone (Asia/Kathmandu)
 
 ## M3 Persistence + ingest
 
@@ -335,7 +378,8 @@ Re-review (`bug-reviewer`, fresh contexts):
 - [ ] Zip walker: entry cap, name validation, only expected entries, nothing extracted. Test: the temp directory
       holds only the upload during the walk
 - [ ] Bounded reader: uncompressed bytes counted while reading (per entry and total); test: a lying header is caught
-- [ ] JSONL reader: max line length, strict decode, bad-line count and cap
+- [ ] JSONL reader: max line length, strict decode, bad-line count and cap. LB writes `listened_at` as `1678376068.0`
+      (every listen in the M2 scan): an integral float literal is accepted, a fractional one rejected (ADR-0006)
 - [ ] `user.json` username vs. the account: mismatch needs confirmation; test: no confirmation → 409, nothing written
 - [ ] Import job: progress, `export` batches through `IngestBatch`, final report (read, inserted, rejected per
       reason, duplicates = read − inserted − rejected), then `AfterBulkWrite(import)`. Test: re-importing the same
