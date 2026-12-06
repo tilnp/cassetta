@@ -134,3 +134,11 @@ func TestFoldQuoteVariants(t *testing.T) {
 		}
 	}
 }
+
+// TestFoldMapsAfterNFC: NFC turns U+1FEF (Greek varia) into the grave accent, which keys as "'"; mapping before NFC
+// left it for a second fold, so Fold wasn't idempotent (found by TestFoldIdempotent).
+func TestFoldMapsAfterNFC(t *testing.T) {
+	if got := keys.Fold("A\u1FEFB"); got != "a'b" {
+		t.Errorf("Fold(%q) = %q, want %q", "A\u1FEFB", got, "a'b")
+	}
+}
