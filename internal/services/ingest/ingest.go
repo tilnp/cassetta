@@ -64,6 +64,9 @@ func (s *Service) IngestBatch(ctx context.Context, accountID int64, origin liste
 				return err
 			}
 		}
+		if err := tx.RecomputeExcluded(ctx, b.written); err != nil {
+			return err
+		}
 		if res.Inserted+res.Updated > 0 {
 			tx.StatsChanged()
 		}
@@ -143,6 +146,7 @@ type batchRun struct {
 	origin  listen.Origin
 	res     *Result
 	r       *resolver
+	written []int64 // listens inserted or re-resolved
 }
 
 // add stores one listen, or counts it as rejected or a duplicate. A sync copy of a stored listen whose LB mapping
@@ -174,16 +178,18 @@ func (b *batchRun) add(raw listen.Raw) error {
 	if err != nil {
 		return err
 	}
-	if _, err := b.tx.InsertListen(b.ctx, persistence.NewListen{
+	id, err := b.tx.InsertListen(b.ctx, persistence.NewListen{
 		AccountID: b.account, ListenedAt: ts, RecordingMSID: raw.RecordingMSID, InsertedAt: raw.InsertedAt,
 		ArtistName: raw.ArtistName, TrackName: raw.TrackName, ReleaseName: raw.ReleaseName,
 		ReleaseArtistName: raw.ReleaseArtistName, ArtistNames: credits.CanonicalNames(raw.ArtistNames),
 		ReleaseGroupMBID: raw.ReleaseGroupMBID, DurationMS: raw.DurationMS, Origin: b.origin,
 		Mapping: mapping, LocalTS: domaintime.LocalTS(ts, b.cfg.tz),
 		TrackID: ids.TrackID, ReleaseID: ids.ReleaseID, CreditID: ids.CreditID,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
+	b.written = append(b.written, id)
 	b.res.Inserted++
 	return nil
 }
@@ -210,6 +216,7 @@ func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.Map
 	if err := b.tx.Reresolve(b.ctx, id, columns, ids); err != nil {
 		return err
 	}
+	b.written = append(b.written, id)
 	b.res.Updated++
 	return nil
 }

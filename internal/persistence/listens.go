@@ -17,6 +17,9 @@ type ListenTx interface {
 	ListenSubmitted(ctx context.Context, id int64) (Submitted, error)
 	// Reresolve stores a listen's new LB mapping and resolved ids (ADR-0017); its submitted columns stay.
 	Reresolve(ctx context.Context, id int64, m MappingColumns, ids Resolution) error
+	// RecomputeExcluded sets bit 2 of each listen's excluded to whether its track, release or a credited artist
+	// is excluded (visibility 2), keeping bit 1 (ADR-0012). It is bit 2's only writer.
+	RecomputeExcluded(ctx context.Context, listenIDs []int64) error
 
 	// Setting is key's value as this transaction sees it; errs.ErrNotFound when it is unset.
 	Setting(ctx context.Context, key string) (json.RawMessage, error)
