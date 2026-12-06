@@ -13,8 +13,8 @@ var (
 	isBonus        = oneOf("bonus")
 )
 
-// Track derives the track title key (ADR-0010): the identity fold with feat. parts and trailing remaster and
-// bonus-track tags stripped. Live, acoustic, remix, edit, demo and version tags stay: they are different
+// Track derives the track title key (ADR-0010): the identity fold with feat. parts and trailing remaster,
+// bonus-track and edition-label tags stripped. Live, acoustic, remix, edit, demo and version tags stay: they are different
 // performances or mixes. The stripped feat. parts are returned for crediting (ADR-0008).
 func Track(title string) TrackTitle {
 	whole := clean(title)
@@ -27,9 +27,10 @@ func Track(title string) TrackTitle {
 	return TrackTitle{Key: key, Feats: feats}
 }
 
-// isTrackTag accepts a group made only of remaster words (Remaster(ed), Digital(ly), Version, a year), or only of
-// "Bonus" and "Track".
+// isTrackTag accepts a group made only of remaster words (Remaster(ed), Digital(ly), Version, a year), only of
+// "Bonus" and "Track", or a release edition label ("(Deluxe Version)", "- The Paradise Edition"); never the store
+// type "EP"/"Single".
 func isTrackTag(ws []string) bool {
 	return allIn(ws, func(w string) bool { return isRemasterWord(w) || isYear(w) }, isRemaster) ||
-		allIn(ws, isBonusWord, isBonus)
+		allIn(ws, isBonusWord, isBonus) || isEditionLabel(ws)
 }

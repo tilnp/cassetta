@@ -383,7 +383,7 @@ without a version bump. Slices:
       bidi marks). Test `TestFoldFormatChars`; golden rows `"\u2060\u2060Butterflies"` and `"Butter\u200Bflies"`
       key as "butterflies". The golden writer escapes Cf runes and `TestGoldenHasNoRawFormatChars` fails on a raw
       one, so no source or testdata file holds an invisible character. Done: tests and `make check` green.
-- [ ] Track key strips the release edition labels (label groups and "… Edition", not EP/Single). Test
+- [x] Track key strips the release edition labels (label groups and "… Edition", not EP/Single). Test
       `TestTrackEditionLabels`; golden row "Black Friday (pretty like the sun) (deluxe version)". Done: green.
 - [ ] Track key: a trailing " - X" and a "[X]" group take the round-bracket form "(X)", repeatedly from the end.
       Test `TestTrackBracketForm`, a perf case in `TestHugeTitlesAreLinear`; golden rows "Waves - Robin Schulz Radio

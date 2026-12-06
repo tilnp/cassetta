@@ -34,7 +34,7 @@ func TestTrackRemaster(t *testing.T) {
 		{in: "Song - 2011 Digital Remaster", key: "song"},
 		{in: "Song – Digitally Remastered", key: "song"},
 		{in: "Song — REMASTERED 2009", key: "song"},
-		{in: "Song (Deluxe) - Remastered", key: "song (deluxe)"},
+		{in: "Song (Deluxe) - Remastered", key: "song"},
 		{in: "Song - Radio Edit - Remastered 2026", key: "song - radio edit"},
 		{in: "Song (Live) [Remastered]", key: "song (live)"},
 		// Different performances and mixes stay.
@@ -65,6 +65,37 @@ func TestTrackBonus(t *testing.T) {
 		{in: "Song - Bonus Track - Remastered", key: "song"},
 		{in: "Song (Bonus Remix)", key: "song (bonus remix)"},
 		{in: "Song (Track)", key: "song (track)"},
+	})
+}
+
+// TestTrackEditionLabels: the release edition labels are stripped from track titles too (owner decision after the
+// export key report, 2026-12-06); the store type "EP"/"Single" is not.
+func TestTrackEditionLabels(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Black Friday (pretty like the sun) (deluxe version)", key: "black friday (pretty like the sun)"},
+		{in: "Song (Deluxe)", key: "song"},
+		{in: "Song - Deluxe Edition", key: "song"},
+		{in: "Song (Super Deluxe Edition)", key: "song"},
+		{in: "Song [Expanded]", key: "song"},
+		{in: "Song (10th Anniversary Edition)", key: "song"},
+		{in: "Song (The Deluxe Edition)", key: "song"},
+		{in: "Song (Complete Edition)", key: "song"},
+		{in: "Song (Ultimate Edition)", key: "song"},
+		{in: "Song - The Paradise Edition", key: "song"},
+		{in: "Song (Collector’s Edition)", key: "song"},
+		{in: "Song (Deluxe Edition) [Remastered]", key: "song"},
+		{in: "Song (feat. X) (Deluxe Version)", key: "song", feats: []string{"X"}},
+		{in: "Song (Live) (Deluxe)", key: "song (live)"},
+		// Not edition labels: they stay.
+		{in: "Song (EP)", key: "song (ep)"},
+		{in: "Song (Single)", key: "song (single)"},
+		{in: "Song (Single Version)", key: "song (single version)"},
+		{in: "Song (Deluxe Remix)", key: "song (deluxe remix)"},
+		{in: "Song (International Deluxe Version)", key: "song (international deluxe version)"},
+		{in: "Song (Edition)", key: "song (edition)"},
+		{in: "Song (Super)", key: "song (super)"},
+		// A whole title that is a label stays.
+		{in: "Deluxe Edition", key: "deluxe edition"},
 	})
 }
 
