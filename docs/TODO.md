@@ -595,12 +595,13 @@ Slices:
 - [x] `entity_mbids` at ingest (insert-if-absent): artist from the credited artists' MBIDs, recording from
       `recording_mbid`, release group from `release_group_mbid`. Tests: no MBID → no row; re-ingest adds none. Done:
       green
-- [ ] `IngestBatch(account, origin, listens)` in `services/ingest`, one write transaction: validate, resolve, find or
+- [x] `IngestBatch(account, origin, listens)` in `services/ingest`, one write transaction: validate, resolve, find or
       create entities, insert with `local_ts` = `LocalTS(listened_at, settings timezone)`; result: inserted,
       updated, duplicates, rejected per reason (logged as counts only). Tests: a listen is stored with its columns;
       `local_ts` matches; each rejection reason counted, nothing written for it; the API and export copies of a
       listen dedupe on `(account_id, listened_at, recording_msid)`; another account's copy is a second listen;
-      stats-changing batches bump `db_generation` once, a no-op batch not at all. Done: green
+      stats-changing batches bump `db_generation` once, a no-op batch not at all; a stored `key_version` other than
+      `keys.Version` refuses the batch (`ErrKeyVersion`, ADR-0028). Done: green
 - [ ] Origin rules (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs changes nothing (the stored
       row is byte-identical); a sync duplicate with a changed mapping updates the mapping columns and re-resolves
       (new credit, MBIDs); an identical sync copy is a no-op; the submitted columns never change. Done: green

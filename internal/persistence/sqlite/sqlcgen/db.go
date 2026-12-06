@@ -63,8 +63,17 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.creditByIdentityStmt, err = db.PrepareContext(ctx, creditByIdentity); err != nil {
 		return nil, fmt.Errorf("error preparing query CreditByIdentity: %w", err)
 	}
+	if q.creditOverridesStmt, err = db.PrepareContext(ctx, creditOverrides); err != nil {
+		return nil, fmt.Errorf("error preparing query CreditOverrides: %w", err)
+	}
 	if q.currentAccountStmt, err = db.PrepareContext(ctx, currentAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CurrentAccount: %w", err)
+	}
+	if q.findListenStmt, err = db.PrepareContext(ctx, findListen); err != nil {
+		return nil, fmt.Errorf("error preparing query FindListen: %w", err)
+	}
+	if q.insertListenStmt, err = db.PrepareContext(ctx, insertListen); err != nil {
+		return nil, fmt.Errorf("error preparing query InsertListen: %w", err)
 	}
 	if q.releaseByKeyStmt, err = db.PrepareContext(ctx, releaseByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ReleaseByKey: %w", err)
@@ -154,9 +163,24 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing creditByIdentityStmt: %w", cerr)
 		}
 	}
+	if q.creditOverridesStmt != nil {
+		if cerr := q.creditOverridesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing creditOverridesStmt: %w", cerr)
+		}
+	}
 	if q.currentAccountStmt != nil {
 		if cerr := q.currentAccountStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing currentAccountStmt: %w", cerr)
+		}
+	}
+	if q.findListenStmt != nil {
+		if cerr := q.findListenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing findListenStmt: %w", cerr)
+		}
+	}
+	if q.insertListenStmt != nil {
+		if cerr := q.insertListenStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing insertListenStmt: %w", cerr)
 		}
 	}
 	if q.releaseByKeyStmt != nil {
@@ -241,7 +265,10 @@ type Queries struct {
 	createReleaseStmt    *sql.Stmt
 	createTrackStmt      *sql.Stmt
 	creditByIdentityStmt *sql.Stmt
+	creditOverridesStmt  *sql.Stmt
 	currentAccountStmt   *sql.Stmt
+	findListenStmt       *sql.Stmt
+	insertListenStmt     *sql.Stmt
 	releaseByKeyStmt     *sql.Stmt
 	seedSettingStmt      *sql.Stmt
 	setCompilationStmt   *sql.Stmt
@@ -267,7 +294,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createReleaseStmt:    q.createReleaseStmt,
 		createTrackStmt:      q.createTrackStmt,
 		creditByIdentityStmt: q.creditByIdentityStmt,
+		creditOverridesStmt:  q.creditOverridesStmt,
 		currentAccountStmt:   q.currentAccountStmt,
+		findListenStmt:       q.findListenStmt,
+		insertListenStmt:     q.insertListenStmt,
 		releaseByKeyStmt:     q.releaseByKeyStmt,
 		seedSettingStmt:      q.seedSettingStmt,
 		setCompilationStmt:   q.setCompilationStmt,
