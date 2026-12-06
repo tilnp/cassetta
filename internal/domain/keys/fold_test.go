@@ -57,3 +57,27 @@ func TestFoldFinalSigma(t *testing.T) {
 		t.Errorf("Fold(ΣΊΣΥΦΟΣ) = %q, Fold(Σίσυφος) = %q; want equal", a, b)
 	}
 }
+
+// TestFoldFormatChars: invisible format characters (Unicode category Cf) are dropped, so a title with a word joiner
+// or zero-width space keys like the plain one (owner decision after the export key report, 2026-12-06). Escapes
+// only: no source file holds a raw invisible character.
+func TestFoldFormatChars(t *testing.T) {
+	cases := []struct{ name, in, want string }{
+		{"word joiners in front", "\u2060\u2060Butterflies", "butterflies"},
+		{"zero-width space inside", "Butter\u200Bflies", "butterflies"},
+		{"zero-width non-joiner and joiner", "A\u200C\u200DB", "ab"},
+		{"byte order mark", "\uFEFFSong", "song"},
+		{"soft hyphen", "Butter\u00ADflies", "butterflies"},
+		{"bidi marks", "\u200ESong\u200F", "song"},
+		{"between spaces", "A \u2060 B", "a b"},
+		{"only format characters", "\u2060\u200B", ""},
+		{"supplementary plane tag", "Song\U000E0001", "song"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := keys.Fold(c.in); got != c.want {
+				t.Errorf("Fold(%q) = %q, want %q", c.in, got, c.want)
+			}
+		})
+	}
+}

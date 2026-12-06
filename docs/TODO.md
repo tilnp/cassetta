@@ -379,7 +379,7 @@ The owner read the local key report (`local/m2-key-report.md`, generated from th
 decided on 2026-12-06. Key version 1 is not released (nothing was derived), so the golden table is regenerated
 without a version bump. Slices:
 
-- [ ] Identity fold drops Unicode format characters (category Cf: U+200B–U+200D, U+2060, U+FEFF, soft hyphen,
+- [x] Identity fold drops Unicode format characters (category Cf: U+200B–U+200D, U+2060, U+FEFF, soft hyphen,
       bidi marks). Test `TestFoldFormatChars`; golden rows `"\u2060\u2060Butterflies"` and `"Butter\u200Bflies"`
       key as "butterflies". The golden writer escapes Cf runes and `TestGoldenHasNoRawFormatChars` fails on a raw
       one, so no source or testdata file holds an invisible character. Done: tests and `make check` green.
