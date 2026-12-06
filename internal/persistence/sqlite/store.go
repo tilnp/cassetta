@@ -16,11 +16,18 @@ type Store struct {
 
 	mu       sync.Mutex
 	prepared *sqlcgen.Queries // on the writer connection, prepared on first use
+
+	bulkExec func(ctx context.Context, query string) error // AfterBulkWrite's statement, on the writer
 }
 
 // NewStore returns a Store over db; migrations is the binary's migration set (EmbeddedMigrations in production).
 func NewStore(db *DB, migrations fs.FS) *Store {
-	return &Store{db: db, migrations: migrations, read: sqlcgen.New(db.Read)}
+	s := &Store{db: db, migrations: migrations, read: sqlcgen.New(db.Read)}
+	s.bulkExec = func(ctx context.Context, query string) error {
+		_, err := s.db.Write.ExecContext(ctx, query)
+		return err
+	}
+	return s
 }
 
 // writer returns the queries prepared on the writer connection. They are prepared on first use, not in NewStore,
