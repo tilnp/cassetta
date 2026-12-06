@@ -669,7 +669,7 @@ or for the docs the text itself) and fixed in its own slice:
       `TestReresolveMovedListen`
 - [x] `cassetta check` reports a missing timezone setting as a broken invariant (`timezone_setting`) with the others,
       instead of failing. Test `TestRunMissingTimezoneSetting`
-- [ ] The ADR-0006 digest row names the `listened_at` bounds
+- [x] The ADR-0006 digest row (CLAUDE.md) names the `listened_at` bounds of its amendment
 
 ## M4 Auth, setup, settings
 
