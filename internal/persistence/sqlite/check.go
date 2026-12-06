@@ -60,23 +60,30 @@ func (c *checkTx) Violations(ctx context.Context) (map[string][]int64, error) {
 }
 
 // foreignKeys adds the rows of foreign_key_check: every reference must point at an existing row (ADR-0003). The
-// table-valued form, because the driver returns no rows for the PRAGMA statement inside a transaction.
+// table-valued form, because the driver returns no rows for the PRAGMA statement inside a transaction. It returns
+// a row per broken reference, so a row breaking two is listed once by DISTINCT. A table without rowids (the key
+// tables, credit_artists) has no id to give: its violation is reported with none.
 func (c *checkTx) foreignKeys(ctx context.Context, out map[string][]int64) error {
-	rows, err := c.tx.QueryContext(ctx, `SELECT "table", rowid, parent, fkid FROM pragma_foreign_key_check`)
+	rows, err := c.tx.QueryContext(ctx,
+		`SELECT DISTINCT "table", rowid FROM pragma_foreign_key_check ORDER BY "table", rowid`)
 	if err != nil {
 		return fmt.Errorf("sqlite: foreign key check: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var (
-			table, parent string
-			rowid         sql.NullInt64
-			fkid          int64
+			table string
+			rowid sql.NullInt64
 		)
-		if err := rows.Scan(&table, &rowid, &parent, &fkid); err != nil {
+		if err := rows.Scan(&table, &rowid); err != nil {
 			return fmt.Errorf("sqlite: foreign key check: %w", err)
 		}
-		out["foreign_key:"+table] = append(out["foreign_key:"+table], rowid.Int64)
+		name := "foreign_key:" + table
+		if rowid.Valid {
+			out[name] = append(out[name], rowid.Int64)
+		} else if out[name] == nil {
+			out[name] = []int64{}
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("sqlite: foreign key check: %w", err)
