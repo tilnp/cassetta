@@ -1,8 +1,9 @@
-# Database schema (planned)
+# Database schema
 
-The target schema, designed up front so later features don't need a redesign. Migration `0001` (M3) creates the
-iteration-1 tables; later iterations add theirs in new migrations. Until then this page is the plan; from M3 on the
-migrations are the source of truth and this page explains them. Reasons are in the ADRs referenced per table.
+The target schema, designed up front so later features don't need a redesign. Migration `00001_init.sql` (M3,
+`internal/persistence/sqlite/migrations`) creates the iteration-1 tables below; later iterations add theirs in new
+migrations. The migrations are the source of truth and this page explains them; the later-iteration tables are
+still the plan. Reasons are in the ADRs referenced per table.
 
 Conventions:
 - Times are unix seconds (UTC) unless named `local_ts`. JSON columns are `TEXT` holding JSON. JSON that is part of a
@@ -29,7 +30,8 @@ CREATE UNIQUE INDEX accounts_one_current ON accounts(is_current) WHERE is_curren
 CREATE TABLE artists (
   id           INTEGER PRIMARY KEY,
   name         TEXT    NOT NULL,                 -- display name: most-played spelling, or an admin rename
-  name_locked  INTEGER NOT NULL DEFAULT 0,       -- 1 after a rename: ingest no longer updates the display name
+  name_locked  INTEGER NOT NULL DEFAULT 0 CHECK (name_locked IN (0, 1)), -- 1 after a rename: ingest no longer
+                                                 -- updates the display name
   visibility   INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
   created_at   INTEGER NOT NULL
 );
@@ -37,8 +39,8 @@ CREATE TABLE releases (
   id             INTEGER PRIMARY KEY,
   artist_id      INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,   -- album artist
   title          TEXT    NOT NULL,
-  title_locked   INTEGER NOT NULL DEFAULT 0,
-  is_compilation INTEGER NOT NULL DEFAULT 0,
+  title_locked   INTEGER NOT NULL DEFAULT 0 CHECK (title_locked IN (0, 1)),
+  is_compilation INTEGER NOT NULL DEFAULT 0 CHECK (is_compilation IN (0, 1)),
   visibility     INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
   created_at     INTEGER NOT NULL
 );
@@ -46,7 +48,7 @@ CREATE TABLE tracks (
   id           INTEGER PRIMARY KEY,
   artist_id    INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,     -- primary artist
   title        TEXT    NOT NULL,
-  title_locked INTEGER NOT NULL DEFAULT 0,
+  title_locked INTEGER NOT NULL DEFAULT 0 CHECK (title_locked IN (0, 1)),
   visibility   INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
   created_at   INTEGER NOT NULL
 );
@@ -79,7 +81,7 @@ CREATE TABLE entity_mbids (
   entity_id  INTEGER NOT NULL,
   mbid       TEXT    NOT NULL,                   -- by kind: artist (mb_artists), release-group (the submitter's
                                                  -- release_group_mbid), recording (recording_mbid)
-  is_primary INTEGER NOT NULL DEFAULT 0,
+  is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),  -- unused until cover art (M12)
   PRIMARY KEY (kind, entity_id, mbid)
 ) WITHOUT ROWID;
 CREATE INDEX entity_mbids_mbid ON entity_mbids(kind, mbid);
@@ -140,7 +142,8 @@ CREATE TABLE listens (
   track_id            INTEGER NOT NULL REFERENCES tracks   ON DELETE RESTRICT,
   release_id          INTEGER          REFERENCES releases ON DELETE RESTRICT,
   credit_id           INTEGER NOT NULL REFERENCES credits  ON DELETE RESTRICT,
-  excluded            INTEGER NOT NULL DEFAULT 0,  -- bit 1 manual, bit 2 via an excluded entity (ADR-0012)
+  excluded            INTEGER NOT NULL DEFAULT 0 CHECK (excluded BETWEEN 0 AND 3), -- bit 1 (value 1) manual, bit 2
+                                                   -- (value 2) via an excluded entity (ADR-0012)
   UNIQUE (account_id, listened_at, recording_msid)
 );
 CREATE INDEX listens_stats   ON listens(account_id, local_ts, excluded, track_id, release_id, credit_id, duration_ms);
@@ -181,8 +184,24 @@ CREATE TABLE sync_runs (                             -- ADR-0017
   error       TEXT                                   -- an error class, never upstream text or personal data
 );
 CREATE TABLE staging_listens (                       -- full/range sync, swapped in atomically
-  run_id INTEGER NOT NULL REFERENCES sync_runs ON DELETE CASCADE   -- owned by its run (ADR-0003)
-  -- + the submitted and LB mapping listen columns
+  run_id              INTEGER NOT NULL REFERENCES sync_runs ON DELETE CASCADE, -- owned by its run (ADR-0003)
+  -- the submitted columns of listens (origin is always 'api') and its LB mapping columns, as in listens
+  listened_at         INTEGER NOT NULL,
+  recording_msid      TEXT    NOT NULL,
+  inserted_at         INTEGER,
+  artist_name         TEXT    NOT NULL,
+  track_name          TEXT    NOT NULL,
+  release_name        TEXT,
+  release_artist_name TEXT,
+  artist_names        TEXT,
+  release_group_mbid  TEXT,
+  duration_ms         INTEGER,
+  recording_mbid      TEXT,
+  release_mbid        TEXT,
+  caa_release_mbid    TEXT,
+  artist_mbids        TEXT,
+  mb_artists          TEXT,
+  UNIQUE (run_id, listened_at, recording_msid)           -- a listen LB pages twice is staged once
 );
 CREATE TABLE import_jobs (                           -- ADR-0018
   id         INTEGER PRIMARY KEY,
