@@ -6,12 +6,14 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
 	_ "time/tzdata" // zones must not depend on the system's zoneinfo
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
@@ -75,9 +77,12 @@ func creditJSON(ctx context.Context, tx persistence.CheckTx) ([]int64, error) {
 	return ids, err
 }
 
-// timezone loads the timezone setting; nil when it doesn't name an IANA zone (ADR-0014).
+// timezone loads the timezone setting; nil when it is missing or doesn't name an IANA zone (ADR-0014).
 func timezone(ctx context.Context, tx persistence.CheckTx) (*time.Location, error) {
 	v, err := tx.Setting(ctx, persistence.SettingTimezone)
+	if errors.Is(err, errs.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}

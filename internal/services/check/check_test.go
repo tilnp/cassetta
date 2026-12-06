@@ -117,3 +117,15 @@ func TestRunBadTimezoneSetting(t *testing.T) {
 		}
 	}
 }
+
+// TestRunMissingTimezoneSetting (review): a missing setting is a broken invariant, reported with the others, not an
+// error that hides them.
+func TestRunMissingTimezoneSetting(t *testing.T) {
+	s, db := ingested(t)
+	sqlExec(t, db, "DELETE FROM settings WHERE key = 'timezone'",
+		`INSERT INTO artists (id, name, created_at) VALUES (99, 'Orphan', 0)`)
+	got := run(t, s)
+	if len(got) != 2 || got[0].Invariant != "orphan_artist" || got[1].Invariant != "timezone_setting" {
+		t.Fatalf("%+v, want orphan_artist and timezone_setting", got)
+	}
+}
