@@ -404,7 +404,7 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
 - [x] Identity fold maps the dash variants U+2010–U+2015, U+2212, U+FE58, U+FE63, U+FF0D to "-". Test
       `TestFoldDashVariants`; golden rows "G\u2010Eazy" and "Anne\u2010Marie" (escapes; the golden writer escapes
       format characters and non-ASCII dashes through `internal/testutil/golden`). Done: green.
-- [ ] Resolution golden table `internal/domain/resolve/testdata/resolve.golden`, pinned by SHA-256, generated from
+- [x] Resolution golden table `internal/domain/resolve/testdata/resolve.golden`, pinned by SHA-256, generated from
       the current rules: Avicii/Kygo, Cloud/Heino, The Walkers (order only), John Summit/Britney Spears, G-Eazy
       (MBIDs), Klangkarussell, GIVVEN (an LB name with a separator). Test `TestResolveGolden`. Done: green.
 - [ ] The MusicBrainz list is no longer an artist source: override > `artist_names` > separators; MBIDs attach to
