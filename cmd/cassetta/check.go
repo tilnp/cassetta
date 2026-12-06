@@ -51,17 +51,23 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer func() { _ = db.Close() }()
-	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-	current, err := store.MigrationsCurrent(ctx)
+	migrations, err := sqlite.Migrations(ctx, db.Read, sqlite.EmbeddedMigrations())
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
 		return 1
 	}
-	if !current {
-		_, _ = fmt.Fprintln(stderr, "cassetta check: the database's migrations differ from this binary's: "+
+	switch migrations.Status() {
+	case sqlite.MigrationsBehind:
+		_, _ = fmt.Fprintln(stderr, "cassetta check: the database lacks this version's migrations: "+
 			"start `cassetta serve` of this version once to migrate it")
 		return 1
+	case sqlite.MigrationsAhead:
+		_, _ = fmt.Fprintln(stderr, "cassetta check: a newer version of cassetta migrated the database: "+
+			"check it with that version")
+		return 1
+	case sqlite.MigrationsCurrent:
 	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	violations, err := check.Run(ctx, store)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)

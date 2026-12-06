@@ -76,7 +76,7 @@ func TestCheckRefusesAnUnmigratedDatabase(t *testing.T) {
 	}
 	_ = db.Close()
 	code, _, errOut := runCheck(t, dir)
-	if code != 1 || !strings.Contains(errOut, "migrat") {
+	if code != 1 || !strings.Contains(errOut, "migrat") || !strings.Contains(errOut, "cassetta serve") {
 		t.Fatalf("exit %d, stderr %q", code, errOut)
 	}
 
@@ -86,6 +86,16 @@ func TestCheckRefusesAnUnmigratedDatabase(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(empty); len(entries) != 0 {
 		t.Fatalf("check created %d files in an empty data directory", len(entries))
+	}
+}
+
+// TestCheckRefusesANewerDatabase (review): a database migrated by a newer binary (an image rolled back) is that
+// binary's to check; serving this version wouldn't migrate it back.
+func TestCheckRefusesANewerDatabase(t *testing.T) {
+	dir := checkDir(t, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1)")
+	code, _, errOut := runCheck(t, dir)
+	if code != 1 || !strings.Contains(errOut, "newer") || strings.Contains(errOut, "serve") {
+		t.Fatalf("exit %d, stderr %q: want the newer version named, not serve", code, errOut)
 	}
 }
 

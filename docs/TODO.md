@@ -698,7 +698,8 @@ minor at confidence ≥ 50, each verified with a failing test and fixed in its o
       a 0 per row. Test `TestViolations`
 - [x] `synth` terminates with one artist (a multi-artist credit looped forever): the credit's size is drawn once,
       at most the number of artists. Test `TestSmallCatalogs`
-- [ ] `cassetta check` on a database newer than the binary says so, instead of advising `serve` to migrate it
+- [x] `cassetta check` on a database newer than the binary says so, instead of advising `serve` to migrate it
+      (goose has nothing to apply there). Test `TestCheckRefusesANewerDatabase`
 - [ ] The read pool sees the statistics of every ANALYZE, not only the first (SQLite loads them with the schema,
       and a repeated ANALYZE doesn't change the schema cookie)
 
