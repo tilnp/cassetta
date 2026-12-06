@@ -643,10 +643,10 @@ Slices:
 - [x] `internal/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
       credits, releases and MBIDs). Test: the same seed gives the same output, another seed another; the shape
       (valid, strictly increasing `listened_at`, recent years denser, skewed popularity, canonical MBIDs). Done: green
-- [ ] Ingest throughput benchmark (`make bench`, build tag `bench`): 1M `internal/synth` listens through
+- [x] Ingest throughput benchmark (`make bench`, build tag `bench`): 1M `internal/synth` listens through
       `IngestBatch` in batches of 1,000 with the covering indexes, **≥ 10,000 listens/s** (M0 measured 32.7k/s with
-      the narrower indexes); below that → stop and ask (ADR-0013 amendment item 6). Done: the measured rate is
-      recorded in ADR-0013
+      the narrower indexes); below that → stop and ask (ADR-0013 amendment item 6). Done: 15,481 listens/s, recorded
+      in ADR-0013 with ANALYZE, a re-map batch, orphan deletes, the timezone rebuild and `cassetta check` at 1M
 - [ ] Docs: architecture.md (status, packages), schema.md (it explains migration `00001`), README (`cassetta check`,
       `make bench`, `make gen`). Done: `make check` green
 

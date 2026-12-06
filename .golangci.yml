@@ -1,6 +1,7 @@
 version: "2"
 run:
   timeout: 5m
+  build-tags: [bench] # make bench's files: linted and typechecked by make check
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
   enable: [bodyclose, errorlint, gosec, misspell, nilerr, noctx, revive, rowserrcheck, sqlclosecheck, unparam]

@@ -92,6 +92,25 @@ Accepted by the owner after the benchmark above:
 Not chosen: the mattn/go-sqlite3 driver (about 2× faster, but loses the static build and adds cgo to the image), and
 a daily rollup (fast at any range, but a second source of truth to keep in sync under merges).
 
+## M3 measurements (2026-12-06)
+
+`make bench` (`internal/bench`, build tag `bench`) on the development machine, with the covering indexes of the
+amendment: 1M `internal/synth` listens of the M0 shape (`synth.M0(1)`) through `IngestBatch` (resolution, display
+names, MBIDs, excluded bits) in batches of 1,000.
+
+| Operation at 1M listens | Time |
+|---|---|
+| ingest (export batches of 1,000) | 64.6 s: **15,481 listens/s** (floor 10,000: met; M0's 32.7k/s had narrow indexes and no resolution) |
+| `ANALYZE` after the import | 1.1 s |
+| a sync batch re-mapping 1,000 listens (re-resolve, orphan cleanup, MBID refresh, compilation recompute) | 1.8 s |
+| deleting an orphaned credit and track | < 1 ms: with planner statistics, SQLite's foreign key lookup on `listens` skip-scans the covering indexes (few `account_id` values), so `listens` needs no per-entity index for it |
+| timezone rebuild (ADR-0014), incl. `ANALYZE` | 12.3 s |
+| `cassetta check` | 2.3 s |
+| database file | 505 MB |
+
+`make bench` fails below the floor; it isn't part of `make check` (minutes, machine-dependent). M7 adds the stats
+benchmarks to it.
+
 ## Consequences
 
 - Stats are always consistent with edits; the cache is invalidated by every stats-changing write (generation bump),
