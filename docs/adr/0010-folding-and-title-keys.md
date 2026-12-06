@@ -78,6 +78,9 @@ without a version bump and regenerate the golden table:
   LB's MusicBrainz mapping spells "G\u2010Eazy" and "Anne\u2010Marie" with U+2010 where scrobblers send "-". A
   spaced en or em dash in a title becomes " - ", still a dashed tail. Golden tables store these characters as
   escapes.
+- The **identity fold** maps apostrophe variants (U+2019, U+2018, U+02BC, U+2032 and the grave accent "`") to "'"
+  and double-quote variants (U+201C, U+201D, U+201E, U+2033) to '"' (third decision of 2026-12-06): a scrobbler's
+  "Rag\u2019n\u2019Bone Man" and "Rag'n'Bone Man" were two artists. Golden tables store them as escapes.
 - The **track title key** also strips the release edition labels: a label group ("(Deluxe Version)", "(Super
   Deluxe Edition)", "(10th Anniversary Edition)") or any group ending in "Edition" ("- The Paradise Edition"),
   repeatedly from the end like the remaster and bonus tags. A song taken from a deluxe edition is the same

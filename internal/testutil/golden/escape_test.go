@@ -13,6 +13,8 @@ func TestEscape(t *testing.T) {
 		"a\u2060b":              `a\u2060b`,
 		"G\u2010Eazy":           `G\u2010Eazy`,
 		"Song \u2013 Live":      `Song \u2013 Live`,
+		"Rag\u2019n\u2019Bone":  `Rag\u2019n\u2019Bone`,
+		"\u201CA\u201D \u2033":  `\u201CA\u201D \u2033`,
 		"x\uFF0Dy":              `x\uFF0Dy`,
 		"Song\U000E0001":        `Song\uDB40\uDC01`,
 		"Björk, 東京, 🦋, Σίσυφος": "Björk, 東京, 🦋, Σίσυφος",
