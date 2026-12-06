@@ -13,6 +13,10 @@ type ListenTx interface {
 	FindListen(ctx context.Context, accountID, listenedAt int64, recordingMSID string) (StoredListen, bool, error)
 	// InsertListen inserts a new listen.
 	InsertListen(ctx context.Context, l NewListen) (int64, error)
+	// ListenSubmitted reads a stored listen's submitted columns and resolved ids, for re-resolution.
+	ListenSubmitted(ctx context.Context, id int64) (Submitted, error)
+	// Reresolve stores a listen's new LB mapping and resolved ids (ADR-0017); its submitted columns stay.
+	Reresolve(ctx context.Context, id int64, m MappingColumns, ids Resolution) error
 
 	// Setting is key's value as this transaction sees it; errs.ErrNotFound when it is unset.
 	Setting(ctx context.Context, key string) (json.RawMessage, error)
@@ -55,4 +59,23 @@ type NewListen struct {
 	TrackID           int64
 	ReleaseID         int64 // 0: no release
 	CreditID          int64
+}
+
+// Submitted is what re-resolution reads of a stored listen: the submitted columns resolution uses ("" for NULL,
+// ArtistNames as canonical JSON) and the ids the listen resolves to now.
+type Submitted struct {
+	ArtistName        string
+	TrackName         string
+	ReleaseName       string
+	ReleaseArtistName string
+	ArtistNames       string
+	ReleaseGroupMBID  string
+	Resolution
+}
+
+// Resolution is the catalog entities a listen resolves to.
+type Resolution struct {
+	TrackID   int64
+	ReleaseID int64 // 0: no release
+	CreditID  int64
 }

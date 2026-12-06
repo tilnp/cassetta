@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
@@ -72,3 +73,33 @@ func (t *Tx) CreditOverrides(ctx context.Context) (map[string][]string, error) {
 
 // nullInt stores 0 as NULL.
 func nullInt(n int64) sql.NullInt64 { return sql.NullInt64{Int64: n, Valid: n != 0} }
+
+// ListenSubmitted reads a stored listen's submitted columns and resolved ids.
+func (t *Tx) ListenSubmitted(ctx context.Context, id int64) (persistence.Submitted, error) {
+	r, err := t.q.ListenSubmitted(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return persistence.Submitted{}, fmt.Errorf("sqlite: listen %d: %w", id, errs.ErrNotFound)
+	}
+	if err != nil {
+		return persistence.Submitted{}, fmt.Errorf("sqlite: listen submitted: %w", err)
+	}
+	return persistence.Submitted{
+		ArtistName: r.ArtistName, TrackName: r.TrackName, ReleaseName: r.ReleaseName.String,
+		ReleaseArtistName: r.ReleaseArtistName.String, ArtistNames: r.ArtistNames.String,
+		ReleaseGroupMBID: r.ReleaseGroupMbid.String,
+		Resolution:       persistence.Resolution{TrackID: r.TrackID, ReleaseID: r.ReleaseID.Int64, CreditID: r.CreditID},
+	}, nil
+}
+
+// Reresolve stores a listen's new LB mapping and resolved ids; the submitted columns stay as they are.
+func (t *Tx) Reresolve(ctx context.Context, id int64, m persistence.MappingColumns, ids persistence.Resolution) error {
+	if err := t.q.Reresolve(ctx, sqlcgen.ReresolveParams{
+		RecordingMbid: nullString(m.RecordingMBID), ReleaseMbid: nullString(m.ReleaseMBID),
+		CaaReleaseMbid: nullString(m.CAAReleaseMBID), ArtistMbids: nullString(m.ArtistMBIDs),
+		MbArtists: nullString(m.MBArtists), TrackID: ids.TrackID, ReleaseID: nullInt(ids.ReleaseID),
+		CreditID: ids.CreditID, ID: id,
+	}); err != nil {
+		return fmt.Errorf("sqlite: re-resolve listen: %w", err)
+	}
+	return nil
+}

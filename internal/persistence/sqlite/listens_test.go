@@ -97,3 +97,33 @@ func TestSettingAndOverridesInTx(t *testing.T) {
 		}
 	})
 }
+
+func TestReresolveKeepsTheSubmittedColumns(t *testing.T) {
+	db := catalogFixture(t) // listen 1: account 1, track 1, release 1, credit 1
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db, `INSERT INTO tracks (id, artist_id, title, created_at) VALUES (2, 2, 'U', 0)`,
+		`INSERT INTO credits (id, raw_name, primary_artist_id, display_name) VALUES (2, 'B', 2, 'B')`,
+		`INSERT INTO credit_artists (credit_id, position, artist_id, credited_name) VALUES (2, 0, 2, 'B')`)
+	before := queryStrings(t, db, `SELECT artist_name || track_name || listened_at || recording_msid || origin || local_ts FROM listens WHERE id = 1`)
+	inTx(t, s, func(tx persistence.Tx) {
+		sub, err := tx.ListenSubmitted(t.Context(), 1)
+		if err != nil || sub.ArtistName != "A, B" || sub.TrackName != "T" || sub.ReleaseName != "" ||
+			sub.Resolution != (persistence.Resolution{TrackID: 1, ReleaseID: 1, CreditID: 1}) {
+			t.Fatalf("ListenSubmitted = %+v, %v", sub, err)
+		}
+		if err := tx.Reresolve(t.Context(), 1, persistence.MappingColumns{RecordingMBID: "rec", MBArtists: `[{}]`},
+			persistence.Resolution{TrackID: 2, CreditID: 2}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.ListenSubmitted(t.Context(), 99); !errors.Is(err, errs.ErrNotFound) {
+			t.Fatalf("a missing listen: %v", err)
+		}
+	})
+	if after := queryStrings(t, db, `SELECT artist_name || track_name || listened_at || recording_msid || origin || local_ts FROM listens WHERE id = 1`); !slices.Equal(before, after) {
+		t.Fatalf("submitted columns changed: %q → %q", before, after)
+	}
+	got := queryStrings(t, db, `SELECT quote(recording_mbid) || quote(release_mbid) || quote(mb_artists) || quote(track_id) || quote(release_id) || quote(credit_id) FROM listens WHERE id = 1`)
+	if want := []string{`'rec'NULL'[{}]'2NULL2`}; !slices.Equal(got, want) {
+		t.Fatalf("after Reresolve %q, want %q", got, want)
+	}
+}

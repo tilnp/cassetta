@@ -145,51 +145,97 @@ type batchRun struct {
 	r       *resolver
 }
 
-// add stores one listen, or counts it as rejected or a duplicate.
+// add stores one listen, or counts it as rejected or a duplicate. A sync copy of a stored listen whose LB mapping
+// changed updates the mapping and re-resolves the listen (ADR-0017); any other copy changes nothing (ADR-0006).
 func (b *batchRun) add(raw listen.Raw) error {
 	ts, reason := listen.Validate(raw)
 	if reason != listen.Valid {
 		b.res.Rejected[reason]++
 		return nil
 	}
-	if _, found, err := b.tx.FindListen(b.ctx, b.account, ts, raw.RecordingMSID); err != nil {
+	mapping := mappingColumns(raw.Mapping)
+	stored, found, err := b.tx.FindListen(b.ctx, b.account, ts, raw.RecordingMSID)
+	if err != nil {
 		return err
-	} else if found {
-		b.res.Duplicates++
-		return nil
 	}
-	res, err := resolve.Listen(input(raw), b.cfg.rules)
-	if err != nil { // Validate rejects blank names first; this keeps the rule in one place if they ever diverge
+	if found {
+		if b.origin != listen.OriginAPI || stored.Mapping == mapping {
+			b.res.Duplicates++
+			return nil
+		}
+		return b.reresolve(stored.ID, raw.Mapping, mapping)
+	}
+	ids, err := b.entities(input(raw), raw.ReleaseGroupMBID)
+	if errors.Is(err, resolve.ErrBlankArtist) || errors.Is(err, resolve.ErrBlankTrack) {
+		// Validate rejects blank names first; this keeps the rule in one place if they ever diverge.
 		b.res.Rejected[blankReason(err)]++
 		return nil
 	}
-	creditID, err := b.r.credit(res)
 	if err != nil {
 		return err
 	}
-	track, rel, err := b.r.trackAndRelease(res)
-	if err != nil {
-		return err
-	}
-	if err := b.r.addMBIDs(track, rel, raw.Mapping.RecordingMBID, raw.ReleaseGroupMBID); err != nil {
-		return err
-	}
-	l := persistence.NewListen{
+	if _, err := b.tx.InsertListen(b.ctx, persistence.NewListen{
 		AccountID: b.account, ListenedAt: ts, RecordingMSID: raw.RecordingMSID, InsertedAt: raw.InsertedAt,
 		ArtistName: raw.ArtistName, TrackName: raw.TrackName, ReleaseName: raw.ReleaseName,
 		ReleaseArtistName: raw.ReleaseArtistName, ArtistNames: credits.CanonicalNames(raw.ArtistNames),
 		ReleaseGroupMBID: raw.ReleaseGroupMBID, DurationMS: raw.DurationMS, Origin: b.origin,
-		Mapping: mappingColumns(raw.Mapping), LocalTS: domaintime.LocalTS(ts, b.cfg.tz),
-		TrackID: track.ID, CreditID: creditID,
-	}
-	if rel != nil {
-		l.ReleaseID = rel.ID
-	}
-	if _, err := b.tx.InsertListen(b.ctx, l); err != nil {
+		Mapping: mapping, LocalTS: domaintime.LocalTS(ts, b.cfg.tz),
+		TrackID: ids.TrackID, ReleaseID: ids.ReleaseID, CreditID: ids.CreditID,
+	}); err != nil {
 		return err
 	}
 	b.res.Inserted++
 	return nil
+}
+
+// reresolve stores a stored listen's new LB mapping and resolves it again from its stored submitted columns: the
+// copy's own submitted columns are never used (ADR-0006).
+func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.MappingColumns) error {
+	sub, err := b.tx.ListenSubmitted(b.ctx, id)
+	if err != nil {
+		return err
+	}
+	names, err := credits.ParseNames(sub.ArtistNames)
+	if err != nil {
+		return fmt.Errorf("ingest: stored artist_names of listen %d: %w", id, err)
+	}
+	ids, err := b.entities(resolve.Input{
+		ArtistName: sub.ArtistName, TrackName: sub.TrackName, ArtistNames: names, ReleaseName: sub.ReleaseName,
+		ReleaseArtistName: sub.ReleaseArtistName, MBArtists: m.MBArtists, ReleaseGroupMBID: sub.ReleaseGroupMBID,
+		RecordingMBID: m.RecordingMBID, ReleaseMBID: m.ReleaseMBID,
+	}, sub.ReleaseGroupMBID)
+	if err != nil {
+		return err
+	}
+	if err := b.tx.Reresolve(b.ctx, id, columns, ids); err != nil {
+		return err
+	}
+	b.res.Updated++
+	return nil
+}
+
+// entities resolves a listen and finds or creates its credit, track and release, recording their MBIDs.
+func (b *batchRun) entities(in resolve.Input, releaseGroupMBID string) (persistence.Resolution, error) {
+	res, err := resolve.Listen(in, b.cfg.rules)
+	if err != nil {
+		return persistence.Resolution{}, err
+	}
+	creditID, err := b.r.credit(res)
+	if err != nil {
+		return persistence.Resolution{}, err
+	}
+	track, rel, err := b.r.trackAndRelease(res)
+	if err != nil {
+		return persistence.Resolution{}, err
+	}
+	if err := b.r.addMBIDs(track, rel, in.RecordingMBID, releaseGroupMBID); err != nil {
+		return persistence.Resolution{}, err
+	}
+	ids := persistence.Resolution{TrackID: track.ID, CreditID: creditID}
+	if rel != nil {
+		ids.ReleaseID = rel.ID
+	}
+	return ids, nil
 }
 
 func blankReason(err error) listen.Reason {

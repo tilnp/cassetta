@@ -134,3 +134,72 @@ func (q *Queries) InsertListen(ctx context.Context, arg InsertListenParams) (int
 	err := row.Scan(&id)
 	return id, err
 }
+
+const listenSubmitted = `-- name: ListenSubmitted :one
+SELECT artist_name, track_name, release_name, release_artist_name, artist_names, release_group_mbid,
+       track_id, release_id, credit_id
+FROM listens WHERE id = ?
+`
+
+type ListenSubmittedRow struct {
+	ArtistName        string
+	TrackName         string
+	ReleaseName       sql.NullString
+	ReleaseArtistName sql.NullString
+	ArtistNames       sql.NullString
+	ReleaseGroupMbid  sql.NullString
+	TrackID           int64
+	ReleaseID         sql.NullInt64
+	CreditID          int64
+}
+
+func (q *Queries) ListenSubmitted(ctx context.Context, id int64) (ListenSubmittedRow, error) {
+	row := q.queryRow(ctx, q.listenSubmittedStmt, listenSubmitted, id)
+	var i ListenSubmittedRow
+	err := row.Scan(
+		&i.ArtistName,
+		&i.TrackName,
+		&i.ReleaseName,
+		&i.ReleaseArtistName,
+		&i.ArtistNames,
+		&i.ReleaseGroupMbid,
+		&i.TrackID,
+		&i.ReleaseID,
+		&i.CreditID,
+	)
+	return i, err
+}
+
+const reresolve = `-- name: Reresolve :exec
+UPDATE listens SET
+  recording_mbid = ?, release_mbid = ?, caa_release_mbid = ?, artist_mbids = ?, mb_artists = ?,
+  track_id = ?, release_id = ?, credit_id = ?
+WHERE id = ?
+`
+
+type ReresolveParams struct {
+	RecordingMbid  sql.NullString
+	ReleaseMbid    sql.NullString
+	CaaReleaseMbid sql.NullString
+	ArtistMbids    sql.NullString
+	MbArtists      sql.NullString
+	TrackID        int64
+	ReleaseID      sql.NullInt64
+	CreditID       int64
+	ID             int64
+}
+
+func (q *Queries) Reresolve(ctx context.Context, arg ReresolveParams) error {
+	_, err := q.exec(ctx, q.reresolveStmt, reresolve,
+		arg.RecordingMbid,
+		arg.ReleaseMbid,
+		arg.CaaReleaseMbid,
+		arg.ArtistMbids,
+		arg.MbArtists,
+		arg.TrackID,
+		arg.ReleaseID,
+		arg.CreditID,
+		arg.ID,
+	)
+	return err
+}
