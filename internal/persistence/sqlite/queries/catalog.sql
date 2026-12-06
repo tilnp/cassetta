@@ -45,3 +45,7 @@ INSERT INTO release_keys (scope_artist_id, key, release_id) VALUES (?, ?, ?);
 
 -- name: SetCompilation :exec
 UPDATE releases SET is_compilation = ? WHERE id = ?;
+
+-- name: AddMBID :exec
+INSERT INTO entity_mbids (kind, entity_id, mbid) VALUES (?, ?, ?)
+ON CONFLICT (kind, entity_id, mbid) DO NOTHING;

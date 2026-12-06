@@ -121,3 +121,24 @@ func TestTracksAndReleases(t *testing.T) {
 		}
 	})
 }
+
+func TestAddMBID(t *testing.T) {
+	db := migrated(t)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	inTx(t, s, func(tx persistence.Tx) {
+		for range 2 {
+			for _, k := range []persistence.Kind{persistence.KindArtist, persistence.KindTrack, persistence.KindRelease} {
+				if err := tx.AddMBID(t.Context(), k, 7, "mbid"); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := tx.AddMBID(t.Context(), "label", 7, "mbid"); err == nil {
+			t.Fatal("an unknown kind was stored")
+		}
+	})
+	got := queryStrings(t, db, "SELECT kind || ' ' || entity_id || ' ' || mbid || ' ' || is_primary FROM entity_mbids ORDER BY kind")
+	if want := []string{"artist 7 mbid 0", "release 7 mbid 0", "track 7 mbid 0"}; !slices.Equal(got, want) {
+		t.Fatalf("entity_mbids %q, want %q", got, want)
+	}
+}

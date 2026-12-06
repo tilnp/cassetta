@@ -139,3 +139,11 @@ func (t *Tx) SetCompilation(ctx context.Context, releaseID int64, compilation bo
 	}
 	return nil
 }
+
+// AddMBID records an MBID of an entity unless it is recorded already.
+func (t *Tx) AddMBID(ctx context.Context, kind persistence.Kind, entityID int64, mbid string) error {
+	if err := t.q.AddMBID(ctx, sqlcgen.AddMBIDParams{Kind: string(kind), EntityID: entityID, Mbid: mbid}); err != nil {
+		return fmt.Errorf("sqlite: add %s mbid: %w", kind, err)
+	}
+	return nil
+}

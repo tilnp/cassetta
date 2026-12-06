@@ -79,8 +79,9 @@ CREATE INDEX track_keys_track ON track_keys(track_id);
 CREATE TABLE entity_mbids (
   kind       TEXT    NOT NULL CHECK (kind IN ('artist', 'release', 'track')),
   entity_id  INTEGER NOT NULL,
-  mbid       TEXT    NOT NULL,                   -- by kind: artist (mb_artists), release-group (the submitter's
-                                                 -- release_group_mbid), recording (recording_mbid)
+  mbid       TEXT    NOT NULL,                   -- by kind: artist (its credit_artists.mbid, lent by mb_artists),
+                                                 -- release-group (the submitter's release_group_mbid), recording
+                                                 -- (recording_mbid); only canonical MBIDs (lowercase UUIDs)
   is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),  -- unused until cover art (M12)
   PRIMARY KEY (kind, entity_id, mbid)
 ) WITHOUT ROWID;

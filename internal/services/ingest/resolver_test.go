@@ -201,3 +201,58 @@ func TestResolverCompilation(t *testing.T) {
 		t.Fatalf("releases %q, want %q", got, want)
 	}
 }
+
+const (
+	mbidA   = "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
+	mbidRec = "b1a9c0e9-d987-4042-ae91-78d6a3267d69"
+	mbidRG  = "f5093c06-23e3-404f-aeaa-40f72885ee3a"
+)
+
+// TestResolverMBIDs: entity_mbids come from their source fields (docs/schema.md): an artist's from its credited
+// MBID, a track's from recording_mbid, a release's from release_group_mbid; only canonical MBIDs, each once.
+func TestResolverMBIDs(t *testing.T) {
+	s, db := testStore(t)
+	withMBIDs := resolved(t, resolve.Input{
+		ArtistName: "A, B", TrackName: "T", ReleaseName: "R",
+		MBArtists: []credits.MBArtist{{CreditName: "A", MBID: mbidA}, {CreditName: "B", MBID: "not-an-mbid"}},
+	})
+	bare := resolved(t, resolve.Input{ArtistName: "C", TrackName: "U", ReleaseName: "S"})
+	ingestOnce := func() {
+		withResolver(t, s, func(r *resolver) {
+			for _, l := range []struct {
+				res      resolve.Resolved
+				rec, rgr string
+			}{{withMBIDs, mbidRec, mbidRG}, {withMBIDs, mbidRec, mbidRG}, {bare, "", ""}, {bare, "x", "F5093C06-23E3-404F-AEAA-40F72885EE3A"}} {
+				if _, err := r.credit(l.res); err != nil {
+					t.Fatal(err)
+				}
+				tr, rel, err := r.trackAndRelease(l.res)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := r.addMBIDs(tr, rel, l.rec, l.rgr); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+	ingestOnce()
+	ingestOnce() // a re-ingest adds none
+	got := sqlStrings(t, db, `SELECT kind || ' ' || mbid FROM entity_mbids ORDER BY kind, mbid`)
+	want := []string{"artist " + mbidA, "release " + mbidRG, "track " + mbidRec}
+	if !slices.Equal(got, want) {
+		t.Fatalf("entity_mbids %q, want %q", got, want)
+	}
+}
+
+func TestIsMBID(t *testing.T) {
+	for s, want := range map[string]bool{
+		mbidA: true, resolve.VariousArtistsMBID: true, "": false, "x": false, "0383DADF-2A4E-4D10-A46A-E9E041DA8EB3": false,
+		mbidA + " ": false, "0383dadf2a4e4d10a46ae9e041da8eb3": false, "0383dadf-2a4e-4d10-a46a-e9e041da8eb": false,
+		"g383dadf-2a4e-4d10-a46a-e9e041da8eb3": false, "0383dadf-2a4e-4d10-a46a+e9e041da8eb3": false,
+	} {
+		if got := isMBID(s); got != want {
+			t.Errorf("isMBID(%q) = %v", s, got)
+		}
+	}
+}

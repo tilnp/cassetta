@@ -22,6 +22,13 @@ type resolver struct {
 	credits  map[resolve.CreditIdentity]int64
 	tracks   map[scopedKey]persistence.Entity
 	releases map[scopedKey]persistence.Release
+	mbids    map[entityMBID]bool // recorded in this batch
+}
+
+type entityMBID struct {
+	kind persistence.Kind
+	id   int64
+	mbid string
 }
 
 // scopedKey is a track or release key under its scope artist.
@@ -37,6 +44,7 @@ func newResolver(ctx context.Context, tx persistence.Tx, now time.Time) *resolve
 		credits:  map[resolve.CreditIdentity]int64{},
 		tracks:   map[scopedKey]persistence.Entity{},
 		releases: map[scopedKey]persistence.Release{},
+		mbids:    map[entityMBID]bool{},
 	}
 }
 
@@ -87,6 +95,12 @@ func (r *resolver) credit(res resolve.Resolved) (int64, error) {
 		c.DisplayName = strings.Join(names, ", ")
 		if id, err = r.tx.CreateCredit(r.ctx, c); err != nil {
 			return 0, err
+		}
+		// An artist's MBIDs are its credited ones, so they are recorded with the credit that brings them.
+		for _, a := range c.Artists {
+			if err := r.addMBID(persistence.KindArtist, a.ArtistID, a.MBID); err != nil {
+				return 0, err
+			}
 		}
 	}
 	r.credits[res.Credit] = id
@@ -148,4 +162,50 @@ func (r *resolver) release(res resolve.Release) (*persistence.Release, error) {
 	}
 	r.releases[rk] = rel
 	return &rel, nil
+}
+
+// addMBIDs records a listen's track MBID (its recording_mbid) and release MBID (the submitter's
+// release_group_mbid); "" or a malformed MBID adds nothing.
+func (r *resolver) addMBIDs(track persistence.Entity, rel *persistence.Release, recordingMBID, releaseGroupMBID string) error {
+	if err := r.addMBID(persistence.KindTrack, track.ID, recordingMBID); err != nil {
+		return err
+	}
+	if rel == nil {
+		return nil
+	}
+	return r.addMBID(persistence.KindRelease, rel.ID, releaseGroupMBID)
+}
+
+func (r *resolver) addMBID(kind persistence.Kind, id int64, mbid string) error {
+	k := entityMBID{kind, id, mbid}
+	if !isMBID(mbid) || r.mbids[k] {
+		return nil
+	}
+	if err := r.tx.AddMBID(r.ctx, kind, id, mbid); err != nil {
+		return err
+	}
+	r.mbids[k] = true
+	return nil
+}
+
+// isMBID reports whether s is an MBID in MusicBrainz's canonical form: a lowercase UUID with dashes. Only those
+// become entity attributes (they end up in URLs, ADR-0022); the listen keeps whatever its source sent.
+func isMBID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+				return false
+			}
+		}
+	}
+	return true
 }
