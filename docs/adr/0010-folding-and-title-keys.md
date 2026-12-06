@@ -73,6 +73,11 @@ without a version bump and regenerate the golden table:
   whose submitter put word joiners in front ("\u2060\u2060Butterflies"), which otherwise key apart from the plain
   title. Every key (artist, track, release) and SearchFold inherit it. Inputs with such characters appear in tests
   and the golden table only as escapes.
+- The **identity fold** maps the hyphen and dash variants U+2010–U+2015 (hyphen, non-breaking hyphen, figure, en
+  and em dash, horizontal bar), U+2212 (minus), U+FE58, U+FE63 and U+FF0D to "-" (second decision of 2026-12-06):
+  LB's MusicBrainz mapping spells "G\u2010Eazy" and "Anne\u2010Marie" with U+2010 where scrobblers send "-". A
+  spaced en or em dash in a title becomes " - ", still a dashed tail. Golden tables store these characters as
+  escapes.
 - The **track title key** also strips the release edition labels: a label group ("(Deluxe Version)", "(Super
   Deluxe Edition)", "(10th Anniversary Edition)") or any group ending in "Edition" ("- The Paradise Edition"),
   repeatedly from the end like the remaster and bonus tags. A song taken from a deluxe edition is the same

@@ -1,0 +1,30 @@
+package golden_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/testutil/golden"
+)
+
+func TestEscape(t *testing.T) {
+	cases := map[string]string{
+		"plain - text":          "plain - text",
+		"a\u2060b":              `a\u2060b`,
+		"G\u2010Eazy":           `G\u2010Eazy`,
+		"Song \u2013 Live":      `Song \u2013 Live`,
+		"x\uFF0Dy":              `x\uFF0Dy`,
+		"Song\U000E0001":        `Song\uDB40\uDC01`,
+		"Björk, 東京, 🦋, Σίσυφος": "Björk, 東京, 🦋, Σίσυφος",
+	}
+	for in, want := range cases {
+		got := golden.Escape(in)
+		if got != want {
+			t.Errorf("Escape(%q) = %q, want %q", in, got, want)
+		}
+		var back string
+		if err := json.Unmarshal([]byte(`"`+got+`"`), &back); err != nil || back != in {
+			t.Errorf("JSON of Escape(%q) decodes to %q, %v", in, back, err)
+		}
+	}
+}
