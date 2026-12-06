@@ -667,7 +667,8 @@ or for the docs the text itself) and fixed in its own slice:
       rules can change between insert and re-map) recounts the old track's, release's and album artist's names, the
       old release's compilation flag, and the old credit's artists whose spelling the new credit doesn't carry. Test
       `TestReresolveMovedListen`
-- [ ] `cassetta check` reports a missing timezone setting as a broken invariant instead of failing
+- [x] `cassetta check` reports a missing timezone setting as a broken invariant (`timezone_setting`) with the others,
+      instead of failing. Test `TestRunMissingTimezoneSetting`
 - [ ] The ADR-0006 digest row names the `listened_at` bounds
 
 ## M4 Auth, setup, settings
