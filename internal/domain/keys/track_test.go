@@ -35,7 +35,7 @@ func TestTrackRemaster(t *testing.T) {
 		{in: "Song – Digitally Remastered", key: "song"},
 		{in: "Song — REMASTERED 2009", key: "song"},
 		{in: "Song (Deluxe) - Remastered", key: "song"},
-		{in: "Song - Radio Edit - Remastered 2026", key: "song - radio edit"},
+		{in: "Song - Radio Edit - Remastered 2026", key: "song (radio edit)"},
 		{in: "Song (Live) [Remastered]", key: "song (live)"},
 		// Different performances and mixes stay.
 		{in: "Song (Live)", key: "song (live)"},
@@ -44,11 +44,11 @@ func TestTrackRemaster(t *testing.T) {
 		{in: "Song (Demo)", key: "song (demo)"},
 		{in: "Song (Acoustic)", key: "song (acoustic)"},
 		{in: "Song (Acoustic Version)", key: "song (acoustic version)"},
-		{in: "Song - Radio Edit", key: "song - radio edit"},
+		{in: "Song - Radio Edit", key: "song (radio edit)"},
 		{in: "Song (Re-Recorded / Remastered)", key: "song (re-recorded / remastered)"},
 		{in: "Song (Remastered Live)", key: "song (remastered live)"},
 		// Only trailing groups; a dash needs spaces around it.
-		{in: "Song (Remastered) - Radio Edit", key: "song (remastered) - radio edit"},
+		{in: "Song (Remastered) - Radio Edit", key: "song (remastered) (radio edit)"},
 		{in: "Song-Remastered", key: "song-remastered"},
 		{in: "  Song   [Remastered]  ", key: "song"},
 	})
@@ -61,7 +61,7 @@ func TestTrackBonus(t *testing.T) {
 		{in: "Song (Bonus)", key: "song"},
 		{in: "Song [BONUS TRACK]", key: "song"},
 		{in: "Song - Bonus", key: "song"},
-		{in: "Song - Afro House Remix - Bonus Track", key: "song - afro house remix"},
+		{in: "Song - Afro House Remix - Bonus Track", key: "song (afro house remix)"},
 		{in: "Song - Bonus Track - Remastered", key: "song"},
 		{in: "Song (Bonus Remix)", key: "song (bonus remix)"},
 		{in: "Song (Track)", key: "song (track)"},
@@ -99,6 +99,42 @@ func TestTrackEditionLabels(t *testing.T) {
 	})
 }
 
+// TestTrackBracketForm: "Title - X", "Title (X)" and "Title [X]" are one key, the round-bracket form (owner decision
+// after the export key report, 2026-12-06). Every trailing group takes it, from the end; inner brackets stay.
+func TestTrackBracketForm(t *testing.T) {
+	const waves = "waves (robin schulz radio edit)"
+	checkTrack(t, []trackCase{
+		{in: "Waves - Robin Schulz Radio Edit", key: waves},
+		{in: "Waves (Robin Schulz radio edit)", key: waves},
+		{in: "Waves [Robin Schulz Radio Edit]", key: waves},
+		{in: "Waves – Robin Schulz Radio Edit", key: waves},
+		{in: "Waves - (Robin Schulz Radio Edit)", key: waves},
+		{in: "Waves(Robin Schulz Radio Edit)", key: waves},
+		{in: "Waves ( Robin Schulz Radio Edit )", key: waves},
+		{in: "Song - A - B", key: "song (a) (b)"},
+		{in: "Song (A) [B]", key: "song (a) (b)"},
+		{in: "Song - A (B)", key: "song (a) (b)"},
+		{in: "Song (A) - B", key: "song (a) (b)"},
+		{in: "Song [Mix (Edit)]", key: "song (mix (edit))"},
+		{in: "Song - A (B) C", key: "song (a (b) c)"},
+		{in: "[Intro]", key: "(intro)"},
+		{in: "Intro - Part 1", key: "intro (part 1)"},
+		{in: "Song ()", key: "song ()"},
+		// Stripping still comes first; a whole-title tag falls back in the bracket form.
+		{in: "Song - Radio Edit - Remastered 2026", key: "song (radio edit)"},
+		{in: "Song (Remastered) - Radio Edit", key: "song (remastered) (radio edit)"},
+		{in: "Waves [feat. A & B] - C Remix", key: "waves (c remix)", feats: []string{"A & B"}},
+		{in: "[Remastered]", key: "(remastered)"},
+		{in: "(Remastered)", key: "(remastered)"},
+		// Not a group: no spaced dash, an unbalanced dashed tail, unbalanced brackets.
+		{in: "Song-Remix", key: "song-remix"},
+		{in: "- Remix", key: "- remix"},
+		{in: "Song - Mix (", key: "song - mix ("},
+		{in: "Song - Mix )", key: "song - mix )"},
+		{in: "Song (Mix", key: "song (mix"},
+	})
+}
+
 func TestTrackFeat(t *testing.T) {
 	checkTrack(t, []trackCase{
 		{in: "Song (feat. X)", key: "song", feats: []string{"X"}},
@@ -110,9 +146,9 @@ func TestTrackFeat(t *testing.T) {
 		{in: "Song ft. X", key: "song", feats: []string{"X"}},
 		{in: "Song Featuring X", key: "song", feats: []string{"X"}},
 		{in: "Song feat. X & Y", key: "song", feats: []string{"X & Y"}},
-		{in: "Waves [feat. A & B] - C Remix", key: "waves - c remix", feats: []string{"A & B"}},
-		{in: "Song (feat. A) - Radio Edit", key: "song - radio edit", feats: []string{"A"}},
-		{in: "Song feat. X - Radio Edit", key: "song - radio edit", feats: []string{"X"}},
+		{in: "Waves [feat. A & B] - C Remix", key: "waves (c remix)", feats: []string{"A & B"}},
+		{in: "Song (feat. A) - Radio Edit", key: "song (radio edit)", feats: []string{"A"}},
+		{in: "Song feat. X - Radio Edit", key: "song (radio edit)", feats: []string{"X"}},
 		{in: "Song feat. X (Bonus)", key: "song", feats: []string{"X"}},
 		{in: "Song (feat. X) [Remastered]", key: "song", feats: []string{"X"}},
 		{in: "Song (feat. A) (Live) (feat. B)", key: "song (live)", feats: []string{"A", "B"}},
@@ -121,7 +157,7 @@ func TestTrackFeat(t *testing.T) {
 		{in: "  Song  (feat.   TIMID.)  ", key: "song", feats: []string{"TIMID."}},
 		// "with" is never a feat.; neither is a word that only starts like one.
 		{in: "Song (with X)", key: "song (with x)"},
-		{in: "Song - with X", key: "song - with x"},
+		{in: "Song - with X", key: "song (with x)"},
 		{in: "Song (Feather Mix)", key: "song (feather mix)"},
 		{in: "Song (feat.)", key: "song (feat.)"},
 		{in: "Featuring X", key: "featuring x"},

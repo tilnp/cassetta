@@ -385,7 +385,7 @@ without a version bump. Slices:
       one, so no source or testdata file holds an invisible character. Done: tests and `make check` green.
 - [x] Track key strips the release edition labels (label groups and "… Edition", not EP/Single). Test
       `TestTrackEditionLabels`; golden row "Black Friday (pretty like the sun) (deluxe version)". Done: green.
-- [ ] Track key: a trailing " - X" and a "[X]" group take the round-bracket form "(X)", repeatedly from the end.
+- [x] Track key: a trailing " - X" and a "[X]" group take the round-bracket form "(X)", repeatedly from the end.
       Test `TestTrackBracketForm`, a perf case in `TestHugeTitlesAreLinear`; golden rows "Waves - Robin Schulz Radio
       Edit" and "Waves (Robin Schulz radio edit)" share a key. Done: green.
 - [ ] ADR-0009 records the "Together" false merge (same primary artist and title, different songs) as a known
