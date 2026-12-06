@@ -161,7 +161,7 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0003 | SQLite (modernc, pure Go), WAL, single writer; pragmas via DSN; CASCADE only for owned rows; goose; sqlc; `ANALYZE` after bulk operations. |
 | 0004 | OpenAPI 3.1 spec first; oapi-codegen strict server; kin-openapi validation; RFC 9457 problem+json. |
 | 0005 | React 19/Vite/TS strict/Tailwind/TanStack Query; eight view states; skeletons are the real layout. |
-| 0006 | Listen identity `UNIQUE(account_id, listened_at, recording_msid)`; no msid, fractional time or blank artist/track name → rejected and counted (`N.0` is integral); submitted columns never rewritten; only sync updates LB mapping columns. |
+| 0006 | Listen identity `UNIQUE(account_id, listened_at, recording_msid)`; no msid, fractional time, a `listened_at` absent, not a number or outside [0, 9999-12-31), or blank artist/track name → rejected and counted (`N.0` is integral); submitted columns never rewritten; only sync updates LB mapping columns. |
 | 0007 | Write-time entities; folded match keys decide identity; merges move keys; MBIDs are never match keys. |
 | 0008 | Credits: override > MB list > `artist_names` > separators, + title feats; both lists stored, canonical JSON; a play counts for every credited artist. |
 | 0009 | Track = primary artist + title key (song across releases); release = album artist (first artist of `release_artist_name`, else primary) + submitted release-name key; Various Artists. |
