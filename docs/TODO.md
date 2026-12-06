@@ -394,6 +394,33 @@ without a version bump. Slices:
       of the submitted name, with the top 20 by plays, in `local/m2-key-report.md`; regenerate the report. The owner
       decides afterwards. Done: report regenerated, `make check` green, pushed.
 
+### Owner decisions on the primary artist and dashes (2026-12-06)
+
+After section 4 of the key report the owner decided on 2026-12-06 (still key version 1; golden tables re-pinned):
+the primary artist and credit order come from the submitted name (`artist_names`, else the split string); LB's
+MusicBrainz list only attaches MBIDs, keeps an LB name whole when splitting, and records a disagreement; the fold
+maps dash variants to "-"; `make check` rejects raw format characters. Slices:
+
+- [ ] Identity fold maps the dash variants U+2010–U+2015, U+2212, U+FE58, U+FE63, U+FF0D to "-". Test
+      `TestFoldDashVariants`; golden rows "G\u2010Eazy" and "Anne\u2010Marie" (escapes; the golden writer escapes
+      format characters and non-ASCII dashes through `internal/testutil/golden`). Done: green.
+- [ ] Resolution golden table `internal/domain/resolve/testdata/resolve.golden`, pinned by SHA-256, generated from
+      the current rules: Avicii/Kygo, Cloud/Heino, The Walkers (order only), John Summit/Britney Spears, G-Eazy
+      (MBIDs), Klangkarussell, GIVVEN (an LB name with a separator). Test `TestResolveGolden`. Done: green.
+- [ ] The MusicBrainz list is no longer an artist source: override > `artist_names` > separators; MBIDs attach to
+      every credited artist (title feats and the album artist too) whose fold matches an LB entry. Tests
+      `TestCreditPrecedence`, `TestMBIDsAttachByFold`; golden re-pinned. Done: green.
+- [ ] An LB name with separators that appears whole (as separator-delimited parts) in the split string stays one
+      artist, in the credit and the album artist; only names of at most 8 parts count, so splitting stays linear.
+      Tests `TestSplitKeepsLBNames`, a case in `TestSplitBoundedWork`; golden re-pinned. Done: green.
+- [ ] The credit records how LB's list compares (`MBMatch`: none, agrees, order differs, names differ) for future
+      merge suggestions. Test `TestMBMatch`; golden re-pinned. Done: green.
+- [ ] `make check` fails on a raw Unicode format character (Cf) in any tracked text file, except an explicit
+      allowlist (empty). Tests `TestCheckFormatChars` (fixtures) and `TestTrackedFilesHaveNoFormatChars`. Done:
+      green.
+- [ ] ADR-0007 and ADR-0008 amended; M3 notes (persist `MBMatch`); `local/m2-key-report.md` regenerated with
+      section 4 against the submitted name. Done: `make check` green, pushed.
+
 ### Handoff (M2, 2026-12-05)
 
 - **Done:** every M2 slice: the export scan and ADR amendments, `domain/keys` (key version 1 with a golden table),
