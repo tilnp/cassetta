@@ -663,8 +663,10 @@ or for the docs the text itself) and fixed in its own slice:
 - [x] `duration_ms` outside (0, 24 h] and `inserted_at` outside `listened_at`'s range are stored as NULL (unknown),
       so no sum of listening time overflows or goes negative (`listen.DurationMS`, `listen.InsertedAt`). Test
       `TestIngestBoundsOptionalNumbers`
-- [ ] A re-resolution that moves a listen to another track or release recounts the old entities' names and the old
-      release's compilation flag
+- [x] A re-resolution that moves a listen to another track, release or credit (a re-map alone doesn't, but the credit
+      rules can change between insert and re-map) recounts the old track's, release's and album artist's names, the
+      old release's compilation flag, and the old credit's artists whose spelling the new credit doesn't carry. Test
+      `TestReresolveMovedListen`
 - [ ] `cassetta check` reports a missing timezone setting as a broken invariant instead of failing
 - [ ] The ADR-0006 digest row names the `listened_at` bounds
 

@@ -71,8 +71,27 @@ func wrap(what string, err error) error {
 	return nil
 }
 
-// ArtistIsCredited reports whether any credit names the artist.
+// ArtistIsCredited reports whether a credit of the artist has listens.
 func (t *Tx) ArtistIsCredited(ctx context.Context, artistID int64) (bool, error) {
 	ok, err := t.q.ArtistIsCredited(ctx, artistID)
 	return ok, wrap("artist is credited", err)
+}
+
+// CreditArtists lists a credit's artists and credited names.
+func (t *Tx) CreditArtists(ctx context.Context, creditID int64) ([]persistence.CreditArtist, error) {
+	rows, err := t.q.CreditArtistNames(ctx, creditID)
+	if err != nil {
+		return nil, wrap("credit artists", err)
+	}
+	out := make([]persistence.CreditArtist, len(rows))
+	for i, r := range rows {
+		out[i] = persistence.CreditArtist{ArtistID: r.ArtistID, CreditedName: r.CreditedName}
+	}
+	return out, nil
+}
+
+// ReleaseArtist is a release's album artist.
+func (t *Tx) ReleaseArtist(ctx context.Context, releaseID int64) (int64, error) {
+	id, err := t.q.ReleaseArtist(ctx, releaseID)
+	return id, wrap("release artist", err)
 }

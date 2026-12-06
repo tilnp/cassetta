@@ -88,3 +88,21 @@ func TestArtistIsCredited(t *testing.T) {
 		}
 	})
 }
+
+func TestCreditArtistsAndReleaseArtist(t *testing.T) {
+	db := catalogFixture(t) // credit 1: artists 1 'A', 2 'B'; release 1 by artist 1
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	inTx(t, s, func(tx persistence.Tx) {
+		got, err := tx.CreditArtists(t.Context(), 1)
+		want := []persistence.CreditArtist{{ArtistID: 1, CreditedName: "A"}, {ArtistID: 2, CreditedName: "B"}}
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("CreditArtists = %+v, %v; want %+v", got, err, want)
+		}
+		if id, err := tx.ReleaseArtist(t.Context(), 1); err != nil || id != 1 {
+			t.Errorf("ReleaseArtist = %d, %v", id, err)
+		}
+		if _, err := tx.ReleaseArtist(t.Context(), 99); err == nil {
+			t.Error("ReleaseArtist of a missing release: no error")
+		}
+	})
+}

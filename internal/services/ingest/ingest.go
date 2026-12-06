@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 	_ "time/tzdata" // the timezone setting must not depend on the system's zoneinfo
 
@@ -211,8 +212,7 @@ func (b *batchRun) add(raw listen.Raw) error {
 }
 
 // reresolve stores a stored listen's new LB mapping and resolves it again from its stored submitted columns: the
-// copy's own submitted columns are never used (ADR-0006). MusicBrainz data never keys an entity (ADR-0007, ADR-0009), so the listen keeps its
-// artists, track and release: only its credit row and MBIDs can change, and no spelling moves between entities.
+// copy's own submitted columns are never used (ADR-0006).
 func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.MappingColumns) error {
 	sub, err := b.tx.ListenSubmitted(b.ctx, id)
 	if err != nil {
@@ -238,6 +238,9 @@ func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.Map
 	}
 	b.touch(sub.Resolution)
 	b.touch(ids)
+	if err := b.moved(sub.Resolution, ids); err != nil {
+		return err
+	}
 	b.written = append(b.written, id)
 	b.res.Updated++
 	return nil
@@ -281,6 +284,42 @@ func (b *batchRun) entities(in resolve.Input, releaseGroupMBID string) (persiste
 		}
 	}
 	return ids, nil
+}
+
+// moved marks what a re-resolved listen left for a recount: its old track, its old release (name and compilation
+// flag) and album artist, and the old credit's artists whose credited spelling the new credit doesn't carry. A
+// re-map alone moves nothing (MusicBrainz data never keys an entity, ADR-0007, ADR-0009), but the credit rules
+// can have changed since the insert, and incremental must equal rebuilt (ADR-0028).
+func (b *batchRun) moved(old, now persistence.Resolution) error {
+	if old.TrackID != now.TrackID {
+		b.dirty[entityRef{persistence.KindTrack, old.TrackID}] = true
+	}
+	if old.ReleaseID != 0 && old.ReleaseID != now.ReleaseID {
+		b.dirty[entityRef{persistence.KindRelease, old.ReleaseID}] = true
+		b.reresolved[old.ReleaseID] = true
+		album, err := b.tx.ReleaseArtist(b.ctx, old.ReleaseID)
+		if err != nil {
+			return err
+		}
+		b.dirty[entityRef{persistence.KindArtist, album}] = true
+	}
+	if old.CreditID == now.CreditID {
+		return nil
+	}
+	before, err := b.tx.CreditArtists(b.ctx, old.CreditID)
+	if err != nil {
+		return err
+	}
+	after, err := b.tx.CreditArtists(b.ctx, now.CreditID)
+	if err != nil {
+		return err
+	}
+	for _, a := range before {
+		if !slices.Contains(after, a) {
+			b.dirty[entityRef{persistence.KindArtist, a.ArtistID}] = true
+		}
+	}
+	return nil
 }
 
 // touch records a re-resolved listen's entities for the orphan cleanup and the MBID refresh (ADR-0017): its old

@@ -100,6 +100,49 @@ func (q *Queries) ArtistIsCredited(ctx context.Context, artistID int64) (bool, e
 	return exists, err
 }
 
+const creditArtistNames = `-- name: CreditArtistNames :many
+SELECT artist_id, credited_name FROM credit_artists WHERE credit_id = ? ORDER BY position
+`
+
+type CreditArtistNamesRow struct {
+	ArtistID     int64
+	CreditedName string
+}
+
+func (q *Queries) CreditArtistNames(ctx context.Context, creditID int64) ([]CreditArtistNamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, creditArtistNames, creditID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CreditArtistNamesRow
+	for rows.Next() {
+		var i CreditArtistNamesRow
+		if err := rows.Scan(&i.ArtistID, &i.CreditedName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const releaseArtist = `-- name: ReleaseArtist :one
+SELECT artist_id FROM releases WHERE id = ?
+`
+
+func (q *Queries) ReleaseArtist(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, releaseArtist, id)
+	var artist_id int64
+	err := row.Scan(&artist_id)
+	return artist_id, err
+}
+
 const releaseSpellings = `-- name: ReleaseSpellings :many
 SELECT CAST(release_name AS TEXT) AS spelling, count(*) AS plays, CAST(min(listened_at) AS INTEGER) AS first_heard
 FROM listens
