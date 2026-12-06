@@ -31,13 +31,13 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 
 ```bash
 git clone git@github.com:tilnp/cassetta.git && cd cassetta
-make hooks      # use the repo's git hooks: pre-commit checks and Conventional Commit messages
-make check      # everything that must pass before a push
+make hooks      # use the repo's git hooks: pre-commit checks, Conventional Commit messages, make check before a push
+make check      # everything that must pass before a push (the pre-push hook runs it and blocks a failing push)
 ```
 
 | Command | What it does |
 |---|---|
-| `make check` | Reference check, Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
+| `make check` | Reference check, format-character check (`cfcheck`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
 | `make test` | Go and web tests |
 | `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`) |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |

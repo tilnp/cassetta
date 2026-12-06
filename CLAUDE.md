@@ -112,7 +112,7 @@ make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part 
 make docker-test  # build the image and check it (needs Docker): before every PR that touches the image
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
-make hooks        # once per clone: use .githooks (pre-commit checks, Conventional Commits)
+make hooks        # once per clone: use .githooks (pre-commit checks, Conventional Commits, pre-push runs make check)
 go test ./internal/version -run TestStringDefaultsToDev      # one Go test
 (cd web && npx vitest run src/App.test.tsx)                    # one web test file
 go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...   # pinned Go tools (tools/go.mod); not ./..., which reaches web/node_modules
@@ -123,8 +123,9 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 ## Rules
 
 - **Workflow** (ADR-0026): branch per milestone (`feat/m1-walking-skeleton`, …), never commit on `main`.
-  Conventional Commits, one concern each. `make check` passes before every push (the only exception is a draft
-  `WIP:` PR for blocked work, see Session scope). One PR per milestone with `gh`, opened when the milestone is
+  Conventional Commits, one concern each. `make check` passes before every push; the pre-push hook runs it and
+  blocks a failing push (the only exception is a draft `WIP:` PR for blocked work, pushed with
+  `git push --no-verify`, see Session scope). One PR per milestone with `gh`, opened when the milestone is
   complete; then **pause** for the owner's review. The owner merges with rebase merge (keeps the green slice commits
   for bisect); no squash, no merge commits. Never merge a PR, never force-push, never rewrite pushed history.
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
@@ -176,7 +177,7 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist (fake servers only in `e2e` builds); no secrets/PII in logs; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push; plain `.githooks`; a finding is accepted at confidence ≥ 50 + a failing test. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook; plain `.githooks`; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs. |
 | 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `local/` for plan/notes/deploy. |
