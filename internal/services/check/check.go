@@ -20,7 +20,7 @@ import (
 // Violation is a broken invariant and the ids of the rows that break it: never names or other stored values.
 type Violation struct {
 	Invariant string
-	IDs       []int64 // ascending; empty for a setting
+	IDs       []int64 // ascending, distinct; empty for a setting or a table without rowids
 }
 
 // Run checks every invariant in one snapshot and returns the broken ones, by name.

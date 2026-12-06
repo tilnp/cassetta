@@ -42,6 +42,18 @@ func TestViolations(t *testing.T) {
 			[]string{"PRAGMA foreign_keys = OFF", listen("1", "99"), "PRAGMA foreign_keys = ON"},
 			map[string][]int64{"foreign_key:listens": {9}},
 		},
+		"a row with two dangling references, listed once": {
+			[]string{"PRAGMA foreign_keys = OFF", listen("98", "99"), "PRAGMA foreign_keys = ON"},
+			map[string][]int64{"foreign_key:listens": {9}},
+		},
+		"dangling references of a table without rowids: no ids to give": {
+			[]string{
+				"PRAGMA foreign_keys = OFF",
+				`INSERT INTO artist_keys (key, artist_id) VALUES ('ghost', 97), ('ghost 2', 96)`,
+				"PRAGMA foreign_keys = ON",
+			},
+			map[string][]int64{"foreign_key:artist_keys": {}},
+		},
 		"a credit without artists": {
 			[]string{
 				`INSERT INTO credits (id, raw_name, primary_artist_id, display_name) VALUES (2, 'x', 1, 'x')`,
