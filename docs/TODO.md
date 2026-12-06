@@ -538,8 +538,8 @@ Changes from the plan:
   by the plays of each credit, and, only for an artist credited nowhere (an album artist only), the first artist of
   its releases' `release_artist_name`. Names are recounted only for entities whose batch brought another spelling
   or that lost listens, so a batch costs no full scan.
-- **`listened_at` bounds:** besides a fractional value, one outside [0, 9999-12-31) is rejected and counted
-  (`listened_at_out_of_range`): the M2 re-review left the bound to the input boundary, and `IngestBatch` is the
+- **`listened_at` bounds:** besides a fractional value, one that is absent, not a number or outside [0, 9999-12-31)
+  is rejected and counted (`invalid_listened_at`): the M2 re-review left the bound to the input boundary, and `IngestBatch` is the
   boundary that import and sync share; SQLite's date functions (ADR-0014) end at year 9999. ADR-0006 amended.
 - **Missing pieces added:** accounts (create, for M4's setup), settings seeded at startup (timezone from
   `CASSETTA_TIMEZONE`, `key_version`, `db_generation`, separators, never-split list), the raw listen type and its
@@ -578,10 +578,11 @@ Slices:
       holds it; after the holder process is killed the lock is free. Done: green
 - [x] Accounts: `CreateAccount(username, current)`, `CurrentAccount`. Tests: a duplicate username →
       `errs.ErrConflict`; no current account → `errs.ErrNotFound`. Done: green
-- [ ] `domain/listen`: `Raw` (submitted and LB mapping columns), `Origin` (`api`, `export`), `Validate` → the
+- [x] `domain/listen`: `Raw` (submitted and LB mapping columns), `Origin` (`api`, `export`), `Validate` → the
       integral `listened_at` or a rejection reason (`missing_msid`, `fractional_listened_at`,
-      `listened_at_out_of_range`, `blank_artist_name`, `blank_track_name`). Test `TestValidate`: `N`, `N.0`, `N.5`,
-      `1.6e9`, `-1`, year 10000, an empty number, blank and whitespace names. ADR-0006 amended. Done: green
+      `invalid_listened_at`, `blank_artist_name`, `blank_track_name`). Tests `TestValidateListenedAt` (`N`, `N.0`,
+      `N.5`, `1.6e9`, `-1`, year 10000, an empty number, a huge exponent), `TestValidateIdentity` (blank and
+      whitespace names), `FuzzListenedAt` (a `big.Rat` oracle). ADR-0006 amended. Done: green
 - [ ] Artists by key (`artist_keys`): find or create. Tests: two spellings of one fold → one artist named by the
       first; a key that points at another artist (as after a merge) resolves to it. Done: green
 - [ ] Credits by identity (ADR-0008): find or create with `credit_artists` (positions from 0, MBIDs), primary artist,

@@ -1,6 +1,7 @@
 # 0006. Listen identity
 
-- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
+  2026-12-06 at the start of M3 (see [Amendment](#amendment-2026-12-06-listened_at-bounds))
 - **Date:** 2026-12-04
 
 ## Context
@@ -66,3 +67,14 @@ The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to 
 - LB mapping coverage: `mbid_mapping` present on 64.9 % of listens (`artists` 64.9 %, more than one artist
   29.3 %, `recording_mbid` 64.9 %, `release_mbid` 63.5 %, `caa_release_mbid` 59.5 %); the submitter's
   `additional_info.release_group_mbid` on 1.9 %. The mapping has no release-group field, as stated above.
+
+## Amendment (2026-12-06): listened_at bounds
+
+`IngestBatch` (M3) is the boundary that import and sync share, so it checks every rule above for both. Besides a
+fractional value, a `listened_at` that is absent, not a JSON number, negative, or not before 9999-12-31T00:00:00Z
+is rejected and counted: SQLite's date functions end at year 9999 (ADR-0014), and a `local_ts` up to 14 hours later
+must stay inside it. The value is parsed exactly (`1678376068.0` and `1.678376068e9` are integral,
+`1678376068.0000000001` is not), in time bounded by the literal's length.
+
+Rejection reasons are stored as codes, in this order (the first that applies): `missing_msid`,
+`fractional_listened_at`, `invalid_listened_at`, `blank_artist_name`, `blank_track_name`.
