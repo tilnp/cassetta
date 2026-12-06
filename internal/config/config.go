@@ -15,7 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata" // timezones must not depend on the image having a zoneinfo database
+
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 )
 
 // Variable names.
@@ -142,8 +143,8 @@ func (l *loader) timezone() *time.Location {
 	if !ok {
 		return time.UTC
 	}
-	loc, err := time.LoadLocation(v)
-	if err != nil || v == "Local" {
+	loc, err := domaintime.LoadZone(v)
+	if err != nil {
 		l.fail(from, "must be an IANA timezone name such as Europe/Ljubljana")
 		return nil
 	}

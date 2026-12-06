@@ -108,7 +108,7 @@ func TestRunGoChecks(t *testing.T) {
 }
 
 func TestRunBadTimezoneSetting(t *testing.T) {
-	for _, v := range []string{`"Mars/Olympus_Mons"`, `"Local"`, `42`} {
+	for _, v := range []string{`"Mars/Olympus_Mons"`, `"Local"`, `42`, `""`, `"localtime"`, `"Europe/./Ljubljana"`} {
 		s, db := ingested(t)
 		sqlExec(t, db, "UPDATE settings SET value = '"+v+"' WHERE key = 'timezone'")
 		got := run(t, s)

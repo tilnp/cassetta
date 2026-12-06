@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
-	_ "time/tzdata" // zones must not depend on the system's zoneinfo
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
@@ -86,12 +85,9 @@ func (s *Service) Set(ctx context.Context, zone string) (err error) {
 	return nil
 }
 
-// load resolves an IANA zone name. "" and "Local" name the process's zone, which ADR-0014 rules out.
+// load resolves an IANA zone name (domaintime.LoadZone).
 func load(zone string) (*time.Location, error) {
-	if zone == "" || zone == "Local" {
-		return nil, invalidZone
-	}
-	loc, err := time.LoadLocation(zone)
+	loc, err := domaintime.LoadZone(zone)
 	if err != nil {
 		return nil, invalidZone
 	}

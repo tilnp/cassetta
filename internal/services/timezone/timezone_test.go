@@ -244,7 +244,10 @@ func TestSetFailureKeepsOldState(t *testing.T) {
 func TestSetRefusesAnInvalidZone(t *testing.T) {
 	f := newFixture(t)
 	before := f.state(t)
-	for _, z := range []string{"", "Local", "Mars/Olympus_Mons", "../../etc/passwd", "/etc/localtime", strings.Repeat("A/", 40)} {
+	for _, z := range []string{
+		"", "Local", "Mars/Olympus_Mons", "../../etc/passwd", "/etc/localtime", strings.Repeat("A/", 40),
+		"localtime", "posixrules", "right/Europe/Berlin", "Europe/./Ljubljana", "Europe//Ljubljana", // host zoneinfo only
+	} {
 		err := f.svc.Set(t.Context(), z)
 		var v *errs.ValidationError
 		if !errors.As(err, &v) || len(v.Fields) != 1 || v.Fields[0].Path != "/timezone" {

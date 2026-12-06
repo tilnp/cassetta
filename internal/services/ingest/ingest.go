@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"slices"
 	"time"
-	_ "time/tzdata" // the timezone setting must not depend on the system's zoneinfo
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/keys"
@@ -135,8 +134,8 @@ func loadConfig(ctx context.Context, tx persistence.Tx) (config, error) {
 	if version != keys.Version {
 		return config{}, ErrKeyVersion
 	}
-	tz, err := time.LoadLocation(zone)
-	if err != nil || zone == "Local" {
+	tz, err := domaintime.LoadZone(zone)
+	if err != nil {
 		return config{}, fmt.Errorf("ingest: setting %s: %w", persistence.SettingTimezone, errBadSetting)
 	}
 	overrides, err := tx.CreditOverrides(ctx)
