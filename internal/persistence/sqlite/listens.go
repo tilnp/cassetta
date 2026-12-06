@@ -133,3 +133,19 @@ func idList(ids []int64) string {
 	}
 	return string(append(b, ']'))
 }
+
+// ReleaseInputs lists the distinct stored inputs of a release's listens.
+func (t *Tx) ReleaseInputs(ctx context.Context, releaseID int64) ([]persistence.ReleaseInput, error) {
+	rows, err := t.q.ReleaseInputs(ctx, nullInt(releaseID))
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: release inputs: %w", err)
+	}
+	out := make([]persistence.ReleaseInput, len(rows))
+	for i, r := range rows {
+		out[i] = persistence.ReleaseInput{
+			ArtistName: r.ArtistName, TrackName: r.TrackName, ReleaseName: r.ReleaseName.String,
+			ReleaseArtistName: r.ReleaseArtistName.String, ArtistNames: r.ArtistNames.String, MBArtists: r.MbArtists.String,
+		}
+	}
+	return out, nil
+}

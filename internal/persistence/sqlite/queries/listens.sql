@@ -44,3 +44,9 @@ WHERE listens.id IN (SELECT value FROM json_each(@ids)) AND (excluded & 2) = 2 A
   OR EXISTS (SELECT 1 FROM releases r WHERE r.id = listens.release_id AND r.visibility = 2)
   OR EXISTS (SELECT 1 FROM credit_artists ca JOIN artists a ON a.id = ca.artist_id
              WHERE ca.credit_id = listens.credit_id AND a.visibility = 2));
+
+-- name: ReleaseInputs :many
+SELECT DISTINCT artist_name, artist_names, track_name, release_name, release_artist_name, mb_artists
+FROM listens
+WHERE account_id IN (SELECT id FROM accounts) AND release_id = ?
+ORDER BY artist_name, artist_names, track_name, release_name, release_artist_name, mb_artists;

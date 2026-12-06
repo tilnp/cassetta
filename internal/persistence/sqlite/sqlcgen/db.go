@@ -93,6 +93,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.releaseByKeyStmt, err = db.PrepareContext(ctx, releaseByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ReleaseByKey: %w", err)
 	}
+	if q.releaseInputsStmt, err = db.PrepareContext(ctx, releaseInputs); err != nil {
+		return nil, fmt.Errorf("error preparing query ReleaseInputs: %w", err)
+	}
 	if q.releaseSpellingsStmt, err = db.PrepareContext(ctx, releaseSpellings); err != nil {
 		return nil, fmt.Errorf("error preparing query ReleaseSpellings: %w", err)
 	}
@@ -249,6 +252,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing releaseByKeyStmt: %w", cerr)
 		}
 	}
+	if q.releaseInputsStmt != nil {
+		if cerr := q.releaseInputsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing releaseInputsStmt: %w", cerr)
+		}
+	}
 	if q.releaseSpellingsStmt != nil {
 		if cerr := q.releaseSpellingsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing releaseSpellingsStmt: %w", cerr)
@@ -371,6 +379,7 @@ type Queries struct {
 	insertListenStmt          *sql.Stmt
 	listenSubmittedStmt       *sql.Stmt
 	releaseByKeyStmt          *sql.Stmt
+	releaseInputsStmt         *sql.Stmt
 	releaseSpellingsStmt      *sql.Stmt
 	reresolveStmt             *sql.Stmt
 	seedSettingStmt           *sql.Stmt
@@ -412,6 +421,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		insertListenStmt:          q.insertListenStmt,
 		listenSubmittedStmt:       q.listenSubmittedStmt,
 		releaseByKeyStmt:          q.releaseByKeyStmt,
+		releaseInputsStmt:         q.releaseInputsStmt,
 		releaseSpellingsStmt:      q.releaseSpellingsStmt,
 		reresolveStmt:             q.reresolveStmt,
 		seedSettingStmt:           q.seedSettingStmt,

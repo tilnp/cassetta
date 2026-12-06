@@ -44,7 +44,8 @@ INSERT INTO releases (artist_id, title, is_compilation, created_at) VALUES (?, ?
 INSERT INTO release_keys (scope_artist_id, key, release_id) VALUES (?, ?, ?);
 
 -- name: SetCompilation :exec
-UPDATE releases SET is_compilation = ? WHERE id = ?;
+UPDATE releases SET is_compilation = sqlc.arg(is_compilation)
+WHERE id = sqlc.arg(id) AND is_compilation != sqlc.arg(is_compilation);
 
 -- name: AddMBID :exec
 INSERT INTO entity_mbids (kind, entity_id, mbid) VALUES (?, ?, ?)
