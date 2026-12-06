@@ -439,7 +439,7 @@ Still key version 1; golden tables re-pinned. Slices:
       --exclude-standard`). Test `TestRepoFiles` on a fixture repository. Done: green.
 - [x] `.githooks/pre-push` runs `make check` and blocks the push on failure. Test `TestPrePushHook` (a stub `make`
       on PATH: failing blocks, passing allows, `check` is the target). CLAUDE.md, README, ADR-0023. Done: green.
-- [ ] Section 4 of `local/m2-key-report.md` regenerated (with the never-split suggestions); handoff. Done: `make
+- [x] Section 4 of `local/m2-key-report.md` regenerated (with the never-split suggestions); handoff. Done: `make
       check` green, pushed.
 
 ### Handoff (M2, 2026-12-05)
@@ -484,9 +484,24 @@ Still key version 1; golden tables re-pinned. Slices:
   some listens), 7 from a submitter's `artist_names` that differs (one combined entry: "01099, Zachi & Trettmann",
   "CARSTN feat. H. Kenneth"; a shortened name: "Toše", "Emina"; a straight apostrophe: "Rag'n'Bone Man").
   `mb_match`: none 35.1 %, agrees 57.2 %, reordered 5.0 %, disagrees 2.7 %.
-- **Open questions (owner):** LB lists that carry several artists as one name now keep that string whole (rule
-  (b)); an override fixes each, or rule (b) could require the LB list to name only that artist. Curly and straight
-  apostrophes ("Rag’n’Bone Man") fold apart, as dashes did. Neither changed.
+- **Open questions (owner):** combined LB names and apostrophes: decided on 2026-12-06, see the next handoff.
+- **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
+
+### Handoff (M2 split suggestions, quotes and hooks, 2026-12-06)
+
+- **Done:** LB names no longer keep a split whole; they are recorded as never-split suggestions
+  (`Resolved.NeverSplitSuggestions`) for iteration 3; never-split defaults are three names (ADR-0008). The fold maps
+  apostrophe and quote variants to ASCII, after NFC (ADR-0010; mapping before NFC broke idempotency on U+1FEF, found
+  by `TestFoldIdempotent` and fixed with a regression test). `cfcheck` covers untracked, not ignored files;
+  `.githooks/pre-push` runs `make check` and blocks a failing push (ADR-0023, CLAUDE.md, README). Golden tables
+  re-pinned, still key version 1. `make check` green, pushed through the new hook.
+- **Report** (`local/m2-key-report.md`, not committed): the resolved primary differs from the first artist of the
+  split `artist_name` on 6 of 65,848 listens (0.01 %), all from a submitter's `artist_names` (a combined entry:
+  "01099, Zachi & Trettmann", "CARSTN feat. H. Kenneth"; a shortened name: "Toše", "Emina"). 5 never-split
+  suggestions: "Klangkarussell, GIVVEN" (3 listens), "Dream, Ivory" (2), "zaichkou888, VØJ, IVOXYGEN, HXPETRAIN" (2),
+  "Vargas & Lagola" (1, from a title feat. part, which splits on " & "), "iGRES, ENXK" (1). `mb_match`: none
+  35.1 %, agrees 57.3 %, reordered 5.0 %, disagrees 2.6 %.
+- **Open:** none blocking.
 - **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
 
 ## M3 Persistence + ingest
