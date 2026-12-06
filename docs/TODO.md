@@ -444,7 +444,7 @@ Still key version 1; golden tables re-pinned. Slices:
 
 ### Owner decision: split the submitter's list entries (2026-12-06)
 
-- [ ] Each `artist_names` entry is split by the same separator rules (never-split list respected), so a combined
+- [x] Each `artist_names` entry is split by the same separator rules (never-split list respected), so a combined
       entry is several artists ("CARSTN feat. H. Kenneth" → CARSTN, H. Kenneth); entries are deduped by fold across
       the list. An entry being split is scanned for never-split suggestions like the artist field. Tests
       `TestSubmitterEntriesAreSplit`, a case in `TestNeverSplitSuggestions`; resolve golden re-pinned (01099 and
@@ -510,6 +510,18 @@ Still key version 1; golden tables re-pinned. Slices:
   "Vargas & Lagola" (1, from a title feat. part, which splits on " & "), "iGRES, ENXK" (1). `mb_match`: none
   35.1 %, agrees 57.3 %, reordered 5.0 %, disagrees 2.6 %.
 - **Open:** none blocking.
+- **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
+
+### Handoff (M2 submitter list entries, 2026-12-06)
+
+- **Done:** each `artist_names` entry is split by the separator rules (never-split respected, deduped by fold across
+  the list) and scanned for never-split suggestions (ADR-0008); resolve golden re-pinned (CARSTN → CARSTN, H.
+  Kenneth; 01099 → 01099, Zachi & Trettmann). `make check` green, pushed.
+- **Report** (`local/m2-key-report.md`, not committed): the resolved primary differs from the first artist of the
+  split `artist_name` on 3 of 65,848 listens, both submitters shortening the name ("Toše Proeski" → "Toše",
+  "Emina Jahović" → "Emina"). 6 never-split suggestions (now also "CARSTN feat. H. Kenneth").
+- **Open (owner):** `" & "` is not an artist separator (ADR-0008: "Simon & Garfunkel"), so "Zachi & Trettmann"
+  stays one artist; an override or a separator change would split it.
 - **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
 
 ## M3 Persistence + ingest
