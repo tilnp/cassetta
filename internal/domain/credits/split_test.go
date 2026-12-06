@@ -150,3 +150,16 @@ func TestSplitLBNamesBoundedWork(t *testing.T) {
 		t.Fatal("Artists of a 300 KB string with 20,000 LB names did not finish within 10 s")
 	}
 }
+
+// TestDefaultNeverSplit: a fresh installation seeds the never-split list with three names (owner decision,
+// 2026-12-06); the admin adds more.
+func TestDefaultNeverSplit(t *testing.T) {
+	want := []string{"Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills, Nash & Young"}
+	if got := credits.DefaultRules().NeverSplit; !slices.Equal(got, want) {
+		t.Errorf("DefaultRules().NeverSplit = %q, want %q", got, want)
+	}
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Crosby, Stills, Nash & Young": {"Crosby, Stills, Nash & Young"},
+		"Blood, Sweat & Tears":         {"Blood", "Sweat & Tears"},
+	})
+}
