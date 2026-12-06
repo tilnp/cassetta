@@ -561,7 +561,7 @@ Slices:
       `TestRestrictFKs` (deleting an artist, track, release or credit still referenced fails); `TestCascadeOwnedRows`
       (deleting an account removes its listens, sync runs, their staging listens and its import jobs, nothing else;
       deleting an entity removes its keys, a credit its `credit_artists`). Done: green
-- [ ] `sqlc` v1.31.1 pinned in `tools/go.mod`; `sqlc.yaml`, `internal/persistence/sqlite/queries/`, generated
+- [x] `sqlc` v1.31.1 pinned in `tools/go.mod`; `sqlc.yaml`, `internal/persistence/sqlite/queries/`, generated
       package `internal/persistence/sqlite/sqlcgen`; `make gen` regenerates; `make check` runs `sqlc-check` (`sqlc
       diff`). Test `TestSQLCCheckFailsWhenStale` (a temp copy: unchanged → passes; a changed query → fails). Done:
       green

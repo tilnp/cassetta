@@ -25,10 +25,12 @@ WEB_SRC  := web-src-names
 endif
 E2E      := e2e
 E2E_DEPS := $(E2E)/node_modules/.package-lock.json
+# sqlc's config; the tests point it at a copy.
+SQLC_CONFIG := internal/persistence/sqlite/sqlc.yaml
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
-.PHONY: help check test fmt build gen hooks refcheck cfcheck \
+.PHONY: help check test fmt build gen hooks refcheck cfcheck sqlc-check \
         go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
         e2e e2e-bin e2e-check docker docker-test web-src-names
@@ -36,7 +38,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
-check: refcheck cfcheck go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
+check: refcheck cfcheck sqlc-check go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
 	@echo "make check: all green"
 
 test: go-test web-test ## All tests
@@ -49,8 +51,12 @@ fmt: $(WEB_DEPS) $(E2E_DEPS) ## Format Go, web and e2e files in place
 build: $(WEB_DIST) ## Build the web bundle and a static binary into bin/
 	CGO_ENABLED=0 go build -trimpath -o bin/cassetta ./cmd/cassetta
 
-gen: ## Regenerate code from the OpenAPI spec (internal/api/gen)
+gen: ## Regenerate code from the OpenAPI spec (internal/api/gen) and the SQL queries (sqlc)
 	$(GO_TOOL) oapi-codegen -config internal/api/gen/oapi-codegen.yaml docs/api/openapi.yaml
+	$(GO_TOOL) sqlc -f $(SQLC_CONFIG) generate
+
+sqlc-check: ## Fail if the sqlc-generated code is stale (run make gen)
+	$(GO_TOOL) sqlc -f $(SQLC_CONFIG) diff
 
 hooks: ## Use the repo's git hooks (.githooks/)
 	git config core.hooksPath .githooks
