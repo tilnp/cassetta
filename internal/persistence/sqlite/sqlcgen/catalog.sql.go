@@ -47,6 +47,22 @@ func (q *Queries) AddCreditArtist(ctx context.Context, arg AddCreditArtistParams
 	return err
 }
 
+const addMBID = `-- name: AddMBID :exec
+INSERT INTO entity_mbids (kind, entity_id, mbid) VALUES (?, ?, ?)
+ON CONFLICT (kind, entity_id, mbid) DO NOTHING
+`
+
+type AddMBIDParams struct {
+	Kind     string
+	EntityID int64
+	Mbid     string
+}
+
+func (q *Queries) AddMBID(ctx context.Context, arg AddMBIDParams) error {
+	_, err := q.exec(ctx, q.addMBIDStmt, addMBID, arg.Kind, arg.EntityID, arg.Mbid)
+	return err
+}
+
 const addReleaseKey = `-- name: AddReleaseKey :exec
 INSERT INTO release_keys (scope_artist_id, key, release_id) VALUES (?, ?, ?)
 `

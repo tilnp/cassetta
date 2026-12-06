@@ -30,6 +30,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addCreditArtistStmt, err = db.PrepareContext(ctx, addCreditArtist); err != nil {
 		return nil, fmt.Errorf("error preparing query AddCreditArtist: %w", err)
 	}
+	if q.addMBIDStmt, err = db.PrepareContext(ctx, addMBID); err != nil {
+		return nil, fmt.Errorf("error preparing query AddMBID: %w", err)
+	}
 	if q.addReleaseKeyStmt, err = db.PrepareContext(ctx, addReleaseKey); err != nil {
 		return nil, fmt.Errorf("error preparing query AddReleaseKey: %w", err)
 	}
@@ -94,6 +97,11 @@ func (q *Queries) Close() error {
 	if q.addCreditArtistStmt != nil {
 		if cerr := q.addCreditArtistStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addCreditArtistStmt: %w", cerr)
+		}
+	}
+	if q.addMBIDStmt != nil {
+		if cerr := q.addMBIDStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addMBIDStmt: %w", cerr)
 		}
 	}
 	if q.addReleaseKeyStmt != nil {
@@ -222,6 +230,7 @@ type Queries struct {
 	tx                   *sql.Tx
 	addArtistKeyStmt     *sql.Stmt
 	addCreditArtistStmt  *sql.Stmt
+	addMBIDStmt          *sql.Stmt
 	addReleaseKeyStmt    *sql.Stmt
 	addTrackKeyStmt      *sql.Stmt
 	artistByKeyStmt      *sql.Stmt
@@ -247,6 +256,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		tx:                   tx,
 		addArtistKeyStmt:     q.addArtistKeyStmt,
 		addCreditArtistStmt:  q.addCreditArtistStmt,
+		addMBIDStmt:          q.addMBIDStmt,
 		addReleaseKeyStmt:    q.addReleaseKeyStmt,
 		addTrackKeyStmt:      q.addTrackKeyStmt,
 		artistByKeyStmt:      q.artistByKeyStmt,

@@ -52,7 +52,20 @@ type CatalogTx interface {
 	CreateRelease(ctx context.Context, artistID int64, key, title string, compilation bool, now time.Time) (Release, error)
 	// SetCompilation sets or clears a release's is_compilation.
 	SetCompilation(ctx context.Context, releaseID int64, compilation bool) error
+
+	// AddMBID records an MBID of an entity unless it is recorded already (ADR-0007: an attribute, never a key).
+	AddMBID(ctx context.Context, kind Kind, entityID int64, mbid string) error
 }
+
+// Kind is a catalog entity kind, as stored in entity_mbids.kind.
+type Kind string
+
+// Entity kinds.
+const (
+	KindArtist  Kind = "artist"
+	KindRelease Kind = "release"
+	KindTrack   Kind = "track"
+)
 
 // Release is a release entity with its compilation flag.
 type Release struct {

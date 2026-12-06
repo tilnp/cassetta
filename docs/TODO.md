@@ -592,7 +592,7 @@ Slices:
 - [x] Tracks and releases by (scope artist, key) (ADR-0009): find or create; a release's `artist_id` is its album
       artist; `is_compilation` set when a listen resolves its album artist to Various Artists. Tests: a song on two
       releases is one track; no release name → no release; Various Artists by name and by MBID. Done: green
-- [ ] `entity_mbids` at ingest (insert-if-absent): artist from the credited artists' MBIDs, recording from
+- [x] `entity_mbids` at ingest (insert-if-absent): artist from the credited artists' MBIDs, recording from
       `recording_mbid`, release group from `release_group_mbid`. Tests: no MBID → no row; re-ingest adds none. Done:
       green
 - [ ] `IngestBatch(account, origin, listens)` in `services/ingest`, one write transaction: validate, resolve, find or
