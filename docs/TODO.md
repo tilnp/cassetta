@@ -576,7 +576,7 @@ Slices:
 - [x] Global job lock (ADR-0017), `internal/joblock`: exclusive non-blocking `flock` on `<data dir>/cassetta.lock`,
       `errs.ErrBusy` when taken. Race test (`-race`): 32 goroutines and a helper process try at once, exactly one
       holds it; after the holder process is killed the lock is free. Done: green
-- [ ] Accounts: `CreateAccount(username, current)`, `CurrentAccount`. Tests: a duplicate username →
+- [x] Accounts: `CreateAccount(username, current)`, `CurrentAccount`. Tests: a duplicate username →
       `errs.ErrConflict`; no current account → `errs.ErrNotFound`. Done: green
 - [ ] `domain/listen`: `Raw` (submitted and LB mapping columns), `Origin` (`api`, `export`), `Validate` → the
       integral `listened_at` or a rejection reason (`missing_msid`, `fractional_listened_at`,
