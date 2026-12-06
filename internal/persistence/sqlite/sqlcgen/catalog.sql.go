@@ -7,6 +7,7 @@ package sqlcgen
 
 import (
 	"context"
+	"database/sql"
 )
 
 const addArtistKey = `-- name: AddArtistKey :exec
@@ -20,6 +21,29 @@ type AddArtistKeyParams struct {
 
 func (q *Queries) AddArtistKey(ctx context.Context, arg AddArtistKeyParams) error {
 	_, err := q.exec(ctx, q.addArtistKeyStmt, addArtistKey, arg.Key, arg.ArtistID)
+	return err
+}
+
+const addCreditArtist = `-- name: AddCreditArtist :exec
+INSERT INTO credit_artists (credit_id, position, artist_id, credited_name, mbid) VALUES (?, ?, ?, ?, ?)
+`
+
+type AddCreditArtistParams struct {
+	CreditID     int64
+	Position     int64
+	ArtistID     int64
+	CreditedName string
+	Mbid         sql.NullString
+}
+
+func (q *Queries) AddCreditArtist(ctx context.Context, arg AddCreditArtistParams) error {
+	_, err := q.exec(ctx, q.addCreditArtistStmt, addCreditArtist,
+		arg.CreditID,
+		arg.Position,
+		arg.ArtistID,
+		arg.CreditedName,
+		arg.Mbid,
+	)
 	return err
 }
 
@@ -53,6 +77,61 @@ type CreateArtistParams struct {
 
 func (q *Queries) CreateArtist(ctx context.Context, arg CreateArtistParams) (int64, error) {
 	row := q.queryRow(ctx, q.createArtistStmt, createArtist, arg.Name, arg.CreatedAt)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const createCredit = `-- name: CreateCredit :one
+INSERT INTO credits (raw_name, artist_names, mb_artists, title_feats, primary_artist_id, display_name, mb_match)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type CreateCreditParams struct {
+	RawName         string
+	ArtistNames     string
+	MbArtists       string
+	TitleFeats      string
+	PrimaryArtistID int64
+	DisplayName     string
+	MbMatch         string
+}
+
+func (q *Queries) CreateCredit(ctx context.Context, arg CreateCreditParams) (int64, error) {
+	row := q.queryRow(ctx, q.createCreditStmt, createCredit,
+		arg.RawName,
+		arg.ArtistNames,
+		arg.MbArtists,
+		arg.TitleFeats,
+		arg.PrimaryArtistID,
+		arg.DisplayName,
+		arg.MbMatch,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const creditByIdentity = `-- name: CreditByIdentity :one
+SELECT id FROM credits
+WHERE raw_name = ? AND artist_names = ? AND mb_artists = ? AND title_feats = ?
+`
+
+type CreditByIdentityParams struct {
+	RawName     string
+	ArtistNames string
+	MbArtists   string
+	TitleFeats  string
+}
+
+func (q *Queries) CreditByIdentity(ctx context.Context, arg CreditByIdentityParams) (int64, error) {
+	row := q.queryRow(ctx, q.creditByIdentityStmt, creditByIdentity,
+		arg.RawName,
+		arg.ArtistNames,
+		arg.MbArtists,
+		arg.TitleFeats,
+	)
 	var id int64
 	err := row.Scan(&id)
 	return id, err

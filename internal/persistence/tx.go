@@ -3,6 +3,8 @@ package persistence
 import (
 	"context"
 	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/resolve"
 )
 
 // Tx is one write transaction on the single writer (ADR-0003).
@@ -34,4 +36,24 @@ type CatalogTx interface {
 	ArtistByKey(ctx context.Context, key string) (a Entity, found bool, err error)
 	// CreateArtist creates an artist named name with key as its first key.
 	CreateArtist(ctx context.Context, key, name string, now time.Time) (Entity, error)
+
+	// CreditByIdentity is the credit with this identity (ADR-0008); found is false when there is none.
+	CreditByIdentity(ctx context.Context, id resolve.CreditIdentity) (creditID int64, found bool, err error)
+	// CreateCredit creates a credit with its artists.
+	CreateCredit(ctx context.Context, c NewCredit) (int64, error)
+}
+
+// NewCredit is a credit to create (ADR-0008).
+type NewCredit struct {
+	Identity    resolve.CreditIdentity
+	Artists     []CreditArtist // in order, distinct artists, at least one; the first is the primary artist
+	DisplayName string         // the credited names joined with ", "
+	MBMatch     string         // credits.MBMatch.String()
+}
+
+// CreditArtist is one credited artist (credit_artists).
+type CreditArtist struct {
+	ArtistID     int64
+	CreditedName string
+	MBID         string // "" when LB's list lent none
 }
