@@ -113,3 +113,22 @@ func canonical(s string) bool {
 	}
 	return true
 }
+
+// TestSmallCatalogs (review): any positive sizes finish, one artist too (a multi-artist credit can't find a second
+// artist there, which looped forever).
+func TestSmallCatalogs(t *testing.T) {
+	for artists := 1; artists <= 3; artists++ {
+		c := M0(1)
+		c.Listens, c.Artists, c.Credits, c.Tracks, c.Releases = 50, artists, 20, 10, 10
+		done := make(chan []string, 1)
+		go func() { done <- dump(c) }()
+		select {
+		case got := <-done:
+			if len(got) != 50 {
+				t.Fatalf("%d artists: %d listens, want 50", artists, len(got))
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%d artists: the generator doesn't finish", artists)
+		}
+	}
+}

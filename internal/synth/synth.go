@@ -133,7 +133,8 @@ func (c Config) catalog(r *rand.Rand) catalog {
 	for range c.Credits {
 		cr := credit{artists: []int{artistPopularity.next()}}
 		if r.Float64() < 0.3 {
-			for len(cr.artists) < 2+r.Intn(2) {
+			size := min(2+r.Intn(2), c.Artists) // 2 or 3 distinct artists, as many as there are
+			for len(cr.artists) < size {
 				if a := r.Intn(c.Artists); !slices.Contains(cr.artists, a) {
 					cr.artists = append(cr.artists, a)
 				}
