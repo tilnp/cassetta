@@ -1,0 +1,188 @@
+// Package synth generates seeded synthetic listens shaped like the M0 benchmark (ADR-0013): Zipf popularity over
+// tracks, about 30 % multi-artist credits, releases (some compilations) and MBIDs, years denser towards the present.
+// For benchmarks and tests: the same Config always gives the same listens.
+package synth
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"math/rand" // stable across Go versions for a seed (Go 1 compatibility), unlike math/rand/v2's ChaCha8 stream order
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/listen"
+)
+
+// Config sizes the catalog and the listens.
+type Config struct {
+	Seed     int64
+	Listens  int
+	Artists  int
+	Credits  int // 30 % of them with 2–3 artists
+	Tracks   int
+	Releases int       // 5 % of them compilations
+	From, To time.Time // listened_at in [From, To), denser towards To
+}
+
+// M0 is the M0 benchmark's shape: 1M listens over 2016–2025, 8,000 artists, 12,000 credits, 40,000 tracks,
+// 12,000 releases.
+func M0(seed int64) Config {
+	return Config{
+		Seed: seed, Listens: 1_000_000, Artists: 8_000, Credits: 12_000, Tracks: 40_000, Releases: 12_000,
+		From: time.Date(2016, 1, 1, 0, 0, 0, 0, time.UTC), To: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+}
+
+type artist struct{ name, mbid string }
+
+type credit struct {
+	artists []int    // artist indexes, the primary first
+	raw     string   // the artist field
+	names   []string // additional_info.artist_names, for some multi-artist credits
+}
+
+type release struct {
+	name, albumArtist, mbid string
+}
+
+type track struct {
+	name, mbid string
+	credit     int
+	release    int // -1: none
+	durationMS int64
+	msid       string
+}
+
+// mappedShare is the share of a mapped track's listens that carry LB's mapping.
+const mappedShare = 0.9
+
+type catalog struct {
+	artists  []artist
+	credits  []credit
+	releases []release
+	tracks   []track
+}
+
+// Listen yields the listens in chronological order (an iter.Seq).
+func (c Config) Listen(yield func(listen.Raw) bool) {
+	r := rand.New(rand.NewSource(c.Seed)) //nolint:gosec // test data, not security
+	cat := c.catalog(r)
+	popular := newZipf(r, 1.07, len(cat.tracks))
+	from, span := c.From.Unix(), float64(c.To.Unix()-c.From.Unix())
+	step := 1 / float64(c.Listens)
+	for i := range c.Listens {
+		// u^0.7 is increasing with a shrinking slope: listens get denser towards To, and with fewer listens than
+		// seconds per step the timestamps stay strictly increasing.
+		u := (float64(i) + 0.5*r.Float64()) * step
+		ts := from + int64(span*math.Pow(u, 0.7))
+		t := cat.tracks[popular.next()]
+		cr := cat.credits[t.credit]
+		l := listen.Raw{
+			ListenedAt: json.Number(strconv.FormatInt(ts, 10)), RecordingMSID: t.msid, InsertedAt: ts + 5,
+			ArtistName: cr.raw, TrackName: t.name, ArtistNames: cr.names, DurationMS: t.durationMS,
+		}
+		if t.release >= 0 {
+			rel := cat.releases[t.release]
+			l.ReleaseName, l.ReleaseArtistName, l.ReleaseGroupMBID = rel.name, rel.albumArtist, rel.mbid
+		}
+		if t.mbid != "" && r.Float64() < mappedShare {
+			l.Mapping.RecordingMBID = t.mbid
+			for _, a := range cr.artists {
+				l.Mapping.ArtistMBIDs = append(l.Mapping.ArtistMBIDs, cat.artists[a].mbid)
+				l.Mapping.MBArtists = append(l.Mapping.MBArtists,
+					credits.MBArtist{CreditName: cat.artists[a].name, MBID: cat.artists[a].mbid})
+			}
+		}
+		if !yield(l) {
+			return
+		}
+	}
+}
+
+// zipf draws indexes in [0, n) with Zipf-distributed popularity, the popular ones spread over the range (a
+// multiplicative permutation), so they aren't all the first artists or credits.
+type zipf struct {
+	z *rand.Zipf
+	n uint64
+}
+
+// newZipf needs n ≥ 1 (Config sizes are positive).
+func newZipf(r *rand.Rand, s float64, n int) zipf {
+	u := uint64(max(n, 1)) //nolint:gosec // max(n, 1) is positive
+	return zipf{z: rand.NewZipf(r, s, 1, u-1), n: u}
+}
+
+func (z zipf) next() int {
+	return int((z.z.Uint64()*2654435761 + 12345) % z.n) //nolint:gosec // below n, which came from an int
+}
+
+func (c Config) catalog(r *rand.Rand) catalog {
+	var cat catalog
+	for i := range c.Artists {
+		a := artist{name: fmt.Sprintf("Artist %d", i)}
+		if r.Float64() < 0.8 {
+			a.mbid = mbid(r)
+		}
+		cat.artists = append(cat.artists, a)
+	}
+	artistPopularity := newZipf(r, 1.2, c.Artists)
+	for range c.Credits {
+		cr := credit{artists: []int{artistPopularity.next()}}
+		if r.Float64() < 0.3 {
+			for len(cr.artists) < 2+r.Intn(2) {
+				if a := r.Intn(c.Artists); !slices.Contains(cr.artists, a) {
+					cr.artists = append(cr.artists, a)
+				}
+			}
+		}
+		names := make([]string, len(cr.artists))
+		for i, a := range cr.artists {
+			names[i] = cat.artists[a].name
+		}
+		switch {
+		case len(names) == 1:
+			cr.raw = names[0]
+		case r.Float64() < 0.5:
+			cr.raw = strings.Join(names, ", ")
+		default:
+			cr.raw = names[0] + " feat. " + strings.Join(names[1:], ", ")
+			cr.names = names
+		}
+		cat.credits = append(cat.credits, cr)
+	}
+	for i := range c.Releases {
+		cr := cat.credits[r.Intn(c.Credits)]
+		rel := release{name: fmt.Sprintf("Release %d", i), albumArtist: cat.artists[cr.artists[0]].name}
+		if r.Float64() < 0.05 {
+			rel.albumArtist = "Various Artists"
+		}
+		if r.Float64() < 0.8 {
+			rel.mbid = mbid(r)
+		}
+		cat.releases = append(cat.releases, rel)
+	}
+	for i := range c.Tracks {
+		t := track{
+			name: fmt.Sprintf("Track %d", i), credit: r.Intn(c.Credits), release: -1,
+			durationMS: int64(120+r.Intn(300)) * 1000, msid: mbid(r),
+		}
+		if r.Float64() < 0.9 {
+			t.release = r.Intn(c.Releases)
+		}
+		if r.Float64() < 0.85 {
+			t.mbid = mbid(r)
+		}
+		cat.tracks = append(cat.tracks, t)
+	}
+	return cat
+}
+
+// mbid is a random canonical (lowercase, version 4) UUID.
+func mbid(r *rand.Rand) string {
+	return fmt.Sprintf("%08x-%04x-4%03x-%04x-%012x", r.Uint32(), r.Intn(1<<16), r.Intn(1<<12),
+		0x8000|r.Intn(1<<14), r.Int63n(1<<48))
+}

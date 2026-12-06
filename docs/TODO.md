@@ -640,8 +640,9 @@ Slices:
       and forth, so a credit can return under another id); the catalog equals one rebuilt from the stored listens in
       another order and other batches (ADR-0028, compared by natural refs). Mutations (no name recount, no cleanup)
       fail it. Done: green
-- [ ] `internal/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
-      credits, releases and MBIDs). Test: the same seed gives the same output, another seed another. Done: green
+- [x] `internal/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
+      credits, releases and MBIDs). Test: the same seed gives the same output, another seed another; the shape
+      (valid, strictly increasing `listened_at`, recent years denser, skewed popularity, canonical MBIDs). Done: green
 - [ ] Ingest throughput benchmark (`make bench`, build tag `bench`): 1M `internal/synth` listens through
       `IngestBatch` in batches of 1,000 with the covering indexes, **≥ 10,000 listens/s** (M0 measured 32.7k/s with
       the narrower indexes); below that → stop and ask (ADR-0013 amendment item 6). Done: the measured rate is
