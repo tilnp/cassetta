@@ -373,6 +373,27 @@ The loop ended: pass 2 had no critical or major finding in any area. The last fi
 reviewer pass; it has its own regression tests. `/security-review` was not needed: the diff touches no auth, upload,
 SQL, outbound HTTP or visibility code. `make docker-test` not needed: the image is unchanged.
 
+### Owner decisions from the key report (2026-12-06)
+
+The owner read the local key report (`local/m2-key-report.md`, generated from the export) before merging and
+decided on 2026-12-06. Key version 1 is not released (nothing was derived), so the golden table is regenerated
+without a version bump. Slices:
+
+- [ ] Identity fold drops Unicode format characters (category Cf: U+200B–U+200D, U+2060, U+FEFF, soft hyphen,
+      bidi marks). Test `TestFoldFormatChars`; golden rows `"\u2060\u2060Butterflies"` and `"Butter\u200Bflies"`
+      key as "butterflies". The golden writer escapes Cf runes and `TestGoldenHasNoRawFormatChars` fails on a raw
+      one, so no source or testdata file holds an invisible character. Done: tests and `make check` green.
+- [ ] Track key strips the release edition labels (label groups and "… Edition", not EP/Single). Test
+      `TestTrackEditionLabels`; golden row "Black Friday (pretty like the sun) (deluxe version)". Done: green.
+- [ ] Track key: a trailing " - X" and a "[X]" group take the round-bracket form "(X)", repeatedly from the end.
+      Test `TestTrackBracketForm`, a perf case in `TestHugeTitlesAreLinear`; golden rows "Waves - Robin Schulz Radio
+      Edit" and "Waves (Robin Schulz radio edit)" share a key. Done: green.
+- [ ] ADR-0009 records the "Together" false merge (same primary artist and title, different songs) as a known
+      limitation, repaired by split-off (M11). Done: ADR text.
+- [ ] Measure (no code change): listens whose primary artist from the LB artist list differs from the first artist
+      of the submitted name, with the top 20 by plays, in `local/m2-key-report.md`; regenerate the report. The owner
+      decides afterwards. Done: report regenerated, `make check` green, pushed.
+
 ### Handoff (M2, 2026-12-05)
 
 - **Done:** every M2 slice: the export scan and ADR amendments, `domain/keys` (key version 1 with a golden table),
