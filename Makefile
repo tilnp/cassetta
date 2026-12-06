@@ -28,7 +28,7 @@ E2E_DEPS := $(E2E)/node_modules/.package-lock.json
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
-.PHONY: help check test fmt build gen hooks refcheck \
+.PHONY: help check test fmt build gen hooks refcheck cfcheck \
         go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
         e2e e2e-bin e2e-check docker docker-test web-src-names
@@ -36,7 +36,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
-check: refcheck go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
+check: refcheck cfcheck go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
 	@echo "make check: all green"
 
 test: go-test web-test ## All tests
@@ -59,6 +59,11 @@ hooks: ## Use the repo's git hooks (.githooks/)
 refcheck: ## Fail if a tracked file or path mentions the predecessor project
 	@if git ls-files | grep -iE '$(REF_PATTERN)' || git grep -nIiE '$(REF_PATTERN)'; then \
 		echo "refcheck: forbidden reference found (see above)"; exit 1; fi
+
+# Raw invisible characters (zero-width space, word joiner, BOM, …) hide in diffs; tests write them as escapes. The
+# allowlist is archtest.FormatCharAllowlist (empty).
+cfcheck: ## Fail if a tracked text file holds a raw Unicode format character (category Cf)
+	go test -count=1 -run '^TestTrackedFilesHaveNoFormatChars$$' ./internal/archtest
 
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
 go-test: $(WEB_DIST) ## Go tests with the race detector
