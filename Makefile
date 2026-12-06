@@ -62,8 +62,8 @@ refcheck: ## Fail if a tracked file or path mentions the predecessor project
 
 # Raw invisible characters (zero-width space, word joiner, BOM, …) hide in diffs; tests write them as escapes. The
 # allowlist is archtest.FormatCharAllowlist (empty).
-cfcheck: ## Fail if a tracked text file holds a raw Unicode format character (category Cf)
-	go test -count=1 -run '^TestTrackedFilesHaveNoFormatChars$$' ./internal/archtest
+cfcheck: ## Fail if a tracked or untracked (not ignored) text file holds a raw Unicode format character (Cf)
+	go test -count=1 -run '^TestRepoFilesHaveNoFormatChars$$' ./internal/archtest
 
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
 go-test: $(WEB_DIST) ## Go tests with the race detector
