@@ -634,9 +634,12 @@ Slices:
       check` (exit 0 clean, 1 violations or the check couldn't run, 2 usage; ids only, never names). Tests: a clean
       ingested database reports nothing; one broken fixture per invariant is reported; the command refuses a
       database whose migrations aren't current and never creates one. Done: green
-- [ ] `IngestBatch` property test (`testing/quick`): random batches (duplicates, both origins, re-maps, shuffled
-      order) leave no invariant violation; re-ingesting everything changes no row; the final state doesn't depend on
-      the batch order. Done: green
+- [x] `IngestBatch` property test (`testing/quick`): random batches (duplicates, both origins, re-maps, shuffled
+      order) leave no invariant violation; re-ingesting the stored listens changes no row (ids and `db_generation`
+      included); replaying the original batches changes no catalog row (their stale sync copies re-map listens back
+      and forth, so a credit can return under another id); the catalog equals one rebuilt from the stored listens in
+      another order and other batches (ADR-0028, compared by natural refs). Mutations (no name recount, no cleanup)
+      fail it. Done: green
 - [ ] `internal/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
       credits, releases and MBIDs). Test: the same seed gives the same output, another seed another. Done: green
 - [ ] Ingest throughput benchmark (`make bench`, build tag `bench`): 1M `internal/synth` listens through
