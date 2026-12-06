@@ -1,7 +1,8 @@
 # 0008. Artist credits
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); split
-  order changed 2026-12-06 (see [Amendment](#amendment-2026-12-06-the-submitted-name-decides))
+  order changed 2026-12-06 (see [Amendment](#amendment-2026-12-06-the-submitted-name-decides)); LB names only
+  suggested (see [Amendment](#amendment-2026-12-06-lb-names-are-suggestions))
 - **Date:** 2026-12-04
 
 ## Context
@@ -82,10 +83,7 @@ matches is what this app is for, so the owner decided on 2026-12-06 (before any 
   1. **attach MBIDs**: every credited artist (artist field and title feats) and the album artist takes the first
      non-empty `artist_mbid` of an LB entry with the same identity fold. An LB name that matches no submitted
      artist adds nothing.
-  2. **keep a split whole**: when the raw string (artist field, release artist, or a title feat. part) is split, an
-     LB name that appears in it as whole separator-delimited parts stays one artist, like a never-split entry
-     ("Dream, Ivory"). Only LB names of 2 to 8 parts count, so a crafted list can't make splitting quadratic. It
-     doesn't apply to the submitter's list, which is not split.
+  2. ~~**keep a split whole**~~ (removed the same day, see the next amendment).
   3. **record a disagreement**: each credit stores how LB's list compares with its artists (title feats included),
      by identity fold: `none` (no list), `agrees` (same artists, same order), `reordered` (LB names only credited
      artists, in another order or fewer), `disagrees` (LB names an artist the credit lacks). It decides nothing;
@@ -94,3 +92,20 @@ matches is what this app is for, so the owner decided on 2026-12-06 (before any 
   LB's list) come from it, and a sync that changes it re-resolves the listen (ADR-0017).
 - Consequence: a submitter list that holds one combined name (`["01099, Zachi & Trettmann"]`) is one artist; the
   repair is an override for that raw string.
+
+## Amendment (2026-12-06): LB names are suggestions
+
+Keeping an LB name whole automatically (rule 2 above) also kept strings whole where LB's list carries several
+artists as one name ("Klangkarussell, GIVVEN", "zaichkou888, VØJ, IVOXYGEN, HXPETRAIN"). The owner decided on
+2026-12-06:
+
+- **Splitting uses only the submitted names, the separators and the never-split list** (an admin setting). LB's
+  MusicBrainz list never changes a split.
+- When an LB name of 2 to 8 parts appears whole (as separator-delimited parts, by identity fold) in a string being
+  split (the artist field, the release artist, a title feat. part) and the never-split list doesn't hold it yet, it
+  is recorded as a **never-split suggestion** (`Resolved.NeverSplitSuggestions`, LB's spelling) for the suggestions
+  UI of iteration 3, where the admin can add it to the never-split list. Suggestions derive from the stored listen
+  columns, so they can be recomputed at any time.
+- The never-split list of a fresh installation is seeded with "Tyler, The Creator", "Earth, Wind & Fire" and
+  "Crosby, Stills, Nash & Young"; the admin adds more.
+- "Dream, Ivory" (a real duo) therefore splits by default until the admin accepts the suggestion.

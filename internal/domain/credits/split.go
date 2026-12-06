@@ -33,15 +33,7 @@ func DefaultRules() Rules {
 // Parts are trimmed, empty parts dropped and duplicates (by identity fold) removed, keeping the first spelling. A
 // string that splits to nothing stays one artist, so the result is never empty; for a blank string that one artist
 // is blank (resolve rejects such listens).
-func (r Rules) Split(raw string) []string { return r.split(raw, nil) }
-
-// maxLBNameParts bounds the LB names that keep a split whole: a name of more parts is ignored, so a crafted LB list
-// can't make the look-ahead span the whole string (real names have a few parts: "Crosby, Stills, Nash & Young").
-const maxLBNameParts = 8
-
-// split is Split with the names from LB's MusicBrainz list kept whole like never-split entries (ADR-0008 amendment
-// of 2026-12-06), when they have 2 to maxLBNameParts parts.
-func (r Rules) split(raw string, lbNames []string) []string {
+func (r Rules) Split(raw string) []string {
 	segs := r.segments(raw)
 	// A never-split name spans at most as many parts as its longest entry has, so the look-ahead is bounded by
 	// that, which keeps the work linear in the input even for a huge string.
@@ -51,14 +43,6 @@ func (r Rules) split(raw string, lbNames []string) []string {
 		if k := keys.Fold(n); k != "" {
 			never[k] = true
 			span = max(span, len(r.segments(n)))
-		}
-	}
-	for _, n := range lbNames {
-		if parts := len(r.segments(n)); parts >= 2 && parts <= maxLBNameParts {
-			if k := keys.Fold(n); k != "" {
-				never[k] = true
-				span = max(span, parts)
-			}
 		}
 	}
 	var parts []string
@@ -76,6 +60,56 @@ func (r Rules) split(raw string, lbNames []string) []string {
 		return names
 	}
 	return []string{strings.TrimSpace(raw)}
+}
+
+// maxLBNameParts bounds the LB names that are suggested: a name of more parts is ignored, so a crafted LB list
+// can't make the scan span the whole string (real names have a few parts: "Crosby, Stills, Nash & Young").
+const maxLBNameParts = 8
+
+// SplitSuggestions returns the never-split suggestions for a raw string split by the separators: the names from
+// LB's MusicBrainz list that appear in it whole (suggest). None when an override for raw replaces splitting.
+func (r Rules) SplitSuggestions(raw string, mb []MBArtist) []string {
+	if len(dedupe(r.Overrides[raw])) > 0 {
+		return nil
+	}
+	return r.suggest(raw, lbNames(mb))
+}
+
+// suggest returns, in LB's first spelling and in order of appearance, the LB names of 2 to maxLBNameParts parts
+// that appear in raw as whole separator-delimited parts (by identity fold) and that the never-split list doesn't
+// hold yet. They never change a split: the admin decides (ADR-0008 amendment of 2026-12-06).
+func (r Rules) suggest(raw string, lbNames []string) []string {
+	never := map[string]bool{}
+	for _, n := range r.NeverSplit {
+		never[keys.Fold(n)] = true
+	}
+	lb := map[string]string{}
+	span := 0
+	for _, n := range lbNames {
+		parts := len(r.segments(n))
+		if parts < 2 || parts > maxLBNameParts {
+			continue
+		}
+		if k := keys.Fold(n); k != "" && !never[k] {
+			if _, ok := lb[k]; !ok {
+				lb[k] = strings.TrimSpace(n)
+			}
+			span = max(span, parts)
+		}
+	}
+	if len(lb) == 0 {
+		return nil
+	}
+	segs := r.segments(raw)
+	var out []string
+	for i := range segs {
+		for j := i + 1; j < min(len(segs), i+span); j++ {
+			if n, ok := lb[keys.Fold(raw[segs[i][0]:segs[j][1]])]; ok {
+				out = append(out, n)
+			}
+		}
+	}
+	return dedupe(out)
 }
 
 // segments returns the [start, end) spans of s's parts between separators.

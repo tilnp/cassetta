@@ -8,6 +8,9 @@ type Credit struct {
 	Source     Source   // the split step that produced the artist-field artists
 	TitleFeats []string // every name parsed from the title's feat. parts: part of the credit's identity
 	MB         MBMatch  // how LB's MusicBrainz list compares with Artists, for merge suggestions
+	// NeverSplitSuggestions are LB names that appear whole in the split artist field or a title feat. part
+	// (Rules.SplitSuggestions); nil when none. For the suggestions UI: they change no split.
+	NeverSplitSuggestions []string
 }
 
 // featSeparator also splits a title's feat. part: "feat. A & B" credits two artists.
@@ -18,7 +21,15 @@ const featSeparator = " & "
 // the LB entry with its identity fold.
 func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts []string) Credit {
 	artists, src := r.Artists(raw, artistNames, mb)
-	feats := r.titleFeats(featParts, lbNames(mb))
+	feats := r.TitleFeats(featParts)
+	var suggestions []string
+	if src == SourceSeparators {
+		suggestions = r.SplitSuggestions(raw, mb)
+	}
+	fr := r.featRules()
+	for _, p := range featParts {
+		suggestions = append(suggestions, fr.suggest(p, lbNames(mb))...)
+	}
 	ids := MBIDs(mb)
 	seen := map[string]bool{}
 	for _, a := range artists {
@@ -30,19 +41,24 @@ func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts
 			artists = append(artists, Artist{Name: f, MBID: ids[k]})
 		}
 	}
-	return Credit{Artists: artists, Source: src, TitleFeats: feats, MB: compareMB(mb, artists)}
+	return Credit{
+		Artists: artists, Source: src, TitleFeats: feats, MB: compareMB(mb, artists),
+		NeverSplitSuggestions: dedupe(suggestions),
+	}
 }
 
 // TitleFeats splits a title's raw feat. parts into names: the separators plus " & ", with the never-split list
 // applied, deduped by fold. No parts, or only blank ones, give nil.
-func (r Rules) TitleFeats(parts []string) []string { return r.titleFeats(parts, nil) }
-
-// titleFeats is TitleFeats with the names from LB's MusicBrainz list kept whole, as in the artist field.
-func (r Rules) titleFeats(parts, lbNames []string) []string {
-	fr := Rules{Separators: append(append([]string(nil), r.Separators...), featSeparator), NeverSplit: r.NeverSplit}
+func (r Rules) TitleFeats(parts []string) []string {
+	fr := r.featRules()
 	var names []string
 	for _, p := range parts {
-		names = append(names, fr.split(p, lbNames)...)
+		names = append(names, fr.Split(p)...)
 	}
 	return dedupe(names)
+}
+
+// featRules are the rules for a title's feat. part: the separators plus " & ", the same never-split list.
+func (r Rules) featRules() Rules {
+	return Rules{Separators: append(append([]string(nil), r.Separators...), featSeparator), NeverSplit: r.NeverSplit}
 }
