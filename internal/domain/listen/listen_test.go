@@ -2,6 +2,7 @@ package listen_test
 
 import (
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -119,5 +120,23 @@ func TestReasonsAreListedOnce(t *testing.T) {
 	}
 	if len(seen) != 5 {
 		t.Fatalf("%d reasons, want 5", len(seen))
+	}
+}
+
+func TestOptionalNumbers(t *testing.T) {
+	for in, want := range map[int64]int64{
+		-1: 0, 0: 0, 1: 1, listen.MaxDurationMS: listen.MaxDurationMS, listen.MaxDurationMS + 1: 0, math.MaxInt64: 0,
+	} {
+		if got := listen.DurationMS(in); got != want {
+			t.Errorf("DurationMS(%d) = %d, want %d", in, got, want)
+		}
+	}
+	for in, want := range map[int64]int64{
+		-1: 0, 0: 0, 1_700_000_000: 1_700_000_000, listen.MaxListenedAt - 1: listen.MaxListenedAt - 1,
+		listen.MaxListenedAt: 0, math.MinInt64: 0,
+	} {
+		if got := listen.InsertedAt(in); got != want {
+			t.Errorf("InsertedAt(%d) = %d, want %d", in, got, want)
+		}
 	}
 }

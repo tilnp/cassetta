@@ -69,6 +69,27 @@ var Reasons = []Reason{
 // (ADR-0014), and a local_ts up to 14 hours later must stay inside it; LocalTS can't overflow either.
 const MaxListenedAt = 253402214400
 
+// MaxDurationMS bounds duration_ms (inclusive): 24 hours. A track can't be longer; a sum over 1M listens stays far
+// from overflowing.
+const MaxDurationMS = 24 * 60 * 60 * 1000
+
+// DurationMS is a duration_ms as stored: ms when it is in (0, MaxDurationMS], else 0, which ingest stores as NULL
+// (unknown): an absurd value must not overflow or lower a sum of listening time.
+func DurationMS(ms int64) int64 {
+	if ms <= 0 || ms > MaxDurationMS {
+		return 0
+	}
+	return ms
+}
+
+// InsertedAt is an inserted_at as stored: ts when it is in [0, MaxListenedAt) like listened_at, else 0 (NULL).
+func InsertedAt(ts int64) int64 {
+	if ts < 0 || ts >= MaxListenedAt {
+		return 0
+	}
+	return ts
+}
+
 // Validate checks a listen's identity (ADR-0006) and returns its listened_at, or the reason it is rejected:
 // first the msid, then listened_at, then the artist and track names (blank after the identity fold).
 func Validate(r Raw) (int64, Reason) {
