@@ -683,8 +683,10 @@ minor at confidence ≥ 50, each verified with a failing test and fixed in its o
 - [x] `listened_at`: a literal with more digits than the exponent clamp (≥ 2^20) no longer brings a huge or tiny
       value back into range (`"1" + 2^20+1 zeros + "e-2000000"` was valid 10). The exponent saturates at 2^59,
       beyond any literal's digit count. Test `TestValidateListenedAt`
-- [ ] A release artist or release name made only of format characters (U+200B, U+2060) is blank: the album artist
-      falls back to the primary artist, no release (it created an artist and a release with key `""`)
+- [x] A release artist or release name made only of format characters (U+200B, U+2060) is blank: the album artist
+      falls back to the primary artist, no release (it created an artist and a release with key `""`).
+      `resolve.Blank` (the identity fold is empty) decides it in resolution and in the album artist's spellings.
+      Tests `TestAlbumArtist`, `TestNoReleaseName`, `TestAlbumArtistNamesSkipBlank`, `TestFormatOnlyReleaseFields`
 - [ ] A timezone setting names an IANA zone: no `""`, `localtime`, `posixrules`, `posix/…`, `right/…` or
       non-canonical paths (`Europe/./Berlin`), which resolve through the host's zoneinfo or to UTC; one check for
       the setting service, ingest, `cassetta check` and `CASSETTA_TIMEZONE`

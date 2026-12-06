@@ -38,6 +38,11 @@ func TestAlbumArtist(t *testing.T) {
 		},
 		{"blank release artist", resolve.Input{ArtistName: "A", ReleaseArtistName: "  "}, resolve.Artist{Name: "A", Key: "a"}},
 		{
+			"format characters only are blank",
+			resolve.Input{ArtistName: "A", ReleaseArtistName: "\u200b\u2060"},
+			resolve.Artist{Name: "A", Key: "a"},
+		},
+		{
 			"an LB name doesn't keep the release artist whole",
 			resolve.Input{ArtistName: "X", ReleaseArtistName: "Dream, Ivory, X", MBArtists: []credits.MBArtist{{CreditName: "Dream, Ivory", MBID: "d"}}},
 			resolve.Artist{Name: "Dream", Key: "dream"},

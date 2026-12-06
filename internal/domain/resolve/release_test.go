@@ -38,7 +38,7 @@ func TestReleaseKeyFromSubmittedName(t *testing.T) {
 }
 
 func TestNoReleaseName(t *testing.T) {
-	for _, name := range []string{"", "   "} {
+	for _, name := range []string{"", "   ", "\u200b\u2060", " \ufeff "} { // format characters only: blank too
 		in := resolve.Input{ArtistName: "A", TrackName: "Song", ReleaseName: name, ReleaseMBID: "rel-1"}
 		if r := listen(t, in, rules).Release; r != nil {
 			t.Errorf("release name %q gave a release: %+v", name, *r)

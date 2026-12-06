@@ -90,6 +90,35 @@ func TestDisplayNameAlbumArtistOnly(t *testing.T) {
 	}
 }
 
+// TestAlbumArtistNamesSkipBlank: a release artist string that folds to nothing (spaces, format characters) falls back
+// to the primary artist in resolution, so it lends the album artist no spelling.
+func TestAlbumArtistNamesSkipBlank(t *testing.T) {
+	got := albumArtistNames([]persistence.Spelling{
+		{Name: "  ", Plays: 9, FirstHeard: 1},
+		{Name: "\u200b\u2060", Plays: 9, FirstHeard: 1},
+		{Name: "X, Y", Plays: 1, FirstHeard: 2},
+	}, credits.DefaultRules())
+	if want := []persistence.Spelling{{Name: "X", Plays: 1, FirstHeard: 2}}; !slices.Equal(got, want) {
+		t.Fatalf("albumArtistNames = %+v, want %+v", got, want)
+	}
+}
+
+// TestFormatOnlyReleaseFields: ingest stores no artist or release keyed "" for release fields of format characters.
+func TestFormatOnlyReleaseFields(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(1, "a", "A", "T"), "\u2060", "B"),
+		withRelease(rawListen(2, "b", "A", "T"), "Album", "\u200b"))
+	if n := sqlInt(t, f.db, "SELECT count(*) FROM artist_keys WHERE key = ''") +
+		sqlInt(t, f.db, "SELECT count(*) FROM release_keys WHERE key = ''"); n != 0 {
+		t.Fatalf("%d keys are empty", n)
+	}
+	got := sqlStrings(t, f.db, `SELECT coalesce(r.title, '-') || ' by ' || coalesce(a.name, '-') FROM listens l
+		LEFT JOIN releases r ON r.id = l.release_id LEFT JOIN artists a ON a.id = r.artist_id ORDER BY l.id`)
+	if want := []string{"- by -", "Album by A"}; !slices.Equal(got, want) {
+		t.Fatalf("releases %q, want %q", got, want)
+	}
+}
+
 // TestRefreshNamesAfterListensAreGone: when the listens of the winning spelling go (a full-sync swap, an account
 // delete), a recount gives the name back to the remaining spelling.
 func TestRefreshNamesAfterListensAreGone(t *testing.T) {
