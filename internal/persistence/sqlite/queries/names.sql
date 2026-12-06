@@ -42,3 +42,9 @@ UPDATE tracks SET title = sqlc.arg(title) WHERE id = sqlc.arg(id) AND title_lock
 
 -- name: SetReleaseTitle :exec
 UPDATE releases SET title = sqlc.arg(title) WHERE id = sqlc.arg(id) AND title_locked = 0 AND title != sqlc.arg(title);
+
+-- name: CreditArtistNames :many
+SELECT artist_id, credited_name FROM credit_artists WHERE credit_id = ? ORDER BY position;
+
+-- name: ReleaseArtist :one
+SELECT artist_id FROM releases WHERE id = ?;

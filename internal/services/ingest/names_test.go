@@ -6,6 +6,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/domain/resolve"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -120,5 +121,30 @@ func TestPickSpelling(t *testing.T) {
 	}
 	if got := pickSpelling(sp); got != "a" {
 		t.Fatalf("pickSpelling = %q, want a", got)
+	}
+}
+
+// TestReresolveMovedListen (review): when a re-resolution moves a listen to another track, release and credit (a
+// re-map keeps them today, but the rules may have changed since the insert), the entities it left are recounted:
+// their names and the old release's compilation flag follow the listens they keep.
+func TestReresolveMovedListen(t *testing.T) {
+	f := newFixture(t)
+	moved := withRelease(rawListen(1, "a", "A & B", "T"), "R", "")
+	moved.Mapping.MBArtists = []credits.MBArtist{{CreditName: "A & B", MBID: resolve.VariousArtistsMBID}}
+	f.ingest(t, 1, listen.OriginAPI, moved, withRelease(rawListen(2, "b", "A & B", "t"), "r", ""))
+	if got, want := names(t, f), []string{"artist A & B", "release R", "track T"}; !slices.Equal(got, want) {
+		t.Fatalf("before: %q, want %q", got, want)
+	}
+	sqlExec(t, f.db, `UPDATE settings SET value = '[", ", " & "]' WHERE key = 'separators'`)
+	moved.Mapping = listen.Mapping{RecordingMBID: mbidRec}
+	if res := f.ingest(t, 1, listen.OriginAPI, moved); res.Updated != 1 {
+		t.Fatalf("Result = %+v", res)
+	}
+	got := sqlStrings(t, f.db, `SELECT 'release ' || r.title || ' ' || r.is_compilation || ' by ' || a.name
+		FROM releases r JOIN artists a ON a.id = r.artist_id UNION ALL
+		SELECT 'track ' || t.title || ' by ' || a.name FROM tracks t JOIN artists a ON a.id = t.artist_id ORDER BY 1`)
+	want := []string{"release R 0 by A", "release r 0 by A & B", "track T by A", "track t by A & B"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("after the move: %q, want %q", got, want)
 	}
 }
