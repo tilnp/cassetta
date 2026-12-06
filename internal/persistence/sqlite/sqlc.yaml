@@ -1,0 +1,14 @@
+# sqlc compiles the SQL in queries/ against the goose migrations into typed Go in sqlcgen/ (ADR-0003).
+# `make gen` regenerates it; `make sqlc-check` (part of `make check`) fails when it is stale.
+version: "2"
+sql:
+  - engine: sqlite
+    schema: migrations
+    queries: queries
+    gen:
+      go:
+        package: sqlcgen
+        out: sqlcgen
+        # Statements are prepared once per connection: modernc parses an unprepared statement on every call,
+        # which ingest can't afford (ADR-0013 amendment item 6).
+        emit_prepared_queries: true

@@ -37,13 +37,13 @@ make check      # everything that must pass before a push (the pre-push hook run
 
 | Command | What it does |
 |---|---|
-| `make check` | Reference check, format-character check (`cfcheck`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
+| `make check` | Reference check, format-character check (`cfcheck`), stale sqlc code (`sqlc-check`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
 | `make test` | Go and web tests |
 | `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`) |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
 | `make docker-test` | Build the Docker image and check it; needs Docker, run before every PR that touches the image |
-| `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml`; commit the result (a test fails while it is stale) |
+| `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc); commit the result (a test and `make check` fail while it is stale) |
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
 | `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta serve` | Run the server locally (stops gracefully on SIGTERM or Ctrl-C) |
@@ -52,7 +52,7 @@ The binary embeds the built frontend (`web/dist`, through the Go package in `web
 `npm run build` first when `web/` changed. Go tooling outside `make` (an editor, `go test` by hand) needs it built once:
 `make web/dist/index.html`.
 
-Go tools (golangci-lint, govulncheck, oapi-codegen) are pinned in `tools/go.mod` and run with
+Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc) are pinned in `tools/go.mod` and run with
 `go tool -modfile=tools/go.mod <tool>`; nothing needs installing globally. Web dependencies are pinned exactly in
 `web/package-lock.json`; `make` runs `npm ci` when the lockfile changes.
 

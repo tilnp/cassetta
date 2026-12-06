@@ -22,7 +22,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
  internal/persistence          Store / Tx interfaces
         ▲
         │ implements
- internal/persistence/sqlite   goose migrations · sqlc queries · store implementation
+ internal/persistence/sqlite   goose migrations · sqlc queries (queries/ → sqlcgen/) · store implementation
 
  internal/domain     types, typed errors (domain/errs, mapped to problem+json by api), Period; pure logic: keys,
                      credits (split), resolve (one listen → entity keys), time (LocalTS), search (SearchFold);
@@ -50,7 +50,7 @@ web/                       React app (Vite): src/api (generated client), src/com
 e2e/                       Playwright + axe tests (own package.json) against bin/cassetta-e2e; fake ListenBrainz
                            (M6) and Cover Art Archive (M12) servers join later
 docs/                      this page, schema.md, api/openapi.yaml, adr/, TODO.md
-tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen; sqlc joins in M3)
+tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc)
 .githooks/                 pre-commit, commit-msg and pre-push (make check) hooks (make hooks)
 local/                     gitignored: plan, machine notes, deploy scripts
 ```
