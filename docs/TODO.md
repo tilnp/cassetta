@@ -660,7 +660,9 @@ or for the docs the text itself) and fixed in its own slice:
       emits prepared queries; a transaction prepares each query text once (`txStmts`). Test
       `TestRebuildLocalTSBoundedMemory`; `make bench` 16.2k listens/s. This also removes the never-closed statement
       set of the throwaway store `openDB` seeds through (finding 5)
-- [ ] `duration_ms` and `inserted_at` out of range are stored as NULL, never summed into an overflow
+- [x] `duration_ms` outside (0, 24 h] and `inserted_at` outside `listened_at`'s range are stored as NULL (unknown),
+      so no sum of listening time overflows or goes negative (`listen.DurationMS`, `listen.InsertedAt`). Test
+      `TestIngestBoundsOptionalNumbers`
 - [ ] A re-resolution that moves a listen to another track or release recounts the old entities' names and the old
       release's compilation flag
 - [ ] `cassetta check` reports a missing timezone setting as a broken invariant instead of failing

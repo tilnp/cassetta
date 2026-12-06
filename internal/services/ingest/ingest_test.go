@@ -230,3 +230,30 @@ func TestIngestLogsCountsOnly(t *testing.T) {
 		t.Fatalf("log line %v", line)
 	}
 }
+
+// TestIngestBoundsOptionalNumbers (review): a duration_ms outside (0, 24 h] or an inserted_at outside the
+// listened_at range is stored as unknown (NULL): a sum of durations must not overflow or go negative.
+func TestIngestBoundsOptionalNumbers(t *testing.T) {
+	f := newFixture(t)
+	cases := []struct {
+		duration, inserted int64
+		want               string
+	}{
+		{200_000, 1_700_000_100, "200000 1700000100"},
+		{86_400_000, 0, "86400000 NULL"},
+		{86_400_001, -1, "NULL NULL"},
+		{-5, listen.MaxListenedAt, "NULL NULL"},
+		{9_000_000_000_000_000_000, 1, "NULL 1"},
+	}
+	for i, c := range cases {
+		l := rawListen(int64(1_700_000_000+i), "m", "A", "T")
+		l.DurationMS, l.InsertedAt = c.duration, c.inserted
+		f.ingest(t, 1, listen.OriginExport, l)
+	}
+	got := sqlStrings(t, f.db, "SELECT ifnull(duration_ms, 'NULL') || ' ' || ifnull(inserted_at, 'NULL') FROM listens ORDER BY id")
+	for i, c := range cases {
+		if got[i] != c.want {
+			t.Errorf("duration %d, inserted_at %d: stored %q, want %q", c.duration, c.inserted, got[i], c.want)
+		}
+	}
+}

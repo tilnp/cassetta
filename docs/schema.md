@@ -122,7 +122,7 @@ CREATE TABLE listens (
   -- submitted: from track_metadata as the scrobbler sent it; written once at insert, never rewritten
   listened_at         INTEGER NOT NULL,            -- listened_at
   recording_msid      TEXT    NOT NULL,            -- recording_msid
-  inserted_at         INTEGER,                     -- inserted_at
+  inserted_at         INTEGER,                     -- inserted_at; NULL when absent or outside listened_at's range
   artist_name         TEXT    NOT NULL,            -- track_metadata.artist_name
   track_name          TEXT    NOT NULL,            -- track_metadata.track_name
   release_name        TEXT,                        -- track_metadata.release_name; the release title key, ADR-0009
@@ -130,7 +130,8 @@ CREATE TABLE listens (
                                                    -- joined with ', '); its first artist is the album artist, ADR-0009
   artist_names        TEXT,                        -- JSON, additional_info.artist_names (canonical), ADR-0008
   release_group_mbid  TEXT,                        -- additional_info.release_group_mbid; attribute only, ADR-0009
-  duration_ms         INTEGER,                     -- additional_info.duration_ms (or duration × 1000)
+  duration_ms         INTEGER,                     -- additional_info.duration_ms (or duration × 1000); NULL when
+                                                   -- absent or outside (0, 24 h], so sums can't overflow
   origin              TEXT    NOT NULL CHECK (origin IN ('api', 'export')),   -- ours: the first copy's source
   -- LB mapping: from track_metadata.mbid_mapping; only a sync may update these, then re-resolves (ADR-0017)
   recording_mbid      TEXT,                        -- mbid_mapping.recording_mbid

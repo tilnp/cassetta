@@ -195,10 +195,10 @@ func (b *batchRun) add(raw listen.Raw) error {
 		return err
 	}
 	id, err := b.tx.InsertListen(b.ctx, persistence.NewListen{
-		AccountID: b.account, ListenedAt: ts, RecordingMSID: raw.RecordingMSID, InsertedAt: raw.InsertedAt,
+		AccountID: b.account, ListenedAt: ts, RecordingMSID: raw.RecordingMSID, InsertedAt: listen.InsertedAt(raw.InsertedAt),
 		ArtistName: raw.ArtistName, TrackName: raw.TrackName, ReleaseName: raw.ReleaseName,
 		ReleaseArtistName: raw.ReleaseArtistName, ArtistNames: credits.CanonicalNames(raw.ArtistNames),
-		ReleaseGroupMBID: raw.ReleaseGroupMBID, DurationMS: raw.DurationMS, Origin: b.origin,
+		ReleaseGroupMBID: raw.ReleaseGroupMBID, DurationMS: listen.DurationMS(raw.DurationMS), Origin: b.origin,
 		Mapping: mapping, LocalTS: domaintime.LocalTS(ts, b.cfg.tz),
 		TrackID: ids.TrackID, ReleaseID: ids.ReleaseID, CreditID: ids.CreditID,
 	})
