@@ -48,11 +48,33 @@ func sqlExec(t *testing.T, db *sqlite.DB, stmts ...string) {
 }
 
 // sqlInt runs a query returning one integer.
-func sqlInt(t *testing.T, db *sqlite.DB, query string, args ...any) int64 {
+func sqlInt(t *testing.T, db *sqlite.DB, query string) int64 {
 	t.Helper()
 	var n sql.NullInt64
-	if err := db.Read.QueryRowContext(t.Context(), query, args...).Scan(&n); err != nil {
+	if err := db.Read.QueryRowContext(t.Context(), query).Scan(&n); err != nil {
 		t.Fatalf("%s: %v", query, err)
 	}
 	return n.Int64
+}
+
+// sqlStrings runs a query returning one text column.
+func sqlStrings(t *testing.T, db *sqlite.DB, query string, args ...any) []string {
+	t.Helper()
+	rows, err := db.Read.QueryContext(t.Context(), query, args...)
+	if err != nil {
+		t.Fatalf("%s: %v", query, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

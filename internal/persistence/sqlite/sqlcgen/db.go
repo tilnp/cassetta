@@ -27,6 +27,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addArtistKeyStmt, err = db.PrepareContext(ctx, addArtistKey); err != nil {
 		return nil, fmt.Errorf("error preparing query AddArtistKey: %w", err)
 	}
+	if q.addCreditArtistStmt, err = db.PrepareContext(ctx, addCreditArtist); err != nil {
+		return nil, fmt.Errorf("error preparing query AddCreditArtist: %w", err)
+	}
 	if q.artistByKeyStmt, err = db.PrepareContext(ctx, artistByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ArtistByKey: %w", err)
 	}
@@ -38,6 +41,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.createArtistStmt, err = db.PrepareContext(ctx, createArtist); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateArtist: %w", err)
+	}
+	if q.createCreditStmt, err = db.PrepareContext(ctx, createCredit); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateCredit: %w", err)
+	}
+	if q.creditByIdentityStmt, err = db.PrepareContext(ctx, creditByIdentity); err != nil {
+		return nil, fmt.Errorf("error preparing query CreditByIdentity: %w", err)
 	}
 	if q.currentAccountStmt, err = db.PrepareContext(ctx, currentAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CurrentAccount: %w", err)
@@ -61,6 +70,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing addArtistKeyStmt: %w", cerr)
 		}
 	}
+	if q.addCreditArtistStmt != nil {
+		if cerr := q.addCreditArtistStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addCreditArtistStmt: %w", cerr)
+		}
+	}
 	if q.artistByKeyStmt != nil {
 		if cerr := q.artistByKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing artistByKeyStmt: %w", cerr)
@@ -79,6 +93,16 @@ func (q *Queries) Close() error {
 	if q.createArtistStmt != nil {
 		if cerr := q.createArtistStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing createArtistStmt: %w", cerr)
+		}
+	}
+	if q.createCreditStmt != nil {
+		if cerr := q.createCreditStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createCreditStmt: %w", cerr)
+		}
+	}
+	if q.creditByIdentityStmt != nil {
+		if cerr := q.creditByIdentityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing creditByIdentityStmt: %w", cerr)
 		}
 	}
 	if q.currentAccountStmt != nil {
@@ -138,31 +162,37 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                 DBTX
-	tx                 *sql.Tx
-	addArtistKeyStmt   *sql.Stmt
-	artistByKeyStmt    *sql.Stmt
-	bumpGenerationStmt *sql.Stmt
-	createAccountStmt  *sql.Stmt
-	createArtistStmt   *sql.Stmt
-	currentAccountStmt *sql.Stmt
-	seedSettingStmt    *sql.Stmt
-	setSettingStmt     *sql.Stmt
-	settingStmt        *sql.Stmt
+	db                   DBTX
+	tx                   *sql.Tx
+	addArtistKeyStmt     *sql.Stmt
+	addCreditArtistStmt  *sql.Stmt
+	artistByKeyStmt      *sql.Stmt
+	bumpGenerationStmt   *sql.Stmt
+	createAccountStmt    *sql.Stmt
+	createArtistStmt     *sql.Stmt
+	createCreditStmt     *sql.Stmt
+	creditByIdentityStmt *sql.Stmt
+	currentAccountStmt   *sql.Stmt
+	seedSettingStmt      *sql.Stmt
+	setSettingStmt       *sql.Stmt
+	settingStmt          *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                 tx,
-		tx:                 tx,
-		addArtistKeyStmt:   q.addArtistKeyStmt,
-		artistByKeyStmt:    q.artistByKeyStmt,
-		bumpGenerationStmt: q.bumpGenerationStmt,
-		createAccountStmt:  q.createAccountStmt,
-		createArtistStmt:   q.createArtistStmt,
-		currentAccountStmt: q.currentAccountStmt,
-		seedSettingStmt:    q.seedSettingStmt,
-		setSettingStmt:     q.setSettingStmt,
-		settingStmt:        q.settingStmt,
+		db:                   tx,
+		tx:                   tx,
+		addArtistKeyStmt:     q.addArtistKeyStmt,
+		addCreditArtistStmt:  q.addCreditArtistStmt,
+		artistByKeyStmt:      q.artistByKeyStmt,
+		bumpGenerationStmt:   q.bumpGenerationStmt,
+		createAccountStmt:    q.createAccountStmt,
+		createArtistStmt:     q.createArtistStmt,
+		createCreditStmt:     q.createCreditStmt,
+		creditByIdentityStmt: q.creditByIdentityStmt,
+		currentAccountStmt:   q.currentAccountStmt,
+		seedSettingStmt:      q.seedSettingStmt,
+		setSettingStmt:       q.setSettingStmt,
+		settingStmt:          q.settingStmt,
 	}
 }

@@ -585,7 +585,7 @@ Slices:
       whitespace names), `FuzzListenedAt` (a `big.Rat` oracle). ADR-0006 amended. Done: green
 - [x] Artists by key (`artist_keys`): find or create. Tests: two spellings of one fold → one artist named by the
       first; a key that points at another artist (as after a merge) resolves to it. Done: green
-- [ ] Credits by identity (ADR-0008): find or create with `credit_artists` (positions from 0, MBIDs), primary artist,
+- [x] Credits by identity (ADR-0008): find or create with `credit_artists` (positions from 0, MBIDs), primary artist,
       display name, `mb_match`. Two folds mapping to one artist (after a merge) keep one row, positions renumbered.
       Tests: the same lists parsed from two JSON spellings reuse one credit; the merged pair; `mb_match` stored.
       Done: green
