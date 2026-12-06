@@ -57,7 +57,7 @@ func (s *Service) IngestBatch(ctx context.Context, accountID int64, origin liste
 		}
 		b := &batchRun{
 			ctx: ctx, tx: tx, cfg: cfg, account: accountID, origin: origin, res: &res,
-			r: newResolver(ctx, tx, s.now()),
+			r: newResolver(ctx, tx, s.now()), dirty: map[entityRef]bool{}, credited: map[int64]bool{},
 		}
 		for _, raw := range batch {
 			if err := b.add(raw); err != nil {
@@ -65,6 +65,9 @@ func (s *Service) IngestBatch(ctx context.Context, accountID int64, origin liste
 			}
 		}
 		if err := tx.RecomputeExcluded(ctx, b.written); err != nil {
+			return err
+		}
+		if err := refreshNames(ctx, tx, cfg.rules, b.dirty); err != nil {
 			return err
 		}
 		if res.Inserted+res.Updated > 0 {
@@ -147,6 +150,9 @@ type batchRun struct {
 	res     *Result
 	r       *resolver
 	written []int64 // listens inserted or re-resolved
+
+	dirty    map[entityRef]bool // entities whose display name needs a recount
+	credited map[int64]bool     // ArtistIsCredited, cached for the batch
 }
 
 // add stores one listen, or counts it as rejected or a duplicate. A sync copy of a stored listen whose LB mapping
@@ -195,7 +201,8 @@ func (b *batchRun) add(raw listen.Raw) error {
 }
 
 // reresolve stores a stored listen's new LB mapping and resolves it again from its stored submitted columns: the
-// copy's own submitted columns are never used (ADR-0006).
+// copy's own submitted columns are never used (ADR-0006). MusicBrainz data never keys an entity (ADR-0007, ADR-0009), so the listen keeps its
+// artists, track and release: only its credit row and MBIDs can change, and no spelling moves between entities.
 func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.MappingColumns) error {
 	sub, err := b.tx.ListenSubmitted(b.ctx, id)
 	if err != nil {
@@ -238,9 +245,25 @@ func (b *batchRun) entities(in resolve.Input, releaseGroupMBID string) (persiste
 	if err := b.r.addMBIDs(track, rel, in.RecordingMBID, releaseGroupMBID); err != nil {
 		return persistence.Resolution{}, err
 	}
+	for _, a := range res.Artists {
+		e, err := b.r.artist(a) // cached by credit above
+		if err != nil {
+			return persistence.Resolution{}, err
+		}
+		b.observe(persistence.KindArtist, e, a.Name)
+	}
+	b.observe(persistence.KindTrack, track, res.Track.Title)
 	ids := persistence.Resolution{TrackID: track.ID, CreditID: creditID}
 	if rel != nil {
 		ids.ReleaseID = rel.ID
+		b.observe(persistence.KindRelease, rel.Entity, res.Release.Title)
+		album, err := b.r.artist(res.Release.AlbumArtist)
+		if err != nil {
+			return persistence.Resolution{}, err
+		}
+		if err := b.observeAlbumArtist(album, res.Release.AlbumArtist.Name); err != nil {
+			return persistence.Resolution{}, err
+		}
 	}
 	return ids, nil
 }

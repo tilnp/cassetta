@@ -39,8 +39,17 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addTrackKeyStmt, err = db.PrepareContext(ctx, addTrackKey); err != nil {
 		return nil, fmt.Errorf("error preparing query AddTrackKey: %w", err)
 	}
+	if q.albumArtistSpellingsStmt, err = db.PrepareContext(ctx, albumArtistSpellings); err != nil {
+		return nil, fmt.Errorf("error preparing query AlbumArtistSpellings: %w", err)
+	}
 	if q.artistByKeyStmt, err = db.PrepareContext(ctx, artistByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ArtistByKey: %w", err)
+	}
+	if q.artistCreditSpellingsStmt, err = db.PrepareContext(ctx, artistCreditSpellings); err != nil {
+		return nil, fmt.Errorf("error preparing query ArtistCreditSpellings: %w", err)
+	}
+	if q.artistIsCreditedStmt, err = db.PrepareContext(ctx, artistIsCredited); err != nil {
+		return nil, fmt.Errorf("error preparing query ArtistIsCredited: %w", err)
 	}
 	if q.bumpGenerationStmt, err = db.PrepareContext(ctx, bumpGeneration); err != nil {
 		return nil, fmt.Errorf("error preparing query BumpGeneration: %w", err)
@@ -84,11 +93,17 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.releaseByKeyStmt, err = db.PrepareContext(ctx, releaseByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ReleaseByKey: %w", err)
 	}
+	if q.releaseSpellingsStmt, err = db.PrepareContext(ctx, releaseSpellings); err != nil {
+		return nil, fmt.Errorf("error preparing query ReleaseSpellings: %w", err)
+	}
 	if q.reresolveStmt, err = db.PrepareContext(ctx, reresolve); err != nil {
 		return nil, fmt.Errorf("error preparing query Reresolve: %w", err)
 	}
 	if q.seedSettingStmt, err = db.PrepareContext(ctx, seedSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SeedSetting: %w", err)
+	}
+	if q.setArtistNameStmt, err = db.PrepareContext(ctx, setArtistName); err != nil {
+		return nil, fmt.Errorf("error preparing query SetArtistName: %w", err)
 	}
 	if q.setCompilationStmt, err = db.PrepareContext(ctx, setCompilation); err != nil {
 		return nil, fmt.Errorf("error preparing query SetCompilation: %w", err)
@@ -96,14 +111,23 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.setExcludedByEntityStmt, err = db.PrepareContext(ctx, setExcludedByEntity); err != nil {
 		return nil, fmt.Errorf("error preparing query SetExcludedByEntity: %w", err)
 	}
+	if q.setReleaseTitleStmt, err = db.PrepareContext(ctx, setReleaseTitle); err != nil {
+		return nil, fmt.Errorf("error preparing query SetReleaseTitle: %w", err)
+	}
 	if q.setSettingStmt, err = db.PrepareContext(ctx, setSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SetSetting: %w", err)
+	}
+	if q.setTrackTitleStmt, err = db.PrepareContext(ctx, setTrackTitle); err != nil {
+		return nil, fmt.Errorf("error preparing query SetTrackTitle: %w", err)
 	}
 	if q.settingStmt, err = db.PrepareContext(ctx, setting); err != nil {
 		return nil, fmt.Errorf("error preparing query Setting: %w", err)
 	}
 	if q.trackByKeyStmt, err = db.PrepareContext(ctx, trackByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query TrackByKey: %w", err)
+	}
+	if q.trackSpellingsStmt, err = db.PrepareContext(ctx, trackSpellings); err != nil {
+		return nil, fmt.Errorf("error preparing query TrackSpellings: %w", err)
 	}
 	return &q, nil
 }
@@ -135,9 +159,24 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing addTrackKeyStmt: %w", cerr)
 		}
 	}
+	if q.albumArtistSpellingsStmt != nil {
+		if cerr := q.albumArtistSpellingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing albumArtistSpellingsStmt: %w", cerr)
+		}
+	}
 	if q.artistByKeyStmt != nil {
 		if cerr := q.artistByKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing artistByKeyStmt: %w", cerr)
+		}
+	}
+	if q.artistCreditSpellingsStmt != nil {
+		if cerr := q.artistCreditSpellingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing artistCreditSpellingsStmt: %w", cerr)
+		}
+	}
+	if q.artistIsCreditedStmt != nil {
+		if cerr := q.artistIsCreditedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing artistIsCreditedStmt: %w", cerr)
 		}
 	}
 	if q.bumpGenerationStmt != nil {
@@ -210,6 +249,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing releaseByKeyStmt: %w", cerr)
 		}
 	}
+	if q.releaseSpellingsStmt != nil {
+		if cerr := q.releaseSpellingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing releaseSpellingsStmt: %w", cerr)
+		}
+	}
 	if q.reresolveStmt != nil {
 		if cerr := q.reresolveStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing reresolveStmt: %w", cerr)
@@ -218,6 +262,11 @@ func (q *Queries) Close() error {
 	if q.seedSettingStmt != nil {
 		if cerr := q.seedSettingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing seedSettingStmt: %w", cerr)
+		}
+	}
+	if q.setArtistNameStmt != nil {
+		if cerr := q.setArtistNameStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setArtistNameStmt: %w", cerr)
 		}
 	}
 	if q.setCompilationStmt != nil {
@@ -230,9 +279,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing setExcludedByEntityStmt: %w", cerr)
 		}
 	}
+	if q.setReleaseTitleStmt != nil {
+		if cerr := q.setReleaseTitleStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setReleaseTitleStmt: %w", cerr)
+		}
+	}
 	if q.setSettingStmt != nil {
 		if cerr := q.setSettingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setSettingStmt: %w", cerr)
+		}
+	}
+	if q.setTrackTitleStmt != nil {
+		if cerr := q.setTrackTitleStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setTrackTitleStmt: %w", cerr)
 		}
 	}
 	if q.settingStmt != nil {
@@ -243,6 +302,11 @@ func (q *Queries) Close() error {
 	if q.trackByKeyStmt != nil {
 		if cerr := q.trackByKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing trackByKeyStmt: %w", cerr)
+		}
+	}
+	if q.trackSpellingsStmt != nil {
+		if cerr := q.trackSpellingsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing trackSpellingsStmt: %w", cerr)
 		}
 	}
 	return err
@@ -289,7 +353,10 @@ type Queries struct {
 	addMBIDStmt               *sql.Stmt
 	addReleaseKeyStmt         *sql.Stmt
 	addTrackKeyStmt           *sql.Stmt
+	albumArtistSpellingsStmt  *sql.Stmt
 	artistByKeyStmt           *sql.Stmt
+	artistCreditSpellingsStmt *sql.Stmt
+	artistIsCreditedStmt      *sql.Stmt
 	bumpGenerationStmt        *sql.Stmt
 	clearExcludedByEntityStmt *sql.Stmt
 	createAccountStmt         *sql.Stmt
@@ -304,13 +371,18 @@ type Queries struct {
 	insertListenStmt          *sql.Stmt
 	listenSubmittedStmt       *sql.Stmt
 	releaseByKeyStmt          *sql.Stmt
+	releaseSpellingsStmt      *sql.Stmt
 	reresolveStmt             *sql.Stmt
 	seedSettingStmt           *sql.Stmt
+	setArtistNameStmt         *sql.Stmt
 	setCompilationStmt        *sql.Stmt
 	setExcludedByEntityStmt   *sql.Stmt
+	setReleaseTitleStmt       *sql.Stmt
 	setSettingStmt            *sql.Stmt
+	setTrackTitleStmt         *sql.Stmt
 	settingStmt               *sql.Stmt
 	trackByKeyStmt            *sql.Stmt
+	trackSpellingsStmt        *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -322,7 +394,10 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		addMBIDStmt:               q.addMBIDStmt,
 		addReleaseKeyStmt:         q.addReleaseKeyStmt,
 		addTrackKeyStmt:           q.addTrackKeyStmt,
+		albumArtistSpellingsStmt:  q.albumArtistSpellingsStmt,
 		artistByKeyStmt:           q.artistByKeyStmt,
+		artistCreditSpellingsStmt: q.artistCreditSpellingsStmt,
+		artistIsCreditedStmt:      q.artistIsCreditedStmt,
 		bumpGenerationStmt:        q.bumpGenerationStmt,
 		clearExcludedByEntityStmt: q.clearExcludedByEntityStmt,
 		createAccountStmt:         q.createAccountStmt,
@@ -337,12 +412,17 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		insertListenStmt:          q.insertListenStmt,
 		listenSubmittedStmt:       q.listenSubmittedStmt,
 		releaseByKeyStmt:          q.releaseByKeyStmt,
+		releaseSpellingsStmt:      q.releaseSpellingsStmt,
 		reresolveStmt:             q.reresolveStmt,
 		seedSettingStmt:           q.seedSettingStmt,
+		setArtistNameStmt:         q.setArtistNameStmt,
 		setCompilationStmt:        q.setCompilationStmt,
 		setExcludedByEntityStmt:   q.setExcludedByEntityStmt,
+		setReleaseTitleStmt:       q.setReleaseTitleStmt,
 		setSettingStmt:            q.setSettingStmt,
+		setTrackTitleStmt:         q.setTrackTitleStmt,
 		settingStmt:               q.settingStmt,
 		trackByKeyStmt:            q.trackByKeyStmt,
+		trackSpellingsStmt:        q.trackSpellingsStmt,
 	}
 }

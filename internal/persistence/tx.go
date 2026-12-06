@@ -14,6 +14,7 @@ type Tx interface {
 	StatsChanged()
 	CatalogTx
 	ListenTx
+	NamesTx
 }
 
 // Writer runs write transactions and reads the cache generation.

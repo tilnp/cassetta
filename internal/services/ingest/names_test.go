@@ -1,0 +1,124 @@
+package ingest
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+func names(t *testing.T, f fixture) []string {
+	t.Helper()
+	return sqlStrings(t, f.db, `SELECT 'artist ' || name FROM artists UNION ALL SELECT 'track ' || title FROM tracks
+		UNION ALL SELECT 'release ' || title FROM releases ORDER BY 1`)
+}
+
+func withRelease(l listen.Raw, release, releaseArtist string) listen.Raw {
+	l.ReleaseName, l.ReleaseArtistName = release, releaseArtist
+	return l
+}
+
+// TestDisplayNameMostPlayed: the display name is the most-played spelling (ADR-0010), across batches.
+func TestDisplayNameMostPlayed(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(1, "a", "Röyksopp", "Eple"), "Melody A.M.", ""),
+		withRelease(rawListen(2, "b", "Röyksopp", "Eple"), "Melody A.M.", ""))
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(3, "c", "RÖYKSOPP", "EPLE"), "MELODY A.M.", ""),
+		withRelease(rawListen(4, "d", "RÖYKSOPP", "EPLE"), "MELODY A.M.", ""))
+	if got, want := names(t, f), []string{"artist Röyksopp", "release Melody A.M.", "track Eple"}; !slices.Equal(got, want) {
+		t.Fatalf("2 vs 2 plays: %q, want the spelling heard first %q", got, want)
+	}
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(5, "e", "RÖYKSOPP", "EPLE"), "MELODY A.M.", ""))
+	if got, want := names(t, f), []string{"artist RÖYKSOPP", "release MELODY A.M.", "track EPLE"}; !slices.Equal(got, want) {
+		t.Fatalf("3 vs 2 plays: %q, want %q", got, want)
+	}
+}
+
+// TestDisplayNameTieIndependentOfOrder: on a tie the spelling heard first wins, whatever order the listens were
+// ingested in, so an incremental database and a rebuild name an entity alike (ADR-0028).
+func TestDisplayNameTieIndependentOfOrder(t *testing.T) {
+	early := rawListen(100, "a", "Daft Punk", "One More Time")
+	late := rawListen(200, "b", "DAFT PUNK", "ONE MORE TIME")
+	sameTime := rawListen(100, "c", "daft punk", "one more time")
+	for _, order := range [][]listen.Raw{{early, late}, {late, early}} {
+		f := newFixture(t)
+		for _, l := range order {
+			f.ingest(t, 1, listen.OriginExport, l)
+		}
+		if got, want := names(t, f), []string{"artist Daft Punk", "track One More Time"}; !slices.Equal(got, want) {
+			t.Fatalf("order %v: %q, want %q", order[0].ArtistName, got, want)
+		}
+	}
+	for _, batch := range [][]listen.Raw{{early, sameTime}, {sameTime, early}} {
+		f := newFixture(t)
+		f.ingest(t, 1, listen.OriginExport, batch...)
+		if got, want := names(t, f), []string{"artist Daft Punk", "track One More Time"}; !slices.Equal(got, want) {
+			t.Fatalf("heard at the same second: %q, want the byte-wise first %q", got, want)
+		}
+	}
+}
+
+func TestDisplayNameLockedNeverChanges(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, rawListen(1, "a", "Muse", "Uprising"))
+	sqlExec(t, f.db, "UPDATE artists SET name = 'MUSE (UK)', name_locked = 1", "UPDATE tracks SET title = 'Up', title_locked = 1")
+	f.ingest(t, 1, listen.OriginExport, rawListen(2, "b", "muse", "uprising"), rawListen(3, "c", "muse", "uprising"))
+	if got, want := names(t, f), []string{"artist MUSE (UK)", "track Up"}; !slices.Equal(got, want) {
+		t.Fatalf("%q, want the locked names %q", got, want)
+	}
+}
+
+// TestDisplayNameAlbumArtistOnly: an artist credited nowhere is named by the first artist of its releases'
+// release artist strings.
+func TestDisplayNameAlbumArtistOnly(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(1, "a", "X", "T"), "Hits", "Various Artists, Y"))
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(2, "b", "X", "T"), "Hits", "VARIOUS ARTISTS"),
+		withRelease(rawListen(3, "c", "X", "U"), "Hits", "VARIOUS ARTISTS • Z"))
+	got := sqlStrings(t, f.db, "SELECT a.name FROM releases r JOIN artists a ON a.id = r.artist_id")
+	if want := []string{"VARIOUS ARTISTS"}; !slices.Equal(got, want) {
+		t.Fatalf("album artist %q, want %q (2 plays across two strings beat 1)", got, want)
+	}
+	// A credited artist keeps its credited spelling whatever its releases say.
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(4, "d", "Y", "V"), "Solo", "y"),
+		withRelease(rawListen(5, "e", "Y", "V"), "Solo", "y"))
+	if got := sqlStrings(t, f.db, "SELECT name FROM artists WHERE name IN ('Y', 'y')"); !slices.Equal(got, []string{"Y"}) {
+		t.Fatalf("credited artist named %q, want Y", got)
+	}
+}
+
+// TestRefreshNamesAfterListensAreGone: when the listens of the winning spelling go (a full-sync swap, an account
+// delete), a recount gives the name back to the remaining spelling.
+func TestRefreshNamesAfterListensAreGone(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, rawListen(1, "a", "Air", "Sexy Boy"))
+	f.ingest(t, 1, listen.OriginExport, rawListen(2, "b", "AIR", "SEXY BOY"), rawListen(3, "c", "AIR", "SEXY BOY"))
+	if got := names(t, f); !slices.Equal(got, []string{"artist AIR", "track SEXY BOY"}) {
+		t.Fatalf("before: %q", got)
+	}
+	sqlExec(t, f.db, "DELETE FROM listens WHERE listened_at > 1")
+	if err := f.store.Write(t.Context(), func(tx persistence.Tx) error {
+		return refreshNames(t.Context(), tx, credits.DefaultRules(), map[entityRef]bool{
+			{persistence.KindArtist, 1}: true, {persistence.KindTrack, 1}: true,
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := names(t, f), []string{"artist Air", "track Sexy Boy"}; !slices.Equal(got, want) {
+		t.Fatalf("after: %q, want %q", got, want)
+	}
+}
+
+func TestPickSpelling(t *testing.T) {
+	sp := []persistence.Spelling{
+		{Name: "b", Plays: 2, FirstHeard: 10},
+		{Name: "a", Plays: 2, FirstHeard: 10},
+		{Name: "c", Plays: 1, FirstHeard: 1},
+		{Name: "d", Plays: 2, FirstHeard: 11},
+	}
+	if got := pickSpelling(sp); got != "a" {
+		t.Fatalf("pickSpelling = %q, want a", got)
+	}
+}
