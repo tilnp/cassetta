@@ -410,7 +410,7 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
 - [x] The MusicBrainz list is no longer an artist source: override > `artist_names` > separators; MBIDs attach to
       every credited artist (title feats and the album artist too) whose fold matches an LB entry. Tests
       `TestCreditPrecedence`, `TestMBIDsAttachByFold`; golden re-pinned. Done: green.
-- [ ] An LB name with separators that appears whole (as separator-delimited parts) in the split string stays one
+- [x] An LB name with separators that appears whole (as separator-delimited parts) in the split string stays one
       artist, in the credit and the album artist; only names of at most 8 parts count, so splitting stays linear.
       Tests `TestSplitKeepsLBNames`, a case in `TestSplitBoundedWork`; golden re-pinned. Done: green.
 - [ ] The credit records how LB's list compares (`MBMatch`: none, agrees, order differs, names differ) for future

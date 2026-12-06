@@ -17,7 +17,7 @@ const featSeparator = " & "
 // the LB entry with its identity fold.
 func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts []string) Credit {
 	artists, src := r.Artists(raw, artistNames, mb)
-	feats := r.TitleFeats(featParts)
+	feats := r.titleFeats(featParts, lbNames(mb))
 	ids := MBIDs(mb)
 	seen := map[string]bool{}
 	for _, a := range artists {
@@ -34,11 +34,14 @@ func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts
 
 // TitleFeats splits a title's raw feat. parts into names: the separators plus " & ", with the never-split list
 // applied, deduped by fold. No parts, or only blank ones, give nil.
-func (r Rules) TitleFeats(parts []string) []string {
+func (r Rules) TitleFeats(parts []string) []string { return r.titleFeats(parts, nil) }
+
+// titleFeats is TitleFeats with the names from LB's MusicBrainz list kept whole, as in the artist field.
+func (r Rules) titleFeats(parts, lbNames []string) []string {
 	fr := Rules{Separators: append(append([]string(nil), r.Separators...), featSeparator), NeverSplit: r.NeverSplit}
 	var names []string
 	for _, p := range parts {
-		names = append(names, fr.Split(p)...)
+		names = append(names, fr.split(p, lbNames)...)
 	}
 	return dedupe(names)
 }

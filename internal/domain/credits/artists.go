@@ -22,7 +22,8 @@ const (
 
 // Artists picks the artist-field artists by the split order: override > the submitter's list > separators. A step
 // whose list has no names after trimming and deduping falls through to the next; the last step never comes back
-// empty. LB's MusicBrainz list (mb) only lends MBIDs, by identity fold (MBIDs).
+// empty. LB's MusicBrainz list (mb) only lends MBIDs, by identity fold (MBIDs), and keeps its names whole when the
+// raw string is split.
 func (r Rules) Artists(raw string, artistNames []string, mb []MBArtist) ([]Artist, Source) {
 	ids := MBIDs(mb)
 	if names := dedupe(r.Overrides[raw]); len(names) > 0 {
@@ -31,7 +32,16 @@ func (r Rules) Artists(raw string, artistNames []string, mb []MBArtist) ([]Artis
 	if names := dedupe(artistNames); len(names) > 0 {
 		return withMBIDs(names, ids), SourceSubmitter
 	}
-	return withMBIDs(r.Split(raw), ids), SourceSeparators
+	return withMBIDs(r.split(raw, lbNames(mb)), ids), SourceSeparators
+}
+
+// lbNames are the names of LB's MusicBrainz list: they keep a split whole where they appear as whole parts.
+func lbNames(mb []MBArtist) []string {
+	names := make([]string, len(mb))
+	for i, a := range mb {
+		names[i] = a.CreditName
+	}
+	return names
 }
 
 // MBIDs maps the identity fold of each name in LB's MusicBrainz list to the first non-empty MBID given for it.
