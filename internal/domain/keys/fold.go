@@ -20,10 +20,16 @@ func Fold(s string) string {
 // clean is format characters dropped, dash, apostrophe and quote variants mapped to ASCII, NFC, trimmed and whitespace-collapsed, case kept. Title keys match tags on it
 // and lower-case only the remainder, so names parsed out of a title keep their spelling.
 func clean(s string) string {
+	// Format characters go before NFC (a joiner between a letter and its mark blocks composition), the ASCII
+	// mapping after it (NFC turns U+1FEF into "`").
+	s = norm.NFC.String(strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s))
 	s = strings.Map(func(r rune) rune {
 		switch {
-		case unicode.Is(unicode.Cf, r):
-			return -1
 		case isDashVariant(r):
 			return '-'
 		case isApostropheVariant(r):
@@ -33,7 +39,7 @@ func clean(s string) string {
 		}
 		return r
 	}, s)
-	return strings.Join(strings.FieldsFunc(norm.NFC.String(s), unicode.IsSpace), " ")
+	return strings.Join(strings.FieldsFunc(s, unicode.IsSpace), " ")
 }
 
 // lower lower-cases s, maps final sigma to sigma (as case folding does: "ΣΊΣΥΦΟΣ" and "Σίσυφος" are one word) and
