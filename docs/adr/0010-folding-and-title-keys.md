@@ -73,3 +73,8 @@ without a version bump and regenerate the golden table:
   whose submitter put word joiners in front ("\u2060\u2060Butterflies"), which otherwise key apart from the plain
   title. Every key (artist, track, release) and SearchFold inherit it. Inputs with such characters appear in tests
   and the golden table only as escapes.
+- The **track title key** also strips the release edition labels: a label group ("(Deluxe Version)", "(Super
+  Deluxe Edition)", "(10th Anniversary Edition)") or any group ending in "Edition" ("- The Paradise Edition"),
+  repeatedly from the end like the remaster and bonus tags. A song taken from a deluxe edition is the same
+  recording ("Black Friday (pretty like the sun) (deluxe version)" and the plain title were two tracks). The store
+  type "EP"/"Single" is not stripped from track titles ("(Single Version)" and "(EP)" stay).

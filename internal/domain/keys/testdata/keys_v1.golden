@@ -36,31 +36,31 @@
 {"in":"Song (Mix (feat. X))","track":"song (mix (feat. x))","release":"song (mix (feat. x))"}
 {"in":"Song (Feather Mix)","track":"song (feather mix)","release":"song (feather mix)"}
 {"in":"Song ft X","track":"song ft x","release":"song ft x"}
-{"in":"Album (Deluxe)","track":"album (deluxe)","release":"album"}
-{"in":"Album - Deluxe Edition","track":"album - deluxe edition","release":"album"}
-{"in":"Album (Super Deluxe Edition)","track":"album (super deluxe edition)","release":"album"}
-{"in":"Album (Expanded Edition)","track":"album (expanded edition)","release":"album"}
-{"in":"Album (10th Anniversary Edition)","track":"album (10th anniversary edition)","release":"album"}
-{"in":"Album (10 Year Anniversary)","track":"album (10 year anniversary)","release":"album"}
-{"in":"Album (Special Edition)","track":"album (special edition)","release":"album"}
-{"in":"Album (Collector’s Edition)","track":"album (collector’s edition)","release":"album"}
-{"in":"Album (Bonus Track Version)","track":"album (bonus track version)","release":"album"}
-{"in":"Album (Complete Edition)","track":"album (complete edition)","release":"album"}
-{"in":"Album (Ultimate Edition)","track":"album (ultimate edition)","release":"album"}
-{"in":"Album (The Deluxe Edition)","track":"album (the deluxe edition)","release":"album"}
-{"in":"Album (2026 Deluxe Edition)","track":"album (2026 deluxe edition)","release":"album"}
-{"in":"Album - The Paradise Edition","track":"album - the paradise edition","release":"album"}
-{"in":"Album (Belgian Edition)","track":"album (belgian edition)","release":"album"}
+{"in":"Album (Deluxe)","track":"album","release":"album"}
+{"in":"Album - Deluxe Edition","track":"album","release":"album"}
+{"in":"Album (Super Deluxe Edition)","track":"album","release":"album"}
+{"in":"Album (Expanded Edition)","track":"album","release":"album"}
+{"in":"Album (10th Anniversary Edition)","track":"album","release":"album"}
+{"in":"Album (10 Year Anniversary)","track":"album","release":"album"}
+{"in":"Album (Special Edition)","track":"album","release":"album"}
+{"in":"Album (Collector’s Edition)","track":"album","release":"album"}
+{"in":"Album (Bonus Track Version)","track":"album","release":"album"}
+{"in":"Album (Complete Edition)","track":"album","release":"album"}
+{"in":"Album (Ultimate Edition)","track":"album","release":"album"}
+{"in":"Album (The Deluxe Edition)","track":"album","release":"album"}
+{"in":"Album (2026 Deluxe Edition)","track":"album","release":"album"}
+{"in":"Album - The Paradise Edition","track":"album","release":"album"}
+{"in":"Album (Belgian Edition)","track":"album","release":"album"}
 {"in":"Album - EP","track":"album - ep","release":"album"}
 {"in":"Album - Single","track":"album - single","release":"album"}
-{"in":"Album (Deluxe Edition) [Remastered]","track":"album (deluxe edition)","release":"album"}
-{"in":"Album (Deluxe (Remastered))","track":"album (deluxe (remastered))","release":"album"}
+{"in":"Album (Deluxe Edition) [Remastered]","track":"album","release":"album"}
+{"in":"Album (Deluxe (Remastered))","track":"album","release":"album"}
 {"in":"Album (International Deluxe Version)","track":"album (international deluxe version)","release":"album (international deluxe version)"}
 {"in":"Album (Afro House Version)","track":"album (afro house version)","release":"album (afro house version)"}
 {"in":"Album (Edition)","track":"album (edition)","release":"album (edition)"}
 {"in":"Album (Remixes)","track":"album (remixes)","release":"album (remixes)"}
-{"in":"Ljubezen na prvi pogled (Deluxe Edition)","track":"ljubezen na prvi pogled (deluxe edition)","release":"ljubezen na prvi pogled"}
-{"in":"Почему - Deluxe","track":"почему - deluxe","release":"почему"}
+{"in":"Ljubezen na prvi pogled (Deluxe Edition)","track":"ljubezen na prvi pogled","release":"ljubezen na prvi pogled"}
+{"in":"Почему - Deluxe","track":"почему","release":"почему"}
 {"in":"Été (Édition Deluxe)","track":"été (édition deluxe)","release":"été (édition deluxe)"}
 {"in":"夜に駆ける (feat. 幾田りら)","track":"夜に駆ける","feats":["幾田りら"],"release":"夜に駆ける (feat. 幾田りら)"}
 {"in":"ΣΊΣΥΦΟΣ (Remastered)","track":"σίσυφοσ","release":"σίσυφοσ"}
@@ -76,3 +76,4 @@
 {"in":"","track":"","release":""}
 {"in":"\u2060\u2060Butterflies","track":"butterflies","release":"butterflies"}
 {"in":"Butter\u200Bflies","track":"butterflies","release":"butterflies"}
+{"in":"Black Friday (pretty like the sun) (deluxe version)","track":"black friday (pretty like the sun)","release":"black friday (pretty like the sun)"}

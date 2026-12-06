@@ -16,16 +16,19 @@ func Release(title string) string {
 	return key
 }
 
-// isReleaseTag accepts a group that is
+// isReleaseTag accepts an edition label (isEditionLabel) or the store type, just "EP" or "Single".
+func isReleaseTag(ws []string) bool {
+	return len(ws) == 1 && (ws[0] == "ep" || ws[0] == "single") || isEditionLabel(ws)
+}
+
+// isEditionLabel accepts a group that is
 //   - made of label words, with an optional leading "The" and any of "Super", "Edition", "Version", "Track(s)",
 //     a number, a year, an ordinal or "Year(s)" ("(The Deluxe Edition)", "(10th Anniversary Edition)");
-//   - any group of two or more words whose last word is "Edition" ("- The Paradise Edition");
-//   - or just "EP" or "Single".
-func isReleaseTag(ws []string) bool {
-	switch {
-	case len(ws) == 1 && (ws[0] == "ep" || ws[0] == "single"):
-		return true
-	case len(ws) >= 2 && ws[len(ws)-1] == "edition":
+//   - or any group of two or more words whose last word is "Edition" ("- The Paradise Edition").
+//
+// Track titles strip these too (ADR-0010).
+func isEditionLabel(ws []string) bool {
+	if len(ws) >= 2 && ws[len(ws)-1] == "edition" {
 		return true
 	}
 	if len(ws) > 0 && ws[0] == "the" {
