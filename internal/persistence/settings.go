@@ -24,3 +24,11 @@ type SettingsStore interface {
 	// SeedSettings stores, in one transaction, each value whose key is unset; keys already set keep their value.
 	SeedSettings(ctx context.Context, values map[string]json.RawMessage) error
 }
+
+// SettingsTx reads and writes settings inside a write transaction.
+type SettingsTx interface {
+	// Setting is key's value as this transaction sees it; errs.ErrNotFound when it is unset.
+	Setting(ctx context.Context, key string) (json.RawMessage, error)
+	// SetSetting stores key's value, which must be valid JSON; it commits or rolls back with the transaction.
+	SetSetting(ctx context.Context, key string, value json.RawMessage) error
+}

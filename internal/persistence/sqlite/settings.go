@@ -77,3 +77,15 @@ func (s *Store) SeedSettings(ctx context.Context, values map[string]json.RawMess
 		return nil
 	})
 }
+
+// SetSetting stores key's value inside the transaction.
+func (t *Tx) SetSetting(ctx context.Context, key string, value json.RawMessage) error {
+	v, err := compactJSON(value)
+	if err != nil {
+		return err
+	}
+	if err := t.q.SetSetting(ctx, sqlcgen.SetSettingParams{Key: key, Value: v}); err != nil {
+		return fmt.Errorf("sqlite: set setting %s: %w", key, err)
+	}
+	return nil
+}

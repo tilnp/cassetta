@@ -624,11 +624,12 @@ Slices:
 - [x] `AfterBulkWrite(kind)` (ADR-0003): `ANALYZE` for import, full/range-sync swap, restore, rebuild and timezone
       rebuild; `PRAGMA optimize` for incremental sync and Apply. Test: per kind, the right statement runs once; an
       unknown kind is an error. Done: green
-- [ ] Timezone rebuild (ADR-0014) in `services/timezone`: takes the job lock, rewrites every `local_ts` with
+- [x] Timezone rebuild (ADR-0014) in `services/timezone`: takes the job lock, rewrites every `local_ts` with
       `LocalTS` and the `timezone` setting in one transaction with a `db_generation` bump, then
       `AfterBulkWrite(timezone)`. Tests: every `local_ts` equals `LocalTS` afterwards; with the lock held →
       `ErrBusy`, nothing changed; while it runs, a job lock attempt gets `ErrBusy`; a failure leaves the old values
-      and zone. Done: green
+      and zone; an invalid zone (`""`, `Local`, unknown, a path) → a validation error on `/timezone`; a failed
+      `ANALYZE` after the commit is logged, not returned. Done: green
 - [ ] Invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3)) in `services/check`, and `cassetta
       check` (exit 0 clean, 1 violations, 2 usage; ids only, never names). Tests: a clean ingested database reports
       nothing; one broken fixture per invariant is reported; the command refuses a database whose migrations aren't

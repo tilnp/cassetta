@@ -184,6 +184,44 @@ func (q *Queries) ListenSubmitted(ctx context.Context, id int64) (ListenSubmitte
 	return i, err
 }
 
+const listenTimes = `-- name: ListenTimes :many
+SELECT id, listened_at, local_ts FROM listens WHERE id > ? ORDER BY id LIMIT ?
+`
+
+type ListenTimesParams struct {
+	ID    int64
+	Limit int64
+}
+
+type ListenTimesRow struct {
+	ID         int64
+	ListenedAt int64
+	LocalTs    int64
+}
+
+func (q *Queries) ListenTimes(ctx context.Context, arg ListenTimesParams) ([]ListenTimesRow, error) {
+	rows, err := q.query(ctx, q.listenTimesStmt, listenTimes, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListenTimesRow
+	for rows.Next() {
+		var i ListenTimesRow
+		if err := rows.Scan(&i.ID, &i.ListenedAt, &i.LocalTs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const releaseInputs = `-- name: ReleaseInputs :many
 SELECT DISTINCT artist_name, artist_names, track_name, release_name, release_artist_name, mb_artists
 FROM listens
@@ -278,5 +316,19 @@ WHERE listens.id IN (SELECT value FROM json_each(?1)) AND (excluded & 2) = 0 AND
 // rows whose bit changes are written: excluded is in every covering index. @ids is a JSON array of listen ids.
 func (q *Queries) SetExcludedByEntity(ctx context.Context, ids interface{}) error {
 	_, err := q.exec(ctx, q.setExcludedByEntityStmt, setExcludedByEntity, ids)
+	return err
+}
+
+const setLocalTS = `-- name: SetLocalTS :exec
+UPDATE listens SET local_ts = ? WHERE id = ?
+`
+
+type SetLocalTSParams struct {
+	LocalTs int64
+	ID      int64
+}
+
+func (q *Queries) SetLocalTS(ctx context.Context, arg SetLocalTSParams) error {
+	_, err := q.exec(ctx, q.setLocalTSStmt, setLocalTS, arg.LocalTs, arg.ID)
 	return err
 }

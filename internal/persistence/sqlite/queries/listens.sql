@@ -50,3 +50,9 @@ SELECT DISTINCT artist_name, artist_names, track_name, release_name, release_art
 FROM listens
 WHERE account_id IN (SELECT id FROM accounts) AND release_id = ?
 ORDER BY artist_name, artist_names, track_name, release_name, release_artist_name, mb_artists;
+
+-- name: ListenTimes :many
+SELECT id, listened_at, local_ts FROM listens WHERE id > ? ORDER BY id LIMIT ?;
+
+-- name: SetLocalTS :exec
+UPDATE listens SET local_ts = ? WHERE id = ?;

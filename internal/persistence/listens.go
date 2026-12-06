@@ -2,7 +2,6 @@ package persistence
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
 )
@@ -24,8 +23,9 @@ type ListenTx interface {
 	// recomputing what they resolve to.
 	ReleaseInputs(ctx context.Context, releaseID int64) ([]ReleaseInput, error)
 
-	// Setting is key's value as this transaction sees it; errs.ErrNotFound when it is unset.
-	Setting(ctx context.Context, key string) (json.RawMessage, error)
+	// RebuildLocalTS sets every listen's local_ts, of every account, to localTS(listened_at) (ADR-0014), writing
+	// only the rows that change; it returns how many did.
+	RebuildLocalTS(ctx context.Context, localTS func(listenedAt int64) int64) (int, error)
 	// CreditOverrides are the admin's split overrides (credit_split_overrides): raw artist string → names.
 	CreditOverrides(ctx context.Context) (map[string][]string, error)
 }
