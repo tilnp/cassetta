@@ -68,23 +68,12 @@ func (s *Store) SeedSettings(ctx context.Context, values map[string]json.RawMess
 		}
 		compact[k] = c
 	}
-	q, err := s.writer(ctx)
-	if err != nil {
-		return err
-	}
-	tx, err := s.db.Write.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("sqlite: seed settings: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-	qtx := q.WithTx(tx)
-	for _, k := range slices.Sorted(maps.Keys(compact)) {
-		if err := qtx.SeedSetting(ctx, sqlcgen.SeedSettingParams{Key: k, Value: compact[k]}); err != nil {
-			return fmt.Errorf("sqlite: seed setting %s: %w", k, err)
+	return s.write(ctx, func(t *Tx) error {
+		for _, k := range slices.Sorted(maps.Keys(compact)) {
+			if err := t.q.SeedSetting(ctx, sqlcgen.SeedSettingParams{Key: k, Value: compact[k]}); err != nil {
+				return fmt.Errorf("sqlite: seed setting %s: %w", k, err)
+			}
 		}
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("sqlite: seed settings: %w", err)
-	}
-	return nil
+		return nil
+	})
 }

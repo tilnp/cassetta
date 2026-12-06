@@ -14,8 +14,8 @@ type Store struct {
 	migrations fs.FS
 	read       *sqlcgen.Queries // unprepared, on the read pool
 
-	mu    sync.Mutex
-	write *sqlcgen.Queries // prepared on the writer connection, on first use
+	mu       sync.Mutex
+	prepared *sqlcgen.Queries // on the writer connection, prepared on first use
 }
 
 // NewStore returns a Store over db; migrations is the binary's migration set (EmbeddedMigrations in production).
@@ -28,14 +28,14 @@ func NewStore(db *DB, migrations fs.FS) *Store {
 func (s *Store) writer(ctx context.Context) (*sqlcgen.Queries, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.write == nil {
+	if s.prepared == nil {
 		q, err := sqlcgen.Prepare(ctx, s.db.Write)
 		if err != nil {
 			return nil, err
 		}
-		s.write = q
+		s.prepared = q
 	}
-	return s.write, nil
+	return s.prepared, nil
 }
 
 // Ping runs a trivial query on the read pool.
