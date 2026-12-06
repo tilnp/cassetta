@@ -3,6 +3,7 @@ package ingest
 import (
 	"database/sql"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -78,3 +79,5 @@ func sqlStrings(t *testing.T, db *sqlite.DB, query string) []string {
 	}
 	return out
 }
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }

@@ -75,8 +75,14 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.insertListenStmt, err = db.PrepareContext(ctx, insertListen); err != nil {
 		return nil, fmt.Errorf("error preparing query InsertListen: %w", err)
 	}
+	if q.listenSubmittedStmt, err = db.PrepareContext(ctx, listenSubmitted); err != nil {
+		return nil, fmt.Errorf("error preparing query ListenSubmitted: %w", err)
+	}
 	if q.releaseByKeyStmt, err = db.PrepareContext(ctx, releaseByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ReleaseByKey: %w", err)
+	}
+	if q.reresolveStmt, err = db.PrepareContext(ctx, reresolve); err != nil {
+		return nil, fmt.Errorf("error preparing query Reresolve: %w", err)
 	}
 	if q.seedSettingStmt, err = db.PrepareContext(ctx, seedSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SeedSetting: %w", err)
@@ -183,9 +189,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing insertListenStmt: %w", cerr)
 		}
 	}
+	if q.listenSubmittedStmt != nil {
+		if cerr := q.listenSubmittedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listenSubmittedStmt: %w", cerr)
+		}
+	}
 	if q.releaseByKeyStmt != nil {
 		if cerr := q.releaseByKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing releaseByKeyStmt: %w", cerr)
+		}
+	}
+	if q.reresolveStmt != nil {
+		if cerr := q.reresolveStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing reresolveStmt: %w", cerr)
 		}
 	}
 	if q.seedSettingStmt != nil {
@@ -269,7 +285,9 @@ type Queries struct {
 	currentAccountStmt   *sql.Stmt
 	findListenStmt       *sql.Stmt
 	insertListenStmt     *sql.Stmt
+	listenSubmittedStmt  *sql.Stmt
 	releaseByKeyStmt     *sql.Stmt
+	reresolveStmt        *sql.Stmt
 	seedSettingStmt      *sql.Stmt
 	setCompilationStmt   *sql.Stmt
 	setSettingStmt       *sql.Stmt
@@ -298,7 +316,9 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		currentAccountStmt:   q.currentAccountStmt,
 		findListenStmt:       q.findListenStmt,
 		insertListenStmt:     q.insertListenStmt,
+		listenSubmittedStmt:  q.listenSubmittedStmt,
 		releaseByKeyStmt:     q.releaseByKeyStmt,
+		reresolveStmt:        q.reresolveStmt,
 		seedSettingStmt:      q.seedSettingStmt,
 		setCompilationStmt:   q.setCompilationStmt,
 		setSettingStmt:       q.setSettingStmt,

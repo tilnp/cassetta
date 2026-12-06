@@ -602,7 +602,7 @@ Slices:
       listen dedupe on `(account_id, listened_at, recording_msid)`; another account's copy is a second listen;
       stats-changing batches bump `db_generation` once, a no-op batch not at all; a stored `key_version` other than
       `keys.Version` refuses the batch (`ErrKeyVersion`, ADR-0028). Done: green
-- [ ] Origin rules (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs changes nothing (the stored
+- [x] Origin rules (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs changes nothing (the stored
       row is byte-identical); a sync duplicate with a changed mapping updates the mapping columns and re-resolves
       (new credit, MBIDs); an identical sync copy is a no-op; the submitted columns never change. Done: green
 - [ ] `RecomputeExcluded(listenIDs)` (ADR-0012): bit 2 from the visibility of the listen's track, release and credit
