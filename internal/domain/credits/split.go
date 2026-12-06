@@ -25,10 +25,7 @@ type Rules struct {
 func DefaultRules() Rules {
 	return Rules{
 		Separators: []string{", ", "•", " feat. ", " ft. ", " featuring "},
-		NeverSplit: []string{
-			"Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills, Nash & Young", "Crosby, Stills & Nash",
-			"Emerson, Lake & Palmer", "Blood, Sweat & Tears", "Peter, Bjorn and John",
-		},
+		NeverSplit: []string{"Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills, Nash & Young"},
 	}
 }
 
