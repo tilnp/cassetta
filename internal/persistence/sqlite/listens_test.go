@@ -127,3 +127,48 @@ func TestReresolveKeepsTheSubmittedColumns(t *testing.T) {
 		t.Fatalf("after Reresolve %q, want %q", got, want)
 	}
 }
+
+// TestRecomputeExcluded: bit 2 follows the track's, the release's and every credited artist's visibility; bit 1
+// (excluded by hand) stays; listens not named are untouched (ADR-0012).
+func TestRecomputeExcluded(t *testing.T) {
+	db := catalogFixture(t) // listens 1 (account 1) and 2 (account 2): track 1, release 1, credit 1 (artists 1, 2)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db,
+		`INSERT INTO tracks (id, artist_id, title, created_at) VALUES (2, 2, 'U', 0)`,
+		`INSERT INTO credits (id, raw_name, primary_artist_id, display_name) VALUES (2, 'B', 2, 'B')`,
+		`INSERT INTO credit_artists (credit_id, position, artist_id, credited_name) VALUES (2, 0, 2, 'B')`,
+		`INSERT INTO listens (id, account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		   track_id, release_id, credit_id, excluded) VALUES
+		   (3, 1, 300, 'm', 'B', 'U', 'api', 300, 2, NULL, 2, 1),
+		   (4, 1, 400, 'm', 'B', 'U', 'api', 400, 2, NULL, 2, 2)`)
+	recompute := func(ids ...int64) {
+		t.Helper()
+		inTx(t, s, func(tx persistence.Tx) {
+			if err := tx.RecomputeExcluded(t.Context(), ids); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	bits := func() []string { return queryStrings(t, db, "SELECT id || ':' || excluded FROM listens ORDER BY id") }
+	recompute(1, 3, 4)
+	if got, want := bits(), []string{"1:0", "2:0", "3:1", "4:0"}; !slices.Equal(got, want) {
+		t.Fatalf("nothing excluded: %q, want %q", got, want)
+	}
+	for _, c := range []struct {
+		visibility string
+		want       []string
+	}{
+		{"UPDATE tracks SET visibility = 2 WHERE id = 1", []string{"1:2", "2:0", "3:1", "4:0"}},
+		{"UPDATE tracks SET visibility = 1 WHERE id = 1", []string{"1:0", "2:0", "3:1", "4:0"}}, // hidden is not excluded
+		{"UPDATE releases SET visibility = 2 WHERE id = 1", []string{"1:2", "2:0", "3:1", "4:0"}},
+		{"UPDATE releases SET visibility = 0", []string{"1:0", "2:0", "3:1", "4:0"}},
+		{"UPDATE artists SET visibility = 2 WHERE id = 2", []string{"1:2", "2:0", "3:3", "4:2"}}, // the credit's second artist
+	} {
+		exec(t, db, c.visibility)
+		recompute(1, 3, 4)
+		if got := bits(); !slices.Equal(got, c.want) {
+			t.Fatalf("after %q: %q, want %q", c.visibility, got, c.want)
+		}
+	}
+	recompute() // no ids: nothing to do
+}

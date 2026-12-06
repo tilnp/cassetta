@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -102,4 +103,33 @@ func (t *Tx) Reresolve(ctx context.Context, id int64, m persistence.MappingColum
 		return fmt.Errorf("sqlite: re-resolve listen: %w", err)
 	}
 	return nil
+}
+
+// RecomputeExcluded sets bit 2 of each listen's excluded from the visibility of its entities (ADR-0012), writing
+// only the rows whose bit changes.
+func (t *Tx) RecomputeExcluded(ctx context.Context, listenIDs []int64) error {
+	if len(listenIDs) == 0 {
+		return nil
+	}
+	ids := idList(listenIDs)
+	if err := t.q.SetExcludedByEntity(ctx, ids); err != nil {
+		return fmt.Errorf("sqlite: recompute excluded: %w", err)
+	}
+	if err := t.q.ClearExcludedByEntity(ctx, ids); err != nil {
+		return fmt.Errorf("sqlite: recompute excluded: %w", err)
+	}
+	return nil
+}
+
+// idList encodes ids as a JSON array, for json_each: one prepared statement for any number of ids.
+func idList(ids []int64) string {
+	b := make([]byte, 0, len(ids)*8+2)
+	b = append(b, '[')
+	for i, id := range ids {
+		if i > 0 {
+			b = append(b, ',')
+		}
+		b = strconv.AppendInt(b, id, 10)
+	}
+	return string(append(b, ']'))
 }

@@ -605,7 +605,7 @@ Slices:
 - [x] Origin rules (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs changes nothing (the stored
       row is byte-identical); a sync duplicate with a changed mapping updates the mapping columns and re-resolves
       (new credit, MBIDs); an identical sync copy is a no-op; the submitted columns never change. Done: green
-- [ ] `RecomputeExcluded(listenIDs)` (ADR-0012): bit 2 from the visibility of the listen's track, release and credit
+- [x] `RecomputeExcluded(listenIDs)` (ADR-0012): bit 2 from the visibility of the listen's track, release and credit
       artists, bit 1 kept; `IngestBatch` calls it for inserted and re-resolved listens. Test: bit 2 matches
       visibility after ingest (an excluded track, release and credited artist each). Done: green
 - [ ] Display names (rule above), never for a locked name. Tests: 3 vs 2 plays → the 3; a tie → the spelling heard

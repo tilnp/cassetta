@@ -10,6 +10,20 @@ import (
 	"database/sql"
 )
 
+const clearExcludedByEntity = `-- name: ClearExcludedByEntity :exec
+UPDATE listens SET excluded = excluded & 1
+WHERE listens.id IN (SELECT value FROM json_each(?1)) AND (excluded & 2) = 2 AND NOT (
+  EXISTS (SELECT 1 FROM tracks t WHERE t.id = listens.track_id AND t.visibility = 2)
+  OR EXISTS (SELECT 1 FROM releases r WHERE r.id = listens.release_id AND r.visibility = 2)
+  OR EXISTS (SELECT 1 FROM credit_artists ca JOIN artists a ON a.id = ca.artist_id
+             WHERE ca.credit_id = listens.credit_id AND a.visibility = 2))
+`
+
+func (q *Queries) ClearExcludedByEntity(ctx context.Context, ids interface{}) error {
+	_, err := q.exec(ctx, q.clearExcludedByEntityStmt, clearExcludedByEntity, ids)
+	return err
+}
+
 const creditOverrides = `-- name: CreditOverrides :many
 SELECT raw_name, names FROM credit_split_overrides
 `
@@ -201,5 +215,22 @@ func (q *Queries) Reresolve(ctx context.Context, arg ReresolveParams) error {
 		arg.CreditID,
 		arg.ID,
 	)
+	return err
+}
+
+const setExcludedByEntity = `-- name: SetExcludedByEntity :exec
+
+UPDATE listens SET excluded = excluded | 2
+WHERE listens.id IN (SELECT value FROM json_each(?1)) AND (excluded & 2) = 0 AND (
+  EXISTS (SELECT 1 FROM tracks t WHERE t.id = listens.track_id AND t.visibility = 2)
+  OR EXISTS (SELECT 1 FROM releases r WHERE r.id = listens.release_id AND r.visibility = 2)
+  OR EXISTS (SELECT 1 FROM credit_artists ca JOIN artists a ON a.id = ca.artist_id
+             WHERE ca.credit_id = listens.credit_id AND a.visibility = 2))
+`
+
+// ADR-0012: bit 2 of excluded follows the visibility of the listen's track, release and credited artists. Only
+// rows whose bit changes are written: excluded is in every covering index. @ids is a JSON array of listen ids.
+func (q *Queries) SetExcludedByEntity(ctx context.Context, ids interface{}) error {
+	_, err := q.exec(ctx, q.setExcludedByEntityStmt, setExcludedByEntity, ids)
 	return err
 }

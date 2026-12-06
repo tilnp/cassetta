@@ -45,6 +45,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.bumpGenerationStmt, err = db.PrepareContext(ctx, bumpGeneration); err != nil {
 		return nil, fmt.Errorf("error preparing query BumpGeneration: %w", err)
 	}
+	if q.clearExcludedByEntityStmt, err = db.PrepareContext(ctx, clearExcludedByEntity); err != nil {
+		return nil, fmt.Errorf("error preparing query ClearExcludedByEntity: %w", err)
+	}
 	if q.createAccountStmt, err = db.PrepareContext(ctx, createAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateAccount: %w", err)
 	}
@@ -89,6 +92,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.setCompilationStmt, err = db.PrepareContext(ctx, setCompilation); err != nil {
 		return nil, fmt.Errorf("error preparing query SetCompilation: %w", err)
+	}
+	if q.setExcludedByEntityStmt, err = db.PrepareContext(ctx, setExcludedByEntity); err != nil {
+		return nil, fmt.Errorf("error preparing query SetExcludedByEntity: %w", err)
 	}
 	if q.setSettingStmt, err = db.PrepareContext(ctx, setSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SetSetting: %w", err)
@@ -137,6 +143,11 @@ func (q *Queries) Close() error {
 	if q.bumpGenerationStmt != nil {
 		if cerr := q.bumpGenerationStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing bumpGenerationStmt: %w", cerr)
+		}
+	}
+	if q.clearExcludedByEntityStmt != nil {
+		if cerr := q.clearExcludedByEntityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing clearExcludedByEntityStmt: %w", cerr)
 		}
 	}
 	if q.createAccountStmt != nil {
@@ -214,6 +225,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing setCompilationStmt: %w", cerr)
 		}
 	}
+	if q.setExcludedByEntityStmt != nil {
+		if cerr := q.setExcludedByEntityStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setExcludedByEntityStmt: %w", cerr)
+		}
+	}
 	if q.setSettingStmt != nil {
 		if cerr := q.setSettingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setSettingStmt: %w", cerr)
@@ -266,63 +282,67 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                   DBTX
-	tx                   *sql.Tx
-	addArtistKeyStmt     *sql.Stmt
-	addCreditArtistStmt  *sql.Stmt
-	addMBIDStmt          *sql.Stmt
-	addReleaseKeyStmt    *sql.Stmt
-	addTrackKeyStmt      *sql.Stmt
-	artistByKeyStmt      *sql.Stmt
-	bumpGenerationStmt   *sql.Stmt
-	createAccountStmt    *sql.Stmt
-	createArtistStmt     *sql.Stmt
-	createCreditStmt     *sql.Stmt
-	createReleaseStmt    *sql.Stmt
-	createTrackStmt      *sql.Stmt
-	creditByIdentityStmt *sql.Stmt
-	creditOverridesStmt  *sql.Stmt
-	currentAccountStmt   *sql.Stmt
-	findListenStmt       *sql.Stmt
-	insertListenStmt     *sql.Stmt
-	listenSubmittedStmt  *sql.Stmt
-	releaseByKeyStmt     *sql.Stmt
-	reresolveStmt        *sql.Stmt
-	seedSettingStmt      *sql.Stmt
-	setCompilationStmt   *sql.Stmt
-	setSettingStmt       *sql.Stmt
-	settingStmt          *sql.Stmt
-	trackByKeyStmt       *sql.Stmt
+	db                        DBTX
+	tx                        *sql.Tx
+	addArtistKeyStmt          *sql.Stmt
+	addCreditArtistStmt       *sql.Stmt
+	addMBIDStmt               *sql.Stmt
+	addReleaseKeyStmt         *sql.Stmt
+	addTrackKeyStmt           *sql.Stmt
+	artistByKeyStmt           *sql.Stmt
+	bumpGenerationStmt        *sql.Stmt
+	clearExcludedByEntityStmt *sql.Stmt
+	createAccountStmt         *sql.Stmt
+	createArtistStmt          *sql.Stmt
+	createCreditStmt          *sql.Stmt
+	createReleaseStmt         *sql.Stmt
+	createTrackStmt           *sql.Stmt
+	creditByIdentityStmt      *sql.Stmt
+	creditOverridesStmt       *sql.Stmt
+	currentAccountStmt        *sql.Stmt
+	findListenStmt            *sql.Stmt
+	insertListenStmt          *sql.Stmt
+	listenSubmittedStmt       *sql.Stmt
+	releaseByKeyStmt          *sql.Stmt
+	reresolveStmt             *sql.Stmt
+	seedSettingStmt           *sql.Stmt
+	setCompilationStmt        *sql.Stmt
+	setExcludedByEntityStmt   *sql.Stmt
+	setSettingStmt            *sql.Stmt
+	settingStmt               *sql.Stmt
+	trackByKeyStmt            *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                   tx,
-		tx:                   tx,
-		addArtistKeyStmt:     q.addArtistKeyStmt,
-		addCreditArtistStmt:  q.addCreditArtistStmt,
-		addMBIDStmt:          q.addMBIDStmt,
-		addReleaseKeyStmt:    q.addReleaseKeyStmt,
-		addTrackKeyStmt:      q.addTrackKeyStmt,
-		artistByKeyStmt:      q.artistByKeyStmt,
-		bumpGenerationStmt:   q.bumpGenerationStmt,
-		createAccountStmt:    q.createAccountStmt,
-		createArtistStmt:     q.createArtistStmt,
-		createCreditStmt:     q.createCreditStmt,
-		createReleaseStmt:    q.createReleaseStmt,
-		createTrackStmt:      q.createTrackStmt,
-		creditByIdentityStmt: q.creditByIdentityStmt,
-		creditOverridesStmt:  q.creditOverridesStmt,
-		currentAccountStmt:   q.currentAccountStmt,
-		findListenStmt:       q.findListenStmt,
-		insertListenStmt:     q.insertListenStmt,
-		listenSubmittedStmt:  q.listenSubmittedStmt,
-		releaseByKeyStmt:     q.releaseByKeyStmt,
-		reresolveStmt:        q.reresolveStmt,
-		seedSettingStmt:      q.seedSettingStmt,
-		setCompilationStmt:   q.setCompilationStmt,
-		setSettingStmt:       q.setSettingStmt,
-		settingStmt:          q.settingStmt,
-		trackByKeyStmt:       q.trackByKeyStmt,
+		db:                        tx,
+		tx:                        tx,
+		addArtistKeyStmt:          q.addArtistKeyStmt,
+		addCreditArtistStmt:       q.addCreditArtistStmt,
+		addMBIDStmt:               q.addMBIDStmt,
+		addReleaseKeyStmt:         q.addReleaseKeyStmt,
+		addTrackKeyStmt:           q.addTrackKeyStmt,
+		artistByKeyStmt:           q.artistByKeyStmt,
+		bumpGenerationStmt:        q.bumpGenerationStmt,
+		clearExcludedByEntityStmt: q.clearExcludedByEntityStmt,
+		createAccountStmt:         q.createAccountStmt,
+		createArtistStmt:          q.createArtistStmt,
+		createCreditStmt:          q.createCreditStmt,
+		createReleaseStmt:         q.createReleaseStmt,
+		createTrackStmt:           q.createTrackStmt,
+		creditByIdentityStmt:      q.creditByIdentityStmt,
+		creditOverridesStmt:       q.creditOverridesStmt,
+		currentAccountStmt:        q.currentAccountStmt,
+		findListenStmt:            q.findListenStmt,
+		insertListenStmt:          q.insertListenStmt,
+		listenSubmittedStmt:       q.listenSubmittedStmt,
+		releaseByKeyStmt:          q.releaseByKeyStmt,
+		reresolveStmt:             q.reresolveStmt,
+		seedSettingStmt:           q.seedSettingStmt,
+		setCompilationStmt:        q.setCompilationStmt,
+		setExcludedByEntityStmt:   q.setExcludedByEntityStmt,
+		setSettingStmt:            q.setSettingStmt,
+		settingStmt:               q.settingStmt,
+		trackByKeyStmt:            q.trackByKeyStmt,
 	}
 }
