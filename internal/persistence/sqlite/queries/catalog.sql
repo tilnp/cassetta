@@ -20,3 +20,28 @@ RETURNING id;
 
 -- name: AddCreditArtist :exec
 INSERT INTO credit_artists (credit_id, position, artist_id, credited_name, mbid) VALUES (?, ?, ?, ?, ?);
+
+-- name: TrackByKey :one
+SELECT t.id, t.title, t.title_locked
+FROM track_keys k JOIN tracks t ON t.id = k.track_id
+WHERE k.scope_artist_id = ? AND k.key = ?;
+
+-- name: CreateTrack :one
+INSERT INTO tracks (artist_id, title, created_at) VALUES (?, ?, ?) RETURNING id;
+
+-- name: AddTrackKey :exec
+INSERT INTO track_keys (scope_artist_id, key, track_id) VALUES (?, ?, ?);
+
+-- name: ReleaseByKey :one
+SELECT r.id, r.title, r.title_locked, r.is_compilation
+FROM release_keys k JOIN releases r ON r.id = k.release_id
+WHERE k.scope_artist_id = ? AND k.key = ?;
+
+-- name: CreateRelease :one
+INSERT INTO releases (artist_id, title, is_compilation, created_at) VALUES (?, ?, ?, ?) RETURNING id;
+
+-- name: AddReleaseKey :exec
+INSERT INTO release_keys (scope_artist_id, key, release_id) VALUES (?, ?, ?);
+
+-- name: SetCompilation :exec
+UPDATE releases SET is_compilation = ? WHERE id = ?;

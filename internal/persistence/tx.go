@@ -41,6 +41,23 @@ type CatalogTx interface {
 	CreditByIdentity(ctx context.Context, id resolve.CreditIdentity) (creditID int64, found bool, err error)
 	// CreateCredit creates a credit with its artists.
 	CreateCredit(ctx context.Context, c NewCredit) (int64, error)
+
+	// TrackByKey is the track with key under its scope artist (ADR-0009: the primary artist).
+	TrackByKey(ctx context.Context, scopeArtistID int64, key string) (Entity, bool, error)
+	// CreateTrack creates a track of artistID with key, scoped to artistID.
+	CreateTrack(ctx context.Context, artistID int64, key, title string, now time.Time) (Entity, error)
+	// ReleaseByKey is the release with key under its scope artist (ADR-0009: the album artist).
+	ReleaseByKey(ctx context.Context, scopeArtistID int64, key string) (Release, bool, error)
+	// CreateRelease creates a release of the album artist artistID with key, scoped to artistID.
+	CreateRelease(ctx context.Context, artistID int64, key, title string, compilation bool, now time.Time) (Release, error)
+	// SetCompilation sets or clears a release's is_compilation.
+	SetCompilation(ctx context.Context, releaseID int64, compilation bool) error
+}
+
+// Release is a release entity with its compilation flag.
+type Release struct {
+	Entity
+	IsCompilation bool
 }
 
 // NewCredit is a credit to create (ADR-0008).

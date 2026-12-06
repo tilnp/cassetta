@@ -83,3 +83,41 @@ func TestCredits(t *testing.T) {
 		t.Fatalf("credit rows:\n got %q\nwant %q", got, want)
 	}
 }
+
+func TestTracksAndReleases(t *testing.T) {
+	s := migratedStore(t)
+	inTx(t, s, func(tx persistence.Tx) {
+		a, _ := tx.CreateArtist(t.Context(), "a", "A", now)
+		b, _ := tx.CreateArtist(t.Context(), "b", "B", now)
+		if _, found, err := tx.TrackByKey(t.Context(), a.ID, "song"); err != nil || found {
+			t.Fatalf("TrackByKey on an empty catalog: %v %v", found, err)
+		}
+		tr, err := tx.CreateTrack(t.Context(), a.ID, "song", "Song", now)
+		if err != nil || tr.Name != "Song" {
+			t.Fatalf("CreateTrack = %+v, %v", tr, err)
+		}
+		if got, found, err := tx.TrackByKey(t.Context(), a.ID, "song"); err != nil || !found || got != tr {
+			t.Fatalf("TrackByKey = %+v %v %v", got, found, err)
+		}
+		if _, found, _ := tx.TrackByKey(t.Context(), b.ID, "song"); found {
+			t.Fatal("another artist's scope found the track")
+		}
+		rel, err := tx.CreateRelease(t.Context(), a.ID, "album", "Album", false, now)
+		if err != nil || rel.Name != "Album" || rel.IsCompilation {
+			t.Fatalf("CreateRelease = %+v, %v", rel, err)
+		}
+		if err := tx.SetCompilation(t.Context(), rel.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		got, found, err := tx.ReleaseByKey(t.Context(), a.ID, "album")
+		if err != nil || !found || got.ID != rel.ID || !got.IsCompilation {
+			t.Fatalf("ReleaseByKey = %+v %v %v, want the release as a compilation", got, found, err)
+		}
+		if _, found, _ := tx.ReleaseByKey(t.Context(), b.ID, "album"); found {
+			t.Fatal("another artist's scope found the release")
+		}
+		if _, err := tx.CreateTrack(t.Context(), a.ID, "song", "SONG", now); err == nil {
+			t.Fatal("a second track with a taken key was created")
+		}
+	})
+}

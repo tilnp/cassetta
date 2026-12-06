@@ -589,7 +589,7 @@ Slices:
       display name, `mb_match`. Two folds mapping to one artist (after a merge) keep one row, positions renumbered.
       Tests: the same lists parsed from two JSON spellings reuse one credit; the merged pair; `mb_match` stored.
       Done: green
-- [ ] Tracks and releases by (scope artist, key) (ADR-0009): find or create; a release's `artist_id` is its album
+- [x] Tracks and releases by (scope artist, key) (ADR-0009): find or create; a release's `artist_id` is its album
       artist; `is_compilation` set when a listen resolves its album artist to Various Artists. Tests: a song on two
       releases is one track; no release name → no release; Various Artists by name and by MBID. Done: green
 - [ ] `entity_mbids` at ingest (insert-if-absent): artist from the credited artists' MBIDs, recording from

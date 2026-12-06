@@ -30,6 +30,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.addCreditArtistStmt, err = db.PrepareContext(ctx, addCreditArtist); err != nil {
 		return nil, fmt.Errorf("error preparing query AddCreditArtist: %w", err)
 	}
+	if q.addReleaseKeyStmt, err = db.PrepareContext(ctx, addReleaseKey); err != nil {
+		return nil, fmt.Errorf("error preparing query AddReleaseKey: %w", err)
+	}
+	if q.addTrackKeyStmt, err = db.PrepareContext(ctx, addTrackKey); err != nil {
+		return nil, fmt.Errorf("error preparing query AddTrackKey: %w", err)
+	}
 	if q.artistByKeyStmt, err = db.PrepareContext(ctx, artistByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ArtistByKey: %w", err)
 	}
@@ -45,20 +51,35 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.createCreditStmt, err = db.PrepareContext(ctx, createCredit); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateCredit: %w", err)
 	}
+	if q.createReleaseStmt, err = db.PrepareContext(ctx, createRelease); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateRelease: %w", err)
+	}
+	if q.createTrackStmt, err = db.PrepareContext(ctx, createTrack); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateTrack: %w", err)
+	}
 	if q.creditByIdentityStmt, err = db.PrepareContext(ctx, creditByIdentity); err != nil {
 		return nil, fmt.Errorf("error preparing query CreditByIdentity: %w", err)
 	}
 	if q.currentAccountStmt, err = db.PrepareContext(ctx, currentAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CurrentAccount: %w", err)
 	}
+	if q.releaseByKeyStmt, err = db.PrepareContext(ctx, releaseByKey); err != nil {
+		return nil, fmt.Errorf("error preparing query ReleaseByKey: %w", err)
+	}
 	if q.seedSettingStmt, err = db.PrepareContext(ctx, seedSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SeedSetting: %w", err)
+	}
+	if q.setCompilationStmt, err = db.PrepareContext(ctx, setCompilation); err != nil {
+		return nil, fmt.Errorf("error preparing query SetCompilation: %w", err)
 	}
 	if q.setSettingStmt, err = db.PrepareContext(ctx, setSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SetSetting: %w", err)
 	}
 	if q.settingStmt, err = db.PrepareContext(ctx, setting); err != nil {
 		return nil, fmt.Errorf("error preparing query Setting: %w", err)
+	}
+	if q.trackByKeyStmt, err = db.PrepareContext(ctx, trackByKey); err != nil {
+		return nil, fmt.Errorf("error preparing query TrackByKey: %w", err)
 	}
 	return &q, nil
 }
@@ -73,6 +94,16 @@ func (q *Queries) Close() error {
 	if q.addCreditArtistStmt != nil {
 		if cerr := q.addCreditArtistStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing addCreditArtistStmt: %w", cerr)
+		}
+	}
+	if q.addReleaseKeyStmt != nil {
+		if cerr := q.addReleaseKeyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addReleaseKeyStmt: %w", cerr)
+		}
+	}
+	if q.addTrackKeyStmt != nil {
+		if cerr := q.addTrackKeyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addTrackKeyStmt: %w", cerr)
 		}
 	}
 	if q.artistByKeyStmt != nil {
@@ -100,6 +131,16 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing createCreditStmt: %w", cerr)
 		}
 	}
+	if q.createReleaseStmt != nil {
+		if cerr := q.createReleaseStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createReleaseStmt: %w", cerr)
+		}
+	}
+	if q.createTrackStmt != nil {
+		if cerr := q.createTrackStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createTrackStmt: %w", cerr)
+		}
+	}
 	if q.creditByIdentityStmt != nil {
 		if cerr := q.creditByIdentityStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing creditByIdentityStmt: %w", cerr)
@@ -110,9 +151,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing currentAccountStmt: %w", cerr)
 		}
 	}
+	if q.releaseByKeyStmt != nil {
+		if cerr := q.releaseByKeyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing releaseByKeyStmt: %w", cerr)
+		}
+	}
 	if q.seedSettingStmt != nil {
 		if cerr := q.seedSettingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing seedSettingStmt: %w", cerr)
+		}
+	}
+	if q.setCompilationStmt != nil {
+		if cerr := q.setCompilationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setCompilationStmt: %w", cerr)
 		}
 	}
 	if q.setSettingStmt != nil {
@@ -123,6 +174,11 @@ func (q *Queries) Close() error {
 	if q.settingStmt != nil {
 		if cerr := q.settingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing settingStmt: %w", cerr)
+		}
+	}
+	if q.trackByKeyStmt != nil {
+		if cerr := q.trackByKeyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing trackByKeyStmt: %w", cerr)
 		}
 	}
 	return err
@@ -166,16 +222,23 @@ type Queries struct {
 	tx                   *sql.Tx
 	addArtistKeyStmt     *sql.Stmt
 	addCreditArtistStmt  *sql.Stmt
+	addReleaseKeyStmt    *sql.Stmt
+	addTrackKeyStmt      *sql.Stmt
 	artistByKeyStmt      *sql.Stmt
 	bumpGenerationStmt   *sql.Stmt
 	createAccountStmt    *sql.Stmt
 	createArtistStmt     *sql.Stmt
 	createCreditStmt     *sql.Stmt
+	createReleaseStmt    *sql.Stmt
+	createTrackStmt      *sql.Stmt
 	creditByIdentityStmt *sql.Stmt
 	currentAccountStmt   *sql.Stmt
+	releaseByKeyStmt     *sql.Stmt
 	seedSettingStmt      *sql.Stmt
+	setCompilationStmt   *sql.Stmt
 	setSettingStmt       *sql.Stmt
 	settingStmt          *sql.Stmt
+	trackByKeyStmt       *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -184,15 +247,22 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		tx:                   tx,
 		addArtistKeyStmt:     q.addArtistKeyStmt,
 		addCreditArtistStmt:  q.addCreditArtistStmt,
+		addReleaseKeyStmt:    q.addReleaseKeyStmt,
+		addTrackKeyStmt:      q.addTrackKeyStmt,
 		artistByKeyStmt:      q.artistByKeyStmt,
 		bumpGenerationStmt:   q.bumpGenerationStmt,
 		createAccountStmt:    q.createAccountStmt,
 		createArtistStmt:     q.createArtistStmt,
 		createCreditStmt:     q.createCreditStmt,
+		createReleaseStmt:    q.createReleaseStmt,
+		createTrackStmt:      q.createTrackStmt,
 		creditByIdentityStmt: q.creditByIdentityStmt,
 		currentAccountStmt:   q.currentAccountStmt,
+		releaseByKeyStmt:     q.releaseByKeyStmt,
 		seedSettingStmt:      q.seedSettingStmt,
+		setCompilationStmt:   q.setCompilationStmt,
 		setSettingStmt:       q.setSettingStmt,
 		settingStmt:          q.settingStmt,
+		trackByKeyStmt:       q.trackByKeyStmt,
 	}
 }

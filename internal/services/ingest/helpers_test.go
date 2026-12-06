@@ -58,9 +58,9 @@ func sqlInt(t *testing.T, db *sqlite.DB, query string) int64 {
 }
 
 // sqlStrings runs a query returning one text column.
-func sqlStrings(t *testing.T, db *sqlite.DB, query string, args ...any) []string {
+func sqlStrings(t *testing.T, db *sqlite.DB, query string) []string {
 	t.Helper()
-	rows, err := db.Read.QueryContext(t.Context(), query, args...)
+	rows, err := db.Read.QueryContext(t.Context(), query)
 	if err != nil {
 		t.Fatalf("%s: %v", query, err)
 	}

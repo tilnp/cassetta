@@ -130,3 +130,74 @@ func TestResolverCreditMergedArtists(t *testing.T) {
 		t.Fatalf("credit rows %q, want %q", got, want)
 	}
 }
+
+// TestResolverTracksAndReleases: a track is a song across releases, keyed under its primary artist; a release is
+// keyed under its album artist; a listen without a release name has no release (ADR-0009).
+func TestResolverTracksAndReleases(t *testing.T) {
+	s, db := testStore(t)
+	single := resolved(t, resolve.Input{ArtistName: "A", TrackName: "Song", ReleaseName: "Song - Single"})
+	album := resolved(t, resolve.Input{
+		ArtistName: "A", TrackName: "Song (2011 Remaster)", ReleaseName: "Album",
+		ReleaseArtistName: "B, A",
+	})
+	bare := resolved(t, resolve.Input{ArtistName: "A", TrackName: "Song"})
+	withResolver(t, s, func(r *resolver) {
+		t1, rel1, err := r.trackAndRelease(single)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t2, rel2, err := r.trackAndRelease(album)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t3, rel3, err := r.trackAndRelease(bare)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if t1.ID != t2.ID || t1.ID != t3.ID || t1.Name != "Song" {
+			t.Fatalf("tracks %+v %+v %+v, want one track named Song", t1, t2, t3)
+		}
+		if rel1 == nil || rel2 == nil || rel1.ID == rel2.ID || rel3 != nil {
+			t.Fatalf("releases %+v %+v %+v, want two and none", rel1, rel2, rel3)
+		}
+	})
+	got := sqlStrings(t, db, `SELECT r.title || ' by ' || a.name FROM releases r JOIN artists a ON a.id = r.artist_id ORDER BY r.id`)
+	if want := []string{"Song - Single by A", "Album by B"}; !slices.Equal(got, want) {
+		t.Fatalf("releases %q, want %q", got, want)
+	}
+	if n := sqlInt(t, db, "SELECT count(*) FROM tracks WHERE artist_id = (SELECT artist_id FROM artist_keys WHERE key = 'a')"); n != 1 {
+		t.Fatalf("A has %d tracks, want 1", n)
+	}
+}
+
+// TestResolverCompilation: a release is a compilation when a listen resolves its album artist to Various Artists,
+// by name or by MBID (ADR-0009); a later listen that does marks an existing release.
+func TestResolverCompilation(t *testing.T) {
+	s, db := testStore(t)
+	byName := resolved(t, resolve.Input{ArtistName: "A", TrackName: "T", ReleaseName: "Hits", ReleaseArtistName: "various artists"})
+	plain := resolved(t, resolve.Input{ArtistName: "A", TrackName: "T", ReleaseName: "Mix", ReleaseArtistName: "VA"})
+	byMBID := resolved(t, resolve.Input{
+		ArtistName: "A", TrackName: "T", ReleaseName: "Mix", ReleaseArtistName: "VA",
+		MBArtists: []credits.MBArtist{{CreditName: "VA", MBID: resolve.VariousArtistsMBID}},
+	})
+	withResolver(t, s, func(r *resolver) {
+		for _, res := range []resolve.Resolved{byName, plain} {
+			if _, _, err := r.trackAndRelease(res); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+	got := sqlStrings(t, db, `SELECT title || ' ' || is_compilation FROM releases ORDER BY id`)
+	if want := []string{"Hits 1", "Mix 0"}; !slices.Equal(got, want) {
+		t.Fatalf("releases %q, want %q", got, want)
+	}
+	withResolver(t, s, func(r *resolver) {
+		if _, rel, err := r.trackAndRelease(byMBID); err != nil || !rel.IsCompilation {
+			t.Fatalf("the VA-by-MBID listen: %+v, %v", rel, err)
+		}
+	})
+	got = sqlStrings(t, db, `SELECT title || ' ' || is_compilation FROM releases ORDER BY id`)
+	if want := []string{"Hits 1", "Mix 1"}; !slices.Equal(got, want) {
+		t.Fatalf("releases %q, want %q", got, want)
+	}
+}

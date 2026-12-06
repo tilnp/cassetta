@@ -15,18 +15,28 @@ import (
 // (ADR-0007): an entity is found by its match key, else created with the spelling that brought the key. Lookups are
 // cached for the batch; the cache dies with the transaction, so a rollback leaves nothing stale.
 type resolver struct {
-	ctx     context.Context
-	tx      persistence.Tx
-	now     time.Time
-	artists map[string]persistence.Entity // by artist key
-	credits map[resolve.CreditIdentity]int64
+	ctx      context.Context
+	tx       persistence.Tx
+	now      time.Time
+	artists  map[string]persistence.Entity // by artist key
+	credits  map[resolve.CreditIdentity]int64
+	tracks   map[scopedKey]persistence.Entity
+	releases map[scopedKey]persistence.Release
+}
+
+// scopedKey is a track or release key under its scope artist.
+type scopedKey struct {
+	scope int64
+	key   string
 }
 
 func newResolver(ctx context.Context, tx persistence.Tx, now time.Time) *resolver {
 	return &resolver{
 		ctx: ctx, tx: tx, now: now,
-		artists: map[string]persistence.Entity{},
-		credits: map[resolve.CreditIdentity]int64{},
+		artists:  map[string]persistence.Entity{},
+		credits:  map[resolve.CreditIdentity]int64{},
+		tracks:   map[scopedKey]persistence.Entity{},
+		releases: map[scopedKey]persistence.Release{},
 	}
 }
 
@@ -81,4 +91,61 @@ func (r *resolver) credit(res resolve.Resolved) (int64, error) {
 	}
 	r.credits[res.Credit] = id
 	return id, nil
+}
+
+// trackAndRelease are the track of res, keyed under its primary artist, and its release, keyed under its album
+// artist (nil without a release name), created when missing (ADR-0009). A release is marked a compilation when
+// this listen resolves its album artist to Various Artists.
+func (r *resolver) trackAndRelease(res resolve.Resolved) (persistence.Entity, *persistence.Release, error) {
+	primary, err := r.artist(res.Primary())
+	if err != nil {
+		return persistence.Entity{}, nil, err
+	}
+	tk := scopedKey{primary.ID, res.Track.Key}
+	track, ok := r.tracks[tk]
+	if !ok {
+		var found bool
+		if track, found, err = r.tx.TrackByKey(r.ctx, tk.scope, tk.key); err != nil {
+			return persistence.Entity{}, nil, err
+		}
+		if !found {
+			if track, err = r.tx.CreateTrack(r.ctx, tk.scope, tk.key, res.Track.Title, r.now); err != nil {
+				return persistence.Entity{}, nil, err
+			}
+		}
+		r.tracks[tk] = track
+	}
+	if res.Release == nil {
+		return track, nil, nil
+	}
+	rel, err := r.release(*res.Release)
+	return track, rel, err
+}
+
+func (r *resolver) release(res resolve.Release) (*persistence.Release, error) {
+	album, err := r.artist(res.AlbumArtist)
+	if err != nil {
+		return nil, err
+	}
+	rk := scopedKey{album.ID, res.Key}
+	rel, ok := r.releases[rk]
+	if !ok {
+		var found bool
+		if rel, found, err = r.tx.ReleaseByKey(r.ctx, rk.scope, rk.key); err != nil {
+			return nil, err
+		}
+		if !found {
+			if rel, err = r.tx.CreateRelease(r.ctx, rk.scope, rk.key, res.Title, res.IsCompilation, r.now); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if res.IsCompilation && !rel.IsCompilation {
+		if err := r.tx.SetCompilation(r.ctx, rel.ID, true); err != nil {
+			return nil, err
+		}
+		rel.IsCompilation = true
+	}
+	r.releases[rk] = rel
+	return &rel, nil
 }
