@@ -58,11 +58,15 @@ func (s *Service) IngestBatch(ctx context.Context, accountID int64, origin liste
 		b := &batchRun{
 			ctx: ctx, tx: tx, cfg: cfg, account: accountID, origin: origin, res: &res,
 			r: newResolver(ctx, tx, s.now()), dirty: map[entityRef]bool{}, credited: map[int64]bool{},
+			reresolved: map[int64]bool{},
 		}
 		for _, raw := range batch {
 			if err := b.add(raw); err != nil {
 				return err
 			}
+		}
+		if err := b.recomputeCompilations(); err != nil {
+			return err
 		}
 		if err := tx.RecomputeExcluded(ctx, b.written); err != nil {
 			return err
@@ -153,6 +157,8 @@ type batchRun struct {
 
 	dirty    map[entityRef]bool // entities whose display name needs a recount
 	credited map[int64]bool     // ArtistIsCredited, cached for the batch
+
+	reresolved map[int64]bool // releases with a re-resolved listen: is_compilation is recomputed
 }
 
 // add stores one listen, or counts it as rejected or a duplicate. A sync copy of a stored listen whose LB mapping
@@ -222,6 +228,9 @@ func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.Map
 	}
 	if err := b.tx.Reresolve(b.ctx, id, columns, ids); err != nil {
 		return err
+	}
+	if ids.ReleaseID != 0 {
+		b.reresolved[ids.ReleaseID] = true
 	}
 	b.written = append(b.written, id)
 	b.res.Updated++

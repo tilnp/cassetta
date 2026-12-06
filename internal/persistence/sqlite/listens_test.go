@@ -172,3 +172,31 @@ func TestRecomputeExcluded(t *testing.T) {
 	}
 	recompute() // no ids: nothing to do
 }
+
+// TestReleaseInputs: the distinct stored inputs of a release's listens, of every account.
+func TestReleaseInputs(t *testing.T) {
+	db := catalogFixture(t) // listens 1 (account 1) and 2 (account 2) of release 1, both 'A, B' / 'T'
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db,
+		`UPDATE listens SET release_name = 'R', release_artist_name = 'VA'`,
+		`UPDATE listens SET mb_artists = '[]' WHERE id = 2`,
+		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, release_name,
+		   origin, local_ts, track_id, release_id, credit_id) VALUES (1, 200, 'm', 'A, B', 'T', 'R', 'api', 200, 1, 1, 1)`)
+	inTx(t, s, func(tx persistence.Tx) {
+		got, err := tx.ReleaseInputs(t.Context(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []persistence.ReleaseInput{
+			{ArtistName: "A, B", TrackName: "T", ReleaseName: "R"},
+			{ArtistName: "A, B", TrackName: "T", ReleaseName: "R", ReleaseArtistName: "VA"},
+			{ArtistName: "A, B", TrackName: "T", ReleaseName: "R", ReleaseArtistName: "VA", MBArtists: "[]"},
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("ReleaseInputs = %+v\nwant %+v", got, want)
+		}
+		if got, err := tx.ReleaseInputs(t.Context(), 99); err != nil || len(got) != 0 {
+			t.Fatalf("an unknown release: %+v, %v", got, err)
+		}
+	})
+}

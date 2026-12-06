@@ -254,7 +254,8 @@ func (q *Queries) ReleaseByKey(ctx context.Context, arg ReleaseByKeyParams) (Rel
 }
 
 const setCompilation = `-- name: SetCompilation :exec
-UPDATE releases SET is_compilation = ? WHERE id = ?
+UPDATE releases SET is_compilation = ?1
+WHERE id = ?2 AND is_compilation != ?1
 `
 
 type SetCompilationParams struct {

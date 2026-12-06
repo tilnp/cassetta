@@ -20,6 +20,9 @@ type ListenTx interface {
 	// RecomputeExcluded sets bit 2 of each listen's excluded to whether its track, release or a credited artist
 	// is excluded (visibility 2), keeping bit 1 (ADR-0012). It is bit 2's only writer.
 	RecomputeExcluded(ctx context.Context, listenIDs []int64) error
+	// ReleaseInputs lists the distinct stored inputs of the listens of a release, of every account, for
+	// recomputing what they resolve to.
+	ReleaseInputs(ctx context.Context, releaseID int64) ([]ReleaseInput, error)
 
 	// Setting is key's value as this transaction sees it; errs.ErrNotFound when it is unset.
 	Setting(ctx context.Context, key string) (json.RawMessage, error)
@@ -81,4 +84,15 @@ type Resolution struct {
 	TrackID   int64
 	ReleaseID int64 // 0: no release
 	CreditID  int64
+}
+
+// ReleaseInput is what a stored listen resolves its release from: the submitted columns and LB's MusicBrainz list,
+// as stored ("" for NULL; the lists in canonical JSON).
+type ReleaseInput struct {
+	ArtistName        string
+	TrackName         string
+	ReleaseName       string
+	ReleaseArtistName string
+	ArtistNames       string
+	MBArtists         string
 }

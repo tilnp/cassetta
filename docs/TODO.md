@@ -613,9 +613,10 @@ Slices:
       winning spelling's listens are gone gives the name back. Done: green. Re-resolution moves no spelling: MB data
       never keys an entity, so a re-mapped listen keeps its artists, track and release. Whatever deletes listens
       later (full-sync swap, account delete) recounts the names of their entities with `refreshNames`.
-- [ ] `is_compilation` is release-level (M2 re-review): set while any listen of the release resolves its album artist
+- [x] `is_compilation` is release-level (M2 re-review): set while any listen of the release resolves its album artist
       to Various Artists; recomputed for releases whose listens were re-resolved. Tests: either ingest order; a
-      re-map that drops the MBID clears it unless another listen keeps it. Done: green
+      re-map that drops the MBID clears it unless another listen keeps it; a broken stored list fails the batch.
+      Done: green. Whatever deletes listens later recomputes it for their releases too.
 - [ ] Orphan cleanup (ADR-0016, ADR-0017), one function scoped to candidate entities, plus the MBID refresh of the
       touched entities; `IngestBatch` runs both after re-resolution. Tests: an entity still used by any account's
       listen stays; an orphaned track, release, credit or artist is removed with its keys and MBIDs; an MBID no
