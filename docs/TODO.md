@@ -388,7 +388,7 @@ without a version bump. Slices:
 - [x] Track key: a trailing " - X" and a "[X]" group take the round-bracket form "(X)", repeatedly from the end.
       Test `TestTrackBracketForm`, a perf case in `TestHugeTitlesAreLinear`; golden rows "Waves - Robin Schulz Radio
       Edit" and "Waves (Robin Schulz radio edit)" share a key. Done: green.
-- [ ] ADR-0009 records the "Together" false merge (same primary artist and title, different songs) as a known
+- [x] ADR-0009 records the "Together" false merge (same primary artist and title, different songs) as a known
       limitation, repaired by split-off (M11). Done: ADR text.
 - [ ] Measure (no code change): listens whose primary artist from the LB artist list differs from the first artist
       of the submitted name, with the top 20 by plays, in `local/m2-key-report.md`; regenerate the report. The owner
@@ -623,7 +623,8 @@ already known:
   `track_release_rules` (ADR-0011): a primary-key clash keeps the target's rule and drops the source's; a rule that
   becomes A → A is deleted; creating a rule collapses chains to the final target; a move that would form a cycle is
   rejected when staged. Rebuild takes the job lock, runs `ANALYZE`, bumps `db_generation`; the incremental ==
-  rebuilt test includes re-mapped listens and the orphan cleanup.
+  rebuilt test includes re-mapped listens and the orphan cleanup. Split-off of a track must separate listens of one primary
+  artist and title by co-artist (ADR-0009's known limitation: David Guetta's two "Together" songs); a test pins it.
 - **M12 cover art** (the `e2e` build adds `CASSETTA_E2E_CAA_BASE_URL`).
 - **Then** themes, keyboard shortcuts, search with the guest toggle (incl. `search_keys` for short queries), merge
   suggestions.
