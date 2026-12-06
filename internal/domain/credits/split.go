@@ -1,6 +1,6 @@
 // Package credits turns a listen's artist fields into the list of credited artists (ADR-0008): the split order
-// (override, MusicBrainz list, the submitter's list, separators), the never-split list, the artists named in the
-// title's feat. part, and the canonical JSON of the lists that are part of a credit's identity.
+// (override, the submitter's list, separators), the never-split list, the artists named in the title's feat. part,
+// the MBIDs lent by LB's MusicBrainz list, and the canonical JSON of the lists that are part of a credit's identity.
 package credits
 
 import (

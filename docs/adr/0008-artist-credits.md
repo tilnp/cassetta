@@ -1,6 +1,7 @@
 # 0008. Artist credits
 
-- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); split
+  order changed 2026-12-06 (see [Amendment](#amendment-2026-12-06-the-submitted-name-decides))
 - **Date:** 2026-12-04
 
 ## Context
@@ -14,9 +15,9 @@ collaboration would become a separate "artist" and split its tracks from the sam
 
 - A **credit** is the list of artists credited on a listen. A play counts fully (plays and duration) for **every**
   credited artist. Total plays and total time stay real (one listen counts once).
-- Split order, first that applies:
+- Split order, first that applies (step 2 was removed on 2026-12-06, see the amendment below):
   1. an admin **override** for the raw artist string;
-  2. the MusicBrainz artist list from LB (`mbid_mapping.artists[].artist_credit_name`, with `artist_mbid`);
+  2. ~~the MusicBrainz artist list from LB (`mbid_mapping.artists[].artist_credit_name`, with `artist_mbid`)~~;
   3. the submitter's list (`additional_info.artist_names`);
   4. the raw string split on separators: `", "`, `"•"`, `" feat. "`, `" ft. "`, `" featuring "` (case-insensitive,
      trimmed, empties dropped, duplicates removed), protected by a **never-split** list (e.g. "Tyler, The Creator",
@@ -65,3 +66,23 @@ The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to 
   (it is not found inside a longer name).
 - Title feat. parts (ADR-0010) are split into names on the separators plus `" & "` ("feat. A & B" credits two
   artists), with the never-split list applied.
+
+## Amendment (2026-12-06): the submitted name decides
+
+Section 4 of the M2 key report compared, per listen, the first artist of LB's MusicBrainz list with the first artist
+of the submitted name: they differed on 1,181 of 42,739 listens with a mapping (2.76 %). The top cases were wrong
+mappings ("Cloud, Viertel 105" → Heino, "Avicii, Sandro Cavazza" → Kygo first, "MARA, VELA" → Curses!), spelling
+variants ("G\u2010Eazy") and a different order ("The Walkers, Alan Walker" → Alan Walker first). Correcting wrong
+matches is what this app is for, so the owner decided on 2026-12-06 (before any credit was derived):
+
+- **The primary artist and the credit order come from the submitted name.** Split order: an override, else the
+  submitter's `artist_names`, else the submitted `artist_name` split by the separators and the never-split list.
+  LB's MusicBrainz list is no longer an artist source.
+- LB's MusicBrainz list is used only to:
+  1. **attach MBIDs**: every credited artist (artist field and title feats) and the album artist takes the first
+     non-empty `artist_mbid` of an LB entry with the same identity fold. An LB name that matches no submitted
+     artist adds nothing.
+- The credit identity is unchanged: `mb_artists` stays part of it, because the MBIDs (and what else is derived from
+  LB's list) come from it, and a sync that changes it re-resolves the listen (ADR-0017).
+- Consequence: a submitter list that holds one combined name (`["01099, Zachi & Trettmann"]`) is one artist; the
+  repair is an override for that raw string.

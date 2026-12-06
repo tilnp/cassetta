@@ -407,7 +407,7 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
 - [x] Resolution golden table `internal/domain/resolve/testdata/resolve.golden`, pinned by SHA-256, generated from
       the current rules: Avicii/Kygo, Cloud/Heino, The Walkers (order only), John Summit/Britney Spears, G-Eazy
       (MBIDs), Klangkarussell, GIVVEN (an LB name with a separator). Test `TestResolveGolden`. Done: green.
-- [ ] The MusicBrainz list is no longer an artist source: override > `artist_names` > separators; MBIDs attach to
+- [x] The MusicBrainz list is no longer an artist source: override > `artist_names` > separators; MBIDs attach to
       every credited artist (title feats and the album artist too) whose fold matches an LB entry. Tests
       `TestCreditPrecedence`, `TestMBIDsAttachByFold`; golden re-pinned. Done: green.
 - [ ] An LB name with separators that appears whole (as separator-delimited parts) in the split string stays one
