@@ -11,13 +11,13 @@ import (
 )
 
 // Fold is the identity fold: invisible format characters (Unicode category Cf: zero-width space and joiners, word
-// joiner, byte order mark, soft hyphen, bidi marks) dropped, hyphen and dash variants mapped to "-", NFC, lower case, trimmed, internal whitespace collapsed
+// joiner, byte order mark, soft hyphen, bidi marks) dropped, hyphen, dash, apostrophe and quote variants mapped to ASCII, NFC, lower case, trimmed, internal whitespace collapsed
 // to one space. Diacritics are kept ("Björk" ≠ "Bjork").
 func Fold(s string) string {
 	return lower(clean(s))
 }
 
-// clean is format characters dropped, dash variants mapped to "-", NFC, trimmed and whitespace-collapsed, case kept. Title keys match tags on it
+// clean is format characters dropped, dash, apostrophe and quote variants mapped to ASCII, NFC, trimmed and whitespace-collapsed, case kept. Title keys match tags on it
 // and lower-case only the remainder, so names parsed out of a title keep their spelling.
 func clean(s string) string {
 	s = strings.Map(func(r rune) rune {
@@ -26,6 +26,10 @@ func clean(s string) string {
 			return -1
 		case isDashVariant(r):
 			return '-'
+		case isApostropheVariant(r):
+			return '\''
+		case isQuoteVariant(r):
+			return '"'
 		}
 		return r
 	}, s)
@@ -43,4 +47,16 @@ func lower(s string) string {
 // hyphen-minus.
 func isDashVariant(r rune) bool {
 	return r >= 0x2010 && r <= 0x2015 || r == 0x2212 || r == 0xFE58 || r == 0xFE63 || r == 0xFF0D
+}
+
+// isApostropheVariant accepts the characters that key as "'": U+2019 and U+2018 (right and left single quotation
+// mark), U+02BC (modifier letter apostrophe), U+2032 (prime) and the grave accent "`".
+func isApostropheVariant(r rune) bool {
+	return r == 0x2019 || r == 0x2018 || r == 0x02BC || r == 0x2032 || r == '`'
+}
+
+// isQuoteVariant accepts the characters that key as '"': U+201C and U+201D (left and right double quotation mark),
+// U+201E (double low-9 quotation mark) and U+2033 (double prime).
+func isQuoteVariant(r rune) bool {
+	return r == 0x201C || r == 0x201D || r == 0x201E || r == 0x2033
 }

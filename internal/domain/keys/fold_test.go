@@ -106,3 +106,31 @@ func TestFoldDashVariants(t *testing.T) {
 		}
 	}
 }
+
+// TestFoldQuoteVariants: apostrophe variants key as "'" and double-quote variants as `"`, so "Rag\u2019n\u2019Bone
+// Man" and "Rag'n'Bone Man" are one artist (owner decision, 2026-12-06). Escapes only.
+func TestFoldQuoteVariants(t *testing.T) {
+	for _, r := range []rune{'\u2019', '\u2018', '\u02BC', '\u2032', '`'} {
+		if got := keys.Fold("A" + string(r) + "B"); got != "a'b" {
+			t.Errorf("Fold(%q) = %q, want %q", "A"+string(r)+"B", got, "a'b")
+		}
+	}
+	for _, r := range []rune{'\u201C', '\u201D', '\u201E', '\u2033'} {
+		if got := keys.Fold("A" + string(r) + "B"); got != `a"b` {
+			t.Errorf("Fold(%q) = %q, want %q", "A"+string(r)+"B", got, `a"b`)
+		}
+	}
+	cases := []struct{ in, want string }{
+		{"Rag\u2019n\u2019Bone Man", "rag'n'bone man"},
+		{"Rag'n'Bone Man", "rag'n'bone man"},
+		{"\u201CSong\u201D", `"song"`},
+		// Not in the list: they stay.
+		{"\u00ABSong\u00BB", "\u00absong\u00bb"},
+		{"A\u00B4B", "a\u00b4b"},
+	}
+	for _, c := range cases {
+		if got := keys.Fold(c.in); got != c.want {
+			t.Errorf("Fold(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

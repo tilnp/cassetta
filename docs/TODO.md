@@ -425,7 +425,7 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
 
 Still key version 1; golden tables re-pinned. Slices:
 
-- [ ] Identity fold maps apostrophe variants ’ ‘ ʼ ′ ` to ' and quote variants “ ” „ ″ to ". Test
+- [x] Identity fold maps apostrophe variants ’ ‘ ʼ ′ ` to ' and quote variants “ ” „ ″ to ". Test
       `TestFoldQuoteVariants`; golden rows "Rag\u2019n\u2019Bone Man" and "Rag'n'Bone Man" (one key); the golden
       writer escapes non-ASCII quotes too. Done: green.
 - [ ] Never-split defaults are "Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills, Nash & Young". Test
