@@ -78,3 +78,8 @@ without a version bump and regenerate the golden table:
   repeatedly from the end like the remaster and bonus tags. A song taken from a deluxe edition is the same
   recording ("Black Friday (pretty like the sun) (deluxe version)" and the plain title were two tracks). The store
   type "EP"/"Single" is not stripped from track titles ("(Single Version)" and "(EP)" stay).
+- The **track title key** writes every trailing group in the round-bracket form after stripping: "Title - X",
+  "Title (X)" and "Title [X]" are one key, "title (x)" ("Waves - Robin Schulz Radio Edit" and "Waves (Robin Schulz
+  radio edit)" were two tracks). Groups are taken from the end like the tags (a dashed tail needs a spaced dash and
+  balanced brackets) and trimmed; brackets inside a group stay. A whole-title tag that falls back is written the
+  same way ("[Remastered]" → "(remastered)"). The release key keeps its form: only the edition labels change it.

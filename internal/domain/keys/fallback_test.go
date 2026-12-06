@@ -15,7 +15,7 @@ func TestWholeTitleTags(t *testing.T) {
 		{in: "Bonus Track", key: "bonus track"},
 		{in: "(Bonus Track)", key: "(bonus track)"},
 		{in: "(feat. X)", key: "(feat. x)"},
-		{in: "(feat. X) [Remastered]", key: "(feat. x) [remastered]"},
+		{in: "(feat. X) [Remastered]", key: "(feat. x) (remastered)"},
 		{in: "", key: ""},
 		{in: "   ", key: ""},
 	})

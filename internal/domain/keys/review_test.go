@@ -32,8 +32,8 @@ func TestDashBeforeBracketTag(t *testing.T) {
 	checkTrack(t, []trackCase{
 		{in: "Song - (Remastered)", key: "song"},
 		{in: "Song – [Bonus Track]", key: "song"},
-		{in: "Song - (Live)", key: "song - (live)"},
-		{in: "Song - Radio Edit - (Remastered 2011)", key: "song - radio edit"},
+		{in: "Song - (Live)", key: "song (live)"},
+		{in: "Song - Radio Edit - (Remastered 2011)", key: "song (radio edit)"},
 	})
 	checkRelease(t, map[string]string{
 		"Album - (Deluxe Edition)": "album",
@@ -46,7 +46,7 @@ func TestDashBeforeBracketTag(t *testing.T) {
 func TestFeatsInTitleOrder(t *testing.T) {
 	checkTrack(t, []trackCase{
 		{in: "Song feat. A (feat. B)", key: "song", feats: []string{"A", "B"}},
-		{in: "Song feat. A - Remix (feat. B) feat. C", key: "song - remix", feats: []string{"A", "B", "C"}},
+		{in: "Song feat. A - Remix (feat. B) feat. C", key: "song (remix)", feats: []string{"A", "B", "C"}},
 		{in: "Song (feat. B) feat. A", key: "song", feats: []string{"B", "A"}},
 	})
 }
@@ -75,10 +75,10 @@ func TestDashLeftByFeat(t *testing.T) {
 	checkTrack(t, []trackCase{
 		{in: "Song - (feat. X)", key: "song", feats: []string{"X"}},
 		{in: "Song - feat. X", key: "song", feats: []string{"X"}},
-		{in: "Song - (feat. X) - Remix", key: "song - remix", feats: []string{"X"}},
-		{in: "Song – [ft. X] – Remix", key: "song – remix", feats: []string{"X"}},
-		{in: "Song - Remix", key: "song - remix"},
-		{in: "Song - Live (feat. X)", key: "song - live", feats: []string{"X"}},
+		{in: "Song - (feat. X) - Remix", key: "song (remix)", feats: []string{"X"}},
+		{in: "Song – [ft. X] – Remix", key: "song (remix)", feats: []string{"X"}},
+		{in: "Song - Remix", key: "song (remix)"},
+		{in: "Song - Live (feat. X)", key: "song (live)", feats: []string{"X"}},
 	})
 }
 
@@ -86,7 +86,7 @@ func TestDashLeftByFeat(t *testing.T) {
 func TestOnlyAdjacentDashGoes(t *testing.T) {
 	checkTrack(t, []trackCase{
 		{in: "- Song (feat. X)", key: "- song", feats: []string{"X"}},
-		{in: "Song - - Remix (feat. X)", key: "song - - remix", feats: []string{"X"}},
+		{in: "Song - - Remix (feat. X)", key: "song - (remix)", feats: []string{"X"}},
 		{in: "(feat. X) - Song", key: "song", feats: []string{"X"}},
 		{in: "Song - (feat. X) - (feat. Y)", key: "song", feats: []string{"X", "Y"}},
 		{in: "Song - (feat. X)(feat. Y)", key: "song", feats: []string{"X", "Y"}},
