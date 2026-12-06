@@ -415,7 +415,7 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
       Tests `TestSplitKeepsLBNames`, a case in `TestSplitBoundedWork`; golden re-pinned. Done: green.
 - [x] The credit records how LB's list compares (`MBMatch`: none, agrees, order differs, names differ) for future
       merge suggestions. Test `TestMBMatch`; golden re-pinned. Done: green.
-- [ ] `make check` fails on a raw Unicode format character (Cf) in any tracked text file, except an explicit
+- [x] `make check` fails on a raw Unicode format character (Cf) in any tracked text file, except an explicit
       allowlist (empty). Tests `TestCheckFormatChars` (fixtures) and `TestTrackedFilesHaveNoFormatChars`. Done:
       green.
 - [ ] ADR-0007 and ADR-0008 amended; M3 notes (persist `MBMatch`); `local/m2-key-report.md` regenerated with
