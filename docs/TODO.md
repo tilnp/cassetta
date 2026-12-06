@@ -630,10 +630,10 @@ Slices:
       `ErrBusy`, nothing changed; while it runs, a job lock attempt gets `ErrBusy`; a failure leaves the old values
       and zone; an invalid zone (`""`, `Local`, unknown, a path) → a validation error on `/timezone`; a failed
       `ANALYZE` after the commit is logged, not returned. Done: green
-- [ ] Invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3)) in `services/check`, and `cassetta
-      check` (exit 0 clean, 1 violations, 2 usage; ids only, never names). Tests: a clean ingested database reports
-      nothing; one broken fixture per invariant is reported; the command refuses a database whose migrations aren't
-      current. Done: green
+- [x] Invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3)) in `services/check`, and `cassetta
+      check` (exit 0 clean, 1 violations or the check couldn't run, 2 usage; ids only, never names). Tests: a clean
+      ingested database reports nothing; one broken fixture per invariant is reported; the command refuses a
+      database whose migrations aren't current and never creates one. Done: green
 - [ ] `IngestBatch` property test (`testing/quick`): random batches (duplicates, both origins, re-maps, shuffled
       order) leave no invariant violation; re-ingesting everything changes no row; the final state doesn't depend on
       the batch order. Done: green

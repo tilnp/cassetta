@@ -81,14 +81,26 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.creditByIdentityStmt, err = db.PrepareContext(ctx, creditByIdentity); err != nil {
 		return nil, fmt.Errorf("error preparing query CreditByIdentity: %w", err)
 	}
+	if q.creditJSONStmt, err = db.PrepareContext(ctx, creditJSON); err != nil {
+		return nil, fmt.Errorf("error preparing query CreditJSON: %w", err)
+	}
 	if q.creditOverridesStmt, err = db.PrepareContext(ctx, creditOverrides); err != nil {
 		return nil, fmt.Errorf("error preparing query CreditOverrides: %w", err)
+	}
+	if q.creditPrimaryMismatchesStmt, err = db.PrepareContext(ctx, creditPrimaryMismatches); err != nil {
+		return nil, fmt.Errorf("error preparing query CreditPrimaryMismatches: %w", err)
 	}
 	if q.creditUsedStmt, err = db.PrepareContext(ctx, creditUsed); err != nil {
 		return nil, fmt.Errorf("error preparing query CreditUsed: %w", err)
 	}
+	if q.creditsWithoutArtistsStmt, err = db.PrepareContext(ctx, creditsWithoutArtists); err != nil {
+		return nil, fmt.Errorf("error preparing query CreditsWithoutArtists: %w", err)
+	}
 	if q.currentAccountStmt, err = db.PrepareContext(ctx, currentAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CurrentAccount: %w", err)
+	}
+	if q.currentAccountsIfManyStmt, err = db.PrepareContext(ctx, currentAccountsIfMany); err != nil {
+		return nil, fmt.Errorf("error preparing query CurrentAccountsIfMany: %w", err)
 	}
 	if q.deleteArtistStmt, err = db.PrepareContext(ctx, deleteArtist); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteArtist: %w", err)
@@ -105,6 +117,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.deleteTrackStmt, err = db.PrepareContext(ctx, deleteTrack); err != nil {
 		return nil, fmt.Errorf("error preparing query DeleteTrack: %w", err)
 	}
+	if q.excludedMismatchesStmt, err = db.PrepareContext(ctx, excludedMismatches); err != nil {
+		return nil, fmt.Errorf("error preparing query ExcludedMismatches: %w", err)
+	}
 	if q.findListenStmt, err = db.PrepareContext(ctx, findListen); err != nil {
 		return nil, fmt.Errorf("error preparing query FindListen: %w", err)
 	}
@@ -116,6 +131,21 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.listenTimesStmt, err = db.PrepareContext(ctx, listenTimes); err != nil {
 		return nil, fmt.Errorf("error preparing query ListenTimes: %w", err)
+	}
+	if q.mBIDOrphansStmt, err = db.PrepareContext(ctx, mBIDOrphans); err != nil {
+		return nil, fmt.Errorf("error preparing query MBIDOrphans: %w", err)
+	}
+	if q.orphanArtistsStmt, err = db.PrepareContext(ctx, orphanArtists); err != nil {
+		return nil, fmt.Errorf("error preparing query OrphanArtists: %w", err)
+	}
+	if q.orphanCreditsStmt, err = db.PrepareContext(ctx, orphanCredits); err != nil {
+		return nil, fmt.Errorf("error preparing query OrphanCredits: %w", err)
+	}
+	if q.orphanReleasesStmt, err = db.PrepareContext(ctx, orphanReleases); err != nil {
+		return nil, fmt.Errorf("error preparing query OrphanReleases: %w", err)
+	}
+	if q.orphanTracksStmt, err = db.PrepareContext(ctx, orphanTracks); err != nil {
+		return nil, fmt.Errorf("error preparing query OrphanTracks: %w", err)
 	}
 	if q.refreshArtistMBIDsStmt, err = db.PrepareContext(ctx, refreshArtistMBIDs); err != nil {
 		return nil, fmt.Errorf("error preparing query RefreshArtistMBIDs: %w", err)
@@ -283,9 +313,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing creditByIdentityStmt: %w", cerr)
 		}
 	}
+	if q.creditJSONStmt != nil {
+		if cerr := q.creditJSONStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing creditJSONStmt: %w", cerr)
+		}
+	}
 	if q.creditOverridesStmt != nil {
 		if cerr := q.creditOverridesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing creditOverridesStmt: %w", cerr)
+		}
+	}
+	if q.creditPrimaryMismatchesStmt != nil {
+		if cerr := q.creditPrimaryMismatchesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing creditPrimaryMismatchesStmt: %w", cerr)
 		}
 	}
 	if q.creditUsedStmt != nil {
@@ -293,9 +333,19 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing creditUsedStmt: %w", cerr)
 		}
 	}
+	if q.creditsWithoutArtistsStmt != nil {
+		if cerr := q.creditsWithoutArtistsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing creditsWithoutArtistsStmt: %w", cerr)
+		}
+	}
 	if q.currentAccountStmt != nil {
 		if cerr := q.currentAccountStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing currentAccountStmt: %w", cerr)
+		}
+	}
+	if q.currentAccountsIfManyStmt != nil {
+		if cerr := q.currentAccountsIfManyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing currentAccountsIfManyStmt: %w", cerr)
 		}
 	}
 	if q.deleteArtistStmt != nil {
@@ -323,6 +373,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing deleteTrackStmt: %w", cerr)
 		}
 	}
+	if q.excludedMismatchesStmt != nil {
+		if cerr := q.excludedMismatchesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing excludedMismatchesStmt: %w", cerr)
+		}
+	}
 	if q.findListenStmt != nil {
 		if cerr := q.findListenStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing findListenStmt: %w", cerr)
@@ -341,6 +396,31 @@ func (q *Queries) Close() error {
 	if q.listenTimesStmt != nil {
 		if cerr := q.listenTimesStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing listenTimesStmt: %w", cerr)
+		}
+	}
+	if q.mBIDOrphansStmt != nil {
+		if cerr := q.mBIDOrphansStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing mBIDOrphansStmt: %w", cerr)
+		}
+	}
+	if q.orphanArtistsStmt != nil {
+		if cerr := q.orphanArtistsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing orphanArtistsStmt: %w", cerr)
+		}
+	}
+	if q.orphanCreditsStmt != nil {
+		if cerr := q.orphanCreditsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing orphanCreditsStmt: %w", cerr)
+		}
+	}
+	if q.orphanReleasesStmt != nil {
+		if cerr := q.orphanReleasesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing orphanReleasesStmt: %w", cerr)
+		}
+	}
+	if q.orphanTracksStmt != nil {
+		if cerr := q.orphanTracksStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing orphanTracksStmt: %w", cerr)
 		}
 	}
 	if q.refreshArtistMBIDsStmt != nil {
@@ -490,119 +570,139 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db                        DBTX
-	tx                        *sql.Tx
-	addArtistKeyStmt          *sql.Stmt
-	addCreditArtistStmt       *sql.Stmt
-	addMBIDStmt               *sql.Stmt
-	addReleaseKeyStmt         *sql.Stmt
-	addTrackKeyStmt           *sql.Stmt
-	albumArtistSpellingsStmt  *sql.Stmt
-	artistByKeyStmt           *sql.Stmt
-	artistCreditSpellingsStmt *sql.Stmt
-	artistIsCreditedStmt      *sql.Stmt
-	artistUsedStmt            *sql.Stmt
-	bumpGenerationStmt        *sql.Stmt
-	clearExcludedByEntityStmt *sql.Stmt
-	createAccountStmt         *sql.Stmt
-	createArtistStmt          *sql.Stmt
-	createCreditStmt          *sql.Stmt
-	createReleaseStmt         *sql.Stmt
-	createTrackStmt           *sql.Stmt
-	creditArtistIDsStmt       *sql.Stmt
-	creditByIdentityStmt      *sql.Stmt
-	creditOverridesStmt       *sql.Stmt
-	creditUsedStmt            *sql.Stmt
-	currentAccountStmt        *sql.Stmt
-	deleteArtistStmt          *sql.Stmt
-	deleteCreditStmt          *sql.Stmt
-	deleteMBIDsStmt           *sql.Stmt
-	deleteReleaseStmt         *sql.Stmt
-	deleteTrackStmt           *sql.Stmt
-	findListenStmt            *sql.Stmt
-	insertListenStmt          *sql.Stmt
-	listenSubmittedStmt       *sql.Stmt
-	listenTimesStmt           *sql.Stmt
-	refreshArtistMBIDsStmt    *sql.Stmt
-	refreshReleaseMBIDsStmt   *sql.Stmt
-	refreshTrackMBIDsStmt     *sql.Stmt
-	releaseArtistIDsStmt      *sql.Stmt
-	releaseByKeyStmt          *sql.Stmt
-	releaseInputsStmt         *sql.Stmt
-	releaseSpellingsStmt      *sql.Stmt
-	releaseUsedStmt           *sql.Stmt
-	reresolveStmt             *sql.Stmt
-	seedSettingStmt           *sql.Stmt
-	setArtistNameStmt         *sql.Stmt
-	setCompilationStmt        *sql.Stmt
-	setExcludedByEntityStmt   *sql.Stmt
-	setLocalTSStmt            *sql.Stmt
-	setReleaseTitleStmt       *sql.Stmt
-	setSettingStmt            *sql.Stmt
-	setTrackTitleStmt         *sql.Stmt
-	settingStmt               *sql.Stmt
-	trackArtistIDsStmt        *sql.Stmt
-	trackByKeyStmt            *sql.Stmt
-	trackSpellingsStmt        *sql.Stmt
-	trackUsedStmt             *sql.Stmt
+	db                          DBTX
+	tx                          *sql.Tx
+	addArtistKeyStmt            *sql.Stmt
+	addCreditArtistStmt         *sql.Stmt
+	addMBIDStmt                 *sql.Stmt
+	addReleaseKeyStmt           *sql.Stmt
+	addTrackKeyStmt             *sql.Stmt
+	albumArtistSpellingsStmt    *sql.Stmt
+	artistByKeyStmt             *sql.Stmt
+	artistCreditSpellingsStmt   *sql.Stmt
+	artistIsCreditedStmt        *sql.Stmt
+	artistUsedStmt              *sql.Stmt
+	bumpGenerationStmt          *sql.Stmt
+	clearExcludedByEntityStmt   *sql.Stmt
+	createAccountStmt           *sql.Stmt
+	createArtistStmt            *sql.Stmt
+	createCreditStmt            *sql.Stmt
+	createReleaseStmt           *sql.Stmt
+	createTrackStmt             *sql.Stmt
+	creditArtistIDsStmt         *sql.Stmt
+	creditByIdentityStmt        *sql.Stmt
+	creditJSONStmt              *sql.Stmt
+	creditOverridesStmt         *sql.Stmt
+	creditPrimaryMismatchesStmt *sql.Stmt
+	creditUsedStmt              *sql.Stmt
+	creditsWithoutArtistsStmt   *sql.Stmt
+	currentAccountStmt          *sql.Stmt
+	currentAccountsIfManyStmt   *sql.Stmt
+	deleteArtistStmt            *sql.Stmt
+	deleteCreditStmt            *sql.Stmt
+	deleteMBIDsStmt             *sql.Stmt
+	deleteReleaseStmt           *sql.Stmt
+	deleteTrackStmt             *sql.Stmt
+	excludedMismatchesStmt      *sql.Stmt
+	findListenStmt              *sql.Stmt
+	insertListenStmt            *sql.Stmt
+	listenSubmittedStmt         *sql.Stmt
+	listenTimesStmt             *sql.Stmt
+	mBIDOrphansStmt             *sql.Stmt
+	orphanArtistsStmt           *sql.Stmt
+	orphanCreditsStmt           *sql.Stmt
+	orphanReleasesStmt          *sql.Stmt
+	orphanTracksStmt            *sql.Stmt
+	refreshArtistMBIDsStmt      *sql.Stmt
+	refreshReleaseMBIDsStmt     *sql.Stmt
+	refreshTrackMBIDsStmt       *sql.Stmt
+	releaseArtistIDsStmt        *sql.Stmt
+	releaseByKeyStmt            *sql.Stmt
+	releaseInputsStmt           *sql.Stmt
+	releaseSpellingsStmt        *sql.Stmt
+	releaseUsedStmt             *sql.Stmt
+	reresolveStmt               *sql.Stmt
+	seedSettingStmt             *sql.Stmt
+	setArtistNameStmt           *sql.Stmt
+	setCompilationStmt          *sql.Stmt
+	setExcludedByEntityStmt     *sql.Stmt
+	setLocalTSStmt              *sql.Stmt
+	setReleaseTitleStmt         *sql.Stmt
+	setSettingStmt              *sql.Stmt
+	setTrackTitleStmt           *sql.Stmt
+	settingStmt                 *sql.Stmt
+	trackArtistIDsStmt          *sql.Stmt
+	trackByKeyStmt              *sql.Stmt
+	trackSpellingsStmt          *sql.Stmt
+	trackUsedStmt               *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:                        tx,
-		tx:                        tx,
-		addArtistKeyStmt:          q.addArtistKeyStmt,
-		addCreditArtistStmt:       q.addCreditArtistStmt,
-		addMBIDStmt:               q.addMBIDStmt,
-		addReleaseKeyStmt:         q.addReleaseKeyStmt,
-		addTrackKeyStmt:           q.addTrackKeyStmt,
-		albumArtistSpellingsStmt:  q.albumArtistSpellingsStmt,
-		artistByKeyStmt:           q.artistByKeyStmt,
-		artistCreditSpellingsStmt: q.artistCreditSpellingsStmt,
-		artistIsCreditedStmt:      q.artistIsCreditedStmt,
-		artistUsedStmt:            q.artistUsedStmt,
-		bumpGenerationStmt:        q.bumpGenerationStmt,
-		clearExcludedByEntityStmt: q.clearExcludedByEntityStmt,
-		createAccountStmt:         q.createAccountStmt,
-		createArtistStmt:          q.createArtistStmt,
-		createCreditStmt:          q.createCreditStmt,
-		createReleaseStmt:         q.createReleaseStmt,
-		createTrackStmt:           q.createTrackStmt,
-		creditArtistIDsStmt:       q.creditArtistIDsStmt,
-		creditByIdentityStmt:      q.creditByIdentityStmt,
-		creditOverridesStmt:       q.creditOverridesStmt,
-		creditUsedStmt:            q.creditUsedStmt,
-		currentAccountStmt:        q.currentAccountStmt,
-		deleteArtistStmt:          q.deleteArtistStmt,
-		deleteCreditStmt:          q.deleteCreditStmt,
-		deleteMBIDsStmt:           q.deleteMBIDsStmt,
-		deleteReleaseStmt:         q.deleteReleaseStmt,
-		deleteTrackStmt:           q.deleteTrackStmt,
-		findListenStmt:            q.findListenStmt,
-		insertListenStmt:          q.insertListenStmt,
-		listenSubmittedStmt:       q.listenSubmittedStmt,
-		listenTimesStmt:           q.listenTimesStmt,
-		refreshArtistMBIDsStmt:    q.refreshArtistMBIDsStmt,
-		refreshReleaseMBIDsStmt:   q.refreshReleaseMBIDsStmt,
-		refreshTrackMBIDsStmt:     q.refreshTrackMBIDsStmt,
-		releaseArtistIDsStmt:      q.releaseArtistIDsStmt,
-		releaseByKeyStmt:          q.releaseByKeyStmt,
-		releaseInputsStmt:         q.releaseInputsStmt,
-		releaseSpellingsStmt:      q.releaseSpellingsStmt,
-		releaseUsedStmt:           q.releaseUsedStmt,
-		reresolveStmt:             q.reresolveStmt,
-		seedSettingStmt:           q.seedSettingStmt,
-		setArtistNameStmt:         q.setArtistNameStmt,
-		setCompilationStmt:        q.setCompilationStmt,
-		setExcludedByEntityStmt:   q.setExcludedByEntityStmt,
-		setLocalTSStmt:            q.setLocalTSStmt,
-		setReleaseTitleStmt:       q.setReleaseTitleStmt,
-		setSettingStmt:            q.setSettingStmt,
-		setTrackTitleStmt:         q.setTrackTitleStmt,
-		settingStmt:               q.settingStmt,
-		trackArtistIDsStmt:        q.trackArtistIDsStmt,
-		trackByKeyStmt:            q.trackByKeyStmt,
-		trackSpellingsStmt:        q.trackSpellingsStmt,
-		trackUsedStmt:             q.trackUsedStmt,
+		db:                          tx,
+		tx:                          tx,
+		addArtistKeyStmt:            q.addArtistKeyStmt,
+		addCreditArtistStmt:         q.addCreditArtistStmt,
+		addMBIDStmt:                 q.addMBIDStmt,
+		addReleaseKeyStmt:           q.addReleaseKeyStmt,
+		addTrackKeyStmt:             q.addTrackKeyStmt,
+		albumArtistSpellingsStmt:    q.albumArtistSpellingsStmt,
+		artistByKeyStmt:             q.artistByKeyStmt,
+		artistCreditSpellingsStmt:   q.artistCreditSpellingsStmt,
+		artistIsCreditedStmt:        q.artistIsCreditedStmt,
+		artistUsedStmt:              q.artistUsedStmt,
+		bumpGenerationStmt:          q.bumpGenerationStmt,
+		clearExcludedByEntityStmt:   q.clearExcludedByEntityStmt,
+		createAccountStmt:           q.createAccountStmt,
+		createArtistStmt:            q.createArtistStmt,
+		createCreditStmt:            q.createCreditStmt,
+		createReleaseStmt:           q.createReleaseStmt,
+		createTrackStmt:             q.createTrackStmt,
+		creditArtistIDsStmt:         q.creditArtistIDsStmt,
+		creditByIdentityStmt:        q.creditByIdentityStmt,
+		creditJSONStmt:              q.creditJSONStmt,
+		creditOverridesStmt:         q.creditOverridesStmt,
+		creditPrimaryMismatchesStmt: q.creditPrimaryMismatchesStmt,
+		creditUsedStmt:              q.creditUsedStmt,
+		creditsWithoutArtistsStmt:   q.creditsWithoutArtistsStmt,
+		currentAccountStmt:          q.currentAccountStmt,
+		currentAccountsIfManyStmt:   q.currentAccountsIfManyStmt,
+		deleteArtistStmt:            q.deleteArtistStmt,
+		deleteCreditStmt:            q.deleteCreditStmt,
+		deleteMBIDsStmt:             q.deleteMBIDsStmt,
+		deleteReleaseStmt:           q.deleteReleaseStmt,
+		deleteTrackStmt:             q.deleteTrackStmt,
+		excludedMismatchesStmt:      q.excludedMismatchesStmt,
+		findListenStmt:              q.findListenStmt,
+		insertListenStmt:            q.insertListenStmt,
+		listenSubmittedStmt:         q.listenSubmittedStmt,
+		listenTimesStmt:             q.listenTimesStmt,
+		mBIDOrphansStmt:             q.mBIDOrphansStmt,
+		orphanArtistsStmt:           q.orphanArtistsStmt,
+		orphanCreditsStmt:           q.orphanCreditsStmt,
+		orphanReleasesStmt:          q.orphanReleasesStmt,
+		orphanTracksStmt:            q.orphanTracksStmt,
+		refreshArtistMBIDsStmt:      q.refreshArtistMBIDsStmt,
+		refreshReleaseMBIDsStmt:     q.refreshReleaseMBIDsStmt,
+		refreshTrackMBIDsStmt:       q.refreshTrackMBIDsStmt,
+		releaseArtistIDsStmt:        q.releaseArtistIDsStmt,
+		releaseByKeyStmt:            q.releaseByKeyStmt,
+		releaseInputsStmt:           q.releaseInputsStmt,
+		releaseSpellingsStmt:        q.releaseSpellingsStmt,
+		releaseUsedStmt:             q.releaseUsedStmt,
+		reresolveStmt:               q.reresolveStmt,
+		seedSettingStmt:             q.seedSettingStmt,
+		setArtistNameStmt:           q.setArtistNameStmt,
+		setCompilationStmt:          q.setCompilationStmt,
+		setExcludedByEntityStmt:     q.setExcludedByEntityStmt,
+		setLocalTSStmt:              q.setLocalTSStmt,
+		setReleaseTitleStmt:         q.setReleaseTitleStmt,
+		setSettingStmt:              q.setSettingStmt,
+		setTrackTitleStmt:           q.setTrackTitleStmt,
+		settingStmt:                 q.settingStmt,
+		trackArtistIDsStmt:          q.trackArtistIDsStmt,
+		trackByKeyStmt:              q.trackByKeyStmt,
+		trackSpellingsStmt:          q.trackSpellingsStmt,
+		trackUsedStmt:               q.trackUsedStmt,
 	}
 }

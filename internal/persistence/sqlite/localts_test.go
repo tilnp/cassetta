@@ -11,7 +11,7 @@ import (
 // TestRebuildLocalTS: every listen, of every account, gets fn(listened_at), read in chunks; only changed rows are
 // written, so a second run changes nothing.
 func TestRebuildLocalTS(t *testing.T) {
-	defer sqlite.SetRebuildChunk(3)()
+	defer sqlite.SetChunkSize(3)()
 	db := catalogFixture(t) // listens 1 and 2 at 100
 	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	for i := range 8 {

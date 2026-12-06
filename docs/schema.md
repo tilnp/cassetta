@@ -285,6 +285,7 @@ CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
   track release rules point only at existing entities.
 - Credit JSON columns are in canonical form (re-serializing changes nothing).
 - `excluded` bit 2 matches the visibility of the listen's track, release and credit artists.
-- `local_ts` equals `domain/time.LocalTS(listened_at, settings.timezone)` for every listen.
+- `settings.timezone` names an IANA zone (not `Local`), and `local_ts` equals
+  `domain/time.LocalTS(listened_at, settings.timezone)` for every listen.
 - At most one current account (also enforced by a partial unique index). From M11: at most one draft changeset
   (likewise).
