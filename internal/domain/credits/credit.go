@@ -8,7 +8,8 @@ type Credit struct {
 	Source     Source   // the split step that produced the artist-field artists
 	TitleFeats []string // every name parsed from the title's feat. parts: part of the credit's identity
 	MB         MBMatch  // how LB's MusicBrainz list compares with Artists, for merge suggestions
-	// NeverSplitSuggestions are LB names that appear whole in the split artist field or a title feat. part
+	// NeverSplitSuggestions are LB names that appear whole in the split artist field (or submitter's list entry) or
+	// a title feat. part
 	// (Rules.SplitSuggestions); nil when none. For the suggestions UI: they change no split.
 	NeverSplitSuggestions []string
 }
@@ -23,8 +24,13 @@ func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts
 	artists, src := r.Artists(raw, artistNames, mb)
 	feats := r.TitleFeats(featParts)
 	var suggestions []string
-	if src == SourceSeparators {
+	switch src {
+	case SourceSeparators:
 		suggestions = r.SplitSuggestions(raw, mb)
+	case SourceSubmitter:
+		for _, n := range artistNames {
+			suggestions = append(suggestions, r.suggest(n, lbNames(mb))...)
+		}
 	}
 	fr := r.featRules()
 	for _, p := range featParts {

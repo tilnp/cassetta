@@ -20,7 +20,8 @@ const (
 	SourceSeparators                   // the raw string split on separators
 )
 
-// Artists picks the artist-field artists by the split order: override > the submitter's list > separators. A step
+// Artists picks the artist-field artists by the split order: override > the submitter's list (each entry split by
+// the separator rules, so a combined entry is several artists) > separators. A step
 // whose list has no names after trimming and deduping falls through to the next; the last step never comes back
 // empty. LB's MusicBrainz list (mb) only lends MBIDs, by identity fold (MBIDs).
 func (r Rules) Artists(raw string, artistNames []string, mb []MBArtist) ([]Artist, Source) {
@@ -29,7 +30,11 @@ func (r Rules) Artists(raw string, artistNames []string, mb []MBArtist) ([]Artis
 		return withMBIDs(names, ids), SourceOverride
 	}
 	if names := dedupe(artistNames); len(names) > 0 {
-		return withMBIDs(names, ids), SourceSubmitter
+		var split []string
+		for _, n := range names {
+			split = append(split, r.Split(n)...)
+		}
+		return withMBIDs(dedupe(split), ids), SourceSubmitter
 	}
 	return withMBIDs(r.Split(raw), ids), SourceSeparators
 }

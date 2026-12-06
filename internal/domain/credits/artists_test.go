@@ -142,3 +142,32 @@ func TestMBIDsAttachByFold(t *testing.T) {
 		t.Errorf("Credit with a title feat. = %v, want %v", c.Artists, want)
 	}
 }
+
+// TestSubmitterEntriesAreSplit: each entry of the submitter's list is split by the separator rules, never-split
+// list respected, and the names are deduped by fold across the list (owner decision, 2026-12-06).
+func TestSubmitterEntriesAreSplit(t *testing.T) {
+	r := credits.DefaultRules()
+	cases := []struct {
+		names []string
+		want  []credits.Artist
+	}{
+		{[]string{"CARSTN feat. H. Kenneth"}, []credits.Artist{{Name: "CARSTN"}, {Name: "H. Kenneth"}}},
+		{[]string{"01099, Zachi & Trettmann"}, []credits.Artist{{Name: "01099"}, {Name: "Zachi & Trettmann"}}},
+		{[]string{"A • B", "C"}, []credits.Artist{{Name: "A"}, {Name: "B"}, {Name: "C"}}},
+		{[]string{"Tyler, The Creator", "X"}, []credits.Artist{{Name: "Tyler, The Creator"}, {Name: "X"}}},
+		{[]string{"Tyler, The Creator, X"}, []credits.Artist{{Name: "Tyler, The Creator"}, {Name: "X"}}},
+		{[]string{"A, B", "b", "C, a"}, []credits.Artist{{Name: "A"}, {Name: "B"}, {Name: "C"}}},
+		{[]string{"B", "A"}, []credits.Artist{{Name: "B"}, {Name: "A"}}},
+	}
+	for _, c := range cases {
+		got, src := r.Artists("raw", c.names, nil)
+		if !slices.Equal(got, c.want) || src != credits.SourceSubmitter {
+			t.Errorf("Artists(names %q) = %v (%v), want %v (submitter)", c.names, got, src, c.want)
+		}
+	}
+	mb := []credits.MBArtist{{CreditName: "CARSTN", MBID: "c"}, {CreditName: "H. Kenneth", MBID: "h"}}
+	if got, _ := r.Artists("raw", []string{"CARSTN feat. H. Kenneth"}, mb); !slices.Equal(got,
+		[]credits.Artist{{Name: "CARSTN", MBID: "c"}, {Name: "H. Kenneth", MBID: "h"}}) {
+		t.Errorf("MBIDs after splitting an entry: %v", got)
+	}
+}
