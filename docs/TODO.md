@@ -621,7 +621,7 @@ Slices:
       touched entities; `IngestBatch` runs both after re-resolution. Tests: an entity still used by any account's
       listen stays; an orphaned track, release, credit or artist is removed with its keys and MBIDs; an artist that
       only scopes a key stays; an MBID no listen carries any more is removed. Done: green (`Tx.CleanUp(touched)`)
-- [ ] `AfterBulkWrite(kind)` (ADR-0003): `ANALYZE` for import, full/range-sync swap, restore, rebuild and timezone
+- [x] `AfterBulkWrite(kind)` (ADR-0003): `ANALYZE` for import, full/range-sync swap, restore, rebuild and timezone
       rebuild; `PRAGMA optimize` for incremental sync and Apply. Test: per kind, the right statement runs once; an
       unknown kind is an error. Done: green
 - [ ] Timezone rebuild (ADR-0014) in `services/timezone`: takes the job lock, rewrites every `local_ts` with
