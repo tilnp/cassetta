@@ -671,6 +671,29 @@ or for the docs the text itself) and fixed in its own slice:
       instead of failing. Test `TestRunMissingTimezoneSetting`
 - [x] The ADR-0006 digest row (CLAUDE.md) names the `listened_at` bounds of its amendment
 
+`/security-review` on the branch diff: no finding (every query is static sqlc SQL with bound parameters; the job lock
+and `cassetta check` paths come from the trusted data directory; logs and `cassetta check` output carry counts,
+invariant names and ids only).
+
+Full-area review (`bug-reviewer`, fresh contexts), pass 1. Areas: A store core (migration, transactions, settings,
+accounts, cleanup, check queries, bulk), B store catalog/listens/names, C ingest service (+ `listen`, settings seed),
+D timezone, check service, CLI, job lock, synth, bench. Every manifest complete. No critical or major finding; 7
+minor at confidence ≥ 50, each verified with a failing test and fixed in its own slice:
+
+- [x] `listened_at`: a literal with more digits than the exponent clamp (≥ 2^20) no longer brings a huge or tiny
+      value back into range (`"1" + 2^20+1 zeros + "e-2000000"` was valid 10). The exponent saturates at 2^59,
+      beyond any literal's digit count. Test `TestValidateListenedAt`
+- [ ] A release artist or release name made only of format characters (U+200B, U+2060) is blank: the album artist
+      falls back to the primary artist, no release (it created an artist and a release with key `""`)
+- [ ] A timezone setting names an IANA zone: no `""`, `localtime`, `posixrules`, `posix/…`, `right/…` or
+      non-canonical paths (`Europe/./Berlin`), which resolve through the host's zoneinfo or to UTC; one check for
+      the setting service, ingest, `cassetta check` and `CASSETTA_TIMEZONE`
+- [ ] `cassetta check` lists a row with several broken foreign keys once
+- [ ] `synth` terminates with one artist (a multi-artist credit looped forever)
+- [ ] `cassetta check` on a database newer than the binary says so, instead of advising `serve` to migrate it
+- [ ] The read pool sees the statistics of every ANALYZE, not only the first (SQLite loads them with the schema,
+      and a repeated ANALYZE doesn't change the schema cookie)
+
 ## M4 Auth, setup, settings
 
 - [ ] `cassetta hash-password` (argon2id). Test: the output verifies; parameters match ADR-0015

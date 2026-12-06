@@ -50,6 +50,13 @@ func TestValidateListenedAt(t *testing.T) {
 		"1e-999999999999": -3,
 		"-1.5":            -3,
 		"1.0000000000001": -3, // a float64 would round it to 1
+		// More digits than any exponent clamp: the scale still comes from the whole exponent.
+		"1" + zeros(1<<20+1) + "e-2000000":  -3, // 10^-951423
+		"0." + zeros(1<<20-6) + "1e2000000": -2, // 10^951429
+		"1" + zeros(1<<20+1) + "e-1048578":  -3, // 0.1
+		"0." + zeros(1<<20-6) + "1e1048571": 1,  // exactly 1
+		"1e" + nines(30):                    -2, // the exponent saturates without overflow
+		"1e-" + nines(30):                   -3,
 	}
 	for in, want := range ok {
 		got, reason := listen.Validate(raw(in))
@@ -71,6 +78,8 @@ func TestValidateListenedAt(t *testing.T) {
 }
 
 func zeros(n int) string { return strings.Repeat("0", n) }
+
+func nines(n int) string { return strings.Repeat("9", n) }
 
 func trunc(s string) string {
 	if len(s) > 40 {

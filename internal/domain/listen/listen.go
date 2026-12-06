@@ -140,8 +140,10 @@ func ListenedAt(n json.Number) (int64, Reason) {
 	return v, Valid
 }
 
-// maxExp clamps an exponent: past it, any non-zero value is out of range or fractional anyway.
-const maxExp = 1 << 20
+// maxExp saturates an exponent. It exceeds the digit count of any literal that fits in memory, so the scale
+// (exponent minus fraction digits plus trailing zeros) keeps its sign and stays far from overflow: past it, any
+// non-zero value is out of range or fractional anyway.
+const maxExp = 1 << 59
 
 // parseJSONNumber splits s by the JSON number grammar (RFC 8259): -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?
 func parseJSONNumber(s string) (neg bool, intPart, frac string, exp int64, ok bool) {
@@ -178,7 +180,7 @@ func parseJSONNumber(s string) (neg bool, intPart, frac string, exp int64, ok bo
 		}
 		start = i
 		for i < len(s) && isDigit(s[i]) {
-			if exp < maxExp {
+			if exp < maxExp { // exp*10+9 stays below MaxInt64
 				exp = exp*10 + int64(s[i]-'0')
 			}
 			i++
