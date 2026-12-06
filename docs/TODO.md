@@ -583,7 +583,7 @@ Slices:
       `invalid_listened_at`, `blank_artist_name`, `blank_track_name`). Tests `TestValidateListenedAt` (`N`, `N.0`,
       `N.5`, `1.6e9`, `-1`, year 10000, an empty number, a huge exponent), `TestValidateIdentity` (blank and
       whitespace names), `FuzzListenedAt` (a `big.Rat` oracle). ADR-0006 amended. Done: green
-- [ ] Artists by key (`artist_keys`): find or create. Tests: two spellings of one fold → one artist named by the
+- [x] Artists by key (`artist_keys`): find or create. Tests: two spellings of one fold → one artist named by the
       first; a key that points at another artist (as after a merge) resolves to it. Done: green
 - [ ] Credits by identity (ADR-0008): find or create with `credit_artists` (positions from 0, MBIDs), primary artist,
       display name, `mb_match`. Two folds mapping to one artist (after a merge) keep one row, positions renumbered.
