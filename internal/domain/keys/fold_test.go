@@ -81,3 +81,28 @@ func TestFoldFormatChars(t *testing.T) {
 		})
 	}
 }
+
+// TestFoldDashVariants: every hyphen and dash variant keys as "-", so "G\u2010Eazy" from LB's mapping and "G-Eazy"
+// from a scrobbler are one artist (owner decision, 2026-12-06). Escapes only.
+func TestFoldDashVariants(t *testing.T) {
+	for _, r := range []rune{'\u2010', '\u2011', '\u2012', '\u2013', '\u2014', '\u2015', '\u2212', '\uFE58', '\uFE63', '\uFF0D'} {
+		if got := keys.Fold("A" + string(r) + "B"); got != "a-b" {
+			t.Errorf("Fold(%q) = %q, want %q", "A"+string(r)+"B", got, "a-b")
+		}
+	}
+	cases := []struct{ in, want string }{
+		{"G\u2010Eazy", "g-eazy"},
+		{"Anne\u2010Marie", "anne-marie"},
+		{"Song \u2013 Live", "song - live"},
+		// Not dashes, or not in the list: they stay.
+		{"A~B", "a~b"},
+		{"A_B", "a_b"},
+		{"A\u2E3AB", "a\u2e3ab"},
+		{"A\u2043B", "a\u2043b"},
+	}
+	for _, c := range cases {
+		if got := keys.Fold(c.in); got != c.want {
+			t.Errorf("Fold(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
