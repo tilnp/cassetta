@@ -13,10 +13,12 @@ type Credit struct {
 const featSeparator = " & "
 
 // Credit builds a listen's credit: the artist-field artists by the split order (Artists), then the artists named in
-// the title's feat. parts (keys.Track returns them) appended without duplicates.
+// the title's feat. parts (keys.Track returns them) appended without duplicates. Every artist takes the MBID of
+// the LB entry with its identity fold.
 func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts []string) Credit {
 	artists, src := r.Artists(raw, artistNames, mb)
 	feats := r.TitleFeats(featParts)
+	ids := MBIDs(mb)
 	seen := map[string]bool{}
 	for _, a := range artists {
 		seen[keys.Fold(a.Name)] = true
@@ -24,7 +26,7 @@ func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts
 	for _, f := range feats {
 		if k := keys.Fold(f); !seen[k] {
 			seen[k] = true
-			artists = append(artists, Artist{Name: f})
+			artists = append(artists, Artist{Name: f, MBID: ids[k]})
 		}
 	}
 	return Credit{Artists: artists, Source: src, TitleFeats: feats}

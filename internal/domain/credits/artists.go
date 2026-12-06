@@ -2,7 +2,8 @@ package credits
 
 import "github.com/tilnp/cassetta/internal/domain/keys"
 
-// Artist is one credited artist: the name as credited and its MusicBrainz id when the MusicBrainz list supplied it.
+// Artist is one credited artist: the name as submitted and the MusicBrainz id of the LB entry with the same
+// identity fold, if any.
 type Artist struct {
 	Name string
 	MBID string
@@ -11,49 +12,45 @@ type Artist struct {
 // Source says which step of the split order produced a credit's artists (ADR-0008).
 type Source int
 
-// The split order, first that applies.
+// The split order, first that applies. LB's MusicBrainz list is no step: the submitted name decides the artists
+// and their order (owner decision, 2026-12-06).
 const (
-	SourceOverride    Source = iota + 1 // an admin override for the raw string
-	SourceMusicBrainz                   // LB's MusicBrainz list (mbid_mapping.artists)
-	SourceSubmitter                     // the submitter's list (additional_info.artist_names)
-	SourceSeparators                    // the raw string split on separators
+	SourceOverride   Source = iota + 1 // an admin override for the raw string
+	SourceSubmitter                    // the submitter's list (additional_info.artist_names)
+	SourceSeparators                   // the raw string split on separators
 )
 
-// Artists picks the artist-field artists by the split order: override > MusicBrainz list > the submitter's list >
-// separators. A step whose list has no names after trimming and deduping falls through to the next; the last step
-// never comes back empty.
+// Artists picks the artist-field artists by the split order: override > the submitter's list > separators. A step
+// whose list has no names after trimming and deduping falls through to the next; the last step never comes back
+// empty. LB's MusicBrainz list (mb) only lends MBIDs, by identity fold (MBIDs).
 func (r Rules) Artists(raw string, artistNames []string, mb []MBArtist) ([]Artist, Source) {
+	ids := MBIDs(mb)
 	if names := dedupe(r.Overrides[raw]); len(names) > 0 {
-		return plain(names), SourceOverride
-	}
-	if a := dedupeMB(mb); len(a) > 0 {
-		return a, SourceMusicBrainz
+		return withMBIDs(names, ids), SourceOverride
 	}
 	if names := dedupe(artistNames); len(names) > 0 {
-		return plain(names), SourceSubmitter
+		return withMBIDs(names, ids), SourceSubmitter
 	}
-	return plain(r.Split(raw)), SourceSeparators
+	return withMBIDs(r.Split(raw), ids), SourceSeparators
 }
 
-func plain(names []string) []Artist {
+// MBIDs maps the identity fold of each name in LB's MusicBrainz list to the first non-empty MBID given for it.
+func MBIDs(mb []MBArtist) map[string]string {
+	ids := map[string]string{}
+	for _, a := range mb {
+		if k := keys.Fold(a.CreditName); k != "" && a.MBID != "" {
+			if _, ok := ids[k]; !ok {
+				ids[k] = a.MBID
+			}
+		}
+	}
+	return ids
+}
+
+func withMBIDs(names []string, ids map[string]string) []Artist {
 	out := make([]Artist, len(names))
 	for i, n := range names {
-		out[i] = Artist{Name: n}
-	}
-	return out
-}
-
-// dedupeMB is dedupe for the MusicBrainz list: the first entry of each fold keeps its MBID.
-func dedupeMB(list []MBArtist) []Artist {
-	var out []Artist
-	seen := map[string]bool{}
-	for _, a := range list {
-		names := dedupe([]string{a.CreditName})
-		if len(names) == 0 || seen[keys.Fold(names[0])] {
-			continue
-		}
-		seen[keys.Fold(names[0])] = true
-		out = append(out, Artist{Name: names[0], MBID: a.MBID})
+		out[i] = Artist{Name: n, MBID: ids[keys.Fold(n)]}
 	}
 	return out
 }

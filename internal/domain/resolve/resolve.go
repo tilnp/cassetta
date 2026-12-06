@@ -116,26 +116,19 @@ func Listen(in Input, rules credits.Rules) (Resolved, error) {
 		out.Artists[i] = Artist{Name: a.Name, MBID: a.MBID, Key: keys.Fold(a.Name)}
 	}
 	out.Track = Track{ScopeKey: out.Primary().Key, Key: title.Key, Title: in.TrackName}
-	out.Release = release(in, out.albumArtist(in.ReleaseArtistName, rules))
+	out.Release = release(in, out.albumArtist(in.ReleaseArtistName, in.MBArtists, rules))
 	return out, nil
 }
 
 // albumArtist is the first artist of the submitted release artist string, split by the credit rules (override,
-// separators, never-split), else the primary artist (ADR-0009 amendment). A credited artist with the same key lends
-// its MBID: no source sends a release-artist MBID.
-func (r Resolved) albumArtist(releaseArtist string, rules credits.Rules) Artist {
+// separators, never-split), else the primary artist (ADR-0009 amendment). Like a credited artist, it takes the MBID
+// of the LB entry with its identity fold: no source sends a release-artist MBID.
+func (r Resolved) albumArtist(releaseArtist string, mb []credits.MBArtist, rules credits.Rules) Artist {
 	if strings.TrimSpace(releaseArtist) == "" {
 		return r.Primary()
 	}
-	first, _ := rules.Artists(releaseArtist, nil, nil)
-	a := Artist{Name: first[0].Name, Key: keys.Fold(first[0].Name)}
-	for _, c := range r.Artists {
-		if c.Key == a.Key && c.MBID != "" {
-			a.MBID = c.MBID
-			break
-		}
-	}
-	return a
+	first, _ := rules.Artists(releaseArtist, nil, mb)
+	return Artist{Name: first[0].Name, MBID: first[0].MBID, Key: keys.Fold(first[0].Name)}
 }
 
 // release keys the release by the submitted release name only, never MusicBrainz data (ADR-0009).

@@ -1,6 +1,6 @@
 # 0007. Entities and match keys
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06))
 - **Date:** 2026-12-04
 
 ## Context
@@ -30,3 +30,9 @@ track, and the admin needs to merge and split them.
 - Merges are writes that touch listens and keys and must handle every unique constraint they cross (ADR-0011).
 - One package owns all key derivation; a lint test forbids case changes (`ToLower`, `ToUpper`, `ToTitle`…) and the
   `x/text` normalization and transform packages outside `domain/keys` and `domain/search` (SearchFold, ADR-0010).
+
+## Amendment (2026-12-06)
+
+MusicBrainz data from LB's mapping also never decides **which artists** a listen credits or **their order**: the
+submitted name does (ADR-0008, amendment of 2026-12-06). LB's MusicBrainz list attaches MBIDs to submitted artists
+whose identity fold matches, and stays an attribute and a merge-suggestion signal.

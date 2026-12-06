@@ -31,14 +31,19 @@ func TestCreditPrecedence(t *testing.T) {
 			credits.SourceOverride,
 		},
 		{
-			"musicbrainz beats submitter and separators", credits.DefaultRules(), names, mb,
-			[]credits.Artist{{Name: "M1", MBID: "mbid-1"}, {Name: "M2", MBID: "mbid-2"}},
-			credits.SourceMusicBrainz,
+			"submitter beats separators; the MusicBrainz list is no source", credits.DefaultRules(), names, mb,
+			[]credits.Artist{{Name: "N1"}, {Name: "N2"}},
+			credits.SourceSubmitter,
 		},
 		{
 			"submitter beats separators", credits.DefaultRules(), names, nil,
 			[]credits.Artist{{Name: "N1"}, {Name: "N2"}},
 			credits.SourceSubmitter,
+		},
+		{
+			"separators without a submitter list, even with a MusicBrainz list", credits.DefaultRules(), nil, mb,
+			[]credits.Artist{{Name: "A"}, {Name: "B"}},
+			credits.SourceSeparators,
 		},
 		{
 			"separators last", credits.DefaultRules(), nil, nil,
@@ -58,12 +63,6 @@ func TestCreditPrecedence(t *testing.T) {
 			nil,
 			[]credits.Artist{{Name: "N1"}, {Name: "N2"}},
 			credits.SourceSubmitter,
-		},
-		{
-			"musicbrainz duplicates keep the first MBID", credits.DefaultRules(), nil,
-			[]credits.MBArtist{{CreditName: "M", MBID: "x"}, {CreditName: "m", MBID: "y"}},
-			[]credits.Artist{{Name: "M", MBID: "x"}},
-			credits.SourceMusicBrainz,
 		},
 	}
 	for _, c := range cases {
@@ -89,5 +88,57 @@ func TestOverrideMatchesTheExactRawString(t *testing.T) {
 	r.Overrides = map[string][]string{"A, B": {" ", ""}}
 	if _, src := r.Artists("A, B", nil, nil); src != credits.SourceSeparators {
 		t.Errorf("an override with no names was used (%v)", src)
+	}
+}
+
+// TestMBIDsAttachByFold: LB's MusicBrainz list only lends MBIDs to the submitted artists whose identity fold matches
+// one of its names; it adds and reorders no artist (owner decision, 2026-12-06).
+func TestMBIDsAttachByFold(t *testing.T) {
+	withOverride := credits.DefaultRules()
+	withOverride.Overrides = map[string][]string{"X": {"A", "B"}}
+	ab := []credits.MBArtist{{CreditName: "a", MBID: "mbid-a"}, {CreditName: "B", MBID: "mbid-b"}}
+	cases := []struct {
+		name  string
+		rules credits.Rules
+		raw   string
+		names []string
+		mb    []credits.MBArtist
+		want  []credits.Artist
+	}{
+		{
+			"dash variant in LB's name", credits.DefaultRules(), "G-Eazy, Kehlani", nil,
+			[]credits.MBArtist{{CreditName: "G\u2010Eazy", MBID: "g"}, {CreditName: "Kehlani", MBID: "k"}},
+			[]credits.Artist{{Name: "G-Eazy", MBID: "g"}, {Name: "Kehlani", MBID: "k"}},
+		},
+		{
+			"LB's order is ignored", credits.DefaultRules(), "The Walkers, Alan Walker", nil,
+			[]credits.MBArtist{{CreditName: "Alan Walker", MBID: "w"}, {CreditName: "The Walkers", MBID: "t"}},
+			[]credits.Artist{{Name: "The Walkers", MBID: "t"}, {Name: "Alan Walker", MBID: "w"}},
+		},
+		{
+			"an LB name not credited adds nothing", credits.DefaultRules(), "Cloud, Viertel 105", nil,
+			[]credits.MBArtist{{CreditName: "Heino", MBID: "h"}},
+			[]credits.Artist{{Name: "Cloud"}, {Name: "Viertel 105"}},
+		},
+		{"only matching names", credits.DefaultRules(), "A, C", nil, ab, []credits.Artist{{Name: "A", MBID: "mbid-a"}, {Name: "C"}}},
+		{"the submitter's list", credits.DefaultRules(), "X", []string{"B", "A"}, ab, []credits.Artist{{Name: "B", MBID: "mbid-b"}, {Name: "A", MBID: "mbid-a"}}},
+		{"an override", withOverride, "X", nil, ab, []credits.Artist{{Name: "A", MBID: "mbid-a"}, {Name: "B", MBID: "mbid-b"}}},
+		{
+			"the first non-empty MBID of a fold", credits.DefaultRules(), "M", nil,
+			[]credits.MBArtist{{CreditName: "M"}, {CreditName: "m", MBID: "y"}, {CreditName: "M", MBID: "z"}},
+			[]credits.Artist{{Name: "M", MBID: "y"}},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got, _ := c.rules.Artists(c.raw, c.names, c.mb); !slices.Equal(got, c.want) {
+				t.Errorf("Artists = %v, want %v", got, c.want)
+			}
+		})
+	}
+	r := credits.DefaultRules()
+	c := r.Credit("A", nil, []credits.MBArtist{{CreditName: "C", MBID: "mbid-c"}, {CreditName: "A", MBID: "mbid-a"}}, []string{"C"})
+	if want := []credits.Artist{{Name: "A", MBID: "mbid-a"}, {Name: "C", MBID: "mbid-c"}}; !slices.Equal(c.Artists, want) {
+		t.Errorf("Credit with a title feat. = %v, want %v", c.Artists, want)
 	}
 }
