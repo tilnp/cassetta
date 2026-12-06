@@ -12,11 +12,13 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/health"
+	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/version"
 	"github.com/tilnp/cassetta/web"
 )
@@ -70,7 +72,7 @@ func serve(stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
-	db, err := openDB(ctx, cfg.DataDir)
+	db, err := openDB(ctx, cfg.DataDir, cfg.Timezone)
 	if err != nil {
 		logger.Error("database unavailable", "err", err)
 		return 1
@@ -94,8 +96,9 @@ func serve(stderr io.Writer) int {
 	return 0
 }
 
-// openDB creates the data directory if needed, opens the database and applies the embedded migrations.
-func openDB(ctx context.Context, dataDir string) (*sqlite.DB, error) {
+// openDB creates the data directory if needed, opens the database, applies the embedded migrations and seeds the
+// settings that are unset (the timezone from CASSETTA_TIMEZONE).
+func openDB(ctx context.Context, dataDir string, tz *time.Location) (*sqlite.DB, error) {
 	if err := os.MkdirAll(dataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("create the data directory: %w", err)
 	}
@@ -104,6 +107,10 @@ func openDB(ctx context.Context, dataDir string) (*sqlite.DB, error) {
 		return nil, err
 	}
 	if err := sqlite.Migrate(ctx, db, sqlite.EmbeddedMigrations()); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if err := settings.Seed(ctx, sqlite.NewStore(db, sqlite.EmbeddedMigrations()), tz); err != nil {
 		_ = db.Close()
 		return nil, err
 	}

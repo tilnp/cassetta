@@ -1,0 +1,26 @@
+package persistence
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// Setting keys (docs/schema.md). Every value is JSON.
+const (
+	SettingTimezone     = "timezone"      // the IANA zone of local_ts (ADR-0014)
+	SettingKeyVersion   = "key_version"   // the keys.Version the catalog was derived with (ADR-0028)
+	SettingDBGeneration = "db_generation" // bumped by every stats-changing write (ADR-0013)
+	SettingSeparators   = "separators"    // the credit separators (ADR-0008)
+	SettingNeverSplit   = "never_split"   // artist names that contain a separator but are one artist (ADR-0008)
+)
+
+// SettingsStore reads and writes runtime settings (ADR-0024).
+type SettingsStore interface {
+	// Setting returns key's value; errs.ErrNotFound when it is unset.
+	Setting(ctx context.Context, key string) (json.RawMessage, error)
+	// SetSetting stores key's value, which must be valid JSON. It never bumps db_generation: a setting that
+	// changes statistics does so through the job that applies it (ADR-0013).
+	SetSetting(ctx context.Context, key string, value json.RawMessage) error
+	// SeedSettings stores, in one transaction, each value whose key is unset; keys already set keep their value.
+	SeedSettings(ctx context.Context, values map[string]json.RawMessage) error
+}

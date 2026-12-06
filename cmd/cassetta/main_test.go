@@ -19,6 +19,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
 func TestRunVersionPrintsVersion(t *testing.T) {
@@ -217,7 +218,7 @@ func TestReadyzIs503WhenTheDatabaseIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := openDB(t.Context(), t.TempDir())
+	db, err := openDB(t.Context(), t.TempDir(), time.UTC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +248,7 @@ func TestServeFailsWhenTheDataDirIsUnusable(t *testing.T) {
 
 // TestServesTheEmbeddedFrontend checks the real bundle from web/dist is embedded and served for deep links.
 func TestServesTheEmbeddedFrontend(t *testing.T) {
-	db, err := openDB(t.Context(), t.TempDir())
+	db, err := openDB(t.Context(), t.TempDir(), time.UTC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,6 +259,27 @@ func TestServesTheEmbeddedFrontend(t *testing.T) {
 		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `<div id="root">`) {
 			t.Fatalf("GET %s = %d, want the app shell", path, rec.Code)
+		}
+	}
+}
+
+// TestOpenDBSeedsTheSettings: a new database gets the defaults, the timezone from the configuration; a later start
+// with another configured zone keeps the stored one (the admin's setting wins, ADR-0014).
+func TestOpenDBSeedsTheSettings(t *testing.T) {
+	dir := t.TempDir()
+	loc, err := time.LoadLocation("Europe/Ljubljana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tz := range []*time.Location{loc, time.UTC} {
+		db, err := openDB(t.Context(), dir, tz)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := sqlite.NewStore(db, sqlite.EmbeddedMigrations()).Setting(t.Context(), "timezone")
+		_ = db.Close()
+		if err != nil || string(got) != `"Europe/Ljubljana"` {
+			t.Fatalf("timezone = %s, %v after opening with %s", got, err, tz)
 		}
 	}
 }

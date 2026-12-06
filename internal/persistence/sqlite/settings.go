@@ -1,0 +1,90 @@
+package sqlite
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
+)
+
+// errInvalidJSON never quotes the value: settings may hold anything an admin typed.
+var errInvalidJSON = errors.New("sqlite: a setting value must be valid JSON")
+
+// compactJSON validates a setting value and removes insignificant whitespace.
+func compactJSON(v json.RawMessage) (string, error) {
+	var b bytes.Buffer
+	if err := json.Compact(&b, v); err != nil {
+		return "", errInvalidJSON
+	}
+	return b.String(), nil
+}
+
+// Setting returns key's value from the read pool; errs.ErrNotFound when it is unset.
+func (s *Store) Setting(ctx context.Context, key string) (json.RawMessage, error) {
+	return setting(ctx, s.read, key)
+}
+
+func setting(ctx context.Context, q *sqlcgen.Queries, key string) (json.RawMessage, error) {
+	v, err := q.Setting(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("sqlite: setting %s: %w", key, errs.ErrNotFound)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: setting %s: %w", key, err)
+	}
+	return json.RawMessage(v), nil
+}
+
+// SetSetting stores key's value. It never bumps db_generation (ADR-0013).
+func (s *Store) SetSetting(ctx context.Context, key string, value json.RawMessage) error {
+	v, err := compactJSON(value)
+	if err != nil {
+		return err
+	}
+	q, err := s.writer(ctx)
+	if err != nil {
+		return err
+	}
+	if err := q.SetSetting(ctx, sqlcgen.SetSettingParams{Key: key, Value: v}); err != nil {
+		return fmt.Errorf("sqlite: set setting %s: %w", key, err)
+	}
+	return nil
+}
+
+// SeedSettings stores each value whose key is unset, in one transaction.
+func (s *Store) SeedSettings(ctx context.Context, values map[string]json.RawMessage) error {
+	compact := make(map[string]string, len(values))
+	for k, v := range values {
+		c, err := compactJSON(v)
+		if err != nil {
+			return fmt.Errorf("sqlite: seed setting %s: %w", k, err)
+		}
+		compact[k] = c
+	}
+	q, err := s.writer(ctx)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("sqlite: seed settings: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	qtx := q.WithTx(tx)
+	for _, k := range slices.Sorted(maps.Keys(compact)) {
+		if err := qtx.SeedSetting(ctx, sqlcgen.SeedSettingParams{Key: k, Value: compact[k]}); err != nil {
+			return fmt.Errorf("sqlite: seed setting %s: %w", k, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("sqlite: seed settings: %w", err)
+	}
+	return nil
+}
