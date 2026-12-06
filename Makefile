@@ -33,7 +33,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 .PHONY: help check test fmt build gen hooks refcheck cfcheck sqlc-check \
         go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
-        e2e e2e-bin e2e-check docker docker-test web-src-names
+        e2e e2e-bin e2e-check docker docker-test web-src-names bench
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
@@ -74,6 +74,10 @@ cfcheck: ## Fail if a tracked or untracked (not ignored) text file holds a raw U
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
 go-test: $(WEB_DIST) ## Go tests with the race detector
 	CGO_ENABLED=1 go test -race -count=1 $(GO_PKGS)
+
+# ADR-0013: 1M synthetic listens; fails below the ingest floor. Not part of make check (minutes, machine-dependent).
+bench: $(WEB_DIST) ## Benchmarks at 1M listens: ingest throughput (>= 10,000 listens/s) and bulk operations
+	go test -tags bench -run '^TestBench' -count=1 -timeout 30m -v ./internal/bench/
 
 go-lint: $(WEB_DIST) ## golangci-lint
 	$(GO_TOOL) golangci-lint run $(GO_PKGS)
