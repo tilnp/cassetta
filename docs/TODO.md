@@ -696,7 +696,8 @@ minor at confidence ≥ 50, each verified with a failing test and fixed in its o
 - [x] `cassetta check` lists a row with several broken foreign keys once (`DISTINCT`: `foreign_key_check` returns a
       row per broken key); a table without rowids (key tables, `credit_artists`) is reported with no ids instead of
       a 0 per row. Test `TestViolations`
-- [ ] `synth` terminates with one artist (a multi-artist credit looped forever)
+- [x] `synth` terminates with one artist (a multi-artist credit looped forever): the credit's size is drawn once,
+      at most the number of artists. Test `TestSmallCatalogs`
 - [ ] `cassetta check` on a database newer than the binary says so, instead of advising `serve` to migrate it
 - [ ] The read pool sees the statistics of every ANALYZE, not only the first (SQLite loads them with the schema,
       and a repeated ANALYZE doesn't change the schema cookie)
