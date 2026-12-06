@@ -131,6 +131,8 @@ func TestMoreInvalidValues(t *testing.T) {
 		{"CASSETTA_LISTEN_ADDR", ":99999"},           // port out of range
 		{"CASSETTA_LISTEN_ADDR", ":http"},            // named port
 		{"CASSETTA_TIMEZONE", "Local"},               // depends on the machine
+		{"CASSETTA_TIMEZONE", "localtime"},           // the host's /etc/localtime
+		{"CASSETTA_TIMEZONE", "Europe/./Ljubljana"},  // only a file path resolves it
 		{"CASSETTA_TRUSTED_PROXIES", "10.0.0.0/8,,"}, // empty entry
 		{"CASSETTA_TRUSTED_PROXIES", "10.0.0.1"},     // not a CIDR
 		{"CASSETTA_TRUSTED_PROXIES", "10.0.0.1/8"},   // host bits set

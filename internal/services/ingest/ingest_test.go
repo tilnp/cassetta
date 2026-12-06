@@ -202,9 +202,12 @@ func TestIngestRefusesBadArguments(t *testing.T) {
 	if _, err := f.svc.IngestBatch(t.Context(), 99, listen.OriginExport, one); err == nil {
 		t.Error("an unknown account was accepted")
 	}
-	sqlExec(t, f.db, `UPDATE settings SET value = '"Mars/Olympus"' WHERE key = 'timezone'`)
-	if _, err := f.svc.IngestBatch(t.Context(), 1, listen.OriginExport, one); err == nil {
-		t.Error("an unknown timezone setting was accepted")
+	// An unknown zone, UTC by another name, the process's zone, and names only the host's zoneinfo resolves.
+	for _, zone := range []string{`"Mars/Olympus"`, `""`, `"Local"`, `"localtime"`, `"Europe/./Ljubljana"`} {
+		sqlExec(t, f.db, `UPDATE settings SET value = '`+zone+`' WHERE key = 'timezone'`)
+		if _, err := f.svc.IngestBatch(t.Context(), 1, listen.OriginExport, one); err == nil {
+			t.Errorf("the timezone setting %s was accepted", zone)
+		}
 	}
 	if n := sqlInt(t, f.db, "SELECT count(*) FROM listens"); n != 0 {
 		t.Fatalf("%d listens stored", n)

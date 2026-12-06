@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"slices"
 	"time"
-	_ "time/tzdata" // zones must not depend on the system's zoneinfo
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/errs"
@@ -89,13 +88,13 @@ func timezone(ctx context.Context, tx persistence.CheckTx) (*time.Location, erro
 	return parseZone(v), nil
 }
 
-// parseZone is the zone a setting value names, or nil. "" and "Local" name the process's zone: never valid.
+// parseZone is the zone a setting value names (domaintime.LoadZone), or nil.
 func parseZone(v json.RawMessage) *time.Location {
 	var zone string
-	if json.Unmarshal(v, &zone) != nil || zone == "" || zone == "Local" {
+	if json.Unmarshal(v, &zone) != nil {
 		return nil
 	}
-	loc, err := time.LoadLocation(zone)
+	loc, err := domaintime.LoadZone(zone)
 	if err != nil {
 		return nil
 	}

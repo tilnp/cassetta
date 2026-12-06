@@ -687,9 +687,12 @@ minor at confidence ≥ 50, each verified with a failing test and fixed in its o
       falls back to the primary artist, no release (it created an artist and a release with key `""`).
       `resolve.Blank` (the identity fold is empty) decides it in resolution and in the album artist's spellings.
       Tests `TestAlbumArtist`, `TestNoReleaseName`, `TestAlbumArtistNamesSkipBlank`, `TestFormatOnlyReleaseFields`
-- [ ] A timezone setting names an IANA zone: no `""`, `localtime`, `posixrules`, `posix/…`, `right/…` or
+- [x] A timezone setting names an IANA zone: no `""`, `localtime`, `posixrules`, `posix/…`, `right/…` or
       non-canonical paths (`Europe/./Berlin`), which resolve through the host's zoneinfo or to UTC; one check for
-      the setting service, ingest, `cassetta check` and `CASSETTA_TIMEZONE`
+      the setting service, ingest, `cassetta check` and `CASSETTA_TIMEZONE` (`domain/time.LoadZone`: canonical
+      parts, each an ASCII capital then `[A-Za-z0-9._+-]`, as all 598 names of Go's tz database are). Tests
+      `TestLoadZone`, `TestLoadZoneAcceptsTZData`, `TestSetRefusesAnInvalidZone`, `TestIngestRefusesBadArguments`,
+      `TestRunBadTimezoneSetting`, `TestMoreInvalidValues`
 - [ ] `cassetta check` lists a row with several broken foreign keys once
 - [ ] `synth` terminates with one artist (a multi-artist credit looped forever)
 - [ ] `cassetta check` on a database newer than the binary says so, instead of advising `serve` to migrate it
