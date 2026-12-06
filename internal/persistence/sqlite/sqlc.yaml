@@ -9,6 +9,7 @@ sql:
       go:
         package: sqlcgen
         out: sqlcgen
-        # Statements are prepared once per connection: modernc parses an unprepared statement on every call,
-        # which ingest can't afford (ADR-0013 amendment item 6).
-        emit_prepared_queries: true
+        # No package-level prepared statements: inside a transaction each call would go through tx.StmtContext,
+        # which keeps a copy per call until the commit. A write transaction prepares each query once instead
+        # (txStmts in tx.go): modernc parses an unprepared statement on every call, which ingest can't afford.
+        emit_prepared_queries: false

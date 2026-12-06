@@ -15,7 +15,7 @@ ON CONFLICT (key) DO UPDATE SET value = CAST(CAST(settings.value AS INTEGER) + 1
 `
 
 func (q *Queries) BumpGeneration(ctx context.Context) error {
-	_, err := q.exec(ctx, q.bumpGenerationStmt, bumpGeneration)
+	_, err := q.db.ExecContext(ctx, bumpGeneration)
 	return err
 }
 
@@ -30,7 +30,7 @@ type SeedSettingParams struct {
 }
 
 func (q *Queries) SeedSetting(ctx context.Context, arg SeedSettingParams) error {
-	_, err := q.exec(ctx, q.seedSettingStmt, seedSetting, arg.Key, arg.Value)
+	_, err := q.db.ExecContext(ctx, seedSetting, arg.Key, arg.Value)
 	return err
 }
 
@@ -45,7 +45,7 @@ type SetSettingParams struct {
 }
 
 func (q *Queries) SetSetting(ctx context.Context, arg SetSettingParams) error {
-	_, err := q.exec(ctx, q.setSettingStmt, setSetting, arg.Key, arg.Value)
+	_, err := q.db.ExecContext(ctx, setSetting, arg.Key, arg.Value)
 	return err
 }
 
@@ -54,7 +54,7 @@ SELECT value FROM settings WHERE key = ?
 `
 
 func (q *Queries) Setting(ctx context.Context, key string) (string, error) {
-	row := q.queryRow(ctx, q.settingStmt, setting, key)
+	row := q.db.QueryRowContext(ctx, setting, key)
 	var value string
 	err := row.Scan(&value)
 	return value, err

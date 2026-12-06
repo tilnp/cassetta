@@ -30,16 +30,12 @@ func (s *Store) Write(ctx context.Context, fn func(persistence.Tx) error) error 
 
 // write is Write for the store's own methods, which use the concrete Tx.
 func (s *Store) write(ctx context.Context, fn func(*Tx) error) error {
-	q, err := s.writer(ctx)
-	if err != nil {
-		return err
-	}
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlite: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // after a commit this does nothing
-	t := &Tx{tx: tx, q: q.WithTx(tx)}
+	t := &Tx{tx: tx, q: sqlcgen.New(&txStmts{tx: tx, stmts: map[string]*sql.Stmt{}})}
 	if err := fn(t); err != nil {
 		return err
 	}
@@ -68,4 +64,49 @@ func (s *Store) DBGeneration(ctx context.Context) (int64, error) {
 		return 0, fmt.Errorf("sqlite: db_generation is not an integer: %w", err)
 	}
 	return g, nil
+}
+
+// txStmts runs a transaction's queries through statements it prepares once per query text, so a bulk write
+// (a timezone rebuild calls one statement per listen) neither parses a statement per call nor keeps one per call:
+// a statement prepared outside the transaction and called through tx.StmtContext would leave a copy in the
+// transaction until it ends. database/sql closes these statements with the transaction.
+type txStmts struct {
+	tx    *sql.Tx
+	stmts map[string]*sql.Stmt
+}
+
+func (d *txStmts) PrepareContext(ctx context.Context, query string) (*sql.Stmt, error) {
+	if st, ok := d.stmts[query]; ok {
+		return st, nil
+	}
+	st, err := d.tx.PrepareContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	d.stmts[query] = st
+	return st, nil
+}
+
+func (d *txStmts) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	st, err := d.PrepareContext(ctx, query) //nolint:sqlclosecheck // cached; closed with the transaction
+	if err != nil {
+		return nil, err
+	}
+	return st.ExecContext(ctx, args...)
+}
+
+func (d *txStmts) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	st, err := d.PrepareContext(ctx, query) //nolint:sqlclosecheck // cached; closed with the transaction
+	if err != nil {
+		return nil, err
+	}
+	return st.QueryContext(ctx, args...)
+}
+
+func (d *txStmts) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	st, err := d.PrepareContext(ctx, query) //nolint:sqlclosecheck // cached; closed with the transaction
+	if err != nil {
+		return d.tx.QueryRowContext(ctx, query, args...) // fails the same way, inside the Row
+	}
+	return st.QueryRowContext(ctx, args...)
 }

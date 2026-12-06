@@ -22,7 +22,7 @@ SELECT EXISTS (SELECT 1 FROM credit_artists WHERE credit_artists.artist_id = ?1)
 // An artist is used while it is credited, owns a track or release, or scopes a key: a key scoped under it after a
 // merge still routes its listens.
 func (q *Queries) ArtistUsed(ctx context.Context, id int64) (sql.NullBool, error) {
-	row := q.queryRow(ctx, q.artistUsedStmt, artistUsed, id)
+	row := q.db.QueryRowContext(ctx, artistUsed, id)
 	var column_1 sql.NullBool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -33,7 +33,7 @@ SELECT artist_id FROM credit_artists WHERE credit_id = ? ORDER BY position
 `
 
 func (q *Queries) CreditArtistIDs(ctx context.Context, creditID int64) ([]int64, error) {
-	rows, err := q.query(ctx, q.creditArtistIDsStmt, creditArtistIDs, creditID)
+	rows, err := q.db.QueryContext(ctx, creditArtistIDs, creditID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ SELECT EXISTS (SELECT 1 FROM listens WHERE account_id IN (SELECT id FROM account
 // Orphan cleanup (ADR-0016, ADR-0017) and the MBID refresh. "Used" counts the listens of every account: a dormant
 // account keeps its catalog. account_id IN (SELECT id FROM accounts) lets the per-entity index lead.
 func (q *Queries) CreditUsed(ctx context.Context, creditID int64) (bool, error) {
-	row := q.queryRow(ctx, q.creditUsedStmt, creditUsed, creditID)
+	row := q.db.QueryRowContext(ctx, creditUsed, creditID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -74,7 +74,7 @@ DELETE FROM artists WHERE id = ?
 `
 
 func (q *Queries) DeleteArtist(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.deleteArtistStmt, deleteArtist, id)
+	_, err := q.db.ExecContext(ctx, deleteArtist, id)
 	return err
 }
 
@@ -83,7 +83,7 @@ DELETE FROM credits WHERE id = ?
 `
 
 func (q *Queries) DeleteCredit(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.deleteCreditStmt, deleteCredit, id)
+	_, err := q.db.ExecContext(ctx, deleteCredit, id)
 	return err
 }
 
@@ -97,7 +97,7 @@ type DeleteMBIDsParams struct {
 }
 
 func (q *Queries) DeleteMBIDs(ctx context.Context, arg DeleteMBIDsParams) error {
-	_, err := q.exec(ctx, q.deleteMBIDsStmt, deleteMBIDs, arg.Kind, arg.EntityID)
+	_, err := q.db.ExecContext(ctx, deleteMBIDs, arg.Kind, arg.EntityID)
 	return err
 }
 
@@ -106,7 +106,7 @@ DELETE FROM releases WHERE id = ?
 `
 
 func (q *Queries) DeleteRelease(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.deleteReleaseStmt, deleteRelease, id)
+	_, err := q.db.ExecContext(ctx, deleteRelease, id)
 	return err
 }
 
@@ -115,7 +115,7 @@ DELETE FROM tracks WHERE id = ?
 `
 
 func (q *Queries) DeleteTrack(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.deleteTrackStmt, deleteTrack, id)
+	_, err := q.db.ExecContext(ctx, deleteTrack, id)
 	return err
 }
 
@@ -126,7 +126,7 @@ DELETE FROM entity_mbids WHERE kind = 'artist' AND entity_id = ?1 AND mbid NOT I
 `
 
 func (q *Queries) RefreshArtistMBIDs(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.refreshArtistMBIDsStmt, refreshArtistMBIDs, id)
+	_, err := q.db.ExecContext(ctx, refreshArtistMBIDs, id)
 	return err
 }
 
@@ -138,7 +138,7 @@ DELETE FROM entity_mbids WHERE kind = 'release' AND entity_id = ?1 AND mbid NOT 
 `
 
 func (q *Queries) RefreshReleaseMBIDs(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.refreshReleaseMBIDsStmt, refreshReleaseMBIDs, id)
+	_, err := q.db.ExecContext(ctx, refreshReleaseMBIDs, id)
 	return err
 }
 
@@ -151,7 +151,7 @@ DELETE FROM entity_mbids WHERE kind = 'track' AND entity_id = ?1 AND mbid NOT IN
 
 // The MBID refresh keeps the MBIDs a source still carries (docs/schema.md, entity_mbids).
 func (q *Queries) RefreshTrackMBIDs(ctx context.Context, id int64) error {
-	_, err := q.exec(ctx, q.refreshTrackMBIDsStmt, refreshTrackMBIDs, id)
+	_, err := q.db.ExecContext(ctx, refreshTrackMBIDs, id)
 	return err
 }
 
@@ -161,7 +161,7 @@ UNION SELECT scope_artist_id FROM release_keys WHERE release_id = ?1
 `
 
 func (q *Queries) ReleaseArtistIDs(ctx context.Context, id int64) ([]int64, error) {
-	rows, err := q.query(ctx, q.releaseArtistIDsStmt, releaseArtistIDs, id)
+	rows, err := q.db.QueryContext(ctx, releaseArtistIDs, id)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ SELECT EXISTS (SELECT 1 FROM listens WHERE account_id IN (SELECT id FROM account
 `
 
 func (q *Queries) ReleaseUsed(ctx context.Context, releaseID sql.NullInt64) (bool, error) {
-	row := q.queryRow(ctx, q.releaseUsedStmt, releaseUsed, releaseID)
+	row := q.db.QueryRowContext(ctx, releaseUsed, releaseID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -200,7 +200,7 @@ UNION SELECT scope_artist_id FROM track_keys WHERE track_id = ?1
 `
 
 func (q *Queries) TrackArtistIDs(ctx context.Context, id int64) ([]int64, error) {
-	rows, err := q.query(ctx, q.trackArtistIDsStmt, trackArtistIDs, id)
+	rows, err := q.db.QueryContext(ctx, trackArtistIDs, id)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +227,7 @@ SELECT EXISTS (SELECT 1 FROM listens WHERE account_id IN (SELECT id FROM account
 `
 
 func (q *Queries) TrackUsed(ctx context.Context, trackID int64) (bool, error) {
-	row := q.queryRow(ctx, q.trackUsedStmt, trackUsed, trackID)
+	row := q.db.QueryRowContext(ctx, trackUsed, trackID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

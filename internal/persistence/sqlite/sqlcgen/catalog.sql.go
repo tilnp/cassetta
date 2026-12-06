@@ -20,7 +20,7 @@ type AddArtistKeyParams struct {
 }
 
 func (q *Queries) AddArtistKey(ctx context.Context, arg AddArtistKeyParams) error {
-	_, err := q.exec(ctx, q.addArtistKeyStmt, addArtistKey, arg.Key, arg.ArtistID)
+	_, err := q.db.ExecContext(ctx, addArtistKey, arg.Key, arg.ArtistID)
 	return err
 }
 
@@ -37,7 +37,7 @@ type AddCreditArtistParams struct {
 }
 
 func (q *Queries) AddCreditArtist(ctx context.Context, arg AddCreditArtistParams) error {
-	_, err := q.exec(ctx, q.addCreditArtistStmt, addCreditArtist,
+	_, err := q.db.ExecContext(ctx, addCreditArtist,
 		arg.CreditID,
 		arg.Position,
 		arg.ArtistID,
@@ -59,7 +59,7 @@ type AddMBIDParams struct {
 }
 
 func (q *Queries) AddMBID(ctx context.Context, arg AddMBIDParams) error {
-	_, err := q.exec(ctx, q.addMBIDStmt, addMBID, arg.Kind, arg.EntityID, arg.Mbid)
+	_, err := q.db.ExecContext(ctx, addMBID, arg.Kind, arg.EntityID, arg.Mbid)
 	return err
 }
 
@@ -74,7 +74,7 @@ type AddReleaseKeyParams struct {
 }
 
 func (q *Queries) AddReleaseKey(ctx context.Context, arg AddReleaseKeyParams) error {
-	_, err := q.exec(ctx, q.addReleaseKeyStmt, addReleaseKey, arg.ScopeArtistID, arg.Key, arg.ReleaseID)
+	_, err := q.db.ExecContext(ctx, addReleaseKey, arg.ScopeArtistID, arg.Key, arg.ReleaseID)
 	return err
 }
 
@@ -89,7 +89,7 @@ type AddTrackKeyParams struct {
 }
 
 func (q *Queries) AddTrackKey(ctx context.Context, arg AddTrackKeyParams) error {
-	_, err := q.exec(ctx, q.addTrackKeyStmt, addTrackKey, arg.ScopeArtistID, arg.Key, arg.TrackID)
+	_, err := q.db.ExecContext(ctx, addTrackKey, arg.ScopeArtistID, arg.Key, arg.TrackID)
 	return err
 }
 
@@ -106,7 +106,7 @@ type ArtistByKeyRow struct {
 }
 
 func (q *Queries) ArtistByKey(ctx context.Context, key string) (ArtistByKeyRow, error) {
-	row := q.queryRow(ctx, q.artistByKeyStmt, artistByKey, key)
+	row := q.db.QueryRowContext(ctx, artistByKey, key)
 	var i ArtistByKeyRow
 	err := row.Scan(&i.ID, &i.Name, &i.NameLocked)
 	return i, err
@@ -122,7 +122,7 @@ type CreateArtistParams struct {
 }
 
 func (q *Queries) CreateArtist(ctx context.Context, arg CreateArtistParams) (int64, error) {
-	row := q.queryRow(ctx, q.createArtistStmt, createArtist, arg.Name, arg.CreatedAt)
+	row := q.db.QueryRowContext(ctx, createArtist, arg.Name, arg.CreatedAt)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -145,7 +145,7 @@ type CreateCreditParams struct {
 }
 
 func (q *Queries) CreateCredit(ctx context.Context, arg CreateCreditParams) (int64, error) {
-	row := q.queryRow(ctx, q.createCreditStmt, createCredit,
+	row := q.db.QueryRowContext(ctx, createCredit,
 		arg.RawName,
 		arg.ArtistNames,
 		arg.MbArtists,
@@ -171,7 +171,7 @@ type CreateReleaseParams struct {
 }
 
 func (q *Queries) CreateRelease(ctx context.Context, arg CreateReleaseParams) (int64, error) {
-	row := q.queryRow(ctx, q.createReleaseStmt, createRelease,
+	row := q.db.QueryRowContext(ctx, createRelease,
 		arg.ArtistID,
 		arg.Title,
 		arg.IsCompilation,
@@ -193,7 +193,7 @@ type CreateTrackParams struct {
 }
 
 func (q *Queries) CreateTrack(ctx context.Context, arg CreateTrackParams) (int64, error) {
-	row := q.queryRow(ctx, q.createTrackStmt, createTrack, arg.ArtistID, arg.Title, arg.CreatedAt)
+	row := q.db.QueryRowContext(ctx, createTrack, arg.ArtistID, arg.Title, arg.CreatedAt)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -212,7 +212,7 @@ type CreditByIdentityParams struct {
 }
 
 func (q *Queries) CreditByIdentity(ctx context.Context, arg CreditByIdentityParams) (int64, error) {
-	row := q.queryRow(ctx, q.creditByIdentityStmt, creditByIdentity,
+	row := q.db.QueryRowContext(ctx, creditByIdentity,
 		arg.RawName,
 		arg.ArtistNames,
 		arg.MbArtists,
@@ -242,7 +242,7 @@ type ReleaseByKeyRow struct {
 }
 
 func (q *Queries) ReleaseByKey(ctx context.Context, arg ReleaseByKeyParams) (ReleaseByKeyRow, error) {
-	row := q.queryRow(ctx, q.releaseByKeyStmt, releaseByKey, arg.ScopeArtistID, arg.Key)
+	row := q.db.QueryRowContext(ctx, releaseByKey, arg.ScopeArtistID, arg.Key)
 	var i ReleaseByKeyRow
 	err := row.Scan(
 		&i.ID,
@@ -264,7 +264,7 @@ type SetCompilationParams struct {
 }
 
 func (q *Queries) SetCompilation(ctx context.Context, arg SetCompilationParams) error {
-	_, err := q.exec(ctx, q.setCompilationStmt, setCompilation, arg.IsCompilation, arg.ID)
+	_, err := q.db.ExecContext(ctx, setCompilation, arg.IsCompilation, arg.ID)
 	return err
 }
 
@@ -286,7 +286,7 @@ type TrackByKeyRow struct {
 }
 
 func (q *Queries) TrackByKey(ctx context.Context, arg TrackByKeyParams) (TrackByKeyRow, error) {
-	row := q.queryRow(ctx, q.trackByKeyStmt, trackByKey, arg.ScopeArtistID, arg.Key)
+	row := q.db.QueryRowContext(ctx, trackByKey, arg.ScopeArtistID, arg.Key)
 	var i TrackByKeyRow
 	err := row.Scan(&i.ID, &i.Title, &i.TitleLocked)
 	return i, err

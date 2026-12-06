@@ -20,7 +20,7 @@ WHERE listens.id IN (SELECT value FROM json_each(?1)) AND (excluded & 2) = 2 AND
 `
 
 func (q *Queries) ClearExcludedByEntity(ctx context.Context, ids interface{}) error {
-	_, err := q.exec(ctx, q.clearExcludedByEntityStmt, clearExcludedByEntity, ids)
+	_, err := q.db.ExecContext(ctx, clearExcludedByEntity, ids)
 	return err
 }
 
@@ -29,7 +29,7 @@ SELECT raw_name, names FROM credit_split_overrides
 `
 
 func (q *Queries) CreditOverrides(ctx context.Context) ([]CreditSplitOverride, error) {
-	rows, err := q.query(ctx, q.creditOverridesStmt, creditOverrides)
+	rows, err := q.db.QueryContext(ctx, creditOverrides)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ type FindListenRow struct {
 }
 
 func (q *Queries) FindListen(ctx context.Context, arg FindListenParams) (FindListenRow, error) {
-	row := q.queryRow(ctx, q.findListenStmt, findListen, arg.AccountID, arg.ListenedAt, arg.RecordingMsid)
+	row := q.db.QueryRowContext(ctx, findListen, arg.AccountID, arg.ListenedAt, arg.RecordingMsid)
 	var i FindListenRow
 	err := row.Scan(
 		&i.ID,
@@ -121,7 +121,7 @@ type InsertListenParams struct {
 }
 
 func (q *Queries) InsertListen(ctx context.Context, arg InsertListenParams) (int64, error) {
-	row := q.queryRow(ctx, q.insertListenStmt, insertListen,
+	row := q.db.QueryRowContext(ctx, insertListen,
 		arg.AccountID,
 		arg.ListenedAt,
 		arg.RecordingMsid,
@@ -168,7 +168,7 @@ type ListenSubmittedRow struct {
 }
 
 func (q *Queries) ListenSubmitted(ctx context.Context, id int64) (ListenSubmittedRow, error) {
-	row := q.queryRow(ctx, q.listenSubmittedStmt, listenSubmitted, id)
+	row := q.db.QueryRowContext(ctx, listenSubmitted, id)
 	var i ListenSubmittedRow
 	err := row.Scan(
 		&i.ArtistName,
@@ -200,7 +200,7 @@ type ListenTimesRow struct {
 }
 
 func (q *Queries) ListenTimes(ctx context.Context, arg ListenTimesParams) ([]ListenTimesRow, error) {
-	rows, err := q.query(ctx, q.listenTimesStmt, listenTimes, arg.ID, arg.Limit)
+	rows, err := q.db.QueryContext(ctx, listenTimes, arg.ID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +239,7 @@ type ReleaseInputsRow struct {
 }
 
 func (q *Queries) ReleaseInputs(ctx context.Context, releaseID sql.NullInt64) ([]ReleaseInputsRow, error) {
-	rows, err := q.query(ctx, q.releaseInputsStmt, releaseInputs, releaseID)
+	rows, err := q.db.QueryContext(ctx, releaseInputs, releaseID)
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +288,7 @@ type ReresolveParams struct {
 }
 
 func (q *Queries) Reresolve(ctx context.Context, arg ReresolveParams) error {
-	_, err := q.exec(ctx, q.reresolveStmt, reresolve,
+	_, err := q.db.ExecContext(ctx, reresolve,
 		arg.RecordingMbid,
 		arg.ReleaseMbid,
 		arg.CaaReleaseMbid,
@@ -315,7 +315,7 @@ WHERE listens.id IN (SELECT value FROM json_each(?1)) AND (excluded & 2) = 0 AND
 // ADR-0012: bit 2 of excluded follows the visibility of the listen's track, release and credited artists. Only
 // rows whose bit changes are written: excluded is in every covering index. @ids is a JSON array of listen ids.
 func (q *Queries) SetExcludedByEntity(ctx context.Context, ids interface{}) error {
-	_, err := q.exec(ctx, q.setExcludedByEntityStmt, setExcludedByEntity, ids)
+	_, err := q.db.ExecContext(ctx, setExcludedByEntity, ids)
 	return err
 }
 
@@ -329,6 +329,6 @@ type SetLocalTSParams struct {
 }
 
 func (q *Queries) SetLocalTS(ctx context.Context, arg SetLocalTSParams) error {
-	_, err := q.exec(ctx, q.setLocalTSStmt, setLocalTS, arg.LocalTs, arg.ID)
+	_, err := q.db.ExecContext(ctx, setLocalTS, arg.LocalTs, arg.ID)
 	return err
 }

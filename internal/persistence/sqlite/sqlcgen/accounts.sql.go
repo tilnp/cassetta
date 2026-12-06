@@ -20,7 +20,7 @@ type CreateAccountParams struct {
 }
 
 func (q *Queries) CreateAccount(ctx context.Context, arg CreateAccountParams) (int64, error) {
-	row := q.queryRow(ctx, q.createAccountStmt, createAccount, arg.LbUsername, arg.CreatedAt, arg.IsCurrent)
+	row := q.db.QueryRowContext(ctx, createAccount, arg.LbUsername, arg.CreatedAt, arg.IsCurrent)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -31,7 +31,7 @@ SELECT id, lb_username, created_at, is_current FROM accounts WHERE is_current = 
 `
 
 func (q *Queries) CurrentAccount(ctx context.Context) (Account, error) {
-	row := q.queryRow(ctx, q.currentAccountStmt, currentAccount)
+	row := q.db.QueryRowContext(ctx, currentAccount)
 	var i Account
 	err := row.Scan(
 		&i.ID,

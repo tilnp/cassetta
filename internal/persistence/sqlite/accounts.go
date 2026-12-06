@@ -14,10 +14,7 @@ import (
 
 // CreateAccount adds an account. A taken username, or a second current account, is errs.ErrConflict.
 func (s *Store) CreateAccount(ctx context.Context, lbUsername string, current bool, now time.Time) (persistence.Account, error) {
-	q, err := s.writer(ctx)
-	if err != nil {
-		return persistence.Account{}, err
-	}
+	q := s.writeQ
 	id, err := q.CreateAccount(ctx, sqlcgen.CreateAccountParams{
 		LbUsername: lbUsername, CreatedAt: now.Unix(), IsCurrent: boolInt(current),
 	})
