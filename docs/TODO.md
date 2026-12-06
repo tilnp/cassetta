@@ -617,10 +617,10 @@ Slices:
       to Various Artists; recomputed for releases whose listens were re-resolved. Tests: either ingest order; a
       re-map that drops the MBID clears it unless another listen keeps it; a broken stored list fails the batch.
       Done: green. Whatever deletes listens later recomputes it for their releases too.
-- [ ] Orphan cleanup (ADR-0016, ADR-0017), one function scoped to candidate entities, plus the MBID refresh of the
+- [x] Orphan cleanup (ADR-0016, ADR-0017), one function scoped to candidate entities, plus the MBID refresh of the
       touched entities; `IngestBatch` runs both after re-resolution. Tests: an entity still used by any account's
-      listen stays; an orphaned track, release, credit or artist is removed with its keys and MBIDs; an MBID no
-      listen carries any more is removed. Done: green
+      listen stays; an orphaned track, release, credit or artist is removed with its keys and MBIDs; an artist that
+      only scopes a key stays; an MBID no listen carries any more is removed. Done: green (`Tx.CleanUp(touched)`)
 - [ ] `AfterBulkWrite(kind)` (ADR-0003): `ANALYZE` for import, full/range-sync swap, restore, rebuild and timezone
       rebuild; `PRAGMA optimize` for incremental sync and Apply. Test: per kind, the right statement runs once; an
       unknown kind is an error. Done: green
@@ -707,8 +707,8 @@ Slices:
 - [ ] `listen-count`
 - [ ] Incremental sync with a 7-day lookback: late listens caught; re-mapped listens keep their ids, get the new
       mapping and are re-resolved (`sync_runs.updated`); ends with `AfterBulkWrite(incremental)`
-- [ ] Orphan cleanup after re-resolution. Test: a listen re-mapped to a new credit removes the old credit when no
-      listen uses it any more, and keeps it when another listen does
+- [x] Orphan cleanup after re-resolution. Test: a listen re-mapped to a new credit removes the old credit when no
+      listen uses it any more, and keeps it when another listen does (done in M3: `TestReresolveCleansUpOldCredit`)
 - [ ] Full / range sync through `staging_listens` + atomic swap, then the orphan cleanup and
       `AfterBulkWrite(swap)`. Test: a failed sync leaves live data byte-identical
 - [ ] Vanished-listens guard: the swap is refused when it would remove more than max(10, 1 % of the range's stored

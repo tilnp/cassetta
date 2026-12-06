@@ -15,6 +15,7 @@ type Tx interface {
 	CatalogTx
 	ListenTx
 	NamesTx
+	CleanupTx
 }
 
 // Writer runs write transactions and reads the cache generation.
