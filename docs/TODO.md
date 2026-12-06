@@ -15,8 +15,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 |---|---|---|---|---|
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
-| M2 | Domain core: keys, credit splitting, resolution, local time | 1 | PR #3 open (review) | |
-| M3 | Persistence + ingest | 1 | todo | |
+| M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
+| M3 | Persistence + ingest | 1 | in progress | |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
@@ -208,7 +208,7 @@ Re-review (`bug-reviewer`, fresh contexts):
 - **Next:** the owner reviews PR #2. After it is merged, M2 (domain core) starts in a new session with the export
   scan (its first slice).
 
-## M2 Domain core (pure)
+## M2 Domain core (pure) (done, PR #3 merged 2026-12-05)
 
 Re-checked against ADR-0006/0008/0009/0010/0014/0018/0028 and schema.md on 2026-12-05. Changes from the plan:
 
@@ -526,55 +526,119 @@ Still key version 1; golden tables re-pinned. Slices:
 
 ## M3 Persistence + ingest
 
-- [ ] Migration `0001` (iteration-1 tables incl. the covering per-entity indexes, [schema.md](schema.md)); FK pragma
-      test
-- [ ] Partial unique index refuses a second current account
-- [ ] RESTRICT FKs refuse a dangling delete; CASCADE removes only owned rows (listens, sync runs and import jobs by
-      account; staging listens by run)
-- [ ] `sqlc` pinned in `tools/go.mod`, first queries; `make check` runs `sqlc diff` and fails when generated code is
-      stale. Test: a changed query without regenerating fails the check
-- [ ] `db_generation` as a `settings` row (ADR-0013), bumped in the same transaction by stats-changing writes only.
-      Tests: each stats-changing write bumps it once; a session write or a theme change doesn't; a rolled-back write
-      doesn't
-- [ ] Global job lock (ADR-0017): exclusive non-blocking `flock` on `/data/cassetta.lock`. Race test (`-race`): many
-      goroutines and a second process try at once, exactly one holds it, the rest get `ErrBusy`; the lock is free
-      again after its holder process is killed
-- [ ] Insert listen + dedupe on `(account_id, listened_at, recording_msid)`; API and export copies dedupe
-- [ ] `IngestBatch` takes the batch origin (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs
-      changes nothing (the stored row is byte-identical); a sync duplicate with a changed mapping updates the
-      mapping columns and re-resolves; the submitted columns never change in either case
-- [ ] Rejections counted per reason: missing msid, fractional `listened_at`, blank artist or track name
-      (`resolve.ErrBlankArtist` / `ErrBlankTrack`)
-- [ ] Credit upsert (identity incl. both canonical artist lists, `credit_artists`, primary artist, display name,
-      `mb_match` from `resolve.Resolved.MBMatch`; the artists and their order come from the submitted name, LB's
-      list only lends MBIDs, ADR-0008 amendment of 2026-12-06).
-      After a merge two folds of one credit can map to one `artist_id` (M2 re-review): dedupe by id, renumber
-      positions, keep `UNIQUE(credit_id, artist_id)`.
-      Test: the same lists in a different JSON spelling reuse the credit
-- [ ] Artist keys: find or create
-- [ ] Release keys (album artist, compilation) and track keys. `is_compilation` is a release-level rule (M2
-      re-review): set while any current listen of the release resolves its album artist to Various Artists, so
-      incremental and rebuilt state agree (ADR-0028); test: ingest order and a re-map that drops the MBID
-- [ ] `entity_mbids` written at ingest from their source fields (schema.md): artist from `mb_artists`, recording
-      from `recording_mbid`, release group from `release_group_mbid`. Test: no MBID → no row; re-ingest adds none
-- [ ] Display names: most-played spelling unless locked. Tests: 3 vs 2 plays → the 3; a tie keeps the current name;
-      a locked name never changes
-- [ ] `local_ts` on insert; a timezone change rebuilds it in one transaction under the job lock, then `ANALYZE` and a
-      `db_generation` bump. Tests: every `local_ts` equals `LocalTS` afterwards; an import started meanwhile gets
-      `ErrBusy`
-- [ ] `RecomputeExcluded`; test: bit 2 matches visibility after ingest
-- [ ] Orphan cleanup (ADR-0016), one function scoped to candidate entities. Tests: an entity still used by any
-      account's listen stays; an orphaned track, release, credit or artist is removed with its keys and MBIDs
-- [ ] `IngestBatch`: re-ingest of identical listens is a no-op; every listen has a track and a credit; keys unique
-- [ ] `cassetta check` runs the invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3)); test: one
-      broken fixture per invariant is reported
-- [ ] `internal/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
-      credits). Test: the same seed gives the same output
-- [ ] Ingest throughput benchmark (`make bench`): 1M `internal/synth` listens through `IngestBatch` with the
-      covering indexes, **≥ 10,000 listens/s** in batches of 1,000 (M0 measured 32.7k/s with the narrower indexes);
-      below that → stop and ask (ADR-0013 amendment item 6)
+Re-checked against ADR-0002/0003/0006/0007/0008/0009/0012/0013/0014/0016/0017/0028 and schema.md on 2026-12-06.
+Changes from the plan:
+
+- **Order:** the entities come before the listen insert (a listen's `track_id` and `credit_id` are `NOT NULL`), and
+  the invariant checks before the `IngestBatch` property test, which uses them.
+- **Display-name ties** are broken deterministically: most plays, then the spelling heard first (lowest
+  `listened_at`), then byte order. The plan's "a tie keeps the current name" depends on the ingest order, so a
+  rebuild could name an entity differently (ADR-0028: incremental == rebuilt). A spelling of a track is its
+  listens' `track_name`, of a release their `release_name`; an artist's spellings are its credited names, weighted
+  by the plays of each credit, and, only for an artist credited nowhere (an album artist only), the first artist of
+  its releases' `release_artist_name`. Names are recounted only for entities whose batch brought another spelling
+  or that lost listens, so a batch costs no full scan.
+- **`listened_at` bounds:** besides a fractional value, one outside [0, 9999-12-31) is rejected and counted
+  (`listened_at_out_of_range`): the M2 re-review left the bound to the input boundary, and `IngestBatch` is the
+  boundary that import and sync share; SQLite's date functions (ADR-0014) end at year 9999. ADR-0006 amended.
+- **Missing pieces added:** accounts (create, for M4's setup), settings seeded at startup (timezone from
+  `CASSETTA_TIMEZONE`, `key_version`, `db_generation`, separators, never-split list), the raw listen type and its
+  validation (`domain/listen`), the job lock package (`internal/joblock`), the `staging_listens` columns (schema.md).
+- **Artist MBIDs** come from the credited artists (`credit_artists.mbid`), so they can be re-derived from the
+  credits; the album artist's MBID only decides `is_compilation`. `entity_mbids.is_primary` stays 0 until cover art
+  needs it (M12).
+- Re-resolution in M3 is the sync duplicate with a changed mapping. The submitted columns decide the track and
+  release keys, so a re-map changes the credit (and the MBIDs and the compilation flag), never the track or release;
+  the cleanup and refresh functions still handle any change, for M6 and M11.
+
+Slices:
+
+- [ ] Migration `00001_init.sql`: every iteration-1 table and index of [schema.md](schema.md); `staging_listens` gets
+      the submitted and LB mapping columns and `UNIQUE(run_id, listened_at, recording_msid)`. Test
+      `TestInitSchema`: after `Migrate` the schema holds exactly the planned tables and indexes, `foreign_key_check`
+      and `integrity_check` pass, the readiness check reports current. Done: green
+- [ ] Constraints. Tests: `TestOneCurrentAccount` (a second current account is refused, two dormant ones are fine);
+      `TestRestrictFKs` (deleting an artist, track, release or credit still referenced fails); `TestCascadeOwnedRows`
+      (deleting an account removes its listens, sync runs, their staging listens and its import jobs, nothing else;
+      deleting an entity removes its keys, a credit its `credit_artists`). Done: green
+- [ ] `sqlc` v1.31.1 pinned in `tools/go.mod`; `sqlc.yaml`, `internal/persistence/sqlite/queries/`, generated
+      package `internal/persistence/sqlite/sqlcgen`; `make gen` regenerates; `make check` runs `sqlc-check` (`sqlc
+      diff`). Test `TestSQLCCheckFailsWhenStale` (a temp copy: unchanged → passes; a changed query → fails). Done:
+      green
+- [ ] Settings store: `Setting`/`SetSetting` (JSON values), `SeedSettings` (insert-if-absent: timezone from
+      `CASSETTA_TIMEZONE`, `key_version` = `keys.Version`, `db_generation` 0, separators, never-split list), called
+      by `serve` at startup. Tests: a second seed keeps the admin's value; a missing key → `errs.ErrNotFound`;
+      invalid JSON refused. Done: green
+- [ ] `db_generation` (ADR-0013): `Store.Write(ctx, fn)` runs one write transaction; `tx.StatsChanged()` makes the
+      commit bump the generation once. Tests: two marks bump once; `SetSetting("theme", …)` doesn't bump; a
+      rolled-back write doesn't; another connection reads the new value. (Session writes join in M4, with the same
+      test.) Done: green
+- [ ] Global job lock (ADR-0017), `internal/joblock`: exclusive non-blocking `flock` on `<data dir>/cassetta.lock`,
+      `errs.ErrBusy` when taken. Race test (`-race`): 32 goroutines and a helper process try at once, exactly one
+      holds it; after the holder process is killed the lock is free. Done: green
+- [ ] Accounts: `CreateAccount(username, current)`, `CurrentAccount`. Tests: a duplicate username →
+      `errs.ErrConflict`; no current account → `errs.ErrNotFound`. Done: green
+- [ ] `domain/listen`: `Raw` (submitted and LB mapping columns), `Origin` (`api`, `export`), `Validate` → the
+      integral `listened_at` or a rejection reason (`missing_msid`, `fractional_listened_at`,
+      `listened_at_out_of_range`, `blank_artist_name`, `blank_track_name`). Test `TestValidate`: `N`, `N.0`, `N.5`,
+      `1.6e9`, `-1`, year 10000, an empty number, blank and whitespace names. ADR-0006 amended. Done: green
+- [ ] Artists by key (`artist_keys`): find or create. Tests: two spellings of one fold → one artist named by the
+      first; a key that points at another artist (as after a merge) resolves to it. Done: green
+- [ ] Credits by identity (ADR-0008): find or create with `credit_artists` (positions from 0, MBIDs), primary artist,
+      display name, `mb_match`. Two folds mapping to one artist (after a merge) keep one row, positions renumbered.
+      Tests: the same lists parsed from two JSON spellings reuse one credit; the merged pair; `mb_match` stored.
+      Done: green
+- [ ] Tracks and releases by (scope artist, key) (ADR-0009): find or create; a release's `artist_id` is its album
+      artist; `is_compilation` set when a listen resolves its album artist to Various Artists. Tests: a song on two
+      releases is one track; no release name → no release; Various Artists by name and by MBID. Done: green
+- [ ] `entity_mbids` at ingest (insert-if-absent): artist from the credited artists' MBIDs, recording from
+      `recording_mbid`, release group from `release_group_mbid`. Tests: no MBID → no row; re-ingest adds none. Done:
+      green
+- [ ] `IngestBatch(account, origin, listens)` in `services/ingest`, one write transaction: validate, resolve, find or
+      create entities, insert with `local_ts` = `LocalTS(listened_at, settings timezone)`; result: inserted,
+      updated, duplicates, rejected per reason (logged as counts only). Tests: a listen is stored with its columns;
+      `local_ts` matches; each rejection reason counted, nothing written for it; the API and export copies of a
+      listen dedupe on `(account_id, listened_at, recording_msid)`; another account's copy is a second listen;
+      stats-changing batches bump `db_generation` once, a no-op batch not at all. Done: green
+- [ ] Origin rules (ADR-0006, ADR-0017). Tests: an import duplicate whose mapping differs changes nothing (the stored
+      row is byte-identical); a sync duplicate with a changed mapping updates the mapping columns and re-resolves
+      (new credit, MBIDs); an identical sync copy is a no-op; the submitted columns never change. Done: green
+- [ ] `RecomputeExcluded(listenIDs)` (ADR-0012): bit 2 from the visibility of the listen's track, release and credit
+      artists, bit 1 kept; `IngestBatch` calls it for inserted and re-resolved listens. Test: bit 2 matches
+      visibility after ingest (an excluded track, release and credited artist each). Done: green
+- [ ] Display names (rule above), never for a locked name. Tests: 3 vs 2 plays → the 3; a tie → the spelling heard
+      first, in either ingest order; a locked name never changes; an album-artist-only artist; a spelling that
+      loses its listens through re-resolution gives the name back. Done: green
+- [ ] `is_compilation` is release-level (M2 re-review): set while any listen of the release resolves its album artist
+      to Various Artists; recomputed for releases whose listens were re-resolved. Tests: either ingest order; a
+      re-map that drops the MBID clears it unless another listen keeps it. Done: green
+- [ ] Orphan cleanup (ADR-0016, ADR-0017), one function scoped to candidate entities, plus the MBID refresh of the
+      touched entities; `IngestBatch` runs both after re-resolution. Tests: an entity still used by any account's
+      listen stays; an orphaned track, release, credit or artist is removed with its keys and MBIDs; an MBID no
+      listen carries any more is removed. Done: green
 - [ ] `AfterBulkWrite(kind)` (ADR-0003): `ANALYZE` for import, full/range-sync swap, restore, rebuild and timezone
-      rebuild; `PRAGMA optimize` for incremental sync and Apply. Test: per kind, the right statement runs once
+      rebuild; `PRAGMA optimize` for incremental sync and Apply. Test: per kind, the right statement runs once; an
+      unknown kind is an error. Done: green
+- [ ] Timezone rebuild (ADR-0014) in `services/timezone`: takes the job lock, rewrites every `local_ts` with
+      `LocalTS` and the `timezone` setting in one transaction with a `db_generation` bump, then
+      `AfterBulkWrite(timezone)`. Tests: every `local_ts` equals `LocalTS` afterwards; with the lock held →
+      `ErrBusy`, nothing changed; while it runs, a job lock attempt gets `ErrBusy`; a failure leaves the old values
+      and zone. Done: green
+- [ ] Invariants ([schema.md](schema.md#invariants-cassetta-check-from-m3)) in `services/check`, and `cassetta
+      check` (exit 0 clean, 1 violations, 2 usage; ids only, never names). Tests: a clean ingested database reports
+      nothing; one broken fixture per invariant is reported; the command refuses a database whose migrations aren't
+      current. Done: green
+- [ ] `IngestBatch` property test (`testing/quick`): random batches (duplicates, both origins, re-maps, shuffled
+      order) leave no invariant violation; re-ingesting everything changes no row; the final state doesn't depend on
+      the batch order. Done: green
+- [ ] `internal/synth`: seeded synthetic listens shaped like the M0 benchmark (Zipf popularity, 30 % multi-artist
+      credits, releases and MBIDs). Test: the same seed gives the same output, another seed another. Done: green
+- [ ] Ingest throughput benchmark (`make bench`, build tag `bench`): 1M `internal/synth` listens through
+      `IngestBatch` in batches of 1,000 with the covering indexes, **≥ 10,000 listens/s** (M0 measured 32.7k/s with
+      the narrower indexes); below that → stop and ask (ADR-0013 amendment item 6). Done: the measured rate is
+      recorded in ADR-0013
+- [ ] Docs: architecture.md (status, packages), schema.md (it explains migration `00001`), README (`cassetta check`,
+      `make bench`, `make gen`). Done: `make check` green
 
 ## M4 Auth, setup, settings
 
