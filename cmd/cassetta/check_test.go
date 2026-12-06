@@ -1,0 +1,112 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/check"
+)
+
+// checkDir is a data directory with a migrated, seeded database; stmts run on it first.
+func checkDir(t *testing.T, stmts ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	db, err := openDB(t.Context(), dir, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	for _, q := range stmts {
+		if _, err := db.Write.ExecContext(t.Context(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	return dir
+}
+
+func runCheck(t *testing.T, dir string, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	t.Setenv("CASSETTA_DATA_DIR", dir)
+	var out, errOut bytes.Buffer
+	code = run(append([]string{"check"}, args...), &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+func TestCheckCleanDatabase(t *testing.T) {
+	code, out, errOut := runCheck(t, checkDir(t))
+	if code != 0 || !strings.Contains(out, "ok") || errOut != "" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// TestCheckReportsViolations: invariant names, counts and ids, never a stored name.
+func TestCheckReportsViolations(t *testing.T) {
+	var artists []string
+	for i := 1; i <= 25; i++ {
+		artists = append(artists, "("+strconv.Itoa(i)+", 'Secret Name', 0)")
+	}
+	dir := checkDir(t, "INSERT INTO artists (id, name, created_at) VALUES "+strings.Join(artists, ", "))
+	code, out, _ := runCheck(t, dir)
+	if code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	if !strings.Contains(out, "orphan_artist: 25 rows: 1, 2, 3") || !strings.Contains(out, "and 5 more") {
+		t.Fatalf("stdout %q: want the invariant, the count and the first ids", out)
+	}
+	if strings.Contains(out, "Secret") {
+		t.Fatalf("stdout %q names a stored value", out)
+	}
+}
+
+// TestCheckRefusesAnUnmigratedDatabase: check reads only; it never migrates or creates a database.
+func TestCheckRefusesAnUnmigratedDatabase(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sqlite.Open(t.Context(), filepath.Join(dir, dbFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Write.ExecContext(t.Context(), "CREATE TABLE x (y)"); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	code, _, errOut := runCheck(t, dir)
+	if code != 1 || !strings.Contains(errOut, "migrat") {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+
+	empty := t.TempDir()
+	if code, _, errOut := runCheck(t, empty); code != 1 || !strings.Contains(errOut, "no database") {
+		t.Fatalf("no database: exit %d, stderr %q", code, errOut)
+	}
+	if entries, _ := os.ReadDir(empty); len(entries) != 0 {
+		t.Fatalf("check created %d files in an empty data directory", len(entries))
+	}
+}
+
+func TestCheckUsage(t *testing.T) {
+	if code, _, errOut := runCheck(t, t.TempDir(), "extra"); code != 2 || !strings.Contains(errOut, "usage") {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	t.Setenv("CASSETTA_LOG_LEVEL", "loud")
+	if code, _, errOut := runCheck(t, t.TempDir()); code != 1 || !strings.Contains(errOut, "configuration") {
+		t.Fatalf("invalid configuration: exit %d, stderr %q", code, errOut)
+	}
+}
+
+func TestCheckReport(t *testing.T) {
+	for v, want := range map[*check.Violation]string{
+		{Invariant: "local_ts", IDs: []int64{7}}:        "local_ts: 1 row: 7",
+		{Invariant: "orphan_track", IDs: []int64{1, 2}}: "orphan_track: 2 rows: 1, 2",
+		{Invariant: "timezone_setting", IDs: []int64{}}: "timezone_setting: broken",
+	} {
+		if got := report(*v); got != want {
+			t.Errorf("report = %q, want %q", got, want)
+		}
+	}
+}

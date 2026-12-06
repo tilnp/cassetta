@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/check"
+)
+
+// maxIDs is how many ids of one invariant check prints.
+const maxIDs = 20
+
+// checkCmd verifies the database's invariants (docs/schema.md): exit 0 when none is broken, 1 when one is or the
+// check couldn't run, 2 on a usage error. It only reads: it never creates or migrates a database. The report names
+// invariants and row ids, never a stored value.
+func checkCmd(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 0 {
+		_, _ = fmt.Fprintf(stderr, "check takes no arguments\n\n%s", usage)
+		return 2
+	}
+	cfg, err := config.Load(config.OSSource())
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "cassetta: invalid configuration:\n%v\n", err)
+		return 1
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+
+	path := filepath.Join(cfg.DataDir, dbFile)
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		_, _ = fmt.Fprintln(stderr, "cassetta check: no database in the data directory")
+		return 1
+	} else if err != nil {
+		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
+		return 1
+	}
+	db, err := sqlite.Open(ctx, path)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
+		return 1
+	}
+	defer func() { _ = db.Close() }()
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	current, err := store.MigrationsCurrent(ctx)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
+		return 1
+	}
+	if !current {
+		_, _ = fmt.Fprintln(stderr, "cassetta check: the database's migrations differ from this binary's: "+
+			"start `cassetta serve` of this version once to migrate it")
+		return 1
+	}
+	violations, err := check.Run(ctx, store)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
+		return 1
+	}
+	if len(violations) == 0 {
+		if _, err := fmt.Fprintln(stdout, "ok: every invariant holds"); err != nil {
+			return 1
+		}
+		return 0
+	}
+	for _, v := range violations {
+		if _, err := fmt.Fprintln(stdout, report(v)); err != nil {
+			return 1
+		}
+	}
+	return 1
+}
+
+// report is one line: "orphan_artist: 25 rows: 1, 2, … and 5 more".
+func report(v check.Violation) string {
+	if len(v.IDs) == 0 {
+		return v.Invariant + ": broken"
+	}
+	ids := make([]string, 0, min(len(v.IDs), maxIDs))
+	for _, id := range v.IDs[:min(len(v.IDs), maxIDs)] {
+		ids = append(ids, strconv.FormatInt(id, 10))
+	}
+	rows := "rows"
+	if len(v.IDs) == 1 {
+		rows = "row"
+	}
+	line := fmt.Sprintf("%s: %d %s: %s", v.Invariant, len(v.IDs), rows, strings.Join(ids, ", "))
+	if more := len(v.IDs) - maxIDs; more > 0 {
+		line += fmt.Sprintf(" and %d more", more)
+	}
+	return line
+}

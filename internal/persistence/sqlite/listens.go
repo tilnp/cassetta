@@ -150,16 +150,16 @@ func (t *Tx) ReleaseInputs(ctx context.Context, releaseID int64) ([]persistence.
 	return out, nil
 }
 
-// rebuildChunk is how many listens RebuildLocalTS reads before it writes: the writer connection can't update while
-// a result set is open on it.
-var rebuildChunk int64 = 10_000
+// chunkSize is how many rows a chunked read takes at a time. RebuildLocalTS needs chunks: the writer connection
+// can't update while a result set is open on it.
+var chunkSize int64 = 10_000
 
 // RebuildLocalTS rewrites local_ts chunk by chunk in id order, writing only the rows that change: local_ts is in
 // every covering index.
 func (t *Tx) RebuildLocalTS(ctx context.Context, localTS func(listenedAt int64) int64) (int, error) {
 	changed := 0
 	for after := int64(0); ; {
-		rows, err := t.q.ListenTimes(ctx, sqlcgen.ListenTimesParams{ID: after, Limit: rebuildChunk})
+		rows, err := t.q.ListenTimes(ctx, sqlcgen.ListenTimesParams{ID: after, Limit: chunkSize})
 		if err != nil {
 			return changed, fmt.Errorf("sqlite: rebuild local_ts: %w", err)
 		}
@@ -171,7 +171,7 @@ func (t *Tx) RebuildLocalTS(ctx context.Context, localTS func(listenedAt int64) 
 				changed++
 			}
 		}
-		if int64(len(rows)) < rebuildChunk {
+		if int64(len(rows)) < chunkSize {
 			return changed, nil
 		}
 		after = rows[len(rows)-1].ID

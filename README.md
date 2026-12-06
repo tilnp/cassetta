@@ -47,6 +47,7 @@ make check      # everything that must pass before a push (the pre-push hook run
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
 | `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta serve` | Run the server locally (stops gracefully on SIGTERM or Ctrl-C) |
+| `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta check` | Verify the database's invariants ([schema.md](docs/schema.md#invariants-cassetta-check-from-m3)): exit 0 none broken, 1 broken; prints invariant names and row ids only; reads only, never migrates |
 
 The binary embeds the built frontend (`web/dist`, through the Go package in `web/`), so the Go make targets run
 `npm run build` first when `web/` changed. Go tooling outside `make` (an editor, `go test` by hand) needs it built once:
@@ -93,7 +94,8 @@ A named volume starts out writable by the image's user; a bind-mounted host dire
 data directory if needed, opens `cassetta.db` and applies its migrations. Health endpoints: `/livez` (the process is
 up) and `/readyz` (the database answers and its migrations match the binary; ListenBrainz is never checked), both
 suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
-image's Docker HEALTHCHECK uses it. Deployment scripts are personal and not part of this repository.
+image's Docker HEALTHCHECK uses it. `cassetta check` verifies the database's invariants (in the container:
+`docker exec <container> /cassetta check`). Deployment scripts are personal and not part of this repository.
 
 ## License
 
