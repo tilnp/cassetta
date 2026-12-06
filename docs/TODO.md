@@ -573,7 +573,7 @@ Slices:
       commit bump the generation once. Tests: two marks bump once; `SetSetting("theme", …)` doesn't bump; a
       rolled-back write doesn't; another connection reads the new value. (Session writes join in M4, with the same
       test.) Done: green
-- [ ] Global job lock (ADR-0017), `internal/joblock`: exclusive non-blocking `flock` on `<data dir>/cassetta.lock`,
+- [x] Global job lock (ADR-0017), `internal/joblock`: exclusive non-blocking `flock` on `<data dir>/cassetta.lock`,
       `errs.ErrBusy` when taken. Race test (`-race`): 32 goroutines and a helper process try at once, exactly one
       holds it; after the holder process is killed the lock is free. Done: green
 - [ ] Accounts: `CreateAccount(username, current)`, `CurrentAccount`. Tests: a duplicate username →

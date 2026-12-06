@@ -29,6 +29,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
                      importable by every layer, imports nothing outside internal/domain
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
+ internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
 ```
 
