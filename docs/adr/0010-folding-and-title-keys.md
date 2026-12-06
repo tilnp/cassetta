@@ -1,6 +1,7 @@
 # 0010. Folding and title keys (key version 1)
 
-- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
+  2026-12-06 after the key report (see [Amendment](#amendment-2026-12-06))
 - **Date:** 2026-12-04
 
 ## Context
@@ -59,3 +60,16 @@ derived yet, so the rules below are still **key version 1**:
   lower-cased, so parsed feat. names keep their spelling for credits.
 - The identity fold also maps final sigma (ς) to σ, as Unicode case folding does, so all-caps and mixed-case Greek
   spellings are one key (found in the M2 re-review).
+
+## Amendment (2026-12-06)
+
+Before merging M2 the owner read a local report of what the version 1 keys merge in the real export (track keys with
+several spellings, release titles changed by each stripping rule, "- EP"/"- Single" releases sharing a key with the
+plain title). Key version 1 was still not released (nothing derived), so the owner decided on 2026-12-06 to change it
+without a version bump and regenerate the golden table:
+
+- The **identity fold** drops invisible format characters (Unicode category Cf: zero-width space, non-joiner and
+  joiner, word joiner, byte order mark, soft hyphen, bidi marks) before everything else. The export has titles
+  whose submitter put word joiners in front ("\u2060\u2060Butterflies"), which otherwise key apart from the plain
+  title. Every key (artist, track, release) and SearchFold inherit it. Inputs with such characters appear in tests
+  and the golden table only as escapes.
