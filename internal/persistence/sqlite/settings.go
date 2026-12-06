@@ -48,10 +48,7 @@ func (s *Store) SetSetting(ctx context.Context, key string, value json.RawMessag
 	if err != nil {
 		return err
 	}
-	q, err := s.writer(ctx)
-	if err != nil {
-		return err
-	}
+	q := s.writeQ
 	if err := q.SetSetting(ctx, sqlcgen.SetSettingParams{Key: key, Value: v}); err != nil {
 		return fmt.Errorf("sqlite: set setting %s: %w", key, err)
 	}

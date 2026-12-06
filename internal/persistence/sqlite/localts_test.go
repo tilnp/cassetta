@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"encoding/json"
+	"runtime"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -54,4 +55,31 @@ func TestTxSetSetting(t *testing.T) {
 			t.Fatal("invalid JSON accepted")
 		}
 	})
+}
+
+// TestRebuildLocalTSBoundedMemory (review): the heap doesn't grow with the number of rewritten listens. Every call of
+// a statement prepared outside the transaction used to leave a transaction-bound copy alive until the commit.
+func TestRebuildLocalTSBoundedMemory(t *testing.T) {
+	db := catalogFixture(t)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db, `WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100000)
+		INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		  track_id, credit_id) SELECT 1, 1000 + x, 'm', 'A', 'T', 'api', 0, 1, 1 FROM n`)
+	var grown uint64
+	inTx(t, s, func(tx persistence.Tx) {
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		if _, err := tx.RebuildLocalTS(t.Context(), func(ts int64) int64 { return ts + 1 }); err != nil {
+			t.Fatal(err)
+		}
+		runtime.GC()
+		runtime.ReadMemStats(&after)
+		if after.HeapAlloc > before.HeapAlloc {
+			grown = after.HeapAlloc - before.HeapAlloc
+		}
+	})
+	if grown > 8<<20 {
+		t.Fatalf("the heap grew by %d MB while rewriting 100,000 listens, want it bounded", grown>>20)
+	}
 }

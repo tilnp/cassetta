@@ -650,6 +650,22 @@ Slices:
 - [x] Docs: architecture.md (status, packages), schema.md (it explains migration `00001`), README (`cassetta check`,
       `make bench`, `make gen`). Done: `make check` green
 
+### Review (2026-12-06)
+
+Branch review (`/code-review`, high) before the PR: 6 findings (2 important, 4 nits), each verified (a failing test,
+or for the docs the text itself) and fixed in its own slice:
+
+- [x] A write transaction keeps memory bounded: every call of a package-level prepared statement went through
+      `tx.StmtContext`, which keeps a copy until the commit (25 MB per 100k rewritten `local_ts`). sqlc no longer
+      emits prepared queries; a transaction prepares each query text once (`txStmts`). Test
+      `TestRebuildLocalTSBoundedMemory`; `make bench` 16.2k listens/s. This also removes the never-closed statement
+      set of the throwaway store `openDB` seeds through (finding 5)
+- [ ] `duration_ms` and `inserted_at` out of range are stored as NULL, never summed into an overflow
+- [ ] A re-resolution that moves a listen to another track or release recounts the old entities' names and the old
+      release's compilation flag
+- [ ] `cassetta check` reports a missing timezone setting as a broken invariant instead of failing
+- [ ] The ADR-0006 digest row names the `listened_at` bounds
+
 ## M4 Auth, setup, settings
 
 - [ ] `cassetta hash-password` (argon2id). Test: the output verifies; parameters match ADR-0015

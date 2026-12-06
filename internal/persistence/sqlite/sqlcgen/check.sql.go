@@ -26,7 +26,7 @@ type CreditJSONRow struct {
 }
 
 func (q *Queries) CreditJSON(ctx context.Context, arg CreditJSONParams) ([]CreditJSONRow, error) {
-	rows, err := q.query(ctx, q.creditJSONStmt, creditJSON, arg.ID, arg.Limit)
+	rows, err := q.db.QueryContext(ctx, creditJSON, arg.ID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ SELECT id FROM credits c WHERE NOT EXISTS (
 `
 
 func (q *Queries) CreditPrimaryMismatches(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.creditPrimaryMismatchesStmt, creditPrimaryMismatches)
+	rows, err := q.db.QueryContext(ctx, creditPrimaryMismatches)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ SELECT id FROM credits c WHERE NOT EXISTS (SELECT 1 FROM credit_artists ca WHERE
 // ids. Set-based where a column has no index (tracks.artist_id, releases.artist_id, credits.primary_artist_id), so
 // no check probes a table once per row of another.
 func (q *Queries) CreditsWithoutArtists(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.creditsWithoutArtistsStmt, creditsWithoutArtists)
+	rows, err := q.db.QueryContext(ctx, creditsWithoutArtists)
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ ORDER BY id
 `
 
 func (q *Queries) CurrentAccountsIfMany(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.currentAccountsIfManyStmt, currentAccountsIfMany)
+	rows, err := q.db.QueryContext(ctx, currentAccountsIfMany)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +152,7 @@ SELECT id FROM listens l WHERE ((l.excluded & 2) = 2) != (
 
 // Bit 2 of excluded against the visibility of the listen's track, release and credited artists (ADR-0012).
 func (q *Queries) ExcludedMismatches(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.excludedMismatchesStmt, excludedMismatches)
+	rows, err := q.db.QueryContext(ctx, excludedMismatches)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +188,7 @@ type MBIDOrphansRow struct {
 }
 
 func (q *Queries) MBIDOrphans(ctx context.Context) ([]MBIDOrphansRow, error) {
-	rows, err := q.query(ctx, q.mBIDOrphansStmt, mBIDOrphans)
+	rows, err := q.db.QueryContext(ctx, mBIDOrphans)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +222,7 @@ ORDER BY 1
 `
 
 func (q *Queries) OrphanArtists(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.orphanArtistsStmt, orphanArtists)
+	rows, err := q.db.QueryContext(ctx, orphanArtists)
 	if err != nil {
 		return nil, err
 	}
@@ -251,7 +251,7 @@ SELECT id FROM credits c WHERE NOT EXISTS (
 `
 
 func (q *Queries) OrphanCredits(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.orphanCreditsStmt, orphanCredits)
+	rows, err := q.db.QueryContext(ctx, orphanCredits)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +280,7 @@ SELECT id FROM releases r WHERE NOT EXISTS (
 `
 
 func (q *Queries) OrphanReleases(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.orphanReleasesStmt, orphanReleases)
+	rows, err := q.db.QueryContext(ctx, orphanReleases)
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +309,7 @@ SELECT id FROM tracks t WHERE NOT EXISTS (
 `
 
 func (q *Queries) OrphanTracks(ctx context.Context) ([]int64, error) {
-	rows, err := q.query(ctx, q.orphanTracksStmt, orphanTracks)
+	rows, err := q.db.QueryContext(ctx, orphanTracks)
 	if err != nil {
 		return nil, err
 	}

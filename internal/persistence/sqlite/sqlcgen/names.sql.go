@@ -26,7 +26,7 @@ type AlbumArtistSpellingsRow struct {
 }
 
 func (q *Queries) AlbumArtistSpellings(ctx context.Context, artistID int64) ([]AlbumArtistSpellingsRow, error) {
-	rows, err := q.query(ctx, q.albumArtistSpellingsStmt, albumArtistSpellings, artistID)
+	rows, err := q.db.QueryContext(ctx, albumArtistSpellings, artistID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ type ArtistCreditSpellingsRow struct {
 }
 
 func (q *Queries) ArtistCreditSpellings(ctx context.Context, artistID int64) ([]ArtistCreditSpellingsRow, error) {
-	rows, err := q.query(ctx, q.artistCreditSpellingsStmt, artistCreditSpellings, artistID)
+	rows, err := q.db.QueryContext(ctx, artistCreditSpellings, artistID)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ SELECT EXISTS (
 `
 
 func (q *Queries) ArtistIsCredited(ctx context.Context, artistID int64) (bool, error) {
-	row := q.queryRow(ctx, q.artistIsCreditedStmt, artistIsCredited, artistID)
+	row := q.db.QueryRowContext(ctx, artistIsCredited, artistID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -114,7 +114,7 @@ type ReleaseSpellingsRow struct {
 }
 
 func (q *Queries) ReleaseSpellings(ctx context.Context, releaseID sql.NullInt64) ([]ReleaseSpellingsRow, error) {
-	rows, err := q.query(ctx, q.releaseSpellingsStmt, releaseSpellings, releaseID)
+	rows, err := q.db.QueryContext(ctx, releaseSpellings, releaseID)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +146,7 @@ type SetArtistNameParams struct {
 }
 
 func (q *Queries) SetArtistName(ctx context.Context, arg SetArtistNameParams) error {
-	_, err := q.exec(ctx, q.setArtistNameStmt, setArtistName, arg.Name, arg.ID)
+	_, err := q.db.ExecContext(ctx, setArtistName, arg.Name, arg.ID)
 	return err
 }
 
@@ -160,7 +160,7 @@ type SetReleaseTitleParams struct {
 }
 
 func (q *Queries) SetReleaseTitle(ctx context.Context, arg SetReleaseTitleParams) error {
-	_, err := q.exec(ctx, q.setReleaseTitleStmt, setReleaseTitle, arg.Title, arg.ID)
+	_, err := q.db.ExecContext(ctx, setReleaseTitle, arg.Title, arg.ID)
 	return err
 }
 
@@ -174,7 +174,7 @@ type SetTrackTitleParams struct {
 }
 
 func (q *Queries) SetTrackTitle(ctx context.Context, arg SetTrackTitleParams) error {
-	_, err := q.exec(ctx, q.setTrackTitleStmt, setTrackTitle, arg.Title, arg.ID)
+	_, err := q.db.ExecContext(ctx, setTrackTitle, arg.Title, arg.ID)
 	return err
 }
 
@@ -194,7 +194,7 @@ type TrackSpellingsRow struct {
 
 // Spellings count the listens of every account: account_id IN (SELECT id FROM accounts) lets the per-entity index lead.
 func (q *Queries) TrackSpellings(ctx context.Context, trackID int64) ([]TrackSpellingsRow, error) {
-	rows, err := q.query(ctx, q.trackSpellingsStmt, trackSpellings, trackID)
+	rows, err := q.db.QueryContext(ctx, trackSpellings, trackID)
 	if err != nil {
 		return nil, err
 	}
