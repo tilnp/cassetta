@@ -418,7 +418,7 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
 - [x] `make check` fails on a raw Unicode format character (Cf) in any tracked text file, except an explicit
       allowlist (empty). Tests `TestCheckFormatChars` (fixtures) and `TestTrackedFilesHaveNoFormatChars`. Done:
       green.
-- [ ] ADR-0007 and ADR-0008 amended; M3 notes (persist `MBMatch`); `local/m2-key-report.md` regenerated with
+- [x] ADR-0007 and ADR-0008 amended; M3 notes (persist `MBMatch`); `local/m2-key-report.md` regenerated with
       section 4 against the submitted name. Done: `make check` green, pushed.
 
 ### Handoff (M2, 2026-12-05)
@@ -445,9 +445,27 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
   (2.76 %; 1.79 % of all listens through the resolved primary artist); the submitter's `artist_names` on 15 of
   14,783. Most of the top 20 are hyphen variants (U+2010 in "G‐Eazy", "Anne‐Marie") or wrong mappings
   ("Cloud" → Heino, "MARA" → Curses!, "Avicii" → Kygo); 101 listens are only a different order.
-- **Open question (owner):** decision 3, whether the primary artist should come from the submitted name instead of
-  the MusicBrainz list (ADR-0008 precedence), and whether the identity fold should map hyphen variants. No code
-  changed for it.
+- **Open question (owner):** decision 3 (primary artist source) and hyphen variants: decided on 2026-12-06, see
+  the next handoff.
+- **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
+
+### Handoff (M2 primary artist and dashes, 2026-12-06)
+
+- **Done:** the primary artist and credit order come from the submitted name; LB's MusicBrainz list only lends
+  MBIDs by fold, keeps an LB name of 2–8 parts whole when splitting (artist field, release artist, title feats), and
+  is compared into `credits.mb_match` (ADR-0007, ADR-0008, docs/schema.md); the fold maps dash variants to "-"
+  (ADR-0010); a pinned resolution golden table (`internal/domain/resolve/testdata/resolve.golden`); `make cfcheck`
+  (part of `make check`) rejects raw format characters in tracked files. Still key version 1, golden tables
+  re-pinned. `make check` green, pushed.
+- **Report** (`local/m2-key-report.md`, not committed): the resolved primary differs from the first artist of the
+  split `artist_name` on 14 of 65,848 listens (0.02 %): 7 from LB names kept whole ("Dream, Ivory", but also
+  "Klangkarussell, GIVVEN" and "zaichkou888, VØJ, IVOXYGEN, HXPETRAIN", which LB's list carries as one name on
+  some listens), 7 from a submitter's `artist_names` that differs (one combined entry: "01099, Zachi & Trettmann",
+  "CARSTN feat. H. Kenneth"; a shortened name: "Toše", "Emina"; a straight apostrophe: "Rag'n'Bone Man").
+  `mb_match`: none 35.1 %, agrees 57.2 %, reordered 5.0 %, disagrees 2.7 %.
+- **Open questions (owner):** LB lists that carry several artists as one name now keep that string whole (rule
+  (b)); an override fixes each, or rule (b) could require the LB list to name only that artist. Curly and straight
+  apostrophes ("Rag’n’Bone Man") fold apart, as dashes did. Neither changed.
 - **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
 
 ## M3 Persistence + ingest
