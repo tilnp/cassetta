@@ -421,6 +421,27 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
 - [x] ADR-0007 and ADR-0008 amended; M3 notes (persist `MBMatch`); `local/m2-key-report.md` regenerated with
       section 4 against the submitted name. Done: `make check` green, pushed.
 
+### Owner decisions on split suggestions, quotes and hooks (2026-12-06)
+
+Still key version 1; golden tables re-pinned. Slices:
+
+- [ ] Identity fold maps apostrophe variants ’ ‘ ʼ ′ ` to ' and quote variants “ ” „ ″ to ". Test
+      `TestFoldQuoteVariants`; golden rows "Rag\u2019n\u2019Bone Man" and "Rag'n'Bone Man" (one key); the golden
+      writer escapes non-ASCII quotes too. Done: green.
+- [ ] Never-split defaults are "Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills, Nash & Young". Test
+      `TestDefaultNeverSplit`. Done: green.
+- [ ] LB names no longer keep a split whole: an LB name of 2–8 parts that appears whole in a split string (artist
+      field, release artist, title feats) is recorded as a never-split suggestion (`Credit.NeverSplitSuggestions`,
+      `Resolved.NeverSplitSuggestions`) for the iteration-3 suggestions UI. Tests `TestSplitIgnoresLBNames`,
+      `TestNeverSplitSuggestions`; resolve golden re-pinned ("Dream, Ivory" and "Klangkarussell, GIVVEN" split).
+      ADR-0008. Done: green.
+- [ ] `cfcheck` also checks untracked files that git doesn't ignore (`git ls-files --cached --others
+      --exclude-standard`). Test `TestRepoFiles` on a fixture repository. Done: green.
+- [ ] `.githooks/pre-push` runs `make check` and blocks the push on failure. Test `TestPrePushHook` (a stub `make`
+      on PATH: failing blocks, passing allows, `check` is the target). CLAUDE.md, README, ADR-0023. Done: green.
+- [ ] Section 4 of `local/m2-key-report.md` regenerated (with the never-split suggestions); handoff. Done: `make
+      check` green, pushed.
+
 ### Handoff (M2, 2026-12-05)
 
 - **Done:** every M2 slice: the export scan and ADR amendments, `domain/keys` (key version 1 with a golden table),
