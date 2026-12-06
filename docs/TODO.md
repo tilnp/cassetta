@@ -442,6 +442,14 @@ Still key version 1; golden tables re-pinned. Slices:
 - [x] Section 4 of `local/m2-key-report.md` regenerated (with the never-split suggestions); handoff. Done: `make
       check` green, pushed.
 
+### Owner decision: split the submitter's list entries (2026-12-06)
+
+- [ ] Each `artist_names` entry is split by the same separator rules (never-split list respected), so a combined
+      entry is several artists ("CARSTN feat. H. Kenneth" → CARSTN, H. Kenneth); entries are deduped by fold across
+      the list. An entry being split is scanned for never-split suggestions like the artist field. Tests
+      `TestSubmitterEntriesAreSplit`, a case in `TestNeverSplitSuggestions`; resolve golden re-pinned (01099 and
+      CARSTN rows); ADR-0008; section 4 of `local/m2-key-report.md` regenerated. Done: `make check` green, pushed.
+
 ### Handoff (M2, 2026-12-05)
 
 - **Done:** every M2 slice: the export scan and ADR amendments, `domain/keys` (key version 1 with a golden table),
