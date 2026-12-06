@@ -280,7 +280,8 @@ CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
   `primary_artist_id` is the artist at position 0.
 - Keys are unique per scope and point at existing entities; `entity_mbids` has no orphans.
 - No orphaned entities: every track, release and credit is used by a listen of some account, and every artist by a
-  credit, a release or a track (ADR-0016, ADR-0017). From M11/M12: images, home pins, suggestion dismissals and
+  credit, a release, a track or a key scope (a key scoped under it after a merge still routes its listens)
+  (ADR-0016, ADR-0017). From M11/M12: images, home pins, suggestion dismissals and
   track release rules point only at existing entities.
 - Credit JSON columns are in canonical form (re-serializing changes nothing).
 - `excluded` bit 2 matches the visibility of the listen's track, release and credit artists.

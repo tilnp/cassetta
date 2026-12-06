@@ -51,6 +51,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.artistIsCreditedStmt, err = db.PrepareContext(ctx, artistIsCredited); err != nil {
 		return nil, fmt.Errorf("error preparing query ArtistIsCredited: %w", err)
 	}
+	if q.artistUsedStmt, err = db.PrepareContext(ctx, artistUsed); err != nil {
+		return nil, fmt.Errorf("error preparing query ArtistUsed: %w", err)
+	}
 	if q.bumpGenerationStmt, err = db.PrepareContext(ctx, bumpGeneration); err != nil {
 		return nil, fmt.Errorf("error preparing query BumpGeneration: %w", err)
 	}
@@ -72,14 +75,35 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.createTrackStmt, err = db.PrepareContext(ctx, createTrack); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateTrack: %w", err)
 	}
+	if q.creditArtistIDsStmt, err = db.PrepareContext(ctx, creditArtistIDs); err != nil {
+		return nil, fmt.Errorf("error preparing query CreditArtistIDs: %w", err)
+	}
 	if q.creditByIdentityStmt, err = db.PrepareContext(ctx, creditByIdentity); err != nil {
 		return nil, fmt.Errorf("error preparing query CreditByIdentity: %w", err)
 	}
 	if q.creditOverridesStmt, err = db.PrepareContext(ctx, creditOverrides); err != nil {
 		return nil, fmt.Errorf("error preparing query CreditOverrides: %w", err)
 	}
+	if q.creditUsedStmt, err = db.PrepareContext(ctx, creditUsed); err != nil {
+		return nil, fmt.Errorf("error preparing query CreditUsed: %w", err)
+	}
 	if q.currentAccountStmt, err = db.PrepareContext(ctx, currentAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CurrentAccount: %w", err)
+	}
+	if q.deleteArtistStmt, err = db.PrepareContext(ctx, deleteArtist); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteArtist: %w", err)
+	}
+	if q.deleteCreditStmt, err = db.PrepareContext(ctx, deleteCredit); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteCredit: %w", err)
+	}
+	if q.deleteMBIDsStmt, err = db.PrepareContext(ctx, deleteMBIDs); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteMBIDs: %w", err)
+	}
+	if q.deleteReleaseStmt, err = db.PrepareContext(ctx, deleteRelease); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteRelease: %w", err)
+	}
+	if q.deleteTrackStmt, err = db.PrepareContext(ctx, deleteTrack); err != nil {
+		return nil, fmt.Errorf("error preparing query DeleteTrack: %w", err)
 	}
 	if q.findListenStmt, err = db.PrepareContext(ctx, findListen); err != nil {
 		return nil, fmt.Errorf("error preparing query FindListen: %w", err)
@@ -90,6 +114,18 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listenSubmittedStmt, err = db.PrepareContext(ctx, listenSubmitted); err != nil {
 		return nil, fmt.Errorf("error preparing query ListenSubmitted: %w", err)
 	}
+	if q.refreshArtistMBIDsStmt, err = db.PrepareContext(ctx, refreshArtistMBIDs); err != nil {
+		return nil, fmt.Errorf("error preparing query RefreshArtistMBIDs: %w", err)
+	}
+	if q.refreshReleaseMBIDsStmt, err = db.PrepareContext(ctx, refreshReleaseMBIDs); err != nil {
+		return nil, fmt.Errorf("error preparing query RefreshReleaseMBIDs: %w", err)
+	}
+	if q.refreshTrackMBIDsStmt, err = db.PrepareContext(ctx, refreshTrackMBIDs); err != nil {
+		return nil, fmt.Errorf("error preparing query RefreshTrackMBIDs: %w", err)
+	}
+	if q.releaseArtistIDsStmt, err = db.PrepareContext(ctx, releaseArtistIDs); err != nil {
+		return nil, fmt.Errorf("error preparing query ReleaseArtistIDs: %w", err)
+	}
 	if q.releaseByKeyStmt, err = db.PrepareContext(ctx, releaseByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query ReleaseByKey: %w", err)
 	}
@@ -98,6 +134,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.releaseSpellingsStmt, err = db.PrepareContext(ctx, releaseSpellings); err != nil {
 		return nil, fmt.Errorf("error preparing query ReleaseSpellings: %w", err)
+	}
+	if q.releaseUsedStmt, err = db.PrepareContext(ctx, releaseUsed); err != nil {
+		return nil, fmt.Errorf("error preparing query ReleaseUsed: %w", err)
 	}
 	if q.reresolveStmt, err = db.PrepareContext(ctx, reresolve); err != nil {
 		return nil, fmt.Errorf("error preparing query Reresolve: %w", err)
@@ -126,11 +165,17 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.settingStmt, err = db.PrepareContext(ctx, setting); err != nil {
 		return nil, fmt.Errorf("error preparing query Setting: %w", err)
 	}
+	if q.trackArtistIDsStmt, err = db.PrepareContext(ctx, trackArtistIDs); err != nil {
+		return nil, fmt.Errorf("error preparing query TrackArtistIDs: %w", err)
+	}
 	if q.trackByKeyStmt, err = db.PrepareContext(ctx, trackByKey); err != nil {
 		return nil, fmt.Errorf("error preparing query TrackByKey: %w", err)
 	}
 	if q.trackSpellingsStmt, err = db.PrepareContext(ctx, trackSpellings); err != nil {
 		return nil, fmt.Errorf("error preparing query TrackSpellings: %w", err)
+	}
+	if q.trackUsedStmt, err = db.PrepareContext(ctx, trackUsed); err != nil {
+		return nil, fmt.Errorf("error preparing query TrackUsed: %w", err)
 	}
 	return &q, nil
 }
@@ -182,6 +227,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing artistIsCreditedStmt: %w", cerr)
 		}
 	}
+	if q.artistUsedStmt != nil {
+		if cerr := q.artistUsedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing artistUsedStmt: %w", cerr)
+		}
+	}
 	if q.bumpGenerationStmt != nil {
 		if cerr := q.bumpGenerationStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing bumpGenerationStmt: %w", cerr)
@@ -217,6 +267,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing createTrackStmt: %w", cerr)
 		}
 	}
+	if q.creditArtistIDsStmt != nil {
+		if cerr := q.creditArtistIDsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing creditArtistIDsStmt: %w", cerr)
+		}
+	}
 	if q.creditByIdentityStmt != nil {
 		if cerr := q.creditByIdentityStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing creditByIdentityStmt: %w", cerr)
@@ -227,9 +282,39 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing creditOverridesStmt: %w", cerr)
 		}
 	}
+	if q.creditUsedStmt != nil {
+		if cerr := q.creditUsedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing creditUsedStmt: %w", cerr)
+		}
+	}
 	if q.currentAccountStmt != nil {
 		if cerr := q.currentAccountStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing currentAccountStmt: %w", cerr)
+		}
+	}
+	if q.deleteArtistStmt != nil {
+		if cerr := q.deleteArtistStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteArtistStmt: %w", cerr)
+		}
+	}
+	if q.deleteCreditStmt != nil {
+		if cerr := q.deleteCreditStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteCreditStmt: %w", cerr)
+		}
+	}
+	if q.deleteMBIDsStmt != nil {
+		if cerr := q.deleteMBIDsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteMBIDsStmt: %w", cerr)
+		}
+	}
+	if q.deleteReleaseStmt != nil {
+		if cerr := q.deleteReleaseStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteReleaseStmt: %w", cerr)
+		}
+	}
+	if q.deleteTrackStmt != nil {
+		if cerr := q.deleteTrackStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing deleteTrackStmt: %w", cerr)
 		}
 	}
 	if q.findListenStmt != nil {
@@ -247,6 +332,26 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listenSubmittedStmt: %w", cerr)
 		}
 	}
+	if q.refreshArtistMBIDsStmt != nil {
+		if cerr := q.refreshArtistMBIDsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing refreshArtistMBIDsStmt: %w", cerr)
+		}
+	}
+	if q.refreshReleaseMBIDsStmt != nil {
+		if cerr := q.refreshReleaseMBIDsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing refreshReleaseMBIDsStmt: %w", cerr)
+		}
+	}
+	if q.refreshTrackMBIDsStmt != nil {
+		if cerr := q.refreshTrackMBIDsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing refreshTrackMBIDsStmt: %w", cerr)
+		}
+	}
+	if q.releaseArtistIDsStmt != nil {
+		if cerr := q.releaseArtistIDsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing releaseArtistIDsStmt: %w", cerr)
+		}
+	}
 	if q.releaseByKeyStmt != nil {
 		if cerr := q.releaseByKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing releaseByKeyStmt: %w", cerr)
@@ -260,6 +365,11 @@ func (q *Queries) Close() error {
 	if q.releaseSpellingsStmt != nil {
 		if cerr := q.releaseSpellingsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing releaseSpellingsStmt: %w", cerr)
+		}
+	}
+	if q.releaseUsedStmt != nil {
+		if cerr := q.releaseUsedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing releaseUsedStmt: %w", cerr)
 		}
 	}
 	if q.reresolveStmt != nil {
@@ -307,6 +417,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing settingStmt: %w", cerr)
 		}
 	}
+	if q.trackArtistIDsStmt != nil {
+		if cerr := q.trackArtistIDsStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing trackArtistIDsStmt: %w", cerr)
+		}
+	}
 	if q.trackByKeyStmt != nil {
 		if cerr := q.trackByKeyStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing trackByKeyStmt: %w", cerr)
@@ -315,6 +430,11 @@ func (q *Queries) Close() error {
 	if q.trackSpellingsStmt != nil {
 		if cerr := q.trackSpellingsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing trackSpellingsStmt: %w", cerr)
+		}
+	}
+	if q.trackUsedStmt != nil {
+		if cerr := q.trackUsedStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing trackUsedStmt: %w", cerr)
 		}
 	}
 	return err
@@ -365,6 +485,7 @@ type Queries struct {
 	artistByKeyStmt           *sql.Stmt
 	artistCreditSpellingsStmt *sql.Stmt
 	artistIsCreditedStmt      *sql.Stmt
+	artistUsedStmt            *sql.Stmt
 	bumpGenerationStmt        *sql.Stmt
 	clearExcludedByEntityStmt *sql.Stmt
 	createAccountStmt         *sql.Stmt
@@ -372,15 +493,27 @@ type Queries struct {
 	createCreditStmt          *sql.Stmt
 	createReleaseStmt         *sql.Stmt
 	createTrackStmt           *sql.Stmt
+	creditArtistIDsStmt       *sql.Stmt
 	creditByIdentityStmt      *sql.Stmt
 	creditOverridesStmt       *sql.Stmt
+	creditUsedStmt            *sql.Stmt
 	currentAccountStmt        *sql.Stmt
+	deleteArtistStmt          *sql.Stmt
+	deleteCreditStmt          *sql.Stmt
+	deleteMBIDsStmt           *sql.Stmt
+	deleteReleaseStmt         *sql.Stmt
+	deleteTrackStmt           *sql.Stmt
 	findListenStmt            *sql.Stmt
 	insertListenStmt          *sql.Stmt
 	listenSubmittedStmt       *sql.Stmt
+	refreshArtistMBIDsStmt    *sql.Stmt
+	refreshReleaseMBIDsStmt   *sql.Stmt
+	refreshTrackMBIDsStmt     *sql.Stmt
+	releaseArtistIDsStmt      *sql.Stmt
 	releaseByKeyStmt          *sql.Stmt
 	releaseInputsStmt         *sql.Stmt
 	releaseSpellingsStmt      *sql.Stmt
+	releaseUsedStmt           *sql.Stmt
 	reresolveStmt             *sql.Stmt
 	seedSettingStmt           *sql.Stmt
 	setArtistNameStmt         *sql.Stmt
@@ -390,8 +523,10 @@ type Queries struct {
 	setSettingStmt            *sql.Stmt
 	setTrackTitleStmt         *sql.Stmt
 	settingStmt               *sql.Stmt
+	trackArtistIDsStmt        *sql.Stmt
 	trackByKeyStmt            *sql.Stmt
 	trackSpellingsStmt        *sql.Stmt
+	trackUsedStmt             *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
@@ -407,6 +542,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		artistByKeyStmt:           q.artistByKeyStmt,
 		artistCreditSpellingsStmt: q.artistCreditSpellingsStmt,
 		artistIsCreditedStmt:      q.artistIsCreditedStmt,
+		artistUsedStmt:            q.artistUsedStmt,
 		bumpGenerationStmt:        q.bumpGenerationStmt,
 		clearExcludedByEntityStmt: q.clearExcludedByEntityStmt,
 		createAccountStmt:         q.createAccountStmt,
@@ -414,15 +550,27 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		createCreditStmt:          q.createCreditStmt,
 		createReleaseStmt:         q.createReleaseStmt,
 		createTrackStmt:           q.createTrackStmt,
+		creditArtistIDsStmt:       q.creditArtistIDsStmt,
 		creditByIdentityStmt:      q.creditByIdentityStmt,
 		creditOverridesStmt:       q.creditOverridesStmt,
+		creditUsedStmt:            q.creditUsedStmt,
 		currentAccountStmt:        q.currentAccountStmt,
+		deleteArtistStmt:          q.deleteArtistStmt,
+		deleteCreditStmt:          q.deleteCreditStmt,
+		deleteMBIDsStmt:           q.deleteMBIDsStmt,
+		deleteReleaseStmt:         q.deleteReleaseStmt,
+		deleteTrackStmt:           q.deleteTrackStmt,
 		findListenStmt:            q.findListenStmt,
 		insertListenStmt:          q.insertListenStmt,
 		listenSubmittedStmt:       q.listenSubmittedStmt,
+		refreshArtistMBIDsStmt:    q.refreshArtistMBIDsStmt,
+		refreshReleaseMBIDsStmt:   q.refreshReleaseMBIDsStmt,
+		refreshTrackMBIDsStmt:     q.refreshTrackMBIDsStmt,
+		releaseArtistIDsStmt:      q.releaseArtistIDsStmt,
 		releaseByKeyStmt:          q.releaseByKeyStmt,
 		releaseInputsStmt:         q.releaseInputsStmt,
 		releaseSpellingsStmt:      q.releaseSpellingsStmt,
+		releaseUsedStmt:           q.releaseUsedStmt,
 		reresolveStmt:             q.reresolveStmt,
 		seedSettingStmt:           q.seedSettingStmt,
 		setArtistNameStmt:         q.setArtistNameStmt,
@@ -432,7 +580,9 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		setSettingStmt:            q.setSettingStmt,
 		setTrackTitleStmt:         q.setTrackTitleStmt,
 		settingStmt:               q.settingStmt,
+		trackArtistIDsStmt:        q.trackArtistIDsStmt,
 		trackByKeyStmt:            q.trackByKeyStmt,
 		trackSpellingsStmt:        q.trackSpellingsStmt,
+		trackUsedStmt:             q.trackUsedStmt,
 	}
 }

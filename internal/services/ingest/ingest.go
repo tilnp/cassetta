@@ -65,6 +65,9 @@ func (s *Service) IngestBatch(ctx context.Context, accountID int64, origin liste
 				return err
 			}
 		}
+		if _, err := tx.CleanUp(ctx, b.touched); err != nil {
+			return err
+		}
 		if err := b.recomputeCompilations(); err != nil {
 			return err
 		}
@@ -158,7 +161,8 @@ type batchRun struct {
 	dirty    map[entityRef]bool // entities whose display name needs a recount
 	credited map[int64]bool     // ArtistIsCredited, cached for the batch
 
-	reresolved map[int64]bool // releases with a re-resolved listen: is_compilation is recomputed
+	reresolved map[int64]bool      // releases with a re-resolved listen: is_compilation is recomputed
+	touched    persistence.Touched // the old and new entities of re-resolved listens, for the orphan cleanup
 }
 
 // add stores one listen, or counts it as rejected or a duplicate. A sync copy of a stored listen whose LB mapping
@@ -232,6 +236,8 @@ func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.Map
 	if ids.ReleaseID != 0 {
 		b.reresolved[ids.ReleaseID] = true
 	}
+	b.touch(sub.Resolution)
+	b.touch(ids)
 	b.written = append(b.written, id)
 	b.res.Updated++
 	return nil
@@ -275,6 +281,16 @@ func (b *batchRun) entities(in resolve.Input, releaseGroupMBID string) (persiste
 		}
 	}
 	return ids, nil
+}
+
+// touch records a re-resolved listen's entities for the orphan cleanup and the MBID refresh (ADR-0017): its old
+// credit may have lost its last listen, and the MBIDs its old mapping lent may be carried by no listen any more.
+func (b *batchRun) touch(ids persistence.Resolution) {
+	b.touched.Credits = append(b.touched.Credits, ids.CreditID)
+	b.touched.Tracks = append(b.touched.Tracks, ids.TrackID)
+	if ids.ReleaseID != 0 {
+		b.touched.Releases = append(b.touched.Releases, ids.ReleaseID)
+	}
 }
 
 func blankReason(err error) listen.Reason {
