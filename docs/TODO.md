@@ -553,7 +553,7 @@ Changes from the plan:
 
 Slices:
 
-- [ ] Migration `00001_init.sql`: every iteration-1 table and index of [schema.md](schema.md); `staging_listens` gets
+- [x] Migration `00001_init.sql`: every iteration-1 table and index of [schema.md](schema.md); `staging_listens` gets
       the submitted and LB mapping columns and `UNIQUE(run_id, listened_at, recording_msid)`. Test
       `TestInitSchema`: after `Migrate` the schema holds exactly the planned tables and indexes, `foreign_key_check`
       and `integrity_check` pass, the readiness check reports current. Done: green
