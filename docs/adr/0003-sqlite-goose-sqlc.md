@@ -26,7 +26,9 @@ gain; a single file under `/data` is easy to back up and move.
 - After bulk writes the store refreshes the planner's statistics, because the query planner's index choice depends
   on them (ADR-0013, amendment item 3): `ANALYZE` after every bulk operation (import, full/range-sync swap, restore,
   rebuild, timezone rebuild), `PRAGMA optimize` after an incremental sync and after Apply. One store function,
-  called with the operation's kind, chooses.
+  called with the operation's kind, chooses. Every connection, the read pool included, then plans with the new
+  statistics: SQLite loads them with the schema, so the same transaction changes the schema and changes it back
+  (found in the M3 review: a repeated `ANALYZE` reached only the writer).
 
 ## Consequences
 

@@ -17,7 +17,8 @@ const (
 	BulkApply    BulkKind = "apply"
 )
 
-// Maintainer refreshes the query planner's statistics, whose index choice depends on them (ADR-0013).
+// Maintainer refreshes the query planner's statistics, whose index choice depends on them (ADR-0013), for every
+// connection: the read pool's too.
 type Maintainer interface {
 	// AfterBulkWrite runs after the write's transaction committed, never inside Writer.Write: it needs the writer.
 	AfterBulkWrite(ctx context.Context, kind BulkKind) error

@@ -700,8 +700,11 @@ minor at confidence ≥ 50, each verified with a failing test and fixed in its o
       at most the number of artists. Test `TestSmallCatalogs`
 - [x] `cassetta check` on a database newer than the binary says so, instead of advising `serve` to migrate it
       (goose has nothing to apply there). Test `TestCheckRefusesANewerDatabase`
-- [ ] The read pool sees the statistics of every ANALYZE, not only the first (SQLite loads them with the schema,
-      and a repeated ANALYZE doesn't change the schema cookie)
+- [x] The read pool sees the statistics of every ANALYZE, not only the first (SQLite loads them with the schema,
+      and a repeated ANALYZE doesn't change the schema cookie): `AfterBulkWrite` runs its statement in a
+      transaction that also creates and drops a view, so every connection reloads the schema and its statistics.
+      Test `TestAfterBulkWriteReachesTheReadPool` (a pinned reader's plan follows the writer's after a second
+      ANALYZE)
 
 ## M4 Auth, setup, settings
 
