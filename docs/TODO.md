@@ -390,7 +390,7 @@ without a version bump. Slices:
       Edit" and "Waves (Robin Schulz radio edit)" share a key. Done: green.
 - [x] ADR-0009 records the "Together" false merge (same primary artist and title, different songs) as a known
       limitation, repaired by split-off (M11). Done: ADR text.
-- [ ] Measure (no code change): listens whose primary artist from the LB artist list differs from the first artist
+- [x] Measure (no code change): listens whose primary artist from the LB artist list differs from the first artist
       of the submitted name, with the top 20 by plays, in `local/m2-key-report.md`; regenerate the report. The owner
       decides afterwards. Done: report regenerated, `make check` green, pushed.
 
@@ -407,6 +407,21 @@ without a version bump. Slices:
 - **Open:** none blocking. For M3: `is_compilation` needs a release-level rule, and the credit upsert must dedupe
   by `artist_id` after merges (both noted on M3's slices). M5's JSONL reader must accept `N.0` timestamps (noted).
 - **Next:** the owner reviews PR #3. After it is merged, M3 (persistence + ingest) in a new session.
+
+### Handoff (M2 key report decisions, 2026-12-06)
+
+- **Done:** the owner's decisions 1, 2 and 4 from the key report (ADR-0010 and ADR-0009 amended; golden table
+  regenerated, still key version 1): the identity fold drops Cf characters; track keys strip edition labels and
+  write trailing groups in the round-bracket form; the "Together" false merge is a known limitation (split-off, M11).
+  Decision 3 is measured only (`local/m2-key-report.md`, section 4, not committed): the first artist of LB's
+  MusicBrainz list differs from the first artist of the submitted name on 1,181 of 42,739 listens with a mapping
+  (2.76 %; 1.79 % of all listens through the resolved primary artist); the submitter's `artist_names` on 15 of
+  14,783. Most of the top 20 are hyphen variants (U+2010 in "G‐Eazy", "Anne‐Marie") or wrong mappings
+  ("Cloud" → Heino, "MARA" → Curses!, "Avicii" → Kygo); 101 listens are only a different order.
+- **Open question (owner):** decision 3, whether the primary artist should come from the submitted name instead of
+  the MusicBrainz list (ADR-0008 precedence), and whether the identity fold should map hyphen variants. No code
+  changed for it.
+- **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
 
 ## M3 Persistence + ingest
 
