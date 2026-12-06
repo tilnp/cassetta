@@ -25,7 +25,7 @@ var update = flag.Bool("update", false, "rewrite the resolution golden table fro
 // a decision (ADR-0008, ADR-0028), never a side effect.
 var goldenPath = filepath.Join("testdata", "resolve.golden")
 
-const goldenSHA256 = "7403798d96124dee288505152f7e4d12e5425743622448eba7d932a6e1cf4838"
+const goldenSHA256 = "aba21c36b38754ff36879547068c490ce00d561eae82f226a45feb082e2a6fc3"
 
 type goldenIn struct {
 	Artist        string             `json:"artist"`
@@ -52,6 +52,7 @@ type goldenOut struct {
 	Artists  []goldenArtist `json:"artists"`
 	TrackKey [2]string      `json:"track_key"` // scope (primary artist key), title key
 	Release  *goldenRelease `json:"release,omitempty"`
+	MB       string         `json:"mb"`
 }
 
 type goldenRow struct {
@@ -65,7 +66,7 @@ func resolveRow(t *testing.T, in goldenIn) goldenOut {
 		ArtistName: in.Artist, TrackName: in.Track, ArtistNames: in.ArtistNames, MBArtists: in.MB,
 		ReleaseName: in.Release, ReleaseArtistName: in.ReleaseArtist,
 	}, rules)
-	out := goldenOut{TrackKey: [2]string{r.Track.ScopeKey, r.Track.Key}}
+	out := goldenOut{TrackKey: [2]string{r.Track.ScopeKey, r.Track.Key}, MB: r.MBMatch.String()}
 	for _, a := range r.Artists {
 		out.Artists = append(out.Artists, goldenArtist(a))
 	}

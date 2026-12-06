@@ -86,6 +86,10 @@ matches is what this app is for, so the owner decided on 2026-12-06 (before any 
      LB name that appears in it as whole separator-delimited parts stays one artist, like a never-split entry
      ("Dream, Ivory"). Only LB names of 2 to 8 parts count, so a crafted list can't make splitting quadratic. It
      doesn't apply to the submitter's list, which is not split.
+  3. **record a disagreement**: each credit stores how LB's list compares with its artists (title feats included),
+     by identity fold: `none` (no list), `agrees` (same artists, same order), `reordered` (LB names only credited
+     artists, in another order or fewer), `disagrees` (LB names an artist the credit lacks). It decides nothing;
+     it feeds future merge suggestions (`credits.mb_match`, docs/schema.md).
 - The credit identity is unchanged: `mb_artists` stays part of it, because the MBIDs (and what else is derived from
   LB's list) come from it, and a sync that changes it re-resolves the listen (ADR-0017).
 - Consequence: a submitter list that holds one combined name (`["01099, Zachi & Trettmann"]`) is one artist; the

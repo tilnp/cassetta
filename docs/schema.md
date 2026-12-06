@@ -93,6 +93,8 @@ CREATE TABLE credits (
   title_feats       TEXT    NOT NULL DEFAULT '',   -- JSON list parsed from the title's feat. part, '' when none
   primary_artist_id INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,
   display_name      TEXT    NOT NULL,              -- "A, B"
+  mb_match          TEXT    NOT NULL DEFAULT 'none' -- how mb_artists compares with the credit (credits.MBMatch),
+                    CHECK (mb_match IN ('none', 'agrees', 'reordered', 'disagrees')), -- for merge suggestions
   UNIQUE (raw_name, artist_names, mb_artists, title_feats)
 );
 CREATE TABLE credit_artists (
