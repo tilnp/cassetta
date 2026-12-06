@@ -3,9 +3,11 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M1 in progress. `cmd/cassetta` has `serve`, `healthcheck` and `version`; `internal/config`, `internal/api` and the web
-> scaffold exist. The layout below is the plan for
-> all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search and `rebuild` arrive from M9 on.
+> Status: M3 (persistence and ingest). `cmd/cassetta` has `serve`, `check`, `healthcheck` and `version`;
+> `internal/config`, `internal/api`, the web scaffold, the iteration-1 schema and its SQLite store,
+> `services/ingest` (the one path for import and sync), `services/timezone`, `services/check`, `internal/joblock`
+> and `internal/synth` exist. The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind,
+> changes, images, backup, search and `rebuild` arrive from M9 on.
 
 ## Layers
 
@@ -17,7 +19,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
                      problem+json · SPA + bootstrap JSON
                                │  calls
  internal/services   use cases: setup, auth, settings, ingest, importexport, sync, scheduler, stats, period,
-                     rewind, changes, search, images, backup, health
+                     timezone, check, rewind, changes, search, images, backup, health
                                │  through interfaces
  internal/persistence          Store / Tx interfaces
         ▲
@@ -63,9 +65,13 @@ local/                     gitignored: plan, machine notes, deploy scripts
 (ADR-0008) → derive match keys (ADR-0010) → find or create artist, credit, release, track (ADR-0007, ADR-0009) →
 compute `local_ts` (ADR-0014) and the excluded bit (ADR-0012) → insert. A duplicate (same listen identity) never
 changes its submitted columns. From an import it changes nothing at all; from a sync, if its LB mapping columns
-changed, they are updated and the listen is re-resolved through these same steps, then entities left without
-listens are cleaned up (ADR-0017). Batches of ~1,000 in one transaction through the single writer. Every write
-that can change a statistic bumps `db_generation`, a `settings` row (ADR-0013).
+changed, they are updated and the listen is re-resolved through these same steps; then the entities left without
+listens are deleted, the MBIDs no listen carries any more dropped, and the compilation flag of the re-resolved
+releases recomputed (ADR-0017). At the end of the batch, entities whose batch brought another spelling get their
+display name recounted: the most-played spelling, then the one heard first, then byte order, so an incremental
+database and a rebuild agree (ADR-0010, ADR-0028). Batches of ~1,000 in one transaction through the single writer
+(15k listens/s at 1M, ADR-0013). Every write that can change a statistic bumps `db_generation`, a `settings` row
+(ADR-0013), and a bulk write ends with `AfterBulkWrite` (`ANALYZE` or `PRAGMA optimize`, ADR-0003).
 
 **Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions; the
 stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation` (ADR-0013), which it
