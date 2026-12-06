@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/resolve"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -58,7 +59,7 @@ func refreshNames(ctx context.Context, tx persistence.Tx, rules credits.Rules, d
 func albumArtistNames(raw []persistence.Spelling, rules credits.Rules) []persistence.Spelling {
 	merged := map[string]persistence.Spelling{}
 	for _, s := range raw {
-		if strings.TrimSpace(s.Name) == "" {
+		if resolve.Blank(s.Name) {
 			continue // a blank release artist falls back to the primary artist, a credited one
 		}
 		artists, _ := rules.Artists(s.Name, nil, nil)

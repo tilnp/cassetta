@@ -97,6 +97,10 @@ func (r Resolved) CreditDisplay() string {
 	return strings.Join(names, ", ")
 }
 
+// Blank reports whether a name has no identity: its identity fold is empty (only spaces and invisible format
+// characters). A blank release name means no release, a blank release artist the primary artist.
+func Blank(name string) bool { return keys.Fold(name) == "" }
+
 // Listen resolves one listen under the given credit rules. A blank artist or track name is an error
 // (ErrBlankArtist, ErrBlankTrack): it has no identity to resolve.
 func Listen(in Input, rules credits.Rules) (Resolved, error) {
@@ -124,7 +128,7 @@ func Listen(in Input, rules credits.Rules) (Resolved, error) {
 	out.Track = Track{ScopeKey: out.Primary().Key, Key: title.Key, Title: in.TrackName}
 	out.Release = release(in, out.albumArtist(in.ReleaseArtistName, in.MBArtists, rules))
 	suggestions := c.NeverSplitSuggestions
-	if strings.TrimSpace(in.ReleaseArtistName) != "" {
+	if !Blank(in.ReleaseArtistName) {
 		suggestions = append(suggestions, rules.SplitSuggestions(in.ReleaseArtistName, in.MBArtists)...)
 	}
 	seen := map[string]bool{}
@@ -141,7 +145,7 @@ func Listen(in Input, rules credits.Rules) (Resolved, error) {
 // separators, never-split), else the primary artist (ADR-0009 amendment). Like a credited artist, it takes the MBID
 // of the LB entry with its identity fold: no source sends a release-artist MBID.
 func (r Resolved) albumArtist(releaseArtist string, mb []credits.MBArtist, rules credits.Rules) Artist {
-	if strings.TrimSpace(releaseArtist) == "" {
+	if Blank(releaseArtist) {
 		return r.Primary()
 	}
 	first, _ := rules.Artists(releaseArtist, nil, mb)
@@ -150,7 +154,7 @@ func (r Resolved) albumArtist(releaseArtist string, mb []credits.MBArtist, rules
 
 // release keys the release by the submitted release name only, never MusicBrainz data (ADR-0009).
 func release(in Input, album Artist) *Release {
-	if strings.TrimSpace(in.ReleaseName) == "" {
+	if Blank(in.ReleaseName) {
 		return nil
 	}
 	return &Release{
