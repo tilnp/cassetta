@@ -37,6 +37,11 @@ func TestAlbumArtist(t *testing.T) {
 		},
 		{"blank release artist", resolve.Input{ArtistName: "A", ReleaseArtistName: "  "}, resolve.Artist{Name: "A", Key: "a"}},
 		{
+			"an LB name keeps the release artist whole",
+			resolve.Input{ArtistName: "X", ReleaseArtistName: "Dream, Ivory, X", MBArtists: []credits.MBArtist{{CreditName: "Dream, Ivory", MBID: "d"}}},
+			resolve.Artist{Name: "Dream, Ivory", MBID: "d", Key: "dream, ivory"},
+		},
+		{
 			"a credited artist lends its MBID",
 			resolve.Input{ArtistName: "A", ReleaseArtistName: "a", MBArtists: []credits.MBArtist{{CreditName: "A", MBID: "mbid-a"}}},
 			resolve.Artist{Name: "a", MBID: "mbid-a", Key: "a"},

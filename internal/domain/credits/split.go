@@ -36,7 +36,15 @@ func DefaultRules() Rules {
 // Parts are trimmed, empty parts dropped and duplicates (by identity fold) removed, keeping the first spelling. A
 // string that splits to nothing stays one artist, so the result is never empty; for a blank string that one artist
 // is blank (resolve rejects such listens).
-func (r Rules) Split(raw string) []string {
+func (r Rules) Split(raw string) []string { return r.split(raw, nil) }
+
+// maxLBNameParts bounds the LB names that keep a split whole: a name of more parts is ignored, so a crafted LB list
+// can't make the look-ahead span the whole string (real names have a few parts: "Crosby, Stills, Nash & Young").
+const maxLBNameParts = 8
+
+// split is Split with the names from LB's MusicBrainz list kept whole like never-split entries (ADR-0008 amendment
+// of 2026-12-06), when they have 2 to maxLBNameParts parts.
+func (r Rules) split(raw string, lbNames []string) []string {
 	segs := r.segments(raw)
 	// A never-split name spans at most as many parts as its longest entry has, so the look-ahead is bounded by
 	// that, which keeps the work linear in the input even for a huge string.
@@ -46,6 +54,14 @@ func (r Rules) Split(raw string) []string {
 		if k := keys.Fold(n); k != "" {
 			never[k] = true
 			span = max(span, len(r.segments(n)))
+		}
+	}
+	for _, n := range lbNames {
+		if parts := len(r.segments(n)); parts >= 2 && parts <= maxLBNameParts {
+			if k := keys.Fold(n); k != "" {
+				never[k] = true
+				span = max(span, parts)
+			}
 		}
 	}
 	var parts []string

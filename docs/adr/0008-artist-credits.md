@@ -82,6 +82,10 @@ matches is what this app is for, so the owner decided on 2026-12-06 (before any 
   1. **attach MBIDs**: every credited artist (artist field and title feats) and the album artist takes the first
      non-empty `artist_mbid` of an LB entry with the same identity fold. An LB name that matches no submitted
      artist adds nothing.
+  2. **keep a split whole**: when the raw string (artist field, release artist, or a title feat. part) is split, an
+     LB name that appears in it as whole separator-delimited parts stays one artist, like a never-split entry
+     ("Dream, Ivory"). Only LB names of 2 to 8 parts count, so a crafted list can't make splitting quadratic. It
+     doesn't apply to the submitter's list, which is not split.
 - The credit identity is unchanged: `mb_artists` stays part of it, because the MBIDs (and what else is derived from
   LB's list) come from it, and a sync that changes it re-resolves the listen (ADR-0017).
 - Consequence: a submitter list that holds one combined name (`["01099, Zachi & Trettmann"]`) is one artist; the
