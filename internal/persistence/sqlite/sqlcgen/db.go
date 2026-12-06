@@ -114,6 +114,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.listenSubmittedStmt, err = db.PrepareContext(ctx, listenSubmitted); err != nil {
 		return nil, fmt.Errorf("error preparing query ListenSubmitted: %w", err)
 	}
+	if q.listenTimesStmt, err = db.PrepareContext(ctx, listenTimes); err != nil {
+		return nil, fmt.Errorf("error preparing query ListenTimes: %w", err)
+	}
 	if q.refreshArtistMBIDsStmt, err = db.PrepareContext(ctx, refreshArtistMBIDs); err != nil {
 		return nil, fmt.Errorf("error preparing query RefreshArtistMBIDs: %w", err)
 	}
@@ -152,6 +155,9 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	}
 	if q.setExcludedByEntityStmt, err = db.PrepareContext(ctx, setExcludedByEntity); err != nil {
 		return nil, fmt.Errorf("error preparing query SetExcludedByEntity: %w", err)
+	}
+	if q.setLocalTSStmt, err = db.PrepareContext(ctx, setLocalTS); err != nil {
+		return nil, fmt.Errorf("error preparing query SetLocalTS: %w", err)
 	}
 	if q.setReleaseTitleStmt, err = db.PrepareContext(ctx, setReleaseTitle); err != nil {
 		return nil, fmt.Errorf("error preparing query SetReleaseTitle: %w", err)
@@ -332,6 +338,11 @@ func (q *Queries) Close() error {
 			err = fmt.Errorf("error closing listenSubmittedStmt: %w", cerr)
 		}
 	}
+	if q.listenTimesStmt != nil {
+		if cerr := q.listenTimesStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing listenTimesStmt: %w", cerr)
+		}
+	}
 	if q.refreshArtistMBIDsStmt != nil {
 		if cerr := q.refreshArtistMBIDsStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing refreshArtistMBIDsStmt: %w", cerr)
@@ -395,6 +406,11 @@ func (q *Queries) Close() error {
 	if q.setExcludedByEntityStmt != nil {
 		if cerr := q.setExcludedByEntityStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing setExcludedByEntityStmt: %w", cerr)
+		}
+	}
+	if q.setLocalTSStmt != nil {
+		if cerr := q.setLocalTSStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing setLocalTSStmt: %w", cerr)
 		}
 	}
 	if q.setReleaseTitleStmt != nil {
@@ -506,6 +522,7 @@ type Queries struct {
 	findListenStmt            *sql.Stmt
 	insertListenStmt          *sql.Stmt
 	listenSubmittedStmt       *sql.Stmt
+	listenTimesStmt           *sql.Stmt
 	refreshArtistMBIDsStmt    *sql.Stmt
 	refreshReleaseMBIDsStmt   *sql.Stmt
 	refreshTrackMBIDsStmt     *sql.Stmt
@@ -519,6 +536,7 @@ type Queries struct {
 	setArtistNameStmt         *sql.Stmt
 	setCompilationStmt        *sql.Stmt
 	setExcludedByEntityStmt   *sql.Stmt
+	setLocalTSStmt            *sql.Stmt
 	setReleaseTitleStmt       *sql.Stmt
 	setSettingStmt            *sql.Stmt
 	setTrackTitleStmt         *sql.Stmt
@@ -563,6 +581,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		findListenStmt:            q.findListenStmt,
 		insertListenStmt:          q.insertListenStmt,
 		listenSubmittedStmt:       q.listenSubmittedStmt,
+		listenTimesStmt:           q.listenTimesStmt,
 		refreshArtistMBIDsStmt:    q.refreshArtistMBIDsStmt,
 		refreshReleaseMBIDsStmt:   q.refreshReleaseMBIDsStmt,
 		refreshTrackMBIDsStmt:     q.refreshTrackMBIDsStmt,
@@ -576,6 +595,7 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		setArtistNameStmt:         q.setArtistNameStmt,
 		setCompilationStmt:        q.setCompilationStmt,
 		setExcludedByEntityStmt:   q.setExcludedByEntityStmt,
+		setLocalTSStmt:            q.setLocalTSStmt,
 		setReleaseTitleStmt:       q.setReleaseTitleStmt,
 		setSettingStmt:            q.setSettingStmt,
 		setTrackTitleStmt:         q.setTrackTitleStmt,
