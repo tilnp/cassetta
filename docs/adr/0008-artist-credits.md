@@ -90,8 +90,8 @@ matches is what this app is for, so the owner decided on 2026-12-06 (before any 
      it feeds future merge suggestions (`credits.mb_match`, docs/schema.md).
 - The credit identity is unchanged: `mb_artists` stays part of it, because the MBIDs (and what else is derived from
   LB's list) come from it, and a sync that changes it re-resolves the listen (ADR-0017).
-- Consequence: a submitter list that holds one combined name (`["01099, Zachi & Trettmann"]`) is one artist; the
-  repair is an override for that raw string.
+- ~~Consequence: a submitter list that holds one combined name is one artist~~ (its entries are split since the
+  last amendment of 2026-12-06).
 
 ## Amendment (2026-12-06): LB names are suggestions
 
@@ -109,3 +109,8 @@ artists as one name ("Klangkarussell, GIVVEN", "zaichkou888, VØJ, IVOXYGEN, HXP
 - The never-split list of a fresh installation is seeded with "Tyler, The Creator", "Earth, Wind & Fire" and
   "Crosby, Stills, Nash & Young"; the admin adds more.
 - "Dream, Ivory" (a real duo) therefore splits by default until the admin accepts the suggestion.
+- **Each entry of the submitter's `artist_names` is split** by the same separator rules (never-split list
+  respected), and the names are deduped by fold across the list: some submitters send a combined entry
+  (`["CARSTN feat. H. Kenneth"]` → CARSTN, H. Kenneth). `" & "` is not a separator, so `["01099, Zachi &
+  Trettmann"]` → 01099, Zachi & Trettmann. An entry being split is scanned for never-split suggestions like the
+  artist field.
