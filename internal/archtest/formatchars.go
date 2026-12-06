@@ -9,15 +9,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 )
 
-// FormatCharAllowlist names the tracked files (slash paths from the repository root) that may hold a raw format
+// FormatCharAllowlist names the repository files (slash paths from the root) that may hold a raw format
 // character. It is empty: write such characters as escapes ("\u200B") instead.
 var FormatCharAllowlist = map[string]bool{}
 
-// FormatChar is a raw invisible format character (Unicode category Cf) in a tracked text file.
+// FormatChar is a raw invisible format character (Unicode category Cf) in a repository text file.
 type FormatChar struct {
 	Path      string // slash path from the repository root
 	Line, Col int    // 1-based; Col counts runes
@@ -28,9 +29,12 @@ func (f FormatChar) String() string {
 	return fmt.Sprintf("%s:%d:%d: raw format character U+%04X", f.Path, f.Line, f.Col, f.Rune)
 }
 
-// TrackedFiles lists the files git tracks under root, as slash paths.
-func TrackedFiles(ctx context.Context, root string) ([]string, error) {
-	out, err := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "-z").Output() //nolint:gosec // fixed git command; root is a test path
+// RepoFiles lists the files git tracks under root and the untracked files it doesn't ignore, as sorted slash paths:
+// what a commit could contain.
+func RepoFiles(ctx context.Context, root string) ([]string, error) {
+	//nolint:gosec // a fixed git command; root is a test path
+	out, err := exec.CommandContext(ctx, "git", "-C", root, "ls-files", "-z", "--cached", "--others",
+		"--exclude-standard").Output()
 	if err != nil {
 		return nil, fmt.Errorf("git ls-files: %w", err)
 	}
@@ -40,7 +44,8 @@ func TrackedFiles(ctx context.Context, root string) ([]string, error) {
 			files = append(files, f)
 		}
 	}
-	return files, nil
+	slices.Sort(files)
+	return slices.Compact(files), nil
 }
 
 // CheckFormatChars reports every raw format character in the given files under root, in file order. Allowlisted

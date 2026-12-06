@@ -2,6 +2,7 @@ package archtest_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -9,16 +10,17 @@ import (
 	"github.com/tilnp/cassetta/internal/archtest"
 )
 
-// TestTrackedFilesHaveNoFormatChars: no tracked text file holds a raw invisible format character (Unicode category
-// Cf); tests write them as escapes (owner decision, 2026-12-06). `make cfcheck` runs it, as part of `make check`.
-func TestTrackedFilesHaveNoFormatChars(t *testing.T) {
+// TestRepoFilesHaveNoFormatChars: no tracked or untracked-but-not-ignored text file holds a raw invisible format
+// character (Unicode category Cf); tests write them as escapes (owner decisions, 2026-12-06). Untracked files count,
+// so a new file fails before it is committed. `make cfcheck` runs it, as part of `make check`.
+func TestRepoFilesHaveNoFormatChars(t *testing.T) {
 	root := filepath.Join("..", "..")
-	files, err := archtest.TrackedFiles(t.Context(), root)
+	files, err := archtest.RepoFiles(t.Context(), root)
 	if err != nil {
-		t.Fatalf("list tracked files: %v", err)
+		t.Fatalf("list repository files: %v", err)
 	}
 	if len(files) == 0 {
-		t.Fatal("git lists no tracked files")
+		t.Fatal("git lists no files")
 	}
 	got, err := archtest.CheckFormatChars(root, files, archtest.FormatCharAllowlist)
 	if err != nil {
@@ -82,5 +84,39 @@ func TestCheckFormatCharsFailsOnUnreadableFile(t *testing.T) {
 	}
 	if _, err := archtest.CheckFormatChars(dir, []string{"d/f.txt"}, nil); err == nil {
 		t.Error("an unreadable tracked file passed the check")
+	}
+}
+
+// TestRepoFiles: tracked files and untracked files git doesn't ignore, sorted; ignored files are left out.
+func TestRepoFiles(t *testing.T) {
+	dir := t.TempDir()
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	for name, content := range map[string]string{
+		".gitignore": "ignored.txt\nlocal/\n", "tracked.txt": "t", "untracked.txt": "u", "ignored.txt": "i",
+		"local/notes.md": "n", "sub/new.go": "package sub",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("add", "tracked.txt", ".gitignore")
+	got, err := archtest.RepoFiles(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{".gitignore", "sub/new.go", "tracked.txt", "untracked.txt"}; !slices.Equal(got, want) {
+		t.Errorf("RepoFiles = %q, want %q", got, want)
+	}
+	if _, err := archtest.RepoFiles(t.Context(), filepath.Join(dir, "missing")); err == nil {
+		t.Error("RepoFiles outside a repository returned no error")
 	}
 }
