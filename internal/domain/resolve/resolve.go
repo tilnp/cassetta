@@ -80,6 +80,9 @@ type Resolved struct {
 	Release *Release // nil when the listen has no submitted release name
 	// MBMatch is how LB's MusicBrainz list compares with Artists; stored with the credit for merge suggestions.
 	MBMatch credits.MBMatch
+	// NeverSplitSuggestions are the LB names that appear whole in a string this listen splits (artist field, title
+	// feat. parts, release artist), once each by fold; nil when none. For the suggestions UI (iteration 3).
+	NeverSplitSuggestions []string
 }
 
 // Primary is the credit's primary artist (credits.primary_artist_id).
@@ -120,6 +123,17 @@ func Listen(in Input, rules credits.Rules) (Resolved, error) {
 	}
 	out.Track = Track{ScopeKey: out.Primary().Key, Key: title.Key, Title: in.TrackName}
 	out.Release = release(in, out.albumArtist(in.ReleaseArtistName, in.MBArtists, rules))
+	suggestions := c.NeverSplitSuggestions
+	if strings.TrimSpace(in.ReleaseArtistName) != "" {
+		suggestions = append(suggestions, rules.SplitSuggestions(in.ReleaseArtistName, in.MBArtists)...)
+	}
+	seen := map[string]bool{}
+	for _, n := range suggestions {
+		if k := keys.Fold(n); !seen[k] {
+			seen[k] = true
+			out.NeverSplitSuggestions = append(out.NeverSplitSuggestions, n)
+		}
+	}
 	return out, nil
 }
 

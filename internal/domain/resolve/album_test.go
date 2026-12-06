@@ -1,6 +1,7 @@
 package resolve_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
@@ -37,9 +38,9 @@ func TestAlbumArtist(t *testing.T) {
 		},
 		{"blank release artist", resolve.Input{ArtistName: "A", ReleaseArtistName: "  "}, resolve.Artist{Name: "A", Key: "a"}},
 		{
-			"an LB name keeps the release artist whole",
+			"an LB name doesn't keep the release artist whole",
 			resolve.Input{ArtistName: "X", ReleaseArtistName: "Dream, Ivory, X", MBArtists: []credits.MBArtist{{CreditName: "Dream, Ivory", MBID: "d"}}},
-			resolve.Artist{Name: "Dream, Ivory", MBID: "d", Key: "dream, ivory"},
+			resolve.Artist{Name: "Dream", Key: "dream"},
 		},
 		{
 			"a credited artist lends its MBID",
@@ -86,5 +87,21 @@ func TestCompilation(t *testing.T) {
 				t.Errorf("IsCompilation = %v, want %v (album artist %+v)", got.IsCompilation, c.want, got.AlbumArtist)
 			}
 		})
+	}
+}
+
+// TestNeverSplitSuggestions: a listen's suggestions come from every string it splits: the artist field, the title's
+// feat. parts and the release artist, once each.
+func TestNeverSplitSuggestions(t *testing.T) {
+	mb := []credits.MBArtist{{CreditName: "Dream, Ivory"}, {CreditName: "A, B"}, {CreditName: "C, D"}}
+	got := listen(t, resolve.Input{
+		ArtistName: "Dream, Ivory", TrackName: "Song (feat. C, D)", ReleaseName: "Album",
+		ReleaseArtistName: "A, B, dream, ivory", MBArtists: mb,
+	}, rules)
+	if want := []string{"Dream, Ivory", "C, D", "A, B"}; !slices.Equal(got.NeverSplitSuggestions, want) {
+		t.Errorf("NeverSplitSuggestions = %q, want %q", got.NeverSplitSuggestions, want)
+	}
+	if got := listen(t, resolve.Input{ArtistName: "A, B", TrackName: "Song"}, rules); got.NeverSplitSuggestions != nil {
+		t.Errorf("no LB list: NeverSplitSuggestions = %q", got.NeverSplitSuggestions)
 	}
 }

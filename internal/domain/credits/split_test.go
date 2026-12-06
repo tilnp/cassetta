@@ -87,51 +87,76 @@ func TestSplitBoundedWork(t *testing.T) {
 	}
 }
 
-// TestSplitKeepsLBNames: a name from LB's MusicBrainz list that appears whole (as separator-delimited parts) in the
-// split string stays one artist, like a never-split entry (owner decision, 2026-12-06). It only protects: it adds,
-// drops and reorders nothing.
-func TestSplitKeepsLBNames(t *testing.T) {
+// TestSplitIgnoresLBNames: names from LB's MusicBrainz list never keep a split whole; only the never-split list
+// (an admin setting) does (owner decision, 2026-12-06).
+func TestSplitIgnoresLBNames(t *testing.T) {
 	r := credits.DefaultRules()
 	dream := []credits.MBArtist{{CreditName: "Dream, Ivory", MBID: "d"}}
-	cases := []struct {
-		name  string
-		raw   string
-		names []string
-		mb    []credits.MBArtist
-		want  []credits.Artist
-	}{
-		{"whole string", "Dream, Ivory", nil, dream, []credits.Artist{{Name: "Dream, Ivory", MBID: "d"}}},
-		{"inside a longer string", "X, Dream, Ivory • Y", nil, dream, []credits.Artist{{Name: "X"}, {Name: "Dream, Ivory", MBID: "d"}, {Name: "Y"}}},
-		{"by identity fold", "DREAM,  IVORY", nil, dream, []credits.Artist{{Name: "DREAM,  IVORY", MBID: "d"}}},
-		{"only whole parts", "Dream, Ivoryz", nil, dream, []credits.Artist{{Name: "Dream"}, {Name: "Ivoryz"}}},
-		{"no LB list", "Dream, Ivory", nil, nil, []credits.Artist{{Name: "Dream"}, {Name: "Ivory"}}},
-		{"not the submitter's list", "Dream, Ivory", []string{"Dream", "Ivory"}, dream, []credits.Artist{{Name: "Dream"}, {Name: "Ivory"}}},
-		{
-			"an LB name of more than 8 parts is ignored", "a, b, c, d, e, f, g, h, i", nil,
-			[]credits.MBArtist{{CreditName: "a, b, c, d, e, f, g, h, i"}},
-			[]credits.Artist{{Name: "a"}, {Name: "b"}, {Name: "c"}, {Name: "d"}, {Name: "e"}, {Name: "f"}, {Name: "g"}, {Name: "h"}, {Name: "i"}},
-		},
-		{
-			"an LB name of 8 parts counts", "a, b, c, d, e, f, g, h", nil,
-			[]credits.MBArtist{{CreditName: "a, b, c, d, e, f, g, h"}},
-			[]credits.Artist{{Name: "a, b, c, d, e, f, g, h"}},
-		},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got, _ := r.Artists(c.raw, c.names, c.mb); !slices.Equal(got, c.want) {
-				t.Errorf("Artists(%q) = %v, want %v", c.raw, got, c.want)
-			}
-		})
+	if got, _ := r.Artists("Dream, Ivory", nil, dream); !slices.Equal(got, []credits.Artist{{Name: "Dream"}, {Name: "Ivory"}}) {
+		t.Errorf("Artists = %v, want [Dream Ivory]", got)
 	}
 	c := r.Credit("X", nil, dream, []string{"Dream, Ivory"})
-	if want := []credits.Artist{{Name: "X"}, {Name: "Dream, Ivory", MBID: "d"}}; !slices.Equal(c.Artists, want) {
+	if want := []credits.Artist{{Name: "X"}, {Name: "Dream"}, {Name: "Ivory"}}; !slices.Equal(c.Artists, want) {
 		t.Errorf("title feat. part: Credit = %v, want %v", c.Artists, want)
 	}
 }
 
-// TestSplitLBNamesBoundedWork: a huge artist string with a huge LB list (both come from one import line) still
-// splits in roughly linear time.
+// TestNeverSplitSuggestions: an LB name of 2 to 8 parts that appears whole (as separator-delimited parts, by
+// identity fold) in a string being split is recorded, in LB's spelling, as a never-split suggestion for the
+// suggestions UI (iteration 3); names the never-split list already holds are not.
+func TestNeverSplitSuggestions(t *testing.T) {
+	r := credits.DefaultRules()
+	withOverride := credits.DefaultRules()
+	withOverride.Overrides = map[string][]string{"Dream, Ivory": {"Dream", "Ivory"}}
+	mb := func(names ...string) []credits.MBArtist {
+		out := make([]credits.MBArtist, len(names))
+		for i, n := range names {
+			out[i] = credits.MBArtist{CreditName: n}
+		}
+		return out
+	}
+	dream := mb("Dream, Ivory")
+	cases := []struct {
+		name  string
+		rules credits.Rules
+		raw   string
+		names []string
+		mb    []credits.MBArtist
+		feats []string
+		want  []string
+	}{
+		{"whole string", r, "Dream, Ivory", nil, dream, nil, []string{"Dream, Ivory"}},
+		{"inside a longer string", r, "X, Dream, Ivory • Y", nil, dream, nil, []string{"Dream, Ivory"}},
+		{"by identity fold, in LB's spelling", r, "DREAM,  IVORY", nil, dream, nil, []string{"Dream, Ivory"}},
+		{"only whole parts", r, "Dream, Ivoryz", nil, dream, nil, nil},
+		{"no LB list", r, "Dream, Ivory", nil, nil, nil, nil},
+		{"the submitter's list is not split", r, "Dream, Ivory", []string{"Dream", "Ivory"}, dream, nil, nil},
+		{"an override is not split", withOverride, "Dream, Ivory", nil, dream, nil, nil},
+		{"already never-split", r, "Tyler, The Creator, X", nil, mb("Tyler, The Creator"), nil, nil},
+		{"one-part LB names", r, "Klangkarussell, GIVVEN", nil, mb("Klangkarussell", "GIVVEN"), nil, nil},
+		{"a title feat. part", r, "X", nil, dream, []string{"Dream, Ivory"}, []string{"Dream, Ivory"}},
+		{"once", r, "Dream, Ivory • Dream, Ivory", nil, mb("Dream, Ivory", "dream, ivory"), []string{"Dream, Ivory"}, []string{"Dream, Ivory"}},
+		{"overlapping names", r, "A, B, C", nil, mb("A, B", "B, C"), nil, []string{"A, B", "B, C"}},
+		{"more than 8 parts", r, "a, b, c, d, e, f, g, h, i", nil, mb("a, b, c, d, e, f, g, h, i"), nil, nil},
+		{"8 parts", r, "a, b, c, d, e, f, g, h", nil, mb("a, b, c, d, e, f, g, h"), nil, []string{"a, b, c, d, e, f, g, h"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := c.rules.Credit(c.raw, c.names, c.mb, c.feats).NeverSplitSuggestions; !slices.Equal(got, c.want) {
+				t.Errorf("NeverSplitSuggestions = %q, want %q", got, c.want)
+			}
+		})
+	}
+	if got := r.SplitSuggestions("Dream, Ivory, X", dream); !slices.Equal(got, []string{"Dream, Ivory"}) {
+		t.Errorf("SplitSuggestions = %q", got)
+	}
+	if got := withOverride.SplitSuggestions("Dream, Ivory", dream); got != nil {
+		t.Errorf("SplitSuggestions with an override = %q, want none", got)
+	}
+}
+
+// TestSplitLBNamesBoundedWork: a huge artist string with a huge LB list (both come from one import line) is split
+// and scanned for suggestions in roughly linear time.
 func TestSplitLBNamesBoundedWork(t *testing.T) {
 	raw := strings.Repeat("A, ", 300_000/3)
 	var mb []credits.MBArtist
@@ -139,15 +164,15 @@ func TestSplitLBNamesBoundedWork(t *testing.T) {
 		mb = append(mb, credits.MBArtist{CreditName: strings.Repeat("A, ", i%12) + "B"})
 	}
 	mb = append(mb, credits.MBArtist{CreditName: strings.TrimSuffix(raw, ", ")})
-	done := make(chan []credits.Artist, 1)
-	go func() { a, _ := credits.DefaultRules().Artists(raw, nil, mb); done <- a }()
+	done := make(chan credits.Credit, 1)
+	go func() { done <- credits.DefaultRules().Credit(raw, nil, mb, []string{raw}) }()
 	select {
 	case got := <-done:
-		if len(got) != 1 || got[0].Name != "A" {
-			t.Errorf("Artists = %d names, want [A]", len(got))
+		if len(got.Artists) != 1 || got.Artists[0].Name != "A" || got.NeverSplitSuggestions != nil {
+			t.Errorf("Credit = %d names, suggestions %d; want [A], none", len(got.Artists), len(got.NeverSplitSuggestions))
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("Artists of a 300 KB string with 20,000 LB names did not finish within 10 s")
+		t.Fatal("Credit of a 300 KB string with 20,000 LB names did not finish within 10 s")
 	}
 }
 

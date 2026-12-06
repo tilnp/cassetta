@@ -51,7 +51,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | Themes (built-in presets, custom editor, contrast check) | P2 | 3 | M13+ | todo | |
 | Keyboard shortcuts (central registry, help overlay) | P2 | 3 | M13+ | todo | |
 | Search (+ guest toggle) | P2 | 3 | M13+ | todo | |
-| Merge suggestions (same-MBID tier, fuzzy) | P3 | 3 | M13+ | todo | |
+| Merge suggestions (same-MBID tier, fuzzy; `credits.mb_match`) and never-split suggestions (`resolve.Resolved.NeverSplitSuggestions`, ADR-0008) | P3 | 3 | M13+ | todo | |
 | Other importers (Spotify, Last.fm, Maloja) | P4 | later | | deferred | |
 
 ## M0 Foundations (done, PR #1 merged 2026-12-04)
@@ -430,7 +430,7 @@ Still key version 1; golden tables re-pinned. Slices:
       writer escapes non-ASCII quotes too. Done: green.
 - [x] Never-split defaults are "Tyler, The Creator", "Earth, Wind & Fire", "Crosby, Stills, Nash & Young". Test
       `TestDefaultNeverSplit`. Done: green.
-- [ ] LB names no longer keep a split whole: an LB name of 2–8 parts that appears whole in a split string (artist
+- [x] LB names no longer keep a split whole: an LB name of 2–8 parts that appears whole in a split string (artist
       field, release artist, title feats) is recorded as a never-split suggestion (`Credit.NeverSplitSuggestions`,
       `Resolved.NeverSplitSuggestions`) for the iteration-3 suggestions UI. Tests `TestSplitIgnoresLBNames`,
       `TestNeverSplitSuggestions`; resolve golden re-pinned ("Dream, Ivory" and "Klangkarussell, GIVVEN" split).
