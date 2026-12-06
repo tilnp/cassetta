@@ -608,9 +608,11 @@ Slices:
 - [x] `RecomputeExcluded(listenIDs)` (ADR-0012): bit 2 from the visibility of the listen's track, release and credit
       artists, bit 1 kept; `IngestBatch` calls it for inserted and re-resolved listens. Test: bit 2 matches
       visibility after ingest (an excluded track, release and credited artist each). Done: green
-- [ ] Display names (rule above), never for a locked name. Tests: 3 vs 2 plays → the 3; a tie → the spelling heard
-      first, in either ingest order; a locked name never changes; an album-artist-only artist; a spelling that
-      loses its listens through re-resolution gives the name back. Done: green
+- [x] Display names (rule above), never for a locked name. Tests: 3 vs 2 plays → the 3; a tie → the spelling heard
+      first, in either ingest order; a locked name never changes; an album-artist-only artist; a recount after the
+      winning spelling's listens are gone gives the name back. Done: green. Re-resolution moves no spelling: MB data
+      never keys an entity, so a re-mapped listen keeps its artists, track and release. Whatever deletes listens
+      later (full-sync swap, account delete) recounts the names of their entities with `refreshNames`.
 - [ ] `is_compilation` is release-level (M2 re-review): set while any listen of the release resolves its album artist
       to Various Artists; recomputed for releases whose listens were re-resolved. Tests: either ingest order; a
       re-map that drops the MBID clears it unless another listen keeps it. Done: green

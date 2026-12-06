@@ -1,6 +1,7 @@
 package sqlite_test
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -122,3 +123,5 @@ func TestCascadeOwnedRows(t *testing.T) {
 		}
 	})
 }
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }
