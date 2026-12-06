@@ -27,6 +27,12 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	if q.bumpGenerationStmt, err = db.PrepareContext(ctx, bumpGeneration); err != nil {
 		return nil, fmt.Errorf("error preparing query BumpGeneration: %w", err)
 	}
+	if q.createAccountStmt, err = db.PrepareContext(ctx, createAccount); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateAccount: %w", err)
+	}
+	if q.currentAccountStmt, err = db.PrepareContext(ctx, currentAccount); err != nil {
+		return nil, fmt.Errorf("error preparing query CurrentAccount: %w", err)
+	}
 	if q.seedSettingStmt, err = db.PrepareContext(ctx, seedSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SeedSetting: %w", err)
 	}
@@ -44,6 +50,16 @@ func (q *Queries) Close() error {
 	if q.bumpGenerationStmt != nil {
 		if cerr := q.bumpGenerationStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing bumpGenerationStmt: %w", cerr)
+		}
+	}
+	if q.createAccountStmt != nil {
+		if cerr := q.createAccountStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createAccountStmt: %w", cerr)
+		}
+	}
+	if q.currentAccountStmt != nil {
+		if cerr := q.currentAccountStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing currentAccountStmt: %w", cerr)
 		}
 	}
 	if q.seedSettingStmt != nil {
@@ -101,6 +117,8 @@ type Queries struct {
 	db                 DBTX
 	tx                 *sql.Tx
 	bumpGenerationStmt *sql.Stmt
+	createAccountStmt  *sql.Stmt
+	currentAccountStmt *sql.Stmt
 	seedSettingStmt    *sql.Stmt
 	setSettingStmt     *sql.Stmt
 	settingStmt        *sql.Stmt
@@ -111,6 +129,8 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 		db:                 tx,
 		tx:                 tx,
 		bumpGenerationStmt: q.bumpGenerationStmt,
+		createAccountStmt:  q.createAccountStmt,
+		currentAccountStmt: q.currentAccountStmt,
 		seedSettingStmt:    q.seedSettingStmt,
 		setSettingStmt:     q.setSettingStmt,
 		settingStmt:        q.settingStmt,
