@@ -14,7 +14,7 @@ import (
 )
 
 // FormatCharAllowlist names the tracked files (slash paths from the repository root) that may hold a raw format
-// character. It is empty: write such characters as escapes ("​") instead.
+// character. It is empty: write such characters as escapes ("\u200B") instead.
 var FormatCharAllowlist = map[string]bool{}
 
 // FormatChar is a raw invisible format character (Unicode category Cf) in a tracked text file.
