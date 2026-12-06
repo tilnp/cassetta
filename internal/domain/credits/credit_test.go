@@ -65,3 +65,51 @@ func TestCreditNeverEmpty(t *testing.T) {
 		}
 	}
 }
+
+// TestMBMatch: the credit records how LB's MusicBrainz list compares with the credited artists (title feats
+// included), by identity fold, for future merge suggestions (owner decision, 2026-12-06).
+func TestMBMatch(t *testing.T) {
+	r := credits.DefaultRules()
+	mb := func(names ...string) []credits.MBArtist {
+		out := make([]credits.MBArtist, len(names))
+		for i, n := range names {
+			out[i] = credits.MBArtist{CreditName: n}
+		}
+		return out
+	}
+	cases := []struct {
+		name  string
+		raw   string
+		names []string
+		mb    []credits.MBArtist
+		feats []string
+		want  credits.MBMatch
+	}{
+		{"no list", "A, B", nil, nil, nil, credits.MBNone},
+		{"only blank names", "A", nil, mb(" ", ""), nil, credits.MBNone},
+		{"same artists, same order", "A, B", nil, mb("A", "B"), nil, credits.MBAgrees},
+		{"by identity fold", "G-Eazy", nil, mb("G\u2010EAZY"), nil, credits.MBAgrees},
+		{"LB duplicates", "A, B", nil, mb("A", "a", "B"), nil, credits.MBAgrees},
+		{"title feats count", "G-Eazy", nil, mb("G-Eazy", "Kehlani"), []string{"Kehlani"}, credits.MBAgrees},
+		{"another order", "The Walkers, Alan Walker", nil, mb("Alan Walker", "The Walkers"), nil, credits.MBReordered},
+		{"LB lacks a credited artist", "John Summit, Britney Spears", nil, mb("Britney Spears"), nil, credits.MBReordered},
+		{"LB names another artist", "Cloud, Viertel 105", nil, mb("Heino"), nil, credits.MBDisagrees},
+		{"LB adds an artist", "Avicii, Sandro Cavazza", nil, mb("Kygo", "Avicii", "Sandro Cavazza"), nil, credits.MBDisagrees},
+		{"a combined submitter list", "01099, Zachi & Trettmann", []string{"01099, Zachi & Trettmann"}, mb("01099", "Zachi", "Trettmann"), nil, credits.MBDisagrees},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := r.Credit(c.raw, c.names, c.mb, c.feats).MB; got != c.want {
+				t.Errorf("MB = %v, want %v", got, c.want)
+			}
+		})
+	}
+	for m, want := range map[credits.MBMatch]string{
+		credits.MBNone: "none", credits.MBAgrees: "agrees", credits.MBReordered: "reordered",
+		credits.MBDisagrees: "disagrees", credits.MBMatch(99): "MBMatch(99)",
+	} {
+		if m.String() != want {
+			t.Errorf("MBMatch(%d).String() = %q, want %q", int(m), m.String(), want)
+		}
+	}
+}

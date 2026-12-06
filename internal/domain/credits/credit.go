@@ -7,6 +7,7 @@ type Credit struct {
 	Artists    []Artist // artist-field artists in order, then title feat. artists not already credited; never empty
 	Source     Source   // the split step that produced the artist-field artists
 	TitleFeats []string // every name parsed from the title's feat. parts: part of the credit's identity
+	MB         MBMatch  // how LB's MusicBrainz list compares with Artists, for merge suggestions
 }
 
 // featSeparator also splits a title's feat. part: "feat. A & B" credits two artists.
@@ -29,7 +30,7 @@ func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts
 			artists = append(artists, Artist{Name: f, MBID: ids[k]})
 		}
 	}
-	return Credit{Artists: artists, Source: src, TitleFeats: feats}
+	return Credit{Artists: artists, Source: src, TitleFeats: feats, MB: compareMB(mb, artists)}
 }
 
 // TitleFeats splits a title's raw feat. parts into names: the separators plus " & ", with the never-split list

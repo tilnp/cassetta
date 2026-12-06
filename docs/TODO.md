@@ -413,7 +413,7 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
 - [x] An LB name with separators that appears whole (as separator-delimited parts) in the split string stays one
       artist, in the credit and the album artist; only names of at most 8 parts count, so splitting stays linear.
       Tests `TestSplitKeepsLBNames`, a case in `TestSplitBoundedWork`; golden re-pinned. Done: green.
-- [ ] The credit records how LB's list compares (`MBMatch`: none, agrees, order differs, names differ) for future
+- [x] The credit records how LB's list compares (`MBMatch`: none, agrees, order differs, names differ) for future
       merge suggestions. Test `TestMBMatch`; golden re-pinned. Done: green.
 - [ ] `make check` fails on a raw Unicode format character (Cf) in any tracked text file, except an explicit
       allowlist (empty). Tests `TestCheckFormatChars` (fixtures) and `TestTrackedFilesHaveNoFormatChars`. Done:
@@ -471,7 +471,9 @@ maps dash variants to "-"; `make check` rejects raw format characters. Slices:
       mapping columns and re-resolves; the submitted columns never change in either case
 - [ ] Rejections counted per reason: missing msid, fractional `listened_at`, blank artist or track name
       (`resolve.ErrBlankArtist` / `ErrBlankTrack`)
-- [ ] Credit upsert (identity incl. both canonical artist lists, `credit_artists`, primary artist, display name).
+- [ ] Credit upsert (identity incl. both canonical artist lists, `credit_artists`, primary artist, display name,
+      `mb_match` from `resolve.Resolved.MBMatch`; the artists and their order come from the submitted name, LB's
+      list only lends MBIDs, ADR-0008 amendment of 2026-12-06).
       After a merge two folds of one credit can map to one `artist_id` (M2 re-review): dedupe by id, renumber
       positions, keep `UNIQUE(credit_id, artist_id)`.
       Test: the same lists in a different JSON spelling reuse the credit

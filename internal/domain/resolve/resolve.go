@@ -78,6 +78,8 @@ type Resolved struct {
 	Artists []Artist // credited artists in order; the first is the primary artist; never empty
 	Track   Track
 	Release *Release // nil when the listen has no submitted release name
+	// MBMatch is how LB's MusicBrainz list compares with Artists; stored with the credit for merge suggestions.
+	MBMatch credits.MBMatch
 }
 
 // Primary is the credit's primary artist (credits.primary_artist_id).
@@ -111,6 +113,7 @@ func Listen(in Input, rules credits.Rules) (Resolved, error) {
 			TitleFeats:  credits.CanonicalNames(c.TitleFeats),
 		},
 		Artists: make([]Artist, len(c.Artists)),
+		MBMatch: c.MB,
 	}
 	for i, a := range c.Artists {
 		out.Artists[i] = Artist{Name: a.Name, MBID: a.MBID, Key: keys.Fold(a.Name)}
