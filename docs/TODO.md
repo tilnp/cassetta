@@ -647,7 +647,7 @@ Slices:
       `IngestBatch` in batches of 1,000 with the covering indexes, **≥ 10,000 listens/s** (M0 measured 32.7k/s with
       the narrower indexes); below that → stop and ask (ADR-0013 amendment item 6). Done: 15,481 listens/s, recorded
       in ADR-0013 with ANALYZE, a re-map batch, orphan deletes, the timezone rebuild and `cassetta check` at 1M
-- [ ] Docs: architecture.md (status, packages), schema.md (it explains migration `00001`), README (`cassetta check`,
+- [x] Docs: architecture.md (status, packages), schema.md (it explains migration `00001`), README (`cassetta check`,
       `make bench`, `make gen`). Done: `make check` green
 
 ## M4 Auth, setup, settings
