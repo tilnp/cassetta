@@ -565,7 +565,7 @@ Slices:
       package `internal/persistence/sqlite/sqlcgen`; `make gen` regenerates; `make check` runs `sqlc-check` (`sqlc
       diff`). Test `TestSQLCCheckFailsWhenStale` (a temp copy: unchanged → passes; a changed query → fails). Done:
       green
-- [ ] Settings store: `Setting`/`SetSetting` (JSON values), `SeedSettings` (insert-if-absent: timezone from
+- [x] Settings store: `Setting`/`SetSetting` (JSON values), `SeedSettings` (insert-if-absent: timezone from
       `CASSETTA_TIMEZONE`, `key_version` = `keys.Version`, `db_generation` 0, separators, never-split list), called
       by `serve` at startup. Tests: a second seed keeps the admin's value; a missing key → `errs.ErrNotFound`;
       invalid JSON refused. Done: green

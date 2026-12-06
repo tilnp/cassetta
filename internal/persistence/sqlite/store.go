@@ -3,16 +3,40 @@ package sqlite
 import (
 	"context"
 	"io/fs"
+	"sync"
+
+	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
 
 // Store implements the persistence interfaces.
 type Store struct {
 	db         *DB
 	migrations fs.FS
+	read       *sqlcgen.Queries // unprepared, on the read pool
+
+	mu    sync.Mutex
+	write *sqlcgen.Queries // prepared on the writer connection, on first use
 }
 
 // NewStore returns a Store over db; migrations is the binary's migration set (EmbeddedMigrations in production).
-func NewStore(db *DB, migrations fs.FS) *Store { return &Store{db: db, migrations: migrations} }
+func NewStore(db *DB, migrations fs.FS) *Store {
+	return &Store{db: db, migrations: migrations, read: sqlcgen.New(db.Read)}
+}
+
+// writer returns the queries prepared on the writer connection. They are prepared on first use, not in NewStore,
+// because preparing needs the migrated schema; a failed attempt is retried by the next call.
+func (s *Store) writer(ctx context.Context) (*sqlcgen.Queries, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.write == nil {
+		q, err := sqlcgen.Prepare(ctx, s.db.Write)
+		if err != nil {
+			return nil, err
+		}
+		s.write = q
+	}
+	return s.write, nil
+}
 
 // Ping runs a trivial query on the read pool.
 func (s *Store) Ping(ctx context.Context) error {

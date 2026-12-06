@@ -1,0 +1,64 @@
+package settings_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/settings"
+)
+
+type fakeStore struct {
+	persistence.SettingsStore
+	seeded map[string]json.RawMessage
+	err    error
+}
+
+func (f *fakeStore) SeedSettings(_ context.Context, v map[string]json.RawMessage) error {
+	f.seeded = maps.Clone(v)
+	return f.err
+}
+
+func TestDefaults(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Ljubljana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := settings.Defaults(loc)
+	want := map[string]string{
+		persistence.SettingTimezone:     `"Europe/Ljubljana"`,
+		persistence.SettingKeyVersion:   `1`,
+		persistence.SettingDBGeneration: `0`,
+		persistence.SettingSeparators:   `[", ","•"," feat. "," ft. "," featuring "]`,
+		persistence.SettingNeverSplit:   `["Tyler, The Creator","Earth, Wind & Fire","Crosby, Stills, Nash & Young"]`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("Defaults has %d keys, want %d: %v", len(got), len(want), got)
+	}
+	for k, v := range want {
+		if string(got[k]) != v {
+			t.Errorf("%s = %s, want %s", k, got[k], v)
+		}
+	}
+	if string(settings.Defaults(nil)[persistence.SettingTimezone]) != `"UTC"` {
+		t.Error("a nil location must default to UTC")
+	}
+}
+
+func TestSeedWritesTheDefaults(t *testing.T) {
+	f := &fakeStore{}
+	if err := settings.Seed(t.Context(), f, time.UTC); err != nil {
+		t.Fatal(err)
+	}
+	if !maps.EqualFunc(f.seeded, settings.Defaults(time.UTC), func(a, b json.RawMessage) bool { return string(a) == string(b) }) {
+		t.Fatalf("seeded %v", f.seeded)
+	}
+	f.err = errors.New("disk full")
+	if err := settings.Seed(t.Context(), f, time.UTC); err == nil {
+		t.Fatal("a store error was swallowed")
+	}
+}

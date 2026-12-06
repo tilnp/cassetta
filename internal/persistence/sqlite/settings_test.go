@@ -1,0 +1,80 @@
+package sqlite_test
+
+import (
+	"encoding/json"
+	"errors"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+)
+
+var _ persistence.SettingsStore = (*sqlite.Store)(nil)
+
+func migratedStore(t *testing.T) *sqlite.Store {
+	t.Helper()
+	return sqlite.NewStore(migrated(t), sqlite.EmbeddedMigrations())
+}
+
+func TestSettingRoundTrip(t *testing.T) {
+	s := migratedStore(t)
+	if err := s.SetSetting(t.Context(), "theme", json.RawMessage(`{ "name": "dark" }`)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Setting(t.Context(), "theme")
+	if err != nil || string(got) != `{"name":"dark"}` {
+		t.Fatalf("Setting = %s, %v; want the compacted value", got, err)
+	}
+	if err := s.SetSetting(t.Context(), "theme", json.RawMessage(`"light"`)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Setting(t.Context(), "theme"); string(got) != `"light"` {
+		t.Fatalf("after overwrite: %s", got)
+	}
+}
+
+func TestSettingMissingIsNotFound(t *testing.T) {
+	s := migratedStore(t)
+	if _, err := s.Setting(t.Context(), "nope"); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestSetSettingRefusesInvalidJSON(t *testing.T) {
+	s := migratedStore(t)
+	for _, v := range []string{"", "{", `"a" "b"`, "nope"} {
+		if err := s.SetSetting(t.Context(), "theme", json.RawMessage(v)); err == nil {
+			t.Errorf("SetSetting(%q) succeeded", v)
+		}
+	}
+	if _, err := s.Setting(t.Context(), "theme"); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("an invalid value was stored: %v", err)
+	}
+	if err := s.SeedSettings(t.Context(), map[string]json.RawMessage{"a": json.RawMessage(`1`), "b": json.RawMessage(`{`)}); err == nil {
+		t.Fatal("SeedSettings accepted invalid JSON")
+	}
+	if _, err := s.Setting(t.Context(), "a"); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("a failed seed wrote part of its values: %v", err)
+	}
+}
+
+func TestSeedSettingsKeepsSetValues(t *testing.T) {
+	s := migratedStore(t)
+	seed := map[string]json.RawMessage{"timezone": json.RawMessage(`"UTC"`), "key_version": json.RawMessage(`1`)}
+	if err := s.SeedSettings(t.Context(), seed); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting(t.Context(), "timezone", json.RawMessage(`"Europe/Ljubljana"`)); err != nil {
+		t.Fatal(err)
+	}
+	seed["db_generation"] = json.RawMessage(`0`)
+	if err := s.SeedSettings(t.Context(), seed); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"timezone": `"Europe/Ljubljana"`, "key_version": "1", "db_generation": "0"} {
+		if got, err := s.Setting(t.Context(), key); err != nil || string(got) != want {
+			t.Errorf("%s = %s, %v; want %s", key, got, err, want)
+		}
+	}
+}
