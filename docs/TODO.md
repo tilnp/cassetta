@@ -557,7 +557,7 @@ Slices:
       the submitted and LB mapping columns and `UNIQUE(run_id, listened_at, recording_msid)`. Test
       `TestInitSchema`: after `Migrate` the schema holds exactly the planned tables and indexes, `foreign_key_check`
       and `integrity_check` pass, the readiness check reports current. Done: green
-- [ ] Constraints. Tests: `TestOneCurrentAccount` (a second current account is refused, two dormant ones are fine);
+- [x] Constraints. Tests: `TestOneCurrentAccount` (a second current account is refused, two dormant ones are fine);
       `TestRestrictFKs` (deleting an artist, track, release or credit still referenced fails); `TestCascadeOwnedRows`
       (deleting an account removes its listens, sync runs, their staging listens and its import jobs, nothing else;
       deleting an entity removes its keys, a credit its `credit_artists`). Done: green
