@@ -24,11 +24,20 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.addArtistKeyStmt, err = db.PrepareContext(ctx, addArtistKey); err != nil {
+		return nil, fmt.Errorf("error preparing query AddArtistKey: %w", err)
+	}
+	if q.artistByKeyStmt, err = db.PrepareContext(ctx, artistByKey); err != nil {
+		return nil, fmt.Errorf("error preparing query ArtistByKey: %w", err)
+	}
 	if q.bumpGenerationStmt, err = db.PrepareContext(ctx, bumpGeneration); err != nil {
 		return nil, fmt.Errorf("error preparing query BumpGeneration: %w", err)
 	}
 	if q.createAccountStmt, err = db.PrepareContext(ctx, createAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CreateAccount: %w", err)
+	}
+	if q.createArtistStmt, err = db.PrepareContext(ctx, createArtist); err != nil {
+		return nil, fmt.Errorf("error preparing query CreateArtist: %w", err)
 	}
 	if q.currentAccountStmt, err = db.PrepareContext(ctx, currentAccount); err != nil {
 		return nil, fmt.Errorf("error preparing query CurrentAccount: %w", err)
@@ -47,6 +56,16 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.addArtistKeyStmt != nil {
+		if cerr := q.addArtistKeyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing addArtistKeyStmt: %w", cerr)
+		}
+	}
+	if q.artistByKeyStmt != nil {
+		if cerr := q.artistByKeyStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing artistByKeyStmt: %w", cerr)
+		}
+	}
 	if q.bumpGenerationStmt != nil {
 		if cerr := q.bumpGenerationStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing bumpGenerationStmt: %w", cerr)
@@ -55,6 +74,11 @@ func (q *Queries) Close() error {
 	if q.createAccountStmt != nil {
 		if cerr := q.createAccountStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing createAccountStmt: %w", cerr)
+		}
+	}
+	if q.createArtistStmt != nil {
+		if cerr := q.createArtistStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing createArtistStmt: %w", cerr)
 		}
 	}
 	if q.currentAccountStmt != nil {
@@ -116,8 +140,11 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 type Queries struct {
 	db                 DBTX
 	tx                 *sql.Tx
+	addArtistKeyStmt   *sql.Stmt
+	artistByKeyStmt    *sql.Stmt
 	bumpGenerationStmt *sql.Stmt
 	createAccountStmt  *sql.Stmt
+	createArtistStmt   *sql.Stmt
 	currentAccountStmt *sql.Stmt
 	seedSettingStmt    *sql.Stmt
 	setSettingStmt     *sql.Stmt
@@ -128,8 +155,11 @@ func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
 		db:                 tx,
 		tx:                 tx,
+		addArtistKeyStmt:   q.addArtistKeyStmt,
+		artistByKeyStmt:    q.artistByKeyStmt,
 		bumpGenerationStmt: q.bumpGenerationStmt,
 		createAccountStmt:  q.createAccountStmt,
+		createArtistStmt:   q.createArtistStmt,
 		currentAccountStmt: q.currentAccountStmt,
 		seedSettingStmt:    q.seedSettingStmt,
 		setSettingStmt:     q.setSettingStmt,
