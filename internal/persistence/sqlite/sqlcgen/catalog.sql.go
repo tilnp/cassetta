@@ -47,6 +47,36 @@ func (q *Queries) AddCreditArtist(ctx context.Context, arg AddCreditArtistParams
 	return err
 }
 
+const addReleaseKey = `-- name: AddReleaseKey :exec
+INSERT INTO release_keys (scope_artist_id, key, release_id) VALUES (?, ?, ?)
+`
+
+type AddReleaseKeyParams struct {
+	ScopeArtistID int64
+	Key           string
+	ReleaseID     int64
+}
+
+func (q *Queries) AddReleaseKey(ctx context.Context, arg AddReleaseKeyParams) error {
+	_, err := q.exec(ctx, q.addReleaseKeyStmt, addReleaseKey, arg.ScopeArtistID, arg.Key, arg.ReleaseID)
+	return err
+}
+
+const addTrackKey = `-- name: AddTrackKey :exec
+INSERT INTO track_keys (scope_artist_id, key, track_id) VALUES (?, ?, ?)
+`
+
+type AddTrackKeyParams struct {
+	ScopeArtistID int64
+	Key           string
+	TrackID       int64
+}
+
+func (q *Queries) AddTrackKey(ctx context.Context, arg AddTrackKeyParams) error {
+	_, err := q.exec(ctx, q.addTrackKeyStmt, addTrackKey, arg.ScopeArtistID, arg.Key, arg.TrackID)
+	return err
+}
+
 const artistByKey = `-- name: ArtistByKey :one
 SELECT a.id, a.name, a.name_locked
 FROM artist_keys k JOIN artists a ON a.id = k.artist_id
@@ -113,6 +143,46 @@ func (q *Queries) CreateCredit(ctx context.Context, arg CreateCreditParams) (int
 	return id, err
 }
 
+const createRelease = `-- name: CreateRelease :one
+INSERT INTO releases (artist_id, title, is_compilation, created_at) VALUES (?, ?, ?, ?) RETURNING id
+`
+
+type CreateReleaseParams struct {
+	ArtistID      int64
+	Title         string
+	IsCompilation int64
+	CreatedAt     int64
+}
+
+func (q *Queries) CreateRelease(ctx context.Context, arg CreateReleaseParams) (int64, error) {
+	row := q.queryRow(ctx, q.createReleaseStmt, createRelease,
+		arg.ArtistID,
+		arg.Title,
+		arg.IsCompilation,
+		arg.CreatedAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const createTrack = `-- name: CreateTrack :one
+INSERT INTO tracks (artist_id, title, created_at) VALUES (?, ?, ?) RETURNING id
+`
+
+type CreateTrackParams struct {
+	ArtistID  int64
+	Title     string
+	CreatedAt int64
+}
+
+func (q *Queries) CreateTrack(ctx context.Context, arg CreateTrackParams) (int64, error) {
+	row := q.queryRow(ctx, q.createTrackStmt, createTrack, arg.ArtistID, arg.Title, arg.CreatedAt)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const creditByIdentity = `-- name: CreditByIdentity :one
 SELECT id FROM credits
 WHERE raw_name = ? AND artist_names = ? AND mb_artists = ? AND title_feats = ?
@@ -135,4 +205,72 @@ func (q *Queries) CreditByIdentity(ctx context.Context, arg CreditByIdentityPara
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const releaseByKey = `-- name: ReleaseByKey :one
+SELECT r.id, r.title, r.title_locked, r.is_compilation
+FROM release_keys k JOIN releases r ON r.id = k.release_id
+WHERE k.scope_artist_id = ? AND k.key = ?
+`
+
+type ReleaseByKeyParams struct {
+	ScopeArtistID int64
+	Key           string
+}
+
+type ReleaseByKeyRow struct {
+	ID            int64
+	Title         string
+	TitleLocked   int64
+	IsCompilation int64
+}
+
+func (q *Queries) ReleaseByKey(ctx context.Context, arg ReleaseByKeyParams) (ReleaseByKeyRow, error) {
+	row := q.queryRow(ctx, q.releaseByKeyStmt, releaseByKey, arg.ScopeArtistID, arg.Key)
+	var i ReleaseByKeyRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.TitleLocked,
+		&i.IsCompilation,
+	)
+	return i, err
+}
+
+const setCompilation = `-- name: SetCompilation :exec
+UPDATE releases SET is_compilation = ? WHERE id = ?
+`
+
+type SetCompilationParams struct {
+	IsCompilation int64
+	ID            int64
+}
+
+func (q *Queries) SetCompilation(ctx context.Context, arg SetCompilationParams) error {
+	_, err := q.exec(ctx, q.setCompilationStmt, setCompilation, arg.IsCompilation, arg.ID)
+	return err
+}
+
+const trackByKey = `-- name: TrackByKey :one
+SELECT t.id, t.title, t.title_locked
+FROM track_keys k JOIN tracks t ON t.id = k.track_id
+WHERE k.scope_artist_id = ? AND k.key = ?
+`
+
+type TrackByKeyParams struct {
+	ScopeArtistID int64
+	Key           string
+}
+
+type TrackByKeyRow struct {
+	ID          int64
+	Title       string
+	TitleLocked int64
+}
+
+func (q *Queries) TrackByKey(ctx context.Context, arg TrackByKeyParams) (TrackByKeyRow, error) {
+	row := q.queryRow(ctx, q.trackByKeyStmt, trackByKey, arg.ScopeArtistID, arg.Key)
+	var i TrackByKeyRow
+	err := row.Scan(&i.ID, &i.Title, &i.TitleLocked)
+	return i, err
 }

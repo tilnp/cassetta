@@ -78,3 +78,64 @@ func (t *Tx) CreateCredit(ctx context.Context, c persistence.NewCredit) (int64, 
 
 // nullString stores "" as NULL.
 func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
+
+// TrackByKey is the track with key under scopeArtistID.
+func (t *Tx) TrackByKey(ctx context.Context, scopeArtistID int64, key string) (persistence.Entity, bool, error) {
+	r, err := t.q.TrackByKey(ctx, sqlcgen.TrackByKeyParams{ScopeArtistID: scopeArtistID, Key: key})
+	if errors.Is(err, sql.ErrNoRows) {
+		return persistence.Entity{}, false, nil
+	}
+	if err != nil {
+		return persistence.Entity{}, false, fmt.Errorf("sqlite: track by key: %w", err)
+	}
+	return persistence.Entity{ID: r.ID, Name: r.Title, Locked: r.TitleLocked == 1}, true, nil
+}
+
+// CreateTrack creates a track with its first key, scoped to its artist.
+func (t *Tx) CreateTrack(ctx context.Context, artistID int64, key, title string, now time.Time) (persistence.Entity, error) {
+	id, err := t.q.CreateTrack(ctx, sqlcgen.CreateTrackParams{ArtistID: artistID, Title: title, CreatedAt: now.Unix()})
+	if err != nil {
+		return persistence.Entity{}, fmt.Errorf("sqlite: create track: %w", err)
+	}
+	if err := t.q.AddTrackKey(ctx, sqlcgen.AddTrackKeyParams{ScopeArtistID: artistID, Key: key, TrackID: id}); err != nil {
+		return persistence.Entity{}, fmt.Errorf("sqlite: add track key: %w", err)
+	}
+	return persistence.Entity{ID: id, Name: title}, nil
+}
+
+// ReleaseByKey is the release with key under scopeArtistID.
+func (t *Tx) ReleaseByKey(ctx context.Context, scopeArtistID int64, key string) (persistence.Release, bool, error) {
+	r, err := t.q.ReleaseByKey(ctx, sqlcgen.ReleaseByKeyParams{ScopeArtistID: scopeArtistID, Key: key})
+	if errors.Is(err, sql.ErrNoRows) {
+		return persistence.Release{}, false, nil
+	}
+	if err != nil {
+		return persistence.Release{}, false, fmt.Errorf("sqlite: release by key: %w", err)
+	}
+	return persistence.Release{
+		Entity:        persistence.Entity{ID: r.ID, Name: r.Title, Locked: r.TitleLocked == 1},
+		IsCompilation: r.IsCompilation == 1,
+	}, true, nil
+}
+
+// CreateRelease creates a release with its first key, scoped to its album artist.
+func (t *Tx) CreateRelease(ctx context.Context, artistID int64, key, title string, compilation bool, now time.Time) (persistence.Release, error) {
+	id, err := t.q.CreateRelease(ctx, sqlcgen.CreateReleaseParams{
+		ArtistID: artistID, Title: title, IsCompilation: boolInt(compilation), CreatedAt: now.Unix(),
+	})
+	if err != nil {
+		return persistence.Release{}, fmt.Errorf("sqlite: create release: %w", err)
+	}
+	if err := t.q.AddReleaseKey(ctx, sqlcgen.AddReleaseKeyParams{ScopeArtistID: artistID, Key: key, ReleaseID: id}); err != nil {
+		return persistence.Release{}, fmt.Errorf("sqlite: add release key: %w", err)
+	}
+	return persistence.Release{Entity: persistence.Entity{ID: id, Name: title}, IsCompilation: compilation}, nil
+}
+
+// SetCompilation sets or clears a release's is_compilation.
+func (t *Tx) SetCompilation(ctx context.Context, releaseID int64, compilation bool) error {
+	if err := t.q.SetCompilation(ctx, sqlcgen.SetCompilationParams{IsCompilation: boolInt(compilation), ID: releaseID}); err != nil {
+		return fmt.Errorf("sqlite: set compilation: %w", err)
+	}
+	return nil
+}
