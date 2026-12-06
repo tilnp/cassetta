@@ -569,7 +569,7 @@ Slices:
       `CASSETTA_TIMEZONE`, `key_version` = `keys.Version`, `db_generation` 0, separators, never-split list), called
       by `serve` at startup. Tests: a second seed keeps the admin's value; a missing key → `errs.ErrNotFound`;
       invalid JSON refused. Done: green
-- [ ] `db_generation` (ADR-0013): `Store.Write(ctx, fn)` runs one write transaction; `tx.StatsChanged()` makes the
+- [x] `db_generation` (ADR-0013): `Store.Write(ctx, fn)` runs one write transaction; `tx.StatsChanged()` makes the
       commit bump the generation once. Tests: two marks bump once; `SetSetting("theme", …)` doesn't bump; a
       rolled-back write doesn't; another connection reads the new value. (Session writes join in M4, with the same
       test.) Done: green

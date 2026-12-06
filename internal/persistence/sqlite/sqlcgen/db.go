@@ -24,6 +24,9 @@ func New(db DBTX) *Queries {
 func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 	q := Queries{db: db}
 	var err error
+	if q.bumpGenerationStmt, err = db.PrepareContext(ctx, bumpGeneration); err != nil {
+		return nil, fmt.Errorf("error preparing query BumpGeneration: %w", err)
+	}
 	if q.seedSettingStmt, err = db.PrepareContext(ctx, seedSetting); err != nil {
 		return nil, fmt.Errorf("error preparing query SeedSetting: %w", err)
 	}
@@ -38,6 +41,11 @@ func Prepare(ctx context.Context, db DBTX) (*Queries, error) {
 
 func (q *Queries) Close() error {
 	var err error
+	if q.bumpGenerationStmt != nil {
+		if cerr := q.bumpGenerationStmt.Close(); cerr != nil {
+			err = fmt.Errorf("error closing bumpGenerationStmt: %w", cerr)
+		}
+	}
 	if q.seedSettingStmt != nil {
 		if cerr := q.seedSettingStmt.Close(); cerr != nil {
 			err = fmt.Errorf("error closing seedSettingStmt: %w", cerr)
@@ -90,19 +98,21 @@ func (q *Queries) queryRow(ctx context.Context, stmt *sql.Stmt, query string, ar
 }
 
 type Queries struct {
-	db              DBTX
-	tx              *sql.Tx
-	seedSettingStmt *sql.Stmt
-	setSettingStmt  *sql.Stmt
-	settingStmt     *sql.Stmt
+	db                 DBTX
+	tx                 *sql.Tx
+	bumpGenerationStmt *sql.Stmt
+	seedSettingStmt    *sql.Stmt
+	setSettingStmt     *sql.Stmt
+	settingStmt        *sql.Stmt
 }
 
 func (q *Queries) WithTx(tx *sql.Tx) *Queries {
 	return &Queries{
-		db:              tx,
-		tx:              tx,
-		seedSettingStmt: q.seedSettingStmt,
-		setSettingStmt:  q.setSettingStmt,
-		settingStmt:     q.settingStmt,
+		db:                 tx,
+		tx:                 tx,
+		bumpGenerationStmt: q.bumpGenerationStmt,
+		seedSettingStmt:    q.seedSettingStmt,
+		setSettingStmt:     q.setSettingStmt,
+		settingStmt:        q.settingStmt,
 	}
 }
