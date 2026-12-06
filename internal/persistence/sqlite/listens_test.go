@@ -1,0 +1,99 @@
+package sqlite_test
+
+import (
+	"encoding/json"
+	"errors"
+	"maps"
+	"slices"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+)
+
+func TestInsertAndFindListen(t *testing.T) {
+	db := catalogFixture(t) // account 1, track 1, release 1, credit 1
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	full := persistence.NewListen{
+		AccountID: 1, ListenedAt: 200, RecordingMSID: "msid", InsertedAt: 201, ArtistName: "A", TrackName: "T",
+		ReleaseName: "R", ReleaseArtistName: "RA", ArtistNames: `["A"]`, ReleaseGroupMBID: "rg", DurationMS: 1000,
+		Origin: listen.OriginAPI, LocalTS: 3800, TrackID: 1, ReleaseID: 1, CreditID: 1,
+		Mapping: persistence.MappingColumns{
+			RecordingMBID: "rec", ReleaseMBID: "rel", CAAReleaseMBID: "caa", ArtistMBIDs: `["a"]`, MBArtists: `[{}]`,
+		},
+	}
+	bare := persistence.NewListen{
+		AccountID: 1, ListenedAt: 300, RecordingMSID: "msid", ArtistName: "A", TrackName: "T",
+		Origin: listen.OriginExport, LocalTS: 300, TrackID: 1, CreditID: 1,
+	}
+	inTx(t, s, func(tx persistence.Tx) {
+		if _, found, err := tx.FindListen(t.Context(), 1, 200, "msid"); err != nil || found {
+			t.Fatalf("FindListen before the insert: %v %v", found, err)
+		}
+		id, err := tx.InsertListen(t.Context(), full)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, found, err := tx.FindListen(t.Context(), 1, 200, "msid")
+		if err != nil || !found || got.ID != id || got.Mapping != full.Mapping {
+			t.Fatalf("FindListen = %+v %v %v", got, found, err)
+		}
+		if _, err := tx.InsertListen(t.Context(), bare); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.InsertListen(t.Context(), full); err == nil {
+			t.Fatal("a second copy of a listen was inserted")
+		}
+		if got, _, _ := tx.FindListen(t.Context(), 1, 300, "msid"); got.Mapping != (persistence.MappingColumns{}) {
+			t.Fatalf("NULL mapping columns read back as %+v", got.Mapping)
+		}
+	})
+	got := queryStrings(t, db, `SELECT quote(inserted_at) || quote(release_name) || quote(release_artist_name) ||
+		quote(artist_names) || quote(release_group_mbid) || quote(duration_ms) || quote(recording_mbid) ||
+		quote(release_mbid) || quote(caa_release_mbid) || quote(artist_mbids) || quote(mb_artists) || quote(release_id) ||
+		' ' || origin || ' ' || local_ts || ' ' || excluded
+		FROM listens WHERE listened_at IN (200, 300) ORDER BY listened_at`)
+	want := []string{
+		`201'R''RA''["A"]''rg'1000'rec''rel''caa''["a"]''[{}]'1 api 3800 0`,
+		`NULLNULLNULLNULLNULLNULLNULLNULLNULLNULLNULLNULL export 300 0`,
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("stored columns:\n got %q\nwant %q", got, want)
+	}
+}
+
+func TestSettingAndOverridesInTx(t *testing.T) {
+	db := migrated(t)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db, `INSERT INTO credit_split_overrides (raw_name, names) VALUES ('A & B', '["A","B"]'), ('C', '["C"]')`)
+	inTx(t, s, func(tx persistence.Tx) {
+		if _, err := tx.Setting(t.Context(), "timezone"); !errors.Is(err, errs.ErrNotFound) {
+			t.Fatalf("an unset setting: %v", err)
+		}
+		o, err := tx.CreditOverrides(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string][]string{"A & B": {"A", "B"}, "C": {"C"}}
+		if !maps.EqualFunc(o, want, slices.Equal) {
+			t.Fatalf("overrides %v, want %v", o, want)
+		}
+	})
+	exec(t, db, `INSERT INTO credit_split_overrides (raw_name, names) VALUES ('D', 'not json')`)
+	if err := s.Write(t.Context(), func(tx persistence.Tx) error {
+		_, err := tx.CreditOverrides(t.Context())
+		return err
+	}); err == nil {
+		t.Fatal("a malformed override was read")
+	}
+	exec(t, db, `DELETE FROM credit_split_overrides`, `INSERT INTO settings (key, value) VALUES ('timezone', '"UTC"')`)
+	inTx(t, s, func(tx persistence.Tx) {
+		v, err := tx.Setting(t.Context(), "timezone")
+		var tz string
+		if err != nil || json.Unmarshal(v, &tz) != nil || tz != "UTC" {
+			t.Fatalf("Setting = %s, %v", v, err)
+		}
+	})
+}
