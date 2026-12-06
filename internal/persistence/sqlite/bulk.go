@@ -25,3 +25,32 @@ func (s *Store) AfterBulkWrite(ctx context.Context, kind persistence.BulkKind) e
 	}
 	return nil
 }
+
+// reloadStatistics changes the schema and changes it back. SQLite loads the planner's statistics (sqlite_stat1,
+// sqlite_stat4) with the schema, and ANALYZE refilling existing tables doesn't change the schema cookie: without
+// this the read pool would plan with the statistics it first loaded until the process restarts. A changed cookie
+// makes every connection reload the schema, statistics included, before its next statement.
+var reloadStatistics = []string{
+	"CREATE VIEW cassetta_reload_statistics AS SELECT 1",
+	"DROP VIEW cassetta_reload_statistics",
+}
+
+// maintain runs a maintenance statement on the writer, then makes every connection load the new statistics, in
+// one transaction.
+func (s *Store) maintain(ctx context.Context, query string) (err error) {
+	tx, err := s.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	for _, q := range append([]string{query}, reloadStatistics...) {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}

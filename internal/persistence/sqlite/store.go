@@ -14,16 +14,13 @@ type Store struct {
 	read       *sqlcgen.Queries // on the read pool
 	writeQ     *sqlcgen.Queries // on the writer, outside a transaction (single statements)
 
-	bulkExec func(ctx context.Context, query string) error // AfterBulkWrite's statement, on the writer
+	bulkExec func(ctx context.Context, query string) error // AfterBulkWrite's statement (maintain in production)
 }
 
 // NewStore returns a Store over db; migrations is the binary's migration set (EmbeddedMigrations in production).
 func NewStore(db *DB, migrations fs.FS) *Store {
 	s := &Store{db: db, migrations: migrations, read: sqlcgen.New(db.Read), writeQ: sqlcgen.New(db.Write)}
-	s.bulkExec = func(ctx context.Context, query string) error {
-		_, err := s.db.Write.ExecContext(ctx, query)
-		return err
-	}
+	s.bulkExec = s.maintain
 	return s
 }
 
