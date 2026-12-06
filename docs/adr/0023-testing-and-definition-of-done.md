@@ -1,6 +1,6 @@
 # 0023. Testing and the definition of done
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06))
 - **Date:** 2026-12-04
 
 ## Context
@@ -40,3 +40,11 @@ regression must show up right after the change that caused it.
 
 - Slower first steps, fewer surprises later.
 - Playwright and axe are added with the first UI flow (M1 smoke test).
+
+## Amendment (2026-12-06)
+
+A push once went out with `make check` failing: the command that ran the gate didn't stop on its failure. The
+owner decided on 2026-12-06 that the gate is enforced, not only required: `.githooks/pre-push` runs `make check`
+and blocks the push when it fails (`make hooks` enables it with the others). The draft `WIP:` exception above is
+the only reason to skip it, with `git push --no-verify`. `make check` also includes `cfcheck`, which fails on a raw
+Unicode format character (category Cf) in any tracked or untracked, not ignored text file.

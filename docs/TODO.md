@@ -437,7 +437,7 @@ Still key version 1; golden tables re-pinned. Slices:
       ADR-0008. Done: green.
 - [x] `cfcheck` also checks untracked files that git doesn't ignore (`git ls-files --cached --others
       --exclude-standard`). Test `TestRepoFiles` on a fixture repository. Done: green.
-- [ ] `.githooks/pre-push` runs `make check` and blocks the push on failure. Test `TestPrePushHook` (a stub `make`
+- [x] `.githooks/pre-push` runs `make check` and blocks the push on failure. Test `TestPrePushHook` (a stub `make`
       on PATH: failing blocks, passing allows, `check` is the target). CLAUDE.md, README, ADR-0023. Done: green.
 - [ ] Section 4 of `local/m2-key-report.md` regenerated (with the never-split suggestions); handoff. Done: `make
       check` green, pushed.
