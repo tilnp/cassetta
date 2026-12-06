@@ -1,6 +1,7 @@
 # 0009. Track and release identity
 
-- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); known
+  limitation recorded 2026-12-06 (see [Consequences](#consequences))
 - **Date:** 2026-12-04
 
 ## Context
@@ -34,6 +35,11 @@ a different artist on every track; grouping a compilation by track artist splits
 ## Consequences
 
 - Top tracks merges a song's single and album versions; top albums keeps releases apart unless edited.
+- **Known limitation: different songs with one primary artist and one title are one track.** The key holds only
+  the primary artist and the title key, so co-artists and MBIDs never split a track (ADR-0007). In the M2 key
+  report (2026-12-06) David Guetta's "Together" with Hypaton and Bonnie Tyler (30 plays) and his "Together" with
+  MORTEN (1 play), two songs, are one track. The owner accepted this on 2026-12-06: the repair is the admin's
+  **split-off** edit (M11), which is replayable, so it survives a rebuild (ADR-0028).
 
 ## Amendment (2026-12-05)
 
