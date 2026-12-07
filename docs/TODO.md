@@ -16,7 +16,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
-| M3 | Persistence + ingest | 1 | in progress | |
+| M3 | Persistence + ingest | 1 | blocked (open question 18) | |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
@@ -706,6 +706,59 @@ minor at confidence ≥ 50, each verified with a failing test and fixed in its o
       Test `TestAfterBulkWriteReachesTheReadPool` (a pinned reader's plan follows the writer's after a second
       ANALYZE)
 
+Pass 1, dropped below confidence 50: `CleanUp` counts a delete of an id that doesn't exist (45: no caller reports
+the counts yet; M6 and M9 will); the check and `RebuildLocalTS` cursors start after id 0 (30: ingest never writes
+an id ≤ 0; M9's restore must validate ids); artist cleanup scans the unindexed `artist_id` columns per candidate
+(25: a re-map leaves few candidates; M9's account delete should reconsider); `CreateArtist`/`CreateCredit`/… keep
+their first row when a later insert fails and the caller commits anyway (25: every caller rolls back on error); a
+credit-rules change without the rebuild ADR-0008/0028 require can leave an orphan artist (35: rules change only
+with a rebuild, M11); a `listened_at` in [0, 43199] west of UTC gives a negative `local_ts` (30: noted on M7, whose
+period math must floor); a non-integer value stored in an INTEGER column (no STRICT tables) is quoted by the Scan
+error `cassetta check` prints (35: only a hand-edited database); a failed job-lock release after the timezone
+commit is returned as an error (30).
+
+Pass 2 (fresh `bug-reviewer`s on the changed areas): "listen validation, release resolution, ingest names" and
+"store maintenance and invariant checks": no finding at confidence ≥ 50 (dropped: invalid UTF-8 in a raw artist
+list resolves differently from its stored canonical form, 20: every source decodes JSON, which replaces it; the
+check cursors again, 30). "Timezone names, check CLI, synth": no critical or major; 1 minor at confidence 50,
+verified with a failing test, and blocked on an owner decision; 2 dropped (`serve` writes the settings seed to a
+database a newer version migrated, 30: `/readyz` answers 503, no ADR says serve must refuse; `cassetta check` opens
+the writer pool, so it can't run on a read-only mount, 25):
+
+- [ ] **Blocked (owner decision, ADR-0014):** zone rules come from the environment. `time.LoadLocation` prefers
+      `$ZONEINFO` and the host's zoneinfo (the image's Debian tzdata) over the binary's embedded copy, and nothing
+      records which tzdata computed `local_ts`. After a tzdata update that changes a zone's rules (Paraguay 2025,
+      Egypt 2023, Kazakhstan 2024), stored listens keep the old offset, `cassetta check` reports them, and a
+      rebuild gives other values. Verified: with `ZONEINFO` naming a zip whose `Europe/Ljubljana` holds Tokyo's
+      rules, `LoadZone("Europe/Ljubljana")` puts a January listen at +9 h. See open question 18
+
+### Handoff (M3, 2026-12-07)
+
+- **Done:** every M3 slice: migration `00001` (the iteration-1 schema), settings and their seed, `db_generation`,
+  the job lock, accounts, find-or-create of artists, credits, tracks and releases by key, `IngestBatch` (validate,
+  dedupe, resolve, store; a sync copy with a new mapping re-resolves), the excluded bit, display names,
+  compilations, orphan cleanup, statistics after bulk writes, the timezone rebuild, `cassetta check`, the ingest
+  property test, `internal/synth` and `make bench` (16.2k listens/s at 1M, floor 10k). Reviews: `/code-review`
+  (5 fixes), `/security-review` (no finding), full-area `bug-reviewer` pass 1 (4 areas, 7 fixes) and pass 2 (3
+  changed areas, no critical or major). `make check` green.
+- **PR:** draft, `WIP:` (blocked on open question 18).
+- **Blocker:** open question 18, which tzdata decides `local_ts` and what a change of its rules triggers. The
+  verified finding is in "Review (2026-12-06)". Once the owner answers: implement it as a slice (or, for "accept
+  the drift", document it in ADR-0014 and schema.md), tick the item, `make check`, mark the PR ready.
+- **Open, not blocking:** question 19 (excluded listens and display names).
+- **Decisions taken in M3 for the owner to confirm in review:** the deterministic display-name tie-break (most
+  plays, first heard, byte order); the `invalid_listened_at` reason (ADR-0006 amendment); only canonical MBIDs
+  become entity attributes, and an artist's MBIDs come from its credits; ingest refuses a database of another key
+  version (`ErrKeyVersion`); `duration_ms` outside (0, 24 h] and `inserted_at` outside `listened_at`'s range are
+  stored as NULL; `cassetta check` exits 0 clean, 1 broken or not runnable, 2 usage, and refuses a database of
+  other migrations; a failed ANALYZE after a committed timezone rebuild is logged, not returned; an artist that
+  scopes a key counts as used; a write transaction prepares each query once (no package-level prepared
+  statements); the re-ingest property is stated precisely (a stale re-map may give a credit a new id); timezone
+  names must be canonical (`LoadZone`); a broken foreign key in a table without rowids is reported without ids;
+  `AfterBulkWrite` changes the schema and back so the read pool reloads the statistics.
+- **Next:** the owner answers question 18; a session resolves it on this branch and marks the PR ready. M4 after
+  the merge.
+
 ## M4 Auth, setup, settings
 
 - [ ] `cassetta hash-password` (argon2id). Test: the output verifies; parameters match ADR-0015
@@ -789,7 +842,9 @@ minor at confidence ≥ 50, each verified with a failing test and fixed in its o
 ## M7 Stats API
 
 - [ ] Timeframe → `local_ts` range: presets, calendar anchors (ISO weeks), custom, all time. Tests per kind, incl. a
-      DST day and ISO week 53
+      DST day and ISO week 53. Day, hour and weekday math floors: `local_ts` is negative for a listen in
+      1970-01-01's first hours west of UTC (`listened_at` ≥ 0), and SQLite's `/` and `%` truncate toward zero
+      (M3 review)
 - [ ] Fuzz test for the timeframe parser (ADR-0023): no panic; every accepted input gives a range with start < end
 - [ ] Guest timeframe visibility enforced in the service; test per kind
 - [ ] Top artists (per credit first), `RANK() OVER`, total, `limit ≤ 500`, `offset`. Tests: a two-artist credit
@@ -879,7 +934,8 @@ already known:
 
 ## Open questions
 
-All settled: on 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11.
+On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
+from the M3 review (2026-12-07).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -902,3 +958,5 @@ All settled: on 2026-12-04 the owner accepted the plan defaults (PR #1 review) a
 | 15 | Pre-apply snapshots: keep 5 | Yes | settled |
 | 16 | GitHub repo private under `tilnp`; the owner merges | Yes | settled |
 | 17 | PR size: one per milestone | Yes, opened when the milestone is complete; a draft `WIP:` PR when blocked | settled |
+| 18 | Which tzdata decides `local_ts`, and what happens when its rules change (ADR-0014)? | Proposed: pin the rules to the Go toolchain's tzdata (the image sets `ZONEINFO` to its `zoneinfo.zip`), store a fingerprint of the configured zone's rules with the setting, and at startup rebuild `local_ts` under the job lock when it changed. Alternative: accept the drift, document it; `cassetta check` reports it and re-setting the zone repairs it | open, blocks M3 |
+| 19 | Do excluded listens count towards display names (ADR-0012 "counts nowhere")? | Proposed: yes, as implemented: a name is the submitted spelling, not a statistic, and an excluded entity still needs a name | open |
