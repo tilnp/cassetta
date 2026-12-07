@@ -993,8 +993,8 @@ Slices:
       white space at either end); the log never names it. Tests: a guest → 401; a second setup → 409; concurrent setups → one 201; a username that is
       empty, over 64 characters, padded with spaces or holds a control or format character → 400 naming
       `/lbUsername`. Done: green
-- [ ] Spec-generated tests: every admin-only operation refuses a guest (no cookie, a malformed cookie, an expired
-      session) with 401 even with the CSRF header; with a valid session it is not refused; every mutation without the
+- [x] Spec-generated tests: every admin-only operation refuses a guest (no cookie, a malformed cookie, an expired
+      session; also an unknown token and an idle session) with 401 even with the CSRF header; with a valid session it is not refused; every mutation without the
       CSRF header → 403. A test spec with an operation the gate doesn't protect makes it fail. Done: green
 - [ ] Settings read (spec first): `GET /api/settings` (admin): LB username, timezone and its rebuild status, guest
       timeframes, sync schedule. Tests: a fresh database's defaults; a guest → 401. Done: green
