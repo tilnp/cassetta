@@ -3,14 +3,13 @@ package time_test
 import (
 	"testing"
 	"time"
-	_ "time/tzdata" // hermetic: the zones below don't depend on the machine's zoneinfo
 
 	dtime "github.com/tilnp/cassetta/internal/domain/time"
 )
 
 func zone(t *testing.T, name string) *time.Location {
 	t.Helper()
-	loc, err := time.LoadLocation(name)
+	loc, err := dtime.LoadZone(name) // the embedded tzdata: the zones below don't depend on the machine's zoneinfo
 	if err != nil {
 		t.Fatal(err)
 	}

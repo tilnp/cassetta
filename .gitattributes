@@ -1,2 +1,5 @@
 # Golden tables are pinned by their SHA-256 (internal/domain/keys): never convert their line endings.
 *.golden -text diff
+
+# zoneinfo.zip (internal/domain/time) is the Go toolchain's tz database, byte for byte (ADR-0014).
+*.zip binary
