@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -57,11 +58,44 @@ package time
 // TZDataVersion is the IANA tzdata release of zoneinfo.zip: DATA= in the Go toolchain's lib/time/update.bash.
 const TZDataVersion = %q
 `, m[1])
-	if err := os.WriteFile(filepath.Join(dir, "zoneinfo.zip"), zipData, 0o644); err != nil { //nolint:gosec // a source file
-		return "", err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "tzdata_version.go"), src.Bytes(), 0o644); err != nil { //nolint:gosec // a source file
+	if err := replaceBoth(dir, map[string][]byte{"zoneinfo.zip": zipData, "tzdata_version.go": src.Bytes()}); err != nil {
 		return "", err
 	}
 	return string(m[1]), nil
+}
+
+// replaceBoth replaces zoneinfo.zip and tzdata_version.go in dir together: both are written to temporary files first
+// (a full disk fails there), then renamed; when the second rename fails, the old zip is put back. Never a new zip
+// with the old version, or a truncated zip.
+func replaceBoth(dir string, files map[string][]byte) (err error) {
+	tmp := map[string]string{}
+	defer func() {
+		for _, t := range tmp {
+			_ = os.Remove(t) // gone after a successful rename
+		}
+	}()
+	for _, name := range []string{"zoneinfo.zip", "tzdata_version.go"} {
+		f, err := os.CreateTemp(dir, "."+name+".*")
+		if err != nil {
+			return err
+		}
+		tmp[name] = f.Name()
+		_, werr := f.Write(files[name])
+		if err := errors.Join(werr, f.Chmod(0o644), f.Close()); err != nil {
+			return err
+		}
+	}
+	zipPath := filepath.Join(dir, "zoneinfo.zip")
+	old, readErr := os.ReadFile(zipPath)                            //nolint:gosec // the package directory given on the command line
+	if err := os.Rename(tmp["zoneinfo.zip"], zipPath); err != nil { //nolint:gosec // the package directory given on the command line
+		return err
+	}
+	//nolint:gosec // the package directory given on the command line
+	if err := os.Rename(tmp["tzdata_version.go"], filepath.Join(dir, "tzdata_version.go")); err != nil {
+		if readErr == nil {
+			err = errors.Join(err, os.WriteFile(zipPath, old, 0o644)) //nolint:gosec // a source file
+		}
+		return err
+	}
+	return nil
 }

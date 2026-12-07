@@ -55,3 +55,26 @@ func TestRunFailsWithoutAVersion(t *testing.T) {
 		t.Error("a GOROOT without lib/time: no error")
 	}
 }
+
+// TestRunWritesBothOrNeither: when a file can't be written, the old pair stays (M3 re-review): never a new zip
+// with the old version, or a truncated zip.
+func TestRunWritesBothOrNeither(t *testing.T) {
+	root := fakeGOROOT(t, "DATA=2031b\n")
+	out := t.TempDir()
+	if err := os.WriteFile(filepath.Join(out, "zoneinfo.zip"), []byte("old zip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(out, "tzdata_version.go"), 0o750); err != nil { // can't be replaced by a file
+		t.Fatal(err)
+	}
+	if _, err := run(root, out); err == nil {
+		t.Fatal("run succeeded")
+	}
+	if got, err := os.ReadFile(filepath.Join(out, "zoneinfo.zip")); err != nil || string(got) != "old zip" {
+		t.Fatalf("zoneinfo.zip = %q, %v; want the old one", got, err)
+	}
+	entries, _ := os.ReadDir(out)
+	if len(entries) != 2 {
+		t.Fatalf("%d entries left in the directory, want the old two", len(entries))
+	}
+}
