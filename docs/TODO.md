@@ -1048,8 +1048,10 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       operations (now declared). Spec-generated test `TestEveryAnswerIsDeclared` (every operation as the admin, every
       answer validated against the spec; a new operation with a body needs a sample one), and the guard test now
       validates its 401 and 403 answers too
-- [ ] A JSON body must be UTF-8 without lone surrogate escapes (RFC 8259, RFC 7493): 400 `parse`, so no string is
-      silently stored with U+FFFD (C, 70). Test `TestStrictJSONRefusesInvalidUnicode`
+- [x] A JSON body must be UTF-8 without lone surrogate escapes (RFC 8259, RFC 7493): 400 `parse`, so no string is
+      silently stored with U+FFFD (C, 70). Tests `TestStrictJSONRefusesInvalidUnicode`, `TestSetupRefusesInvalidUnicode`,
+      `FuzzStrictJSON` (1.2M inputs, no panic). Where else: every JSON body goes through this check; no operation
+      takes a string parameter yet, so M7 has a slice for them
 - [ ] `CASSETTA_ADMIN_PASSWORD_HASH_FILE` unreadable (or set twice) reports that error only, not also "required"
       (code-review nit). Test `TestAdminHashFileErrorIsNotAlsoRequired`
 
@@ -1117,6 +1119,9 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       1970-01-01's first hours west of UTC (`listened_at` ≥ 0), and SQLite's `/` and `%` truncate toward zero
       (M3 review)
 - [ ] Fuzz test for the timeframe parser (ADR-0023): no panic; every accepted input gives a range with start < end
+- [ ] A string query or path parameter (the first ones come here) that isn't valid UTF-8 after percent-decoding is a
+      400 naming it, as JSON bodies are since the M4 review: the generated binder would pass it on altered or as is.
+      Test per parameter kind
 - [ ] Guest timeframe visibility enforced in the service; test per kind
 - [ ] Top artists (per credit first), `RANK() OVER`, total, `limit ≤ 500`, `offset`. Tests: a two-artist credit
       counts for both; hidden entities left out; ties share a rank

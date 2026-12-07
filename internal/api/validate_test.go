@@ -85,7 +85,7 @@ paths:
         "200": {description: ok}
 `
 
-func loadTestSpec(t *testing.T) *openapi3.T {
+func loadTestSpec(t testing.TB) *openapi3.T {
 	t.Helper()
 	doc, err := openapi3.NewLoader().LoadFromData([]byte(testSpec))
 	if err != nil {

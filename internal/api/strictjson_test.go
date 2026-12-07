@@ -14,7 +14,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api/gen"
 )
 
-func strictChain(t *testing.T, limit int64) http.Handler {
+func strictChain(t testing.TB, limit int64) http.Handler {
 	t.Helper()
 	v, err := api.NewValidator(loadTestSpec(t), api.NewErrorWriter(nil))
 	if err != nil {
@@ -196,4 +196,65 @@ paths:
 	if got := lintRequestBodies(loadTestSpec(t)); len(got) != 0 {
 		t.Fatalf("lint of the closed test spec = %v", got)
 	}
+}
+
+// u is the JSON escape of a UTF-16 code unit, built so no editor or tool turns it into the character.
+func u(hex string) string { return `\` + "u" + hex }
+
+// RFC 8259 §8.1 (UTF-8 only) and RFC 7493 §2.1 (no lone surrogates): encoding/json would turn either into U+FFFD
+// and the handler would store a string nobody sent. A body with one is a 400 "parse"; valid escapes pass.
+func TestStrictJSONRefusesInvalidUnicode(t *testing.T) {
+	h := strictChain(t, 1024)
+	body := func(s string) string { return `{"name":"` + s + `"}` }
+	for name, b := range map[string]string{
+		"an invalid byte":                  body("a\xffb"),
+		"an overlong encoding":             body("a\xc0\xafb"),
+		"an encoded surrogate":             body("a\xed\xa0\x80b"),
+		"a lone high surrogate":            body("a" + u("d800") + "b"),
+		"a lone high surrogate, uppercase": body(u("DBFF")),
+		"a lone low surrogate":             body(u("dc00")),
+		"a high surrogate before a letter": body(u("d800") + u("0041")),
+		"a reversed pair":                  body(u("dc00") + u("d800")),
+		"a high surrogate at the end":      body("ab" + u("d83d")),
+		"a lone surrogate in a key":        `{"` + u("d800") + `":"x"}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := serve(t, h, postThing(t, b))
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"rule":"parse"`) {
+				t.Fatalf("got %d %s, want 400 parse", rec.Code, rec.Body)
+			}
+		})
+	}
+	for name, b := range map[string]string{
+		"a surrogate pair":                    body(u("d83d") + u("de00")),
+		"an escaped backslash before u":       `{"name":"ok","labels":{"` + `\\` + "ud800" + `":"x"}}`,
+		"a raw four-byte character":           body("\xf0\x9f\x98\x80"),
+		"a BMP escape":                        body(u("00e9")),
+		"a pair after an escaped backslash":   body(`\\` + u("d83d") + u("de00")),
+		"an escaped quote before a surrogate": body(`\"` + u("d83d") + u("de00")),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if rec := serve(t, h, postThing(t, b)); rec.Code != 200 {
+				t.Fatalf("got %d %s, want 200", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+// No body makes the strict check panic (it indexes ahead in escapes) or answer anything but 200, 400 or 413.
+func FuzzStrictJSON(f *testing.F) {
+	for _, seed := range []string{
+		`{"name":"ok"}`, `{"name":"` + u("d83d") + u("de00") + `"}`, `{"name":"` + u("d800") + `"}`,
+		`{"name":"` + `\\` + `"}`, `"` + u("d800") + `"`, `"` + u("dbff") + `\\"`, "{\"name\":\"\xff\"}", `[]`,
+	} {
+		f.Add(seed)
+	}
+	h := strictChain(f, 1024)
+	f.Fuzz(func(t *testing.T, body string) {
+		switch rec := serve(t, h, postThing(t, body)); rec.Code {
+		case 200, 400, 413:
+		default:
+			t.Fatalf("%q: %d", body, rec.Code)
+		}
+	})
 }

@@ -528,7 +528,8 @@ components:
                     type: string
                     description: |
                       The rule that failed: a JSON Schema keyword such as "maxLength", "required",
-                      "additionalProperties", or "type" (a parameter not of its type), "parse" (malformed body).
+                      "additionalProperties", or "type" (a parameter not of its type), "parse" (malformed body: not
+                      one JSON value, not UTF-8, or an escaped lone UTF-16 surrogate).
   responses:
     BadRequest:
       description: The request failed validation.

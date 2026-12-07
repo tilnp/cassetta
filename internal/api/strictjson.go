@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 )
@@ -55,7 +56,12 @@ func isJSON(contentType string) bool {
 }
 
 // checkSingleJSONValue returns "" for exactly one JSON value (whitespace around it allowed), else the failed rule.
+// The text must be UTF-8 (RFC 8259 section 8.1) without an escaped lone surrogate (RFC 7493 section 2.1): the decoder
+// would turn either into U+FFFD, and a handler would store a string nobody sent.
 func checkSingleJSONValue(data []byte) string {
+	if !utf8.Valid(data) {
+		return "parse"
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	var v json.RawMessage
 	if err := dec.Decode(&v); err != nil {
@@ -64,5 +70,59 @@ func checkSingleJSONValue(data []byte) string {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return "trailingData"
 	}
+	if loneSurrogate(data) {
+		return "parse"
+	}
 	return ""
+}
+
+// loneSurrogate reports whether a string in data, one well-formed JSON value, escapes a UTF-16 surrogate that isn't
+// half of a pair (a high one followed by a low one).
+func loneSurrogate(data []byte) bool {
+	inString := false
+	for i := 0; i < len(data); i++ {
+		c := data[i]
+		switch {
+		case !inString:
+			inString = c == '"'
+		case c == '"':
+			inString = false
+		case c != '\\':
+		case data[i+1] != 'u': // a one-character escape; well-formed, so one follows
+			i++
+		default: // \uXXXX: i moves to its last digit
+			r := hex4(data[i+2 : i+6])
+			i += 5
+			if r >= 0xDC00 && r <= 0xDFFF {
+				return true
+			}
+			if r >= 0xD800 && r <= 0xDBFF {
+				if i+6 >= len(data) || data[i+1] != '\\' || data[i+2] != 'u' {
+					return true
+				}
+				if lo := hex4(data[i+3 : i+7]); lo < 0xDC00 || lo > 0xDFFF {
+					return true
+				}
+				i += 6
+			}
+		}
+	}
+	return false
+}
+
+// hex4 is the value of four hex digits (a well-formed escape's).
+func hex4(b []byte) rune {
+	var r rune
+	for _, c := range b {
+		r <<= 4
+		switch {
+		case c >= '0' && c <= '9':
+			r |= rune(c - '0')
+		case c >= 'a' && c <= 'f':
+			r |= rune(c - 'a' + 10)
+		case c >= 'A' && c <= 'F':
+			r |= rune(c - 'A' + 10)
+		}
+	}
+	return r
 }
