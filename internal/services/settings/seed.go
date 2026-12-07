@@ -16,7 +16,7 @@ import (
 
 // Defaults are the settings of a fresh installation. The timezone comes from CASSETTA_TIMEZONE (ADR-0014); the
 // credit rules are credits.DefaultRules (ADR-0008); key_version is the binary's (ADR-0028); guests may use
-// timeframe.DefaultGuestKinds (ADR-0014).
+// timeframe.DefaultGuestKinds (ADR-0014); the sync runs every 6 hours (DefaultSyncSchedule).
 func Defaults(tz *time.Location) map[string]json.RawMessage {
 	if tz == nil {
 		tz = time.UTC
@@ -29,6 +29,7 @@ func Defaults(tz *time.Location) map[string]json.RawMessage {
 		persistence.SettingSeparators:      mustJSON(rules.Separators),
 		persistence.SettingNeverSplit:      mustJSON(rules.NeverSplit),
 		persistence.SettingGuestTimeframes: mustJSON(timeframe.DefaultGuestKinds()),
+		persistence.SettingSyncSchedule:    mustJSON(DefaultSyncSchedule()),
 	}
 }
 

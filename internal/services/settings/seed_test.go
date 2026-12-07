@@ -37,6 +37,7 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingSeparators:      `[", ","•"," feat. "," ft. "," featuring "]`,
 		persistence.SettingNeverSplit:      `["Tyler, The Creator","Earth, Wind & Fire","Crosby, Stills, Nash & Young"]`,
 		persistence.SettingGuestTimeframes: `["month","year","all-time"]`,
+		persistence.SettingSyncSchedule:    `{"enabled":true,"intervalHours":6}`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Defaults has %d keys, want %d: %v", len(got), len(want), got)
