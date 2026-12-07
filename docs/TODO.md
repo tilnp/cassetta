@@ -1084,10 +1084,11 @@ manifest complete. Auth, config, timezone: every fix confirmed, no new defect; o
 forgotten 24 h after its last attempt let through, not its last refused one: at most 15 minutes earlier, after a day
 of quiet). API: one major and three minor:
 
-- [ ] A JSON body with a malformed Content-Type parameter (`application/json; charset`, `Application/JSON; x`)
+- [x] A JSON body with a malformed Content-Type parameter (`application/json; charset`, `Application/JSON; x`)
       skipped the UTF-8, surrogate and trailing-data checks, while kin-openapi still read it as JSON (lowercased, cut
       at `;`): the lone-surrogate name was stored (major, 90). StrictJSON now checks a body as JSON by the same
-      lenient reading, and one without a Content-Type too. Test `TestStrictJSONChecksEveryJSONContentType`
+      lenient reading, and one without a Content-Type too. Tests `TestStrictJSONChecksEveryJSONContentType`,
+      `TestSetupRefusesInvalidUnicodeWhateverTheContentType`. Where else: no other code reads the Content-Type
 - [ ] The spec-generated answer test also sends every operation with a body one over the cap (413) and one of
       another media type (415), so an operation that doesn't declare them fails (minor, 70; checked by removing a
       413 from the spec). Test `TestEveryAnswerIsDeclared`
