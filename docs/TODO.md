@@ -1089,7 +1089,7 @@ of quiet). API: one major and three minor:
       at `;`): the lone-surrogate name was stored (major, 90). StrictJSON now checks a body as JSON by the same
       lenient reading, and one without a Content-Type too. Tests `TestStrictJSONChecksEveryJSONContentType`,
       `TestSetupRefusesInvalidUnicodeWhateverTheContentType`. Where else: no other code reads the Content-Type
-- [ ] The spec-generated answer test also sends every operation with a body one over the cap (413) and one of
+- [x] The spec-generated answer test also sends every operation with a body one over the cap (413) and one of
       another media type (415), so an operation that doesn't declare them fails (minor, 70; checked by removing a
       413 from the spec). Test `TestEveryAnswerIsDeclared`
 - [ ] The spec's rule list names `trailingData` (more than one JSON value), which "parse" was said to cover (minor,
