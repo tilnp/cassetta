@@ -1121,6 +1121,34 @@ twice. No critical or major finding; two minor:
       anything else `invalid`. Tests `TestEveryFailureIsListedWithItsRule`, `TestSchemaRuleIsAlwaysNamed`
 - Not fixed: a JSON Schema validator error under a `$ref` with several causes is reported as one `invalid` at the
   `$ref` (40). Unreachable with the current spec (it needs a 2020 keyword such as `const` beside an inner `$ref`).
+
+Passes 3 and 4 found no critical or major finding, so the loop ends there (ADR-0023); the pass-4 fix (`schemaRule`)
+had no further pass.
+
+### Handoff (M4, 2026-12-07)
+
+- **Done:** every M4 slice: argon2id hashes (`domain/password`) and `cassetta hash-password`; the required
+  `CASSETTA_ADMIN_PASSWORD_HASH`; sessions (hashed tokens, idle and absolute expiry) and login (per-client backoff,
+  2 verifications at once, rotation); a changed hash ends every session; client IP through trusted proxies; the API
+  gate (roles from the spec's security, CSRF on every mutation, 404 outside the spec); `/api/session`, `/api/setup`,
+  `/api/settings` with the timezone change in the background, guest timeframes and the sync schedule; binding errors
+  named; `services/period.Authorize`; the spec-generated guard and answer tests. Reviews: `/security-review` (no
+  finding), `/code-review` (6: 5 fixed, 1 open as question 22), `bug-reviewer` pass 1 (3 areas, 5 minor at ≥ 50
+  fixed, 1 below the bar fixed), pass 2 (1 major and 2 minor fixed), pass 3 (3 minor fixed), pass 4 (1 minor fixed).
+  `make check` and `make docker-test` green.
+- **PR:** opened after this handoff; the commit that marks M4 done adds the link.
+- **Decisions taken in M4 for the owner to confirm in review:** everything in the ADR-0015 M4 amendment (argon2id
+  64 MiB/t3/p4, 15–1,024 characters, sessions 7 d idle and 30 d absolute, the `__Host-` cookie, CSRF header plus
+  `CrossOriginProtection`, backoff 5 free then 1 s doubling to 15 min per IPv4 or IPv6 /64, at most 10,000 clients,
+  no lockout, 2 verifications at once, the `admin_credential` fingerprint) and in the ADR-0014 one (guests see
+  all-time, year and month by default); `GET /api/setup` is public (a boolean); the timezone change's status lives
+  in memory; the CSRF header isn't a spec parameter (M8's client adds it); a JSON body must be UTF-8 without lone
+  surrogates; an operation without a body ignores one; every 400 rule is a JSON Schema keyword or one the spec
+  names.
+- **Open (owner):** questions 20 (the global verification queue), 21 (password normalization) and 22 (how a client's
+  hang-up is logged) below; none blocks.
+- **Next:** the owner reviews the PR. M5 after the merge; its upload operation must skip `StrictJSON` (noted in
+  its first slice).
 ## M5 Export import
 
 - [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
@@ -1278,7 +1306,8 @@ already known:
 ## Open questions
 
 On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
-from the M3 review (2026-12-07); the owner answered both on 2026-12-07.
+from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Questions 20 to 22 come from the M4 review
+(2026-12-07).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1303,3 +1332,6 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07.
 | 17 | PR size: one per milestone | Yes, opened when the milestone is complete; a draft `WIP:` PR when blocked | settled |
 | 18 | Which tzdata decides `local_ts`, and what happens when its rules change (ADR-0014)? | Only the Go toolchain's tzdata, embedded in `domain/time` and loaded from there, never `$ZONEINFO` or the system zoneinfo; a fingerprint of the zone's rules (with the Go and tzdata releases) is stored; a different one rebuilds `local_ts` at startup under the job lock before `/readyz` is ready, with a `db_generation` bump and `ANALYZE` (ADR-0014 amendment) | settled |
 | 19 | Do excluded listens count towards display names (ADR-0012 "counts nowhere")? | Yes, as implemented: a name is the submitted spelling, not a statistic, and an excluded entity still needs a name (ADR-0012 amendment) | settled |
+| 20 | At most 2 password verifications run at once for all clients together, so a login flood from many rate-limit keys (an IPv6 /48 holds 65,536 /64s) can make the admin's own sign-in wait over 10 s and get 503 while it lasts (existing sessions keep working). Reserve a slot, e.g. for clients that signed in before? | As implemented: one shared queue (ADR-0015 amendment) | open |
+| 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | As implemented: the exact bytes; a password typed in another Unicode form doesn't match | open |
+| 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | As implemented: an error-level 500 | open |
