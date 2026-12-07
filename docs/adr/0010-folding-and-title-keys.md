@@ -33,6 +33,8 @@ noise that doesn't change the song: remaster tags, featured-artist parts, editio
 - "Song - Remastered 2011" and "Song" are one track; "Song (Live)" is another.
 - A lint test forbids case changes (`ToLower`, `ToUpper`, `ToTitle`… of `strings`, `bytes`, `unicode`) and the
   `x/text` `norm`, `cases`, `runes`, `transform`, `secure/precis` and `width` packages outside `domain/keys` and `domain/search`.
+  One exception (2026-12-07): `domain/password` may import `norm`, to put a password in NFC before hashing it
+  (ADR-0015); that derives no key.
 
 ## Amendment (2026-12-05)
 

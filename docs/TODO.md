@@ -1170,9 +1170,10 @@ Slices:
 
 - [x] ADR-0015: the shared verification queue as an accepted risk; the README tells the operator to rate-limit
       `POST /api/session` at the proxy. Done: docs
-- [ ] The fold lint allows `golang.org/x/text/unicode/norm` (nothing else of its list) in `internal/domain/password`
+- [x] The fold lint allows `golang.org/x/text/unicode/norm` (nothing else of its list) in `internal/domain/password`
       too. Test `TestCheckFoldingReportsEachUse` (fixtures: `domain/password` may import `norm`, not `cases` or
-      `strings.ToLower`; `domain/passwordx` may not import `norm`)
+      `strings.ToLower`; `domain/passwordx` may not import `norm`). Done: `foldImportsAllowed`; CLAUDE.md and the
+      architecture name the exception
 - [ ] `domain/password.Normalize`: NFC under the stabilized-strings process (an unassigned code point or invalid
       UTF-8 is an error that never quotes the input); `New` and `Verify` normalize. Tests: a hash of the composed "č"
       (U+010D) verifies the decomposed one (c + U+030C) and the other way round; a password with an unassigned

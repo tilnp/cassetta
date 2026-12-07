@@ -21,6 +21,10 @@ const RuleFoldOnlyInKeys = "fold-only-in-domain-keys-and-search"
 // foldAllowed are the directories (relative to the module root) that may fold.
 var foldAllowed = []string{"internal/domain/keys", "internal/domain/search"}
 
+// foldImportsAllowed lets more directories import one of foldImports, and nothing else of the rule: domain/password
+// normalizes a password to NFC before hashing it (NIST SP 800-63B-4, ADR-0015), which derives no identity key.
+var foldImportsAllowed = map[string][]string{"golang.org/x/text/unicode/norm": {"internal/domain/password"}}
+
 // foldImports may only be imported where folding is allowed.
 var foldImports = []string{
 	"golang.org/x/text/unicode/norm", "golang.org/x/text/cases", "golang.org/x/text/runes",
@@ -52,10 +56,13 @@ type useRule struct {
 	allowed []string            // directories relative to the module root, subdirectories included
 	imports []string            // forbidden import paths
 	funcs   map[string][]string // forbidden functions per standard package, referenced or called
+	// importAllowed names, per forbidden import path, further directories (subdirectories included) that may
+	// import it; every other rule still applies there.
+	importAllowed map[string][]string
 }
 
 var (
-	foldRule = useRule{RuleFoldOnlyInKeys, foldAllowed, foldImports, foldFuncs}
+	foldRule = useRule{RuleFoldOnlyInKeys, foldAllowed, foldImports, foldFuncs, foldImportsAllowed}
 	zoneRule = useRule{
 		name:    RuleZonesOnlyInDomainTime,
 		allowed: []string{"internal/domain/time"},
@@ -133,6 +140,9 @@ func checkUses(root string, rule useRule) ([]FoldUse, error) {
 	return out, nil
 }
 
+// under reports whether the slash-separated path rel is dir or inside it.
+func under(rel, dir string) bool { return rel == dir || strings.HasPrefix(rel, dir+"/") }
+
 // ignored reports whether the go tool ignores a file or directory of this name.
 func ignored(name string) bool { return strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_") }
 
@@ -156,7 +166,8 @@ func uses(fset *token.FileSet, f *ast.File, rel string, rule useRule) []FoldUse 
 		if err != nil {
 			continue
 		}
-		if slices.Contains(rule.imports, path) {
+		if slices.Contains(rule.imports, path) &&
+			!slices.ContainsFunc(rule.importAllowed[path], func(dir string) bool { return under(rel, dir) }) {
 			use(imp.Pos(), path)
 		}
 		if _, ok := rule.funcs[path]; !ok {
