@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/settings"
@@ -45,8 +48,9 @@ func TestReadOnAFreshDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (settings.Settings{Timezone: "Europe/Ljubljana"}) {
-		t.Fatalf("Read = %+v", got)
+	want := settings.Settings{Timezone: "Europe/Ljubljana", GuestTimeframes: timeframe.DefaultGuestKinds()}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Read = %+v, want %+v", got, want)
 	}
 }
 
@@ -72,6 +76,8 @@ type brokenStore struct {
 	*sqlite.Store
 	accountErr, settingErr error
 	timezone               json.RawMessage
+	guestTimeframes        json.RawMessage
+	guestTimeframesUnset   bool
 }
 
 func (b brokenStore) CurrentAccount(ctx context.Context) (persistence.Account, error) {
@@ -88,17 +94,25 @@ func (b brokenStore) Setting(ctx context.Context, key string) (json.RawMessage, 
 	if key == persistence.SettingTimezone && b.timezone != nil {
 		return b.timezone, nil
 	}
+	if key == persistence.SettingGuestTimeframes && b.guestTimeframes != nil {
+		return b.guestTimeframes, nil
+	}
+	if key == persistence.SettingGuestTimeframes && b.guestTimeframesUnset {
+		return nil, fmt.Errorf("sqlite: setting: %w", errs.ErrNotFound)
+	}
 	return b.Store.Setting(ctx, key)
 }
 
 func TestReadFailures(t *testing.T) {
 	boom := errors.New("database is locked")
 	for name, st := range map[string]brokenStore{
-		"account lookup fails":  {accountErr: boom},
-		"setting lookup fails":  {settingErr: boom},
-		"timezone unset":        {settingErr: errs.ErrNotFound},
-		"timezone not JSON":     {timezone: json.RawMessage(`{`)},
-		"timezone not a string": {timezone: json.RawMessage(`1`)},
+		"account lookup fails":        {accountErr: boom},
+		"setting lookup fails":        {settingErr: boom},
+		"timezone unset":              {settingErr: errs.ErrNotFound},
+		"timezone not JSON":           {timezone: json.RawMessage(`{`)},
+		"timezone not a string":       {timezone: json.RawMessage(`1`)},
+		"guest timeframes not a list": {guestTimeframes: json.RawMessage(`"all-time"`)},
+		"guest timeframes unset":      {guestTimeframesUnset: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			st.Store = seededStore(t)

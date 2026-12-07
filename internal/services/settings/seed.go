@@ -10,22 +10,25 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/keys"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
 // Defaults are the settings of a fresh installation. The timezone comes from CASSETTA_TIMEZONE (ADR-0014); the
-// credit rules are credits.DefaultRules (ADR-0008); key_version is the binary's (ADR-0028).
+// credit rules are credits.DefaultRules (ADR-0008); key_version is the binary's (ADR-0028); guests may use
+// timeframe.DefaultGuestKinds (ADR-0014).
 func Defaults(tz *time.Location) map[string]json.RawMessage {
 	if tz == nil {
 		tz = time.UTC
 	}
 	rules := credits.DefaultRules()
 	return map[string]json.RawMessage{
-		persistence.SettingTimezone:     mustJSON(tz.String()),
-		persistence.SettingKeyVersion:   mustJSON(keys.Version),
-		persistence.SettingDBGeneration: mustJSON(0),
-		persistence.SettingSeparators:   mustJSON(rules.Separators),
-		persistence.SettingNeverSplit:   mustJSON(rules.NeverSplit),
+		persistence.SettingTimezone:        mustJSON(tz.String()),
+		persistence.SettingKeyVersion:      mustJSON(keys.Version),
+		persistence.SettingDBGeneration:    mustJSON(0),
+		persistence.SettingSeparators:      mustJSON(rules.Separators),
+		persistence.SettingNeverSplit:      mustJSON(rules.NeverSplit),
+		persistence.SettingGuestTimeframes: mustJSON(timeframe.DefaultGuestKinds()),
 	}
 }
 
