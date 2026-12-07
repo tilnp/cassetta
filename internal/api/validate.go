@@ -202,7 +202,8 @@ func parameterSchema(p *openapi3.Parameter) *openapi3.Schema {
 // for the object, its pointer at the object. Either way each missing property is named once, at its own path.
 //
 // kin-openapi's JSON Schema validator puts several failures on one object into one error without a keyword (or with
-// "properties"), its causes only in Origin: that error is reported through its causes.
+// "properties"), its causes only in Origin: that error is reported through its causes. Its legacy validator calls
+// an unknown property "properties": that is reported as the spec's keyword, "additionalProperties".
 func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *openapi3.Schema) {
 	if e.SchemaField == "" || e.SchemaField == "properties" {
 		if causes := schemaCauses(e); len(causes) > 0 {
@@ -214,8 +215,11 @@ func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *open
 	}
 	jp := e.JSONPointer()
 	rule := e.SchemaField
-	if rule == "" {
+	switch rule {
+	case "":
 		rule = "invalid"
+	case "properties":
+		rule = "additionalProperties"
 	}
 	if obj, ok := e.Value.(map[string]any); ok && rule == "required" && e.Schema != nil {
 		if n := len(jp); n > 0 && missingRequired(e.Schema, obj, jp[n-1]) &&
