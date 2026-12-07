@@ -959,7 +959,7 @@ Slices:
 - [x] Login backoff (`services/auth`): per client key, 4 free attempts, then 1 s doubling to 15 min; every attempt
       counts until it succeeds; success clears; forgotten after 24 h; at most 10,000 keys. Tests with a fake clock:
       each rule; 20 parallel attempts from one client → at most 5 checked. Done: green
-- [ ] Login (`services/auth`): rate limit first (no password check while waiting), then at most 2 verifications at
+- [x] Login (`services/auth`): rate limit first (no password check while waiting), then at most 2 verifications at
       once (10 s wait → 503), then a new session; the presented session is deleted. Tests: wrong password, empty,
       over-long and a malformed stored hash → the same `errs.ErrUnauthorized`; waiting → `RateLimitedError` without
       calling the verifier; success deletes the old session; the log lines hold no password, token or address.
