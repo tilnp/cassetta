@@ -145,13 +145,35 @@ func TestLoginWithoutAVerificationSlotIs503(t *testing.T) {
 	}
 }
 
+// ADR-0015 amendment: an over-long password is a failed sign-in like any other, the same 401 through the real
+// service, not a 400 that says why.
+func TestAnOverLongPasswordIsTheSame401(t *testing.T) {
+	a := newRealAuth(t)
+	h := api.NewHandler(api.Options{Auth: a.svc})
+	var first string
+	for _, pw := range []string{"wrong", strings.Repeat("x", auth.MaxPasswordChars+1), strings.Repeat("\u00e9", 5000)} {
+		body, _ := json.Marshal(map[string]string{"password": pw})
+		r := loginReq(t, string(body))
+		rec := serve(t, h, r)
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("%.20s…: %d %s, want 401", pw, rec.Code, rec.Body)
+		}
+		validateResponse(t, r, rec)
+		got := requestIDField.ReplaceAllString(rec.Body.String(), "")
+		if first == "" {
+			first = got
+		} else if got != first {
+			t.Fatalf("%.20s…: body %s differs from %s", pw, got, first)
+		}
+	}
+}
+
 // A body of the wrong shape is 400 and never reaches the sign-in (nothing counted against the client).
 func TestLoginBodyIsValidated(t *testing.T) {
 	f := &fakeAuth{}
 	h := api.NewHandler(api.Options{Auth: f})
 	for _, body := range []string{
 		`{}`, `{"password":1}`, `{"password":"right","x":1}`,
-		`{"password":"` + strings.Repeat("x", 1025) + `"}`,
 	} {
 		if rec := serve(t, h, loginReq(t, body)); rec.Code != http.StatusBadRequest {
 			t.Errorf("%.40s: %d, want 400", body, rec.Code)
