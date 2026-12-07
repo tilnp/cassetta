@@ -13,6 +13,7 @@
 
 # Go
 /bin/
+/cassetta
 /dist/
 coverage.out
 

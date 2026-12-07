@@ -568,7 +568,8 @@ func TestEnsureRulesAtStartupRetries(t *testing.T) {
 	}
 }
 
-// TestEnsureRulesAtStartupStops: shutdown ends the wait with the context's error, and the lock stays the holder's.
+// TestEnsureRulesAtStartupStops: shutdown ends the wait between attempts with the context's error, and the lock
+// stays the holder's. It cancels only once the wait has begun (delay was called), so the wait itself must stop.
 func TestEnsureRulesAtStartupStops(t *testing.T) {
 	f := newFixture(t)
 	f.staleRules(t)
@@ -578,8 +579,16 @@ func TestEnsureRulesAtStartupStops(t *testing.T) {
 	}
 	defer func() { _ = release() }()
 	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	waiting := make(chan struct{}, 1)
 	done := make(chan error, 1)
-	go func() { done <- f.svc.EnsureRulesAtStartup(ctx, func(int) time.Duration { return time.Hour }) }()
+	go func() {
+		done <- f.svc.EnsureRulesAtStartup(ctx, func(int) time.Duration {
+			waiting <- struct{}{}
+			return time.Hour
+		})
+	}()
+	<-waiting
 	cancel()
 	select {
 	case err := <-done:
@@ -587,7 +596,7 @@ func TestEnsureRulesAtStartupStops(t *testing.T) {
 			t.Fatalf("EnsureRulesAtStartup = %v, want context.Canceled", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("EnsureRulesAtStartup didn't stop")
+		t.Fatal("EnsureRulesAtStartup didn't stop waiting")
 	}
 }
 
