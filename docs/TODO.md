@@ -798,12 +798,11 @@ Slices (each: test first, then green):
 areas: A, zone loading and the fingerprint (4 minor findings); B, the startup rebuild, readiness and the check (5
 minor). Every manifest is complete, with no critical or major finding.
 
-- [x] A 27 MB build output (`./cassetta`, from `go build ./cmd/...` at the root) was committed in 8710b7f and
-      pushed. Untracked in a00f361, and `/cassetta` is gitignored (that line landed in 6a863d9). **The blob stays
-      in the branch history**: pushed history is never rewritten here, so whether to clean it before the rebase
-      merge is the owner's call.
-- [x] fd71baf was pushed red: the ingest property test failed until a19cffb gave its fixture the zone rules. History
-      can't change; noted for bisect.
+- [x] A 27 MB build output (`./cassetta`, from `go build ./cmd/...` at the root) was committed with the startup
+      rebuild (`feat(serve): rebuild local_ts …`) and pushed, then untracked; `/cassetta` is gitignored. On the
+      owner's instruction the branch was rewritten without it: see "Owner decision: clean the branch history".
+- [x] The first `feat(check): report zone rules …` commit was pushed red: the ingest property test failed until a
+      second commit of the same name gave its fixture the zone rules. The rewrite squashed the two (now fe62e9b).
 - [x] `TestEnsureRulesAtStartupStops` passed for the wrong reason (it cancelled before the wait began). It now
       cancels once the wait has begun, and fails when the wait ignores cancellation (checked with that mutation).
 - [x] The rules walk missed Go's load-time cache when a footer rule starts daylight time in the previous UTC year
@@ -825,6 +824,30 @@ minor). Every manifest is complete, with no critical or major finding.
   write refreshes the statistics).
 
 `make docker-test` green (healthy on an empty `/data`).
+
+### Owner decision: clean the branch history (2026-12-07)
+
+The owner allowed rewriting this unmerged branch, an exception to "never rewrite pushed history", which keeps
+holding for `main`. Confirmed in the same decision: `/readyz` 503 at the first start and the retry of an invalid
+stored zone.
+
+- [x] Rewrite `main..HEAD`: the build output `cassetta` removed from every commit (`git filter-branch
+      --index-filter`), the commit that only untracked it dropped as empty, and the red `feat(check)` commit squashed
+      into its fix (fe62e9b). Done: `git log main..HEAD --stat` names no `cassetta`, `git diff` of the old head
+      154cd21 against the new head 1a3400c is empty, 57 commits (59 before), the Go suite with `-race` green at
+      fe62e9b, force-pushed with `--force-with-lease` (pre-push `make check` green)
+- [ ] Pre-commit: a staged file over 1 MiB or with a NUL byte (binary) is rejected, naming the path and the rule; a
+      deletion is never rejected, so a stray file can always be untracked. Allowlist (binary only, the size limit
+      has none): `internal/domain/time/zoneinfo.zip`, the tzdata copy ADR-0014 embeds and `make tzdata` replaces.
+      Test `TestPreCommitRejectsLargeOrBinaryFiles`: small text passes; exactly 1 MiB passes; 1 MiB + 1 byte, a
+      NUL byte, and a name with spaces are rejected; the staged blob counts, not the working tree; the allowlisted
+      zip passes; `git rm --cached` of a committed binary passes. Done: green
+- [ ] Makefile: every `go build` writes into `bin/` (`-o bin/…`); `make go-build` compiles every Go package, its
+      executables into `bin/`; `/cassetta` stays in `.gitignore`. Test `TestMakefileGoBuildsWriteToBin`: every
+      `go build` recipe line of the Makefile has `-o bin/`; `make -n go-build` names `-o bin/`. Done: green
+- [ ] ADR-0026 amended and the CLAUDE.md rule and digest: `main` is never rewritten; an unmerged feature branch may
+      be rewritten only on the owner's explicit instruction. Done: `make check` green
+- [ ] Handoff below; the confirmed decisions marked in the handoff of question 18. Done: `make check` green, pushed
 
 ### Handoff (M3, 2026-12-07, question 18 resolved)
 
