@@ -956,7 +956,7 @@ Slices:
       row; the database never holds the token; a malformed token is a guest without a query. Done: green. The
       lookup returns a role, so `domain/access` (`Guest`, `Admin`, `RoleOf`, `RequireAdmin`; no role is a guest)
       moved here from the roles slice; a failed lookup is an error with the guest role (fail closed)
-- [ ] Login backoff (`services/auth`): per client key, 4 free attempts, then 1 s doubling to 15 min; every attempt
+- [x] Login backoff (`services/auth`): per client key, 4 free attempts, then 1 s doubling to 15 min; every attempt
       counts until it succeeds; success clears; forgotten after 24 h; at most 10,000 keys. Tests with a fake clock:
       each rule; 20 parallel attempts from one client → at most 5 checked. Done: green
 - [ ] Login (`services/auth`): rate limit first (no password check while waiting), then at most 2 verifications at
