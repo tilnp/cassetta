@@ -970,10 +970,11 @@ Slices:
 - [x] Client IP (`internal/api`): the peer, or behind a trusted proxy the rightmost untrusted `X-Forwarded-For` entry;
       rate-limit key = IPv4 address or IPv6 /64 (IPv4-mapped unmapped). Tests: `X-Forwarded-For` from an untrusted
       peer is ignored; trusted chains, several headers, malformed entries, IPv6. Done: green
-- [ ] Roles: the spec's top-level security (admin), health
+- [x] Roles: the spec's top-level security (admin), health
       operations `security: []`; the API gate resolves the session cookie and refuses an admin-only operation without
-      one (401) before validation; an `/api/` path outside the spec is 404. Spec lint test: every operation's security
-      is admin, public or mixed, and the public and mixed ones are listed by operation id. Tests against a test spec:
+      one (401) before validation; an `/api/` path outside the spec is 404 (405 for another method of a spec path),
+      before its body is read. Spec lint test: every operation's security is admin, public or mixed, and the public
+      and mixed ones are listed by "METHOD path" (the embedded spec rewrites operation ids). Tests against a test spec:
       admin-only without a session → 401 (an invalid body too), with one → reaches validation; mixed → both roles.
       Done: green
 - [ ] CSRF (ADR-0015): `X-Cassetta-CSRF: 1` and `http.CrossOriginProtection` on every mutation of a spec operation,

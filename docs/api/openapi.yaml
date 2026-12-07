@@ -7,8 +7,15 @@ info:
   description: |
     JSON API of a self-hosted ListenBrainz statistics app. Errors are RFC 9457 problem details
     (application/problem+json) and never disclose internal details (ADR-0025).
+
+    Roles (ADR-0015): an operation that declares no security is admin-only (the top-level default below) and answers
+    401 without a valid admin session, before the request is validated. A public operation declares `security: []`;
+    one that serves guests and the admin differently declares `[{}, {session: []}]`.
 servers:
   - url: /
+# Admin-only unless an operation says otherwise (ADR-0015).
+security:
+  - session: []
 tags:
   - name: health
     description: Liveness and readiness for Docker and monitors (ADR-0021). Unauthenticated, no problem+json.
@@ -54,8 +61,10 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: cassetta_session
-      description: Admin session (ADR-0015). Guests send no credentials.
+      name: __Host-cassetta_session
+      description: |
+        Admin session (ADR-0015). Guests send no credentials. The cookie is named `cassetta_session` when the server
+        runs without secure cookies (CASSETTA_SECURE_COOKIES=false), since the __Host- prefix needs Secure.
   schemas:
     Liveness:
       type: object

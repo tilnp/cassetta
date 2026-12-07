@@ -87,7 +87,7 @@ func (v *Validator) Middleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		r.Pattern = route.Method + " " + route.Path // the generated route's pattern, also when validation rejects
+		notePattern(r, route.Method+" "+route.Path) // the generated route's pattern, also when validation rejects
 		err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{
 			Request: r, PathParams: params, Route: route,
 			Options: &openapi3filter.Options{

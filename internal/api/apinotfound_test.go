@@ -33,10 +33,14 @@ func TestUnknownAPIPathIsProblem404NeverTheShell(t *testing.T) {
 	}
 }
 
-// An unclean path is redirected to its clean form by the ServeMux, which then answers it as above.
-func TestUncleanAPIPathRedirectsToTheCleanPath(t *testing.T) {
-	rec := serve(t, spaHandler(t), newReq(t, http.MethodGet, "/api/../api/x", nil))
-	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "/api/x" {
-		t.Fatalf("got %d Location %q, want 307 to /api/x", rec.Code, rec.Header().Get("Location"))
+// An unclean path of a spec operation passes the gate as that operation and is then redirected to its clean form by
+// the ServeMux; an unclean /api/ path of no operation is 404 at the gate.
+func TestUncleanAPIPaths(t *testing.T) {
+	rec := serve(t, spaHandler(t), newReq(t, http.MethodGet, "/api/../livez", nil))
+	if rec.Code != http.StatusTemporaryRedirect || rec.Header().Get("Location") != "/livez" {
+		t.Fatalf("got %d Location %q, want 307 to /livez", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := serve(t, spaHandler(t), newReq(t, http.MethodGet, "/api/../api/x", nil)); rec.Code != 404 {
+		t.Fatalf("an unclean path of no operation: %d, want 404", rec.Code)
 	}
 }
