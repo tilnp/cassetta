@@ -124,6 +124,20 @@ func TestSetupValidatesTheUsernameThroughTheAPI(t *testing.T) {
 	}
 }
 
+// A name the JSON decoder would store altered (an invalid byte, a lone surrogate escape becomes U+FFFD) is refused
+// before it reaches the service; setup can't be redone, so it would stay.
+func TestSetupRefusesInvalidUnicode(t *testing.T) {
+	h, store := setupHandler(t)
+	for _, body := range []string{`{"lbUsername":"ro` + u("d800") + `b"}`, "{\"lbUsername\":\"ro\xffb\"}"} {
+		if rec := serve(t, h, asAdminReq(jsonPost(t, "/api/setup", body))); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%q: %d %s, want 400", body, rec.Code, rec.Body)
+		}
+	}
+	if _, err := store.CurrentAccount(t.Context()); err == nil {
+		t.Fatal("an invalid name created an account")
+	}
+}
+
 func TestSetupWithoutAServiceIs503(t *testing.T) {
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
 	if rec := serve(t, h, newReq(t, http.MethodGet, "/api/setup", nil)); rec.Code != 503 {
