@@ -32,12 +32,26 @@ func (c *clock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.now
 
 func (c *clock) Set(t time.Time) { c.mu.Lock(); defer c.mu.Unlock(); c.now = t }
 
-// store wraps the real store: it counts lookups and can fail touches and lookups.
+// store wraps the real store: it counts lookups, can fail touches and lookups, and can make a delete wait for its
+// context to end (a writer held by a long job).
 type store struct {
 	*sqlite.Store
-	lookups   atomic.Int64
-	touchErr  error
-	lookupErr error
+	lookups      atomic.Int64
+	touchErr     error
+	lookupErr    error
+	deleteBlocks bool
+}
+
+func (s *store) DeleteSession(ctx context.Context, h []byte) (bool, error) {
+	if s.deleteBlocks {
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(10 * time.Second):
+			return false, errors.New("the delete waited 10 s: its context has no deadline")
+		}
+	}
+	return s.Store.DeleteSession(ctx, h)
 }
 
 func (s *store) SessionByHash(ctx context.Context, h []byte) (persistence.Session, error) {
@@ -394,5 +408,25 @@ func TestLogoutLogsOnlyAnEndedSession(t *testing.T) {
 	}
 	if n := strings.Count(f.log.String(), "admin signed out"); n != 1 {
 		t.Fatalf("%d sign-out lines for one ended session, want 1: %s", n, f.log)
+	}
+}
+
+// A presented expired session is deleted on the single writer; while a long job holds it, the request waits at
+// most as long as for a touch, and is still a guest's.
+func TestAuthenticateBoundsTheExpiredDelete(t *testing.T) {
+	f := newFixture(t)
+	is := f.start(t)
+	f.clock.Set(t0.Add(auth.AbsoluteTimeout))
+	f.store.deleteBlocks = true
+	start := time.Now()
+	r, err := f.svc.Authenticate(t.Context(), is.Token)
+	if err != nil || r != access.Guest {
+		t.Fatalf("Authenticate = %v, %v; want guest", r, err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("Authenticate waited %v for the writer", d)
+	}
+	if !strings.Contains(f.log.String(), "an expired session was not deleted") {
+		t.Fatalf("the failed delete isn't logged: %s", f.log)
 	}
 }

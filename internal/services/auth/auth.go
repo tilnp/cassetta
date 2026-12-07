@@ -23,7 +23,9 @@ const (
 	IdleTimeout     = 7 * 24 * time.Hour  // without a request
 	AbsoluteTimeout = 30 * 24 * time.Hour // after login, however active
 	TouchInterval   = time.Minute         // last_seen_at is written at most this often
-	touchTimeout    = time.Second         // a touch waiting longer for the writer is skipped
+	// touchTimeout bounds a lookup's writes (a touch, an expired session's delete): one waiting longer for the
+	// writer, held by a long job, is skipped, so a request never waits for the job.
+	touchTimeout = time.Second
 )
 
 // tokenBytes is a token's size: 256 bits from crypto/rand.
@@ -129,7 +131,10 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, 
 	}
 	now := s.now()
 	if !now.Before(se.ExpiresAt) || !now.Before(se.LastSeenAt.Add(IdleTimeout)) {
-		if _, err := s.store.DeleteSession(ctx, h); err != nil {
+		dctx, cancel := context.WithTimeout(ctx, touchTimeout)
+		_, err := s.store.DeleteSession(dctx, h)
+		cancel()
+		if err != nil { // the next login deletes it
 			s.log.WarnContext(ctx, "an expired session was not deleted", "err", err.Error())
 		}
 		return access.Guest, nil
