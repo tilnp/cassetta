@@ -250,6 +250,39 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/settings/guest-timeframes:
+    put:
+      operationId: setGuestTimeframes
+      tags: [settings]
+      summary: Choose the timeframe kinds guests may use
+      description: |
+        Guests may use only these kinds; the admin may always use every kind (ADR-0014). An empty list shows guests
+        no statistics. Stored and returned in the order of `TimeframeKind`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestTimeframes"
+      responses:
+        "200":
+          description: The kinds stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestTimeframes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     session:
@@ -335,7 +368,7 @@ components:
     Settings:
       type: object
       additionalProperties: false
-      required: [lbUsername, timezone, timezoneRebuild]
+      required: [lbUsername, timezone, timezoneRebuild, guestTimeframes]
       properties:
         lbUsername:
           type: [string, "null"]
@@ -345,6 +378,28 @@ components:
           description: The IANA zone statistics are computed in (ADR-0014).
         timezoneRebuild:
           $ref: "#/components/schemas/TimezoneRebuild"
+        guestTimeframes:
+          type: array
+          description: The timeframe kinds guests may use.
+          items:
+            $ref: "#/components/schemas/TimeframeKind"
+    TimeframeKind:
+      type: string
+      description: |
+        A kind of timeframe (ADR-0014): rolling presets, calendar anchors (an ISO week for `week`), a custom range of
+        days, or all time.
+      enum: [last-7-days, last-30-days, last-365-days, day, week, month, year, custom, all-time]
+    GuestTimeframes:
+      type: object
+      additionalProperties: false
+      required: [guestTimeframes]
+      properties:
+        guestTimeframes:
+          type: array
+          uniqueItems: true
+          maxItems: 9
+          items:
+            $ref: "#/components/schemas/TimeframeKind"
     TimezoneRequest:
       type: object
       additionalProperties: false
