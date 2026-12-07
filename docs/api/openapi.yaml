@@ -27,6 +27,8 @@ tags:
     description: Signing the admin in and out (ADR-0015).
   - name: setup
     description: First-run setup (ADR-0015, ADR-0016).
+  - name: settings
+    description: The admin's runtime settings (ADR-0024).
 paths:
   /livez:
     get:
@@ -195,6 +197,22 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: The admin's settings
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     session:
@@ -277,6 +295,17 @@ components:
           minLength: 1
           maxLength: 64
           description: The ListenBrainz username, as on listenbrainz.org.
+    Settings:
+      type: object
+      additionalProperties: false
+      required: [lbUsername, timezone]
+      properties:
+        lbUsername:
+          type: [string, "null"]
+          description: The ListenBrainz username; null before setup.
+        timezone:
+          type: string
+          description: The IANA zone statistics are computed in (ADR-0014).
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.

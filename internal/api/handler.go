@@ -11,14 +11,15 @@ import (
 
 // Options are the dependencies of the HTTP handler. Zero values are safe defaults for tests.
 type Options struct {
-	Logger         *slog.Logger   // nil discards logs
-	SecureCookies  bool           // Secure, __Host- session cookie; also turns on HSTS
-	TrustedProxies []netip.Prefix // proxies whose X-Forwarded-For names the client (rate limits)
-	Version        string         // build version for the health bodies
-	Health         HealthChecker  // nil: /readyz reports unavailable
-	Auth           Authenticator  // nil: every request is a guest's, and signing in is 503
-	Setup          Setup          // nil: setup is 503
-	SPA            fs.FS          // the built frontend (web/dist); nil: unknown paths are 404
+	Logger         *slog.Logger    // nil discards logs
+	SecureCookies  bool            // Secure, __Host- session cookie; also turns on HSTS
+	TrustedProxies []netip.Prefix  // proxies whose X-Forwarded-For names the client (rate limits)
+	Version        string          // build version for the health bodies
+	Health         HealthChecker   // nil: /readyz reports unavailable
+	Auth           Authenticator   // nil: every request is a guest's, and signing in is 503
+	Setup          Setup           // nil: setup is 503
+	Settings       SettingsService // nil: settings are 503
+	SPA            fs.FS           // the built frontend (web/dist); nil: unknown paths are 404
 }
 
 // NewHandler returns the complete HTTP handler: middleware around the router.
@@ -33,7 +34,7 @@ func NewHandler(opts Options) http.Handler {
 		app = newSPA(opts.SPA, Bootstrap{Version: opts.Version}, ew)
 	}
 	ss := strictServer{
-		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup,
+		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
 		secureCookies: opts.SecureCookies,
 	}
 	mux := newRouter(ss, app, ew)

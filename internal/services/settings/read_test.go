@@ -1,0 +1,115 @@
+package settings_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/settings"
+)
+
+func seededStore(t *testing.T) *sqlite.Store {
+	t.Helper()
+	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	loc, err := domaintime.LoadZone("Europe/Ljubljana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := settings.Seed(t.Context(), store, loc); err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+func admin(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }
+
+func TestReadOnAFreshDatabase(t *testing.T) {
+	svc := settings.NewService(seededStore(t))
+	got, err := svc.Read(admin(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (settings.Settings{Timezone: "Europe/Ljubljana"}) {
+		t.Fatalf("Read = %+v", got)
+	}
+}
+
+func TestReadAfterSetup(t *testing.T) {
+	store := seededStore(t)
+	if _, err := store.CreateAccount(t.Context(), "rob", true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := settings.NewService(store).Read(admin(t))
+	if err != nil || got.LBUsername != "rob" {
+		t.Fatalf("Read = %+v, %v", got, err)
+	}
+}
+
+func TestReadIsAdminOnly(t *testing.T) {
+	if _, err := settings.NewService(seededStore(t)).Read(t.Context()); !errors.Is(err, errs.ErrUnauthorized) {
+		t.Fatalf("a guest's Read: %v, want ErrUnauthorized", err)
+	}
+}
+
+// brokenStore fails the reads Read makes, or stores a malformed timezone.
+type brokenStore struct {
+	*sqlite.Store
+	accountErr, settingErr error
+	timezone               json.RawMessage
+}
+
+func (b brokenStore) CurrentAccount(ctx context.Context) (persistence.Account, error) {
+	if b.accountErr != nil {
+		return persistence.Account{}, b.accountErr
+	}
+	return b.Store.CurrentAccount(ctx)
+}
+
+func (b brokenStore) Setting(ctx context.Context, key string) (json.RawMessage, error) {
+	if b.settingErr != nil {
+		return nil, b.settingErr
+	}
+	if key == persistence.SettingTimezone && b.timezone != nil {
+		return b.timezone, nil
+	}
+	return b.Store.Setting(ctx, key)
+}
+
+func TestReadFailures(t *testing.T) {
+	boom := errors.New("database is locked")
+	for name, st := range map[string]brokenStore{
+		"account lookup fails":  {accountErr: boom},
+		"setting lookup fails":  {settingErr: boom},
+		"timezone unset":        {settingErr: errs.ErrNotFound},
+		"timezone not JSON":     {timezone: json.RawMessage(`{`)},
+		"timezone not a string": {timezone: json.RawMessage(`1`)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			st.Store = seededStore(t)
+			got, err := settings.NewService(st).Read(admin(t))
+			if err == nil {
+				t.Fatalf("Read = %+v, want an error", got)
+			}
+			var ve *errs.ValidationError
+			if errors.Is(err, errs.ErrNotFound) || errors.As(err, &ve) {
+				t.Fatalf("Read: %v, want an internal error (a 500), not a client one", err)
+			}
+		})
+	}
+}

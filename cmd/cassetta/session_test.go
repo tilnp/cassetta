@@ -162,6 +162,10 @@ func TestServeRunsTheSetup(t *testing.T) {
 	if r := call(t, http.MethodGet, base+"/api/setup", "", ""); r.body != `{"complete":true}` {
 		t.Fatalf("after setup: %s", r.body)
 	}
+	if r := call(t, http.MethodGet, base+"/api/settings", cookie, ""); r.status != 200 ||
+		!strings.HasPrefix(r.body, `{"lbUsername":"rob","timezone":`) {
+		t.Fatalf("settings after setup: %d %s", r.status, r.body)
+	}
 	stopServe()
 	waitForLog(t, stderr, "setup complete")
 	if strings.Contains(stderr.String(), "rob") {

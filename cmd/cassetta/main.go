@@ -110,6 +110,7 @@ func serve(stderr io.Writer) int {
 	rulesDone := ensureRules(ctx, healthSvc, timezone.NewService(store, joblock.New(cfg.DataDir), logger))
 	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
+		settings: settings.NewService(store),
 	}), logger)
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
@@ -159,9 +160,10 @@ func openDB(ctx context.Context, dataDir string, tz *time.Location) (*sqlite.DB,
 
 // services are what the HTTP layer calls; nil ones answer 503.
 type services struct {
-	health *health.Service // shared with the startup jobs that hold readiness
-	auth   api.Authenticator
-	setup  api.Setup
+	health   *health.Service // shared with the startup jobs that hold readiness
+	auth     api.Authenticator
+	setup    api.Setup
+	settings api.SettingsService
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
@@ -174,6 +176,7 @@ func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handl
 		Health:         svc.health,
 		Auth:           svc.auth,
 		Setup:          svc.setup,
+		Settings:       svc.settings,
 		SPA:            web.Dist(),
 	})
 }
