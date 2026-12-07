@@ -19,6 +19,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/domain/password"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/health"
@@ -100,10 +101,25 @@ func waitForLog(t *testing.T, buf *syncBuffer, msg string) map[string]any {
 	return nil
 }
 
+// testAdminPassword is the password of the hash setServeEnv configures.
+const testAdminPassword = "correct horse battery staple"
+
+// testAdminHash hashes testAdminPassword with the cheapest parameters the configuration accepts.
+func testAdminHash(t *testing.T) string {
+	t.Helper()
+	h, err := password.NewWithParams(testAdminPassword,
+		password.Params{MemoryKiB: password.MinMemoryKiB, Passes: 1, Lanes: 1, SaltLen: 16, KeyLen: 32})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h.Encode()
+}
+
 func setServeEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("CASSETTA_LISTEN_ADDR", "127.0.0.1:0")
 	t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
+	t.Setenv("CASSETTA_ADMIN_PASSWORD_HASH", testAdminHash(t))
 }
 
 func TestServeExitsZeroOnSIGTERM(t *testing.T) {
@@ -130,6 +146,20 @@ func TestServeExitsZeroOnSIGTERM(t *testing.T) {
 	}
 }
 
+// ADR-0015: serve refuses to start without the admin's hash; the message says how to make one, and nothing starts.
+func TestServeRequiresTheAdminPasswordHash(t *testing.T) {
+	setServeEnv(t)
+	t.Setenv("CASSETTA_ADMIN_PASSWORD_HASH", "")
+	var stderr syncBuffer
+	if code := run([]string{"serve"}, io.Discard, &stderr); code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "CASSETTA_ADMIN_PASSWORD_HASH") ||
+		!strings.Contains(stderr.String(), "cassetta hash-password") || strings.Contains(stderr.String(), "listening") {
+		t.Fatalf("stderr = %q, want the variable named, how to make it, and no listener", stderr.String())
+	}
+}
+
 func TestServeFailsOnInvalidConfig(t *testing.T) {
 	t.Setenv("CASSETTA_LOG_LEVEL", "loud")
 	var stderr bytes.Buffer
@@ -148,11 +178,13 @@ func TestServeFailsWhenTheAddressIsTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = ln.Close() }()
+	setServeEnv(t)
 	t.Setenv("CASSETTA_LISTEN_ADDR", ln.Addr().String())
-	t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
-	if code := run([]string{"serve"}, io.Discard, io.Discard); code != 1 {
+	var stderr syncBuffer
+	if code := run([]string{"serve"}, io.Discard, &stderr); code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
+	waitForLog(t, &stderr, "listen failed") // and not, say, a configuration error
 }
 
 // getStatus GETs url with its own transport, so a test can watch http.DefaultTransport for outbound requests.

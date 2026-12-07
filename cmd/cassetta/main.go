@@ -71,7 +71,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // serve runs the server until SIGTERM or SIGINT, then shuts down gracefully (exit 0).
 func serve(stderr io.Writer) int {
-	cfg, err := config.Load(config.OSSource())
+	cfg, err := config.LoadServe(config.OSSource())
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta: invalid configuration:\n%v\n", err)
 		return 1

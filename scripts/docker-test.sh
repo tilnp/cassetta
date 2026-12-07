@@ -31,8 +31,20 @@ echo "docker-test: ok: static binary (CGO_ENABLED=0)"
 
 cleanup() { docker rm -f -v "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
+
+# ADR-0015: without the admin's password hash the server refuses to start and names the variable.
+set +e
+out=$(docker run --rm "$image" 2>&1)
+code=$?
+set -e
+[ "$code" -ne 0 ] || fail "the server started without CASSETTA_ADMIN_PASSWORD_HASH"
+[[ "$out" == *CASSETTA_ADMIN_PASSWORD_HASH* ]] || fail "the refusal doesn't name CASSETTA_ADMIN_PASSWORD_HASH: $out"
+echo "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"
+
+# A test-only hash (cheapest accepted argon2id parameters) of "e2e admin password, test only".
+hash='$argon2id$v=19$m=19456,t=1,p=1$Y2Fzc2V0dGEtZTJlLXNhbHQ$+/4HKQGVsHjMdC0C36BrUxoVA2gTrgRtblr5boA66yE'
 # A fresh anonymous volume at /data: empty, as on a first start. Secure cookies stay on (the default).
-docker run -d --name "$name" --mount type=volume,dst=/data "$image" >/dev/null
+docker run -d --name "$name" --mount type=volume,dst=/data -e "CASSETTA_ADMIN_PASSWORD_HASH=$hash" "$image" >/dev/null
 for _ in $(seq 1 60); do
   status=$(docker inspect -f '{{.State.Health.Status}}' "$name")
   case "$status" in
