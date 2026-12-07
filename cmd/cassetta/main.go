@@ -31,10 +31,12 @@ const dbFile = "cassetta.db"
 const usage = `usage: cassetta <command>
 
 commands:
-  check        verify the database's invariants: exit 0 none broken, 1 broken (or the check couldn't run)
-  healthcheck  exit 0 if the local server's /readyz answers 200, else 1 (Docker HEALTHCHECK)
-  serve        run the HTTP server (configuration from CASSETTA_* variables)
-  version      print the build version
+  check          verify the database's invariants: exit 0 none broken, 1 broken (or the check couldn't run)
+  hash-password  read the admin password from standard input and print its argon2id hash for
+                 CASSETTA_ADMIN_PASSWORD_HASH (15 to 1,024 characters; asked twice on a terminal)
+  healthcheck    exit 0 if the local server's /readyz answers 200, else 1 (Docker HEALTHCHECK)
+  serve          run the HTTP server (configuration from CASSETTA_* variables)
+  version        print the build version
 `
 
 func main() {
@@ -50,6 +52,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "check":
 		return checkCmd(args[1:], stdout, stderr)
+	case "hash-password":
+		return hashPassword(args[1:], stdinInput{os.Stdin}, stdout, stderr)
 	case "healthcheck":
 		return healthcheck(stderr)
 	case "serve":
