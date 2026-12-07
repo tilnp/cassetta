@@ -3,11 +3,13 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M3 (persistence and ingest). `cmd/cassetta` has `serve`, `check`, `healthcheck` and `version`;
-> `internal/config`, `internal/api`, the web scaffold, the iteration-1 schema and its SQLite store,
-> `services/ingest` (the one path for import and sync), `services/timezone`, `services/check`, `internal/joblock`
-> and `internal/synth` exist. The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind,
-> changes, images, backup, search and `rebuild` arrive from M9 on.
+> Status: M4 (auth, setup, settings). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
+> `version`; `internal/config`, `internal/api` (with the gate: roles and CSRF), the web scaffold, the iteration-1
+> schema and its SQLite store, `services/ingest` (the one path for import and sync), `services/auth` (sessions,
+> login backoff), `services/setup`, `services/settings`, `services/period` (guest timeframes),
+> `services/timezone` (also as a background job), `services/check`, `internal/joblock` and `internal/synth` exist.
+> The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search
+> and `rebuild` arrive from M9 on.
 
 ## Layers
 
@@ -15,8 +17,8 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
             HTTP (browser, Uptime Kuma, Docker HEALTHCHECK)
                                │
  internal/api        generated strict server (oapi-codegen) · request validation (kin-openapi)
-                     middleware: request id, recover, security headers, auth/session, CSRF, rate limits,
-                     problem+json · SPA + bootstrap JSON
+                     middleware: request id, security headers, access log, recover, the gate (CSRF, session →
+                     role, admin-only → 401), body cap, validation · problem+json · SPA + bootstrap JSON
                                │  calls
  internal/services   use cases: setup, auth, settings, ingest, importexport, sync, scheduler, stats, period,
                      timezone, check, rewind, changes, search, images, backup, health
@@ -28,7 +30,8 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
 
  internal/domain     types, typed errors (domain/errs, mapped to problem+json by api), Period; pure logic: keys,
                      credits (split), resolve (one listen → entity keys), time (LocalTS), search (SearchFold),
-                     listen (the raw listen and its identity rules, ADR-0006);
+                     listen (the raw listen and its identity rules, ADR-0006), access (roles in a context),
+                     password (argon2id PHC hashes), account (LB username rules), timeframe (kinds);
                      importable by every layer, imports nothing outside internal/domain
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
@@ -93,10 +96,24 @@ spec, so it matches the generated routes exactly). A 400 lists field paths and r
 undeclared content type is a 415.
 
 Outermost first: request id → security headers (CSP, `nosniff`, referrer and opener policies, HSTS when secure
-cookies are on; ADR-0020) → access log → recover → strict body (1 MiB cap → 413; JSON must be exactly one value, else
-400) → request validation → router. Unknown JSON fields fail validation because every request-body object schema sets
-`additionalProperties: false`, which a spec lint test enforces. Headers are set before the handler runs, so errors and
-panics carry them too.
+cookies are on; ADR-0020) → access log → recover → **the gate** → strict body (1 MiB cap → 413; JSON must be exactly
+one value, else 400) → request validation → router. Unknown JSON fields fail validation because every request-body
+object schema sets `additionalProperties: false`, which a spec lint test enforces. Headers are set before the handler
+runs, so errors and panics carry them too.
+
+The gate (`internal/api/gate.go`, ADR-0015) runs before any body is read. An `/api/` path that is no spec operation
+ends there (404, or 405 with the spec's methods), so a route registered outside the spec can't skip it. A mutation
+(any method but `GET`, `HEAD`, `OPTIONS`) needs `X-Cassetta-CSRF: 1` and must pass `http.CrossOriginProtection`
+(`Sec-Fetch-Site`, else `Origin` against `Host`), else 403. Then the session cookie (`__Host-cassetta_session`, or
+`cassetta_session` without secure cookies) resolves to a role through `services/auth`; an admin-only operation (the
+spec's default security) without the admin's session is 401. The role travels in the context (`domain/access`), and
+the services check it again. Public operations declare `security: []`, mixed ones `[{}, {session: []}]`; a spec lint
+test lists them, and a test generated from the spec sends every operation as a guest and without the CSRF header.
+The client's rate-limit key is its address (an IPv6 /64), taken from `X-Forwarded-For` only behind a trusted proxy
+(`CASSETTA_TRUSTED_PROXIES`, the rightmost untrusted entry).
+
+What the validator accepts and the generated code can't bind or decode (6.0 for an integer) is still a 400 naming
+the declared parameter or field and the rule.
 
 ## Logs
 
@@ -105,7 +122,9 @@ id, method, route pattern, status, duration, and `aborted: true` with the status
 connection was dropped. Never the query string, headers, cookies, bodies or path values, which
 may carry usernames or secrets (ADR-0020). The request id is also the `X-Request-Id` response header and the
 `requestId` of a problem body, so a user's report leads to the log line (ADR-0025). A 5xx logs the error chain (`request failed`) and a
-panic logs its value and stack (`panic`); the response body stays generic. A panic after the response has started
+panic logs its value and stack (`panic`); the response body stays generic. Sign-ins log `admin signed in`,
+`login failed`, `login rate limited` and `admin signed out`, never the password, the token or the client's address;
+`setup complete` logs the account id, never the username. A panic after the response has started
 aborts the connection (`http.ErrAbortHandler`), so the client never takes a truncated body for a complete one.
 
 ## Runtime layout

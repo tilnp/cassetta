@@ -32,13 +32,13 @@ Every feature and task, with its status. Updated in every change that starts, fi
 
 | Feature | Priority | Iter. | Milestones | Status | PR |
 |---|---|---|---|---|---|
-| First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | todo | |
+| First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | in progress (API in M4) | |
 | ListenBrainz export import (secure) | P0 | 1 | M5, M8 | todo | |
 | Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | todo | |
 | Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | in progress | |
 | Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | todo | |
-| Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | todo | |
-| Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | todo | |
+| Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | in progress (setting, enforcement in M4) | |
+| Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | in progress (the gate and roles in M4) | |
 | Health checks (`/livez`, `/readyz`, `cassetta healthcheck`) | P0 | 1 | M1 | done | #2 |
 | Accessibility baseline, view-state model, exact skeletons | P0 | 1 | M8 | todo | |
 | Docker image | P0 | 1 | M1, M8 | in progress (M1 part done) | |
@@ -1016,7 +1016,7 @@ Slices:
 - [x] Guest-hidden timeframes refused server-side: `services/period.Authorize(ctx, kind)`. Tests per kind: a guest
       with the kind hidden → `errs.ErrForbidden`, shown → allowed; the admin → always allowed; an unknown kind → 400.
       Done: green
-- [ ] Docs: architecture (status, middleware order, packages), README (`cassetta hash-password`, `$` in `.env` and
+- [x] Docs: architecture (status, middleware order, packages), README (`cassetta hash-password`, `$` in `.env` and
       Compose, trusted proxies), schema.md (settings keys), `.env.example`, the feature table. Done: `make check` green
 
 ## M5 Export import

@@ -5,8 +5,9 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M1, walking skeleton (in progress).** The server, configuration, health checks and the empty web app
-> are being built; no listening features yet. Progress is tracked in [docs/TODO.md](docs/TODO.md).
+> **Status: M4, auth, setup and settings (in progress).** The server stores and resolves listens and has the admin
+> sign-in, the first-run setup and the settings as an API; the web UI for them comes in M8, importing and syncing in
+> M5 and M6. Progress is tracked in [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -77,14 +78,20 @@ value in a Compose `.env` file, or (simplest) put the hash in a file and name it
 `CASSETTA_ADMIN_PASSWORD_HASH_FILE`. `docker run -e` and `--env-file` take it as is. Changing the hash and
 restarting ends every session.
 
+A session lasts 30 days, or until 7 days pass without a request. After 5 failed sign-ins from one address (an IPv6
+/64 counts as one) each attempt waits 1 s, doubling up to 15 minutes; a success resets it, and there is no lockout.
+Behind a reverse proxy, set `CASSETTA_TRUSTED_PROXIES` to the proxy's address so that wait applies per client, not
+to everyone through the proxy, and let the proxy pass the `Host` header on (cross-origin requests are refused by
+comparing `Origin` with `Host` when a browser sends no `Sec-Fetch-Site`).
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `CASSETTA_ADMIN_PASSWORD_HASH` | (required by `serve`) | argon2id hash of the admin password, from `cassetta hash-password` |
 | `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches (an absolute path without `%`, `?` or `#`) |
 | `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address (port `0` picks a free port: for tests only, `cassetta healthcheck` can't follow it) |
 | `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries; its rules are the tzdata built into the binary, never the host's |
-| `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs whose `X-Forwarded-For` is trusted |
-| `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network |
+| `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs of reverse proxies whose `X-Forwarded-For` names the client (for the sign-in wait) |
+| `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network (the session cookie loses `Secure` and its `__Host-` prefix; no HSTS) |
 | `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 
 ## Running
