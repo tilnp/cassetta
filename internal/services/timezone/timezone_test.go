@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -496,5 +497,106 @@ func TestEnsureRulesStatisticsFailure(t *testing.T) {
 	f.wantLocalTS(t, "Europe/Ljubljana")
 	if !strings.Contains(f.log.String(), `"level":"WARN"`) {
 		t.Fatalf("log %s: want a warning", f.log.String())
+	}
+}
+
+// syncBuffer is a bytes.Buffer safe for a goroutine to write while the test reads.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// TestEnsureRulesAtStartupRetries: while another job holds the lock, the startup check waits and retries (the
+// failure count grows), then rebuilds once the lock is free.
+func TestEnsureRulesAtStartupRetries(t *testing.T) {
+	f := newFixture(t)
+	f.staleRules(t)
+	var log syncBuffer
+	f.svc.log = slog.New(slog.NewJSONHandler(&log, nil))
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var failures []int
+	done := make(chan error, 1)
+	go func() {
+		done <- f.svc.EnsureRulesAtStartup(t.Context(), func(n int) time.Duration {
+			mu.Lock()
+			defer mu.Unlock()
+			failures = append(failures, n)
+			return time.Millisecond
+		})
+	}()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		mu.Lock()
+		n := len(failures)
+		mu.Unlock()
+		if n >= 3 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no retries while the lock is held")
+		}
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("EnsureRulesAtStartup = %v", err)
+	}
+	f.wantLocalTS(t, "Europe/Ljubljana")
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(failures[:3], []int{1, 2, 3}) {
+		t.Fatalf("failure counts %v, want 1, 2, 3, …", failures)
+	}
+	if !strings.Contains(log.String(), `"msg":"timezone rules check failed, retrying"`) {
+		t.Fatalf("log %s: want each failure logged", log.String())
+	}
+}
+
+// TestEnsureRulesAtStartupStops: shutdown ends the wait with the context's error, and the lock stays the holder's.
+func TestEnsureRulesAtStartupStops(t *testing.T) {
+	f := newFixture(t)
+	f.staleRules(t)
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = release() }()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- f.svc.EnsureRulesAtStartup(ctx, func(int) time.Duration { return time.Hour }) }()
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("EnsureRulesAtStartup = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("EnsureRulesAtStartup didn't stop")
+	}
+}
+
+func TestStartupBackoff(t *testing.T) {
+	for n, want := range map[int]time.Duration{
+		1: time.Second, 2: 2 * time.Second, 6: 32 * time.Second, 7: time.Minute, 100: time.Minute, 1 << 40: time.Minute,
+	} {
+		if got := StartupBackoff(n); got != want {
+			t.Errorf("StartupBackoff(%d) = %s, want %s", n, got, want)
+		}
 	}
 }

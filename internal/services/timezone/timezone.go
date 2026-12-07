@@ -119,6 +119,37 @@ func (s *Service) EnsureRules(ctx context.Context) (rebuilt bool, err error) {
 	return true, nil
 }
 
+// EnsureRulesAtStartup runs EnsureRules until it succeeds or ctx ends, and returns nil or ctx's error. After the
+// n-th failure (errs.ErrBusy while another job holds the lock, or a database error) it logs it and waits delay(n).
+func (s *Service) EnsureRulesAtStartup(ctx context.Context, delay func(failures int) time.Duration) error {
+	for failures := 1; ; failures++ {
+		_, err := s.EnsureRules(ctx)
+		if err == nil {
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		s.log.WarnContext(ctx, "timezone rules check failed, retrying", "err", err.Error(),
+			"busy", errors.Is(err, errs.ErrBusy), "failures", failures)
+		t := time.NewTimer(delay(failures))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return ctx.Err()
+		case <-t.C:
+		}
+	}
+}
+
+// StartupBackoff is EnsureRulesAtStartup's delay after the n-th failure: 1 s, doubling, at most a minute.
+func StartupBackoff(failures int) time.Duration {
+	if failures < 1 || failures > 7 {
+		return time.Minute
+	}
+	return min(time.Second<<(failures-1), time.Minute)
+}
+
 // errStoredZone is a timezone setting that doesn't name a zone; it never quotes the value.
 var errStoredZone = errors.New("the timezone setting is not an IANA zone")
 
