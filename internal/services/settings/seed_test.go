@@ -31,11 +31,12 @@ func TestDefaults(t *testing.T) {
 	}
 	got := settings.Defaults(loc)
 	want := map[string]string{
-		persistence.SettingTimezone:     `"Europe/Ljubljana"`,
-		persistence.SettingKeyVersion:   `1`,
-		persistence.SettingDBGeneration: `0`,
-		persistence.SettingSeparators:   `[", ","•"," feat. "," ft. "," featuring "]`,
-		persistence.SettingNeverSplit:   `["Tyler, The Creator","Earth, Wind & Fire","Crosby, Stills, Nash & Young"]`,
+		persistence.SettingTimezone:        `"Europe/Ljubljana"`,
+		persistence.SettingKeyVersion:      `1`,
+		persistence.SettingDBGeneration:    `0`,
+		persistence.SettingSeparators:      `[", ","•"," feat. "," ft. "," featuring "]`,
+		persistence.SettingNeverSplit:      `["Tyler, The Creator","Earth, Wind & Fire","Crosby, Stills, Nash & Young"]`,
+		persistence.SettingGuestTimeframes: `["month","year","all-time"]`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Defaults has %d keys, want %d: %v", len(got), len(want), got)
