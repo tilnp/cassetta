@@ -4,6 +4,6 @@ import "time"
 
 type loader struct{ LoadLocation func(string) (*time.Location, error) }
 
-func fromData(b []byte) (*time.Location, error) { return time.LoadLocationFromTZData("X", b) }
+func now() time.Time { return time.Now().UTC() }
 
 func (l loader) LoadLocation(name string) {}

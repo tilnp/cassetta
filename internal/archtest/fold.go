@@ -41,8 +41,9 @@ var foldFuncs = map[string][]string{
 }
 
 // RuleZonesOnlyInDomainTime forbids loading zone rules outside internal/domain/time (ADR-0014): time.LoadLocation
-// prefers $ZONEINFO and the system zoneinfo, so its rules depend on the host; domain/time.LoadZone reads the
-// embedded copy of the toolchain's tz database. time/tzdata is only LoadLocation's last fallback.
+// prefers $ZONEINFO and the system zoneinfo, time.Local is the host's zone, and time.LoadLocationFromTZData takes
+// rules from any bytes; domain/time.LoadZone reads the embedded copy of the toolchain's tz database. time/tzdata is
+// only LoadLocation's last fallback.
 const RuleZonesOnlyInDomainTime = "zones-only-in-domain-time"
 
 // useRule forbids some imports and package functions outside the allowed directories.
@@ -59,7 +60,7 @@ var (
 		name:    RuleZonesOnlyInDomainTime,
 		allowed: []string{"internal/domain/time"},
 		imports: []string{"time/tzdata"},
-		funcs:   map[string][]string{"time": {"LoadLocation"}},
+		funcs:   map[string][]string{"time": {"LoadLocation", "LoadLocationFromTZData", "Local"}},
 	}
 )
 
