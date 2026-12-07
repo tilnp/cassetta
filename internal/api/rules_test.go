@@ -9,8 +9,9 @@ import (
 	"github.com/tilnp/cassetta/internal/api"
 )
 
-// ADR-0025: a 400 lists every failing field and its rule. kin-openapi's JSON Schema validator puts several failures
-// on one object into one error, its causes only in Origin.
+// ADR-0025: a 400 lists every failing field and its rule, whichever of kin-openapi's validators the schema gets.
+// The JSON Schema one puts several failures on one object into one error, its causes only in Origin; the legacy
+// one (a schema with a $ref inside) calls an unknown property "properties".
 func TestEveryFailureIsListedWithItsRule(t *testing.T) {
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
 	for _, tc := range []struct {
@@ -23,6 +24,7 @@ func TestEveryFailureIsListedWithItsRule(t *testing.T) {
 		{"POST", "/api/session", `{"z":1}`, []string{" additionalProperties", "/password required"}},
 		{"PUT", "/api/settings/timezone", `{"z":1}`, []string{" additionalProperties", "/timezone required"}},
 		{"PUT", "/api/settings/sync-schedule", `{"enabled":"x","intervalHours":5}`, []string{"/enabled type", "/intervalHours enum"}},
+		{"PUT", "/api/settings/guest-timeframes", `{"guestTimeframes":["year"],"y":2}`, []string{" additionalProperties"}},
 		{"PUT", "/api/settings/timezone", `{"timezone":"UTC","z":1}`, []string{" additionalProperties"}},
 	} {
 		t.Run(tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {
