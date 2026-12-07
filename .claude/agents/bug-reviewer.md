@@ -42,7 +42,9 @@ other files only as far as you need to judge behaviour in your area. Don't revie
    path taken from the request.
 4. **Auth and visibility:** every admin path enforced server-side; guests never see hidden or excluded data, counts
    or totals (ADR-0012/0015/0027).
-5. **Time:** DST, New Year, ISO week 53, timezone change rebuild (ADR-0014).
+5. **Time:** DST, New Year, ISO week 53, timezone change rebuild (ADR-0014). Zone rules only from
+   `domain/time.LoadZone` (the embedded toolchain tzdata), never `time.LoadLocation`, `$ZONEINFO` or the host's
+   zoneinfo (lint `zones-only-in-domain-time`); a rules change rebuilds `local_ts` at startup.
 6. **Concurrency:** single writer, sync vs. import vs. Apply overlap, cancellation, goroutine leaks, data races.
 7. **Merges:** every UNIQUE/PK collision rule (ADR-0011); edits survive rebuild (ADR-0028).
 8. **Resources:** bounded memory, closed files/rows/bodies, timeouts on outbound HTTP.

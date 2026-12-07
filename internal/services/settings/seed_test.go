@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
@@ -24,7 +25,7 @@ func (f *fakeStore) SeedSettings(_ context.Context, v map[string]json.RawMessage
 }
 
 func TestDefaults(t *testing.T) {
-	loc, err := time.LoadLocation("Europe/Ljubljana")
+	loc, err := domaintime.LoadZone("Europe/Ljubljana")
 	if err != nil {
 		t.Fatal(err)
 	}

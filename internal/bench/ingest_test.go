@@ -12,6 +12,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/listen"
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -41,7 +42,7 @@ func TestBenchIngest(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-	tz, _ := time.LoadLocation("Europe/Ljubljana")
+	tz, _ := domaintime.LoadZone("Europe/Ljubljana")
 	if err := settings.Seed(ctx, store, tz); err != nil {
 		t.Fatal(err)
 	}

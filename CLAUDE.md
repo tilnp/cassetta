@@ -81,7 +81,8 @@ when "enough" bugs were found.
   path taken from the request.
 - Auth and visibility: every admin path enforced server-side; guests never see hidden or excluded data, counts or
   totals (ADR-0012/0015/0027).
-- Time: DST, New Year, ISO week 53, timezone change rebuild (ADR-0014).
+- Time: DST, New Year, ISO week 53, timezone change rebuild (ADR-0014); zone rules only from `domain/time.LoadZone`
+  (embedded toolchain tzdata), never `time.LoadLocation` or the host's zoneinfo (lint `zones-only-in-domain-time`).
 - Concurrency: single writer, sync vs. import vs. Apply overlap, cancellation, goroutine leaks, data races.
 - Merges: every UNIQUE/PK collision rule (ADR-0011); edits survive rebuild (ADR-0028).
 - Resources: bounded memory, closed files/rows/bodies, timeouts on outbound HTTP.
