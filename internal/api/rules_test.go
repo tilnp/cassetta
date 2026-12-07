@@ -26,6 +26,10 @@ func TestEveryFailureIsListedWithItsRule(t *testing.T) {
 		{"PUT", "/api/settings/sync-schedule", `{"enabled":"x","intervalHours":5}`, []string{"/enabled type", "/intervalHours enum"}},
 		{"PUT", "/api/settings/guest-timeframes", `{"guestTimeframes":["year"],"y":2}`, []string{" additionalProperties"}},
 		{"PUT", "/api/settings/timezone", `{"timezone":"UTC","z":1}`, []string{" additionalProperties"}},
+		// The legacy validator calls a forbidden null "nullable" (OpenAPI 3.0); the JSON Schema one, "type".
+		{"PUT", "/api/settings/guest-timeframes", `{"guestTimeframes":null}`, []string{"/guestTimeframes type"}},
+		{"PUT", "/api/settings/guest-timeframes", `null`, []string{" type"}},
+		{"POST", "/api/setup", `{"lbUsername":null}`, []string{"/lbUsername type"}},
 	} {
 		t.Run(tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {
 			r := asAdminReq(newReq(t, tc.method, tc.path, strings.NewReader(tc.body)))
