@@ -48,7 +48,10 @@ func TestReadOnAFreshDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := settings.Settings{Timezone: "Europe/Ljubljana", GuestTimeframes: timeframe.DefaultGuestKinds()}
+	want := settings.Settings{
+		Timezone: "Europe/Ljubljana", GuestTimeframes: timeframe.DefaultGuestKinds(),
+		SyncSchedule: settings.SyncSchedule{Enabled: true, IntervalHours: 6},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Read = %+v, want %+v", got, want)
 	}
@@ -78,6 +81,7 @@ type brokenStore struct {
 	timezone               json.RawMessage
 	guestTimeframes        json.RawMessage
 	guestTimeframesUnset   bool
+	syncSchedule           json.RawMessage
 }
 
 func (b brokenStore) CurrentAccount(ctx context.Context) (persistence.Account, error) {
@@ -97,6 +101,9 @@ func (b brokenStore) Setting(ctx context.Context, key string) (json.RawMessage, 
 	if key == persistence.SettingGuestTimeframes && b.guestTimeframes != nil {
 		return b.guestTimeframes, nil
 	}
+	if key == persistence.SettingSyncSchedule && b.syncSchedule != nil {
+		return b.syncSchedule, nil
+	}
 	if key == persistence.SettingGuestTimeframes && b.guestTimeframesUnset {
 		return nil, fmt.Errorf("sqlite: setting: %w", errs.ErrNotFound)
 	}
@@ -113,6 +120,8 @@ func TestReadFailures(t *testing.T) {
 		"timezone not a string":       {timezone: json.RawMessage(`1`)},
 		"guest timeframes not a list": {guestTimeframes: json.RawMessage(`"all-time"`)},
 		"guest timeframes unset":      {guestTimeframesUnset: true},
+		"sync schedule not an object": {syncSchedule: json.RawMessage(`[]`)},
+		"sync schedule interval 5":    {syncSchedule: json.RawMessage(`{"enabled":true,"intervalHours":5}`)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			st.Store = seededStore(t)

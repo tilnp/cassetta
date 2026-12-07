@@ -17,6 +17,8 @@ const (
 	SettingNeverSplit    = "never_split"   // artist names that contain a separator but are one artist (ADR-0008)
 	// SettingGuestTimeframes lists the timeframe kinds guests may use (ADR-0014, ADR-0015).
 	SettingGuestTimeframes = "guest_timeframes"
+	// SettingSyncSchedule is whether and how often the ListenBrainz sync runs (ADR-0017): {enabled, intervalHours}.
+	SettingSyncSchedule = "sync_schedule"
 	// SettingAdminCredential is the SHA-256 of the admin's configured hash (ADR-0015): another one at startup ends
 	// every session.
 	SettingAdminCredential = "admin_credential" //nolint:gosec // a setting key, not a credential

@@ -34,6 +34,7 @@ type Settings struct {
 	LBUsername      string           // the current account's; "" before setup
 	Timezone        string           // the IANA zone of local_ts
 	GuestTimeframes []timeframe.Kind // the kinds guests may use, in canonical order
+	SyncSchedule    SyncSchedule
 }
 
 // Read returns the settings; admin only (errs.ErrUnauthorized). A setting that is missing or malformed is an
@@ -57,6 +58,12 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	out.GuestTimeframes = timeframe.Canonical(out.GuestTimeframes) // a kind this binary doesn't know shows nothing
+	if err := s.read(ctx, persistence.SettingSyncSchedule, &out.SyncSchedule); err != nil {
+		return Settings{}, err
+	}
+	if !out.SyncSchedule.valid() {
+		return Settings{}, fmt.Errorf("settings: %s has an invalid interval", persistence.SettingSyncSchedule)
+	}
 	return out, nil
 }
 
