@@ -155,8 +155,10 @@ CREATE INDEX listens_track   ON listens(account_id, track_id,   local_ts, exclud
 CREATE INDEX listens_release ON listens(account_id, release_id, local_ts, excluded, duration_ms);
 CREATE INDEX listens_credit  ON listens(account_id, credit_id,  local_ts, excluded, duration_ms);
 
-CREATE TABLE settings (                              -- timezone, guest visibility, sync schedule, theme,
-  key   TEXT PRIMARY KEY,                            -- separators, never-split list, key_version, db_generation
+CREATE TABLE settings (                              -- timezone, timezone_rules (ADR-0014: the fingerprint of
+  key   TEXT PRIMARY KEY,                            -- the zone's rules local_ts follows: zone, digest, tzdata and
+                                                     -- Go release), guest visibility, sync schedule, theme,
+                                                     -- separators, never-split list, key_version, db_generation
                                                      -- (ADR-0013: bumped by stats-changing writes only), …
   value TEXT NOT NULL                                -- JSON. Never the LB username (that is accounts).
 );
@@ -288,6 +290,8 @@ CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
 - `excluded` bit 2 matches the visibility of the listen's track, release and credit artists.
 - `settings.timezone` names an IANA zone by its canonical name (`domain/time.LoadZone`: not `""`, `Local`,
   `localtime`, `posixrules`, `posix/…`, `right/…` or a path such as `Europe/./Berlin`), and `local_ts` equals
-  `domain/time.LocalTS(listened_at, settings.timezone)` for every listen.
+  `domain/time.LocalTS(listened_at, settings.timezone)` for every listen, with the zone's rules from the binary's
+  embedded tzdata. `settings.timezone_rules` is `Same` as the binary's `domain/time.Fingerprint` of that zone (zone
+  and digest; the releases may differ); `serve` repairs it at startup by rebuilding `local_ts` (ADR-0014).
 - At most one current account (also enforced by a partial unique index). From M11: at most one draft changeset
   (likewise).

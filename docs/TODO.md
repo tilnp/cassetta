@@ -16,7 +16,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
-| M3 | Persistence + ingest | 1 | blocked (open question 18) | #4 (draft) |
+| M3 | Persistence + ingest | 1 | in review | #4 |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
@@ -725,12 +725,13 @@ verified with a failing test, and blocked on an owner decision; 2 dropped (`serv
 database a newer version migrated, 30: `/readyz` answers 503, no ADR says serve must refuse; `cassetta check` opens
 the writer pool, so it can't run on a read-only mount, 25):
 
-- [ ] **Blocked (owner decision, ADR-0014):** zone rules come from the environment. `time.LoadLocation` prefers
+- [x] **Resolved (owner decision 2026-12-07, see below):** zone rules came from the environment. `time.LoadLocation` prefers
       `$ZONEINFO` and the host's zoneinfo (the image's Debian tzdata) over the binary's embedded copy, and nothing
       records which tzdata computed `local_ts`. After a tzdata update that changes a zone's rules (Paraguay 2025,
       Egypt 2023, Kazakhstan 2024), stored listens keep the old offset, `cassetta check` reports them, and a
       rebuild gives other values. Verified: with `ZONEINFO` naming a zip whose `Europe/Ljubljana` holds Tokyo's
-      rules, `LoadZone("Europe/Ljubljana")` puts a January listen at +9 h. See open question 18
+      rules, `LoadZone("Europe/Ljubljana")` puts a January listen at +9 h. See open question 18. Now the regression
+      test `TestLoadZoneIgnoresHostZoneinfo`
 
 ### Owner decisions on questions 18 and 19 (2026-12-07)
 
@@ -786,9 +787,10 @@ Slices (each: test first, then green):
       a fresh ingested database is clean; absent or stale rules are reported. Done: green (`TestRunTimezoneRules`:
       missing, another digest, another zone, not JSON; other releases alone are clean; `TestCheckReportsStaleRules`:
       the report says a start of `serve` repairs it; the test databases store their rules as a start does)
-- [ ] Docs: ADR-0014 amended (tzdata source, fingerprint, startup rebuild), ADR-0012 (question 19), the digest in
+- [x] Docs: ADR-0014 amended (tzdata source, fingerprint, startup rebuild), ADR-0012 (question 19), the digest in
       CLAUDE.md, schema.md (`timezone_rules`, the invariant), architecture.md if it names zone loading; the review
-      item above ticked; open questions 18 and 19 settled. Done: `make check` green
+      item above ticked; open questions 18 and 19 settled. Done: `make check` green. Also ADR-0021 (a startup job
+      holds readiness), README (`make gen`/`make tzdata`, the startup rebuild, `CASSETTA_TIMEZONE`)
 
 ### Handoff (M3, 2026-12-07)
 
@@ -993,7 +995,7 @@ already known:
 ## Open questions
 
 On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
-from the M3 review (2026-12-07).
+from the M3 review (2026-12-07); the owner answered both on 2026-12-07.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1016,5 +1018,5 @@ from the M3 review (2026-12-07).
 | 15 | Pre-apply snapshots: keep 5 | Yes | settled |
 | 16 | GitHub repo private under `tilnp`; the owner merges | Yes | settled |
 | 17 | PR size: one per milestone | Yes, opened when the milestone is complete; a draft `WIP:` PR when blocked | settled |
-| 18 | Which tzdata decides `local_ts`, and what happens when its rules change (ADR-0014)? | Proposed: pin the rules to the Go toolchain's tzdata (the image sets `ZONEINFO` to its `zoneinfo.zip`), store a fingerprint of the configured zone's rules with the setting, and at startup rebuild `local_ts` under the job lock when it changed. Alternative: accept the drift, document it; `cassetta check` reports it and re-setting the zone repairs it | open, blocks M3 |
-| 19 | Do excluded listens count towards display names (ADR-0012 "counts nowhere")? | Proposed: yes, as implemented: a name is the submitted spelling, not a statistic, and an excluded entity still needs a name | open |
+| 18 | Which tzdata decides `local_ts`, and what happens when its rules change (ADR-0014)? | Only the Go toolchain's tzdata, embedded in `domain/time` and loaded from there, never `$ZONEINFO` or the system zoneinfo; a fingerprint of the zone's rules (with the Go and tzdata releases) is stored; a different one rebuilds `local_ts` at startup under the job lock before `/readyz` is ready, with a `db_generation` bump and `ANALYZE` (ADR-0014 amendment) | settled |
+| 19 | Do excluded listens count towards display names (ADR-0012 "counts nowhere")? | Yes, as implemented: a name is the submitted spelling, not a statistic, and an excluded entity still needs a name (ADR-0012 amendment) | settled |

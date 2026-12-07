@@ -168,16 +168,16 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0009 | Track = primary artist + title key (song across releases); release = album artist (first artist of `release_artist_name`, else primary) + submitted release-name key; Various Artists. |
 | 0010 | Key version 1: fold = lower(NFC(trim)); track key strips remaster/bonus/feat.; album key strips edition labels, any "… Edition", EP/Single. |
 | 0011 | Edits staged in a tray, previewed in a SAVEPOINT, Apply final after a VACUUM INTO snapshot; every UNIQUE handled. |
-| 0012 | Hidden: out of charts, still in play totals (guests' distinct counts leave it out). Excluded: counts nowhere. `excluded` bits kept by one function. |
+| 0012 | Hidden: out of charts, still in play totals (guests' distinct counts leave it out). Excluded: counts nowhere (display names still count it). `excluded` bits kept by one function. |
 | 0013 | No counters: GROUP BY over covering per-entity indexes on modernc; 250 ms p95 at 1M; all-time totals warmed after ingest/sync/Apply, cold ≤ 1 s; cache keyed by `db_generation` (DB row, stats-changing writes). |
-| 0014 | Raw UTC `listened_at` + derived `local_ts` (one writer); periods are integer ranges; never SQLite `'localtime'`. |
+| 0014 | Raw UTC `listened_at` + derived `local_ts` (one writer); periods are integer ranges; never SQLite `'localtime'`; zone rules only from the toolchain's embedded tzdata, their fingerprint stored, a change rebuilds at startup before ready. |
 | 0015 | One admin (argon2id hash in env), DB sessions (hashed tokens), httpOnly SameSite=Strict, CSRF header, rate limits. |
 | 0016 | LB username only in `accounts` (one current); shared catalog; user change = keep (dormant) or delete (+ cleanup). |
 | 0017 | Sync: backward `max_ts` paging, 429 handling, 7-day lookback, re-mapped listens re-resolved, orphans cleaned, staging + atomic swap, vanished guard; one global job lock. |
 | 0018 | Import: streamed upload, magic bytes, zip read in bounded streams, names validated, nothing extracted, fuzzed. |
 | 0019 | Backup: logical zip (manifest + NDJSON); restore into a fresh DB, validate, swap; never open an uploaded SQLite file. |
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist (fake servers only in `e2e` builds); no secrets/PII in logs; vuln checks. |
-| 0021 | `/livez` (process), `/readyz` (DB + migration version, never LB); `cassetta healthcheck` for Docker. |
+| 0021 | `/livez` (process), `/readyz` (DB + migration version + startup jobs done, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
 | 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook; plain `.githooks`; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |

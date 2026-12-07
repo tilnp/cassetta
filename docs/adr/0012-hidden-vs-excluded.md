@@ -1,6 +1,6 @@
 # 0012. Hidden vs excluded
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-display-names))
 - **Date:** 2026-12-04
 
 ## Context
@@ -25,3 +25,11 @@ count at all (white-noise tracks, a sleep playlist, test scrobbles).
 
 - Stats never join entity tables just to filter excluded listens.
 - Changing visibility is an edit (staged, ADR-0011) because it rewrites listen rows.
+
+## Amendment (2026-12-07): display names
+
+"Counts nowhere" is about statistics. **Excluded listens still count towards display names** (owner decision, open
+question 19): an entity's display name is the spelling its listens submitted most often (M3: most plays, then the
+spelling heard first, then byte order; never for a locked name), and every listen of it votes, excluded or not. A
+name is the submitted spelling, not a statistic, and an excluded entity still needs a name in the admin's views.
+Excluding or un-excluding listens therefore never renames anything.
