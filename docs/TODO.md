@@ -792,6 +792,59 @@ Slices (each: test first, then green):
       item above ticked; open questions 18 and 19 settled. Done: `make check` green. Also ADR-0021 (a startup job
       holds readiness), README (`make gen`/`make tzdata`, the startup rebuild, `CASSETTA_TIMEZONE`)
 
+### Review of the question 18 change (2026-12-07)
+
+`/code-review` (high) on `4b3bb3d..HEAD`: 5 findings, and fresh `bug-reviewer` re-review passes on the two changed
+areas: A, zone loading and the fingerprint (4 minor findings); B, the startup rebuild, readiness and the check (5
+minor). Every manifest is complete, with no critical or major finding.
+
+- [x] A 27 MB build output (`./cassetta`, from `go build ./cmd/...` at the root) was committed in 8710b7f and
+      pushed. Untracked in a00f361, and `/cassetta` is gitignored (that line landed in 6a863d9). **The blob stays
+      in the branch history**: pushed history is never rewritten here, so whether to clean it before the rebase
+      merge is the owner's call.
+- [x] fd71baf was pushed red: the ingest property test failed until a19cffb gave its fixture the zone rules. History
+      can't change; noted for bisect.
+- [x] `TestEnsureRulesAtStartupStops` passed for the wrong reason (it cancelled before the wait began). It now
+      cancels once the wait has begun, and fails when the wait ignores cancellation (checked with that mutation).
+- [x] The rules walk missed Go's load-time cache when a footer rule starts daylight time in the previous UTC year
+      (A, 55; the embedded zones have no such rule). The walk now stops at the cached span's bounds. Test: zone
+      `Test/NewYear` in `TestTransitionsMatchLocalTS`, failing before the fix
+- [x] The generator could pair a new zip with the old version (A, 60). It now writes both to temporary files, then
+      renames them, putting the old zip back if the second rename fails. Test `TestRunWritesBothOrNeither`
+- [x] An invalid stored zone was retried forever with only a warning (code review, important; B, 30). Retrying stays,
+      because it heals once the zone is set without a restart, but each attempt logs an error naming the repair.
+      `cassetta check` names it too, and ADR-0014 and M4's timezone slice record that the setting must be writable
+      while the server isn't ready. Tests `TestEnsureRulesAtStartupInvalidZone`, `TestCheckReportsBadTimezone`
+- [x] The lint rule also forbids `time.LoadLocationFromTZData` and `time.Local` outside `domain/time` (code review
+      nit; A, 35). `make tzdata` is phony (A, 25)
+- Dropped: an unsorted TZif transition table can make the walk skip an offset (A, 55, not reproducible through
+  `LoadZone`: the tz database's tables are sorted, and Go's own lookup assumes it; now documented as the walk's
+  precondition). `make tzdata` with a local Go newer than go.mod's toolchain copies that Go's tzdata (code review
+  nit: the test fails loudly rather than silently, and the repository builds with go.mod's toolchain). ANALYZE
+  is lost when shutdown cancels it right after a startup rebuild (B, 25: the stats stay correct, and the next bulk
+  write refreshes the statistics).
+
+`make docker-test` green (healthy on an empty `/data`).
+
+### Handoff (M3, 2026-12-07, question 18 resolved)
+
+- **Done:** owner decisions 18 and 19. Zones load only from an embedded byte-identical copy of the Go toolchain's
+  tzdata (`make tzdata`, a test against GOROOT, a lint rule). A rules fingerprint is stored in `timezone_rules`:
+  a digest of the offsets this binary gives every `listened_at`, with the Go and tzdata releases. At startup a
+  different fingerprint rebuilds `local_ts` under the job lock before `/readyz` is ready. `cassetta check` reports
+  stale rules. The ZONEINFO reproduction is the regression test `TestLoadZoneIgnoresHostZoneinfo`. Amended:
+  ADR-0014, ADR-0012 (question 19), ADR-0021; also schema.md, architecture.md, README and the digest. Reviews
+  above. `make check` green.
+- **PR:** https://github.com/tilnp/cassetta/pull/4, ready for review.
+- **Owner to decide:** whether to clean the 27 MB binary out of the branch history (commit 8710b7f) before the
+  rebase merge. Rewriting it needs a force-push, which sessions never do.
+- **Decisions taken for the owner to confirm:** the fingerprint compares zone and digest only, so a release
+  change that moves no offset needs no rebuild. The digest walks Go's own zone bounds over [0, 9999-12-31), so a
+  Go change in how the rules are read also counts. A fresh database stores its rules at the first start: `/readyz`
+  is 503 for those milliseconds. Startup retries back off 1 s, doubling, up to a minute, and an invalid stored zone
+  is retried too, logged as an error. `cassetta check` treats missing rules as broken.
+- **Next:** the owner reviews and merges PR #4; M4 in a new session.
+
 ### Handoff (M3, 2026-12-07)
 
 - **Done:** every M3 slice: migration `00001` (the iteration-1 schema), settings and their seed, `db_generation`,
@@ -801,8 +854,9 @@ Slices (each: test first, then green):
   property test, `internal/synth` and `make bench` (16.2k listens/s at 1M, floor 10k). Reviews: `/code-review`
   (5 fixes), `/security-review` (no finding), full-area `bug-reviewer` pass 1 (4 areas, 7 fixes) and pass 2 (3
   changed areas, no critical or major). `make check` green.
-- **PR:** https://github.com/tilnp/cassetta/pull/4 (draft, `WIP:`, blocked on open question 18).
-- **Blocker:** open question 18, which tzdata decides `local_ts` and what a change of its rules triggers. The
+- **PR:** https://github.com/tilnp/cassetta/pull/4 (draft, `WIP:`, blocked on open question 18; resolved, see the
+  next handoff above).
+- **Blocker (resolved 2026-12-07):** open question 18, which tzdata decides `local_ts` and what a change of its rules triggers. The
   verified finding is in "Review (2026-12-06)". Once the owner answers: implement it as a slice (or, for "accept
   the drift", document it in ADR-0014 and schema.md), tick the item, `make check`, mark the PR ready.
 - **Open, not blocking:** question 19 (excluded listens and display names).
