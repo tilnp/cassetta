@@ -964,7 +964,7 @@ Slices:
       over-long and a malformed stored hash → the same `errs.ErrUnauthorized`; waiting → `RateLimitedError` without
       calling the verifier; success deletes the old session; the log lines hold no password, token or address.
       Done: green
-- [ ] A password change ends every session: `auth.Service.EnsureCredential` at startup compares the SHA-256 of the
+- [x] A password change ends every session: `auth.Service.EnsureCredential` at startup compares the SHA-256 of the
       configured PHC string with the setting `admin_credential`. Tests: same hash → sessions kept; another hash or none
       stored → all deleted and the new fingerprint stored. Done: green
 - [ ] Client IP (`internal/api`): the peer, or behind a trusted proxy the rightmost untrusted `X-Forwarded-For` entry;

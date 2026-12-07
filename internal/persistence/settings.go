@@ -15,6 +15,9 @@ const (
 	SettingDBGeneration  = "db_generation" // bumped by every stats-changing write (ADR-0013)
 	SettingSeparators    = "separators"    // the credit separators (ADR-0008)
 	SettingNeverSplit    = "never_split"   // artist names that contain a separator but are one artist (ADR-0008)
+	// SettingAdminCredential is the SHA-256 of the admin's configured hash (ADR-0015): another one at startup ends
+	// every session.
+	SettingAdminCredential = "admin_credential" //nolint:gosec // a setting key, not a credential
 )
 
 // SettingsStore reads and writes runtime settings (ADR-0024).
