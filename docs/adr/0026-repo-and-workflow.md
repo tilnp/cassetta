@@ -1,6 +1,6 @@
 # 0026. Repository and workflow
 
-- **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files)
+- **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files, branch rewrites on instruction)
 - **Date:** 2026-12-04
 
 ## Context
@@ -17,7 +17,9 @@ no CI. Deployment setups are personal.
   in the hook holds only the tz database ADR-0014 embeds (`internal/domain/time/zoneinfo.zip`); the size limit has
   none. Build output goes to the gitignored `bin/`.
 - **Branches:** one per milestone (`chore/m0-foundations`, `feat/m1-walking-skeleton`, …), never work on `main`.
-  Pushed history is never rewritten (no force-push).
+  `main` is never rewritten. An unmerged feature branch may be rewritten only on the owner's explicit instruction
+  (amended 2026-12-07), and pushed with `git push --force-with-lease`; otherwise pushed history is never rewritten
+  (no force-push).
 - **Gate:** `make check` passes locally before every push. Exception: blocked work is pushed and opened as a
   **draft** PR titled `WIP: …`, with the blocker and the failing check in the handoff; only such a draft may be red.
   A PR marked ready needs a green `make check`.

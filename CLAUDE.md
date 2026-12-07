@@ -130,7 +130,9 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
   blocks a failing push (the only exception is a draft `WIP:` PR for blocked work, pushed with
   `git push --no-verify`, see Session scope). One PR per milestone with `gh`, opened when the milestone is
   complete; then **pause** for the owner's review. The owner merges with rebase merge (keeps the green slice commits
-  for bisect); no squash, no merge commits. Never merge a PR, never force-push, never rewrite pushed history.
+  for bisect); no squash, no merge commits. Never merge a PR. `main` is never rewritten; an unmerged feature
+  branch may be rewritten (force-push with `--force-with-lease`) only on the owner's explicit instruction, never
+  otherwise.
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
   and docs, README, OpenAPI and `docs/TODO.md` updated in the same change.
 - **Spec first** (ADR-0004): a new endpoint goes into `docs/api/openapi.yaml` before its handler.
@@ -183,6 +185,6 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook; plain `.githooks`; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs. |
-| 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
+| 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
 | 0027 | Search: FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by visibility and current-account plays. |
 | 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays; incremental == rebuilt. |

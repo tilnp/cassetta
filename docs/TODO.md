@@ -848,7 +848,7 @@ stored zone.
       `go build` recipe line of the Makefile has `-o bin/`, and so has every one `make -n go-build build e2e-bin`
       prints; git ignores `cassetta` and `bin/cassetta`. Done: green (fails with `-o` or the ignore line removed;
       README and CLAUDE.md list `make go-build`)
-- [ ] ADR-0026 amended and the CLAUDE.md rule and digest: `main` is never rewritten; an unmerged feature branch may
+- [x] ADR-0026 amended and the CLAUDE.md rule and digest: `main` is never rewritten; an unmerged feature branch may
       be rewritten only on the owner's explicit instruction. Done: `make check` green
 - [ ] Handoff below; the confirmed decisions marked in the handoff of question 18. Done: `make check` green, pushed
 
