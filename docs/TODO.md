@@ -746,14 +746,14 @@ the writer pool, so it can't run on a read-only mount, 25):
 
 Slices (each: test first, then green):
 
-- [ ] Embedded tzdata: `internal/domain/time/zoneinfo.zip` is a copy of `$(go env GOROOT)/lib/time/zoneinfo.zip`
+- [x] Embedded tzdata: `internal/domain/time/zoneinfo.zip` is a copy of `$(go env GOROOT)/lib/time/zoneinfo.zip`
       and `TZDataVersion` the `DATA=` of its `update.bash` (`make gen` copies both); `LoadZone` reads the zone from it
       with `time.LoadLocationFromTZData`, never `time.LoadLocation`; `time/tzdata` is no longer imported. Tests:
       `TestEmbeddedTZDataIsTheToolchains` (bytes and version equal GOROOT's; fails, not skips, without them);
       `TestLoadZone`, `TestLoadZoneAcceptsTZData` (every zone of the embedded zip) unchanged; regression test
       `TestLoadZoneIgnoresHostZoneinfo` (a helper process with `ZONEINFO` naming a zip whose `Europe/Ljubljana` holds
       Tokyo's rules: `time.LoadLocation` there gives +9 h, so the setup bites, while `LoadZone` + `LocalTS` give
-      +1 h). Done: green
+      +1 h; it failed before the fix with +9 h). Generator `internal/gen/tzdata` (`make tzdata`, tests). Done: green
 - [ ] Lint rule (`internal/archtest`): `time.LoadLocation` and the `time/tzdata` import only in `internal/domain/time`,
       tests included; the other tests load zones with `LoadZone`. Tests: the module passes; a fixture tree reports each
       use (plain, aliased, dot import, the import). Done: green

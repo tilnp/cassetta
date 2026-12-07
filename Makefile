@@ -51,9 +51,15 @@ fmt: $(WEB_DEPS) $(E2E_DEPS) ## Format Go, web and e2e files in place
 build: $(WEB_DIST) ## Build the web bundle and a static binary into bin/
 	CGO_ENABLED=0 go build -trimpath -o bin/cassetta ./cmd/cassetta
 
-gen: ## Regenerate code from the OpenAPI spec (internal/api/gen) and the SQL queries (sqlc)
+gen: tzdata ## Regenerate code from the OpenAPI spec (internal/api/gen) and the SQL queries (sqlc); copy the tzdata
 	$(GO_TOOL) oapi-codegen -config internal/api/gen/oapi-codegen.yaml docs/api/openapi.yaml
 	$(GO_TOOL) sqlc -f $(SQLC_CONFIG) generate
+
+# ADR-0014: zone rules come only from the Go toolchain's tzdata. domain/time embeds a copy of its zoneinfo.zip, and
+# TestEmbeddedTZDataIsTheToolchains fails until this has run after a toolchain update.
+TZDATA_DIR := internal/domain/time
+tzdata: ## Copy the Go toolchain's zoneinfo.zip and its tzdata version into internal/domain/time
+	go run ./internal/gen/tzdata $(TZDATA_DIR)
 
 sqlc-check: ## Fail if the sqlc-generated code is stale (run make gen)
 	$(GO_TOOL) sqlc -f $(SQLC_CONFIG) diff
