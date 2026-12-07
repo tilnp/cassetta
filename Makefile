@@ -30,7 +30,7 @@ SQLC_CONFIG := internal/persistence/sqlite/sqlc.yaml
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
-.PHONY: help check test fmt build gen hooks refcheck cfcheck sqlc-check \
+.PHONY: help check test fmt build gen tzdata hooks refcheck cfcheck sqlc-check \
         go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
         e2e e2e-bin e2e-check docker docker-test web-src-names bench
