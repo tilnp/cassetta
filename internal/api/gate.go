@@ -116,6 +116,9 @@ func (g *Gate) Middleware(next http.Handler) http.Handler {
 		}
 		pattern := route.Method + " " + route.Path
 		notePattern(r, pattern)
+		if route.Operation.RequestBody == nil { // a body it doesn't take is ignored, never read: no 400 or 413
+			r.Body, r.ContentLength, r.GetBody = http.NoBody, 0, nil
+		}
 		if err := g.checkCSRF(r); err != nil {
 			g.ew.Write(w, r, err)
 			return

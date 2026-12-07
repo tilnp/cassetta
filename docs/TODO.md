@@ -1043,8 +1043,11 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
 - [x] An over-long login password is the same 401 as a wrong one (ADR-0015 amendment): the spec's `maxLength` goes;
       the service refuses it without a verification (B, 55). Test `TestEveryFailedLoginIsTheSame401` with the real
       service
-- [ ] A body sent to an operation that takes none is ignored, not a 400 or 413 the operation doesn't declare (B, 60).
-      Spec-generated test `TestOperationsWithoutABodyIgnoreOne`
+- [x] A body sent to an operation that takes none is ignored, not a 400 or 413 the operation doesn't declare (B, 60);
+      the gate drops it unread. Where else: the 503 of an unwired service was undeclared on setup and settings
+      operations (now declared). Spec-generated test `TestEveryAnswerIsDeclared` (every operation as the admin, every
+      answer validated against the spec; a new operation with a body needs a sample one), and the guard test now
+      validates its 401 and 403 answers too
 - [ ] A JSON body must be UTF-8 without lone surrogate escapes (RFC 8259, RFC 7493): 400 `parse`, so no string is
       silently stored with U+FFFD (C, 70). Test `TestStrictJSONRefusesInvalidUnicode`
 - [ ] `CASSETTA_ADMIN_PASSWORD_HASH_FILE` unreadable (or set twice) reports that error only, not also "required"

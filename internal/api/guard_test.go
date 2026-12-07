@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -159,10 +160,20 @@ func isMutation(method string) bool {
 	return method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions
 }
 
-// guardViolations sends spec's operations through h and lists each answer that breaks the rules above.
-func guardViolations(t *testing.T, spec *openapi3.T, h http.Handler, a *realAuth, cookieName string) []string {
+// guardViolations sends spec's operations through h and lists each answer that breaks the rules above; check, if
+// not nil, also sees every answer.
+func guardViolations(t *testing.T, spec *openapi3.T, h http.Handler, a *realAuth, cookieName string,
+	check func(*http.Request, *httptest.ResponseRecorder),
+) []string {
 	t.Helper()
 	var out []string
+	send := func(r *http.Request) *httptest.ResponseRecorder {
+		rec := serve(t, h, r)
+		if check != nil {
+			check(r, rec)
+		}
+		return rec
+	}
 	admin := a.adminToken(t)
 	guests := a.guests(t)
 	ops := operationsOf(t, spec)
@@ -172,11 +183,11 @@ func guardViolations(t *testing.T, spec *openapi3.T, h http.Handler, a *realAuth
 		if o.adminOnly {
 			adminOnly++
 			for kind, token := range guests {
-				if rec := serve(t, h, o.request(t, cookieName, token(), true)); rec.Code != http.StatusUnauthorized {
+				if rec := send(o.request(t, cookieName, token(), true)); rec.Code != http.StatusUnauthorized {
 					out = append(out, fmt.Sprintf("%s, %s: %d, want 401", name, kind, rec.Code))
 				}
 			}
-			rec := serve(t, h, o.request(t, cookieName, admin, true))
+			rec := send(o.request(t, cookieName, admin, true))
 			if rec.Code == http.StatusUnauthorized || rec.Code == http.StatusForbidden {
 				out = append(out, fmt.Sprintf("%s, the admin: %d, want it not refused", name, rec.Code))
 			}
@@ -184,7 +195,7 @@ func guardViolations(t *testing.T, spec *openapi3.T, h http.Handler, a *realAuth
 		if isMutation(o.method) {
 			mutations++
 			for kind, token := range map[string]string{"the admin": admin, "a guest": ""} {
-				if rec := serve(t, h, o.request(t, cookieName, token, false)); rec.Code != http.StatusForbidden {
+				if rec := send(o.request(t, cookieName, token, false)); rec.Code != http.StatusForbidden {
 					out = append(out, fmt.Sprintf("%s, %s without the CSRF header: %d, want 403", name, kind, rec.Code))
 				}
 			}
@@ -205,7 +216,9 @@ func TestEveryOperationIsGuarded(t *testing.T) {
 		t.Run(fmt.Sprint("secure cookies ", secure), func(t *testing.T) {
 			a := newRealAuth(t)
 			h := api.NewHandler(api.Options{Auth: a.svc, SecureCookies: secure})
-			for _, v := range guardViolations(t, spec, h, a, api.SessionCookieName(secure)) {
+			// Every answer, the gate's 401 and 403 included, is one the operation declares (ADR-0004).
+			check := func(r *http.Request, rec *httptest.ResponseRecorder) { validateResponse(t, r, rec) }
+			for _, v := range guardViolations(t, spec, h, a, api.SessionCookieName(secure), check) {
 				t.Error(v)
 			}
 		})
@@ -220,7 +233,7 @@ func TestGuardViolationsFindsAnUnprotectedOperation(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newRealAuth(t)
-	if v := guardViolations(t, doc, api.Routed(roleEcho), a, "cassetta_session"); len(v) == 0 {
+	if v := guardViolations(t, doc, api.Routed(roleEcho), a, "cassetta_session", nil); len(v) == 0 {
 		t.Fatal("no gate: no violation found")
 	}
 
@@ -236,7 +249,7 @@ func TestGuardViolationsFindsAnUnprotectedOperation(t *testing.T) {
 	}
 	g := api.NewGate(v, api.GateOptions{Sessions: a.svc}, ew)
 	h := g.Middleware(api.StrictJSON(api.MaxBodyBytes, ew)(v.Middleware(api.Routed(roleEcho))))
-	found := guardViolations(t, doc, h, a, "cassetta_session")
+	found := guardViolations(t, doc, h, a, "cassetta_session", nil)
 	if len(found) == 0 || !strings.Contains(strings.Join(found, "\n"), "GET /api/admin, no cookie: 200, want 401") {
 		t.Fatalf("an admin operation the gate thinks public: violations %q", found)
 	}
