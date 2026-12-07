@@ -53,8 +53,13 @@ type Transition struct {
 // year is three spans, and the bounds it returns can lie past the year (a rule hour beyond 24, day 365 of a
 // non-leap year) or end it a day early (a leap year's December 31); the next year is computed afresh. So a step
 // never crosses a UTC year's end, and where Go gives no bound past the instant, the span lasts to the year's end.
-// TestTransitionsMatchLocalTS checks the table against LocalTS.
+// Go also caches, when it loads a zone, the span holding that moment, and that span wins over the per-year rule; it
+// can start in the year before (a footer rule at local midnight, January 1), so a step never crosses its bounds
+// either. (The embedded zones' footer rules have no change near a year's end, so their cache agrees with the rule.)
+// The table assumes a TZif file's transitions are sorted, as the tz database's are. TestTransitionsMatchLocalTS
+// checks the table against LocalTS.
 func transitions(loc *time.Location) []Transition {
+	cacheStart, cacheEnd := time.Now().In(loc).ZoneBounds()
 	var out []Transition
 	for at := int64(0); at < MaxInstant; {
 		t := time.Unix(at, 0).In(loc)
@@ -69,6 +74,11 @@ func transitions(loc *time.Location) []Transition {
 		next := end.Unix()
 		if yearEnd := time.Date(t.UTC().Year()+1, time.January, 1, 0, 0, 0, 0, time.UTC).Unix(); next <= at || next > yearEnd {
 			next = yearEnd
+		}
+		for _, b := range []time.Time{cacheStart, cacheEnd} {
+			if !b.IsZero() && b.Unix() > at && b.Unix() < next {
+				next = b.Unix()
+			}
 		}
 		at = next
 	}

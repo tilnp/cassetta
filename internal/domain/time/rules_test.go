@@ -103,7 +103,13 @@ func TestTransitionsMatchLocalTS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	locs := []*time.Location{leapEnd}
+	// Daylight time from January 1 00:00 local, which is December 31 10:00 UTC of the year before: Go's load-time
+	// cache for "now" can then span a UTC year's end (M3 re-review).
+	newYear, err := time.LoadLocationFromTZData("Test/NewYear", tzif("<+14>-14<+15>,J1/0,J365/0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	locs := []*time.Location{leapEnd, newYear}
 	for _, name := range []string{
 		"UTC", "Europe/Ljubljana", "Asia/Kathmandu", "Australia/Lord_Howe", "Africa/Casablanca",
 		"America/Asuncion", "Pacific/Apia", "Antarctica/Troll",
@@ -144,6 +150,12 @@ func TestTransitionsMatchLocalTS(t *testing.T) {
 		}
 		for range 20000 {
 			check(r.Int64N(domaintime.MaxInstant))
+		}
+		for y := time.Now().Year() - 2; y <= time.Now().Year()+2; y++ { // where the load-time cache lies
+			end := time.Date(y+1, time.January, 1, 0, 0, 0, 0, time.UTC).Unix()
+			for ts := end - 3*86400; ts < end+2*86400; ts += 3600 {
+				check(ts)
+			}
 		}
 		for y := 1972; y < 9999; y += 4 {
 			if y%100 == 0 && y%400 != 0 {
