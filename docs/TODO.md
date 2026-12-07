@@ -932,11 +932,12 @@ the timeframe kinds in ADR-0014's. Changes from the plan:
 
 Slices:
 
-- [ ] `domain/password`: `Hash` (argon2id PHC string), `Parse` (bounds of the ADR-0015 amendment), `Verify`
+- [x] `domain/password`: `Hash` (argon2id PHC string), `Parse` (bounds of the ADR-0015 amendment), `Verify`
       (`subtle.ConstantTimeCompare`). Tests: a hash verifies its password and refuses another; the PHC fields are
       the ADR's parameters (64 MiB, t=3, p=4, 16-byte salt, 32-byte key); two hashes of one password differ (salt);
       `Parse` refuses each malformed or out-of-bounds form with an error that never quotes it; a hash from other
-      parameters within bounds verifies. Done: green
+      parameters within bounds verifies (an OpenSSL reference vector); a `Hash` never formats or logs its PHC string.
+      Done: green
 - [ ] `cassetta hash-password`: the password from stdin (a terminal: twice, no echo; a pipe: the first line),
       15–1,024 characters, the PHC string on stdout. Tests: piped input → a hash that verifies; too short, too long,
       empty, or two different terminal entries → exit 1 and nothing on stdout; the password never on stdout or stderr.
