@@ -43,7 +43,7 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 		return Issued{}, errLoginFailed
 	}
 	s.backoff.Succeed(client)
-	if err := s.Logout(ctx, previous); err != nil {
+	if _, err := s.endSession(ctx, previous); err != nil { // a rotation, not a sign-out: not logged as one
 		s.log.WarnContext(ctx, "the previous session was not deleted at login", "err", err.Error())
 	}
 	now := s.now()

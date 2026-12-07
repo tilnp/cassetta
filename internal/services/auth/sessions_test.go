@@ -367,3 +367,32 @@ func hexOf(b []byte) string {
 	}
 	return string(out)
 }
+
+// "admin signed out" records an ended session: a token that names none (anyone can send one) logs nothing, and a
+// login's rotation of the cookie's session is no sign-out.
+func TestLogoutLogsOnlyAnEndedSession(t *testing.T) {
+	f, _ := loginFixture(t, hashOfThePassword(t))
+	unknown := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	if err := f.svc.Logout(t.Context(), unknown); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(f.log.String(), "signed out") {
+		t.Fatalf("a token that names no session logged a sign-out: %s", f.log)
+	}
+	is, err := f.svc.Login(t.Context(), client, thePassword, unknown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Login(t.Context(), client, thePassword, is.Token); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(f.log.String(), "signed out") {
+		t.Fatalf("a login logged a sign-out: %s", f.log)
+	}
+	if err := f.svc.Logout(t.Context(), f.start(t).Token); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(f.log.String(), "admin signed out"); n != 1 {
+		t.Fatalf("%d sign-out lines for one ended session, want 1: %s", n, f.log)
+	}
+}
