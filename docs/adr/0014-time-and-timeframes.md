@@ -1,7 +1,8 @@
 # 0014. Time and timeframes
 
 - **Status:** Accepted; amended 2026-12-07 after the M3 review (see
-  [Amendment](#amendment-2026-12-07-zone-rules))
+  [Amendment](#amendment-2026-12-07-zone-rules)) and for M4 (see
+  [Amendment](#amendment-2026-12-07-timeframe-kinds-for-guests))
 - **Date:** 2026-12-04
 
 ## Context
@@ -66,3 +67,15 @@ the new one. The owner decided (open question 18):
 
 Consequences: upgrading the binary is how the rules change. An upgrade that brings new rules for the configured zone
 costs one rebuild at startup (12.3 s with `ANALYZE` at 1M listens, ADR-0013), during which the server is not ready.
+
+## Amendment (2026-12-07): timeframe kinds for guests
+
+M4 names the kinds and stores which of them guests may use:
+
+- **Kinds:** `last-7-days`, `last-30-days`, `last-365-days` (presets), `day`, `week`, `month`, `year` (calendar
+  anchors), `custom`, `all-time`. The setting `guest_timeframes` is the JSON list of the kinds guests may use; the
+  admin may always use every kind.
+- **Default** for a new installation: `all-time`, `year` and `month`. Finer kinds show when and how often the owner
+  listened, so a guest gets them only after the admin turns them on (privacy by default).
+- **Enforcement:** `services/period.Authorize(ctx, kind)` refuses a guest a kind that isn't in the setting with 403
+  (`errs.ErrForbidden`); every stats operation (M7) calls it before it reads anything.

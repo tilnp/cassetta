@@ -17,7 +17,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
 | M3 | Persistence + ingest | 1 | done | #4 |
-| M4 | Auth, first-run setup, settings | 1 | todo | |
+| M4 | Auth, first-run setup, settings | 1 | in progress | |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
 | M7 | Stats API | 1 | todo | |
@@ -913,30 +913,102 @@ stored zone.
 - **Next:** the owner answers question 18; a session resolves it on this branch and marks the PR ready. M4 after
   the merge.
 
-## M4 Auth, setup, settings
+## M4 Auth, setup, settings (in progress)
 
-- [ ] `cassetta hash-password` (argon2id). Test: the output verifies; parameters match ADR-0015
-- [ ] Login: verify hash in constant time; one 401 for every failure (unknown input, wrong password, malformed hash)
-- [ ] Sessions: create, look up, idle and absolute expiry, logout. Tests: each expiry with a fake clock; logout
-      deletes the row
-- [ ] Session cookie attributes (`HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`)
-- [ ] CSRF: required header + `Origin` / `Sec-Fetch-Site` check on mutations. Tests: missing header → 403, a
-      cross-site `Origin` → 403
-- [ ] Login rate limit with backoff; client IP via trusted proxies only. Test: `X-Forwarded-For` from an untrusted
-      peer is ignored
+Re-checked against ADR-0002/0004/0012/0014/0015/0016/0017/0020/0021/0024/0025 and schema.md on 2026-12-07. The
+parameters ADR-0015 left open are fixed in its [M4 amendment](adr/0015-auth-and-roles.md#amendment-2026-12-07-m4-details),
+the timeframe kinds in ADR-0014's. Changes from the plan:
+
+- **Order:** the password package before the command and the config that parse its hashes; the session store before
+  login; the API gate (roles, CSRF) before the first endpoint; setup (the first admin-only operation) before the
+  spec-generated guest test, so the test runs against a real admin operation and every later endpoint is covered as
+  it lands; the binding-error slice after the sync schedule, the first body with a value the validator accepts and the
+  decoder rejects (`6.0` for an integer).
+- **Added:** a password change ends every session (ADR-0015 amendment); `/api/` paths outside the spec are 404 in
+  the gate (fail closed); the CSRF test is generated from the spec too; the timezone change runs as a background job
+  with a status, and wakes the startup rules check so readiness returns without waiting for its backoff.
+- **Guest-visible timeframes** are stored and enforced in `services/period` here; the stats operations that call it
+  come in M7, and so does the guest's list of usable kinds (the timeframe picker's data).
+
+Slices:
+
+- [ ] `domain/password`: `Hash` (argon2id PHC string), `Parse` (bounds of the ADR-0015 amendment), `Verify`
+      (`subtle.ConstantTimeCompare`). Tests: a hash verifies its password and refuses another; the PHC fields are
+      the ADR's parameters (64 MiB, t=3, p=4, 16-byte salt, 32-byte key); two hashes of one password differ (salt);
+      `Parse` refuses each malformed or out-of-bounds form with an error that never quotes it; a hash from other
+      parameters within bounds verifies. Done: green
+- [ ] `cassetta hash-password`: the password from stdin (a terminal: twice, no echo; a pipe: the first line),
+      15–1,024 characters, the PHC string on stdout. Tests: piped input → a hash that verifies; too short, too long,
+      empty, or two different terminal entries → exit 1 and nothing on stdout; the password never on stdout or stderr.
+      Done: green
+- [ ] Config: `CASSETTA_ADMIN_PASSWORD_HASH` required and parsed (`*_FILE` too). Tests: unset → an error naming the
+      variable; malformed or out of bounds → an error naming the variable, never the value; a valid hash loads. The
+      serve tests, the e2e config and `scripts/docker-test.sh` set one. Done: green
+- [ ] Session store: sqlc queries to create, find by hash, touch, delete one, delete expired, delete all. Tests:
+      round-trip; delete; expired rows deleted by cutoff, live ones kept; session writes never bump `db_generation`
+      (the M3 generation test's promise). Done: green
+- [ ] `services/auth` sessions: create (32 random bytes; only the SHA-256 stored), look up (idle 7 d, absolute 30 d),
+      touch at most once a minute (a failed touch doesn't fail the lookup), logout. Tests with a fake clock: each
+      expiry on both sides of its boundary; an expired session's row is deleted when presented; logout deletes the
+      row; the database never holds the token; a malformed token is a guest without a query. Done: green
+- [ ] Login backoff (`services/auth`): per client key, 4 free attempts, then 1 s doubling to 15 min; every attempt
+      counts until it succeeds; success clears; forgotten after 24 h; at most 10,000 keys. Tests with a fake clock:
+      each rule; 20 parallel attempts from one client → at most 5 checked. Done: green
+- [ ] Login (`services/auth`): rate limit first (no password check while waiting), then at most 2 verifications at
+      once (10 s wait → 503), then a new session; the presented session is deleted. Tests: wrong password, empty,
+      over-long and a malformed stored hash → the same `errs.ErrUnauthorized`; waiting → `RateLimitedError` without
+      calling the verifier; success deletes the old session; the log lines hold no password, token or address.
+      Done: green
+- [ ] A password change ends every session: `auth.Service.EnsureCredential` at startup compares the SHA-256 of the
+      configured PHC string with the setting `admin_credential`. Tests: same hash → sessions kept; another hash or none
+      stored → all deleted and the new fingerprint stored. Done: green
+- [ ] Client IP (`internal/api`): the peer, or behind a trusted proxy the rightmost untrusted `X-Forwarded-For` entry;
+      rate-limit key = IPv4 address or IPv6 /64 (IPv4-mapped unmapped). Tests: `X-Forwarded-For` from an untrusted
+      peer is ignored; trusted chains, several headers, malformed entries, IPv6. Done: green
+- [ ] Roles: `domain/access` (`Guest`, `Admin`, `RequireAdmin`), the spec's top-level security (admin), health
+      operations `security: []`; the API gate resolves the session cookie and refuses an admin-only operation without
+      one (401) before validation; an `/api/` path outside the spec is 404. Spec lint test: every operation's security
+      is admin, public or mixed, and the public and mixed ones are listed by operation id. Tests against a test spec:
+      admin-only without a session → 401 (an invalid body too), with one → reaches validation; mixed → both roles.
+      Done: green
+- [ ] CSRF (ADR-0015): `X-Cassetta-CSRF: 1` and `http.CrossOriginProtection` on every mutation of a spec operation,
+      before the session lookup and the body. Tests: missing header → 403, a cross-site `Origin` → 403,
+      `Sec-Fetch-Site: cross-site` or `same-site` → 403, same-origin or a non-browser client with the header → passes,
+      `GET` unchecked, unknown paths still 404/405. Done: green
+- [ ] Session endpoints (spec first): `POST /api/session` (login, public), `DELETE /api/session` (logout, mixed),
+      `GET /api/session` (role, mixed); wired in `serve` with the startup credential check. Tests: cookie attributes
+      (`__Host-` name, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Max-Age`; `cassetta_session` without
+      secure cookies); every login failure → byte-identical 401 bodies apart from the request id; 429 with
+      `Retry-After`; logout clears the cookie and deletes the row; an end-to-end serve test logs in and out. Done:
+      green
+- [ ] First-run setup (spec first): `GET /api/setup` (public: complete or not), `POST /api/setup` (admin) creates the
+      current account. Tests: a guest → 401; a second setup → 409; concurrent setups → one 201; a username that is
+      empty, over 64 characters, padded with spaces or holds a control or format character → 400 naming
+      `/lbUsername`. Done: green
+- [ ] Spec-generated tests: every admin-only operation refuses a guest (no cookie, a malformed cookie, an expired
+      session) with 401 even with the CSRF header; with a valid session it is not refused; every mutation without the
+      CSRF header → 403. A test spec with an operation the gate doesn't protect makes it fail. Done: green
+- [ ] Settings read (spec first): `GET /api/settings` (admin): LB username, timezone and its rebuild status, guest
+      timeframes, sync schedule. Tests: a fresh database's defaults; a guest → 401. Done: green
+- [ ] Settings: timezone (spec first): `PUT /api/settings/timezone` → 202 and the rebuild runs in the background under
+      the job lock (status running → ok/failed); 409 while another job holds the lock; an invalid zone → 400. Works
+      while `/readyz` is 503 (ADR-0014 amendment). Tests: a rebuild through the API; busy → 409; with an invalid
+      stored zone, setting a valid one makes `/readyz` 200 without a restart (and without waiting for the backoff);
+      shutdown waits for a running job. Done: green
+- [ ] Settings: guest-visible timeframe kinds (spec first): `PUT /api/settings/guest-timeframes`. Tests: round-trips;
+      an unknown kind → 400 naming the item; a duplicate → 400; the default is all-time, year, month. Done: green
+- [ ] Settings: sync schedule (spec first): `PUT /api/settings/sync-schedule` with `enabled` and `intervalHours` (1,
+      2, 3, 4, 6, 8, 12 or 24, aligned to local midnight by the M6 scheduler); default on, 6. Tests: round-trips; any
+      other interval → 400 naming `/intervalHours`. Done: green
 - [ ] Generated-server binding and body-decoding errors (`ErrorHandlerFunc`, `RequestErrorHandlerFunc` in
-      `internal/api/router.go`) become a 400 naming the parameter and rule, and the debug log says why, never with
-      the value (M1 code-review finding, not reproducible in M1: no operation had parameters or a body). Test with
-      the first operation that has a body: a body the validator accepts but the decoder rejects
-- [ ] Spec-generated test: every admin operation refuses a guest (401/403)
-- [ ] First-run setup: set the LB username (creates the current account). Test: a second setup call → 409
-- [ ] Settings: timezone. Starts the `local_ts` rebuild job; 409 while another job holds the lock. It must work while
-      `/readyz` is 503: a stored zone that isn't one holds readiness until it is set (ADR-0014 amendment). Test: with
-      an invalid stored zone, setting a valid one makes `/readyz` 200 without a restart
-- [ ] Settings: guest-visible timeframe kinds; test: round-trips, unknown kind → 400
-- [ ] Settings: sync schedule: an interval in hours (1, 2, 3, 4, 6, 8, 12 or 24) aligned to local midnight, or
-      `off`; default 6. Tests: round-trips; any other value → 400 naming the field
-- [ ] Guest-hidden timeframes refused server-side; test per timeframe kind
+      `internal/api/router.go`) become a 400 naming the parameter or field and the rule, and the debug log says why,
+      never with the value (M1 code-review finding). Test: `{"intervalHours": 6.0}`, which the validator accepts and
+      the decoder rejects → 400 `/intervalHours` `type`, the log line without `6.0`. Done: green
+- [ ] Guest-hidden timeframes refused server-side: `services/period.Authorize(ctx, kind)`. Tests per kind: a guest
+      with the kind hidden → `errs.ErrForbidden`, shown → allowed; the admin → always allowed; an unknown kind → 400.
+      Done: green
+- [ ] Docs: architecture (status, middleware order, packages), README (`cassetta hash-password`, `$` in `.env` and
+      Compose, trusted proxies), schema.md (settings keys), `.env.example`, the feature table. Done: `make check` green
 
 ## M5 Export import
 
