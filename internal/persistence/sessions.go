@@ -1,0 +1,31 @@
+package persistence
+
+import (
+	"context"
+	"time"
+)
+
+// Session is an admin session (ADR-0015). Only the SHA-256 of its token is stored; times are whole seconds.
+type Session struct {
+	TokenHash  []byte    // SHA-256 of the cookie token
+	CreatedAt  time.Time //
+	ExpiresAt  time.Time // the absolute expiry
+	LastSeenAt time.Time // the last request; the idle expiry follows from it
+}
+
+// SessionStore keeps admin sessions. Its writes never bump db_generation: a session changes no statistic (ADR-0013).
+type SessionStore interface {
+	// CreateSession stores s; errs.ErrConflict when its hash exists.
+	CreateSession(ctx context.Context, s Session) error
+	// SessionByHash is the session with this token hash; errs.ErrNotFound when there is none.
+	SessionByHash(ctx context.Context, tokenHash []byte) (Session, error)
+	// TouchSession moves last_seen_at forward to at (never back); a missing session is no error.
+	TouchSession(ctx context.Context, tokenHash []byte, at time.Time) error
+	// DeleteSession deletes a session; a missing one is no error.
+	DeleteSession(ctx context.Context, tokenHash []byte) error
+	// DeleteExpiredSessions deletes every session whose expiry is at or before now or that was last seen at or before
+	// idleCutoff, and returns how many.
+	DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) (int64, error)
+	// DeleteAllSessions deletes every session and returns how many.
+	DeleteAllSessions(ctx context.Context) (int64, error)
+}
