@@ -1,15 +1,19 @@
 package api_test
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/api/gen"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/settings"
@@ -59,13 +63,13 @@ func getSettings(t *testing.T, h http.Handler, r *http.Request) (int, string) {
 func TestGetSettings(t *testing.T) {
 	h, store := settingsHandler(t)
 	req := func() *http.Request { return asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)) }
-	if code, body := getSettings(t, h, req()); code != 200 || body != `{"lbUsername":null,"timezone":"Europe/Ljubljana","timezoneRebuild":{"state":"idle","zone":null}}` {
+	if code, body := getSettings(t, h, req()); code != 200 || body != `{"guestTimeframes":["month","year","all-time"],"lbUsername":null,"timezone":"Europe/Ljubljana","timezoneRebuild":{"state":"idle","zone":null}}` {
 		t.Fatalf("a fresh database: %d %s", code, body)
 	}
 	if _, err := store.CreateAccount(t.Context(), "rob", true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := getSettings(t, h, req()); code != 200 || body != `{"lbUsername":"rob","timezone":"Europe/Ljubljana","timezoneRebuild":{"state":"idle","zone":null}}` {
+	if code, body := getSettings(t, h, req()); code != 200 || body != `{"guestTimeframes":["month","year","all-time"],"lbUsername":"rob","timezone":"Europe/Ljubljana","timezoneRebuild":{"state":"idle","zone":null}}` {
 		t.Fatalf("after setup: %d %s", code, body)
 	}
 	if code, _ := getSettings(t, h, newReq(t, http.MethodGet, "/api/settings", nil)); code != 401 {
@@ -97,7 +101,7 @@ func TestSetTimezoneThroughTheAPI(t *testing.T) {
 	}
 	tz.Wait()
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if body != `{"lbUsername":null,"timezone":"America/New_York","timezoneRebuild":{"state":"ok","zone":"America/New_York"}}` {
+	if body != `{"guestTimeframes":["month","year","all-time"],"lbUsername":null,"timezone":"America/New_York","timezoneRebuild":{"state":"ok","zone":"America/New_York"}}` {
 		t.Fatalf("settings after the change: %s", body)
 	}
 }
@@ -133,5 +137,69 @@ func TestSetTimezoneWithoutAServiceIs503(t *testing.T) {
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
 	if code, _ := putTimezone(t, h, `{"timezone":"America/New_York"}`); code != 503 {
 		t.Fatalf("got %d, want 503", code)
+	}
+}
+
+func putGuestTimeframes(t *testing.T, h http.Handler, body string) (int, string) {
+	t.Helper()
+	r := asAdminReq(newReq(t, http.MethodPut, "/api/settings/guest-timeframes", strings.NewReader(body)))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set(api.CSRFHeader, "1")
+	rec := serve(t, h, r)
+	return rec.Code, strings.TrimSpace(rec.Body.String())
+}
+
+func TestSetGuestTimeframesThroughTheAPI(t *testing.T) {
+	h, _ := settingsHandler(t)
+	code, body := putGuestTimeframes(t, h, `{"guestTimeframes":["all-time","day","last-7-days"]}`)
+	if code != 200 || body != `{"guestTimeframes":["last-7-days","day","all-time"]}` {
+		t.Fatalf("PUT = %d %s", code, body)
+	}
+	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
+	if !strings.HasPrefix(body, `{"guestTimeframes":["last-7-days","day","all-time"],`) {
+		t.Fatalf("settings: %s", body)
+	}
+	if code, body := putGuestTimeframes(t, h, `{"guestTimeframes":[]}`); code != 200 || body != `{"guestTimeframes":[]}` {
+		t.Fatalf("an empty list: %d %s", code, body)
+	}
+}
+
+func TestSetGuestTimeframesValidatesThroughTheAPI(t *testing.T) {
+	h, _ := settingsHandler(t)
+	for body, path := range map[string]string{
+		`{"guestTimeframes":["year","decade"]}`:     "/guestTimeframes/1",
+		`{"guestTimeframes":["year","year"]}`:       "/guestTimeframes",
+		`{"guestTimeframes":null}`:                  "/guestTimeframes",
+		`{}`:                                        "/guestTimeframes",
+		`{"guestTimeframes":"all-time"}`:            "/guestTimeframes",
+		`{"guestTimeframes":["year"],"other":true}`: "",
+	} {
+		code, resp := putGuestTimeframes(t, h, body)
+		if code != http.StatusBadRequest || !strings.Contains(resp, `"path":"`+path+`"`) || strings.Contains(resp, "decade") {
+			t.Errorf("%s: %d %s, want 400 naming %q without the value", body, code, resp, path)
+		}
+	}
+	_, body := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
+	if !strings.HasPrefix(body, `{"guestTimeframes":["month","year","all-time"],`) {
+		t.Fatalf("an invalid change was stored: %s", body)
+	}
+}
+
+// The spec's TimeframeKind is domain/timeframe's list, in order.
+func TestSpecTimeframeKindsAreTheDomains(t *testing.T) {
+	spec, err := gen.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, v := range spec.Components.Schemas["TimeframeKind"].Value.Enum {
+		got = append(got, fmt.Sprint(v))
+	}
+	var want []string
+	for _, k := range timeframe.Kinds() {
+		want = append(want, string(k))
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("spec kinds %v, domain kinds %v", got, want)
 	}
 }

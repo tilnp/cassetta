@@ -72,6 +72,45 @@ func (e SessionRole) Valid() bool {
 	}
 }
 
+// Defines values for TimeframeKind.
+const (
+	AllTime     TimeframeKind = "all-time"
+	Custom      TimeframeKind = "custom"
+	Day         TimeframeKind = "day"
+	Last30Days  TimeframeKind = "last-30-days"
+	Last365Days TimeframeKind = "last-365-days"
+	Last7Days   TimeframeKind = "last-7-days"
+	Month       TimeframeKind = "month"
+	Week        TimeframeKind = "week"
+	Year        TimeframeKind = "year"
+)
+
+// Valid indicates whether the value is a known member of the TimeframeKind enum.
+func (e TimeframeKind) Valid() bool {
+	switch e {
+	case AllTime:
+		return true
+	case Custom:
+		return true
+	case Day:
+		return true
+	case Last30Days:
+		return true
+	case Last365Days:
+		return true
+	case Last7Days:
+		return true
+	case Month:
+		return true
+	case Week:
+		return true
+	case Year:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TimezoneRebuildState.
 const (
 	TimezoneRebuildStateFailed  TimezoneRebuildState = "failed"
@@ -94,6 +133,11 @@ func (e TimezoneRebuildState) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// GuestTimeframes defines model for GuestTimeframes.
+type GuestTimeframes struct {
+	GuestTimeframes []TimeframeKind `json:"guestTimeframes"`
 }
 
 // LastSync defines model for LastSync.
@@ -154,6 +198,9 @@ type SessionRole string
 
 // Settings defines model for Settings.
 type Settings struct {
+	// GuestTimeframes The timeframe kinds guests may use.
+	GuestTimeframes []TimeframeKind `json:"guestTimeframes"`
+
 	// LbUsername The ListenBrainz username; null before setup.
 	LbUsername *string `json:"lbUsername"`
 
@@ -175,6 +222,10 @@ type SetupStatus struct {
 	// Complete A ListenBrainz account is set.
 	Complete bool `json:"complete"`
 }
+
+// TimeframeKind A kind of timeframe (ADR-0014): rolling presets, calendar anchors (an ISO week for `week`), a custom range of
+// days, or all time.
+type TimeframeKind string
 
 // TimezoneRebuild The last timezone change since the server started.
 type TimezoneRebuild struct {
@@ -246,6 +297,9 @@ type UnsupportedMediaType = Problem
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
+// SetGuestTimeframesJSONRequestBody defines body for SetGuestTimeframes for application/json ContentType.
+type SetGuestTimeframesJSONRequestBody = GuestTimeframes
+
 // SetTimezoneJSONRequestBody defines body for SetTimezone for application/json ContentType.
 type SetTimezoneJSONRequestBody = TimezoneRequest
 
@@ -266,6 +320,9 @@ type ServerInterface interface {
 	// GetSettings The admin's settings
 	// (GET /api/settings)
 	GetSettings(w http.ResponseWriter, r *http.Request)
+	// SetGuestTimeframes Choose the timeframe kinds guests may use
+	// (PUT /api/settings/guest-timeframes)
+	SetGuestTimeframes(w http.ResponseWriter, r *http.Request)
 	// SetTimezone Change the timezone
 	// (PUT /api/settings/timezone)
 	SetTimezone(w http.ResponseWriter, r *http.Request)
@@ -339,6 +396,20 @@ func (siw *ServerInterfaceWrapper) GetSettings(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetGuestTimeframes operation middleware
+func (siw *ServerInterfaceWrapper) SetGuestTimeframes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetGuestTimeframes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -547,6 +618,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/setup", wrapper.RunSetup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/settings/timezone", wrapper.SetTimezone)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/settings/guest-timeframes", wrapper.SetGuestTimeframes)
 
 	return m
 }
@@ -891,6 +963,124 @@ type GetSettings500ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetSettings500ApplicationProblemPlusJSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGuestTimeframesRequestObject struct {
+	Body *SetGuestTimeframesJSONRequestBody
+}
+
+type SetGuestTimeframesResponseObject interface {
+	VisitSetGuestTimeframesResponse(w http.ResponseWriter) error
+}
+
+type SetGuestTimeframes200JSONResponse GuestTimeframes
+
+func (response SetGuestTimeframes200JSONResponse) VisitSetGuestTimeframesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGuestTimeframes400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SetGuestTimeframes400ApplicationProblemPlusJSONResponse) VisitSetGuestTimeframesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGuestTimeframes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetGuestTimeframes401ApplicationProblemPlusJSONResponse) VisitSetGuestTimeframesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGuestTimeframes403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetGuestTimeframes403ApplicationProblemPlusJSONResponse) VisitSetGuestTimeframesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGuestTimeframes413ApplicationProblemPlusJSONResponse struct {
+	ContentTooLargeApplicationProblemPlusJSONResponse
+}
+
+func (response SetGuestTimeframes413ApplicationProblemPlusJSONResponse) VisitSetGuestTimeframesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ContentTooLargeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGuestTimeframes415ApplicationProblemPlusJSONResponse struct {
+	UnsupportedMediaTypeApplicationProblemPlusJSONResponse
+}
+
+func (response SetGuestTimeframes415ApplicationProblemPlusJSONResponse) VisitSetGuestTimeframesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnsupportedMediaTypeApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGuestTimeframes500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response SetGuestTimeframes500ApplicationProblemPlusJSONResponse) VisitSetGuestTimeframesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
@@ -1277,6 +1467,9 @@ type StrictServerInterface interface {
 	// GetSettings The admin's settings
 	// (GET /api/settings)
 	GetSettings(ctx context.Context, request GetSettingsRequestObject) (GetSettingsResponseObject, error)
+	// SetGuestTimeframes Choose the timeframe kinds guests may use
+	// (PUT /api/settings/guest-timeframes)
+	SetGuestTimeframes(ctx context.Context, request SetGuestTimeframesRequestObject) (SetGuestTimeframesResponseObject, error)
 	// SetTimezone Change the timezone
 	// (PUT /api/settings/timezone)
 	SetTimezone(ctx context.Context, request SetTimezoneRequestObject) (SetTimezoneResponseObject, error)
@@ -1439,6 +1632,37 @@ func (sh *strictHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// SetGuestTimeframes operation middleware
+func (sh *strictHandler) SetGuestTimeframes(w http.ResponseWriter, r *http.Request) {
+	var request SetGuestTimeframesRequestObject
+
+	var body SetGuestTimeframesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetGuestTimeframes(ctx, request.(SetGuestTimeframesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetGuestTimeframes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetGuestTimeframesResponseObject); ok {
+		if err := validResponse.VisitSetGuestTimeframesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SetTimezone operation middleware
 func (sh *strictHandler) SetTimezone(w http.ResponseWriter, r *http.Request) {
 	var request SetTimezoneRequestObject
@@ -1578,68 +1802,74 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
