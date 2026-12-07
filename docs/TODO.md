@@ -996,8 +996,9 @@ Slices:
 - [x] Spec-generated tests: every admin-only operation refuses a guest (no cookie, a malformed cookie, an expired
       session; also an unknown token and an idle session) with 401 even with the CSRF header; with a valid session it is not refused; every mutation without the
       CSRF header → 403. A test spec with an operation the gate doesn't protect makes it fail. Done: green
-- [ ] Settings read (spec first): `GET /api/settings` (admin): LB username, timezone and its rebuild status, guest
-      timeframes, sync schedule. Tests: a fresh database's defaults; a guest → 401. Done: green
+- [x] Settings read (spec first): `GET /api/settings` (admin): LB username (null before setup) and timezone; the
+      timezone's rebuild status, the guest timeframes and the sync schedule join it in the slices that add them.
+      Tests: a fresh database's defaults; after setup the username; a guest → 401. Done: green
 - [ ] Settings: timezone (spec first): `PUT /api/settings/timezone` → 202 and the rebuild runs in the background under
       the job lock (status running → ok/failed); 409 while another job holds the lock; an invalid zone → 400. Works
       while `/readyz` is 503 (ADR-0014 amendment). Tests: a rebuild through the API; busy → 409; with an invalid
