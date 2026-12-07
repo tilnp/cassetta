@@ -344,3 +344,23 @@ func TestLoadServeRequiresTheAdminPasswordHash(t *testing.T) {
 	assertVarError(t, err, "CASSETTA_LOG_LEVEL")
 	assertVarError(t, err, "CASSETTA_ADMIN_PASSWORD_HASH")
 }
+
+// An unreadable hash file, or the hash set both ways, is reported once, as that: not also as missing.
+func TestAdminHashFileErrorIsNotAlsoRequired(t *testing.T) {
+	for name, vars := range map[string]map[string]string{
+		"an unreadable file": {"CASSETTA_ADMIN_PASSWORD_HASH_FILE": "/run/secrets/missing"},
+		"set both ways": {
+			"CASSETTA_ADMIN_PASSWORD_HASH": "x", "CASSETTA_ADMIN_PASSWORD_HASH_FILE": "/run/secrets/admin",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := config.LoadServe(env{vars: vars}.source())
+			if err == nil {
+				t.Fatal("LoadServe succeeded")
+			}
+			if n := len(flatten(err)); n != 1 || strings.Contains(err.Error(), "required") {
+				t.Fatalf("%d errors %q, want only the file's", n, err)
+			}
+		})
+	}
+}
