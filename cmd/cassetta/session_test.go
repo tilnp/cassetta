@@ -1,0 +1,142 @@
+package main
+
+import (
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// startServe runs serve with the current environment until the test stops it; it returns the address and stderr.
+func startServe(t *testing.T) (addr string, stderr *syncBuffer, stopServe func()) {
+	t.Helper()
+	stderr = &syncBuffer{}
+	code := make(chan int, 1)
+	go func() { code <- run([]string{"serve"}, io.Discard, stderr) }()
+	addr, _ = waitForLog(t, stderr, "listening")["addr"].(string)
+	stopped := false
+	stopServe = func() {
+		t.Helper()
+		if stopped {
+			return
+		}
+		stopped = true
+		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case c := <-code:
+			if c != 0 {
+				t.Fatalf("exit code = %d; stderr:\n%s", c, stderr.String())
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("serve did not stop")
+		}
+	}
+	t.Cleanup(stopServe)
+	return addr, stderr, stopServe
+}
+
+// reply is a response read in full.
+type reply struct {
+	status  int
+	body    string
+	cookies []*http.Cookie
+	header  http.Header
+}
+
+// call sends one request with an optional cookie ("name=value") and the CSRF header on mutations.
+func call(t *testing.T, method, url, cookie, body string) reply {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if method != http.MethodGet {
+		req.Header.Set("X-Cassetta-CSRF", "1")
+	}
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
+	resp, err := (&http.Client{Transport: &http.Transport{}, Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, url, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reply{status: resp.StatusCode, body: strings.TrimSpace(string(b)), cookies: resp.Cookies(), header: resp.Header}
+}
+
+func role(t *testing.T, base, cookie string) string {
+	t.Helper()
+	return call(t, http.MethodGet, base+"/api/session", cookie, "").body
+}
+
+// login signs in with testAdminPassword and returns the cookie to send back ("name=value").
+func login(t *testing.T, base string) string {
+	t.Helper()
+	r := call(t, http.MethodPost, base+"/api/session", "", `{"password":"`+testAdminPassword+`"}`)
+	if r.status != 200 || len(r.cookies) != 1 {
+		t.Fatalf("login = %d with %d cookies, want 200 and one", r.status, len(r.cookies))
+	}
+	c := r.cookies[0]
+	if c.Name != "__Host-cassetta_session" || !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
+		t.Fatalf("cookie = %q", r.header.Get("Set-Cookie"))
+	}
+	return c.Name + "=" + c.Value
+}
+
+// The real server signs the admin in and out; the log holds neither the password nor the token.
+func TestServeSignsTheAdminInAndOut(t *testing.T) {
+	setServeEnv(t)
+	addr, stderr, stopServe := startServe(t)
+	base := "http://" + addr
+	if got := role(t, base, ""); got != `{"role":"guest"}` {
+		t.Fatalf("before sign-in: %s", got)
+	}
+	if r := call(t, http.MethodPost, base+"/api/session", "", `{"password":"wrong password"}`); r.status != 401 {
+		t.Fatalf("a wrong password: %d, want 401", r.status)
+	}
+	cookie := login(t, base)
+	if got := role(t, base, cookie); got != `{"role":"admin"}` {
+		t.Fatalf("after sign-in: %s", got)
+	}
+	if r := call(t, http.MethodDelete, base+"/api/session", cookie, ""); r.status != 204 {
+		t.Fatalf("logout = %d, want 204", r.status)
+	}
+	if got := role(t, base, cookie); got != `{"role":"guest"}` {
+		t.Fatalf("the cookie after sign-out: %s", got)
+	}
+	stopServe()
+	waitForLog(t, stderr, "admin signed in")
+	token := cookie[strings.IndexByte(cookie, '=')+1:]
+	for _, secret := range []string{testAdminPassword, "wrong password", token} {
+		if strings.Contains(stderr.String(), secret) {
+			t.Fatalf("the log holds %q:\n%s", secret, stderr.String())
+		}
+	}
+}
+
+// A changed admin password hash ends every session at the next start (ADR-0015 amendment).
+func TestServeEndsSessionsWhenTheHashChanges(t *testing.T) {
+	setServeEnv(t)
+	addr, _, stopServe := startServe(t)
+	cookie := login(t, "http://"+addr)
+	stopServe()
+
+	t.Setenv("CASSETTA_ADMIN_PASSWORD_HASH", testAdminHash(t)) // the same password, a new salt
+	addr, stderr, _ := startServe(t)
+	if got := role(t, "http://"+addr, cookie); got != `{"role":"guest"}` {
+		t.Fatalf("a session from before the change: %s", got)
+	}
+	waitForLog(t, stderr, "the admin password hash changed: sessions ended")
+}

@@ -14,8 +14,10 @@ type HealthChecker interface {
 
 // strictServer implements the generated strict server interface.
 type strictServer struct {
-	version string
-	health  HealthChecker
+	version       string
+	health        HealthChecker
+	auth          Authenticator
+	secureCookies bool
 }
 
 var _ gen.StrictServerInterface = strictServer{}
