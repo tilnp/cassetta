@@ -1038,7 +1038,7 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       (code-review important; A, 35). Test `TestAuthenticateBoundsTheExpiredDelete`
 - [x] A timezone change records its outcome before it releases the job lock, so a later change's status is never
       overwritten (C, 55; code-review nit). Test `TestStatusOfALaterChangeIsKept`
-- [ ] No timezone change starts once shutdown has begun: `timezone.Service.Close` refuses new ones (503) and waits
+- [x] No timezone change starts once shutdown has begun: `timezone.Service.Close` refuses new ones (503) and waits
       for a running one; `serve` calls it (code-review important; C, 30). Test `TestCloseRefusesNewChanges`
 - [ ] An over-long login password is the same 401 as a wrong one (ADR-0015 amendment): the spec's `maxLength` goes;
       the service refuses it without a verification (B, 55). Test `TestEveryFailedLoginIsTheSame401` with the real

@@ -35,8 +35,9 @@ type Service struct {
 
 	mu     sync.Mutex
 	status Status
-	jobs   sync.WaitGroup
-	kick   chan struct{} // wakes EnsureRulesAtStartup's wait after a change
+	closed bool           // Close has begun: no new change starts
+	jobs   sync.WaitGroup // a change's job; Add only under mu, while not closed
+	kick   chan struct{}  // wakes EnsureRulesAtStartup's wait after a change
 }
 
 // NewService returns the timezone service.

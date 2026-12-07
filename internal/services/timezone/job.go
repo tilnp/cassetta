@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
 // State is how this process's last timezone change went.
@@ -33,8 +34,8 @@ func (s *Service) Status() Status {
 }
 
 // Start changes the timezone to zone in the background (ADR-0014 amendment), as Set does. Admin only
-// (errs.ErrUnauthorized); a name that isn't a zone is a *errs.ValidationError, and errs.ErrBusy is returned while any
-// job holds the lock: these come back at once and start nothing. Otherwise Start returns once it holds the job lock;
+// (errs.ErrUnauthorized); a name that isn't a zone is a *errs.ValidationError, errs.ErrBusy is returned while any
+// job holds the lock and errs.ErrUnavailable once Close has begun: these come back at once and start nothing. Otherwise Start returns once it holds the job lock;
 // the rebuild runs without ctx's cancellation (the request ends first), Status reports it, Wait waits for it, and
 // when it commits a waiting startup rules check tries again at once. It works while the server isn't ready.
 func (s *Service) Start(ctx context.Context, zone string) error {
@@ -49,12 +50,15 @@ func (s *Service) Start(ctx context.Context, zone string) error {
 	if err != nil {
 		return fmt.Errorf("timezone: %w", err)
 	}
+	if err := s.addJob(); err != nil {
+		return err
+	}
 	release, err := s.acquire()
 	if err != nil {
+		s.jobs.Done()
 		return err
 	}
 	s.setStatus(Status{State: StateRunning, Zone: zone})
-	s.jobs.Add(1)
 	go func() {
 		defer s.jobs.Done()
 		jctx := context.WithoutCancel(ctx)
@@ -80,8 +84,29 @@ func (s *Service) Start(ctx context.Context, zone string) error {
 	return nil
 }
 
-// Wait waits for a running change; serve calls it on shutdown, after the HTTP server stopped.
+// addJob counts a change in, unless Close has begun: then the Add would race with Close's Wait (a handler can
+// outlive the HTTP server's shutdown), and the job could run against a closed database.
+func (s *Service) addJob() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return fmt.Errorf("timezone: shutting down: %w", errs.ErrUnavailable)
+	}
+	s.jobs.Add(1)
+	return nil
+}
+
+// Wait waits for a running change.
 func (s *Service) Wait() { s.jobs.Wait() }
+
+// Close refuses every later change (errs.ErrUnavailable) and waits for a running one; serve calls it on shutdown,
+// before it closes the database.
+func (s *Service) Close() {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.jobs.Wait()
+}
 
 func (s *Service) setStatus(st Status) {
 	s.mu.Lock()

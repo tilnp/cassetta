@@ -136,6 +136,20 @@ func TestSetTimezoneRefusals(t *testing.T) {
 	}
 }
 
+// Once shutdown has begun no change starts: the generic 503, which the spec declares.
+func TestSetTimezoneWhileShuttingDownIs503(t *testing.T) {
+	h, _, tz, _ := settingsFixture(t)
+	tz.Close()
+	r := asAdminReq(newReq(t, http.MethodPut, "/api/settings/timezone", strings.NewReader(`{"timezone":"Asia/Tokyo"}`)))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set(api.CSRFHeader, "1")
+	rec := serve(t, h, r)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("got %d %s, want 503", rec.Code, rec.Body)
+	}
+	validateResponse(t, r, rec)
+}
+
 func TestSetTimezoneWithoutAServiceIs503(t *testing.T) {
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
 	if code, _ := putTimezone(t, h, `{"timezone":"America/New_York"}`); code != 503 {

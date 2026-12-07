@@ -221,8 +221,8 @@ paths:
       description: |
         Rebuilds every listen's local time for the zone in the background, under the job lock (ADR-0014): 202 once
         it has started; GET /api/settings shows how it goes in `timezoneRebuild`. 409 while another job (an import,
-        a sync, a rebuild) runs. Works while /readyz is 503, so a stored zone that isn't one can be repaired without
-        a restart.
+        a sync, a rebuild) runs; 503 once the server is shutting down. Works while /readyz is 503, so a stored zone
+        that isn't one can be repaired without a restart.
       requestBody:
         required: true
         content:
@@ -250,6 +250,8 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "500":
           $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/settings/guest-timeframes:
     put:
       operationId: setGuestTimeframes
