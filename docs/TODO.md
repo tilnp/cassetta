@@ -16,7 +16,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
-| M3 | Persistence + ingest | 1 | in review | #4 |
+| M3 | Persistence + ingest | 1 | done | #4 |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
@@ -524,7 +524,7 @@ Still key version 1; golden tables re-pinned. Slices:
   stays one artist; an override or a separator change would split it.
 - **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
 
-## M3 Persistence + ingest
+## M3 Persistence + ingest (done, PR #4 merged 2026-12-07)
 
 Re-checked against ADR-0002/0003/0006/0007/0008/0009/0012/0013/0014/0016/0017/0028 and schema.md on 2026-12-06.
 Changes from the plan:
