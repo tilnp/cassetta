@@ -1058,6 +1058,45 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       counts as seen (A, 45: below the bar, taken because the code contradicted the ADR's text; it dropped a client
       that kept trying while it waited, which then started over). Test `TestRefusedAttemptsKeepAClientTracked`
 
+Not fixed (below the bar, confidence < 50, or not a defect in this milestone), with the reason:
+
+- A client that hangs up while its login waits for a verification slot is logged as an error-level 500 (B, 40;
+  code-review nit). No leak and no wrong answer: how a client's hang-up is logged and counted is a choice for every
+  handler (imports and sync meet it more), so it is an open question for the owner, not a one-off fix here.
+- A failed `last_seen_at` touch is tried again on the next request, so while a long job holds the writer each admin
+  request waits up to 1 s (A, 35). Bounded by design (1 s); the expired-session delete got the same bound above.
+- At the bound, a new client's eviction scans the 10,000 tracked clients under the mutex, about 50–100 µs (A, 30):
+  CPU only, no wrong answer.
+- The 2-slot verification queue is global: a flood of logins from many keys (an IPv6 /48 has 65,536 /64s) can make
+  the admin's own login wait over 10 s and get 503; existing sessions keep working (A, 30). This is the specified
+  design, not a coding slip: an owner question (e.g. a slot reserved for clients that signed in before).
+- `Login` is not atomic (rotation delete, then create): a failed create costs the admin the session they were
+  replacing (A, 25). Negligible: they were signing in.
+- The gate's classification would treat every operation as public if the spec's top-level `security` were removed
+  (B, no confidence given): `TestSpecSecurity` fails first, so it can't ship.
+- A dormant account with the same name would make setup 409 forever (C, unreachable: nothing in M4 makes an account
+  dormant). The user-change work (ADR-0016) must reactivate it instead.
+- `/livez` and `/readyz` declare no 500 (found while fixing the undeclared statuses): from M1, and a panic there is
+  the only way to get one; left for the owner with ADR-0021's "only the health body".
+
+Pass 2 (fresh `bug-reviewer`s on the changed areas: auth, config and timezone; the API gate and strict JSON). Every
+manifest complete. Auth, config, timezone: every fix confirmed, no new defect; one minor at 30, not fixed (a client is
+forgotten 24 h after its last attempt let through, not its last refused one: at most 15 minutes earlier, after a day
+of quiet). API: one major and three minor:
+
+- [ ] A JSON body with a malformed Content-Type parameter (`application/json; charset`, `Application/JSON; x`)
+      skipped the UTF-8, surrogate and trailing-data checks, while kin-openapi still read it as JSON (lowercased, cut
+      at `;`): the lone-surrogate name was stored (major, 90). StrictJSON now checks a body as JSON by the same
+      lenient reading, and one without a Content-Type too. Test `TestStrictJSONChecksEveryJSONContentType`
+- [ ] The spec-generated answer test also sends every operation with a body one over the cap (413) and one of
+      another media type (415), so an operation that doesn't declare them fails (minor, 70; checked by removing a
+      413 from the spec). Test `TestEveryAnswerIsDeclared`
+- [ ] The spec's rule list names `trailingData` (more than one JSON value), which "parse" was said to cover (minor,
+      55)
+
+Not fixed: a non-spec path (the SPA, the fallback) still has its body read by StrictJSON, up to 1 MiB, so `GET /x`
+with body `{` is a 400 (minor, 40): outside the spec, bounded, and no operation's answer.
+
 ## M5 Export import
 
 - [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
