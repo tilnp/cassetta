@@ -1,0 +1,143 @@
+// Package auth signs the admin in and out and resolves session tokens to roles (ADR-0015 and its M4 amendment).
+// The database holds only the SHA-256 of a token; the token itself goes only into the cookie.
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// Session lifetimes (ADR-0015 amendment).
+const (
+	IdleTimeout     = 7 * 24 * time.Hour  // without a request
+	AbsoluteTimeout = 30 * 24 * time.Hour // after login, however active
+	TouchInterval   = time.Minute         // last_seen_at is written at most this often
+	touchTimeout    = time.Second         // a touch waiting longer for the writer is skipped
+)
+
+// tokenBytes is a token's size: 256 bits from crypto/rand.
+const tokenBytes = 32
+
+// tokenLen is a token's length in unpadded base64url.
+var tokenLen = base64.RawURLEncoding.EncodedLen(tokenBytes)
+
+var tokenEncoding = base64.RawURLEncoding.Strict()
+
+// Store is what the service reads and writes.
+type Store interface {
+	persistence.SessionStore
+}
+
+// Options configure a Service. Zero values are the defaults.
+type Options struct {
+	Now    func() time.Time // the clock; time.Now when nil
+	Logger *slog.Logger     // nil discards
+}
+
+// Service manages admin sessions.
+type Service struct {
+	store Store
+	now   func() time.Time
+	log   *slog.Logger
+}
+
+// NewService returns the auth service.
+func NewService(store Store, opts Options) *Service {
+	s := &Service{store: store, now: opts.Now, log: opts.Logger}
+	if s.now == nil {
+		s.now = time.Now
+	}
+	if s.log == nil {
+		s.log = slog.New(slog.DiscardHandler)
+	}
+	return s
+}
+
+// Issued is a new session's token, for the cookie, and its absolute expiry.
+type Issued struct {
+	Token     string
+	ExpiresAt time.Time
+}
+
+// startSession stores a new session and returns its token.
+func (s *Service) startSession(ctx context.Context) (Issued, error) {
+	raw := make([]byte, tokenBytes)
+	_, _ = rand.Read(raw) // crypto/rand.Read never returns an error
+	now := s.now().Truncate(time.Second)
+	h := sha256.Sum256(raw)
+	se := persistence.Session{TokenHash: h[:], CreatedAt: now, ExpiresAt: now.Add(AbsoluteTimeout), LastSeenAt: now}
+	if err := s.store.CreateSession(ctx, se); err != nil {
+		return Issued{}, fmt.Errorf("auth: start a session: %w", err)
+	}
+	return Issued{Token: tokenEncoding.EncodeToString(raw), ExpiresAt: se.ExpiresAt}, nil
+}
+
+// tokenHash is the SHA-256 of a well-formed token; ok is false for anything that can't be one of ours, which then
+// never reaches the database.
+func tokenHash(token string) (hash []byte, ok bool) {
+	if len(token) != tokenLen {
+		return nil, false
+	}
+	raw, err := tokenEncoding.DecodeString(token)
+	if err != nil || len(raw) != tokenBytes {
+		return nil, false
+	}
+	h := sha256.Sum256(raw)
+	return h[:], true
+}
+
+// Authenticate resolves a cookie token: Admin for a live session, Guest for no token, a malformed one, an unknown
+// one or an expired one (whose row it deletes). A lookup that fails is an error with the Guest role (fail closed).
+// A live session's last_seen_at moves at most once a TouchInterval; a failed touch is logged and ignored.
+func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, error) {
+	h, ok := tokenHash(token)
+	if !ok {
+		return access.Guest, nil
+	}
+	se, err := s.store.SessionByHash(ctx, h)
+	if errors.Is(err, errs.ErrNotFound) {
+		return access.Guest, nil
+	}
+	if err != nil {
+		return access.Guest, fmt.Errorf("auth: look up a session: %w", err)
+	}
+	now := s.now()
+	if !now.Before(se.ExpiresAt) || !now.Before(se.LastSeenAt.Add(IdleTimeout)) {
+		if err := s.store.DeleteSession(ctx, h); err != nil {
+			s.log.WarnContext(ctx, "an expired session was not deleted", "err", err.Error())
+		}
+		return access.Guest, nil
+	}
+	if now.Sub(se.LastSeenAt) >= TouchInterval {
+		tctx, cancel := context.WithTimeout(ctx, touchTimeout)
+		err := s.store.TouchSession(tctx, h, now.Truncate(time.Second))
+		cancel()
+		if err != nil {
+			s.log.WarnContext(ctx, "session last-seen time not updated", "err", err.Error())
+		}
+	}
+	return access.Admin, nil
+}
+
+// Logout deletes the session of token; a token that names none is no error.
+func (s *Service) Logout(ctx context.Context, token string) error {
+	h, ok := tokenHash(token)
+	if !ok {
+		return nil
+	}
+	if err := s.store.DeleteSession(ctx, h); err != nil {
+		return fmt.Errorf("auth: log out: %w", err)
+	}
+	s.log.InfoContext(ctx, "admin signed out")
+	return nil
+}
