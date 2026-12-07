@@ -977,7 +977,7 @@ Slices:
       and mixed ones are listed by "METHOD path" (the embedded spec rewrites operation ids). Tests against a test spec:
       admin-only without a session → 401 (an invalid body too), with one → reaches validation; mixed → both roles.
       Done: green
-- [ ] CSRF (ADR-0015): `X-Cassetta-CSRF: 1` and `http.CrossOriginProtection` on every mutation of a spec operation,
+- [x] CSRF (ADR-0015): `X-Cassetta-CSRF: 1` and `http.CrossOriginProtection` on every mutation of a spec operation,
       before the session lookup and the body. Tests: missing header → 403, a cross-site `Origin` → 403,
       `Sec-Fetch-Site: cross-site` or `same-site` → 403, same-origin or a non-browser client with the header → passes,
       `GET` unchecked, unknown paths still 404/405. Done: green
