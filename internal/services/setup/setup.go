@@ -45,20 +45,21 @@ func (s *Service) Complete(ctx context.Context) (bool, error) {
 	}
 }
 
-// Run makes lbUsername the current account. Admin only (errs.ErrUnauthorized); an invalid name is a
-// *errs.ValidationError naming /lbUsername; errs.ErrConflict once an account is current. The store's partial unique
-// index decides between concurrent setups: one succeeds, the others conflict. The log never names the account.
-func (s *Service) Run(ctx context.Context, lbUsername string) (persistence.Account, error) {
+// Run makes lbUsername the current account, stored as submitted. Admin only (errs.ErrUnauthorized); an invalid
+// name is a *errs.ValidationError naming /lbUsername; errs.ErrConflict once an account is current. The store's
+// partial unique index decides between concurrent setups: one succeeds, the others conflict. The log never names
+// the account.
+func (s *Service) Run(ctx context.Context, lbUsername string) error {
 	if err := access.RequireAdmin(ctx); err != nil {
-		return persistence.Account{}, fmt.Errorf("setup: %w", err)
+		return fmt.Errorf("setup: %w", err)
 	}
 	if rule := account.UsernameRule(lbUsername); rule != "" {
-		return persistence.Account{}, &errs.ValidationError{Fields: []errs.FieldError{{Path: "/lbUsername", Rule: rule}}}
+		return &errs.ValidationError{Fields: []errs.FieldError{{Path: "/lbUsername", Rule: rule}}}
 	}
 	a, err := s.store.CreateAccount(ctx, lbUsername, true, s.now())
 	if err != nil {
-		return persistence.Account{}, fmt.Errorf("setup: %w", err)
+		return fmt.Errorf("setup: %w", err)
 	}
 	s.log.InfoContext(ctx, "setup complete", slog.Int64("account", a.ID))
-	return a, nil
+	return nil
 }

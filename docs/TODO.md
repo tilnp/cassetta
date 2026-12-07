@@ -988,8 +988,9 @@ Slices:
       secure cookies); every login failure → byte-identical 401 bodies apart from the request id; 429 with
       `Retry-After`; logout clears the cookie and deletes the row; an end-to-end serve test logs in and out. Done:
       green
-- [ ] First-run setup (spec first): `GET /api/setup` (public: complete or not), `POST /api/setup` (admin) creates the
-      current account. Tests: a guest → 401; a second setup → 409; concurrent setups → one 201; a username that is
+- [x] First-run setup (spec first): `GET /api/setup` (public: complete or not), `POST /api/setup` (admin) creates the
+      current account. The name is stored as submitted (`domain/account.UsernameRule`: only graphic characters, no
+      white space at either end); the log never names it. Tests: a guest → 401; a second setup → 409; concurrent setups → one 201; a username that is
       empty, over 64 characters, padded with spaces or holds a control or format character → 400 naming
       `/lbUsername`. Done: green
 - [ ] Spec-generated tests: every admin-only operation refuses a guest (no cookie, a malformed cookie, an expired

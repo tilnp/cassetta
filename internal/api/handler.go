@@ -17,6 +17,7 @@ type Options struct {
 	Version        string         // build version for the health bodies
 	Health         HealthChecker  // nil: /readyz reports unavailable
 	Auth           Authenticator  // nil: every request is a guest's, and signing in is 503
+	Setup          Setup          // nil: setup is 503
 	SPA            fs.FS          // the built frontend (web/dist); nil: unknown paths are 404
 }
 
@@ -31,7 +32,10 @@ func NewHandler(opts Options) http.Handler {
 	if opts.SPA != nil {
 		app = newSPA(opts.SPA, Bootstrap{Version: opts.Version}, ew)
 	}
-	ss := strictServer{version: opts.Version, health: opts.Health, auth: opts.Auth, secureCookies: opts.SecureCookies}
+	ss := strictServer{
+		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup,
+		secureCookies: opts.SecureCookies,
+	}
 	mux := newRouter(ss, app, ew)
 	v := mustValidator(ew)
 	gate := NewGate(v, GateOptions{

@@ -25,6 +25,8 @@ tags:
     description: Liveness and readiness for Docker and monitors (ADR-0021). Unauthenticated, no problem+json.
   - name: session
     description: Signing the admin in and out (ADR-0015).
+  - name: setup
+    description: First-run setup (ADR-0015, ADR-0016).
 paths:
   /livez:
     get:
@@ -141,6 +143,58 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/setup:
+    get:
+      operationId: getSetup
+      tags: [setup]
+      summary: Whether first-run setup is done
+      description: Public, so the app knows whether to ask the admin to sign in and set up.
+      security: []
+      responses:
+        "200":
+          description: The setup status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupStatus"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: runSetup
+      tags: [setup]
+      summary: First-run setup
+      description: |
+        Names the ListenBrainz account whose listens Cassetta shows; admin only, so no visitor can claim a fresh
+        installation. The name is stored as submitted: 1 to 64 characters, no white space at either end, no control,
+        format or other non-graphic character (400 naming `/lbUsername`). 409 once setup is done; of concurrent
+        setups exactly one succeeds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupRequest"
+      responses:
+        "201":
+          description: Setup is done.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     session:
@@ -205,6 +259,24 @@ components:
           type: string
           maxLength: 1024
           description: The admin password, as entered (no normalization).
+    SetupStatus:
+      type: object
+      additionalProperties: false
+      required: [complete]
+      properties:
+        complete:
+          type: boolean
+          description: A ListenBrainz account is set.
+    SetupRequest:
+      type: object
+      additionalProperties: false
+      required: [lbUsername]
+      properties:
+        lbUsername:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The ListenBrainz username, as on listenbrainz.org.
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.

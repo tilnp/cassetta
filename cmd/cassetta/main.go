@@ -21,6 +21,7 @@ import (
 	"github.com/tilnp/cassetta/internal/services/auth"
 	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/services/settings"
+	"github.com/tilnp/cassetta/internal/services/setup"
 	"github.com/tilnp/cassetta/internal/services/timezone"
 	"github.com/tilnp/cassetta/internal/version"
 	"github.com/tilnp/cassetta/web"
@@ -107,7 +108,9 @@ func serve(stderr io.Writer) int {
 
 	healthSvc := health.NewService(store, logger)
 	rulesDone := ensureRules(ctx, healthSvc, timezone.NewService(store, joblock.New(cfg.DataDir), logger))
-	srv := api.NewHTTPServer(newHandler(cfg, logger, healthSvc, authSvc), logger)
+	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
+		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
+	}), logger)
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
@@ -154,16 +157,23 @@ func openDB(ctx context.Context, dataDir string, tz *time.Location) (*sqlite.DB,
 	return db, nil
 }
 
-// newHandler wires the services to the HTTP layer: the composition root (ADR-0002). healthSvc is shared with the
-// startup jobs that hold readiness; authSvc with the startup credential check.
-func newHandler(cfg config.Config, logger *slog.Logger, healthSvc *health.Service, authSvc api.Authenticator) http.Handler {
+// services are what the HTTP layer calls; nil ones answer 503.
+type services struct {
+	health *health.Service // shared with the startup jobs that hold readiness
+	auth   api.Authenticator
+	setup  api.Setup
+}
+
+// newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
+func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handler {
 	return api.NewHandler(api.Options{
 		Logger:         logger,
 		SecureCookies:  cfg.SecureCookies,
 		TrustedProxies: cfg.TrustedProxies,
 		Version:        version.String(),
-		Health:         healthSvc,
-		Auth:           authSvc,
+		Health:         svc.health,
+		Auth:           svc.auth,
+		Setup:          svc.setup,
 		SPA:            web.Dist(),
 	})
 }
