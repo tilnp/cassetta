@@ -16,6 +16,8 @@ TODO into small steps first, each one test → implement → green. Record the s
   the next milestone, even if it seems small or obvious.
 - Before stopping, write a short handoff in docs/TODO.md under the unit: what was done, the PR link (if any), what's
   next, and any open question.
+- The last commit before opening a milestone's PR marks that milestone done in docs/TODO.md (with the PR link), so
+  the merge carries it to main. The next milestone's branch starts from main without a bookkeeping commit.
 - If blocked (a failing test you can't fix, an unclear requirement, a decision that needs the owner): commit the work
   in progress, write the blocker in the handoff, push the branch, open a **draft** PR whose title starts with `WIP:`,
   and stop. Only such a draft WIP PR may be pushed with `make check` failing (the handoff names the failing check); a
