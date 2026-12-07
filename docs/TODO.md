@@ -967,7 +967,7 @@ Slices:
 - [x] A password change ends every session: `auth.Service.EnsureCredential` at startup compares the SHA-256 of the
       configured PHC string with the setting `admin_credential`. Tests: same hash → sessions kept; another hash or none
       stored → all deleted and the new fingerprint stored. Done: green
-- [ ] Client IP (`internal/api`): the peer, or behind a trusted proxy the rightmost untrusted `X-Forwarded-For` entry;
+- [x] Client IP (`internal/api`): the peer, or behind a trusted proxy the rightmost untrusted `X-Forwarded-For` entry;
       rate-limit key = IPv4 address or IPv6 /64 (IPv4-mapped unmapped). Tests: `X-Forwarded-For` from an untrusted
       peer is ignored; trusted chains, several headers, malformed entries, IPv6. Done: green
 - [ ] Roles: the spec's top-level security (admin), health
