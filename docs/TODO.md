@@ -1013,7 +1013,7 @@ Slices:
       `internal/api/router.go`) become a 400 naming the parameter or field and the rule, and the debug log says why,
       never with the value (M1 code-review finding). Test: `{"intervalHours": 6.0}`, which the validator accepts and
       the decoder rejects → 400 `/intervalHours` `type`, the log line without `6.0`. Done: green
-- [ ] Guest-hidden timeframes refused server-side: `services/period.Authorize(ctx, kind)`. Tests per kind: a guest
+- [x] Guest-hidden timeframes refused server-side: `services/period.Authorize(ctx, kind)`. Tests per kind: a guest
       with the kind hidden → `errs.ErrForbidden`, shown → allowed; the admin → always allowed; an unknown kind → 400.
       Done: green
 - [ ] Docs: architecture (status, middleware order, packages), README (`cassetta hash-password`, `$` in `.env` and

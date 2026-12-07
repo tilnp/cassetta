@@ -1,0 +1,129 @@
+package period_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/period"
+	"github.com/tilnp/cassetta/internal/services/settings"
+)
+
+func seeded(t *testing.T) *sqlite.Store {
+	t.Helper()
+	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	if err := settings.Seed(t.Context(), store, time.UTC); err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
+func asAdmin(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }
+
+func setGuestKinds(t *testing.T, store *sqlite.Store, kinds ...string) {
+	t.Helper()
+	if kinds == nil {
+		kinds = []string{} // none shown
+	}
+	if _, err := settings.NewService(store).SetGuestTimeframes(asAdmin(t), kinds); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Per kind: a guest may use it only when the setting shows it; the admin always may.
+func TestAuthorizePerKind(t *testing.T) {
+	store := seeded(t)
+	svc := period.NewService(store)
+	check := func(shown []timeframe.Kind) {
+		t.Helper()
+		for _, k := range timeframe.Kinds() {
+			err := svc.Authorize(t.Context(), k)
+			if slices.Contains(shown, k) {
+				if err != nil {
+					t.Errorf("a guest, %s shown: %v, want allowed", k, err)
+				}
+			} else if !errors.Is(err, errs.ErrForbidden) {
+				t.Errorf("a guest, %s hidden: %v, want ErrForbidden", k, err)
+			}
+			if err := svc.Authorize(asAdmin(t), k); err != nil {
+				t.Errorf("the admin, %s: %v, want allowed", k, err)
+			}
+		}
+	}
+	check(timeframe.DefaultGuestKinds())
+	setGuestKinds(t, store, "day", "custom")
+	check([]timeframe.Kind{timeframe.Day, timeframe.Custom})
+	setGuestKinds(t, store)
+	check(nil)
+	var all []string
+	for _, k := range timeframe.Kinds() {
+		all = append(all, string(k))
+	}
+	setGuestKinds(t, store, all...)
+	check(timeframe.Kinds())
+}
+
+func TestAuthorizeRefusesAnUnknownKind(t *testing.T) {
+	svc := period.NewService(seeded(t))
+	for _, ctx := range []context.Context{t.Context(), asAdmin(t)} {
+		for _, k := range []timeframe.Kind{"", "decade", "All-Time"} {
+			var ve *errs.ValidationError
+			if err := svc.Authorize(ctx, k); !errors.As(err, &ve) ||
+				ve.Fields[0] != (errs.FieldError{Path: "timeframe", Rule: "enum"}) {
+				t.Fatalf("kind %q (%s): %v, want a 400 naming timeframe", k, access.RoleOf(ctx), err)
+			}
+		}
+	}
+}
+
+// brokenStore fails or corrupts the guest_timeframes read.
+type brokenStore struct {
+	persistence.SettingsStore
+	value json.RawMessage
+	err   error
+}
+
+func (b brokenStore) Setting(context.Context, string) (json.RawMessage, error) { return b.value, b.err }
+
+// Fail closed: when the setting can't be read, a guest is refused with an error (a 500), never let through. A kind
+// the binary doesn't know in the stored list shows nothing.
+func TestAuthorizeFailsClosed(t *testing.T) {
+	for name, st := range map[string]brokenStore{
+		"read fails": {err: errors.New("database is locked")},
+		"unset":      {err: errs.ErrNotFound},
+		"not JSON":   {value: json.RawMessage(`[`)},
+		"not a list": {value: json.RawMessage(`"all-time"`)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := period.NewService(st).Authorize(t.Context(), timeframe.AllTime)
+			var ve *errs.ValidationError
+			if err == nil || errors.Is(err, errs.ErrNotFound) || errors.As(err, &ve) {
+				t.Fatalf("Authorize = %v, want an internal error", err)
+			}
+			if err := period.NewService(st).Authorize(asAdmin(t), timeframe.Day); err != nil {
+				t.Fatalf("the admin reads no setting: %v", err)
+			}
+		})
+	}
+	st := brokenStore{value: json.RawMessage(`["decade","year"]`)}
+	if err := period.NewService(st).Authorize(t.Context(), timeframe.Year); err != nil {
+		t.Fatalf("a known kind next to an unknown one: %v", err)
+	}
+}
