@@ -102,13 +102,15 @@ object schema sets `additionalProperties: false`, which a spec lint test enforce
 runs, so errors and panics carry them too.
 
 The gate (`internal/api/gate.go`, ADR-0015) runs before any body is read. An `/api/` path that is no spec operation
-ends there (404, or 405 with the spec's methods), so a route registered outside the spec can't skip it. A mutation
+ends there (404, or 405 with the spec's methods), so a route registered outside the spec can't skip it; an operation
+that declares no request body has one it is sent dropped unread (no 400 or 413 it doesn't declare). A mutation
 (any method but `GET`, `HEAD`, `OPTIONS`) needs `X-Cassetta-CSRF: 1` and must pass `http.CrossOriginProtection`
 (`Sec-Fetch-Site`, else `Origin` against `Host`), else 403. Then the session cookie (`__Host-cassetta_session`, or
 `cassetta_session` without secure cookies) resolves to a role through `services/auth`; an admin-only operation (the
 spec's default security) without the admin's session is 401. The role travels in the context (`domain/access`), and
 the services check it again. Public operations declare `security: []`, mixed ones `[{}, {session: []}]`; a spec lint
 test lists them, and a test generated from the spec sends every operation as a guest and without the CSRF header.
+Tests generated from the spec also check that every answer, the gate's included, is a status the operation declares.
 The client's rate-limit key is its address (an IPv6 /64), taken from `X-Forwarded-For` only behind a trusted proxy
 (`CASSETTA_TRUSTED_PROXIES`, the rightmost untrusted entry).
 
