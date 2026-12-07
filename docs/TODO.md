@@ -1054,6 +1054,9 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       takes a string parameter yet, so M7 has a slice for them
 - [x] `CASSETTA_ADMIN_PASSWORD_HASH_FILE` unreadable (or set twice) reports that error only, not also "required"
       (code-review nit). Test `TestAdminHashFileErrorIsNotAlsoRequired`
+- [x] At the 10,000-client bound the least recently seen client is dropped, as ADR-0015 says: a refused attempt
+      counts as seen (A, 45: below the bar, taken because the code contradicted the ADR's text; it dropped a client
+      that kept trying while it waited, which then started over). Test `TestRefusedAttemptsKeepAClientTracked`
 
 ## M5 Export import
 

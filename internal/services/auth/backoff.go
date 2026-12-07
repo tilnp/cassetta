@@ -32,6 +32,7 @@ type client struct {
 	attempts int
 	until    time.Time // no attempt before this
 	last     time.Time // the last attempt that was let through
+	seen     time.Time // the last attempt, refused ones included: the least recently seen client is dropped first
 }
 
 // NewBackoff returns a Backoff tracking at most maxClients clients.
@@ -55,6 +56,7 @@ func (b *Backoff) Begin(key string) time.Duration {
 		c = &client{}
 		b.clients[key] = c
 	}
+	c.seen = now
 	if wait := c.until.Sub(now); wait > 0 {
 		return wait
 	}
@@ -93,8 +95,8 @@ func (b *Backoff) makeRoom(now time.Time) {
 			delete(b.clients, k)
 			continue
 		}
-		if oldest == "" || c.last.Before(oldestAt) {
-			oldest, oldestAt = k, c.last
+		if oldest == "" || c.seen.Before(oldestAt) {
+			oldest, oldestAt = k, c.seen
 		}
 	}
 	if len(b.clients) >= b.max {

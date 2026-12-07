@@ -167,6 +167,39 @@ func TestBoundedClients(t *testing.T) {
 	}
 }
 
+// ADR-0015 amendment: the client dropped is the least recently seen, and a refused attempt is seen too: a client
+// that keeps trying while it waits is not the first one forgotten (its count would start over).
+func TestRefusedAttemptsKeepAClientTracked(t *testing.T) {
+	c := &clock{now: t0}
+	at := func(ms int) { c.Set(t0.Add(time.Duration(ms) * time.Millisecond)) }
+	b := newBackoff(c, 3)
+	for range auth.FreeAttempts + 1 {
+		attempt(b, "hammer")
+	}
+	at(1000)
+	if w := attempt(b, "hammer"); w != 0 { // its last attempt let through: it waits 2 s from here
+		t.Fatalf("the attempt after the first wait waits %v", w)
+	}
+	at(1500)
+	attempt(b, "quiet1")
+	at(1750)
+	attempt(b, "quiet2")
+	at(2000)
+	if w := attempt(b, "hammer"); w == 0 {
+		t.Fatal("the client doesn't wait")
+	}
+	at(2500)
+	attempt(b, "newcomer")
+	if w := attempt(b, "hammer"); w == 0 {
+		t.Fatal("the client seen last was dropped and starts over")
+	}
+	for i := 1; i <= auth.FreeAttempts+1; i++ { // the least recently seen, quiet1, was dropped instead
+		if w := attempt(b, "quiet1"); w != 0 {
+			t.Fatalf("attempt %d of the dropped client waits %v", i, w)
+		}
+	}
+}
+
 // Thousands of attempts over months never overflow the wait.
 func TestBackoffNeverOverflows(t *testing.T) {
 	c := &clock{now: t0}
