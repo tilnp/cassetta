@@ -43,7 +43,7 @@ make check      # everything that must pass before a push (the pre-push hook run
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
 | `make docker-test` | Build the Docker image and check it; needs Docker, run before every PR that touches the image |
-| `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc); commit the result (a test and `make check` fail while it is stale) |
+| `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc), and copy the Go toolchain's tzdata (`make tzdata`); commit the result (a test and `make check` fail while it is stale, e.g. after a Go toolchain update) |
 | `make bench` | Benchmarks at 1M synthetic listens (`internal/bench`): ingest throughput (fails below 10,000 listens/s) and bulk operations; takes minutes, numbers in ADR-0013 |
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
@@ -74,7 +74,7 @@ M4 (admin login) on.
 | `CASSETTA_ADMIN_PASSWORD_HASH` | (required) | argon2id hash of the admin password, from `cassetta hash-password` |
 | `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches (an absolute path without `%`, `?` or `#`) |
 | `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address (port `0` picks a free port: for tests only, `cassetta healthcheck` can't follow it) |
-| `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries |
+| `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries; its rules are the tzdata built into the binary, never the host's |
 | `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs whose `X-Forwarded-For` is trusted |
 | `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network |
 | `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
@@ -92,9 +92,10 @@ docker run -d --name cassetta -p 8080:8080 -v cassetta-data:/data cassetta
 A named volume starts out writable by the image's user; a bind-mounted host directory must be writable by UID 65532.
 `make docker-test` builds the image and checks it (non-root, static binary, HEALTHCHECK, healthy on an empty
 `/data`). At startup the server creates the
-data directory if needed, opens `cassetta.db` and applies its migrations. Health endpoints: `/livez` (the process is
-up) and `/readyz` (the database answers and its migrations match the binary; ListenBrainz is never checked), both
-suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
+data directory if needed, opens `cassetta.db` and applies its migrations; when the binary's rules for the configured
+timezone differ from the ones the stored local times were computed with (a newer tzdata), it rebuilds them first.
+Health endpoints: `/livez` (the process is up) and `/readyz` (the database answers, its migrations match the binary
+and that rebuild is done; ListenBrainz is never checked), both suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
 image's Docker HEALTHCHECK uses it. `cassetta check` verifies the database's invariants (in the container:
 `docker exec <container> /cassetta check`). Deployment scripts are personal and not part of this repository.
 

@@ -1,6 +1,7 @@
 # 0014. Time and timeframes
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-07 after the M3 review (see
+  [Amendment](#amendment-2026-12-07-zone-rules))
 - **Date:** 2026-12-04
 
 ## Context
@@ -28,3 +29,38 @@
 
 - One zone for everyone (an admin setting, initialised from `CASSETTA_TIMEZONE`).
 - Rolling presets ("last 7 days") are computed from the current wall clock in the configured zone.
+
+## Amendment (2026-12-07): zone rules
+
+`local_ts` depends on the zone's rules as much as on its name, and the rules change: tzdata releases moved
+Paraguay (2025), Egypt (2023) and Kazakhstan (2024). The M3 review found two gaps. The rules came from the
+environment: `time.LoadLocation` looks in `$ZONEINFO`, then the system's zoneinfo (`/usr/share/zoneinfo/`, which the
+distroless image ships), then `$GOROOT/lib/time/zoneinfo.zip`, and only then the copy `time/tzdata` embeds
+(`go doc time.LoadLocation`, go1.27.4). And nothing recorded which rules computed the stored values. So a tzdata
+update of the host silently left listens at the old offset, while new listens, `cassetta check` and a rebuild used
+the new one. The owner decided (open question 18):
+
+- **One source of rules: the Go toolchain's tzdata.** `domain/time` embeds a byte-identical copy of the toolchain's
+  `lib/time/zoneinfo.zip` (`make tzdata`, part of `make gen`; release in `TZDataVersion`, from its `update.bash`)
+  and `LoadZone` loads every zone from it with `time.LoadLocationFromTZData`. `$ZONEINFO` and the system zoneinfo
+  are never read. `time/tzdata` can't serve here: it hands its data only to `LoadLocation`, after the other sources.
+  A test keeps the copy equal to the toolchain's, so a toolchain update brings its tzdata. A lint test
+  (`zones-only-in-domain-time`) allows `time.LoadLocation` and `time/tzdata` only in `domain/time`, tests included.
+- **A fingerprint of the rules is stored** in the setting `timezone_rules`: the zone, a SHA-256 digest, and the tzdata
+  and Go releases. The digest is over the offset the binary gives every instant in [0, 9999-12-31) (the
+  `listened_at` range, ADR-0006), found by walking Go's own zone bounds, so it covers the TZif table and the footer
+  rule that extends it. Equal digests therefore mean equal `local_ts` for every listen. The releases are stored
+  for the log only: a Go or tzdata update that changes no offset of the zone changes no `local_ts` and needs no
+  rebuild, and one that does (new rules, or Go reading them differently) changes the digest. A timezone change
+  stores the new fingerprint in its transaction.
+- **A different fingerprint rebuilds at startup.** After migrating, `serve` compares the stored fingerprint with its
+  own for the stored zone. When it is absent or differs, every `local_ts` is rebuilt with the new fingerprint in one
+  transaction under the job lock (ADR-0017) with a `db_generation` bump (ADR-0013), then `ANALYZE` (ADR-0003).
+  `/readyz` answers 503 until that is done (ADR-0021). The check runs in the background: while another job holds
+  the lock it retries (1 s, doubling, at most a minute), and shutdown ends the wait. A fresh database stores its
+  fingerprint this way at the first start.
+- `cassetta check` reports `timezone_rules` when the stored fingerprint isn't the binary's for the stored zone (a
+  start of `serve` repairs it), besides `local_ts`.
+
+Consequences: upgrading the binary is how the rules change. An upgrade that brings new rules for the configured zone
+costs one rebuild at startup (12.3 s with `ANALYZE` at 1M listens, ADR-0013), during which the server is not ready.

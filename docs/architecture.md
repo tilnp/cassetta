@@ -119,6 +119,10 @@ aborts the connection (`http.ErrAbortHandler`), so the client never takes a trun
   iteration-1 schema),
   applied by `cassetta serve` at startup; the readiness check compares the applied version (read-only query on
   `goose_db_version`) with the binary's latest.
+- Zone rules come only from the Go toolchain's tzdata, which `internal/domain/time` embeds (`make tzdata`); the host's
+  zoneinfo and `$ZONEINFO` are never read (ADR-0014). After migrating, `serve` compares the stored fingerprint of
+  the zone's rules (`timezone_rules`) with its own and, when they differ, rebuilds `local_ts` under the job lock in
+  the background; `/readyz` answers 503 until then.
 - `/livez`, `/readyz` for health (ADR-0021); `/api/…` for the JSON API; everything else serves the SPA: a file
   of the bundle if it exists, else the shell (`index.html`) so client routes deep-link. A missing `/assets/…` file
   is a 404, never the shell. The shell carries bootstrap data (M1: `version`) as JSON in

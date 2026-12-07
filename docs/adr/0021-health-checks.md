@@ -1,6 +1,6 @@
 # 0021. Health checks
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-startup-jobs))
 - **Date:** 2026-12-04
 
 ## Context
@@ -23,3 +23,9 @@ is not an outage of Cassetta: the stats still work from the local database.
 
 - Uptime Kuma monitors `/readyz` (HTTP keyword or JSON query on `status`).
 - A failed sync is visible in the admin UI and in `lastSync.ok`, not as downtime.
+
+## Amendment (2026-12-07): startup jobs
+
+A startup job that the stats depend on holds readiness: `/readyz` answers 503 until it is done. The first is the
+rebuild of `local_ts` when the binary's rules for the configured zone differ from the stored ones (ADR-0014). The
+reason goes to the log ("a startup job is running"), never to the response.
