@@ -12,6 +12,11 @@ const dataDir = process.env["E2E_DATA_DIR"];
 const port = process.env["E2E_PORT"] ?? "18080";
 const baseURL = `http://127.0.0.1:${port}`;
 
+// Test-only admin credentials (ADR-0015): the hash (cheapest accepted argon2id parameters) of this password.
+export const adminPassword = "e2e admin password, test only";
+const adminPasswordHash =
+  "$argon2id$v=19$m=19456,t=1,p=1$Y2Fzc2V0dGEtZTJlLXNhbHQ$+/4HKQGVsHjMdC0C36BrUxoVA2gTrgRtblr5boA66yE";
+
 export default defineConfig({
   testDir: "tests",
   forbidOnly: true,
@@ -27,6 +32,7 @@ export default defineConfig({
     stdout: "ignore",
     stderr: "pipe",
     env: {
+      CASSETTA_ADMIN_PASSWORD_HASH: adminPasswordHash,
       CASSETTA_DATA_DIR: dataDir,
       CASSETTA_LISTEN_ADDR: `127.0.0.1:${port}`,
       CASSETTA_SECURE_COOKIES: "false",

@@ -942,9 +942,11 @@ Slices:
       15–1,024 characters, the PHC string on stdout. Tests: piped input → a hash that verifies; too short, too long,
       empty, or two different terminal entries → exit 1 and nothing on stdout; the password never on stdout or stderr.
       Done: green
-- [ ] Config: `CASSETTA_ADMIN_PASSWORD_HASH` required and parsed (`*_FILE` too). Tests: unset → an error naming the
+- [x] Config: `CASSETTA_ADMIN_PASSWORD_HASH` required and parsed (`*_FILE` too). Tests: unset → an error naming the
       variable; malformed or out of bounds → an error naming the variable, never the value; a valid hash loads. The
-      serve tests, the e2e config and `scripts/docker-test.sh` set one. Done: green
+      serve tests, the e2e config and `scripts/docker-test.sh` set one. Done: green. Only `serve` requires it
+      (`config.LoadServe`): `check` and `healthcheck` need no password; `make docker-test` also checks that a
+      container without it refuses to start
 - [ ] Session store: sqlc queries to create, find by hash, touch, delete one, delete expired, delete all. Tests:
       round-trip; delete; expired rows deleted by cutoff, live ones kept; session writes never bump `db_generation`
       (the M3 generation test's promise). Done: green

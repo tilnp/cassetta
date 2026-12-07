@@ -67,12 +67,19 @@ milestone. There is no CI; `make check` is the gate. See [ADR-0026](docs/adr/002
 Configuration comes from environment variables (each also accepts `*_FILE`, a path to a file holding the value).
 Copy [.env.example](.env.example) to `.env` (gitignored). Runtime settings (ListenBrainz username, timezone, guest
 visibility, sync schedule) are set in the web UI. An empty value means the default; an invalid value stops the
-server at startup with a message naming the variable (never its value). `CASSETTA_ADMIN_PASSWORD_HASH` is read from
-M4 (admin login) on.
+server at startup with a message naming the variable (never its value).
+
+The admin password is never stored or typed into a setup page: `serve` needs its argon2id hash in
+`CASSETTA_ADMIN_PASSWORD_HASH`. Make the hash with `cassetta hash-password` (it asks twice on a terminal, or reads
+the first line of a pipe; 15 to 1,024 characters), e.g. `docker run --rm -it cassetta hash-password`. The hash
+contains `$` signs, which Docker Compose would expand: write each `$` as `$$` in `compose.yaml`, single-quote the
+value in a Compose `.env` file, or (simplest) put the hash in a file and name it in
+`CASSETTA_ADMIN_PASSWORD_HASH_FILE`. `docker run -e` and `--env-file` take it as is. Changing the hash and
+restarting ends every session.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `CASSETTA_ADMIN_PASSWORD_HASH` | (required) | argon2id hash of the admin password, from `cassetta hash-password` |
+| `CASSETTA_ADMIN_PASSWORD_HASH` | (required by `serve`) | argon2id hash of the admin password, from `cassetta hash-password` |
 | `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches (an absolute path without `%`, `?` or `#`) |
 | `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address (port `0` picks a free port: for tests only, `cassetta healthcheck` can't follow it) |
 | `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries; its rules are the tzdata built into the binary, never the host's |
