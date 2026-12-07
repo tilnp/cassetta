@@ -87,10 +87,15 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 	return 1
 }
 
+// repairs says how to repair a broken invariant that a start of serve repairs.
+var repairs = map[string]string{
+	"timezone_rules": " (start `cassetta serve` of this version once: it rebuilds local_ts with its zone rules)",
+}
+
 // report is one line: "orphan_artist: 25 rows: 1, 2, … and 5 more".
 func report(v check.Violation) string {
 	if len(v.IDs) == 0 {
-		return v.Invariant + ": broken"
+		return v.Invariant + ": broken" + repairs[v.Invariant]
 	}
 	ids := make([]string, 0, min(len(v.IDs), maxIDs))
 	for _, id := range v.IDs[:min(len(v.IDs), maxIDs)] {

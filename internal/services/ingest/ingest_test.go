@@ -15,6 +15,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
@@ -41,6 +42,14 @@ func newFixture(t *testing.T) fixture {
 	t.Helper()
 	s, db := testStore(t)
 	if err := settings.Seed(t.Context(), s, ljubljana); err != nil {
+		t.Fatal(err)
+	}
+	// serve's start stores the zone's rules (ADR-0014); `cassetta check` expects them.
+	rules, err := json.Marshal(domaintime.Fingerprint(ljubljana))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting(t.Context(), persistence.SettingTimezoneRules, rules); err != nil {
 		t.Fatal(err)
 	}
 	for _, u := range []string{"alice", "bob"} {

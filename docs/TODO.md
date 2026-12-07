@@ -782,8 +782,10 @@ Slices (each: test first, then green):
       `TestServeStopsWhileTheRebuildWaits`, `TestEnsureRulesAtStartup*`, `TestStartupBackoff`: 1 s doubling to a
       minute). A fresh database stores its rules at the first start, so `/readyz` is 503 for those milliseconds; the
       readiness tests poll, as Playwright's `webServer` already does)
-- [ ] `cassetta check`: invariant `timezone_rules` (stored rules `Same` as the binary's for the stored zone). Tests:
-      a fresh ingested database is clean; absent or stale rules are reported. Done: green
+- [x] `cassetta check`: invariant `timezone_rules` (stored rules `Same` as the binary's for the stored zone). Tests:
+      a fresh ingested database is clean; absent or stale rules are reported. Done: green (`TestRunTimezoneRules`:
+      missing, another digest, another zone, not JSON; other releases alone are clean; `TestCheckReportsStaleRules`:
+      the report says a start of `serve` repairs it; the test databases store their rules as a start does)
 - [ ] Docs: ADR-0014 amended (tzdata source, fingerprint, startup rebuild), ADR-0012 (question 19), the digest in
       CLAUDE.md, schema.md (`timezone_rules`, the invariant), architecture.md if it names zone loading; the review
       item above ticked; open questions 18 and 19 settled. Done: `make check` green
