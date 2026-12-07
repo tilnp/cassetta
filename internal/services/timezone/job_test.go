@@ -241,3 +241,46 @@ func TestStatusOfALaterChangeIsKept(t *testing.T) {
 		t.Fatalf("Status after both = %+v", got)
 	}
 }
+
+// Shutdown: Close waits for a running change, and from its start no new one begins (503), so none runs against a
+// closed database.
+func TestCloseRefusesNewChanges(t *testing.T) {
+	f, _ := jobFixture(t)
+	entered, unblock := blockRebuild(f)
+	t.Cleanup(unblock)
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	<-entered
+	closed := make(chan struct{})
+	go func() { f.svc.Close(); close(closed) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for { // ErrBusy (the lock is held) until Close has begun
+		err := f.svc.Start(adminCtx(t), "Asia/Tokyo")
+		if errors.Is(err, errs.ErrUnavailable) {
+			break
+		}
+		if !errors.Is(err, errs.ErrBusy) || time.Now().After(deadline) {
+			t.Fatalf("Start while closing: %v, want ErrBusy, then ErrUnavailable", err)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	select {
+	case <-closed:
+		t.Fatal("Close returned while a change runs")
+	default:
+	}
+	unblock()
+	<-closed
+	if got := f.svc.Status(); got != (Status{State: StateOK, Zone: "America/New_York"}) {
+		t.Fatalf("Status after Close = %+v", got)
+	}
+	if err := f.svc.Start(adminCtx(t), "Asia/Tokyo"); !errors.Is(err, errs.ErrUnavailable) {
+		t.Fatalf("Start after Close: %v, want ErrUnavailable", err)
+	}
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatalf("a refused Start kept the job lock: %v", err)
+	}
+	_ = release()
+}

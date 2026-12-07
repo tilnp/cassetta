@@ -116,7 +116,7 @@ func serve(stderr io.Writer) int {
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
-	tzSvc.Wait() // a timezone change the API started finishes (no new one: the server has stopped)
+	tzSvc.Close() // a timezone change the API started finishes; a handler that outlived the shutdown starts none
 	if err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1
