@@ -982,8 +982,8 @@ Slices:
       `Sec-Fetch-Site: cross-site` or `same-site` → 403, same-origin or a non-browser client with the header → passes,
       `GET` unchecked, unknown paths still 404/405. Done: green
 - [x] Session endpoints (spec first): `POST /api/session` (login, public), `DELETE /api/session` (logout, mixed),
-      `GET /api/session` (role, mixed); wired in `serve` with the startup credential check. A login body over 1,024
-      characters is a 400 (`/password` `maxLength`): no password can be that long. Tests: cookie attributes
+      `GET /api/session` (role, mixed); wired in `serve` with the startup credential check. A password over 1,024
+      characters is the same 401 (review fix below; it was a 400). Tests: cookie attributes
       (`__Host-` name, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Max-Age`; `cassetta_session` without
       secure cookies); every login failure → byte-identical 401 bodies apart from the request id; 429 with
       `Retry-After`; logout clears the cookie and deletes the row; an end-to-end serve test logs in and out. Done:
@@ -1040,7 +1040,7 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       overwritten (C, 55; code-review nit). Test `TestStatusOfALaterChangeIsKept`
 - [x] No timezone change starts once shutdown has begun: `timezone.Service.Close` refuses new ones (503) and waits
       for a running one; `serve` calls it (code-review important; C, 30). Test `TestCloseRefusesNewChanges`
-- [ ] An over-long login password is the same 401 as a wrong one (ADR-0015 amendment): the spec's `maxLength` goes;
+- [x] An over-long login password is the same 401 as a wrong one (ADR-0015 amendment): the spec's `maxLength` goes;
       the service refuses it without a verification (B, 55). Test `TestEveryFailedLoginIsTheSame401` with the real
       service
 - [ ] A body sent to an operation that takes none is ignored, not a 400 or 413 the operation doesn't declare (B, 60).

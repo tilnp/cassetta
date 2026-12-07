@@ -380,8 +380,9 @@ components:
       properties:
         password:
           type: string
-          maxLength: 1024
-          description: The admin password, as entered (no normalization).
+          description: |
+            The admin password, as entered (no normalization). One that is empty or over 1,024 characters fails like a
+            wrong one (the same 401), checked without a verification; the body's 1 MiB cap bounds it.
     SetupStatus:
       type: object
       additionalProperties: false

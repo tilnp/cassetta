@@ -12,7 +12,7 @@ import (
 
 // Login limits (ADR-0015 amendment).
 const (
-	// MaxPasswordChars is the longest password Login checks; the request schema says the same.
+	// MaxPasswordChars is the longest password Login checks; a longer one fails like a wrong one (ADR-0015).
 	MaxPasswordChars = 1024
 	// maxVerifications run at once: each takes the hash's memory (64 MiB by default).
 	maxVerifications = 2
