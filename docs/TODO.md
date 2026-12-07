@@ -1019,6 +1019,37 @@ Slices:
 - [x] Docs: architecture (status, middleware order, packages), README (`cassetta hash-password`, `$` in `.env` and
       Compose, trusted proxies), schema.md (settings keys), `.env.example`, the feature table. Done: `make check` green
 
+### Review (2026-12-07)
+
+`/security-review` on the branch diff: no finding at its bar (the gate's route lookup is the dispatcher's, its
+classification fails closed, CSRF runs before the session lookup, only token hashes are stored, the password check is
+constant-time, logs hold no secret, all SQL is static sqlc). Below its bar: `GET /api/setup` is public by design; the
+test-only hashes in the e2e config and `scripts/docker-test.sh` are of test passwords.
+
+Full-area review (`bug-reviewer`, fresh contexts), pass 1. Areas: A auth core (`domain/password`, `domain/access`,
+`services/auth`, session store, config, `hash-password`), B HTTP gate and endpoints (`internal/api` gate, client IP,
+session, setup, settings, timezone, binding, validator, handler, router, the spec), C setup, settings, period,
+timezone job and serve wiring. Every manifest complete. No critical or major finding. Branch review (`/code-review`,
+high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a failing test first:
+
+- [ ] Logout logs "admin signed out" only when a session was deleted; a login's rotation of the cookie's session
+      logs no sign-out (A, 60; code-review nit). Test `TestLogoutLogsOnlyAnEndedSession`
+- [ ] Deleting an expired session that was presented waits at most `touchTimeout` for the writer, like the touch
+      (code-review important; A, 35). Test `TestAuthenticateBoundsTheExpiredDelete`
+- [ ] A timezone change records its outcome before it releases the job lock, so a later change's status is never
+      overwritten (C, 55; code-review nit). Test `TestStatusOfALaterChangeIsKept`
+- [ ] No timezone change starts once shutdown has begun: `timezone.Service.Close` refuses new ones (503) and waits
+      for a running one; `serve` calls it (code-review important; C, 30). Test `TestCloseRefusesNewChanges`
+- [ ] An over-long login password is the same 401 as a wrong one (ADR-0015 amendment): the spec's `maxLength` goes;
+      the service refuses it without a verification (B, 55). Test `TestEveryFailedLoginIsTheSame401` with the real
+      service
+- [ ] A body sent to an operation that takes none is ignored, not a 400 or 413 the operation doesn't declare (B, 60).
+      Spec-generated test `TestOperationsWithoutABodyIgnoreOne`
+- [ ] A JSON body must be UTF-8 without lone surrogate escapes (RFC 8259, RFC 7493): 400 `parse`, so no string is
+      silently stored with U+FFFD (C, 70). Test `TestStrictJSONRefusesInvalidUnicode`
+- [ ] `CASSETTA_ADMIN_PASSWORD_HASH_FILE` unreadable (or set twice) reports that error only, not also "required"
+      (code-review nit). Test `TestAdminHashFileErrorIsNotAlsoRequired`
+
 ## M5 Export import
 
 - [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
