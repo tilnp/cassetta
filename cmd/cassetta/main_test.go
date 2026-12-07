@@ -21,6 +21,7 @@ import (
 	"github.com/tilnp/cassetta/internal/config"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/health"
 )
 
 func TestRunVersionPrintsVersion(t *testing.T) {
@@ -167,6 +168,18 @@ func getStatus(t *testing.T, url string) int {
 	return resp.StatusCode
 }
 
+// waitForReady polls /readyz until it answers 200: a start holds readiness until the zone rules are checked
+// (ADR-0014), which on a fresh database stores them.
+func waitForReady(t *testing.T, addr string, stderr *syncBuffer) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); getStatus(t, "http://"+addr+"/readyz") != 200; {
+		if time.Now().After(deadline) {
+			t.Fatalf("/readyz isn't 200; stderr:\n%s", stderr.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // recordingTransport fails every outbound request and counts it.
 type recordingTransport struct {
 	mu    sync.Mutex
@@ -195,9 +208,7 @@ func TestReadyzIsReadyAndMakesNoOutboundRequest(t *testing.T) {
 	go func() { code <- run([]string{"serve"}, io.Discard, &stderr) }()
 	addr, _ := waitForLog(t, &stderr, "listening")["addr"].(string)
 
-	if got := getStatus(t, "http://"+addr+"/readyz"); got != 200 {
-		t.Fatalf("/readyz = %d, want 200; stderr:\n%s", got, stderr.String())
-	}
+	waitForReady(t, addr, &stderr)
 	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +234,8 @@ func TestReadyzIs503WhenTheDatabaseIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHandler(cfg, slog.New(slog.DiscardHandler), db)
+	h := newHandler(cfg, slog.New(slog.DiscardHandler),
+		health.NewService(sqlite.NewStore(db, sqlite.EmbeddedMigrations()), slog.New(slog.DiscardHandler)))
 	_ = db.Close()
 
 	rec := httptest.NewRecorder()
@@ -254,7 +266,8 @@ func TestServesTheEmbeddedFrontend(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	h := newHandler(config.Config{}, slog.New(slog.DiscardHandler), db)
+	h := newHandler(config.Config{}, slog.New(slog.DiscardHandler),
+		health.NewService(sqlite.NewStore(db, sqlite.EmbeddedMigrations()), slog.New(slog.DiscardHandler)))
 	for _, path := range []string{"/", "/some/deep/link"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))

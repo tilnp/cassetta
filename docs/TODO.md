@@ -775,10 +775,13 @@ Slices (each: test first, then green):
       and rules; an invalid stored zone → an error. Done: green
 - [x] `health.Service.Hold()`: readiness is false (and the reason logged) while a hold is open. Tests: held → not
       ready; released (twice is harmless) → ready. Done: green (`TestHold`)
-- [ ] `serve`: after migrate and seed, `EnsureRules` runs in the background with the job lock, retried with a capped
+- [x] `serve`: after migrate and seed, `EnsureRules` runs in the background with the job lock, retried with a capped
       backoff until it succeeds or shutdown; `/readyz` answers 503 until then; shutdown waits for it. Tests: a data
       directory with stale rules and the job lock held → `/readyz` 503; lock released → 200 and every `local_ts`
-      rebuilt; SIGTERM during the wait exits 0. Done: green
+      rebuilt; SIGTERM during the wait exits 0. Done: green (`TestServeRebuildsStaleRulesBeforeReady`,
+      `TestServeStopsWhileTheRebuildWaits`, `TestEnsureRulesAtStartup*`, `TestStartupBackoff`: 1 s doubling to a
+      minute). A fresh database stores its rules at the first start, so `/readyz` is 503 for those milliseconds; the
+      readiness tests poll, as Playwright's `webServer` already does)
 - [ ] `cassetta check`: invariant `timezone_rules` (stored rules `Same` as the binary's for the stored zone). Tests:
       a fresh ingested database is clean; absent or stale rules are reported. Done: green
 - [ ] Docs: ADR-0014 amended (tzdata source, fingerprint, startup rebuild), ADR-0012 (question 19), the digest in

@@ -16,9 +16,11 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/services/settings"
+	"github.com/tilnp/cassetta/internal/services/timezone"
 	"github.com/tilnp/cassetta/internal/version"
 	"github.com/tilnp/cassetta/web"
 )
@@ -90,13 +92,33 @@ func serve(stderr io.Writer) int {
 	}
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
-	srv := api.NewHTTPServer(newHandler(cfg, logger, db), logger)
-	if err := api.Run(ctx, srv, ln, api.ShutdownTimeout); err != nil {
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	healthSvc := health.NewService(store, logger)
+	rulesDone := ensureRules(ctx, healthSvc, timezone.NewService(store, joblock.New(cfg.DataDir), logger))
+	srv := api.NewHTTPServer(newHandler(cfg, logger, healthSvc), logger)
+	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
+	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
+	<-rulesDone
+	if err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1
 	}
 	logger.Info("stopped")
 	return 0
+}
+
+// ensureRules makes local_ts follow this binary's zone rules (ADR-0014) in the background, holding readiness until
+// it has: /readyz answers 503 meanwhile. It retries until it succeeds or ctx ends; the channel closes when it is done.
+func ensureRules(ctx context.Context, h *health.Service, tz *timezone.Service) <-chan struct{} {
+	release := h.Hold()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if tz.EnsureRulesAtStartup(ctx, timezone.StartupBackoff) == nil {
+			release()
+		}
+	}()
+	return done
 }
 
 // openDB creates the data directory if needed, opens the database, applies the embedded migrations and seeds the
@@ -120,14 +142,14 @@ func openDB(ctx context.Context, dataDir string, tz *time.Location) (*sqlite.DB,
 	return db, nil
 }
 
-// newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
-func newHandler(cfg config.Config, logger *slog.Logger, db *sqlite.DB) http.Handler {
-	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+// newHandler wires the services to the HTTP layer: the composition root (ADR-0002). healthSvc is shared with the
+// startup jobs that hold readiness.
+func newHandler(cfg config.Config, logger *slog.Logger, healthSvc *health.Service) http.Handler {
 	return api.NewHandler(api.Options{
 		Logger:        logger,
 		SecureCookies: cfg.SecureCookies,
 		Version:       version.String(),
-		Health:        health.NewService(store, logger),
+		Health:        healthSvc,
 		SPA:           web.Dist(),
 	})
 }
