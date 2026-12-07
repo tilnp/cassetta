@@ -1,6 +1,6 @@
 # 0015. Authentication and roles
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-07 for M4 (see [Amendment](#amendment-2026-12-07-m4-details))
 - **Date:** 2026-12-04
 
 ## Context
@@ -30,3 +30,58 @@ reachable from the internet behind a reverse proxy, so every request must be ass
 - Changing the admin password means changing an env value and restarting; existing sessions end when they
   expire or when their rows are deleted (a revoke command can follow later).
 - No user table, no password reset flow, no email.
+
+## Amendment (2026-12-07): M4 details
+
+The decision above left the parameters open. M4 fixes them; each is checked by a test named in docs/TODO.md (M4).
+
+- **Password hash:** argon2id (RFC 9106, version 19) as a PHC string (`$argon2id$v=19$m=65536,t=3,p=4$<salt>$<key>`,
+  unpadded standard base64): 64 MiB, 3 passes, 4 lanes (RFC 9106's second recommended option), a 16-byte random salt,
+  a 32-byte key. `cassetta hash-password` reads the password from standard input (twice and without echo on a
+  terminal), never from an argument, and refuses one under 15 or over 1,024 characters (NIST SP 800-63B-4 for a
+  single-factor password). The password is hashed as the exact UTF-8 bytes typed, without normalization.
+- **Configuration:** `CASSETTA_ADMIN_PASSWORD_HASH` is required; `serve` refuses to start without it or when it isn't
+  an argon2id PHC string within bounds: memory 19 MiB (OWASP's minimum) to 1 GiB, 1 to 10 passes, 1 to 16 lanes, a
+  salt and a key of 16 to 64 bytes. A hash from another tool within these bounds is accepted.
+- **Verification** recomputes the key with the hash's own parameters and compares it with
+  `crypto/subtle.ConstantTimeCompare`. At most 2 verifications run at once (each takes 64 MiB); a login that waits
+  more than 10 s for a slot gets the generic 503. Wrong password, an empty or over-long one and a malformed stored
+  hash all give the same 401.
+- **Sessions:** a token is 32 bytes from `crypto/rand`, sent as unpadded base64url; the database stores only its
+  SHA-256. A session ends after 7 days without a request (idle) or 30 days after login (absolute), whichever comes
+  first; `last_seen_at` is written at most once a minute and a failed write doesn't fail the request. Login always
+  issues a new token and deletes the session of the token it was sent with (no fixation). Logout deletes the row and
+  clears the cookie. Expired rows are deleted at every login and when their token is presented.
+- **Cookie:** `__Host-cassetta_session` with `Secure; HttpOnly; SameSite=Strict; Path=/`, no `Domain`, `Max-Age` up
+  to the absolute expiry. With secure cookies off (plain HTTP on a trusted network) the `__Host-` prefix can't be
+  used and the name is `cassetta_session`.
+- **Password change ends every session:** a SHA-256 fingerprint of the configured PHC string is stored in the
+  setting `admin_credential`; at startup a different (or absent) fingerprint deletes every session, so replacing a
+  leaked password also ends the sessions opened with it. The fingerprint can't be used to log in or to test
+  password guesses: the salt and key inside the PHC string are not recoverable from it.
+- **CSRF:** every `POST`, `PUT`, `PATCH` and `DELETE` of an API operation needs the header `X-Cassetta-CSRF: 1` and
+  must pass `net/http.CrossOriginProtection` (`Sec-Fetch-Site` `same-origin` or `none`; without it, an `Origin`
+  whose host is the request's `Host`); otherwise 403. The check runs before the session lookup and before the body is
+  read. The server sends no CORS headers. A reverse proxy must keep the `Host` header for browsers that send no
+  `Sec-Fetch-Site`.
+- **Login rate limit:** per client, an IPv4 address or an IPv6 /64. Every attempt counts as a failure until it
+  succeeds, so parallel guesses count too; from the 5th attempt on, the next one must wait 1 s, doubling per attempt,
+  at most 15 minutes. While a client waits, its attempts get 429 with `Retry-After` and no password is checked. A
+  success clears the client's count; a client is forgotten 24 hours after its last attempt; at most 10,000 clients
+  are tracked (the least recently seen is dropped). There is no account lockout: it would let anyone lock the admin
+  out. Behind a reverse proxy, `CASSETTA_TRUSTED_PROXIES` must name it, or every client shares the proxy's limit.
+- **Client IP:** the peer address; only when the peer is in `CASSETTA_TRUSTED_PROXIES`, the rightmost
+  `X-Forwarded-For` entry that is not a trusted proxy (all `X-Forwarded-For` headers in order). A malformed entry ends
+  the walk at the last trusted hop.
+- **Roles in the API:** the spec's top-level `security` is the admin session, so an operation that declares nothing is
+  admin-only. A public operation declares `security: []`; one that serves guests and the admin differently declares
+  `[{}, {session: []}]`. The API refuses an admin-only operation without a valid session with 401 before validating
+  the request, and every `/api/` path that is not a spec operation is 404, so a route registered outside the spec
+  can't skip the check. Services check the role again (`domain/access`). A test generated from the spec sends every
+  admin-only operation as a guest (no cookie, a malformed one, an expired session) and expects 401, and every
+  mutation without the CSRF header expects 403; a spec lint test lists the public and mixed operations by name.
+- **First-run setup** (the ListenBrainz username) is admin-only, so no visitor can claim a fresh installation; the
+  account is created only when none is current (the partial unique index makes concurrent setups give one 201 and
+  409s).
+- **Logs:** a failed or rate-limited login is logged without the client address or anything submitted; a success is
+  logged without the token.
