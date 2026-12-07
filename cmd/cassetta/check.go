@@ -87,9 +87,10 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 	return 1
 }
 
-// repairs says how to repair a broken invariant that a start of serve repairs.
+// repairs says how to repair a broken setting.
 var repairs = map[string]string{
-	"timezone_rules": " (start `cassetta serve` of this version once: it rebuilds local_ts with its zone rules)",
+	"timezone_setting": " (set an IANA zone in the timezone setting: the server is not ready until then)",
+	"timezone_rules":   " (start `cassetta serve` of this version once: it rebuilds local_ts with its zone rules)",
 }
 
 // report is one line: "orphan_artist: 25 rows: 1, 2, … and 5 more".

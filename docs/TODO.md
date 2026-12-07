@@ -836,7 +836,9 @@ Slices (each: test first, then green):
       the first operation that has a body: a body the validator accepts but the decoder rejects
 - [ ] Spec-generated test: every admin operation refuses a guest (401/403)
 - [ ] First-run setup: set the LB username (creates the current account). Test: a second setup call → 409
-- [ ] Settings: timezone. Starts the `local_ts` rebuild job; 409 while another job holds the lock
+- [ ] Settings: timezone. Starts the `local_ts` rebuild job; 409 while another job holds the lock. It must work while
+      `/readyz` is 503: a stored zone that isn't one holds readiness until it is set (ADR-0014 amendment). Test: with
+      an invalid stored zone, setting a valid one makes `/readyz` 200 without a restart
 - [ ] Settings: guest-visible timeframe kinds; test: round-trips, unknown kind → 400
 - [ ] Settings: sync schedule: an interval in hours (1, 2, 3, 4, 6, 8, 12 or 24) aligned to local midnight, or
       `off`; default 6. Tests: round-trips; any other value → 400 naming the field
