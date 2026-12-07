@@ -1052,7 +1052,7 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       silently stored with U+FFFD (C, 70). Tests `TestStrictJSONRefusesInvalidUnicode`, `TestSetupRefusesInvalidUnicode`,
       `FuzzStrictJSON` (1.2M inputs, no panic). Where else: every JSON body goes through this check; no operation
       takes a string parameter yet, so M7 has a slice for them
-- [ ] `CASSETTA_ADMIN_PASSWORD_HASH_FILE` unreadable (or set twice) reports that error only, not also "required"
+- [x] `CASSETTA_ADMIN_PASSWORD_HASH_FILE` unreadable (or set twice) reports that error only, not also "required"
       (code-review nit). Test `TestAdminHashFileErrorIsNotAlsoRequired`
 
 ## M5 Export import

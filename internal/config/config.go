@@ -123,9 +123,10 @@ const hashHelp = "generate it with `cassetta hash-password`; in Docker Compose w
 	"or put it in a file named by " + VarAdminPasswordHash + "_FILE"
 
 func (l *loader) adminPasswordHash(required bool) *password.Hash {
+	before := len(l.errs)
 	v, from, ok := l.get(VarAdminPasswordHash)
 	if !ok {
-		if required {
+		if required && len(l.errs) == before { // unset, not unreadable or set twice (get reported those)
 			l.fail(from, "required: the argon2id hash of the admin password; "+hashHelp)
 		}
 		return nil
