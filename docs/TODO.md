@@ -1149,6 +1149,44 @@ had no further pass.
   hang-up is logged) below; none blocks.
 - **Next:** the owner reviews the PR. M5 after the merge; its upload operation must skip `StrictJSON` (noted in
   its first slice).
+
+### Owner decisions on questions 20 to 22 (2026-12-07)
+
+The owner answered the PR #5 questions and confirmed the defaults (guests see all-time, year and month; sessions 7
+days idle, 30 days absolute):
+
+- **20:** accept the shared cap of 2 verifications; ADR-0015 records it as an accepted risk, mitigated by rate
+  limiting at the reverse proxy.
+- **21:** normalize passwords before hashing and verifying, in the form NIST SP 800-63B names, in `cassetta
+  hash-password` and at login. SP 800-63B-4 section 3.1.1.2 (the version ADR-0015 cites; 800-63-3 allowed NFKC or
+  NFKD) says the verifier SHOULD apply "the normalization process for stabilized strings using the Normalization Form
+  Canonical Composition (NFC)", before hashing, and counts each code point as one character. UAX #15 section 12.1:
+  that process aborts on a code point with General_Category=Unassigned in the Unicode version normalizing (17.0.0 in
+  the pinned `x/text`).
+- **22:** a client's hang-up (its request's context canceled) is logged at info level with `aborted=true`, not as an
+  error-level 500.
+
+Slices:
+
+- [x] ADR-0015: the shared verification queue as an accepted risk; the README tells the operator to rate-limit
+      `POST /api/session` at the proxy. Done: docs
+- [ ] The fold lint allows `golang.org/x/text/unicode/norm` (nothing else of its list) in `internal/domain/password`
+      too. Test `TestCheckFoldingReportsEachUse` (fixtures: `domain/password` may import `norm`, not `cases` or
+      `strings.ToLower`; `domain/passwordx` may not import `norm`)
+- [ ] `domain/password.Normalize`: NFC under the stabilized-strings process (an unassigned code point or invalid
+      UTF-8 is an error that never quotes the input); `New` and `Verify` normalize. Tests: a hash of the composed "č"
+      (U+010D) verifies the decomposed one (c + U+030C) and the other way round; a password with an unassigned
+      code point hashes to an error and verifies nothing; ASCII is unchanged
+- [ ] `cassetta hash-password` and login check lengths in code points of the normalized password (15 to 1,024; login
+      only the maximum, as a hash from another tool may be shorter) and refuse an unassigned code point (hash-password:
+      exit 1 with a fixed message; login: the same 401). Tests in `hashpassword_test.go` and `login_test.go`; through
+      the API, a login typed decomposed with a hash of the composed password signs in
+- [ ] A client's hang-up: the error writer aborts the connection (`http.ErrAbortHandler`) instead of writing a 500
+      when the error is a cancellation and the request's own context was canceled; the access log line is info with
+      `aborted=true`, and no error-level line is written. Tests: a canceled login waiting for a verification slot;
+      a server-side cancellation with the client still there stays a 500
+- [ ] ADR-0015 (normalization), ADR-0025 (hang-ups), CLAUDE.md (the lint rule and the digest), README, the PR
+      description
 ## M5 Export import
 
 - [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
@@ -1307,7 +1345,7 @@ already known:
 
 On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
 from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Questions 20 to 22 come from the M4 review
-(2026-12-07).
+(2026-12-07); the owner answered them on 2026-12-07.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1332,6 +1370,6 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 | 17 | PR size: one per milestone | Yes, opened when the milestone is complete; a draft `WIP:` PR when blocked | settled |
 | 18 | Which tzdata decides `local_ts`, and what happens when its rules change (ADR-0014)? | Only the Go toolchain's tzdata, embedded in `domain/time` and loaded from there, never `$ZONEINFO` or the system zoneinfo; a fingerprint of the zone's rules (with the Go and tzdata releases) is stored; a different one rebuilds `local_ts` at startup under the job lock before `/readyz` is ready, with a `db_generation` bump and `ANALYZE` (ADR-0014 amendment) | settled |
 | 19 | Do excluded listens count towards display names (ADR-0012 "counts nowhere")? | Yes, as implemented: a name is the submitted spelling, not a statistic, and an excluded entity still needs a name (ADR-0012 amendment) | settled |
-| 20 | At most 2 password verifications run at once for all clients together, so a login flood from many rate-limit keys (an IPv6 /48 holds 65,536 /64s) can make the admin's own sign-in wait over 10 s and get 503 while it lasts (existing sessions keep working). Reserve a slot, e.g. for clients that signed in before? | As implemented: one shared queue (ADR-0015 amendment) | open |
-| 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | As implemented: the exact bytes; a password typed in another Unicode form doesn't match | open |
-| 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | As implemented: an error-level 500 | open |
+| 20 | At most 2 password verifications run at once for all clients together, so a login flood from many rate-limit keys (an IPv6 /48 holds 65,536 /64s) can make the admin's own sign-in wait over 10 s and get 503 while it lasts (existing sessions keep working). Reserve a slot, e.g. for clients that signed in before? | Accepted risk: one shared queue; rate-limit `POST /api/session` at the reverse proxy (ADR-0015 amendment, 2026-12-07) | settled |
+| 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | Normalize: NFC under the stabilized-strings process (NIST SP 800-63B-4 section 3.1.1.2, UAX #15 section 12.1), in `hash-password` and at login; an unassigned code point is refused | settled |
+| 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | Info level with `aborted=true`; the connection is aborted, no 500 (ADR-0025 amendment) | settled |
