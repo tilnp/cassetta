@@ -1108,7 +1108,7 @@ older than this diff, in how a 400 names its rules:
 - [x] An unknown property is `additionalProperties` whichever validator the schema gets; kin-openapi's legacy one (a
       schema with a `$ref` inside: `GuestTimeframes`) called it `properties` (55). Test
       `TestEveryFailureIsListedWithItsRule`
-- [ ] The spec's rule list names `invalid` and `nonEmpty` too, and a test keeps it naming every rule the API's
+- [x] The spec's rule list names `invalid`, `nonEmpty` and `ianaZone` too, and a test keeps it naming every rule the API's
       code emits (60). Test `TestSpecNamesEveryRule`
 
 ## M5 Export import
