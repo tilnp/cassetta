@@ -11,16 +11,26 @@ import (
 type route struct{ pattern string }
 
 // Routed wraps the router so the matched pattern (r.Pattern, set by http.ServeMux) reaches the access log, also when
-// the handler panics.
+// the handler panics. It goes directly around the router: middleware between it and the access log may pass on a
+// copy of the request (r.WithContext), and the pattern travels in the context, not in the request.
 func Routed(mux http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
-			if rt, ok := r.Context().Value(routeKey).(*route); ok {
-				rt.pattern = r.Pattern
+			if r.Pattern != "" {
+				notePattern(r, r.Pattern)
 			}
 		}()
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// notePattern sets r.Pattern and records it for the access log: middleware that answers a spec operation itself
+// (the gate, request validation) calls it, since the router never sees that request.
+func notePattern(r *http.Request, pattern string) {
+	r.Pattern = pattern
+	if rt, ok := r.Context().Value(routeKey).(*route); ok {
+		rt.pattern = pattern
+	}
 }
 
 // AccessLog writes one JSON line per request: request id, method, route pattern, status and duration, plus

@@ -4,17 +4,20 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 
 	"github.com/tilnp/cassetta/internal/api/gen"
 )
 
 // Options are the dependencies of the HTTP handler. Zero values are safe defaults for tests.
 type Options struct {
-	Logger        *slog.Logger  // nil discards logs
-	SecureCookies bool          // also turns on HSTS
-	Version       string        // build version for the health bodies
-	Health        HealthChecker // nil: /readyz reports unavailable
-	SPA           fs.FS         // the built frontend (web/dist); nil: unknown paths are 404
+	Logger         *slog.Logger    // nil discards logs
+	SecureCookies  bool            // Secure, __Host- session cookie; also turns on HSTS
+	TrustedProxies []netip.Prefix  // proxies whose X-Forwarded-For names the client (rate limits)
+	Version        string          // build version for the health bodies
+	Health         HealthChecker   // nil: /readyz reports unavailable
+	Sessions       SessionResolver // nil: every request is a guest's
+	SPA            fs.FS           // the built frontend (web/dist); nil: unknown paths are 404
 }
 
 // NewHandler returns the complete HTTP handler: middleware around the router.
@@ -29,11 +32,14 @@ func NewHandler(opts Options) http.Handler {
 		app = newSPA(opts.SPA, Bootstrap{Version: opts.Version}, ew)
 	}
 	mux := newRouter(strictServer{version: opts.Version, health: opts.Health}, app, ew)
-	// Innermost first; the request reaches them in the reverse order.
-	var h http.Handler = mux
-	h = mustValidator(ew).Middleware(h)
+	v := mustValidator(ew)
+	gate := NewGate(v, GateOptions{
+		Sessions: opts.Sessions, SecureCookies: opts.SecureCookies, TrustedProxies: opts.TrustedProxies,
+	}, ew)
+	// Innermost first; the request reaches them in the reverse order. The gate runs before the body is read.
+	h := v.Middleware(Routed(mux))
 	h = StrictJSON(MaxBodyBytes, ew)(h)
-	h = Routed(h)
+	h = gate.Middleware(h)
 	h = Recover(ew)(h)
 	h = AccessLog(logger)(h)
 	h = SecurityHeaders(opts.SecureCookies)(h)

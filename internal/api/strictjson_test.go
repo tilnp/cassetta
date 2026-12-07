@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -79,11 +80,36 @@ func TestStrictJSONLeavesBodilessRequestsAlone(t *testing.T) {
 }
 
 func TestHandlerCapsBodies(t *testing.T) {
-	r := newReq(t, http.MethodPost, "/api/anything", strings.NewReader(strings.Repeat("x", int(api.MaxBodyBytes)+1)))
+	r := newReq(t, http.MethodPost, "/anything", strings.NewReader(strings.Repeat("x", int(api.MaxBodyBytes)+1)))
 	r.Header.Set("Content-Type", "application/json")
 	if rec := serve(t, api.NewHandler(api.Options{}), r); rec.Code != 413 {
 		t.Fatalf("status = %d, want 413", rec.Code)
 	}
+}
+
+// The gate answers an /api/ path outside the spec before the body is read: no 1 MiB read for a request that goes
+// nowhere.
+func TestHandlerDoesntReadBodiesOfUnknownAPIPaths(t *testing.T) {
+	body := &countingReader{r: strings.NewReader(strings.Repeat("x", int(api.MaxBodyBytes)+1))}
+	r := newReq(t, http.MethodPost, "/api/anything", body)
+	r.Header.Set("Content-Type", "application/json")
+	if rec := serve(t, api.NewHandler(api.Options{}), r); rec.Code != 404 {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+	if body.n != 0 {
+		t.Fatalf("%d body bytes read", body.n)
+	}
+}
+
+type countingReader struct {
+	r io.Reader
+	n int
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += n
+	return n, err
 }
 
 // lintRequestBodies reports every object schema in a JSON request body that doesn't set additionalProperties: false,
