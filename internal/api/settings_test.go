@@ -1,10 +1,12 @@
 package api_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -63,13 +65,13 @@ func getSettings(t *testing.T, h http.Handler, r *http.Request) (int, string) {
 func TestGetSettings(t *testing.T) {
 	h, store := settingsHandler(t)
 	req := func() *http.Request { return asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)) }
-	if code, body := getSettings(t, h, req()); code != 200 || body != `{"guestTimeframes":["month","year","all-time"],"lbUsername":null,"timezone":"Europe/Ljubljana","timezoneRebuild":{"state":"idle","zone":null}}` {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestTimeframes":["month","year","all-time"],"lbUsername":null,"timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("a fresh database: %d %s", code, body)
 	}
 	if _, err := store.CreateAccount(t.Context(), "rob", true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := getSettings(t, h, req()); code != 200 || body != `{"guestTimeframes":["month","year","all-time"],"lbUsername":"rob","timezone":"Europe/Ljubljana","timezoneRebuild":{"state":"idle","zone":null}}` {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestTimeframes":["month","year","all-time"],"lbUsername":"rob","timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("after setup: %d %s", code, body)
 	}
 	if code, _ := getSettings(t, h, newReq(t, http.MethodGet, "/api/settings", nil)); code != 401 {
@@ -101,7 +103,7 @@ func TestSetTimezoneThroughTheAPI(t *testing.T) {
 	}
 	tz.Wait()
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if body != `{"guestTimeframes":["month","year","all-time"],"lbUsername":null,"timezone":"America/New_York","timezoneRebuild":{"state":"ok","zone":"America/New_York"}}` {
+	if !sameJSON(t, body, `{"guestTimeframes":["month","year","all-time"],"lbUsername":null,"timezone":"America/New_York","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"ok","zone":"America/New_York"}}`) {
 		t.Fatalf("settings after the change: %s", body)
 	}
 }
@@ -202,4 +204,56 @@ func TestSpecTimeframeKindsAreTheDomains(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("spec kinds %v, domain kinds %v", got, want)
 	}
+}
+
+func putSyncSchedule(t *testing.T, h http.Handler, body string) (int, string) {
+	t.Helper()
+	r := asAdminReq(newReq(t, http.MethodPut, "/api/settings/sync-schedule", strings.NewReader(body)))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set(api.CSRFHeader, "1")
+	rec := serve(t, h, r)
+	return rec.Code, strings.TrimSpace(rec.Body.String())
+}
+
+func TestSetSyncScheduleThroughTheAPI(t *testing.T) {
+	h, _ := settingsHandler(t)
+	for _, body := range []string{`{"enabled":false,"intervalHours":12}`, `{"enabled":true,"intervalHours":1}`} {
+		if code, resp := putSyncSchedule(t, h, body); code != 200 || resp != body {
+			t.Fatalf("PUT %s = %d %s", body, code, resp)
+		}
+		_, settings := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
+		if !strings.Contains(settings, `"syncSchedule":`+body) {
+			t.Fatalf("settings after %s: %s", body, settings)
+		}
+	}
+}
+
+func TestSetSyncScheduleValidatesThroughTheAPI(t *testing.T) {
+	h, _ := settingsHandler(t)
+	for body, path := range map[string]string{
+		`{"enabled":true,"intervalHours":5}`:   "/intervalHours",
+		`{"enabled":true,"intervalHours":48}`:  "/intervalHours",
+		`{"enabled":true,"intervalHours":"6"}`: "/intervalHours",
+		`{"enabled":true}`:                     "/intervalHours",
+		`{"enabled":"yes","intervalHours":6}`:  "/enabled",
+		`{"intervalHours":6}`:                  "/enabled",
+	} {
+		code, resp := putSyncSchedule(t, h, body)
+		if code != http.StatusBadRequest || !strings.Contains(resp, `"path":"`+path+`"`) {
+			t.Errorf("%s: %d %s, want 400 naming %s", body, code, resp, path)
+		}
+	}
+}
+
+// sameJSON reports whether two JSON documents are equal, whatever their key order.
+func sameJSON(t *testing.T, got, want string) bool {
+	t.Helper()
+	var g, w any
+	if err := json.Unmarshal([]byte(got), &g); err != nil {
+		t.Fatalf("%s: %v", got, err)
+	}
+	if err := json.Unmarshal([]byte(want), &w); err != nil {
+		t.Fatalf("%s: %v", want, err)
+	}
+	return reflect.DeepEqual(g, w)
 }

@@ -1006,7 +1006,7 @@ Slices:
       shutdown waits for a running job. Done: green
 - [x] Settings: guest-visible timeframe kinds (spec first): `PUT /api/settings/guest-timeframes`. Tests: round-trips;
       an unknown kind → 400 naming the item; a duplicate → 400; the default is all-time, year, month. Done: green
-- [ ] Settings: sync schedule (spec first): `PUT /api/settings/sync-schedule` with `enabled` and `intervalHours` (1,
+- [x] Settings: sync schedule (spec first): `PUT /api/settings/sync-schedule` with `enabled` and `intervalHours` (1,
       2, 3, 4, 6, 8, 12 or 24, aligned to local midnight by the M6 scheduler); default on, 6. Tests: round-trips; any
       other interval → 400 naming `/intervalHours`. Done: green
 - [ ] Generated-server binding and body-decoding errors (`ErrorHandlerFunc`, `RequestErrorHandlerFunc` in
