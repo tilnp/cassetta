@@ -110,11 +110,11 @@ func zone(t *testing.T, name string) *time.Location {
 	return loc
 }
 
-// state is everything a rebuild may change: each listen's local_ts, the zone and db_generation.
+// state is everything a rebuild may change: each listen's local_ts, the zone, its rules and db_generation.
 func (f fixture) state(t *testing.T) []string {
 	t.Helper()
 	rows, err := f.db.Read.QueryContext(t.Context(), `SELECT listened_at || ' ' || local_ts FROM listens
-		UNION ALL SELECT key || ' ' || value FROM settings WHERE key IN ('timezone', 'db_generation') ORDER BY 1`)
+		UNION ALL SELECT key || ' ' || value FROM settings WHERE key IN ('timezone', 'timezone_rules', 'db_generation') ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,6 +166,39 @@ func TestSetRebuildsLocalTS(t *testing.T) {
 	}
 	if got := f.log.String(); !strings.Contains(got, `"listens":6`) || strings.Contains(got, "New_York") {
 		t.Fatalf("log %s: want the count, not the zone", got)
+	}
+}
+
+// rules is the stored timezone_rules setting.
+func (f fixture) rules(t *testing.T) domaintime.ZoneRules {
+	t.Helper()
+	v, err := f.store.Setting(t.Context(), persistence.SettingTimezoneRules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r domaintime.ZoneRules
+	if err := json.Unmarshal(v, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// TestSetStoresTheRules: the zone's fingerprint is stored with it (ADR-0014); a failed change keeps both.
+func TestSetStoresTheRules(t *testing.T) {
+	f := newFixture(t)
+	if err := f.svc.Set(t.Context(), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := f.rules(t), domaintime.Fingerprint(zone(t, "America/New_York")); got != want {
+		t.Fatalf("timezone_rules = %+v, want %+v", got, want)
+	}
+	before := f.state(t)
+	f.store.during = func() error { return errors.New("disk full") }
+	if err := f.svc.Set(t.Context(), "Asia/Kathmandu"); err == nil {
+		t.Fatal("Set reported success after its transaction failed")
+	}
+	if !slices.Equal(before, f.state(t)) {
+		t.Fatalf("a failed change left %q, want %q", f.state(t), before)
 	}
 }
 
