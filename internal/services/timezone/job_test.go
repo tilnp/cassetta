@@ -1,0 +1,196 @@
+package timezone
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// jobFixture is newFixture with a log safe for the job's goroutine.
+func jobFixture(t *testing.T) (fixture, *syncBuffer) {
+	t.Helper()
+	f := newFixture(t)
+	log := &syncBuffer{}
+	f.svc = NewService(f.store, f.lock, slog.New(slog.NewJSONHandler(log, nil)))
+	return f, log
+}
+
+func adminCtx(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }
+
+// blockRebuild makes the rebuild's transaction wait until the returned function is called.
+func blockRebuild(f fixture) (entered <-chan struct{}, unblock func()) {
+	in := make(chan struct{})
+	gate := make(chan struct{})
+	var once sync.Once
+	f.store.during = func() error {
+		once.Do(func() { close(in) })
+		<-gate
+		return nil
+	}
+	return in, sync.OnceFunc(func() { close(gate) })
+}
+
+func TestStartRebuildsInTheBackground(t *testing.T) {
+	f, _ := jobFixture(t)
+	if got := f.svc.Status(); got != (Status{State: StateIdle}) {
+		t.Fatalf("Status before any change = %+v", got)
+	}
+	entered, unblock := blockRebuild(f)
+	t.Cleanup(unblock)
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	<-entered
+	if got := f.svc.Status(); got != (Status{State: StateRunning, Zone: "America/New_York"}) {
+		t.Fatalf("Status while running = %+v", got)
+	}
+	if err := f.svc.Start(adminCtx(t), "Asia/Tokyo"); !errors.Is(err, errs.ErrBusy) {
+		t.Fatalf("a second change while one runs: %v, want ErrBusy", err)
+	}
+	unblock()
+	f.svc.Wait()
+	if got := f.svc.Status(); got != (Status{State: StateOK, Zone: "America/New_York"}) {
+		t.Fatalf("Status after the change = %+v", got)
+	}
+	f.wantLocalTS(t, "America/New_York")
+	// The lock is free again.
+	if err := f.svc.Start(adminCtx(t), "Europe/Ljubljana"); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Wait()
+	f.wantLocalTS(t, "Europe/Ljubljana")
+}
+
+// The rebuild outlives the request that started it.
+func TestStartOutlivesTheRequest(t *testing.T) {
+	f, _ := jobFixture(t)
+	entered, unblock := blockRebuild(f)
+	ctx, cancel := context.WithCancel(adminCtx(t))
+	if err := f.svc.Start(ctx, "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	<-entered
+	cancel()
+	unblock()
+	f.svc.Wait()
+	if got := f.svc.Status().State; got != StateOK {
+		t.Fatalf("State = %s, want ok", got)
+	}
+	f.wantLocalTS(t, "America/New_York")
+}
+
+func TestStartFailureKeepsTheOldZone(t *testing.T) {
+	f, log := jobFixture(t)
+	before := f.state(t)
+	f.store.during = func() error { return errors.New("disk I/O error") }
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Wait()
+	if got := f.svc.Status(); got != (Status{State: StateFailed, Zone: "America/New_York"}) {
+		t.Fatalf("Status = %+v, want failed", got)
+	}
+	if after := f.state(t); !equal(before, after) {
+		t.Fatalf("a failed change wrote: %v -> %v", before, after)
+	}
+	if !strings.Contains(log.String(), "timezone change failed") || !strings.Contains(log.String(), "disk I/O error") {
+		t.Fatalf("the log doesn't say why: %s", log)
+	}
+	f.store.during = nil
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatalf("the lock wasn't released: %v", err)
+	}
+	f.svc.Wait()
+}
+
+func equal(a, b []string) bool { return strings.Join(a, "\n") == strings.Join(b, "\n") }
+
+// Refusals come back at once and start nothing: a guest, a name that isn't a zone, another job holding the lock.
+func TestStartRefusals(t *testing.T) {
+	f, _ := jobFixture(t)
+	if err := f.svc.Start(t.Context(), "America/New_York"); !errors.Is(err, errs.ErrUnauthorized) {
+		t.Fatalf("a guest: %v, want ErrUnauthorized", err)
+	}
+	var ve *errs.ValidationError
+	for _, z := range []string{"", "Not/AZone", "Local", "../etc/passwd"} {
+		if err := f.svc.Start(adminCtx(t), z); !errors.As(err, &ve) || ve.Fields[0] != (errs.FieldError{Path: "/timezone", Rule: "ianaZone"}) {
+			t.Fatalf("zone %q: %v, want /timezone ianaZone", z, err)
+		}
+	}
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); !errors.Is(err, errs.ErrBusy) {
+		t.Fatalf("another job holds the lock: %v, want ErrBusy", err)
+	}
+	_ = release()
+	f.svc.Wait()
+	if got := f.svc.Status(); got != (Status{State: StateIdle}) {
+		t.Fatalf("Status after refusals = %+v, want idle", got)
+	}
+	f.wantLocalTS(t, "Europe/Ljubljana")
+}
+
+// Shutdown waits for a running change.
+func TestWaitWaitsForTheRunningChange(t *testing.T) {
+	f, _ := jobFixture(t)
+	entered, unblock := blockRebuild(f)
+	t.Cleanup(unblock)
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	<-entered
+	done := make(chan struct{})
+	go func() { f.svc.Wait(); close(done) }()
+	select {
+	case <-done:
+		t.Fatal("Wait returned while the change runs")
+	case <-time.After(50 * time.Millisecond):
+	}
+	unblock()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Wait didn't return after the change")
+	}
+}
+
+// With a stored zone that isn't one, the startup check retries with its backoff; a change to a valid zone wakes it,
+// so the server gets ready without waiting out the backoff (ADR-0014 amendment).
+func TestStartWakesTheStartupCheck(t *testing.T) {
+	f, log := jobFixture(t)
+	if err := f.store.SetSetting(t.Context(), persistence.SettingTimezone, json.RawMessage(`"Not/AZone"`)); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- f.svc.EnsureRulesAtStartup(t.Context(), func(int) time.Duration { return time.Hour }) }()
+	for deadline := time.Now().Add(5 * time.Second); !strings.Contains(log.String(), "not an IANA zone"); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the startup check didn't fail: %s", log)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("EnsureRulesAtStartup = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the startup check still waits out its backoff")
+	}
+	f.svc.Wait()
+	f.wantLocalTS(t, "America/New_York")
+}

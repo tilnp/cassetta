@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
@@ -31,11 +32,16 @@ type Service struct {
 	store Store
 	lock  Locker
 	log   *slog.Logger
+
+	mu     sync.Mutex
+	status Status
+	jobs   sync.WaitGroup
+	kick   chan struct{} // wakes EnsureRulesAtStartup's wait after a change
 }
 
 // NewService returns the timezone service.
 func NewService(store Store, lock Locker, log *slog.Logger) *Service {
-	return &Service{store: store, lock: lock, log: log}
+	return &Service{store: store, lock: lock, log: log, status: Status{State: StateIdle}, kick: make(chan struct{}, 1)}
 }
 
 // invalidZone never quotes the name.
@@ -60,6 +66,12 @@ func (s *Service) Set(ctx context.Context, zone string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, release()) }()
+	return s.set(ctx, value, loc)
+}
+
+// set stores the zone (its JSON value) and rebuilds every local_ts for loc in one transaction, then refreshes the
+// planner's statistics. The caller holds the job lock.
+func (s *Service) set(ctx context.Context, value json.RawMessage, loc *time.Location) error {
 	var changed int
 	if err := s.store.Write(ctx, func(tx persistence.Tx) error {
 		if err := tx.SetSetting(ctx, persistence.SettingTimezone, value); err != nil {
@@ -145,6 +157,8 @@ func (s *Service) EnsureRulesAtStartup(ctx context.Context, delay func(failures 
 			t.Stop()
 			return ctx.Err()
 		case <-t.C:
+		case <-s.kick: // a timezone change finished: try again now
+			t.Stop()
 		}
 	}
 }
