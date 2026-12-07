@@ -1034,7 +1034,7 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
 
 - [x] Logout logs "admin signed out" only when a session was deleted; a login's rotation of the cookie's session
       logs no sign-out (A, 60; code-review nit). Test `TestLogoutLogsOnlyAnEndedSession`
-- [ ] Deleting an expired session that was presented waits at most `touchTimeout` for the writer, like the touch
+- [x] Deleting an expired session that was presented waits at most `touchTimeout` for the writer, like the touch
       (code-review important; A, 35). Test `TestAuthenticateBoundsTheExpiredDelete`
 - [ ] A timezone change records its outcome before it releases the job lock, so a later change's status is never
       overwritten (C, 55; code-review nit). Test `TestStatusOfALaterChangeIsKept`
