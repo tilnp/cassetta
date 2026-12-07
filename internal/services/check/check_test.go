@@ -6,15 +6,18 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/settings"
+	tzservice "github.com/tilnp/cassetta/internal/services/timezone"
 )
 
 const mbid = "0383dadf-2a4e-4d10-a46a-e9e041da8eb3"
@@ -58,6 +61,11 @@ func ingested(t *testing.T) (*sqlite.Store, *sqlite.DB) {
 	}
 	b.Mapping.MBArtists = nil // a re-map: the old credit goes
 	if _, err := in.IngestBatch(t.Context(), 1, listen.OriginAPI, []listen.Raw{b}); err != nil {
+		t.Fatal(err)
+	}
+	// serve's start stores the zone's rules (ADR-0014).
+	tzs := tzservice.NewService(s, joblock.New(t.TempDir()), slog.New(slog.DiscardHandler))
+	if _, err := tzs.EnsureRules(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return s, db
@@ -116,6 +124,45 @@ func TestRunBadTimezoneSetting(t *testing.T) {
 		if len(got) != 1 || got[0].Invariant != "timezone_setting" || len(got[0].IDs) != 0 {
 			t.Fatalf("timezone %s: %+v, want a timezone_setting violation", v, got)
 		}
+	}
+}
+
+// TestRunTimezoneRules (ADR-0014): the stored fingerprint must be the binary's for the stored zone; only the release
+// versions may differ.
+func TestRunTimezoneRules(t *testing.T) {
+	lj, err := domaintime.LoadZone("Europe/Ljubljana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := domaintime.Fingerprint(lj)
+	other.TZData, other.Go = "2019a", "go1.20"
+	otherJSON, _ := json.Marshal(other)
+	stale := domaintime.Fingerprint(lj)
+	stale.Digest = strings.Repeat("0", 64)
+	staleJSON, _ := json.Marshal(stale)
+	belgrade, _ := domaintime.LoadZone("Europe/Belgrade")
+	otherZone, _ := json.Marshal(domaintime.Fingerprint(belgrade))
+	for name, tc := range map[string]struct {
+		stmt   string
+		broken bool
+	}{
+		"other releases": {"UPDATE settings SET value = '" + string(otherJSON) + "' WHERE key = 'timezone_rules'", false},
+		"missing":        {"DELETE FROM settings WHERE key = 'timezone_rules'", true},
+		"other digest":   {"UPDATE settings SET value = '" + string(staleJSON) + "' WHERE key = 'timezone_rules'", true},
+		"other zone":     {"UPDATE settings SET value = '" + string(otherZone) + "' WHERE key = 'timezone_rules'", true},
+		"not json":       {"UPDATE settings SET value = 'x' WHERE key = 'timezone_rules'", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, db := ingested(t)
+			sqlExec(t, db, tc.stmt)
+			got := run(t, s)
+			if !tc.broken && len(got) != 0 {
+				t.Fatalf("%+v, want no violation", got)
+			}
+			if tc.broken && (len(got) != 1 || got[0].Invariant != "timezone_rules" || len(got[0].IDs) != 0) {
+				t.Fatalf("%+v, want a timezone_rules violation", got)
+			}
+		})
 	}
 }
 

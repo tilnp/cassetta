@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -9,11 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/check"
+	"github.com/tilnp/cassetta/internal/services/timezone"
 )
 
-// checkDir is a data directory with a migrated, seeded database; stmts run on it first.
+// checkDir is a data directory with a database as serve's start leaves it (migrated, seeded, the zone's rules
+// stored); stmts run on it first.
 func checkDir(t *testing.T, stmts ...string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -22,6 +26,10 @@ func checkDir(t *testing.T, stmts ...string) string {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
+	tz := timezone.NewService(sqlite.NewStore(db, sqlite.EmbeddedMigrations()), joblock.New(dir), slog.New(slog.DiscardHandler))
+	if _, err := tz.EnsureRules(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	for _, q := range stmts {
 		if _, err := db.Write.ExecContext(t.Context(), q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -42,6 +50,14 @@ func TestCheckCleanDatabase(t *testing.T) {
 	code, out, errOut := runCheck(t, checkDir(t))
 	if code != 0 || !strings.Contains(out, "ok") || errOut != "" {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// TestCheckReportsStaleRules: rules other than the binary's say how to repair them (ADR-0014).
+func TestCheckReportsStaleRules(t *testing.T) {
+	code, out, _ := runCheck(t, checkDir(t, "DELETE FROM settings WHERE key = 'timezone_rules'"))
+	if code != 1 || !strings.Contains(out, "timezone_rules: broken (start `cassetta serve` of this version once") {
+		t.Fatalf("exit %d, stdout %q: want the violation and the repair", code, out)
 	}
 }
 

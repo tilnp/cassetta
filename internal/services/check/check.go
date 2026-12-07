@@ -1,5 +1,5 @@
 // Package check verifies the database's invariants (docs/schema.md, Invariants) for `cassetta check`: what SQL
-// checks by itself, plus canonical credit JSON and local_ts, which need the domain's rules.
+// checks by itself, plus canonical credit JSON, local_ts and the zone's rules, which need the domain's rules.
 package check
 
 import (
@@ -46,6 +46,13 @@ func Run(ctx context.Context, store persistence.Checker) ([]Violation, error) {
 			return err
 		} else if len(ids) > 0 {
 			found["local_ts"] = ids
+		}
+		if loc != nil {
+			if ok, err := rulesCurrent(ctx, tx, loc); err != nil {
+				return err
+			} else if !ok {
+				found["timezone_rules"] = []int64{}
+			}
 		}
 		for name, ids := range found {
 			out = append(out, Violation{Invariant: name, IDs: ids})
@@ -99,6 +106,20 @@ func parseZone(v json.RawMessage) *time.Location {
 		return nil
 	}
 	return loc
+}
+
+// rulesCurrent reports whether the stored timezone_rules are Same as this binary's fingerprint of loc (ADR-0014):
+// missing or undecodable rules are not. serve's start rebuilds local_ts and stores them when they aren't.
+func rulesCurrent(ctx context.Context, tx persistence.CheckTx, loc *time.Location) (bool, error) {
+	v, err := tx.Setting(ctx, persistence.SettingTimezoneRules)
+	if errors.Is(err, errs.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var stored domaintime.ZoneRules
+	return json.Unmarshal(v, &stored) == nil && stored.Same(domaintime.Fingerprint(loc)), nil
 }
 
 // localTS lists the listens whose local_ts isn't LocalTS(listened_at) in the configured zone.
