@@ -6,6 +6,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api/gen"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/services/settings"
+	"github.com/tilnp/cassetta/internal/services/timezone"
 )
 
 // SettingsService reads and changes the admin's settings; services/settings implements it.
@@ -21,7 +22,11 @@ func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestO
 	if err != nil {
 		return nil, err
 	}
-	out := gen.GetSettings200JSONResponse{Timezone: st.Timezone}
+	rebuild := timezone.Status{State: timezone.StateIdle}
+	if s.timezone != nil {
+		rebuild = s.timezone.Status()
+	}
+	out := gen.GetSettings200JSONResponse{Timezone: st.Timezone, TimezoneRebuild: rebuildStatus(rebuild)}
 	if st.LBUsername != "" {
 		out.LbUsername = &st.LBUsername
 	}

@@ -19,6 +19,7 @@ type strictServer struct {
 	auth          Authenticator
 	setup         Setup
 	settings      SettingsService
+	timezone      TimezoneChanger
 	secureCookies bool
 }
 
