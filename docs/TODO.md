@@ -938,7 +938,7 @@ Slices:
       `Parse` refuses each malformed or out-of-bounds form with an error that never quotes it; a hash from other
       parameters within bounds verifies (an OpenSSL reference vector); a `Hash` never formats or logs its PHC string.
       Done: green
-- [ ] `cassetta hash-password`: the password from stdin (a terminal: twice, no echo; a pipe: the first line),
+- [x] `cassetta hash-password`: the password from stdin (a terminal: twice, no echo; a pipe: the first line),
       15–1,024 characters, the PHC string on stdout. Tests: piped input → a hash that verifies; too short, too long,
       empty, or two different terminal entries → exit 1 and nothing on stdout; the password never on stdout or stderr.
       Done: green
