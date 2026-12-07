@@ -200,7 +200,18 @@ func parameterSchema(p *openapi3.Parameter) *openapi3.Schema {
 // kin-openapi reports a missing required property in one of two forms, depending on which of its validators the
 // schema gets: once per property, its pointer at the property and its reason `property "name" is missing`, or once
 // for the object, its pointer at the object. Either way each missing property is named once, at its own path.
+//
+// kin-openapi's JSON Schema validator puts several failures on one object into one error without a keyword (or with
+// "properties"), its causes only in Origin: that error is reported through its causes.
 func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *openapi3.Schema) {
+	if e.SchemaField == "" || e.SchemaField == "properties" {
+		if causes := schemaCauses(e); len(causes) > 0 {
+			for _, x := range causes {
+				c.collect(x, base, false, root)
+			}
+			return
+		}
+	}
 	jp := e.JSONPointer()
 	rule := e.SchemaField
 	if rule == "" {
@@ -225,6 +236,16 @@ func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *open
 		}
 	}
 	c.add(declaredPath(root, base, jp), rule)
+}
+
+// schemaCauses are the errors e's Origin holds as a MultiError (wrapped or not); nil for none.
+func schemaCauses(e *openapi3.SchemaError) openapi3.MultiError {
+	for o := e.Origin; o != nil; o = errors.Unwrap(o) {
+		if me, ok := o.(openapi3.MultiError); ok { //nolint:errorlint // the wrapped MultiError itself, not one inside it
+			return me
+		}
+	}
+	return nil
 }
 
 // missingRequired reports whether name is one of s's required properties and absent from obj.
