@@ -19,6 +19,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
@@ -267,7 +268,7 @@ func TestServesTheEmbeddedFrontend(t *testing.T) {
 // with another configured zone keeps the stored one (the admin's setting wins, ADR-0014).
 func TestOpenDBSeedsTheSettings(t *testing.T) {
 	dir := t.TempDir()
-	loc, err := time.LoadLocation("Europe/Ljubljana")
+	loc, err := domaintime.LoadZone("Europe/Ljubljana")
 	if err != nil {
 		t.Fatal(err)
 	}

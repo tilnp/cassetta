@@ -40,22 +40,54 @@ var foldFuncs = map[string][]string{
 	"unicode": {"ToLower", "ToUpper", "ToTitle", "To", "SimpleFold", "SpecialCase", "TurkishCase", "AzeriCase", "CaseRanges"},
 }
 
-// FoldUse is one forbidden use of a folding function or package.
+// RuleZonesOnlyInDomainTime forbids loading zone rules outside internal/domain/time (ADR-0014): time.LoadLocation
+// prefers $ZONEINFO and the system zoneinfo, so its rules depend on the host; domain/time.LoadZone reads the
+// embedded copy of the toolchain's tz database. time/tzdata is only LoadLocation's last fallback.
+const RuleZonesOnlyInDomainTime = "zones-only-in-domain-time"
+
+// useRule forbids some imports and package functions outside the allowed directories.
+type useRule struct {
+	name    string
+	allowed []string            // directories relative to the module root, subdirectories included
+	imports []string            // forbidden import paths
+	funcs   map[string][]string // forbidden functions per standard package, referenced or called
+}
+
+var (
+	foldRule = useRule{RuleFoldOnlyInKeys, foldAllowed, foldImports, foldFuncs}
+	zoneRule = useRule{
+		name:    RuleZonesOnlyInDomainTime,
+		allowed: []string{"internal/domain/time"},
+		imports: []string{"time/tzdata"},
+		funcs:   map[string][]string{"time": {"LoadLocation"}},
+	}
+)
+
+// FoldUse is one forbidden use of a function or package.
 type FoldUse struct {
+	Rule string
 	File string // relative to the module root, slash-separated
 	Line int
 	Use  string // "strings.ToLower" or an import path
 }
 
 func (u FoldUse) String() string {
-	return fmt.Sprintf("%s: %s:%d uses %s", RuleFoldOnlyInKeys, u.File, u.Line, u.Use)
+	return fmt.Sprintf("%s: %s:%d uses %s", u.Rule, u.File, u.Line, u.Use)
 }
 
-// CheckFolding parses every Go file (tests included) under root's cmd/, internal/ and web/ trees, skipping what the
-// go tool ignores (testdata, names starting with "." or "_") and node_modules, and reports each forbidden import or
-// reference outside the allowed directories, sorted by file and line. A file that doesn't parse is an error: an
-// unchecked file must not pass.
-func CheckFolding(root string) ([]FoldUse, error) {
+// CheckFolding reports every use of a folding function or package outside internal/domain/keys and
+// internal/domain/search (RuleFoldOnlyInKeys), as checkUses does.
+func CheckFolding(root string) ([]FoldUse, error) { return checkUses(root, foldRule) }
+
+// CheckZoneLoading reports every time.LoadLocation and time/tzdata import outside internal/domain/time
+// (RuleZonesOnlyInDomainTime), as checkUses does.
+func CheckZoneLoading(root string) ([]FoldUse, error) { return checkUses(root, zoneRule) }
+
+// checkUses parses every Go file (tests included) under root's cmd/, internal/ and web/ trees, skipping what the go
+// tool ignores (testdata, names starting with "." or "_") and node_modules, and reports each of rule's forbidden
+// imports or references outside its allowed directories, sorted by file and line. A file that doesn't parse is an
+// error: an unchecked file must not pass.
+func checkUses(root string, rule useRule) ([]FoldUse, error) {
 	var out []FoldUse
 	files := 0
 	fset := token.NewFileSet()
@@ -71,7 +103,7 @@ func CheckFolding(root string) ([]FoldUse, error) {
 			rel = filepath.ToSlash(rel)
 			if d.IsDir() {
 				if rel != top && (ignored(d.Name()) || d.Name() == "testdata" || d.Name() == "node_modules") ||
-					slices.ContainsFunc(foldAllowed, func(a string) bool { return rel == a }) {
+					slices.ContainsFunc(rule.allowed, func(a string) bool { return rel == a }) {
 					return filepath.SkipDir
 				}
 				return nil
@@ -84,7 +116,7 @@ func CheckFolding(root string) ([]FoldUse, error) {
 				return fmt.Errorf("parse %s: %w", rel, err)
 			}
 			files++
-			out = append(out, foldUses(fset, f, rel)...)
+			out = append(out, uses(fset, f, rel, rule)...)
 			return nil
 		})
 		if err != nil && !isMissingRoot(err, root, top) {
@@ -110,10 +142,12 @@ func isMissingRoot(err error, root, top string) bool {
 	return errors.As(err, &pe) && pe.Path == filepath.Join(root, top) && errors.Is(err, fs.ErrNotExist)
 }
 
-// foldUses lists one file's forbidden imports and calls.
-func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
+// uses lists one file's imports and calls that rule forbids.
+func uses(fset *token.FileSet, f *ast.File, rel string, rule useRule) []FoldUse {
 	var out []FoldUse
-	use := func(p token.Pos, what string) { out = append(out, FoldUse{rel, fset.Position(p).Line, what}) }
+	use := func(p token.Pos, what string) {
+		out = append(out, FoldUse{rule.name, rel, fset.Position(p).Line, what})
+	}
 	local := map[string]string{} // local name → standard package with forbidden functions
 	dot := map[string]bool{}     // dot-imported packages with forbidden functions
 	for _, imp := range f.Imports {
@@ -121,10 +155,10 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 		if err != nil {
 			continue
 		}
-		if slices.Contains(foldImports, path) {
+		if slices.Contains(rule.imports, path) {
 			use(imp.Pos(), path)
 		}
-		if _, ok := foldFuncs[path]; !ok {
+		if _, ok := rule.funcs[path]; !ok {
 			continue
 		}
 		switch {
@@ -146,7 +180,7 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 		case *ast.SelectorExpr:
 			if id, ok := x.X.(*ast.Ident); ok {
 				if pkg, ok := local[id.Name]; ok {
-					if slices.Contains(foldFuncs[pkg], x.Sel.Name) {
+					if slices.Contains(rule.funcs[pkg], x.Sel.Name) {
 						use(x.Pos(), pkg+"."+x.Sel.Name)
 					}
 					return false
@@ -177,7 +211,7 @@ func foldUses(fset *token.FileSet, f *ast.File, rel string) []FoldUse {
 				return true
 			}
 			for pkg := range dot {
-				if slices.Contains(foldFuncs[pkg], x.Name) {
+				if slices.Contains(rule.funcs[pkg], x.Name) {
 					use(x.Pos(), pkg+"."+x.Name)
 				}
 			}

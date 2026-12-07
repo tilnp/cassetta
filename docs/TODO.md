@@ -754,9 +754,10 @@ Slices (each: test first, then green):
       `TestLoadZoneIgnoresHostZoneinfo` (a helper process with `ZONEINFO` naming a zip whose `Europe/Ljubljana` holds
       Tokyo's rules: `time.LoadLocation` there gives +9 h, so the setup bites, while `LoadZone` + `LocalTS` give
       +1 h; it failed before the fix with +9 h). Generator `internal/gen/tzdata` (`make tzdata`, tests). Done: green
-- [ ] Lint rule (`internal/archtest`): `time.LoadLocation` and the `time/tzdata` import only in `internal/domain/time`,
+- [x] Lint rule (`internal/archtest`): `time.LoadLocation` and the `time/tzdata` import only in `internal/domain/time`,
       tests included; the other tests load zones with `LoadZone`. Tests: the module passes; a fixture tree reports each
-      use (plain, aliased, dot import, the import). Done: green
+      use (plain, aliased, dot import, the import). Done: green (`TestModuleLoadsZonesOnlyInDomainTime`, six tests
+      switched to `LoadZone`; the bug-reviewer and CLAUDE.md checklists name it)
 - [ ] `domain/time.Fingerprint(loc)` → `ZoneRules{Zone, Digest, TZData, Go}`: the digest is over the offsets this
       binary gives every `listened_at` in [0, `MaxListenedAt`) (Go's own `ZoneBounds` walk, equal offsets merged),
       so a Go or tzdata update that changes no offset changes no digest; `Same` compares zone and digest. Tests:

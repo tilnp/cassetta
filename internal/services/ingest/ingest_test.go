@@ -22,7 +22,7 @@ import (
 var ljubljana = mustZone("Europe/Ljubljana")
 
 func mustZone(name string) *time.Location {
-	loc, err := time.LoadLocation(name)
+	loc, err := domaintime.LoadZone(name)
 	if err != nil {
 		panic(err)
 	}

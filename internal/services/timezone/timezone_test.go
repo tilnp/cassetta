@@ -103,7 +103,7 @@ func newFixture(t *testing.T) fixture {
 
 func zone(t *testing.T, name string) *time.Location {
 	t.Helper()
-	loc, err := time.LoadLocation(name)
+	loc, err := domaintime.LoadZone(name)
 	if err != nil {
 		t.Fatal(err)
 	}
