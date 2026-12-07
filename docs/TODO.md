@@ -999,7 +999,7 @@ Slices:
 - [x] Settings read (spec first): `GET /api/settings` (admin): LB username (null before setup) and timezone; the
       timezone's rebuild status, the guest timeframes and the sync schedule join it in the slices that add them.
       Tests: a fresh database's defaults; after setup the username; a guest → 401. Done: green
-- [ ] Settings: timezone (spec first): `PUT /api/settings/timezone` → 202 and the rebuild runs in the background under
+- [x] Settings: timezone (spec first): `PUT /api/settings/timezone` → 202 and the rebuild runs in the background under
       the job lock (status running → ok/failed); 409 while another job holds the lock; an invalid zone → 400. Works
       while `/readyz` is 503 (ADR-0014 amendment). Tests: a rebuild through the API; busy → 409; with an invalid
       stored zone, setting a valid one makes `/readyz` 200 without a restart (and without waiting for the backoff);

@@ -213,6 +213,43 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalError"
+  /api/settings/timezone:
+    put:
+      operationId: setTimezone
+      tags: [settings]
+      summary: Change the timezone
+      description: |
+        Rebuilds every listen's local time for the zone in the background, under the job lock (ADR-0014): 202 once
+        it has started; GET /api/settings shows how it goes in `timezoneRebuild`. 409 while another job (an import,
+        a sync, a rebuild) runs. Works while /readyz is 503, so a stored zone that isn't one can be repaired without
+        a restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimezoneRequest"
+      responses:
+        "202":
+          description: The change has started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimezoneRebuild"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
 components:
   securitySchemes:
     session:
@@ -298,7 +335,7 @@ components:
     Settings:
       type: object
       additionalProperties: false
-      required: [lbUsername, timezone]
+      required: [lbUsername, timezone, timezoneRebuild]
       properties:
         lbUsername:
           type: [string, "null"]
@@ -306,6 +343,31 @@ components:
         timezone:
           type: string
           description: The IANA zone statistics are computed in (ADR-0014).
+        timezoneRebuild:
+          $ref: "#/components/schemas/TimezoneRebuild"
+    TimezoneRequest:
+      type: object
+      additionalProperties: false
+      required: [timezone]
+      properties:
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: An IANA zone name, such as Europe/Ljubljana (400 `ianaZone` otherwise).
+    TimezoneRebuild:
+      type: object
+      additionalProperties: false
+      required: [state, zone]
+      description: The last timezone change since the server started.
+      properties:
+        state:
+          type: string
+          enum: [idle, running, ok, failed]
+          description: idle (none since the start), running, ok (committed) or failed (the old zone stays).
+        zone:
+          type: [string, "null"]
+          description: The zone it sets; null when idle.
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.

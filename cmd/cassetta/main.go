@@ -107,14 +107,16 @@ func serve(stderr io.Writer) int {
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
 	healthSvc := health.NewService(store, logger)
-	rulesDone := ensureRules(ctx, healthSvc, timezone.NewService(store, joblock.New(cfg.DataDir), logger))
+	tzSvc := timezone.NewService(store, joblock.New(cfg.DataDir), logger) // one: a change wakes the startup check
+	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
 	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
-		settings: settings.NewService(store),
+		settings: settings.NewService(store), timezone: tzSvc,
 	}), logger)
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
+	tzSvc.Wait() // a timezone change the API started finishes (no new one: the server has stopped)
 	if err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1
@@ -164,6 +166,7 @@ type services struct {
 	auth     api.Authenticator
 	setup    api.Setup
 	settings api.SettingsService
+	timezone api.TimezoneChanger
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
@@ -177,6 +180,7 @@ func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handl
 		Auth:           svc.auth,
 		Setup:          svc.setup,
 		Settings:       svc.settings,
+		Timezone:       svc.timezone,
 		SPA:            web.Dist(),
 	})
 }

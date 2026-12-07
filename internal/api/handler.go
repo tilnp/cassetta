@@ -19,6 +19,7 @@ type Options struct {
 	Auth           Authenticator   // nil: every request is a guest's, and signing in is 503
 	Setup          Setup           // nil: setup is 503
 	Settings       SettingsService // nil: settings are 503
+	Timezone       TimezoneChanger // nil: a timezone change is 503
 	SPA            fs.FS           // the built frontend (web/dist); nil: unknown paths are 404
 }
 
@@ -35,6 +36,7 @@ func NewHandler(opts Options) http.Handler {
 	}
 	ss := strictServer{
 		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
+		timezone:      opts.Timezone,
 		secureCookies: opts.SecureCookies,
 	}
 	mux := newRouter(ss, app, ew)

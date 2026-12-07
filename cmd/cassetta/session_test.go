@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -8,6 +9,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
 // startServe runs serve with the current environment until the test stops it; it returns the address and stderr.
@@ -170,5 +174,38 @@ func TestServeRunsTheSetup(t *testing.T) {
 	waitForLog(t, stderr, "setup complete")
 	if strings.Contains(stderr.String(), "rob") {
 		t.Fatalf("the log names the account:\n%s", stderr.String())
+	}
+}
+
+// A stored zone that isn't one holds the server unready; setting a valid one through the API makes it ready without
+// a restart (ADR-0014 amendment).
+func TestServeRepairsAnInvalidStoredZone(t *testing.T) {
+	setServeEnv(t)
+	dir := t.TempDir()
+	t.Setenv("CASSETTA_DATA_DIR", dir)
+	db, err := openDB(t.Context(), dir, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	if err := store.SetSetting(t.Context(), persistence.SettingTimezone, json.RawMessage(`"Not/AZone"`)); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+
+	addr, stderr, _ := startServe(t)
+	base := "http://" + addr
+	waitForLog(t, stderr, "the timezone setting is not an IANA zone: the server is not ready until it is set to one")
+	if code := getStatus(t, base+"/readyz"); code != 503 {
+		t.Fatalf("/readyz = %d, want 503", code)
+	}
+	cookie := login(t, base)
+	r := call(t, http.MethodPut, base+"/api/settings/timezone", cookie, `{"timezone":"Europe/Ljubljana"}`)
+	if r.status != 202 {
+		t.Fatalf("PUT timezone = %d %s, want 202", r.status, r.body)
+	}
+	waitForReady(t, addr, stderr)
+	if r := call(t, http.MethodGet, base+"/api/settings", cookie, ""); !strings.Contains(r.body, `"timezone":"Europe/Ljubljana"`) {
+		t.Fatalf("settings: %s", r.body)
 	}
 }
