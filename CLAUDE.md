@@ -114,7 +114,7 @@ make docker-test  # build the image and check it (needs Docker): before every PR
 make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings; minutes
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
-make hooks        # once per clone: use .githooks (pre-commit checks, Conventional Commits, pre-push runs make check)
+make hooks        # once per clone: use .githooks (pre-commit checks, no file over 1 MiB or binary; Conventional Commits; pre-push runs make check)
 go test ./internal/version -run TestStringDefaultsToDev      # one Go test
 (cd web && npx vitest run src/App.test.tsx)                    # one web test file
 go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...   # pinned Go tools (tools/go.mod); not ./..., which reaches web/node_modules
@@ -182,6 +182,6 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook; plain `.githooks`; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs. |
-| 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `local/` for plan/notes/deploy. |
+| 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
 | 0027 | Search: FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by visibility and current-account plays. |
 | 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays; incremental == rebuilt. |

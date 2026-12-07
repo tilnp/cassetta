@@ -1,6 +1,6 @@
 # 0026. Repository and workflow
 
-- **Status:** Accepted (amended 2026-12-05: rebase merge)
+- **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files)
 - **Date:** 2026-12-04
 
 ## Context
@@ -12,6 +12,10 @@ no CI. Deployment setups are personal.
 
 - **Commits:** Conventional Commits (`type(scope)!: summary`), small, one concern each; enforced by the commit-msg
   hook in `.githooks/` (enable with `make hooks`).
+- **No large or binary files** (amended 2026-12-07, after build output was committed): the pre-commit hook rejects a
+  staged file over 1 MiB or with a NUL byte, and says how to untrack it; deletions always pass. The binary allowlist
+  in the hook holds only the tz database ADR-0014 embeds (`internal/domain/time/zoneinfo.zip`); the size limit has
+  none. Build output goes to the gitignored `bin/`.
 - **Branches:** one per milestone (`chore/m0-foundations`, `feat/m1-walking-skeleton`, …), never work on `main`.
   Pushed history is never rewritten (no force-push).
 - **Gate:** `make check` passes locally before every push. Exception: blocked work is pushed and opened as a

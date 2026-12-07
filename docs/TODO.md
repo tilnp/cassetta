@@ -836,12 +836,13 @@ stored zone.
       into its fix (fe62e9b). Done: `git log main..HEAD --stat` names no `cassetta`, `git diff` of the old head
       154cd21 against the new head 1a3400c is empty, 57 commits (59 before), the Go suite with `-race` green at
       fe62e9b, force-pushed with `--force-with-lease` (pre-push `make check` green)
-- [ ] Pre-commit: a staged file over 1 MiB or with a NUL byte (binary) is rejected, naming the path and the rule; a
+- [x] Pre-commit: a staged file over 1 MiB or with a NUL byte (binary) is rejected, naming the path and the rule; a
       deletion is never rejected, so a stray file can always be untracked. Allowlist (binary only, the size limit
       has none): `internal/domain/time/zoneinfo.zip`, the tzdata copy ADR-0014 embeds and `make tzdata` replaces.
       Test `TestPreCommitRejectsLargeOrBinaryFiles`: small text passes; exactly 1 MiB passes; 1 MiB + 1 byte, a
       NUL byte, and a name with spaces are rejected; the staged blob counts, not the working tree; the allowlisted
-      zip passes; `git rm --cached` of a committed binary passes. Done: green
+      zip passes, the same zip elsewhere doesn't; a renamed binary is rejected; `git rm --cached` of a committed
+      binary passes, alone or with a text file. Done: green (ADR-0026, README and CLAUDE.md name the rule)
 - [ ] Makefile: every `go build` writes into `bin/` (`-o bin/…`); `make go-build` compiles every Go package, its
       executables into `bin/`; `/cassetta` stays in `.gitignore`. Test `TestMakefileGoBuildsWriteToBin`: every
       `go build` recipe line of the Makefile has `-o bin/`; `make -n go-build` names `-o bin/`. Done: green
