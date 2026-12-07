@@ -11,7 +11,8 @@ import (
 
 // TestModuleLoadsZonesOnlyInDomainTime is the lint test of ADR-0014: zone rules come only from domain/time's
 // embedded tz database, so nothing else calls time.LoadLocation (which prefers $ZONEINFO and the system zoneinfo) or
-// imports time/tzdata, tests included.
+// time.LoadLocationFromTZData (rules from any bytes), uses time.Local (the host's zone) or imports time/tzdata,
+// tests included.
 func TestModuleLoadsZonesOnlyInDomainTime(t *testing.T) {
 	root := filepath.Join("..", "..")
 	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
@@ -39,6 +40,8 @@ func TestCheckZoneLoadingReportsEachUse(t *testing.T) {
 		"cmd/tool/main.go:5 uses time/tzdata",
 		"internal/api/dot.go:6 uses time.LoadLocation",
 		"internal/domain/timeextra/extra.go:5 uses time.LoadLocation",
+		"internal/services/ingest/data.go:5 uses time.LoadLocationFromTZData",
+		"internal/services/ingest/data.go:7 uses time.Local",
 		"internal/services/ingest/zone_test.go:5 uses time.LoadLocation",
 	}
 	for i := range want {
