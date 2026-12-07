@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -256,4 +257,35 @@ func sameJSON(t *testing.T, got, want string) bool {
 		t.Fatalf("%s: %v", want, err)
 	}
 	return reflect.DeepEqual(g, w)
+}
+
+// 6.0 for an integer passes the validator (kin-openapi) and fails the generated decoder: still a 400 naming the
+// field and the rule, and the debug log says why without the value (M1 code-review finding).
+func TestABodyTheDecoderRejectsNamesTheField(t *testing.T) {
+	var logBuf bytes.Buffer
+	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Settings: settings.NewService(store), Logger: testLogger(&logBuf)})
+	code, body := putSyncSchedule(t, h, `{"enabled":true,"intervalHours":6.0}`)
+	var p struct {
+		Errors []struct{ Path, Rule string } `json:"errors"`
+	}
+	if code != http.StatusBadRequest || json.Unmarshal([]byte(body), &p) != nil || len(p.Errors) != 1 ||
+		p.Errors[0].Path != "/intervalHours" || p.Errors[0].Rule != "type" {
+		t.Fatalf("got %d %s, want 400 /intervalHours type", code, body)
+	}
+	log := logBuf.String()
+	if !strings.Contains(log, "/intervalHours type") || !strings.Contains(log, "body decoding") {
+		t.Fatalf("the log doesn't say why: %s", log)
+	}
+	if strings.Contains(log, "6.0") || strings.Contains(body, "6.0") {
+		t.Fatalf("the value leaked: %s %s", log, body)
+	}
 }

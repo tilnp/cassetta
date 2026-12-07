@@ -1009,7 +1009,7 @@ Slices:
 - [x] Settings: sync schedule (spec first): `PUT /api/settings/sync-schedule` with `enabled` and `intervalHours` (1,
       2, 3, 4, 6, 8, 12 or 24, aligned to local midnight by the M6 scheduler); default on, 6. Tests: round-trips; any
       other interval → 400 naming `/intervalHours`. Done: green
-- [ ] Generated-server binding and body-decoding errors (`ErrorHandlerFunc`, `RequestErrorHandlerFunc` in
+- [x] Generated-server binding and body-decoding errors (`ErrorHandlerFunc`, `RequestErrorHandlerFunc` in
       `internal/api/router.go`) become a 400 naming the parameter or field and the rule, and the debug log says why,
       never with the value (M1 code-review finding). Test: `{"intervalHours": 6.0}`, which the validator accepts and
       the decoder rejects → 400 `/intervalHours` `type`, the log line without `6.0`. Done: green

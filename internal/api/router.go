@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/tilnp/cassetta/internal/api/gen"
-	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
 // fallbackPattern catches everything the generated routes don't match.
@@ -17,20 +16,24 @@ var methods = []string{
 	http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
 }
 
-// newRouter registers the generated operations on a standard ServeMux, plus the fallback.
-func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter) *http.ServeMux {
+// newRouter registers the generated operations on a standard ServeMux, plus the fallback. v gives the body schemas
+// that binding errors are reported against.
+func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter, v *Validator) *http.ServeMux {
 	mux := http.NewServeMux()
+	// What the validator accepted and the generated code can't bind or decode (6.0 for an integer) is a client
+	// error naming the field; a failure while responding is ours.
+	clientError := func(w http.ResponseWriter, r *http.Request, err error) {
+		ew.Write(w, r, bindingError(err, v.bodySchema(r)))
+	}
 	strict := gen.NewStrictHandlerWithOptions(ss, nil, gen.StrictHTTPServerOptions{
-		// A body the generated code can't decode is a client error; a failure while responding is ours.
-		RequestErrorHandlerFunc:  func(w http.ResponseWriter, r *http.Request, _ error) { ew.Write(w, r, &errs.ValidationError{}) },
+		RequestErrorHandlerFunc:  clientError,
 		ResponseErrorHandlerFunc: ew.Write,
 	})
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseRouter: mux,
 		// API and health answers describe the current state: never cached by a browser or proxy.
-		Middlewares: []gen.MiddlewareFunc{noStore},
-		// Parameter binding errors; request validation (kin-openapi) normally rejects these first.
-		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, _ error) { ew.Write(w, r, &errs.ValidationError{}) },
+		Middlewares:      []gen.MiddlewareFunc{noStore},
+		ErrorHandlerFunc: clientError, // parameter binding
 	})
 	mux.Handle(fallbackPattern, fallback(mux, app, ew))
 	return mux
