@@ -55,42 +55,128 @@ func (s *Service) Set(ctx context.Context, zone string) (err error) {
 	if err != nil {
 		return fmt.Errorf("timezone: %w", err)
 	}
-	rules, err := json.Marshal(domaintime.Fingerprint(loc))
+	release, err := s.acquire()
 	if err != nil {
-		return fmt.Errorf("timezone: %w", err)
+		return err
 	}
-	release, err := s.lock.TryAcquire()
-	if err != nil {
-		return fmt.Errorf("timezone: %w", err)
-	}
-	defer func() {
-		if rerr := release(); rerr != nil {
-			err = errors.Join(err, fmt.Errorf("timezone: release the job lock: %w", rerr))
-		}
-	}()
+	defer func() { err = errors.Join(err, release()) }()
 	var changed int
 	if err := s.store.Write(ctx, func(tx persistence.Tx) error {
-		var err error
-		if changed, err = tx.RebuildLocalTS(ctx, func(ts int64) int64 { return domaintime.LocalTS(ts, loc) }); err != nil {
-			return err
-		}
 		if err := tx.SetSetting(ctx, persistence.SettingTimezone, value); err != nil {
 			return err
 		}
-		if err := tx.SetSetting(ctx, persistence.SettingTimezoneRules, rules); err != nil {
-			return err
-		}
-		tx.StatsChanged() // period boundaries move with the zone even where no listen changed
-		return nil
+		var err error
+		changed, err = rebuild(ctx, tx, loc) // period boundaries move with the zone even where no listen changed
+		return err
 	}); err != nil {
 		return fmt.Errorf("timezone: rebuild: %w", err)
 	}
 	s.log.InfoContext(ctx, "timezone rebuild", "listens", changed)
+	s.afterRebuild(ctx)
+	return nil
+}
+
+// EnsureRules makes every local_ts follow this binary's rules for the configured zone (ADR-0014). Under the job lock
+// it compares the stored timezone_rules with domain/time.Fingerprint of the zone; when they are absent, don't decode
+// or aren't Same, every local_ts is rebuilt, the new fingerprint stored and db_generation bumped in one transaction,
+// then the planner's statistics are refreshed. Rules that are Same write nothing. It reports whether it rebuilt;
+// errs.ErrBusy while another job holds the lock; an error for a stored zone that isn't one, which it never quotes.
+// serve runs it at startup, before /readyz reports ready.
+func (s *Service) EnsureRules(ctx context.Context) (rebuilt bool, err error) {
+	release, err := s.acquire()
+	if err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	var changed int
+	var old, current domaintime.ZoneRules
+	if err := s.store.Write(ctx, func(tx persistence.Tx) error {
+		loc, err := storedZone(ctx, tx)
+		if err != nil {
+			return err
+		}
+		current = domaintime.Fingerprint(loc)
+		v, err := tx.Setting(ctx, persistence.SettingTimezoneRules)
+		switch {
+		case errors.Is(err, errs.ErrNotFound):
+		case err != nil:
+			return err
+		case json.Unmarshal(v, &old) == nil && old.Same(current):
+			return nil
+		}
+		rebuilt = true
+		changed, err = rebuild(ctx, tx, loc)
+		return err
+	}); err != nil {
+		return false, fmt.Errorf("timezone: rules: %w", err)
+	}
+	if !rebuilt {
+		return false, nil
+	}
+	s.log.InfoContext(ctx, "timezone rules changed, local_ts rebuilt", "listens", changed,
+		"old_tzdata", old.TZData, "old_go", old.Go, "tzdata", current.TZData, "go", current.Go)
+	s.afterRebuild(ctx)
+	return true, nil
+}
+
+// errStoredZone is a timezone setting that doesn't name a zone; it never quotes the value.
+var errStoredZone = errors.New("the timezone setting is not an IANA zone")
+
+// storedZone loads the zone of the timezone setting.
+func storedZone(ctx context.Context, tx persistence.Tx) (*time.Location, error) {
+	v, err := tx.Setting(ctx, persistence.SettingTimezone)
+	if err != nil {
+		return nil, fmt.Errorf("read the timezone setting: %w", err)
+	}
+	var zone string
+	if json.Unmarshal(v, &zone) != nil {
+		return nil, errStoredZone
+	}
+	loc, err := domaintime.LoadZone(zone)
+	if err != nil {
+		return nil, errStoredZone
+	}
+	return loc, nil
+}
+
+// rebuild rewrites every local_ts for loc, stores loc's fingerprint and marks the transaction stats-changing. It
+// returns how many listens changed.
+func rebuild(ctx context.Context, tx persistence.Tx, loc *time.Location) (int, error) {
+	rules, err := json.Marshal(domaintime.Fingerprint(loc))
+	if err != nil {
+		return 0, err
+	}
+	changed, err := tx.RebuildLocalTS(ctx, func(ts int64) int64 { return domaintime.LocalTS(ts, loc) })
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.SetSetting(ctx, persistence.SettingTimezoneRules, rules); err != nil {
+		return 0, err
+	}
+	tx.StatsChanged()
+	return changed, nil
+}
+
+// acquire takes the job lock; release wraps its error.
+func (s *Service) acquire() (release func() error, err error) {
+	unlock, err := s.lock.TryAcquire()
+	if err != nil {
+		return nil, fmt.Errorf("timezone: %w", err)
+	}
+	return func() error {
+		if err := unlock(); err != nil {
+			return fmt.Errorf("timezone: release the job lock: %w", err)
+		}
+		return nil
+	}, nil
+}
+
+// afterRebuild refreshes the planner's statistics after a committed rebuild. A failure is logged: the rebuild is
+// committed and correct; only the planner works from older statistics until the next refresh.
+func (s *Service) afterRebuild(ctx context.Context) {
 	if err := s.store.AfterBulkWrite(ctx, persistence.BulkTimezone); err != nil {
-		// The rebuild is committed and correct; only the planner works from older statistics until the next one.
 		s.log.WarnContext(ctx, "planner statistics not refreshed after the timezone rebuild", "err", err.Error())
 	}
-	return nil
 }
 
 // load resolves an IANA zone name (domaintime.LoadZone).

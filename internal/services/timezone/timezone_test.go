@@ -304,3 +304,197 @@ func TestSetStatisticsFailure(t *testing.T) {
 		t.Fatalf("log %s: want a warning", f.log.String())
 	}
 }
+
+// staleRules makes the fixture look computed by a binary with other rules for its zone (Europe/Ljubljana): every
+// local_ts follows Tokyo's offsets, and the stored fingerprint is theirs under Ljubljana's name.
+func (f fixture) staleRules(t *testing.T) {
+	t.Helper()
+	tokyo := zone(t, "Asia/Tokyo")
+	for _, ts := range times {
+		if _, err := f.db.Write.ExecContext(t.Context(), `UPDATE listens SET local_ts = ? WHERE listened_at = ?`,
+			domaintime.LocalTS(ts, tokyo), ts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.setRules(t, domaintime.ZoneRules{
+		Zone: "Europe/Ljubljana", Digest: domaintime.Fingerprint(tokyo).Digest, TZData: "2019a", Go: "go1.20",
+	})
+}
+
+func (f fixture) setRules(t *testing.T, r domaintime.ZoneRules) {
+	t.Helper()
+	v, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.SetSetting(t.Context(), persistence.SettingTimezoneRules, v); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (f fixture) generation(t *testing.T) int64 {
+	t.Helper()
+	g, err := f.store.DBGeneration(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return g
+}
+
+// TestEnsureRulesRebuildsStaleRules is the startup half of the M3 review finding (ADR-0014): listens computed with
+// other rules for the zone get this binary's local_ts, in one transaction with the new fingerprint and one
+// db_generation bump, then ANALYZE.
+func TestEnsureRulesRebuildsStaleRules(t *testing.T) {
+	f := newFixture(t)
+	f.staleRules(t)
+	gen := f.generation(t)
+	rebuilt, err := f.svc.EnsureRules(t.Context())
+	if err != nil || !rebuilt {
+		t.Fatalf("EnsureRules = %v, %v; want a rebuild", rebuilt, err)
+	}
+	f.wantLocalTS(t, "Europe/Ljubljana")
+	if got, want := f.rules(t), domaintime.Fingerprint(zone(t, "Europe/Ljubljana")); got != want {
+		t.Fatalf("timezone_rules = %+v, want %+v", got, want)
+	}
+	if g := f.generation(t); g != gen+1 {
+		t.Fatalf("db_generation %d, want %d", g, gen+1)
+	}
+	if !slices.Equal(f.store.bulk, []persistence.BulkKind{persistence.BulkTimezone}) {
+		t.Fatalf("AfterBulkWrite calls %q", f.store.bulk)
+	}
+	log := f.log.String()
+	if !strings.Contains(log, `"listens":6`) || !strings.Contains(log, `"old_tzdata":"2019a"`) ||
+		!strings.Contains(log, `"tzdata":"`+domaintime.TZDataVersion+`"`) || strings.Contains(log, "Ljubljana") {
+		t.Fatalf("log %s: want the count and versions, not the zone", log)
+	}
+	// The rules are current now: a second start changes nothing.
+	f.store.bulk = nil
+	before := f.state(t)
+	if rebuilt, err := f.svc.EnsureRules(t.Context()); err != nil || rebuilt {
+		t.Fatalf("second EnsureRules = %v, %v; want no rebuild", rebuilt, err)
+	}
+	if !slices.Equal(before, f.state(t)) || len(f.store.bulk) != 0 {
+		t.Fatal("current rules changed something")
+	}
+}
+
+// TestEnsureRulesCurrentRules: rules Same as the binary's write nothing, whatever release computed them.
+func TestEnsureRulesCurrentRules(t *testing.T) {
+	f := newFixture(t)
+	r := domaintime.Fingerprint(zone(t, "Europe/Ljubljana"))
+	r.TZData, r.Go = "2019a", "go1.20"
+	f.setRules(t, r)
+	before := f.state(t)
+	if rebuilt, err := f.svc.EnsureRules(t.Context()); err != nil || rebuilt {
+		t.Fatalf("EnsureRules = %v, %v; want no rebuild", rebuilt, err)
+	}
+	if !slices.Equal(before, f.state(t)) || len(f.store.bulk) != 0 {
+		t.Fatal("current rules changed something")
+	}
+}
+
+// TestEnsureRulesMissingOrBrokenRules: no stored fingerprint (a database before this setting), one for another zone
+// or one that doesn't decode rebuilds.
+func TestEnsureRulesMissingOrBrokenRules(t *testing.T) {
+	for name, set := range map[string]func(fixture){
+		"missing": func(fixture) {},
+		"other zone": func(f fixture) {
+			f.setRules(t, domaintime.Fingerprint(zone(t, "Europe/Belgrade")))
+		},
+		"broken": func(f fixture) {
+			if err := f.store.SetSetting(t.Context(), persistence.SettingTimezoneRules, []byte(`"x"`)); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			set(f)
+			if rebuilt, err := f.svc.EnsureRules(t.Context()); err != nil || !rebuilt {
+				t.Fatalf("EnsureRules = %v, %v; want a rebuild", rebuilt, err)
+			}
+			if got, want := f.rules(t), domaintime.Fingerprint(zone(t, "Europe/Ljubljana")); got != want {
+				t.Fatalf("timezone_rules = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+func TestEnsureRulesBusy(t *testing.T) {
+	f := newFixture(t)
+	f.staleRules(t)
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = release() }()
+	before := f.state(t)
+	if _, err := f.svc.EnsureRules(t.Context()); !errors.Is(err, errs.ErrBusy) {
+		t.Fatalf("EnsureRules with the lock held: %v, want ErrBusy", err)
+	}
+	if !slices.Equal(before, f.state(t)) || len(f.store.bulk) != 0 {
+		t.Fatal("a refused rebuild changed something")
+	}
+}
+
+func TestEnsureRulesFailureKeepsOldState(t *testing.T) {
+	f := newFixture(t)
+	f.staleRules(t)
+	before := f.state(t)
+	var during error
+	f.store.during = func() error {
+		if release, err := f.lock.TryAcquire(); err == nil {
+			_ = release()
+		} else {
+			during = err
+		}
+		return errors.New("disk full")
+	}
+	if _, err := f.svc.EnsureRules(t.Context()); err == nil {
+		t.Fatal("EnsureRules reported success after its transaction failed")
+	}
+	if !errors.Is(during, errs.ErrBusy) {
+		t.Fatalf("a job lock attempt during the rebuild: %v, want ErrBusy", during)
+	}
+	if !slices.Equal(before, f.state(t)) || len(f.store.bulk) != 0 {
+		t.Fatal("a failed rebuild changed something")
+	}
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatalf("the lock after a failed rebuild: %v", err)
+	}
+	_ = release()
+}
+
+// TestEnsureRulesInvalidZoneSetting: a stored zone that isn't one (a hand-edited database) is an error that doesn't
+// quote it, and nothing changes.
+func TestEnsureRulesInvalidZoneSetting(t *testing.T) {
+	for _, v := range []string{`"Mars/Olympus_Mons"`, `"localtime"`, `42`, `"`} {
+		f := newFixture(t)
+		if _, err := f.db.Write.ExecContext(t.Context(), `UPDATE settings SET value = ? WHERE key = 'timezone'`, v); err != nil {
+			t.Fatal(err)
+		}
+		before := f.state(t)
+		_, err := f.svc.EnsureRules(t.Context())
+		if err == nil || strings.Contains(err.Error(), "Mars") || strings.Contains(err.Error(), "localtime") {
+			t.Errorf("timezone %s: EnsureRules = %v, want an error that doesn't quote the value", v, err)
+		}
+		if !slices.Equal(before, f.state(t)) || len(f.store.bulk) != 0 {
+			t.Errorf("timezone %s: an invalid zone changed something", v)
+		}
+	}
+}
+
+// TestEnsureRulesStatisticsFailure: the rebuild is committed, so a failed ANALYZE is logged, not returned.
+func TestEnsureRulesStatisticsFailure(t *testing.T) {
+	f := newFixture(t)
+	f.staleRules(t)
+	f.store.bulkErr = errors.New("interrupted")
+	if rebuilt, err := f.svc.EnsureRules(t.Context()); err != nil || !rebuilt {
+		t.Fatalf("EnsureRules = %v, %v; want the committed rebuild", rebuilt, err)
+	}
+	f.wantLocalTS(t, "Europe/Ljubljana")
+	if !strings.Contains(f.log.String(), `"level":"WARN"`) {
+		t.Fatalf("log %s: want a warning", f.log.String())
+	}
+}
