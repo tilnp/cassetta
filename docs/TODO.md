@@ -981,8 +981,9 @@ Slices:
       before the session lookup and the body. Tests: missing header → 403, a cross-site `Origin` → 403,
       `Sec-Fetch-Site: cross-site` or `same-site` → 403, same-origin or a non-browser client with the header → passes,
       `GET` unchecked, unknown paths still 404/405. Done: green
-- [ ] Session endpoints (spec first): `POST /api/session` (login, public), `DELETE /api/session` (logout, mixed),
-      `GET /api/session` (role, mixed); wired in `serve` with the startup credential check. Tests: cookie attributes
+- [x] Session endpoints (spec first): `POST /api/session` (login, public), `DELETE /api/session` (logout, mixed),
+      `GET /api/session` (role, mixed); wired in `serve` with the startup credential check. A login body over 1,024
+      characters is a 400 (`/password` `maxLength`): no password can be that long. Tests: cookie attributes
       (`__Host-` name, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Max-Age`; `cassetta_session` without
       secure cookies); every login failure → byte-identical 401 bodies apart from the request id; 429 with
       `Retry-After`; logout clears the cookie and deletes the row; an end-to-end serve test logs in and out. Done:

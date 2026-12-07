@@ -171,3 +171,15 @@ func (g *Gate) outsideSpec(w http.ResponseWriter, r *http.Request) {
 	}
 	g.ew.WriteStatus(w, r, http.StatusNotFound)
 }
+
+// sessionToken is the session cookie's value the gate saw ("" without one).
+func sessionToken(ctx context.Context) string {
+	t, _ := ctx.Value(sessionTokenKey).(string)
+	return t
+}
+
+// clientKey is the request's rate-limit key (RateLimitKey).
+func clientKey(ctx context.Context) string {
+	k, _ := ctx.Value(clientKeyKey).(string)
+	return k
+}

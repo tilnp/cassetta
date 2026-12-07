@@ -18,6 +18,7 @@ import (
 	"github.com/tilnp/cassetta/internal/config"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/auth"
 	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/services/timezone"
@@ -87,6 +88,14 @@ func serve(stderr io.Writer) int {
 		return 1
 	}
 	defer func() { _ = db.Close() }()
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+
+	// Before the first request: a changed admin password hash ends every session (ADR-0015 amendment).
+	authSvc := auth.NewService(store, auth.Options{Hash: *cfg.AdminPasswordHash, Logger: logger})
+	if err := authSvc.EnsureCredential(ctx); err != nil {
+		logger.Error("database unavailable", "err", err)
+		return 1
+	}
 
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.ListenAddr)
@@ -96,10 +105,9 @@ func serve(stderr io.Writer) int {
 	}
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
-	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	healthSvc := health.NewService(store, logger)
 	rulesDone := ensureRules(ctx, healthSvc, timezone.NewService(store, joblock.New(cfg.DataDir), logger))
-	srv := api.NewHTTPServer(newHandler(cfg, logger, healthSvc), logger)
+	srv := api.NewHTTPServer(newHandler(cfg, logger, healthSvc, authSvc), logger)
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
@@ -147,13 +155,15 @@ func openDB(ctx context.Context, dataDir string, tz *time.Location) (*sqlite.DB,
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002). healthSvc is shared with the
-// startup jobs that hold readiness.
-func newHandler(cfg config.Config, logger *slog.Logger, healthSvc *health.Service) http.Handler {
+// startup jobs that hold readiness; authSvc with the startup credential check.
+func newHandler(cfg config.Config, logger *slog.Logger, healthSvc *health.Service, authSvc api.Authenticator) http.Handler {
 	return api.NewHandler(api.Options{
-		Logger:        logger,
-		SecureCookies: cfg.SecureCookies,
-		Version:       version.String(),
-		Health:        healthSvc,
-		SPA:           web.Dist(),
+		Logger:         logger,
+		SecureCookies:  cfg.SecureCookies,
+		TrustedProxies: cfg.TrustedProxies,
+		Version:        version.String(),
+		Health:         healthSvc,
+		Auth:           authSvc,
+		SPA:            web.Dist(),
 	})
 }
