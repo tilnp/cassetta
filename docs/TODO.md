@@ -947,7 +947,7 @@ Slices:
       serve tests, the e2e config and `scripts/docker-test.sh` set one. Done: green. Only `serve` requires it
       (`config.LoadServe`): `check` and `healthcheck` need no password; `make docker-test` also checks that a
       container without it refuses to start
-- [ ] Session store: sqlc queries to create, find by hash, touch, delete one, delete expired, delete all. Tests:
+- [x] Session store: sqlc queries to create, find by hash, touch, delete one, delete expired, delete all. Tests:
       round-trip; delete; expired rows deleted by cutoff, live ones kept; session writes never bump `db_generation`
       (the M3 generation test's promise). Done: green
 - [ ] `services/auth` sessions: create (32 random bytes; only the SHA-256 stored), look up (idle 7 d, absolute 30 d),
