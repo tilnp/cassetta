@@ -114,6 +114,7 @@ make docker-test  # build the image and check it (needs Docker): before every PR
 make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings; minutes
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
+make go-build     # compile every Go package, executables into bin/ (a bare `go build ./cmd/...` writes ./cassetta)
 make hooks        # once per clone: use .githooks (pre-commit checks, no file over 1 MiB or binary; Conventional Commits; pre-push runs make check)
 go test ./internal/version -run TestStringDefaultsToDev      # one Go test
 (cd web && npx vitest run src/App.test.tsx)                    # one web test file

@@ -31,7 +31,7 @@ SQLC_CONFIG := internal/persistence/sqlite/sqlc.yaml
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
 .PHONY: help check test fmt build gen tzdata hooks refcheck cfcheck sqlc-check \
-        go-test go-lint go-fmt-check go-vuln \
+        go-build go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
         e2e e2e-bin e2e-check docker docker-test web-src-names bench
 
@@ -48,8 +48,13 @@ fmt: $(WEB_DEPS) $(E2E_DEPS) ## Format Go, web and e2e files in place
 	cd $(WEB) && npx prettier --write .
 	cd $(E2E) && npx prettier --write .
 
+# Build output goes only into the gitignored bin/ (TestMakefileGoBuildsWriteToBin): a bare `go build ./cmd/...` at
+# the root writes ./cassetta, which was committed once.
 build: $(WEB_DIST) ## Build the web bundle and a static binary into bin/
 	CGO_ENABLED=0 go build -trimpath -o bin/cassetta ./cmd/cassetta
+
+go-build: $(WEB_DIST) ## Compile every Go package; executables go into bin/, never the root
+	CGO_ENABLED=0 go build -o bin/ $(GO_PKGS)
 
 gen: tzdata ## Regenerate code from the OpenAPI spec (internal/api/gen) and the SQL queries (sqlc); copy the tzdata
 	$(GO_TOOL) oapi-codegen -config internal/api/gen/oapi-codegen.yaml docs/api/openapi.yaml
