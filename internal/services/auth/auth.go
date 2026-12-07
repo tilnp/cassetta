@@ -37,6 +37,7 @@ var tokenEncoding = base64.RawURLEncoding.Strict()
 // Store is what the service reads and writes.
 type Store interface {
 	persistence.SessionStore
+	persistence.SettingsStore
 }
 
 // Options configure a Service. Zero values are the defaults.
@@ -54,6 +55,7 @@ type Service struct {
 	backoff    *Backoff
 	hashOK     bool
 	verify     func(pw string) bool
+	credential string        // the SHA-256 of the configured hash, hex
 	slots      chan struct{} // one per verification that may run
 	verifyWait time.Duration
 }
@@ -63,6 +65,7 @@ func NewService(store Store, opts Options) *Service {
 	s := &Service{
 		store: store, now: opts.Now, log: opts.Logger, verify: opts.Hash.Verify,
 		hashOK:     opts.Hash.Params() != password.Params{}, // the zero Hash: none configured
+		credential: fingerprint(opts.Hash),
 		slots:      make(chan struct{}, maxVerifications),
 		verifyWait: verifyWait,
 	}
