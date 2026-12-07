@@ -29,8 +29,8 @@ func adminRequest(t *testing.T, o operation, body string) *http.Request {
 
 // ADR-0004: every status an operation answers is one the spec declares for it. Each operation of the spec is sent
 // by the admin to a handler with only the sign-in wired, so the services it needs answer the generic 503. An
-// operation that takes no body ignores one: a malformed body or one over the cap is not a 400 or 413 it doesn't
-// declare.
+// operation that takes a body is also sent one over the cap (413) and one of another media type (415); one that
+// takes none ignores a body: a malformed one or one over the cap is not a 400 or 413 it doesn't declare.
 func TestEveryAnswerIsDeclared(t *testing.T) {
 	spec, err := gen.GetSpec()
 	if err != nil {
@@ -61,6 +61,17 @@ func TestEveryAnswerIsDeclared(t *testing.T) {
 		}
 		r := adminRequest(t, o, body)
 		validateResponse(t, r, serve(t, h, r))
+		// The body's own failures: over the cap (413) and another media type (415).
+		for want, r := range map[int]*http.Request{
+			http.StatusRequestEntityTooLarge: adminRequest(t, o, strings.Repeat(" ", int(api.MaxBodyBytes)+1)),
+			http.StatusUnsupportedMediaType:  with(adminRequest(t, o, body), "Content-Type", "text/plain"),
+		} {
+			rec := serve(t, h, r)
+			if rec.Code != want {
+				t.Errorf("%s: %d, want %d", name, rec.Code, want)
+			}
+			validateResponse(t, r, rec)
+		}
 	}
 	if bodyless == 0 {
 		t.Fatal("no operation without a body: nothing checked")
