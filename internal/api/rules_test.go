@@ -1,0 +1,48 @@
+package api_test
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/api"
+)
+
+// ADR-0025: a 400 lists every failing field and its rule. kin-openapi's JSON Schema validator puts several failures
+// on one object into one error, its causes only in Origin.
+func TestEveryFailureIsListedWithItsRule(t *testing.T) {
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
+	for _, tc := range []struct {
+		method, path, body string
+		want               []string // "path rule", in any order
+	}{
+		{"POST", "/api/setup", `{"x":1}`, []string{" additionalProperties", "/lbUsername required"}},
+		{"POST", "/api/setup", `{"lbUsername":"","y":2}`, []string{" additionalProperties", "/lbUsername minLength"}},
+		{"POST", "/api/setup", `{"lbUsername":5,"x":1}`, []string{" additionalProperties", "/lbUsername type"}},
+		{"POST", "/api/session", `{"z":1}`, []string{" additionalProperties", "/password required"}},
+		{"PUT", "/api/settings/timezone", `{"z":1}`, []string{" additionalProperties", "/timezone required"}},
+		{"PUT", "/api/settings/sync-schedule", `{"enabled":"x","intervalHours":5}`, []string{"/enabled type", "/intervalHours enum"}},
+		{"PUT", "/api/settings/timezone", `{"timezone":"UTC","z":1}`, []string{" additionalProperties"}},
+	} {
+		t.Run(tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {
+			r := asAdminReq(newReq(t, tc.method, tc.path, strings.NewReader(tc.body)))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set(api.CSRFHeader, "1")
+			rec := serve(t, h, r)
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("got %d %s, want 400", rec.Code, rec.Body)
+			}
+			var got []string
+			for _, e := range decodeProblem(t, rec.Header(), rec.Body.Bytes()).Errors {
+				got = append(got, e.Path+" "+e.Rule)
+			}
+			slices.Sort(got)
+			want := slices.Clone(tc.want)
+			slices.Sort(want)
+			if !slices.Equal(got, want) {
+				t.Fatalf("errors %q, want %q", got, want)
+			}
+		})
+	}
+}

@@ -1098,6 +1098,19 @@ of quiet). API: one major and three minor:
 Not fixed: a non-spec path (the SPA, the fallback) still has its body read by StrictJSON, up to 1 MiB, so `GET /x`
 with body `{` is a 400 (minor, 40): outside the spec, bounded, and no operation's answer.
 
+Pass 3 (a fresh `bug-reviewer` on the strict-JSON change): the Content-Type fix holds (a differential test of 3M
+random Content-Types against kin-openapi's reading found no gap). No critical or major finding; three minor ones,
+older than this diff, in how a 400 names its rules:
+
+- [x] Several failures on one object (`{"x":1}` to `POST /api/setup`: an unknown property and a missing one) were one
+      `invalid` at the body: kin-openapi's JSON Schema validator keeps the causes only in the error's Origin. The
+      collector reports them (90). Test `TestEveryFailureIsListedWithItsRule`
+- [ ] An unknown property is `additionalProperties` whichever validator the schema gets; kin-openapi's legacy one (a
+      schema with a `$ref` inside: `GuestTimeframes`) called it `properties` (55). Test
+      `TestEveryFailureIsListedWithItsRule`
+- [ ] The spec's rule list names `invalid` and `nonEmpty` too, and a test keeps it naming every rule the API's
+      code emits (60). Test `TestSpecNamesEveryRule`
+
 ## M5 Export import
 
 - [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
