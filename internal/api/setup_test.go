@@ -138,6 +138,21 @@ func TestSetupRefusesInvalidUnicode(t *testing.T) {
 	}
 }
 
+// The same through a Content-Type whose parameter mime.ParseMediaType refuses (pass 2 of the M4 review).
+func TestSetupRefusesInvalidUnicodeWhateverTheContentType(t *testing.T) {
+	h, store := setupHandler(t)
+	for _, ct := range []string{"application/json; charset", "Application/JSON; x", "application/json; a=1; a=2"} {
+		r := asAdminReq(jsonPost(t, "/api/setup", `{"lbUsername":"ro`+u("d800")+`b"}`))
+		r.Header.Set("Content-Type", ct)
+		if rec := serve(t, h, r); rec.Code != http.StatusBadRequest {
+			t.Fatalf("%q: %d %s, want 400", ct, rec.Code, rec.Body)
+		}
+	}
+	if _, err := store.CurrentAccount(t.Context()); err == nil {
+		t.Fatal("an invalid name created an account")
+	}
+}
+
 func TestSetupWithoutAServiceIs503(t *testing.T) {
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
 	if rec := serve(t, h, newReq(t, http.MethodGet, "/api/setup", nil)); rec.Code != 503 {

@@ -258,3 +258,34 @@ func FuzzStrictJSON(f *testing.F) {
 		}
 	})
 }
+
+// The strict check runs on every body a validator could read as JSON: kin-openapi lowercases and trims the
+// Content-Type and cuts it at ';', so a parameter mime.ParseMediaType refuses must not skip the check.
+func TestStrictJSONChecksEveryJSONContentType(t *testing.T) {
+	h := strictChain(t, 1024)
+	bad := map[string]string{
+		"a lone surrogate": `{"name":"` + u("d800") + `"}`,
+		"trailing data":    `{"name":"ok"} x`,
+		"an invalid byte":  "{\"name\":\"\xff\"}",
+	}
+	for _, ct := range []string{
+		"application/json; charset", "application/json; a=1; a=2", "Application/JSON; x", "APPLICATION/JSON",
+		" application/json ", "application/json; charset=utf-8, text/plain", "application/json;", "application/json ;x",
+		"application/problem+json; =", "",
+	} {
+		for name, body := range bad {
+			t.Run(fmt.Sprintf("%q %s", ct, name), func(t *testing.T) {
+				r := postThing(t, body)
+				r.Header.Set("Content-Type", ct)
+				if ct == "" {
+					r.Header.Del("Content-Type")
+				}
+				rec := serve(t, h, r)
+				if rec.Code != http.StatusBadRequest ||
+					!strings.Contains(rec.Body.String(), `"rule":"parse"`) && !strings.Contains(rec.Body.String(), `"rule":"trailingData"`) {
+					t.Fatalf("got %d %s, want 400 parse or trailingData", rec.Code, rec.Body)
+				}
+			})
+		}
+	}
+}

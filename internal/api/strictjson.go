@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"mime"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -50,9 +49,21 @@ func StrictJSON(limit int64, ew *ErrorWriter) func(http.Handler) http.Handler {
 	}
 }
 
+// isJSON reports whether a body with this Content-Type is checked as JSON: whenever a validator or decoder could
+// read it as JSON. kin-openapi lowercases and trims the header and cuts it at ';' without parsing the parameters, so
+// a parameter mime.ParseMediaType refuses must not skip the check; a body without a Content-Type is checked too.
 func isJSON(contentType string) bool {
-	mt, _, err := mime.ParseMediaType(contentType)
-	return err == nil && (mt == "application/json" || strings.HasSuffix(mt, "+json"))
+	base, _, _ := strings.Cut(contentType, ";")
+	base = strings.TrimSpace(base)
+	if base == "" {
+		return true
+	}
+	for i := 0; i+len("json") <= len(base); i++ { // "json" anywhere, in any case
+		if strings.EqualFold(base[i:i+len("json")], "json") {
+			return true
+		}
+	}
+	return false
 }
 
 // checkSingleJSONValue returns "" for exactly one JSON value (whitespace around it allowed), else the failed rule.
