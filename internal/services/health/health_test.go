@@ -64,3 +64,26 @@ func TestReady(t *testing.T) {
 		})
 	}
 }
+
+// TestHold: while a startup job holds readiness (the timezone rules rebuild, ADR-0014), /readyz is 503 and the
+// reason is logged; releasing twice can't release another hold.
+func TestHold(t *testing.T) {
+	var buf bytes.Buffer
+	s := health.NewService(&fakeStore{current: true}, slog.New(slog.NewJSONHandler(&buf, nil)))
+	first, second := s.Hold(), s.Hold()
+	if s.Ready(t.Context()).Ready {
+		t.Fatal("ready while held")
+	}
+	if !strings.Contains(buf.String(), `"msg":"not ready"`) || !strings.Contains(buf.String(), "startup") {
+		t.Fatalf("the reason was not logged: %s", buf.String())
+	}
+	first()
+	first()
+	if s.Ready(t.Context()).Ready {
+		t.Fatal("ready while the second hold is open")
+	}
+	second()
+	if !s.Ready(t.Context()).Ready {
+		t.Fatal("not ready after every hold was released")
+	}
+}

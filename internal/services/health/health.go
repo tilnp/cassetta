@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -30,6 +32,7 @@ const DefaultTimeout = 2 * time.Second
 type Service struct {
 	store   persistence.HealthStore
 	logger  *slog.Logger
+	holds   atomic.Int64
 	Timeout time.Duration
 }
 
@@ -41,9 +44,20 @@ func NewService(store persistence.HealthStore, logger *slog.Logger) *Service {
 	return &Service{store: store, logger: logger, Timeout: DefaultTimeout}
 }
 
-var errMigrationsNotCurrent = errors.New("database migration version differs from the binary's")
+var (
+	errMigrationsNotCurrent = errors.New("database migration version differs from the binary's")
+	errHeld                 = errors.New("a startup job is running")
+)
 
-// Ready reports whether the database answers and its migrations match the binary. The reason for a failure goes to
+// Hold keeps the server not ready until release is called: a startup job, such as the rebuild of local_ts after a
+// change of the zone's rules (ADR-0014), must finish before /readyz reports ready. Calling release again does
+// nothing.
+func (s *Service) Hold() (release func()) {
+	s.holds.Add(1)
+	return sync.OnceFunc(func() { s.holds.Add(-1) })
+}
+
+// Ready reports whether no startup job holds readiness, the database answers and its migrations match the binary. The reason for a failure goes to
 // the log only; the response says nothing but the status.
 func (s *Service) Ready(ctx context.Context) Report {
 	ctx, cancel := context.WithTimeout(ctx, s.Timeout)
@@ -56,6 +70,9 @@ func (s *Service) Ready(ctx context.Context) Report {
 }
 
 func (s *Service) check(ctx context.Context) error {
+	if s.holds.Load() > 0 {
+		return errHeld
+	}
 	if err := s.store.Ping(ctx); err != nil {
 		return err
 	}
