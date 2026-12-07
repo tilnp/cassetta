@@ -39,8 +39,8 @@ func NewHandler(opts Options) http.Handler {
 		timezone:      opts.Timezone,
 		secureCookies: opts.SecureCookies,
 	}
-	mux := newRouter(ss, app, ew)
 	v := mustValidator(ew)
+	mux := newRouter(ss, app, ew, v)
 	gate := NewGate(v, GateOptions{
 		Sessions: opts.Auth, SecureCookies: opts.SecureCookies, TrustedProxies: opts.TrustedProxies,
 	}, ew)
