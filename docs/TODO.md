@@ -764,8 +764,9 @@ Slices (each: test first, then green):
       deterministic; Tokyo's rules under Ljubljana's name differ; a change only in the TZif footer rule (the years
       after the table) differs; a link (`Europe/Ljubljana`, `Europe/Belgrade`) has the same digest but isn't `Same`;
       versions filled. Done: green
-- [ ] Setting `timezone_rules` (JSON `ZoneRules`): `timezone.Set` stores it in the rebuild transaction. Tests: after
-      `Set` it is `Fingerprint` of the new zone; a failed `Set` keeps the old one. Done: green
+- [x] Setting `timezone_rules` (JSON `ZoneRules`): `timezone.Set` stores it in the rebuild transaction. Tests: after
+      `Set` it is `Fingerprint` of the new zone; a failed `Set` keeps the old one (`TestSetStoresTheRules`; the busy,
+      failure and invalid-zone tests compare the rules too). Done: green
 - [ ] `timezone.EnsureRules(ctx)`: under the job lock, when `timezone_rules` is absent or not `Same` as the binary's
       for the stored zone, rebuilds every `local_ts`, stores the rules and bumps `db_generation` in one transaction,
       then `AfterBulkWrite(timezone)`; otherwise writes nothing. Tests: current rules → no write, no bump, no

@@ -42,15 +42,20 @@ func NewService(store Store, lock Locker, log *slog.Logger) *Service {
 var invalidZone = &errs.ValidationError{Fields: []errs.FieldError{{Path: "/timezone", Rule: "ianaZone"}}}
 
 // Set makes zone, an IANA name, the configured timezone: in one transaction every listen's local_ts is rebuilt with
-// domain/time.LocalTS, the setting stored and db_generation bumped (ADR-0013), then the planner's statistics are
-// refreshed (ADR-0003). It returns a *errs.ValidationError for a name that isn't a zone and errs.ErrBusy while
-// another job holds the lock; a failure leaves the old zone and values.
+// domain/time.LocalTS, the setting and the fingerprint of the zone's rules stored and db_generation bumped
+// (ADR-0013), then the planner's statistics are refreshed (ADR-0003). It returns a *errs.ValidationError for a name
+// that isn't a zone and errs.ErrBusy while another job holds the lock; a failure leaves the old zone, rules and
+// values.
 func (s *Service) Set(ctx context.Context, zone string) (err error) {
 	loc, err := load(zone)
 	if err != nil {
 		return err
 	}
 	value, err := json.Marshal(zone)
+	if err != nil {
+		return fmt.Errorf("timezone: %w", err)
+	}
+	rules, err := json.Marshal(domaintime.Fingerprint(loc))
 	if err != nil {
 		return fmt.Errorf("timezone: %w", err)
 	}
@@ -70,6 +75,9 @@ func (s *Service) Set(ctx context.Context, zone string) (err error) {
 			return err
 		}
 		if err := tx.SetSetting(ctx, persistence.SettingTimezone, value); err != nil {
+			return err
+		}
+		if err := tx.SetSetting(ctx, persistence.SettingTimezoneRules, rules); err != nil {
 			return err
 		}
 		tx.StatsChanged() // period boundaries move with the zone even where no listen changed

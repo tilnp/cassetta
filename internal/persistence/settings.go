@@ -7,11 +7,14 @@ import (
 
 // Setting keys (docs/schema.md). Every value is JSON.
 const (
-	SettingTimezone     = "timezone"      // the IANA zone of local_ts (ADR-0014)
-	SettingKeyVersion   = "key_version"   // the keys.Version the catalog was derived with (ADR-0028)
-	SettingDBGeneration = "db_generation" // bumped by every stats-changing write (ADR-0013)
-	SettingSeparators   = "separators"    // the credit separators (ADR-0008)
-	SettingNeverSplit   = "never_split"   // artist names that contain a separator but are one artist (ADR-0008)
+	SettingTimezone = "timezone" // the IANA zone of local_ts (ADR-0014)
+	// SettingTimezoneRules is the domain/time.ZoneRules local_ts was computed with (ADR-0014); unset before the
+	// first startup or zone change. A binary whose fingerprint of the zone differs rebuilds local_ts at startup.
+	SettingTimezoneRules = "timezone_rules"
+	SettingKeyVersion    = "key_version"   // the keys.Version the catalog was derived with (ADR-0028)
+	SettingDBGeneration  = "db_generation" // bumped by every stats-changing write (ADR-0013)
+	SettingSeparators    = "separators"    // the credit separators (ADR-0008)
+	SettingNeverSplit    = "never_split"   // artist names that contain a separator but are one artist (ADR-0008)
 )
 
 // SettingsStore reads and writes runtime settings (ADR-0024).
