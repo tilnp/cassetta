@@ -850,7 +850,21 @@ stored zone.
       README and CLAUDE.md list `make go-build`)
 - [x] ADR-0026 amended and the CLAUDE.md rule and digest: `main` is never rewritten; an unmerged feature branch may
       be rewritten only on the owner's explicit instruction. Done: `make check` green
-- [ ] Handoff below; the confirmed decisions marked in the handoff of question 18. Done: `make check` green, pushed
+- [x] Handoff below; the confirmed decisions marked in the handoff of question 18. Done: `make check` green, pushed
+
+### Handoff (M3, 2026-12-07, branch history)
+
+- **Done:** the owner's decision above. History rewritten: no commit holds the build output `cassetta`, the red
+  `feat(check)` commit is squashed into its fix (fe62e9b), the tree is unchanged (old head 154cd21, new 1a3400c),
+  force-pushed with a lease. The pre-commit hook rejects staged files over 1 MiB or binary (allowlist:
+  `internal/domain/time/zoneinfo.zip`, binary only), `make go-build` compiles into `bin/`, and ADR-0026 and
+  CLAUDE.md allow a feature-branch rewrite only on the owner's explicit instruction. `make check` green.
+- **PR:** https://github.com/tilnp/cassetta/pull/4, ready for review (its description updated for the rewrite).
+- **For the owner:** the binary allowlist isn't empty as expected: `zoneinfo.zip` is the tz database ADR-0014
+  embeds, and `make tzdata` replaces it after a toolchain update, so without the entry that commit would be
+  rejected. Old clones and the PR's earlier pushes still hold the old commits until GitHub and local reflogs
+  expire them; `main` never received them.
+- **Next:** the owner reviews and merges PR #4; M4 in a new session.
 
 ### Handoff (M3, 2026-12-07, question 18 resolved)
 
@@ -862,13 +876,13 @@ stored zone.
   ADR-0014, ADR-0012 (question 19), ADR-0021; also schema.md, architecture.md, README and the digest. Reviews
   above. `make check` green.
 - **PR:** https://github.com/tilnp/cassetta/pull/4, ready for review.
-- **Owner to decide:** whether to clean the 27 MB binary out of the branch history (commit 8710b7f) before the
-  rebase merge. Rewriting it needs a force-push, which sessions never do.
+- **Owner decided (2026-12-07):** the branch was rewritten without the 27 MB binary; see the handoff above.
 - **Decisions taken for the owner to confirm:** the fingerprint compares zone and digest only, so a release
   change that moves no offset needs no rebuild. The digest walks Go's own zone bounds over [0, 9999-12-31), so a
   Go change in how the rules are read also counts. A fresh database stores its rules at the first start: `/readyz`
-  is 503 for those milliseconds. Startup retries back off 1 s, doubling, up to a minute, and an invalid stored zone
-  is retried too, logged as an error. `cassetta check` treats missing rules as broken.
+  is 503 for those milliseconds (**confirmed by the owner, 2026-12-07**). Startup retries back off 1 s, doubling, up
+  to a minute, and an invalid stored zone is retried too, logged as an error (**confirmed, 2026-12-07**).
+  `cassetta check` treats missing rules as broken.
 - **Next:** the owner reviews and merges PR #4; M4 in a new session.
 
 ### Handoff (M3, 2026-12-07)
