@@ -950,10 +950,12 @@ Slices:
 - [x] Session store: sqlc queries to create, find by hash, touch, delete one, delete expired, delete all. Tests:
       round-trip; delete; expired rows deleted by cutoff, live ones kept; session writes never bump `db_generation`
       (the M3 generation test's promise). Done: green
-- [ ] `services/auth` sessions: create (32 random bytes; only the SHA-256 stored), look up (idle 7 d, absolute 30 d),
+- [x] `services/auth` sessions: create (32 random bytes; only the SHA-256 stored), look up (idle 7 d, absolute 30 d),
       touch at most once a minute (a failed touch doesn't fail the lookup), logout. Tests with a fake clock: each
       expiry on both sides of its boundary; an expired session's row is deleted when presented; logout deletes the
-      row; the database never holds the token; a malformed token is a guest without a query. Done: green
+      row; the database never holds the token; a malformed token is a guest without a query. Done: green. The
+      lookup returns a role, so `domain/access` (`Guest`, `Admin`, `RoleOf`, `RequireAdmin`; no role is a guest)
+      moved here from the roles slice; a failed lookup is an error with the guest role (fail closed)
 - [ ] Login backoff (`services/auth`): per client key, 4 free attempts, then 1 s doubling to 15 min; every attempt
       counts until it succeeds; success clears; forgotten after 24 h; at most 10,000 keys. Tests with a fake clock:
       each rule; 20 parallel attempts from one client → at most 5 checked. Done: green
@@ -968,7 +970,7 @@ Slices:
 - [ ] Client IP (`internal/api`): the peer, or behind a trusted proxy the rightmost untrusted `X-Forwarded-For` entry;
       rate-limit key = IPv4 address or IPv6 /64 (IPv4-mapped unmapped). Tests: `X-Forwarded-For` from an untrusted
       peer is ignored; trusted chains, several headers, malformed entries, IPv6. Done: green
-- [ ] Roles: `domain/access` (`Guest`, `Admin`, `RequireAdmin`), the spec's top-level security (admin), health
+- [ ] Roles: the spec's top-level security (admin), health
       operations `security: []`; the API gate resolves the session cookie and refuses an admin-only operation without
       one (401) before validation; an `/api/` path outside the spec is 404. Spec lint test: every operation's security
       is admin, public or mixed, and the public and mixed ones are listed by operation id. Tests against a test spec:
