@@ -14,6 +14,7 @@ import (
 type SettingsService interface {
 	Read(ctx context.Context) (settings.Settings, error)
 	SetGuestTimeframes(ctx context.Context, kinds []string) ([]timeframe.Kind, error)
+	SetSyncSchedule(ctx context.Context, s settings.SyncSchedule) (settings.SyncSchedule, error)
 }
 
 func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestObject) (gen.GetSettingsResponseObject, error) {
@@ -30,6 +31,7 @@ func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestO
 	}
 	out := gen.GetSettings200JSONResponse{
 		Timezone: st.Timezone, TimezoneRebuild: rebuildStatus(rebuild), GuestTimeframes: kindsOut(st.GuestTimeframes),
+		SyncSchedule: scheduleOut(st.SyncSchedule),
 	}
 	if st.LBUsername != "" {
 		out.LbUsername = &st.LBUsername
@@ -65,4 +67,24 @@ func kindsOut(ks []timeframe.Kind) []gen.TimeframeKind {
 		out[i] = gen.TimeframeKind(k)
 	}
 	return out
+}
+
+func (s strictServer) SetSyncSchedule(ctx context.Context, req gen.SetSyncScheduleRequestObject) (gen.SetSyncScheduleResponseObject, error) {
+	if s.settings == nil {
+		return nil, errs.ErrUnavailable
+	}
+	if req.Body == nil { // the validator requires the body; never reached
+		return nil, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "required"}}}
+	}
+	sch, err := s.settings.SetSyncSchedule(ctx, settings.SyncSchedule{
+		Enabled: req.Body.Enabled, IntervalHours: int(req.Body.IntervalHours),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.SetSyncSchedule200JSONResponse(scheduleOut(sch)), nil
+}
+
+func scheduleOut(s settings.SyncSchedule) gen.SyncSchedule {
+	return gen.SyncSchedule{Enabled: s.Enabled, IntervalHours: gen.SyncScheduleIntervalHours(s.IntervalHours)}
 }
