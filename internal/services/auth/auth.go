@@ -14,6 +14,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -40,26 +41,38 @@ type Store interface {
 
 // Options configure a Service. Zero values are the defaults.
 type Options struct {
+	Hash   password.Hash    // the admin's password hash; the zero Hash lets nobody in
 	Now    func() time.Time // the clock; time.Now when nil
 	Logger *slog.Logger     // nil discards
 }
 
-// Service manages admin sessions.
+// Service signs the admin in and out and manages sessions.
 type Service struct {
-	store Store
-	now   func() time.Time
-	log   *slog.Logger
+	store      Store
+	now        func() time.Time
+	log        *slog.Logger
+	backoff    *Backoff
+	hashOK     bool
+	verify     func(pw string) bool
+	slots      chan struct{} // one per verification that may run
+	verifyWait time.Duration
 }
 
 // NewService returns the auth service.
 func NewService(store Store, opts Options) *Service {
-	s := &Service{store: store, now: opts.Now, log: opts.Logger}
+	s := &Service{
+		store: store, now: opts.Now, log: opts.Logger, verify: opts.Hash.Verify,
+		hashOK:     opts.Hash.Params() != password.Params{}, // the zero Hash: none configured
+		slots:      make(chan struct{}, maxVerifications),
+		verifyWait: verifyWait,
+	}
 	if s.now == nil {
 		s.now = time.Now
 	}
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)
 	}
+	s.backoff = NewBackoff(s.now, MaxClients)
 	return s
 }
 
