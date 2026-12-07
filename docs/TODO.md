@@ -732,6 +732,57 @@ the writer pool, so it can't run on a read-only mount, 25):
       rebuild gives other values. Verified: with `ZONEINFO` naming a zip whose `Europe/Ljubljana` holds Tokyo's
       rules, `LoadZone("Europe/Ljubljana")` puts a January listen at +9 h. See open question 18
 
+### Owner decisions on questions 18 and 19 (2026-12-07)
+
+- **18:** zone rules come only from the Go toolchain's tzdata, never `$ZONEINFO` or the system zoneinfo. The Go
+  docs (`go doc time.LoadLocation`, go1.27.4) and source confirm the order `$ZONEINFO` → the system directories
+  (`/usr/share/zoneinfo/`, …; distroless `static-debian13` ships them) → `$GOROOT/lib/time/zoneinfo.zip` →
+  `time/tzdata` if imported, and `time/tzdata` exposes its data to no public API: the only public loader from bytes
+  is `time.LoadLocationFromTZData`. So `domain/time` embeds a byte-identical copy of the toolchain's
+  `lib/time/zoneinfo.zip` and loads every zone from it. A fingerprint of the configured zone's rules is stored with
+  the Go and tzdata versions; at startup a different one rebuilds `local_ts` in one transaction under the job lock
+  before `/readyz` reports ready (503 meanwhile), bumps `db_generation` and runs `ANALYZE`.
+- **19:** yes, excluded listens count towards display names (as implemented); recorded in ADR-0012.
+
+Slices (each: test first, then green):
+
+- [ ] Embedded tzdata: `internal/domain/time/zoneinfo.zip` is a copy of `$(go env GOROOT)/lib/time/zoneinfo.zip`
+      and `TZDataVersion` the `DATA=` of its `update.bash` (`make gen` copies both); `LoadZone` reads the zone from it
+      with `time.LoadLocationFromTZData`, never `time.LoadLocation`; `time/tzdata` is no longer imported. Tests:
+      `TestEmbeddedTZDataIsTheToolchains` (bytes and version equal GOROOT's; fails, not skips, without them);
+      `TestLoadZone`, `TestLoadZoneAcceptsTZData` (every zone of the embedded zip) unchanged; regression test
+      `TestLoadZoneIgnoresHostZoneinfo` (a helper process with `ZONEINFO` naming a zip whose `Europe/Ljubljana` holds
+      Tokyo's rules: `time.LoadLocation` there gives +9 h, so the setup bites, while `LoadZone` + `LocalTS` give
+      +1 h). Done: green
+- [ ] Lint rule (`internal/archtest`): `time.LoadLocation` and the `time/tzdata` import only in `internal/domain/time`,
+      tests included; the other tests load zones with `LoadZone`. Tests: the module passes; a fixture tree reports each
+      use (plain, aliased, dot import, the import). Done: green
+- [ ] `domain/time.Fingerprint(loc)` → `ZoneRules{Zone, Digest, TZData, Go}`: the digest is over the offsets this
+      binary gives every `listened_at` in [0, `MaxListenedAt`) (Go's own `ZoneBounds` walk, equal offsets merged),
+      so a Go or tzdata update that changes no offset changes no digest; `Same` compares zone and digest. Tests:
+      deterministic; Tokyo's rules under Ljubljana's name differ; a change only in the TZif footer rule (the years
+      after the table) differs; a link (`Europe/Ljubljana`, `Europe/Belgrade`) has the same digest but isn't `Same`;
+      versions filled. Done: green
+- [ ] Setting `timezone_rules` (JSON `ZoneRules`): `timezone.Set` stores it in the rebuild transaction. Tests: after
+      `Set` it is `Fingerprint` of the new zone; a failed `Set` keeps the old one. Done: green
+- [ ] `timezone.EnsureRules(ctx)`: under the job lock, when `timezone_rules` is absent or not `Same` as the binary's
+      for the stored zone, rebuilds every `local_ts`, stores the rules and bumps `db_generation` in one transaction,
+      then `AfterBulkWrite(timezone)`; otherwise writes nothing. Tests: current rules → no write, no bump, no
+      ANALYZE; stale rules (listens written with other rules) → every `local_ts` equals `LocalTS`, one bump, rules
+      stored, ANALYZE once; absent → rebuild; lock held → `ErrBusy`, nothing changed; a failing write → old values
+      and rules; an invalid stored zone → an error. Done: green
+- [ ] `health.Service.Hold()`: readiness is false (and the reason logged) while a hold is open. Tests: held → not
+      ready; released (twice is harmless) → ready. Done: green
+- [ ] `serve`: after migrate and seed, `EnsureRules` runs in the background with the job lock, retried with a capped
+      backoff until it succeeds or shutdown; `/readyz` answers 503 until then; shutdown waits for it. Tests: a data
+      directory with stale rules and the job lock held → `/readyz` 503; lock released → 200 and every `local_ts`
+      rebuilt; SIGTERM during the wait exits 0. Done: green
+- [ ] `cassetta check`: invariant `timezone_rules` (stored rules `Same` as the binary's for the stored zone). Tests:
+      a fresh ingested database is clean; absent or stale rules are reported. Done: green
+- [ ] Docs: ADR-0014 amended (tzdata source, fingerprint, startup rebuild), ADR-0012 (question 19), the digest in
+      CLAUDE.md, schema.md (`timezone_rules`, the invariant), architecture.md if it names zone loading; the review
+      item above ticked; open questions 18 and 19 settled. Done: `make check` green
+
 ### Handoff (M3, 2026-12-07)
 
 - **Done:** every M3 slice: migration `00001` (the iteration-1 schema), settings and their seed, `db_generation`,
