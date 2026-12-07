@@ -17,7 +17,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
 | M3 | Persistence + ingest | 1 | done | #4 |
-| M4 | Auth, first-run setup, settings | 1 | in progress | |
+| M4 | Auth, first-run setup, settings | 1 | done | #5 |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
 | M7 | Stats API | 1 | todo | |
@@ -32,13 +32,13 @@ Every feature and task, with its status. Updated in every change that starts, fi
 
 | Feature | Priority | Iter. | Milestones | Status | PR |
 |---|---|---|---|---|---|
-| First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | in progress (API in M4) | |
+| First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | in progress (API done in M4, UI in M8) | #5 (API) |
 | ListenBrainz export import (secure) | P0 | 1 | M5, M8 | todo | |
 | Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | todo | |
 | Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | in progress | |
 | Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | todo | |
-| Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | in progress (setting, enforcement in M4) | |
-| Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | in progress (the gate and roles in M4) | |
+| Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | in progress (setting and enforcement done in M4) | #5 (M4 part) |
+| Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | in progress (the gate and roles done in M4) | #5 (M4 part) |
 | Health checks (`/livez`, `/readyz`, `cassetta healthcheck`) | P0 | 1 | M1 | done | #2 |
 | Accessibility baseline, view-state model, exact skeletons | P0 | 1 | M8 | todo | |
 | Docker image | P0 | 1 | M1, M8 | in progress (M1 part done) | |
@@ -913,7 +913,7 @@ stored zone.
 - **Next:** the owner answers question 18; a session resolves it on this branch and marks the PR ready. M4 after
   the merge.
 
-## M4 Auth, setup, settings (in progress)
+## M4 Auth, setup, settings (done, PR #5)
 
 Re-checked against ADR-0002/0004/0012/0014/0015/0016/0017/0020/0021/0024/0025 and schema.md on 2026-12-07. The
 parameters ADR-0015 left open are fixed in its [M4 amendment](adr/0015-auth-and-roles.md#amendment-2026-12-07-m4-details),
@@ -1136,7 +1136,7 @@ had no further pass.
   finding), `/code-review` (6: 5 fixed, 1 open as question 22), `bug-reviewer` pass 1 (3 areas, 5 minor at ≥ 50
   fixed, 1 below the bar fixed), pass 2 (1 major and 2 minor fixed), pass 3 (3 minor fixed), pass 4 (1 minor fixed).
   `make check` and `make docker-test` green.
-- **PR:** opened after this handoff; the commit that marks M4 done adds the link.
+- **PR:** https://github.com/tilnp/cassetta/pull/5 (open, waiting for the owner's review).
 - **Decisions taken in M4 for the owner to confirm in review:** everything in the ADR-0015 M4 amendment (argon2id
   64 MiB/t3/p4, 15–1,024 characters, sessions 7 d idle and 30 d absolute, the `__Host-` cookie, CSRF header plus
   `CrossOriginProtection`, backoff 5 free then 1 s doubling to 15 min per IPv4 or IPv6 /64, at most 10,000 clients,
