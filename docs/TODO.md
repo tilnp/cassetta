@@ -16,7 +16,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M0 | Foundations: spikes, repo, docs, ADRs | 1 | done | #1 |
 | M1 | Walking skeleton: config, server, errors, health, headers, SPA, Docker | 1 | done | #2 |
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
-| M3 | Persistence + ingest | 1 | blocked (open question 18) | |
+| M3 | Persistence + ingest | 1 | blocked (open question 18) | #4 (draft) |
 | M4 | Auth, first-run setup, settings | 1 | todo | |
 | M5 | Export import | 1 | todo | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
@@ -741,7 +741,7 @@ the writer pool, so it can't run on a read-only mount, 25):
   property test, `internal/synth` and `make bench` (16.2k listens/s at 1M, floor 10k). Reviews: `/code-review`
   (5 fixes), `/security-review` (no finding), full-area `bug-reviewer` pass 1 (4 areas, 7 fixes) and pass 2 (3
   changed areas, no critical or major). `make check` green.
-- **PR:** draft, `WIP:` (blocked on open question 18).
+- **PR:** https://github.com/tilnp/cassetta/pull/4 (draft, `WIP:`, blocked on open question 18).
 - **Blocker:** open question 18, which tzdata decides `local_ts` and what a change of its rules triggers. The
   verified finding is in "Review (2026-12-06)". Once the owner answers: implement it as a slice (or, for "accept
   the drift", document it in ADR-0014 and schema.md), tick the item, `make check`, mark the PR ready.
