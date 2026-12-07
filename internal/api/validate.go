@@ -2,8 +2,10 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -122,7 +124,10 @@ type collector struct {
 }
 
 func (c *collector) add(path, rule string) {
-	c.fields = append(c.fields, errs.FieldError{Path: path, Rule: rule})
+	f := errs.FieldError{Path: path, Rule: rule}
+	if !slices.Contains(c.fields, f) {
+		c.fields = append(c.fields, f)
+	}
 }
 
 // collect walks the error tree with direct type switches: errors.As would see through a RequestError into its
@@ -191,21 +196,27 @@ func parameterSchema(p *openapi3.Parameter) *openapi3.Schema {
 // schemaError reports the failing location and rule, for a body and a parameter alike. Missing required properties
 // are named from the schema (never from the input); an unknown property is reported at its object, because its name
 // is submitted input.
+//
+// kin-openapi reports a missing required property in one of two forms, depending on which of its validators the
+// schema gets: once per property, its pointer at the property and its reason `property "name" is missing`, or once
+// for the object, its pointer at the object. Either way each missing property is named once, at its own path.
 func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *openapi3.Schema) {
-	path := base
-	ptr := declaredPointer(root, e.JSONPointer())
-	if len(ptr) > 0 {
-		path = base + "/" + strings.Join(ptr, "/")
-	}
+	jp := e.JSONPointer()
 	rule := e.SchemaField
 	if rule == "" {
 		rule = "invalid"
 	}
 	if obj, ok := e.Value.(map[string]any); ok && rule == "required" && e.Schema != nil {
+		if n := len(jp); n > 0 && missingRequired(e.Schema, obj, jp[n-1]) &&
+			e.Reason == fmt.Sprintf("property %q is missing", jp[n-1]) {
+			c.add(declaredPath(root, base, jp[:n-1])+"/"+jp[n-1], rule)
+			return
+		}
+		at := declaredPath(root, base, jp)
 		missing := false
 		for _, name := range e.Schema.Required {
-			if _, ok := obj[name]; !ok {
-				c.add(path+"/"+name, rule)
+			if missingRequired(e.Schema, obj, name) {
+				c.add(at+"/"+name, rule)
 				missing = true
 			}
 		}
@@ -213,7 +224,24 @@ func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *open
 			return
 		}
 	}
-	c.add(path, rule)
+	c.add(declaredPath(root, base, jp), rule)
+}
+
+// missingRequired reports whether name is one of s's required properties and absent from obj.
+func missingRequired(s *openapi3.Schema, obj map[string]any, name string) bool {
+	if !slices.Contains(s.Required, name) {
+		return false
+	}
+	_, present := obj[name]
+	return !present
+}
+
+// declaredPath is base followed by the declared part of ptr (declaredPointer).
+func declaredPath(root *openapi3.Schema, base string, ptr []string) string {
+	if p := declaredPointer(root, ptr); len(p) > 0 {
+		return base + "/" + strings.Join(p, "/")
+	}
+	return base
 }
 
 // declaredPointer keeps only what the schema declares: property names and array indexes. A map key (a name the

@@ -20,6 +20,9 @@ import (
 // testSpec has operations with parameters and a body, which the real spec doesn't have yet.
 const testSpec = `
 openapi: 3.1.0
+components:
+  schemas:
+    Item: {type: string, enum: [a, b]}
 info: {title: test, version: "0"}
 paths:
   /things/{id}:
@@ -61,6 +64,23 @@ paths:
                 name: {type: string, maxLength: 5}
                 tags: {type: array, items: {type: string, maxLength: 3}}
                 labels: {type: object, additionalProperties: {type: string, maxLength: 3}}
+      responses:
+        "200": {description: ok}
+  /lists:
+    post:
+      operationId: createList
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items, meta, name]
+              properties:
+                items: {type: array, uniqueItems: true, maxItems: 9, items: {$ref: "#/components/schemas/Item"}}
+                meta: {type: object, additionalProperties: false, required: [owner], properties: {owner: {type: string}}}
+                name: {type: string}
       responses:
         "200": {description: ok}
 `
@@ -317,6 +337,39 @@ func TestValidationParameterPathNeverEchoesAMapKey(t *testing.T) {
 		p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
 		if len(p.Errors) != 1 || p.Errors[0].Path != want || p.Errors[0].Rule != "maxLength" {
 			t.Errorf("%s: errors = %+v, want %s maxLength", target, p.Errors, want)
+		}
+	}
+}
+
+// A missing required property is named once, at its own path. kin-openapi reports it in two forms, depending on the
+// schema (/lists has a $ref inside): once per property with the pointer at the property, or once at the object;
+// the first was named twice ("/items/items") and every missing name under each property.
+func TestMissingRequiredPropertiesAreNamedOnce(t *testing.T) {
+	h := validated(t)
+	for _, tc := range []struct {
+		path, body string
+		want       []string
+	}{
+		{"/lists", `{}`, []string{"/items:required", "/meta:required", "/name:required"}},
+		{"/lists", `{"items":[],"name":"x"}`, []string{"/meta:required"}},
+		{"/lists", `{"items":[],"meta":{},"name":"x"}`, []string{"/meta/owner:required"}},
+		{"/lists", `{"meta":{"owner":"o"},"name":"x"}`, []string{"/items:required"}},
+		{"/things", `{}`, []string{"/name:required"}},
+	} {
+		body, want := tc.body, tc.want
+		r := newReq(t, http.MethodPost, tc.path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		rec := serve(t, h, r)
+		if rec.Code != 400 {
+			t.Fatalf("%s: status %d, want 400", body, rec.Code)
+		}
+		var got []string
+		for _, e := range decodeProblem(t, rec.Header(), rec.Body.Bytes()).Errors {
+			got = append(got, e.Path+":"+e.Rule)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: errors %v, want %v", body, got, want)
 		}
 	}
 }
