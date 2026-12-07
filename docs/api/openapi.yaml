@@ -528,9 +528,10 @@ components:
                     type: string
                     description: |
                       The rule that failed: a JSON Schema keyword such as "maxLength", "required",
-                      "additionalProperties", or "type" (a parameter not of its type), "parse" (malformed body: not
-                      valid JSON, not UTF-8, or an escaped lone UTF-16 surrogate), "trailingData" (anything after the
-                      body's JSON value), "read" (the body could not be read).
+                      "additionalProperties", "enum", or "type" (also a parameter not of its type); or "parse"
+                      (malformed body: not valid JSON, not UTF-8, or an escaped lone UTF-16 surrogate), "trailingData"
+                      (anything after the body's JSON value), "read" (the body could not be read), "nonEmpty" (an
+                      empty parameter value), "ianaZone" (not an IANA zone name), "invalid" (any other failure).
   responses:
     BadRequest:
       description: The request failed validation.
