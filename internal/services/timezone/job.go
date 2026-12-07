@@ -59,16 +59,20 @@ func (s *Service) Start(ctx context.Context, zone string) error {
 		defer s.jobs.Done()
 		jctx := context.WithoutCancel(ctx)
 		err := s.set(jctx, value, loc)
+		// The outcome is recorded while the lock is held: a change that starts once it is released keeps its own.
+		if err != nil {
+			s.log.ErrorContext(jctx, "timezone change failed", "err", err.Error())
+			s.setStatus(Status{State: StateFailed, Zone: zone})
+		} else {
+			s.setStatus(Status{State: StateOK, Zone: zone})
+		}
 		if rerr := release(); rerr != nil { // the change itself is done; only the lock file failed to close
 			s.log.WarnContext(jctx, "the job lock was not released cleanly", "err", rerr.Error())
 		}
 		if err != nil {
-			s.log.ErrorContext(jctx, "timezone change failed", "err", err.Error())
-			s.setStatus(Status{State: StateFailed, Zone: zone})
 			return
 		}
-		s.setStatus(Status{State: StateOK, Zone: zone})
-		select {
+		select { // after the release, so the woken rules check can take the lock
 		case s.kick <- struct{}{}:
 		default: // a kick is already waiting
 		}

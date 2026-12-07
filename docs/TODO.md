@@ -1036,7 +1036,7 @@ high): 2 important, 4 nits, overlapping the reviewers'. Fix slices, each with a 
       logs no sign-out (A, 60; code-review nit). Test `TestLogoutLogsOnlyAnEndedSession`
 - [x] Deleting an expired session that was presented waits at most `touchTimeout` for the writer, like the touch
       (code-review important; A, 35). Test `TestAuthenticateBoundsTheExpiredDelete`
-- [ ] A timezone change records its outcome before it releases the job lock, so a later change's status is never
+- [x] A timezone change records its outcome before it releases the job lock, so a later change's status is never
       overwritten (C, 55; code-review nit). Test `TestStatusOfALaterChangeIsKept`
 - [ ] No timezone change starts once shutdown has begun: `timezone.Service.Close` refuses new ones (503) and waits
       for a running one; `serve` calls it (code-review important; C, 30). Test `TestCloseRefusesNewChanges`

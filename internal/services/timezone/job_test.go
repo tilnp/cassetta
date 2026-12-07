@@ -194,3 +194,50 @@ func TestStartWakesTheStartupCheck(t *testing.T) {
 	f.svc.Wait()
 	f.wantLocalTS(t, "America/New_York")
 }
+
+// hookLock runs after once, right after the first release of the lock it wraps.
+type hookLock struct {
+	Locker
+	once  sync.Once
+	after func()
+}
+
+func (l *hookLock) TryAcquire() (func() error, error) {
+	release, err := l.Locker.TryAcquire()
+	if err != nil {
+		return nil, err
+	}
+	return func() error {
+		err := release()
+		l.once.Do(l.after)
+		return err
+	}, nil
+}
+
+// A change that starts the moment the previous one releases the lock keeps its status: the previous one recorded
+// its outcome before it let go.
+func TestStatusOfALaterChangeIsKept(t *testing.T) {
+	f, _ := jobFixture(t)
+	var unblock func()
+	lock := &hookLock{Locker: f.lock}
+	lock.after = func() {
+		_, unblock = blockRebuild(f)
+		if err := f.svc.Start(adminCtx(t), "Asia/Tokyo"); err != nil {
+			t.Error(err)
+		}
+	}
+	f.svc.lock = lock
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	<-f.svc.kick // the first change committed, released the lock and recorded its outcome
+	got := f.svc.Status()
+	unblock()
+	f.svc.Wait()
+	if got != (Status{State: StateRunning, Zone: "Asia/Tokyo"}) {
+		t.Fatalf("Status while the later change runs = %+v, want running Asia/Tokyo", got)
+	}
+	if got := f.svc.Status(); got != (Status{State: StateOK, Zone: "Asia/Tokyo"}) {
+		t.Fatalf("Status after both = %+v", got)
+	}
+}
