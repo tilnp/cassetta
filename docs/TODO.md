@@ -773,8 +773,8 @@ Slices (each: test first, then green):
       ANALYZE; stale rules (listens written with other rules) → every `local_ts` equals `LocalTS`, one bump, rules
       stored, ANALYZE once; absent → rebuild; lock held → `ErrBusy`, nothing changed; a failing write → old values
       and rules; an invalid stored zone → an error. Done: green
-- [ ] `health.Service.Hold()`: readiness is false (and the reason logged) while a hold is open. Tests: held → not
-      ready; released (twice is harmless) → ready. Done: green
+- [x] `health.Service.Hold()`: readiness is false (and the reason logged) while a hold is open. Tests: held → not
+      ready; released (twice is harmless) → ready. Done: green (`TestHold`)
 - [ ] `serve`: after migrate and seed, `EnsureRules` runs in the background with the job lock, retried with a capped
       backoff until it succeeds or shutdown; `/readyz` answers 503 until then; shutdown waits for it. Tests: a data
       directory with stale rules and the job lock held → `/readyz` 503; lock released → 200 and every `local_ts`
