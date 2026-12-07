@@ -129,7 +129,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, 
 	}
 	now := s.now()
 	if !now.Before(se.ExpiresAt) || !now.Before(se.LastSeenAt.Add(IdleTimeout)) {
-		if err := s.store.DeleteSession(ctx, h); err != nil {
+		if _, err := s.store.DeleteSession(ctx, h); err != nil {
 			s.log.WarnContext(ctx, "an expired session was not deleted", "err", err.Error())
 		}
 		return access.Guest, nil
@@ -145,15 +145,23 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, 
 	return access.Admin, nil
 }
 
-// Logout deletes the session of token; a token that names none is no error.
+// Logout deletes the session of token; a token that names none is no error. Only an ended session is logged.
 func (s *Service) Logout(ctx context.Context, token string) error {
-	h, ok := tokenHash(token)
-	if !ok {
-		return nil
-	}
-	if err := s.store.DeleteSession(ctx, h); err != nil {
+	ended, err := s.endSession(ctx, token)
+	if err != nil {
 		return fmt.Errorf("auth: log out: %w", err)
 	}
-	s.log.InfoContext(ctx, "admin signed out")
+	if ended {
+		s.log.InfoContext(ctx, "admin signed out")
+	}
 	return nil
+}
+
+// endSession deletes the session of token and reports whether there was one.
+func (s *Service) endSession(ctx context.Context, token string) (bool, error) {
+	h, ok := tokenHash(token)
+	if !ok {
+		return false, nil
+	}
+	return s.store.DeleteSession(ctx, h)
 }

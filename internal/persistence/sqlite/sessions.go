@@ -53,12 +53,13 @@ func (s *Store) TouchSession(ctx context.Context, tokenHash []byte, at time.Time
 	return nil
 }
 
-// DeleteSession deletes one session.
-func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
-	if err := s.writeQ.DeleteSession(ctx, tokenHash); err != nil {
-		return fmt.Errorf("sqlite: delete session: %w", err)
+// DeleteSession deletes one session and reports whether there was one.
+func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) (bool, error) {
+	n, err := s.writeQ.DeleteSession(ctx, tokenHash)
+	if err != nil {
+		return false, fmt.Errorf("sqlite: delete session: %w", err)
 	}
-	return nil
+	return n > 0, nil
 }
 
 // DeleteExpiredSessions deletes the sessions past their absolute expiry (at or before now) or idle since idleCutoff.

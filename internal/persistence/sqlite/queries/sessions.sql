@@ -7,7 +7,7 @@ SELECT token_hash, created_at, expires_at, last_seen_at FROM sessions WHERE toke
 -- name: TouchSession :exec
 UPDATE sessions SET last_seen_at = sqlc.arg(at) WHERE token_hash = sqlc.arg(token_hash) AND last_seen_at < sqlc.arg(at);
 
--- name: DeleteSession :exec
+-- name: DeleteSession :execrows
 DELETE FROM sessions WHERE token_hash = ?;
 
 -- name: DeleteExpiredSessions :execrows

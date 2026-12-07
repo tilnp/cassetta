@@ -84,14 +84,14 @@ func TestDeleteSession(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.DeleteSession(t.Context(), tokenHash("a")); err != nil {
-		t.Fatal(err)
+	if deleted, err := s.DeleteSession(t.Context(), tokenHash("a")); err != nil || !deleted {
+		t.Fatalf("DeleteSession = %v, %v; want true", deleted, err)
 	}
 	if sessionExists(t, s, "a") || !sessionExists(t, s, "b") {
 		t.Fatal("DeleteSession removed the wrong row")
 	}
-	if err := s.DeleteSession(t.Context(), tokenHash("a")); err != nil {
-		t.Fatalf("deleting it again: %v, want nil", err)
+	if deleted, err := s.DeleteSession(t.Context(), tokenHash("a")); err != nil || deleted {
+		t.Fatalf("deleting it again: %v, %v; want false, nil", deleted, err)
 	}
 }
 
@@ -150,7 +150,7 @@ func TestSessionWritesDontBumpTheGeneration(t *testing.T) {
 		func() error { return s.CreateSession(t.Context(), newSession("a", now)) },
 		func() error { return s.CreateSession(t.Context(), newSession("b", now)) },
 		func() error { return s.TouchSession(t.Context(), tokenHash("a"), now.Add(time.Minute)) },
-		func() error { return s.DeleteSession(t.Context(), tokenHash("a")) },
+		func() error { _, err := s.DeleteSession(t.Context(), tokenHash("a")); return err },
 		func() error { _, err := s.DeleteExpiredSessions(t.Context(), now.Add(time.Hour), now); return err },
 		func() error { _, err := s.DeleteAllSessions(t.Context()); return err },
 	}

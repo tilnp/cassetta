@@ -21,8 +21,8 @@ type SessionStore interface {
 	SessionByHash(ctx context.Context, tokenHash []byte) (Session, error)
 	// TouchSession moves last_seen_at forward to at (never back); a missing session is no error.
 	TouchSession(ctx context.Context, tokenHash []byte, at time.Time) error
-	// DeleteSession deletes a session; a missing one is no error.
-	DeleteSession(ctx context.Context, tokenHash []byte) error
+	// DeleteSession deletes a session and reports whether there was one; a missing one is no error.
+	DeleteSession(ctx context.Context, tokenHash []byte) (bool, error)
 	// DeleteExpiredSessions deletes every session whose expiry is at or before now or that was last seen at or before
 	// idleCutoff, and returns how many.
 	DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) (int64, error)
