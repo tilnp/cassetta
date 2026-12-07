@@ -600,6 +600,35 @@ func TestEnsureRulesAtStartupStops(t *testing.T) {
 	}
 }
 
+// TestEnsureRulesAtStartupInvalidZone (review): a stored zone that isn't one can't heal by waiting, so each attempt
+// logs an error that names the repair; the check keeps retrying, so a repaired zone makes the server ready.
+func TestEnsureRulesAtStartupInvalidZone(t *testing.T) {
+	f := newFixture(t)
+	if _, err := f.db.Write.ExecContext(t.Context(), `UPDATE settings SET value = '"Mars/Olympus_Mons"' WHERE key = 'timezone'`); err != nil {
+		t.Fatal(err)
+	}
+	var log syncBuffer
+	f.svc.log = slog.New(slog.NewJSONHandler(&log, nil))
+	attempts := 0
+	err := f.svc.EnsureRulesAtStartup(t.Context(), func(int) time.Duration {
+		attempts++
+		if attempts == 2 { // the admin repairs the zone
+			if _, err := f.db.Write.ExecContext(t.Context(), `UPDATE settings SET value = '"Europe/Ljubljana"' WHERE key = 'timezone'`); err != nil {
+				t.Error(err)
+			}
+		}
+		return time.Millisecond
+	})
+	if err != nil || attempts != 2 {
+		t.Fatalf("EnsureRulesAtStartup = %v after %d failures, want nil after 2", err, attempts)
+	}
+	got := log.String()
+	if !strings.Contains(got, `"level":"ERROR"`) || !strings.Contains(got, "not ready until") ||
+		strings.Contains(got, "Mars") {
+		t.Fatalf("log %s: want an error naming the repair, not the value", got)
+	}
+}
+
 func TestStartupBackoff(t *testing.T) {
 	for n, want := range map[int]time.Duration{
 		1: time.Second, 2: 2 * time.Second, 6: 32 * time.Second, 7: time.Minute, 100: time.Minute, 1 << 40: time.Minute,

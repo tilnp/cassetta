@@ -121,6 +121,8 @@ func (s *Service) EnsureRules(ctx context.Context) (rebuilt bool, err error) {
 
 // EnsureRulesAtStartup runs EnsureRules until it succeeds or ctx ends, and returns nil or ctx's error. After the
 // n-th failure (errs.ErrBusy while another job holds the lock, or a database error) it logs it and waits delay(n).
+// A stored zone that isn't one is logged as an error naming the repair; it is retried too, so setting a valid zone
+// makes the server ready without a restart.
 func (s *Service) EnsureRulesAtStartup(ctx context.Context, delay func(failures int) time.Duration) error {
 	for failures := 1; ; failures++ {
 		_, err := s.EnsureRules(ctx)
@@ -130,8 +132,13 @@ func (s *Service) EnsureRulesAtStartup(ctx context.Context, delay func(failures 
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		s.log.WarnContext(ctx, "timezone rules check failed, retrying", "err", err.Error(),
-			"busy", errors.Is(err, errs.ErrBusy), "failures", failures)
+		if errors.Is(err, errStoredZone) { // waiting doesn't heal it: say what does
+			s.log.ErrorContext(ctx, "the timezone setting is not an IANA zone: the server is not ready until it is set to one",
+				"failures", failures)
+		} else {
+			s.log.WarnContext(ctx, "timezone rules check failed, retrying", "err", err.Error(),
+				"busy", errors.Is(err, errs.ErrBusy), "failures", failures)
+		}
 		t := time.NewTimer(delay(failures))
 		select {
 		case <-ctx.Done():

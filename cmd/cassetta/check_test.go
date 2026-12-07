@@ -61,6 +61,14 @@ func TestCheckReportsStaleRules(t *testing.T) {
 	}
 }
 
+// TestCheckReportsBadTimezone: a timezone setting that isn't a zone says how to repair it.
+func TestCheckReportsBadTimezone(t *testing.T) {
+	code, out, _ := runCheck(t, checkDir(t, `UPDATE settings SET value = '"Mars/Olympus_Mons"' WHERE key = 'timezone'`))
+	if code != 1 || !strings.Contains(out, "timezone_setting: broken (set an IANA zone") || strings.Contains(out, "Mars") {
+		t.Fatalf("exit %d, stdout %q: want the violation and the repair, not the value", code, out)
+	}
+}
+
 // TestCheckReportsViolations: invariant names, counts and ids, never a stored name.
 func TestCheckReportsViolations(t *testing.T) {
 	var artists []string
@@ -129,7 +137,7 @@ func TestCheckReport(t *testing.T) {
 	for v, want := range map[*check.Violation]string{
 		{Invariant: "local_ts", IDs: []int64{7}}:        "local_ts: 1 row: 7",
 		{Invariant: "orphan_track", IDs: []int64{1, 2}}: "orphan_track: 2 rows: 1, 2",
-		{Invariant: "timezone_setting", IDs: []int64{}}: "timezone_setting: broken",
+		{Invariant: "settings_x", IDs: []int64{}}:       "settings_x: broken", // a setting without a repair hint
 	} {
 		if got := report(*v); got != want {
 			t.Errorf("report = %q, want %q", got, want)

@@ -58,7 +58,9 @@ the new one. The owner decided (open question 18):
   transaction under the job lock (ADR-0017) with a `db_generation` bump (ADR-0013), then `ANALYZE` (ADR-0003).
   `/readyz` answers 503 until that is done (ADR-0021). The check runs in the background: while another job holds
   the lock it retries (1 s, doubling, at most a minute), and shutdown ends the wait. A fresh database stores its
-  fingerprint this way at the first start.
+  fingerprint this way at the first start. A stored zone that isn't one can't heal by waiting: each attempt logs an
+  error naming the repair, and the retries go on, so setting a valid zone makes the server ready without a restart
+  (the timezone setting must therefore be writable while the server isn't ready).
 - `cassetta check` reports `timezone_rules` when the stored fingerprint isn't the binary's for the stored zone (a
   start of `serve` repairs it), besides `local_ts`.
 
