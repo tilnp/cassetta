@@ -214,13 +214,7 @@ func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *open
 		}
 	}
 	jp := e.JSONPointer()
-	rule := e.SchemaField
-	switch rule {
-	case "":
-		rule = "invalid"
-	case "properties":
-		rule = "additionalProperties"
-	}
+	rule := schemaRule(e.SchemaField)
 	if obj, ok := e.Value.(map[string]any); ok && rule == "required" && e.Schema != nil {
 		if n := len(jp); n > 0 && missingRequired(e.Schema, obj, jp[n-1]) &&
 			e.Reason == fmt.Sprintf("property %q is missing", jp[n-1]) {
@@ -240,6 +234,34 @@ func (c *collector) schemaError(e *openapi3.SchemaError, base string, root *open
 		}
 	}
 	c.add(declaredPath(root, base, jp), rule)
+}
+
+// schemaKeywords are the JSON Schema (2020-12) keywords a 400 names as they are: the spec's rule list calls a rule
+// "a JSON Schema keyword such as …", so each is a rule a client can know.
+var schemaKeywords = map[string]bool{
+	"type": true, "required": true, "additionalProperties": true, "enum": true, "const": true, "pattern": true,
+	"format": true, "minLength": true, "maxLength": true, "minimum": true, "maximum": true, "exclusiveMinimum": true,
+	"exclusiveMaximum": true, "multipleOf": true, "minItems": true, "maxItems": true, "uniqueItems": true,
+	"minProperties": true, "maxProperties": true, "oneOf": true, "anyOf": true, "allOf": true, "not": true,
+	"dependentRequired": true, "propertyNames": true, "contains": true, "minContains": true, "maxContains": true,
+	"unevaluatedProperties": true, "unevaluatedItems": true,
+}
+
+// schemaRule is the rule a 400 names for a kin-openapi schema error's keyword: the keyword if it is one of
+// schemaKeywords; for kin-openapi's legacy (OpenAPI 3.0) validator's names, the 3.1 keyword ("properties" is an
+// unknown property, "nullable" a null the type forbids); anything else "invalid". So every rule is one the spec
+// names, whatever a validator calls it.
+func schemaRule(field string) string {
+	switch {
+	case schemaKeywords[field]:
+		return field
+	case field == "properties":
+		return "additionalProperties"
+	case field == "nullable":
+		return "type"
+	default:
+		return "invalid"
+	}
 }
 
 // schemaCauses are the errors e's Origin holds as a MultiError (wrapped or not); nil for none.

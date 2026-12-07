@@ -1111,10 +1111,21 @@ older than this diff, in how a 400 names its rules:
 - [x] The spec's rule list names `invalid`, `nonEmpty` and `ianaZone` too, and a test keeps it naming every rule the API's
       code emits (60). Test `TestSpecNamesEveryRule`
 
+
+Pass 4 (a fresh `bug-reviewer` on the rule changes): no path leaks a value, the recursion ends, nothing is listed
+twice. No critical or major finding; two minor:
+
+- [x] A rule kin-openapi produces reaches a 400 only as a JSON Schema keyword or a rule the spec names: its legacy
+      validator called a forbidden null `nullable` (an OpenAPI 3.0 word; the JSON Schema validator says `type`), which
+      the rule-name test couldn't see (70). `schemaRule` passes keywords through, maps the legacy names, and makes
+      anything else `invalid`. Tests `TestEveryFailureIsListedWithItsRule`, `TestSchemaRuleIsAlwaysNamed`
+- Not fixed: a JSON Schema validator error under a `$ref` with several causes is reported as one `invalid` at the
+  `$ref` (40). Unreachable with the current spec (it needs a 2020 keyword such as `const` beside an inner `$ref`).
 ## M5 Export import
 
 - [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
-      left in `/data/tmp`
+      left in `/data/tmp`. The upload operation skips `StrictJSON` (which buffers up to 1 MiB and checks a body without
+      a Content-Type, or with "json" in its type, as one JSON value) and gets its own cap (M4 review, pass 3)
 - [ ] Import job takes the global job lock: an upload while any job runs → 409 before anything is written
 - [ ] Import rate limit (ADR-0020): 429 + `Retry-After` past the limit
 - [ ] Magic-byte type check; test: a renamed non-zip → 400
