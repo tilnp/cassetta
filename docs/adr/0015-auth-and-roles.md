@@ -70,6 +70,11 @@ The decision above left the parameters open. M4 fixes them; each is checked by a
   success clears the client's count; a client is forgotten 24 hours after its last attempt; at most 10,000 clients
   are tracked (the least recently seen is dropped). There is no account lockout: it would let anyone lock the admin
   out. Behind a reverse proxy, `CASSETTA_TRUSTED_PROXIES` must name it, or every client shares the proxy's limit.
+- **Accepted risk: one verification queue for all clients** (owner decision, 2026-12-07). The 2 verification slots
+  are shared, so a flood of logins from many rate-limit keys (an IPv6 /48 holds 65,536 /64s, each with its free
+  attempts, and past 10,000 tracked clients each is forgotten before it returns) can make the admin's own login
+  wait over 10 s and get 503 while the flood lasts. Existing sessions keep working and nothing is locked. The
+  mitigation is rate limiting of `POST /api/session` at the reverse proxy; no slot is reserved in the server.
 - **Client IP:** the peer address; only when the peer is in `CASSETTA_TRUSTED_PROXIES`, the rightmost
   `X-Forwarded-For` entry that is not a trusted proxy (all `X-Forwarded-For` headers in order). A malformed entry ends
   the walk at the last trusted hop.
