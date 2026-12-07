@@ -1092,7 +1092,7 @@ of quiet). API: one major and three minor:
 - [x] The spec-generated answer test also sends every operation with a body one over the cap (413) and one of
       another media type (415), so an operation that doesn't declare them fails (minor, 70; checked by removing a
       413 from the spec). Test `TestEveryAnswerIsDeclared`
-- [ ] The spec's rule list names `trailingData` (more than one JSON value), which "parse" was said to cover (minor,
+- [x] The spec's rule list names `trailingData` (more than one JSON value), which "parse" was said to cover (minor,
       55)
 
 Not fixed: a non-spec path (the SPA, the fallback) still has its body read by StrictJSON, up to 1 MiB, so `GET /x`
