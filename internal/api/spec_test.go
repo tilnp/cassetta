@@ -14,8 +14,8 @@ import (
 // Operations open to guests, as "METHOD path" (ADR-0015 amendment). Adding one is a security decision: it changes
 // this list in the same diff, where review sees it.
 var (
-	publicOperations = []string{"GET /livez", "GET /readyz", "POST /api/session"} // security: []
-	mixedOperations  = []string{"GET /api/session", "DELETE /api/session"}        // security: [{}, {session: []}]
+	publicOperations = []string{"GET /livez", "GET /readyz", "POST /api/session", "GET /api/setup"} // security: []
+	mixedOperations  = []string{"GET /api/session", "DELETE /api/session"}                          // security: [{}, {session: []}]
 )
 
 // specOperations lists the spec's operations as "METHOD path" with their operation.

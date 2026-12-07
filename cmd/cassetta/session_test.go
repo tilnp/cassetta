@@ -140,3 +140,31 @@ func TestServeEndsSessionsWhenTheHashChanges(t *testing.T) {
 	}
 	waitForLog(t, stderr, "the admin password hash changed: sessions ended")
 }
+
+// The real server runs the first-run setup: admin only, once.
+func TestServeRunsTheSetup(t *testing.T) {
+	setServeEnv(t)
+	addr, stderr, stopServe := startServe(t)
+	base := "http://" + addr
+	if r := call(t, http.MethodGet, base+"/api/setup", "", ""); r.body != `{"complete":false}` {
+		t.Fatalf("a fresh installation: %d %s", r.status, r.body)
+	}
+	if r := call(t, http.MethodPost, base+"/api/setup", "", `{"lbUsername":"rob"}`); r.status != 401 {
+		t.Fatalf("a guest's setup: %d, want 401", r.status)
+	}
+	cookie := login(t, base)
+	if r := call(t, http.MethodPost, base+"/api/setup", cookie, `{"lbUsername":"rob"}`); r.status != 201 {
+		t.Fatalf("the admin's setup: %d %s, want 201", r.status, r.body)
+	}
+	if r := call(t, http.MethodPost, base+"/api/setup", cookie, `{"lbUsername":"rob"}`); r.status != 409 {
+		t.Fatalf("a second setup: %d, want 409", r.status)
+	}
+	if r := call(t, http.MethodGet, base+"/api/setup", "", ""); r.body != `{"complete":true}` {
+		t.Fatalf("after setup: %s", r.body)
+	}
+	stopServe()
+	waitForLog(t, stderr, "setup complete")
+	if strings.Contains(stderr.String(), "rob") {
+		t.Fatalf("the log names the account:\n%s", stderr.String())
+	}
+}

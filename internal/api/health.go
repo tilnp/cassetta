@@ -17,6 +17,7 @@ type strictServer struct {
 	version       string
 	health        HealthChecker
 	auth          Authenticator
+	setup         Setup
 	secureCookies bool
 }
 

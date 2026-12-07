@@ -61,13 +61,12 @@ func TestSetupCreatesTheCurrentAccount(t *testing.T) {
 	if done, err := svc.Complete(t.Context()); err != nil || done {
 		t.Fatalf("Complete on a fresh database = %v, %v", done, err)
 	}
-	a, err := svc.Run(asAdmin(t), "DJ \u017dan")
-	if err != nil {
+	if err := svc.Run(asAdmin(t), "DJ \u017dan"); err != nil {
 		t.Fatal(err)
 	}
 	cur, err := store.CurrentAccount(t.Context())
-	if err != nil || cur.ID != a.ID || cur.LBUsername != "DJ \u017dan" || !cur.CreatedAt.Equal(t0) {
-		t.Fatalf("current account = %+v, %v; Run returned %+v", cur, err, a)
+	if err != nil || cur.LBUsername != "DJ \u017dan" || !cur.CreatedAt.Equal(t0) {
+		t.Fatalf("current account = %+v, %v", cur, err)
 	}
 	if done, err := svc.Complete(t.Context()); err != nil || !done {
 		t.Fatalf("Complete after setup = %v, %v", done, err)
@@ -80,7 +79,7 @@ func TestSetupCreatesTheCurrentAccount(t *testing.T) {
 // ADR-0015 amendment: no visitor claims a fresh installation; the service checks the role again.
 func TestSetupIsAdminOnly(t *testing.T) {
 	svc, store, _ := newService(t)
-	if _, err := svc.Run(t.Context(), "rob"); !errors.Is(err, errs.ErrUnauthorized) {
+	if err := svc.Run(t.Context(), "rob"); !errors.Is(err, errs.ErrUnauthorized) {
 		t.Fatalf("a guest's setup: %v, want ErrUnauthorized", err)
 	}
 	if _, err := store.CurrentAccount(t.Context()); !errors.Is(err, errs.ErrNotFound) {
@@ -90,11 +89,11 @@ func TestSetupIsAdminOnly(t *testing.T) {
 
 func TestSecondSetupConflicts(t *testing.T) {
 	svc, store, _ := newService(t)
-	if _, err := svc.Run(asAdmin(t), "first"); err != nil {
+	if err := svc.Run(asAdmin(t), "first"); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"second", "first"} {
-		if _, err := svc.Run(asAdmin(t), name); !errors.Is(err, errs.ErrConflict) {
+		if err := svc.Run(asAdmin(t), name); !errors.Is(err, errs.ErrConflict) {
 			t.Fatalf("setup again with %q: %v, want ErrConflict", name, err)
 		}
 	}
@@ -113,7 +112,7 @@ func TestConcurrentSetupsCreateOneAccount(t *testing.T) {
 	for i := range n {
 		wg.Go(func() {
 			<-start
-			_, err := svc.Run(asAdmin(t), fmt.Sprint("user", i))
+			err := svc.Run(asAdmin(t), fmt.Sprint("user", i))
 			errc <- err
 		})
 	}
@@ -143,7 +142,7 @@ func TestSetupValidatesTheUsername(t *testing.T) {
 		"": "minLength", strings.Repeat("x", 65): "maxLength", " rob": "pattern", "rob ": "pattern",
 		"ro\u0007b": "pattern", "ro\u200bb": "pattern",
 	} {
-		_, err := svc.Run(asAdmin(t), name)
+		err := svc.Run(asAdmin(t), name)
 		var ve *errs.ValidationError
 		if !errors.As(err, &ve) || len(ve.Fields) != 1 || ve.Fields[0] != (errs.FieldError{Path: "/lbUsername", Rule: rule}) {
 			t.Fatalf("Run(%q) = %v, want /lbUsername %s", name, err, rule)
