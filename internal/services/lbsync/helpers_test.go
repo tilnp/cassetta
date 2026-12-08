@@ -82,18 +82,39 @@ type fixture struct {
 	account persistence.Account
 }
 
-// flaky passes requests to the fake LB until failFrom (1-based; 0: never), then answers 400, which the client
-// doesn't retry: the walk fails as upstream. failCount fails the listen-count requests alike.
+// flaky passes requests to the fake LB, except: from request failFrom on (1-based; 0: never) it answers 400, which
+// the client doesn't retry (the walk fails as upstream); failCount fails the listen-count requests alike; hangUp
+// closes every connection unanswered; from request blockFrom on it answers nothing until the client goes away,
+// signalling blocked once.
 type flaky struct {
 	next      http.Handler
 	n         atomic.Int64
 	failFrom  atomic.Int64
 	failCount atomic.Bool
+	hangUp    atomic.Bool
+	blockFrom atomic.Int64
+	blocked   chan struct{}
 }
 
 func (h *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	n := h.n.Add(1)
+	if from := h.blockFrom.Load(); from > 0 && n >= from {
+		select {
+		case h.blocked <- struct{}{}:
+		default:
+		}
+		<-r.Context().Done()
+		return
+	}
+	if h.hangUp.Load() {
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			_ = conn.Close()
+		}
+		return
+	}
 	from := h.failFrom.Load()
-	if from > 0 && h.n.Add(1) >= from || h.failCount.Load() && strings.HasSuffix(r.URL.Path, "/listen-count") {
+	if from > 0 && n >= from || h.failCount.Load() && strings.HasSuffix(r.URL.Path, "/listen-count") {
 		http.Error(w, `{"code": 400, "error": "no"}`, http.StatusBadRequest)
 		return
 	}
@@ -137,7 +158,7 @@ func newFixture(t *testing.T) fixture {
 	logger := slog.New(slog.NewJSONHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	fake := lbfake.New()
 	fake.AddUser("rob")
-	fl := &flaky{next: fake}
+	fl := &flaky{next: fake, blocked: make(chan struct{}, 1)}
 	srv := httptest.NewServer(fl)
 	t.Cleanup(srv.Close)
 	lb, err := lbclient.New(lbclient.Options{
