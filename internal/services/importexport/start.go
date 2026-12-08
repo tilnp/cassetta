@@ -19,8 +19,10 @@ var (
 	errBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "archive"}}}
 	// errNotExport is a zip that is no ListenBrainz export: no user.json naming a valid username, within its limit.
 	errNotExport = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "export"}}}
-	// errUsernameMismatch is an export of another ListenBrainz user, uploaded without the confirmation.
+	// errUsernameMismatch is an export of another ListenBrainz user, uploaded without the confirmation: a problem
+	// type of its own, which the client answers by uploading it again with confirmUsernameMismatch (ADR-0006).
 	errUsernameMismatch = &errs.ValidationError{
+		Type:   errs.ProblemUsernameMismatch,
 		Fields: []errs.FieldError{{Path: "confirmUsernameMismatch", Rule: "usernameMismatch"}},
 	}
 )
@@ -31,7 +33,7 @@ var (
 // *errs.RateLimitedError past the upload rate limit, which every upload that is read counts (ADR-0020); then the
 // upload is streamed to a temp file (see receive); then the archive's structure is checked (a 400 "archive"), and
 // its user.json (a 400 "export"); an export of another ListenBrainz user than the account's needs
-// confirmUsernameMismatch (else a 400 naming it, ADR-0016). Then the import is recorded as running and Start
+// confirmUsernameMismatch (else a 400 of the problem type username-mismatch naming it, ADR-0006, ADR-0016). Then the import is recorded as running and Start
 // returns it, while the job (see run) imports it in the background, without ctx's cancellation but with its
 // values. The job lock is held until the job has ended.
 func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMismatch bool) (Job, error) {

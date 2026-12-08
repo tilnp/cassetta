@@ -107,9 +107,9 @@ func TestStartChecksTheUsername(t *testing.T) {
 	f := newFixture(t)
 	_, err := f.svc.Start(adminCtx(t), bytes.NewReader(other), false)
 	var ve *errs.ValidationError
-	if !errors.As(err, &ve) || len(ve.Fields) != 1 ||
+	if !errors.As(err, &ve) || ve.Type != errs.ProblemUsernameMismatch || len(ve.Fields) != 1 ||
 		ve.Fields[0] != (errs.FieldError{Path: "confirmUsernameMismatch", Rule: "usernameMismatch"}) {
-		t.Fatalf("err = %v, want 400 confirmUsernameMismatch usernameMismatch", err)
+		t.Fatalf("err = %v, want the problem username-mismatch naming confirmUsernameMismatch usernameMismatch", err)
 	}
 	if strings.Contains(err.Error(), "someone") || strings.Contains(f.log.String(), "someone") {
 		t.Fatal("the export's username reached the error or the log")

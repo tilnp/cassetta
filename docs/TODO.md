@@ -1507,10 +1507,12 @@ Slices, each test first:
       - Test: the ErrorWriter gives the typed problem with its `errors` list, and the generic ones stay `about:blank`.
       - Done: `username-mismatch`, URI `…/docs/api/problems.md#username-mismatch`; a test holds `problems.md` and
         the api's table in step.
-- [ ] 3. Username mismatch: the service's refusal carries `username-mismatch`.
+- [x] 3. Username mismatch: the service's refusal carries `username-mismatch`.
       - Test through `serve`: another user's export gets a 400 with the type and the
         `confirmUsernameMismatch`/`usernameMismatch` error, and nothing is imported. The same file with
         `confirmUsernameMismatch=true` gets 202, then the import is ok.
+      - Done: `TestServeAsksToConfirmAnotherUsersExport` (cmd/cassetta) covers both paths; the unconfirmed upload
+        leaves no temp file and no import; the service test checks the type.
 - [ ] 4. Upload guard: one upload or import at a time (409 before the body is read). The job lock is taken after the
       upload is received and validated, and the job holds it until it ends. If another job holds it then: 409, the
       upload deleted.

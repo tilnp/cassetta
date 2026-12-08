@@ -17,7 +17,7 @@ import (
 )
 
 // testExport is a ListenBrainz export of rob with three listens.
-func testExport(t *testing.T) []byte {
+func testExport(t *testing.T, username string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
@@ -28,7 +28,8 @@ func testExport(t *testing.T) []byte {
 			`{"artist_name": "Artist", "track_name": %q, "release_name": "Album"}}`, ts, i, track))
 	}
 	for _, f := range [][2]string{
-		{"user.json", `{"user_id": 7, "username": "rob"}`}, {"listens/2023/3.jsonl", strings.Join(lines, "\n") + "\n"},
+		{"user.json", fmt.Sprintf(`{"user_id": 7, "username": %q}`, username)},
+		{"listens/2023/3.jsonl", strings.Join(lines, "\n") + "\n"},
 	} {
 		fw, err := w.Create(f[0])
 		if err != nil {
@@ -44,10 +45,10 @@ func testExport(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-// postExport uploads data as the admin.
-func postExport(t *testing.T, base, cookie string, data []byte) reply {
+// postExport uploads data to url (POST /api/imports and its query) as the admin.
+func postExport(t *testing.T, url, cookie string, data []byte) reply {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/api/imports", bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, bytes.NewReader(data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func TestServeImportsAnExport(t *testing.T) {
 		t.Fatalf("the temp directory after the start: %v %v", entries, err)
 	}
 
-	r := postExport(t, base, cookie, testExport(t))
+	r := postExport(t, base+"/api/imports", cookie, testExport(t, "rob"))
 	location := r.header.Get("Location")
 	if r.status != 202 || !strings.HasPrefix(location, "/api/imports/") {
 		t.Fatalf("POST /api/imports: %d %q %s", r.status, location, r.body)
@@ -144,5 +145,65 @@ func TestServeImportsAnExport(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
 		t.Fatalf("the temp directory after the import: %v %v", entries, err)
+	}
+}
+
+// An export of another ListenBrainz user than the account's needs confirmation (ADR-0006, ADR-0016): without it the
+// upload is a 400 of the problem type username-mismatch and nothing is imported; the same upload with
+// confirmUsernameMismatch=true imports it.
+func TestServeAsksToConfirmAnotherUsersExport(t *testing.T) {
+	setServeEnv(t)
+	dataDir := t.TempDir()
+	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	db, err := openDB(t.Context(), dataDir, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sqlite.NewStore(db, sqlite.EmbeddedMigrations()).CreateAccount(t.Context(), "rob", true, time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	addr, stderr, _ := startServe(t)
+	base := "http://" + addr
+	waitForReady(t, addr, stderr)
+	cookie := login(t, base)
+	export := testExport(t, "someone-else")
+
+	r := postExport(t, base+"/api/imports", cookie, export)
+	var p struct {
+		Type   string `json:"type"`
+		Title  string `json:"title"`
+		Errors []struct {
+			Path string `json:"path"`
+			Rule string `json:"rule"`
+		} `json:"errors"`
+	}
+	if r.status != 400 || r.header.Get("Content-Type") != "application/problem+json" || json.Unmarshal([]byte(r.body), &p) != nil {
+		t.Fatalf("unconfirmed: %d %s", r.status, r.body)
+	}
+	if p.Type != "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#username-mismatch" ||
+		p.Title != "Username mismatch" || len(p.Errors) != 1 ||
+		p.Errors[0].Path != "confirmUsernameMismatch" || p.Errors[0].Rule != "usernameMismatch" {
+		t.Fatalf("unconfirmed: %+v", p)
+	}
+	if strings.Contains(r.body, "someone-else") {
+		t.Fatal("the export's username reached the response")
+	}
+	if entries, err := os.ReadDir(filepath.Join(dataDir, "tmp")); err != nil || len(entries) != 0 {
+		t.Fatalf("the temp directory after the refusal: %v %v", entries, err)
+	}
+	if r := call(t, http.MethodGet, base+"/api/imports/1", cookie, ""); r.status != 404 {
+		t.Fatalf("an import was recorded: %d %s", r.status, r.body)
+	}
+
+	r = postExport(t, base+"/api/imports?confirmUsernameMismatch=true", cookie, export)
+	location := r.header.Get("Location")
+	if r.status != 202 || !strings.HasPrefix(location, "/api/imports/") {
+		t.Fatalf("confirmed: %d %q %s", r.status, location, r.body)
+	}
+	if j := pollImport(t, base+location, cookie); j.Status != "ok" || j.Inserted != 3 {
+		t.Fatalf("the confirmed import: %+v", j)
 	}
 }
