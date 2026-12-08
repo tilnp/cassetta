@@ -1732,7 +1732,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       (`interrupted`); startup fails interrupted runs and clears stale staging. Tests per case
 - [x] 26. Scheduler `NextRun`: local midnight + k × interval in the zone. Tests: each interval; a DST day each way
       (Europe/Ljubljana); a zone whose midnight a DST change skips
-- [ ] 27. Scheduler loop with a fake clock: fires at `NextRun`; off → no run; a schedule change and a zone change wake
+- [x] 27. Scheduler loop with a fake clock: fires at `NextRun`; off → no run; a schedule change and a zone change wake
       it without a restart; Close ends it. Tests
 - [ ] 28. Spec first: `POST /api/syncs`, `GET /api/syncs`, `GET /api/syncs/{id}` in `docs/api/openapi.yaml`;
       `make gen`
