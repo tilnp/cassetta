@@ -3,6 +3,7 @@ package lbexport
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 )
@@ -17,6 +18,7 @@ var ErrLineTooLong = errors.New("lbexport: a line over the length limit")
 type lineReader struct {
 	br      *bufio.Reader
 	maxLine int
+	lines   int // lines read, blank ones included: the context is checked every cancelEvery
 }
 
 func newLineReader(maxLine int) *lineReader {
@@ -28,9 +30,14 @@ func newLineReader(maxLine int) *lineReader {
 func (l *lineReader) reset(r io.Reader) { l.br.Reset(r) }
 
 // next returns the next non-blank line without its line break, or io.EOF after the last one. The line is valid
-// until the next call.
-func (l *lineReader) next() ([]byte, error) {
+// until the next call. Every cancelEvery lines read, blank ones included, it returns ctx's error if it has one.
+func (l *lineReader) next(ctx context.Context) ([]byte, error) {
 	for {
+		if l.lines++; l.lines%cancelEvery == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		raw, err := l.br.ReadSlice('\n')
 		switch {
 		case errors.Is(err, bufio.ErrBufferFull):
