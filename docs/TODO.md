@@ -19,7 +19,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M3 | Persistence + ingest | 1 | done | #4 |
 | M4 | Auth, first-run setup, settings | 1 | done | #5 |
 | M5 | Export import | 1 | done | #6 |
-| M6 | Sync with ListenBrainz | 1 | todo | |
+| M6 | Sync with ListenBrainz | 1 | in progress | |
 | M7 | Stats API | 1 | todo | |
 | M8 | Frontend, iteration 1 | 1 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -34,7 +34,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 |---|---|---|---|---|---|
 | First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | in progress (API done in M4, UI in M8) | #5 (API) |
 | ListenBrainz export import (secure) | P0 | 1 | M5, M8 | in progress (API done in M5, UI in M8) | #6 (API) |
-| Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | todo | |
+| Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | in progress (API in M6, UI in M8) | |
 | Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | in progress | |
 | Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | todo | |
 | Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | in progress (setting and enforcement done in M4) | #5 (M4 part) |
@@ -913,7 +913,7 @@ stored zone.
 - **Next:** the owner answers question 18; a session resolves it on this branch and marks the PR ready. M4 after
   the merge.
 
-## M4 Auth, setup, settings (done, PR #5)
+## M4 Auth, setup, settings (done, PR #5 merged 2026-12-07)
 
 Re-checked against ADR-0002/0004/0012/0014/0015/0016/0017/0020/0021/0024/0025 and schema.md on 2026-12-07. The
 parameters ADR-0015 left open are fixed in its [M4 amendment](adr/0015-auth-and-roles.md#amendment-2026-12-07-m4-details),
@@ -1303,7 +1303,7 @@ Slices:
 - **Next:** the owner reviews PR #5. M5 after the merge.
 - **Open:** none.
 
-## M5 Export import (done, PR #6)
+## M5 Export import (done, PR #6 merged 2026-12-08)
 
 Slices re-checked against ADR-0003/0006/0017/0018/0020/0023/0025 and docs/schema.md at the start (2026-12-08).
 Choices made inside the ADRs (the PR lists them):
@@ -1643,37 +1643,111 @@ wait, never real seconds. Then `/security-review` on the commits since `dac5554`
 
 ## M6 Sync
 
-- [ ] Fake ListenBrainz server for tests (Go tests reach it through an injected client)
-- [ ] Outbound HTTP client (ADR-0020): host allowlist (ListenBrainz API). Test: any other host refused
-- [ ] Redirects re-checked against the allowlist. Test: a redirect off the allowlist is refused
-- [ ] Private, loopback and link-local addresses refused after DNS resolution. Tests per range, incl. an allowlisted
-      name resolving to `127.0.0.1`
-- [ ] `e2e` build tag (ADR-0020): only `-tags e2e` builds read `CASSETTA_E2E_LB_BASE_URL` and allow loopback.
-      Test in the default build: with the variable set, the client still targets the real host and refuses
-      loopback. Playwright's fake LB server is reached this way
-- [ ] `lbclient`: fetch a page by `max_ts`; timeouts; never `min_ts` + `max_ts` together
-- [ ] Same-second listens across page boundaries; test: none lost or duplicated
-- [ ] 429 with `X-RateLimit-Reset-In`; bounded retries with backoff; test: gives up after the bound
-- [ ] `listen-count`
-- [ ] Incremental sync with a 7-day lookback: late listens caught; re-mapped listens keep their ids, get the new
-      mapping and are re-resolved (`sync_runs.updated`); ends with `AfterBulkWrite(incremental)`
-- [x] Orphan cleanup after re-resolution. Test: a listen re-mapped to a new credit removes the old credit when no
-      listen uses it any more, and keeps it when another listen does (done in M3: `TestReresolveCleansUpOldCredit`)
-- [ ] Full / range sync through `staging_listens` + atomic swap, then the orphan cleanup and
-      `AfterBulkWrite(swap)`. Test: a failed sync leaves live data byte-identical
-- [ ] Vanished-listens guard: the swap is refused when it would remove more than max(10, 1 % of the range's stored
-      listens). Tests on both sides of the threshold
-- [ ] Reconciliation (ADR-0006): `lb_count = local_count + rejected`; a mismatch is a difference above max(5, 0.1 %
-      of `lb_count`). Tests on both sides of the threshold; a mismatch is stored and flagged
-- [ ] Rejections per reason in `sync_runs.rejected`
-- [ ] Scheduler: reads the schedule setting, fires in the configured timezone. Tests with a fake clock: each
-      interval, a DST day, a schedule change applies without a restart
-- [ ] Manual trigger: admin only, rate-limited (429 + `Retry-After`)
-- [ ] Job lock: a manual trigger while any job holds the lock → 409; a scheduled run → a `skipped` run is recorded.
-      Race test (`-race`): an import and a sync started together, exactly one runs
-- [ ] `sync_runs` status: running → ok / failed, counts, error class only (no upstream text); test the failed path
-- [ ] `/readyz` reports `lastSync {at, ok}` from the latest finished run that wasn't skipped (`null` before the
-      first); a failed sync keeps 200
+Slices re-checked against ADR-0003/0006/0012/0013/0016/0017/0020/0021/0023/0025/0028 and docs/schema.md at the start
+(2026-12-08), and against ListenBrainz's API docs (core API, rate limiting): `max_ts` and `min_ts` are exclusive and
+may not be sent together, at most 1,000 listens a request, newest first; at most one call per second; 429 with
+`X-RateLimit-Reset-In` (seconds). Choices made inside the ADRs (the PR lists them):
+
+- `internal/outbound` is the allowlisted HTTP client (ADR-0020), shared with cover art (M12): https to an allowlisted
+  host on its default port only, the address checked after DNS resolution when it is dialled, no proxy from the
+  environment, redirects through the same checks. `internal/lbclient` uses it with `api.listenbrainz.org`.
+- Paging: `max_ts` = the page's oldest second + 1, so that second is fetched again and its listens deduplicated
+  against the previous page's; when a page is all one second, the next request starts below it. A full page that is
+  all one second (more than 1,000 listens in one second) can't be paged through: the rest of that second is skipped
+  and logged, and the reconciliation would show it.
+- Requests at least 1 s apart (LB's rule); `X-RateLimit-Remaining: 0` waits `X-RateLimit-Reset-In`; up to 5 attempts
+  per request for a 429, a 5xx or a network error (a 429 waits `X-RateLimit-Reset-In`, at most 60 s; others back off
+  2, 4, 8, 16 s); a 404 is the user not found. A response body is capped at 16 MiB.
+- Error classes in `sync_runs.error`: `unreachable`, `rate_limited`, `upstream` (a status or body LB shouldn't send),
+  `user_not_found`, `vanished_guard`, `interrupted`, `internal`.
+- The manual trigger is `POST /api/syncs` (`mode`: `incremental`, `full`, or `range` with `from` and `to`), 202 and
+  the run; `GET /api/syncs` lists the latest runs and `GET /api/syncs/{id}` reads one. Rate limit: 5, then one per
+  10 minutes (as uploads); a 409 for the job lock gives the token back.
+- The scheduler runs incremental syncs at local midnight + k × interval in the configured zone; a local time a DST
+  change skips runs at the instant `time.Date` maps it to, one that repeats runs once. A schedule or zone change
+  wakes it.
+- No migration: `sync_runs` and `staging_listens` exist since M3. A mismatch is not stored as a flag but derived
+  from the stored `lb_count`, `local_count` and `rejected`.
+
+- [ ] 1. `outbound.Public(addr)`: false for loopback, private (RFC 1918, ULA), link-local, unspecified, multicast,
+      broadcast, CGNAT, "this network", IETF protocol assignments, benchmarking, reserved, and IPv4 inside IPv6
+      (mapped, NAT64, 6to4) when the IPv4 is one of those. Test: a table per range, and public addresses allowed
+- [ ] 2. `outbound.NewClient(Policy)`: the dialler refuses a non-public address after DNS resolution; no proxy. Tests:
+      an allowlisted name resolving to `127.0.0.1` (`localhost`) and an IP literal are refused before a connection;
+      the transport has no proxy
+- [ ] 3. Host allowlist: only https, an allowlisted host and its default port. Test: another host, scheme or port
+      refused before any dial (the test server sees nothing)
+- [ ] 4. Redirects re-checked against the allowlist, at most 5. Tests: a redirect off the allowlist is refused (the
+      target sees nothing); one on it is followed
+- [ ] 5. `internal/lbfake`, the fake ListenBrainz server: listens newest first, `max_ts`/`min_ts` exclusive, both
+      together → 400, `count` default 25 and capped at 1,000, `listen-count`, 404 for an unknown user, 429s with
+      `X-RateLimit-Reset-In` and failures on demand, a request log. Tests per behaviour
+- [ ] 6. `lbclient` endpoint by build: the default build's base URL is the constant `https://api.listenbrainz.org`
+      and loopback is refused; only `-tags e2e` reads `CASSETTA_E2E_LB_BASE_URL` and allows loopback. Test in the
+      default build: with the variable set, the client still targets the real host and refuses loopback. Test with
+      `-tags e2e` (`make go-test` runs the package with the tag too): the variable is used
+- [ ] 7. `lbclient.Listens`: one page by `max_ts` and `count` (never `min_ts`), the username escaped as a path
+      segment, the User-Agent, the body capped and decoded strictly to raw listen objects; 404 → `ErrUserNotFound`,
+      another status or a bad body → `ErrUpstream`. Tests per case, incl. a username with `/`, `?`, `#` and `%`
+- [ ] 8. Pacing: requests at least 1 s apart, and `X-RateLimit-Remaining: 0` waits `X-RateLimit-Reset-In`. Tests with
+      a fake clock
+- [ ] 9. 429 and retries: a 429 waits `X-RateLimit-Reset-In` (capped) and retries; a 5xx or network error backs off;
+      gives up after 5 attempts (`ErrRateLimited`, `ErrUpstream`, `ErrUnreachable`); a cancelled context ends a
+      wait. Tests with a fake clock: the waits and the bound
+- [ ] 10. `lbclient.ListenCount`. Tests: the count; 404; a bad body
+- [ ] 11. `lbclient.Walk`: pages backward from a bound down to a stop second, decoding each listen (malformed ones
+      reported as such), deduplicating the refetched boundary second; ends at an empty page. Tests: same-second
+      listens across page boundaries with a small page size, none lost or duplicated; the stop second; a page all
+      one second; a full page all one second skipped and logged; no request with `min_ts`
+- [ ] 12. Sync run store: create (running or skipped), progress, finish (ok or failed with a class, counts,
+      `lb_count`/`local_count`), read, the latest runs of an account, the latest finished non-skipped run, fail the
+      interrupted ones. Tests
+- [ ] 13. Listen queries for sync: the account's newest `listened_at` and listen count. Tests
+- [ ] 14. `ingest.IngestTx`: a batch inside the caller's transaction (`IngestBatch` wraps it). Test: two batches in
+      one transaction that then fails leave nothing
+- [ ] 15. Incremental sync job: from now back to the newest stored listen − 7 days, each page through `IngestTx`
+      (origin `api`), progress per page, `AfterBulkWrite(sync)` when something changed, the run ok with its counts
+      and rejections per reason. Tests: a late listen caught; a re-mapped listen keeps its id, gets the new mapping
+      and is re-resolved (`updated`); rejections stored per reason
+- [ ] 16. Staging store: stage a page (a listen staged twice keeps the newer copy), read staged listens in id order
+      by chunks, clear a run's, clear those of finished runs. Tests
+- [ ] 17. `ingest.RemoveTx`: delete listens and clean up what they leave (orphans, MBIDs, compilation flags, display
+      names). Test: an entity only the removed listen used is gone, a name recounts, `cassetta check` passes
+- [ ] 18. Vanished listens: the account's stored listens in a range that the run didn't stage, and the range's
+      count. Test
+- [ ] 19. Full and range sync: staged, then swapped in one transaction (vanished removed, staged listens through
+      `IngestTx`, staging cleared), then `AfterBulkWrite(swap)`. Tests: a sync failing in the fetch or in the swap
+      leaves live data byte-identical (every table dumped); re-mapped listens keep their ids; a range sync touches
+      nothing outside its range
+- [ ] 20. Vanished-listens guard: the swap is refused (`vanished_guard`, live data unchanged, the count stored) above
+      max(10, 1 % of the range's stored listens). Tests on both sides of the threshold
+- [ ] 21. Reconciliation after a full sync: `lb_count` read after the swap, `local_count`, a mismatch when
+      |`lb_count` − `local_count` − rejected| > max(5, 0.1 % of `lb_count`). Tests on both sides; a mismatch is
+      stored and flagged (`Run.Mismatch`) and logged; LB failing here leaves the run ok, unreconciled
+- [ ] 22. Manual trigger: admin only, 503 after Close, 409 without an account, 429 + `Retry-After` past the rate
+      limit, 409 while any job holds the lock (the token given back). Tests per case
+- [ ] 23. Job lock race (`-race`): an import and a sync started together, exactly one runs
+- [ ] 24. Scheduled run: incremental; the lock taken → a `skipped` run; before setup → nothing. Tests
+- [ ] 25. Failures: each error class stored, no upstream text in the run or the log; Close interrupts a running sync
+      (`interrupted`); startup fails interrupted runs and clears stale staging. Tests per case
+- [ ] 26. Scheduler `NextRun`: local midnight + k × interval in the zone. Tests: each interval; a DST day each way
+      (Europe/Ljubljana); a zone whose midnight a DST change skips
+- [ ] 27. Scheduler loop with a fake clock: fires at `NextRun`; off → no run; a schedule change and a zone change wake
+      it without a restart; Close ends it. Tests
+- [ ] 28. Spec first: `POST /api/syncs`, `GET /api/syncs`, `GET /api/syncs/{id}` in `docs/api/openapi.yaml`;
+      `make gen`
+- [ ] 29. Handlers. Tests through the handler with the real service and the fake LB: trigger → 202 + `Location` →
+      GET until done; the list; 409, 429 with `Retry-After`, 404
+- [ ] 30. `/readyz` `lastSync {at, ok}` from the latest finished run that wasn't skipped (`null` before the first); a
+      failed sync keeps 200. Tests
+- [ ] 31. `serve` wiring: the sync service and the scheduler, startup cleanup, shutdown (Close interrupts), the
+      settings and timezone services wake the scheduler. Test through `serve` with an injected fake LB client
+- [ ] 32. e2e: `cassetta-e2e fake-lb` (e2e build only) serves `lbfake` with seeded listens; Playwright: setup →
+      `POST /api/syncs` → the run is ok with the listens fetched
+- [ ] 33. Docs: ADR-0017 and ADR-0020 amendments, digest, README (syncing), architecture
+- [ ] Review: `/code-review`, `/security-review` (outbound HTTP) and a fresh `bug-reviewer` pass; a real full sync of
+      the owner's account on top of the imported export (fetched, inserted, updated, reconciliation, duration,
+      `cassetta check`)
 
 ## M7 Stats API
 
@@ -1776,7 +1850,8 @@ already known:
 On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
 from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Questions 20 to 22 come from the M4 review
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
-(2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08).
+(2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
+from ListenBrainz's API docs, read at the start of M6 (2026-12-08).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1806,3 +1881,5 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 | 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | Info level with `aborted=true`; the connection is aborted, no 500 (ADR-0025 amendment) | settled |
 | 23 | `domain/keys.Fold` uses x/text's NFC, which inserts U+034F after 30 combining marks in a row: two canonically equivalent spellings of a name with such a run get different identity keys, so the same artist or title can become two entities (found in the M4 decision review; real names with that many marks in a row are rare). Fix it, which changes key output (key version 2 and a rebuild, ADR-0010/0028), or accept it? | Fix it now as key version 1 (nothing released, no deployed data: no bump), re-pin the golden tables; ADR-0010 explains the approach (owner, 2026-12-08) | settled |
 | 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Keep them fixed constants; ADR-0018 amended (owner, 2026-12-08, PR #6) | settled |
+| 25 | ListenBrainz's API docs ask clients not to page through a user's whole history with the listens endpoint (they point to the export). ADR-0017's full sync does that. Keep it, or replace it (e.g. a fresh export import + an incremental sync)? | Kept as the ADR says, but manual only (the scheduler runs incremental syncs) and paced at one request per second, LB's rule | open |
+| 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | `cassetta/<version>` with no contact until decided: no project URL or personal data is sent. The repo's URL once it is public, or a contact the operator sets (a `CASSETTA_*` variable)? | open |
