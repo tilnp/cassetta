@@ -17,11 +17,13 @@ import (
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
 	"github.com/tilnp/cassetta/internal/joblock"
+	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/auth"
 	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/services/importexport"
 	"github.com/tilnp/cassetta/internal/services/ingest"
+	"github.com/tilnp/cassetta/internal/services/lbsync"
 	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/services/setup"
 	"github.com/tilnp/cassetta/internal/services/timezone"
@@ -103,13 +105,19 @@ func serve(stderr io.Writer) int {
 		return 1
 	}
 
-	// Before the server listens and before the startup zone check takes the job lock: the uploads and imports a
-	// crash interrupted are cleaned up (ADR-0018).
+	// Before the server listens and before the startup zone check takes the job lock: the uploads, imports and syncs
+	// a crash interrupted are cleaned up (ADR-0017, ADR-0018).
 	lock := joblock.New(cfg.DataDir)
-	importSvc := importexport.NewService(store, ingest.NewService(store, logger), lock,
+	ingestSvc := ingest.NewService(store, logger)
+	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
 		logger.Error("import cleanup failed", "err", err)
+		return 1
+	}
+	syncSvc := lbsync.NewService(store, ingestSvc, newLB(logger), lock, lbsync.Options{Logger: logger})
+	if err := syncSvc.CleanUp(ctx); err != nil {
+		logger.Error("sync cleanup failed", "err", err)
 		return 1
 	}
 
@@ -123,25 +131,50 @@ func serve(stderr io.Writer) int {
 
 	healthSvc := health.NewService(store, logger)
 	tzSvc := timezone.NewService(store, lock, logger) // one: a change wakes the startup check
+	settingsSvc := settings.NewService(store)
+	sched := lbsync.NewScheduler(syncConfig(settingsSvc), syncSvc.RunScheduled, lbsync.SchedulerOptions{Logger: logger})
+	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
+	tzSvc.OnChange(sched.Wake)
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
 	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
-		settings: settings.NewService(store), timezone: tzSvc, imports: importSvc,
+		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc,
 	}), logger)
 	// Once the shutdown begins, an upload waiting for the job lock is answered (503) at once, and a running import
-	// is interrupted: neither holds the shutdown up.
+	// or sync is interrupted: none holds the shutdown up.
 	srv.RegisterOnShutdown(importSvc.Close)
+	srv.RegisterOnShutdown(func() { sched.Close(); syncSvc.Close() })
+	sched.Start()
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
 	importSvc.Close() // waits: an interrupted import is recorded (failed, interrupted) before the database closes
-	tzSvc.Close()     // a timezone change the API started finishes; a handler that outlived the shutdown starts none
+	sched.Close()     // waits, as the sync service does: an interrupted sync is recorded before the database closes
+	syncSvc.Close()
+	tzSvc.Close() // a timezone change the API started finishes; a handler that outlived the shutdown starts none
 	if err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1
 	}
 	logger.Info("stopped")
 	return 0
+}
+
+// newLB is the ListenBrainz client serve syncs with: the real API through the allowlisted outbound client
+// (ADR-0020). The tests replace it with one for a fake LB, so that no test reaches ListenBrainz.
+var newLB = func(logger *slog.Logger) lbsync.LB {
+	return lbclient.NewDefault("cassetta/"+version.String(), logger)
+}
+
+// syncConfig reads the scheduler's config from the settings: the schedule and the zone.
+func syncConfig(s *settings.Service) func(context.Context) (lbsync.ScheduleConfig, error) {
+	return func(ctx context.Context) (lbsync.ScheduleConfig, error) {
+		sch, loc, err := s.SyncConfig(ctx)
+		if err != nil {
+			return lbsync.ScheduleConfig{}, err
+		}
+		return lbsync.ScheduleConfig{Enabled: sch.Enabled, IntervalHours: sch.IntervalHours, Zone: loc}, nil
+	}
 }
 
 // ensureRules makes local_ts follow this binary's zone rules (ADR-0014) in the background, holding readiness until
@@ -187,6 +220,7 @@ type services struct {
 	settings api.SettingsService
 	timezone api.TimezoneChanger
 	imports  api.Importer
+	syncs    api.Syncer
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
@@ -202,6 +236,7 @@ func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handl
 		Settings:       svc.settings,
 		Timezone:       svc.timezone,
 		Imports:        svc.imports,
+		Syncs:          svc.syncs,
 		SPA:            web.Dist(),
 	})
 }
