@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/getkin/kin-openapi/routers"
@@ -63,8 +64,10 @@ func checkMediaType(r *http.Request, route *routers.Route) error {
 	return nil
 }
 
-// errUploadTimeout is an upload that took longer than its limit in all.
-var errUploadTimeout = errors.New("api: the upload took longer than its limit")
+// errUploadTimeout is an upload that took longer than its limit in all. It is a deadline error, as the connection's
+// is when the limit ends a read: the service tells it from a client's hang-up by that (net/http cancels the
+// request's context for both).
+var errUploadTimeout = fmt.Errorf("api: the upload took longer than its limit: %w", os.ErrDeadlineExceeded)
 
 // uploadBody is a streamed body: capped (past the cap a read fails with errs.ErrTooLarge), and alive past the
 // server's fixed timeouts while it moves. Before each read the connection's read deadline is set to the idle

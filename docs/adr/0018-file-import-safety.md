@@ -59,7 +59,8 @@ M5 implements the decision as follows; where it is stricter than the text above,
   rule `usernameMismatch`, ADR-0016). Then 202, and the import runs as a background job.
 - **Slow uploads.** The server's fixed timeouts would cut a large upload off: each read moves the connection's read
   deadline 60 s ahead, never past 1 hour from the first read, and the write deadline after it. An upload holds the
-  job lock for at most that long.
+  job lock for at most that long. One that runs past a deadline gets the 400 `read`: net/http cancels the request's
+  context then, as for a client that went away, so the service tells the two apart by the deadline error.
 - **The archive's structure**, checked before `archive/zip` parses anything (it allocates a record for every
   central-directory entry it finds, whatever the end record declares): the end record is the last 22 bytes (no
   archive comment, nothing after it), on a single disk, without zip64 (markers or records); the central directory
