@@ -1276,13 +1276,18 @@ Slices:
       - The keys v1 table's decomposed "Björk" row is rewritten escaped and the table re-pinned. Key output is
         unchanged, and the resolve table holds no raw mark.
       - Done: one row changed in the diff, `Bjo\u0308rk`, and `goldenSHA256[1]` is re-pinned.
-- [ ] `domain/keys`: canonically equivalent spellings with more than 30 combining marks in a row key alike, as key
+- [x] `domain/keys`: canonically equivalent spellings with more than 30 combining marks in a row key alike, as key
       version 1.
       - Test `TestFoldLongMarkRuns`, failing first: pairs with the marks in another order, precomposed vs
         decomposed, and a mark inside the run give the same `Fold`, `Track` and `Release` keys. Two marks of one
         class in another order (not equivalent) stay apart.
       - Escaped golden rows for two such spellings, each with one key; the table re-pinned.
       - ADR-0010 explains the approach.
+      - Done: `nfc` in `fold.go`. When x/text inserted a U+034F, it normalizes the canonical decomposition instead,
+        so the inserted U+034F stays, deterministically.
+        - `TestFoldKeysEquivalentMarkOrdersAlike` adds seeded random runs of up to 80 marks; it fails without the
+          fix.
+        - The two golden rows are escaped; no other row changed. `goldenSHA256[1]` is re-pinned.
 - [ ] Docs: ADR-0010, the open question 23 row, the PR description and the handoff.
 
 ## M5 Export import

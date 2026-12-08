@@ -95,3 +95,29 @@ without a version bump and regenerate the golden table:
   radio edit)" were two tracks). Groups are taken from the end like the tags (a dashed tail needs a spaced dash and
   balanced brackets) and trimmed; brackets inside a group stay. A whole-title tag that falls back is written the
   same way ("[Remastered]" → "(remastered)"). The release key keeps its form: only the edition labels change it.
+
+## Amendment (2026-12-08): long runs of combining marks
+
+Owner decision (M4, open question 23). This is still **key version 1**: nothing has been released and no data is
+deployed, so the golden table is re-pinned and the version is not bumped.
+
+x/text's NFC follows UAX #15's Stream-Safe Text Format. After 30 non-starters (combining marks) in a row it inserts
+U+034F COMBINING GRAPHEME JOINER, and canonical reordering never crosses it. So two canonically equivalent spellings
+with a longer run normalized, and keyed, apart: the same marks in another order, or a precomposed letter at the start
+of the run.
+
+- **Approach:** the fold's two NFC steps (in `clean` and `lower`) go through `nfc`.
+  - It takes x/text's NFC, unless the result holds more U+034F than the input; canonical NFC never adds one.
+  - In that case it normalizes the input's canonical decomposition instead: every character decomposed on its own,
+    then each run of non-starters stably sorted by canonical combining class.
+  - Every canonically equivalent spelling has the same canonical decomposition, so they all get one key.
+- **The key keeps the inserted U+034F.** The result is deterministic, and only names with such a run are affected
+  (in practice none, short of "zalgo" text). Every other input keys exactly as before; the common path only adds a
+  check for U+034F.
+- **Tests:**
+  - `TestFoldLongMarkRuns`: equivalent pairs through `Fold`, `Track` and `Release`, and a non-equivalent order that
+    stays apart.
+  - `TestFoldKeysEquivalentMarkOrdersAlike`: seeded random runs of up to 80 marks.
+  - Two escaped golden rows.
+- **Passwords** handle the same case the other way: ADR-0015 refuses such a password.
+
