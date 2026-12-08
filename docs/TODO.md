@@ -18,7 +18,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
 | M3 | Persistence + ingest | 1 | done | #4 |
 | M4 | Auth, first-run setup, settings | 1 | done | #5 |
-| M5 | Export import | 1 | todo | |
+| M5 | Export import | 1 | in progress | |
 | M6 | Sync with ListenBrainz | 1 | todo | |
 | M7 | Stats API | 1 | todo | |
 | M8 | Frontend, iteration 1 | 1 | todo | |
@@ -33,7 +33,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | Feature | Priority | Iter. | Milestones | Status | PR |
 |---|---|---|---|---|---|
 | First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | in progress (API done in M4, UI in M8) | #5 (API) |
-| ListenBrainz export import (secure) | P0 | 1 | M5, M8 | todo | |
+| ListenBrainz export import (secure) | P0 | 1 | M5, M8 | in progress | |
 | Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | todo | |
 | Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | in progress | |
 | Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | todo | |
@@ -1305,27 +1305,79 @@ Slices:
 
 ## M5 Export import
 
-- [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing
-      left in `/data/tmp`. The upload operation skips `StrictJSON` (which buffers up to 1 MiB and checks a body without
-      a Content-Type, or with "json" in its type, as one JSON value) and gets its own cap (M4 review, pass 3)
-- [ ] Import job takes the global job lock: an upload while any job runs → 409 before anything is written
-- [ ] Import rate limit (ADR-0020): 429 + `Retry-After` past the limit
-- [ ] Magic-byte type check; test: a renamed non-zip → 400
-- [ ] Zip walker: entry cap, name validation, only expected entries, nothing extracted. Test: the temp directory
-      holds only the upload during the walk
-- [ ] Bounded reader: uncompressed bytes counted while reading (per entry and total); test: a lying header is caught
-- [ ] JSONL reader: max line length, strict decode, bad-line count and cap. LB writes `listened_at` as `1678376068.0`
-      (every listen in the M2 scan): an integral float literal is accepted, a fractional one rejected (ADR-0006)
-- [ ] `user.json` username vs. the account: mismatch needs confirmation; test: no confirmation → 409, nothing written
-- [ ] Import job: progress, `export` batches through `IngestBatch`, final report (read, inserted, rejected per
-      reason, duplicates = read − inserted − rejected), then `AfterBulkWrite(import)`. Test: re-importing the same
-      export inserts 0 and changes no row
-- [ ] Temp upload deleted when the job ends (success and failure) and at startup. Test per case
-- [ ] Fuzz tests: zip walker, JSONL reader
-- [ ] Malicious archives: zip bomb, nested zip, `../` and absolute names, truncated archive. Test per fixture: the
-      job fails cleanly, no listen is written, the temp file is gone
-- [ ] Malicious input: huge line, wrong magic, oversize upload. Test per fixture as above
-- [ ] Bounded memory: peak Go heap ≤ 64 MiB while importing an `internal/synth` export of 1M listens
+Slices re-checked against ADR-0003/0006/0017/0018/0020/0023/0025 and docs/schema.md at the start (2026-12-08).
+Choices made inside the ADRs (the PR lists them):
+
+- The upload is `POST /api/imports` with the zip itself as the body (`application/zip`), not multipart: nothing is
+  parsed before the bytes reach the temp file.
+- kin-openapi's request validation reads every body whole (`io.ReadAll`) and `StrictJSON` buffers it: the upload
+  operation skips both. The validator still checks its content type (415).
+- `archive/zip` allocates a record for every central-directory entry it finds before the count can be checked: the
+  walker scans the central directory itself first (bounded, constant memory), so the entry cap holds before
+  `archive/zip` parses anything.
+- A username mismatch without confirmation is a 400 naming `confirmUsernameMismatch` (rule `usernameMismatch`), not
+  a 409: the frontend shows a 409 as "busy" (M8), and the confirmation is a parameter the request lacks.
+- In the request: rate limit, job lock, account, upload, magic bytes, archive structure and `user.json`. Then the job
+  (202) runs a verify pass over every listen line (every limit, the malformed-line cap) before it writes anything,
+  and only then ingests in batches. A malicious archive fails before any listen is written; a database failure after
+  some batches leaves them, and re-importing completes the import (ADR-0006).
+- Default limits (ADR-0018, open question 8): upload 1 GiB, 10,000 entries, uncompressed 1 GiB per entry and 4 GiB in
+  total, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines. Rate limit: 5 uploads, then 1 per 10 minutes.
+
+- [ ] 1. `listen.ReasonMalformed` and `listen.DecodeLB`: one ListenBrainz listen object (an export line; a sync item
+      in M6) → `listen.Raw`, strict through `encoding/json/v2` (exact member names; duplicate members, invalid UTF-8,
+      lone surrogates and anything after the value refused; unknown members ignored). Test: a line shaped like the
+      real export decodes to the expected Raw, `listened_at` kept as its literal (`1678376068.0`); each strictness
+      rule → an error
+- [ ] 2. `DecodeLB`, `additional_info` and `mbid_mapping`: `release_artist_names` joined with ", " when
+      `release_artist_name` is absent; `duration_ms`, else `duration` × 1000; a null mapping; a read member of the
+      wrong type → an error. Test per field
+- [ ] 3. `internal/lbexport` central-directory scan: the end record (no archive comment; zip64), the directory right
+      before it and tiled exactly by its records, at most 10,000 counted before `archive/zip` parses anything. Tests:
+      a Go-written zip passes with `archive/zip`'s count; truncated, commented, prepended data, extra records past the
+      declared directory, 10,001 entries → refused
+- [ ] 4. Entry names and selection: absolute, `..`, `.`, empty segments, backslash, NUL, invalid UTF-8 and duplicate
+      names refused; an encrypted expected entry or one with a method other than store or deflate refused; only
+      `user.json` and `listens/**.jsonl` are read. Test per rule
+- [ ] 5. Bounded reader: uncompressed bytes counted while reading, per entry and in total. Test: a header that lies
+      (claims 1 TiB, or less than the data) is caught
+- [ ] 6. `user.json`: bounded, strict, `username` required. Tests: missing, wrong type, oversize
+- [ ] 7. JSONL line reader: maximum line length (exact boundary), CRLF, blank lines skipped, a last line without a
+      newline; a longer line → an error. Tests
+- [ ] 8. Walk: every line of the listen entries in archive order, through the bounded reader; an entry whose data
+      starts with a zip signature → a nested-archive error. Tests
+- [ ] 9. Fuzz tests: the walker (any bytes: no panic, the limits hold), the line reader, `DecodeLB`
+- [ ] 10. Migration 00002: `import_jobs.total` (the listens the verify pass counted, for progress). Test: migrate up
+      from 00001; docs/schema.md
+- [ ] 11. Import job store: create, progress, finish, read, fail the interrupted ones. Tests
+- [ ] 12. Service upload: admin only, streamed to `<data dir>/tmp/import-*.zip` under the cap; magic bytes checked
+      before anything is written. Tests: oversize → `ErrTooLarge` and nothing left in tmp; a renamed non-zip → 400
+      `zip`, no file
+- [ ] 13. Job lock: an upload while any job runs → `ErrBusy` (409) before the body is read. Test
+- [ ] 14. Rate limit (ADR-0020): 429 + `Retry-After` past the limit. Test with a fake clock
+- [ ] 15. Structure and `user.json` checked in the request: an invalid archive → 400 `archive`, a zip that isn't an
+      export → 400 `export`, no current account → 409; the temp file removed. Tests
+- [ ] 16. Username: a mismatch without confirmation → 400, nothing written, temp removed; with it the job starts; case
+      is ignored. Tests
+- [ ] 17. Job: verify pass, then `export` batches through `IngestBatch`, progress per batch, final report (read,
+      inserted, rejected per reason, duplicates = read − inserted − rejected), then `AfterBulkWrite(import)`. Test:
+      re-importing the same export inserts 0 and changes no row
+- [ ] 18. Temp upload deleted when the job ends (success and failure) and at startup; `Close` cancels a running job
+      (failed, `interrupted`); interrupted jobs are failed at startup. Test per case
+- [ ] 19. Malicious archives: zip bomb, overlapping-entry bomb, nested zip, `../` and absolute names, truncated
+      archive. Test per fixture: the import fails cleanly, no listen is written, the temp file is gone, the lock free
+- [ ] 20. Malicious input: huge line, wrong magic, oversize upload, too many malformed lines. Test per fixture as above
+- [ ] 21. Spec first: `POST /api/imports` and `GET /api/imports/{id}` in `docs/api/openapi.yaml`; `make gen`
+- [ ] 22. Streamed upload in the api: skips `StrictJSON` and body validation (test: the validator reads no byte),
+      content type checked (415), `MaxBytesReader` and a Content-Length precheck (413), read deadline extended per
+      read, write deadline after the body. Tests
+- [ ] 23. Handlers and `serve` wiring (tmp dir, startup cleanup, `Close` on shutdown). Test: through the handler with
+      the real service, upload → 202 → GET until `ok`
+- [ ] 24. `synth` export writer; bounded memory: peak Go heap ≤ 64 MiB while importing a 1M-listen synthetic export
+      (`make bench`)
+- [ ] 25. Docs: README, architecture, ADR-0018 amendment (defaults, verify pass, central-directory scan), digest
+- [ ] Review: `/code-review`, `/security-review` and a fresh `bug-reviewer` pass focused on the import; a real import
+      of the local export (duration, peak heap, counts, `cassetta check`)
 
 ## M6 Sync
 
