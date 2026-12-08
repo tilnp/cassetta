@@ -1513,12 +1513,17 @@ Slices, each test first:
         `confirmUsernameMismatch=true` gets 202, then the import is ok.
       - Done: `TestServeAsksToConfirmAnotherUsersExport` (cmd/cassetta) covers both paths; the unconfirmed upload
         leaves no temp file and no import; the service test checks the type.
-- [ ] 4. Upload guard: one upload or import at a time (409 before the body is read). The job lock is taken after the
+- [x] 4. Upload guard: one upload or import at a time (409 before the body is read). The job lock is taken after the
       upload is received and validated, and the job holds it until it ends. If another job holds it then: 409, the
       upload deleted.
       - Test: a slow upload doesn't block a sync; the job lock is free while the body is read.
       - Test: a job that holds the lock when the upload is complete refuses it cleanly.
       - Test: a second upload during an upload or an import is refused before it is read.
+      - Done: `TestASlowUploadDoesNotBlockASync`, `TestStartTakesTheLockOnceTheUploadIsChecked` (a broken upload
+        gets its 400 while the lock is held; a good one is read whole, then 409, deleted),
+        `TestStartRefusesWhileAnImportRuns`. Also: the account is read before the upload (409 before setup) and
+        checked again under the job lock, where M9's user change will run (`TestStartRechecksTheAccountUnderTheLock`:
+        409 if it changed). The spec's order of checks follows.
 - [ ] 5. Docs: the ADR-0018 amendment (fixed limits, the problem type, the guard and the order of the checks), the
       digest, README, architecture, and question 24 marked decided.
 - [ ] 6. `/security-review` on these changes, the PR description, the handoff.

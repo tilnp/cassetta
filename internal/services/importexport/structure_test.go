@@ -36,8 +36,8 @@ func zipOf(t *testing.T, files ...[2]string) []byte {
 // refusedCleanly checks a refused Start left nothing: no temp file, the lock free, no job, no listen.
 func refusedCleanly(t *testing.T, f fixture) {
 	t.Helper()
-	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.lockFree(t) {
-		t.Fatalf("left %q, or the lock held", names)
+	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.idle(t) {
+		t.Fatalf("left %q, or the lock or the upload guard held", names)
 	}
 	if n := f.count(t, "SELECT (SELECT count(*) FROM import_jobs) + (SELECT count(*) FROM listens)"); n != 0 {
 		t.Fatalf("%d jobs and listens written", n)

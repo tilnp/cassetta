@@ -339,13 +339,16 @@ paths:
         The body is the export zip as downloaded from ListenBrainz (`Content-Type: application/zip`, 415 otherwise),
         streamed to a temp file under the upload cap (413 past it: 1 GiB); the server reads no part of it into
         memory and does not validate it as a schema. Checked in the request, in this order, each refusal leaving
-        nothing behind: 409 while another job (an import, a sync, a rebuild) holds the job lock or before setup, both
-        before the body is read; 429 past the upload rate limit (5, then one per 10 minutes); 400 `zip` (no zip by
-        its magic bytes), `read` (the body broke off), `archive` (a zip the import refuses: malformed, truncated,
-        unsafe or unsupported) or `export` (no `user.json` naming a valid username); 400 of the problem type
-        `username-mismatch` (docs/api/problems.md), naming `confirmUsernameMismatch` (rule `usernameMismatch`), when
-        the export is another ListenBrainz user's and the query doesn't confirm it: the same upload with
-        `confirmUsernameMismatch=true` imports it; 503 once the server is shutting down.
+        nothing behind: 503 once the server is shutting down; 409 while another upload is received or its import
+        runs (one at a time), or before setup, both before the body is read; 429 past the upload rate limit (5, then
+        one per 10 minutes); 400 `zip` (no zip by its magic bytes), `read` (the body broke off), `archive` (a zip the
+        import refuses: malformed, truncated, unsafe or unsupported) or `export` (no `user.json` naming a valid
+        username); 400 of the problem type `username-mismatch` (docs/api/problems.md), naming
+        `confirmUsernameMismatch` (rule `usernameMismatch`), when the export is another ListenBrainz user's and the
+        query doesn't confirm it: the same upload with `confirmUsernameMismatch=true` imports it. The upload holds no
+        job lock while it is received, so a slow upload blocks no sync: the lock is taken once the upload is checked,
+        and while another job (a sync, a rebuild) holds it then, the upload is refused with 409 and deleted (it has
+        counted against the rate limit); also 409 if the account changed during the upload.
 
         Then 202: the import runs in the background under the job lock (ADR-0017). It first reads every listen line
         under every limit (ADR-0018) and fails before it writes anything when one is broken: the archive

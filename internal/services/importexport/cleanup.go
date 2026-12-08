@@ -12,7 +12,9 @@ import (
 
 // CleanUp prepares the import at startup, before the server listens (ADR-0018): it creates TmpDir (owner only),
 // deletes the uploads a crash left behind there and fails their jobs as interrupted. It does so under the job lock;
-// while another process holds the lock, an import there may own those uploads and CleanUp leaves them.
+// while another process holds the lock, an import there may own those uploads and CleanUp leaves them. An upload
+// another process still receives holds no job lock: deleting it does that process no harm, since it writes and
+// reads the upload through the file it has open, and a missing file is no error when it ends.
 func (s *Service) CleanUp(ctx context.Context) error {
 	dir := s.opts.TmpDir
 	if err := os.MkdirAll(dir, 0o700); err != nil {
