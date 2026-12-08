@@ -2,6 +2,7 @@
 package account
 
 import (
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -34,3 +35,7 @@ func UsernameRule(s string) string {
 	}
 	return ""
 }
+
+// SameUser reports whether two ListenBrainz usernames name the same user: ListenBrainz looks usernames up without
+// case. An import compares its export's username with the account's (ADR-0016). It derives no key.
+func SameUser(a, b string) bool { return strings.EqualFold(a, b) }
