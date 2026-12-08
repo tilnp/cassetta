@@ -1,0 +1,150 @@
+package lbsync
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"strconv"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/lbclient"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// swapChunk is how many staged listens the swap reads and ingests at a time.
+const swapChunk = 1000
+
+// staged runs a full or range sync (ADR-0017): what LB has in the range is staged, then swapped in.
+func (s *Service) staged(ctx context.Context, j *job) error {
+	if err := s.stage(ctx, j); err != nil {
+		return err
+	}
+	return s.swap(ctx, j)
+}
+
+// stage fetches the job's window into staging_listens, page by page; a listen ingest would reject is counted
+// here and never staged.
+func (s *Service) stage(ctx context.Context, j *job) error {
+	return s.lb.Walk(ctx, j.account.LBUsername, j.window, func(page []lbclient.Listen) error {
+		batch := make([]persistence.StagedListen, 0, len(page))
+		for _, l := range page {
+			j.counts.Fetched++
+			if l.Malformed {
+				j.counts.Rejected[listen.ReasonMalformed]++
+				continue
+			}
+			ts, reason := listen.Validate(l.Raw)
+			if reason != listen.Valid {
+				j.counts.Rejected[reason]++
+				continue
+			}
+			batch = append(batch, stagedOf(l.Raw, ts))
+		}
+		if err := s.store.StageListens(ctx, j.id, batch); err != nil {
+			return err
+		}
+		return s.store.UpdateSyncProgress(ctx, j.id, j.counts)
+	})
+}
+
+// swapped is what a committed swap did.
+type swapped struct {
+	inserted, updated, vanished int
+	rejected                    map[listen.Reason]int
+}
+
+// swap replaces the range's listens with the staged ones in one transaction: each staged listen goes through the
+// ingest path as a sync's (new ones inserted, re-mapped ones updated in place), then the stored listens of the
+// range that weren't staged are removed with what only they used, and the staging is cleared. The job counts
+// only a committed swap.
+func (s *Service) swap(ctx context.Context, j *job) error {
+	var done swapped
+	err := s.store.Write(ctx, func(tx persistence.Tx) error {
+		done = swapped{rejected: map[listen.Reason]int{}}
+		afterTS, afterMSID := int64(math.MinInt64), ""
+		for {
+			chunk, err := tx.StagedListens(ctx, j.id, afterTS, afterMSID, swapChunk)
+			if err != nil {
+				return err
+			}
+			if len(chunk) == 0 {
+				break
+			}
+			batch := make([]listen.Raw, len(chunk))
+			for i, st := range chunk {
+				if batch[i], err = rawOf(st); err != nil {
+					return err
+				}
+			}
+			res, err := s.ingester.IngestTx(ctx, tx, j.account.ID, listen.OriginAPI, batch)
+			if err != nil {
+				return err
+			}
+			done.inserted += res.Inserted
+			done.updated += res.Updated
+			for r, n := range res.Rejected {
+				done.rejected[r] += n
+			}
+			last := chunk[len(chunk)-1]
+			afterTS, afterMSID = last.ListenedAt, last.RecordingMSID
+		}
+		ids, err := tx.VanishedListens(ctx, j.id, j.account.ID, j.from, j.to)
+		if err != nil {
+			return err
+		}
+		if done.vanished, err = s.ingester.RemoveTx(ctx, tx, ids); err != nil {
+			return err
+		}
+		return tx.ClearStaging(ctx, j.id)
+	})
+	if err != nil {
+		return err
+	}
+	j.add(done.inserted, done.updated, done.rejected)
+	j.counts.Vanished += int64(done.vanished)
+	return nil
+}
+
+// stagedOf is a valid listen as ingest would store it: listened_at parsed, inserted_at and duration_ms bounded,
+// the lists in canonical JSON.
+func stagedOf(r listen.Raw, listenedAt int64) persistence.StagedListen {
+	return persistence.StagedListen{
+		ListenedAt: listenedAt, RecordingMSID: r.RecordingMSID, InsertedAt: listen.InsertedAt(r.InsertedAt),
+		ArtistName: r.ArtistName, TrackName: r.TrackName, ReleaseName: r.ReleaseName,
+		ReleaseArtistName: r.ReleaseArtistName, ArtistNames: credits.CanonicalNames(r.ArtistNames),
+		ReleaseGroupMBID: r.ReleaseGroupMBID, DurationMS: listen.DurationMS(r.DurationMS),
+		Mapping: persistence.MappingColumns{
+			RecordingMBID: r.Mapping.RecordingMBID, ReleaseMBID: r.Mapping.ReleaseMBID,
+			CAAReleaseMBID: r.Mapping.CAAReleaseMBID, ArtistMBIDs: credits.CanonicalNames(r.Mapping.ArtistMBIDs),
+			MBArtists: credits.CanonicalMBArtists(r.Mapping.MBArtists),
+		},
+	}
+}
+
+// rawOf is a staged listen as the listen it was staged from: ingesting it stores what ingesting that would.
+func rawOf(st persistence.StagedListen) (listen.Raw, error) {
+	names, err := credits.ParseNames(st.ArtistNames)
+	if err != nil {
+		return listen.Raw{}, fmt.Errorf("lbsync: staged artist_names: %w", err)
+	}
+	mbids, err := credits.ParseNames(st.Mapping.ArtistMBIDs)
+	if err != nil {
+		return listen.Raw{}, fmt.Errorf("lbsync: staged artist_mbids: %w", err)
+	}
+	mb, err := credits.ParseMBArtists(st.Mapping.MBArtists)
+	if err != nil {
+		return listen.Raw{}, fmt.Errorf("lbsync: staged mb_artists: %w", err)
+	}
+	return listen.Raw{
+		ListenedAt: json.Number(strconv.FormatInt(st.ListenedAt, 10)), RecordingMSID: st.RecordingMSID,
+		InsertedAt: st.InsertedAt, ArtistName: st.ArtistName, TrackName: st.TrackName, ReleaseName: st.ReleaseName,
+		ReleaseArtistName: st.ReleaseArtistName, ArtistNames: names, ReleaseGroupMBID: st.ReleaseGroupMBID,
+		DurationMS: st.DurationMS,
+		Mapping: listen.Mapping{
+			RecordingMBID: st.Mapping.RecordingMBID, ReleaseMBID: st.Mapping.ReleaseMBID,
+			CAAReleaseMBID: st.Mapping.CAAReleaseMBID, ArtistMBIDs: mbids, MBArtists: mb,
+		},
+	}, nil
+}

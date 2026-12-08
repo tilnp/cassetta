@@ -1,0 +1,219 @@
+package lbsync
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/ingest"
+)
+
+// ADR-0017: a full sync stages what LB has and swaps it in: new listens inserted, re-mapped ones updated in place
+// (their ids kept), the stored ones LB no longer has removed with what only they used; then ANALYZE.
+func TestFullSyncSwapsIn(t *testing.T) {
+	f := newFixture(t)
+	kept, remapped, gone := raw(4*day, "kept", "A", "T"), raw(3*day, "remapped", "B", "U"), raw(2*day, "gone", "Solo", "V")
+	f.importListens(t, kept, remapped, gone)
+	ids := sqlStrings(t, f.db, "SELECT id || ' ' || recording_msid FROM listens WHERE recording_msid != 'gone' ORDER BY id")
+	lbCopy := remapped
+	lbCopy.Mapping = listen.Mapping{RecordingMBID: "11111111-1111-1111-1111-111111111111"}
+	f.onLB(kept, lbCopy, raw(day, "new", "A", "W"), raw(100*day, "old", "C", "X"))
+
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncOK || run.Error != "" {
+		t.Fatalf("run %+v", run)
+	}
+	if run.Fetched != 4 || run.Inserted != 2 || run.Updated != 1 || run.Vanished != 1 {
+		t.Fatalf("fetched %d inserted %d updated %d vanished %d, want 4 2 1 1", run.Fetched, run.Inserted, run.Updated,
+			run.Vanished)
+	}
+	got := sqlStrings(t, f.db, "SELECT recording_msid || ' ' || origin FROM listens ORDER BY listened_at")
+	if want := []string{"old api", "kept export", "remapped export", "new api"}; !slices.Equal(got, want) {
+		t.Fatalf("listens %q, want %q", got, want)
+	}
+	if after := sqlStrings(t, f.db, "SELECT id || ' ' || recording_msid FROM listens WHERE recording_msid IN ('kept', 'remapped') ORDER BY id"); !slices.Equal(after, ids) {
+		t.Fatalf("ids %q, want %q kept", after, ids)
+	}
+	if n := sqlStrings(t, f.db, "SELECT COUNT(*) || '' FROM artists WHERE name = 'Solo'"); n[0] != "0" {
+		t.Fatal("the vanished listen's artist stays")
+	}
+	if n := sqlStrings(t, f.db, "SELECT COUNT(*) || '' FROM staging_listens"); n[0] != "0" {
+		t.Fatalf("%s staged listens left", n[0])
+	}
+	if kinds := f.store.Kinds(); !slices.Equal(kinds, []persistence.BulkKind{persistence.BulkSwap}) {
+		t.Fatalf("AfterBulkWrite %v, want swap", kinds)
+	}
+	noViolations(t, f)
+}
+
+// A sync that changes nothing refreshes no statistics.
+func TestFullSyncNothingChanged(t *testing.T) {
+	f := newFixture(t)
+	l := raw(day, "a", "A", "T")
+	f.importListens(t, l)
+	f.onLB(l)
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncOK || run.Fetched != 1 || run.Inserted+run.Updated+run.Vanished != 0 {
+		t.Fatalf("run %+v", run)
+	}
+	if kinds := f.store.Kinds(); len(kinds) != 0 {
+		t.Fatalf("AfterBulkWrite %v", kinds)
+	}
+}
+
+// Rejected listens are counted once, at staging; they never reach the listens.
+func TestFullSyncCountsRejections(t *testing.T) {
+	f := newFixture(t)
+	frac := raw(2*day, "frac", "A", "T")
+	frac.ListenedAt += ".5"
+	f.onLB(raw(day, "ok", "A", "T"), frac, raw(3*day, "", "A", "T"), raw(4*day, "blank", " ", "T"),
+		raw(5*day, "ok2", "B", "U"))
+	f.fake.Add("rob", fmt.Appendf(nil, `{"listened_at": %d, "track_metadata": "not an object"}`,
+		testNow.Add(-3*day-day/2).Unix()))
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	want := map[listen.Reason]int64{
+		listen.ReasonMissingMSID: 1, listen.ReasonBlankArtist: 1, listen.ReasonFractional: 1, listen.ReasonMalformed: 1,
+	}
+	if run.Status != persistence.SyncOK || run.Fetched != 6 || run.Inserted != 2 || !maps.Equal(run.Rejected, want) {
+		t.Fatalf("run %+v, want rejected %v", run, want)
+	}
+}
+
+// A full sync that fails while it fetches leaves every table as it was, its staging cleared.
+func TestFullSyncFetchFailureChangesNothing(t *testing.T) {
+	f := newFixture(t)
+	f.importListens(t, raw(5*day, "a", "A", "T"), raw(4*day, "b", "B", "U"), raw(3*day, "c", "C", "V"))
+	f.onLB(raw(5*day, "a", "A", "T"), raw(2*day, "d", "D", "W"), raw(day, "e", "E", "X"), raw(6*day, "f", "F", "Y"))
+	before := dump(t, f.db)
+	f.flaky.failFrom.Store(2) // the first page is staged, the second request fails
+
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncFailed || run.Error != ClassUpstream {
+		t.Fatalf("run %+v", run)
+	}
+	if run.Fetched != pageSize || run.Inserted+run.Updated+run.Vanished != 0 {
+		t.Fatalf("run %+v: only the fetch counts", run)
+	}
+	if after := dump(t, f.db); !slices.Equal(before, after) {
+		t.Fatalf("live data changed:\nbefore %q\nafter  %q", before, after)
+	}
+	if kinds := f.store.Kinds(); len(kinds) != 0 {
+		t.Fatalf("AfterBulkWrite %v", kinds)
+	}
+}
+
+// failingRemove fails the swap after its listens were ingested.
+type failingRemove struct{ *ingest.Service }
+
+var errRemove = errors.New("remove failed")
+
+func (r failingRemove) RemoveTx(ctx context.Context, tx persistence.Tx, ids []int64) (int, error) {
+	if _, err := r.Service.RemoveTx(ctx, tx, ids); err != nil {
+		return 0, err
+	}
+	return 0, errRemove
+}
+
+// A full sync that fails in the swap rolls the whole swap back: every table as it was, the staging cleared, no
+// listen counted as written.
+func TestFullSyncSwapFailureChangesNothing(t *testing.T) {
+	f := newFixture(t)
+	f.importListens(t, raw(5*day, "a", "A", "T"), raw(4*day, "b", "B", "U"), raw(3*day, "c", "C", "V"))
+	remapped := raw(4*day, "b", "B", "U")
+	remapped.Mapping = listen.Mapping{RecordingMBID: "11111111-1111-1111-1111-111111111111"}
+	f.onLB(raw(5*day, "a", "A", "T"), remapped, raw(day, "e", "E", "X"))
+	before := dump(t, f.db)
+	f.svc.ingester = failingRemove{f.ingest}
+
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncFailed || run.Error != ClassInternal {
+		t.Fatalf("run %+v", run)
+	}
+	if run.Fetched != 3 || run.Inserted+run.Updated+run.Vanished != 0 {
+		t.Fatalf("run %+v: nothing was written", run)
+	}
+	if after := dump(t, f.db); !slices.Equal(before, after) {
+		t.Fatalf("live data changed:\nbefore %q\nafter  %q", before, after)
+	}
+}
+
+// A range sync stages and swaps only [From, To): a stored listen outside it that LB doesn't have stays, and LB's
+// listens outside it aren't fetched into the store.
+func TestRangeSyncStaysInRange(t *testing.T) {
+	f := newFixture(t)
+	f.importListens(t, raw(10*day, "outside-old", "A", "T"), raw(5*day, "in-gone", "B", "U"),
+		raw(4*day, "in-kept", "C", "V"), raw(day, "outside-new", "D", "W"))
+	f.onLB(raw(11*day, "lb-old", "E", "X"), raw(4*day, "in-kept", "C", "V"), raw(3*day, "in-new", "F", "Y"),
+		raw(2*day, "lb-new", "G", "Z"))
+
+	run := f.sync(t, Request{Mode: persistence.SyncRange, From: testNow.Add(-6 * day), To: testNow.Add(-2 * day)})
+	if run.Status != persistence.SyncOK || run.Inserted != 1 || run.Vanished != 1 {
+		t.Fatalf("run %+v", run)
+	}
+	got := sqlStrings(t, f.db, "SELECT recording_msid FROM listens ORDER BY listened_at")
+	if want := []string{"outside-old", "in-kept", "in-new", "outside-new"}; !slices.Equal(got, want) {
+		t.Fatalf("listens %q, want %q", got, want)
+	}
+	for _, r := range f.fake.Requests() {
+		if r.Query.Get("max_ts") == "" {
+			t.Fatalf("a request without max_ts: %v", r.Query)
+		}
+	}
+	noViolations(t, f)
+}
+
+// To is exclusive: a listen at To is outside the range.
+func TestRangeSyncToIsExclusive(t *testing.T) {
+	f := newFixture(t)
+	at := raw(2*day, "at-to", "A", "T")
+	f.importListens(t, at)
+	run := f.sync(t, Request{Mode: persistence.SyncRange, From: testNow.Add(-3 * day), To: testNow.Add(-2 * day)})
+	if run.Status != persistence.SyncOK || run.Vanished != 0 {
+		t.Fatalf("run %+v: the listen at To is outside the range", run)
+	}
+}
+
+// A listen that goes through staging is stored exactly as when ingested directly: every submitted and mapping
+// column survives the round trip.
+func TestFullSyncStoresWhatIncrementalDoes(t *testing.T) {
+	l := listen.Raw{
+		ListenedAt: json.Number(fmt.Sprint(testNow.Add(-day).Unix())), RecordingMSID: "m", InsertedAt: testNow.Unix(),
+		ArtistName: "A feat. B", TrackName: "Song", ReleaseName: "Album", ReleaseArtistName: "A",
+		ArtistNames: []string{"A", "B"}, ReleaseGroupMBID: "33333333-3333-3333-3333-333333333333", DurationMS: 200_000,
+		Mapping: listen.Mapping{
+			RecordingMBID: "11111111-1111-1111-1111-111111111111", ReleaseMBID: "44444444-4444-4444-4444-444444444444",
+			CAAReleaseMBID: "55555555-5555-5555-5555-555555555555",
+			ArtistMBIDs:    []string{"22222222-2222-2222-2222-222222222222"},
+			MBArtists: []credits.MBArtist{
+				{CreditName: "A", MBID: "22222222-2222-2222-2222-222222222222", JoinPhrase: " feat. "},
+				{CreditName: "B", MBID: "66666666-6666-6666-6666-666666666666"},
+			},
+		},
+	}
+	rows := func(f fixture) []string {
+		return sqlStrings(t, f.db, `SELECT quote(listened_at) || quote(recording_msid) || quote(inserted_at) ||
+			quote(artist_name) || quote(track_name) || quote(release_name) || quote(release_artist_name) ||
+			quote(artist_names) || quote(release_group_mbid) || quote(duration_ms) || quote(recording_mbid) ||
+			quote(release_mbid) || quote(caa_release_mbid) || quote(artist_mbids) || quote(mb_artists) || quote(origin)
+			FROM listens`)
+	}
+	inc, full := newFixture(t), newFixture(t)
+	inc.onLB(l)
+	full.onLB(l)
+	if run := inc.incremental(t); run.Inserted != 1 {
+		t.Fatalf("incremental %+v", run)
+	}
+	if run := full.sync(t, Request{Mode: persistence.SyncFull}); run.Inserted != 1 {
+		t.Fatalf("full %+v", run)
+	}
+	if a, b := rows(inc), rows(full); !slices.Equal(a, b) {
+		t.Fatalf("incremental %q\nfull        %q", a, b)
+	}
+}

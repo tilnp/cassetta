@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/tilnp/cassetta/internal/lbfake"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/check"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
@@ -73,10 +76,30 @@ type fixture struct {
 	db      *sqlite.DB
 	ingest  *ingest.Service
 	fake    *lbfake.Server
+	flaky   *flaky
 	lock    *joblock.Lock
 	log     *syncBuffer
 	account persistence.Account
 }
+
+// flaky passes requests to the fake LB until failFrom (1-based; 0: never), then answers 400, which the client
+// doesn't retry: the walk fails as upstream.
+type flaky struct {
+	next     http.Handler
+	n        atomic.Int64
+	failFrom atomic.Int64
+}
+
+func (h *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if from := h.failFrom.Load(); from > 0 && h.n.Add(1) >= from {
+		http.Error(w, `{"code": 400, "error": "no"}`, http.StatusBadRequest)
+		return
+	}
+	h.next.ServeHTTP(w, r)
+}
+
+// pageSize is the fixture's LB page: small, so that a sync pages.
+const pageSize = 2
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
@@ -112,10 +135,11 @@ func newFixture(t *testing.T) fixture {
 	logger := slog.New(slog.NewJSONHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	fake := lbfake.New()
 	fake.AddUser("rob")
-	srv := httptest.NewServer(fake)
+	fl := &flaky{next: fake}
+	srv := httptest.NewServer(fl)
 	t.Cleanup(srv.Close)
 	lb, err := lbclient.New(lbclient.Options{
-		HTTP: srv.Client(), BaseURL: srv.URL, Logger: logger,
+		HTTP: srv.Client(), BaseURL: srv.URL, Logger: logger, PageSize: pageSize,
 		Sleep: func(ctx context.Context, _ time.Duration) error { return ctx.Err() },
 	})
 	if err != nil {
@@ -125,15 +149,21 @@ func newFixture(t *testing.T) fixture {
 	lock := joblock.New(dir)
 	opts := Options{Now: func() time.Time { return testNow }, Logger: logger}
 	return fixture{
-		svc: NewService(store, ing, lb, lock, opts), store: store, db: db, ingest: ing, fake: fake, lock: lock,
-		log: log, account: acct,
+		svc: NewService(store, ing, lb, lock, opts), store: store, db: db, ingest: ing, fake: fake, flaky: fl,
+		lock: lock, log: log, account: acct,
 	}
 }
 
 // incremental runs an incremental sync for rob synchronously and returns its run.
 func (f fixture) incremental(t *testing.T) Run {
 	t.Helper()
-	j, err := f.svc.newJob(t.Context(), f.account, persistence.SyncIncremental)
+	return f.sync(t, Request{Mode: persistence.SyncIncremental})
+}
+
+// sync runs a sync for rob synchronously and returns its run.
+func (f fixture) sync(t *testing.T, req Request) Run {
+	t.Helper()
+	j, err := f.svc.newJob(t.Context(), f.account, req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,6 +173,48 @@ func (f fixture) incremental(t *testing.T) Run {
 		t.Fatal(err)
 	}
 	return runOf(r)
+}
+
+// dump is every row of every table but sync_runs (the run records itself), each table's rows sorted.
+func dump(t *testing.T, db *sqlite.DB) []string {
+	t.Helper()
+	tables := sqlStrings(t, db, `SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+		AND name != 'sync_runs' ORDER BY name`)
+	var out []string
+	for _, table := range tables {
+		rows, err := db.Read.QueryContext(t.Context(), "SELECT * FROM "+table) //nolint:gosec // a name from sqlite_schema
+		if err != nil {
+			t.Fatal(err)
+		}
+		cols, _ := rows.Columns()
+		var lines []string
+		for rows.Next() {
+			vals := make([]any, len(cols))
+			ptrs := make([]any, len(cols))
+			for i := range vals {
+				ptrs[i] = &vals[i]
+			}
+			if err := rows.Scan(ptrs...); err != nil {
+				t.Fatal(err)
+			}
+			lines = append(lines, fmt.Sprintf("%s %q", table, vals))
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		_ = rows.Close()
+		slices.Sort(lines)
+		out = append(out, lines...)
+	}
+	return out
+}
+
+// noViolations runs `cassetta check`'s invariants.
+func noViolations(t *testing.T, f fixture) {
+	t.Helper()
+	if v, err := check.Run(t.Context(), f.store); err != nil || len(v) > 0 {
+		t.Fatalf("violations %+v, %v", v, err)
+	}
 }
 
 // raw is a listen with an artist and a track, ts seconds before testNow.
