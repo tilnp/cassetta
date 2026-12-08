@@ -1473,12 +1473,7 @@ failing test first.
   change; `/data/tmp` is created at startup).
 - **PR:** https://github.com/tilnp/cassetta/pull/6 (open, waiting for the owner's review).
 - **Next:** the owner reviews PR #6. M6 after the merge.
-- **Open:**
-  - Question 24: should the import limits become `CASSETTA_*` variables? They are fixed until decided.
-  - For the owner to confirm in review, the choices inside ADR-0018 that the PR lists, among them:
-    - a username mismatch is a 400, not a 409;
-    - the upload rate limit is global;
-    - an upload may hold the job lock for up to 1 hour.
+- **Open:** see the update below.
 
 ### Owner decisions on PR #6 (2026-12-08)
 
@@ -1529,7 +1524,33 @@ Slices, each test first:
       - Done: ADR-0018's 2026-12-08 amendment gains "Username mismatch" and "Upload guard and job lock", the new
         order of checks, and "The limits are fixed constants" (replacing "configurable"); the digest, the ADR
         index, README (mismatch, one upload at a time), architecture; question 24 settled.
-- [ ] 6. `/security-review` on these changes, the PR description, the handoff.
+- [x] 6. `/security-review` on these changes, the PR description, the handoff.
+      - `/security-review` on `40dd440..dac5554`: no finding at its bar. Checked:
+        - no import writes alongside another job: nothing before the lock touches the database;
+        - no import lands in a replaced account;
+        - every refusal releases the guard and the lock, and leaves no file;
+        - CleanUp deleting another process's upload in flight does no harm;
+        - the typed problem quotes no input or username;
+        - admin-only is enforced first, as before;
+        - shutdown.
+        It noted two availability-only effects, both documented: a 409 at the lock after the upload has used its rate
+        token, and a starting server's CleanUp briefly holding the lock.
+      - The real import, rerun at `dac5554`: 65,848 read and inserted, 0 rejected, 7.5 s, Go heap at most 8 MB at a
+        GC's start and 4 MB live, `cassetta check` passes, `/data/tmp` empty.
+      - The PR description lists the decisions, the new security decisions (16: the guard, then the lock) and the
+        remapped hashes.
+
+### Handoff (owner decisions, 2026-12-08)
+
+- **Done:** slices 1 to 6 above. Commits: `192ee5e` problem types, `472415e` username-mismatch, `48ee282` the
+  upload guard and the lock after validation, `dac5554` ADR-0018 and the docs. Every push passed `make check`.
+- **PR:** https://github.com/tilnp/cassetta/pull/6, description updated, still waiting for the owner's review.
+- **Next:** the owner reviews PR #6. M6 after the merge.
+- **Open, for the owner to confirm in review:**
+  - An upload that is complete while another job holds the lock is refused with 409 after it was read whole, and
+    it has used a rate-limit token. A try-and-release of the lock before reading would refuse it early, but it could
+    make a sync that starts at that instant fail. Kept as decided: the lock only after the upload is checked.
+  - The upload rate limit stays global (one admin).
 
 ## M6 Sync
 
