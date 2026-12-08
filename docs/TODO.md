@@ -1691,7 +1691,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       another status or a bad body → `ErrUpstream`. Tests per case, incl. a username with `/`, `?`, `#` and `%`
 - [x] 8. Pacing: requests at least 1 s apart, and `X-RateLimit-Remaining: 0` waits `X-RateLimit-Reset-In`. Tests with
       a fake clock
-- [ ] 9. 429 and retries: a 429 waits `X-RateLimit-Reset-In` (capped) and retries; a 5xx or network error backs off;
+- [x] 9. 429 and retries: a 429 waits `X-RateLimit-Reset-In` (capped) and retries; a 5xx or network error backs off;
       gives up after 5 attempts (`ErrRateLimited`, `ErrUpstream`, `ErrUnreachable`); a cancelled context ends a
       wait. Tests with a fake clock: the waits and the bound
 - [ ] 10. `lbclient.ListenCount`. Tests: the count; 404; a bad body

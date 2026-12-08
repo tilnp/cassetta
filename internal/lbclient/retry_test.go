@@ -1,0 +1,153 @@
+package lbclient_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/lbclient"
+	"github.com/tilnp/cassetta/internal/lbfake"
+)
+
+func limited(resetIn string) lbfake.Response {
+	h := http.Header{}
+	if resetIn != "" {
+		h.Set("X-RateLimit-Reset-In", resetIn)
+	}
+	return lbfake.Response{Status: http.StatusTooManyRequests, Header: h}
+}
+
+// paced removes the pacing waits (1 s after each request) from waits: the retry waits are what is left.
+func paced(waits []time.Duration) []time.Duration {
+	var out []time.Duration
+	for _, w := range waits {
+		if w != lbclient.MinInterval {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// ADR-0017: a 429 waits X-RateLimit-Reset-In, then the request is sent again.
+func TestA429WaitsForTheResetAndRetries(t *testing.T) {
+	fake := lbfake.New()
+	fake.AddUser("rob")
+	fake.Enqueue(limited("5"))
+	clk := newClock()
+	if _, err := serve(t, fake, clk, 0).Listens(t.Context(), "rob", 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := clk.Waits(); !reflect.DeepEqual(got, []time.Duration{5 * time.Second}) {
+		t.Fatalf("waits %v, want 5s", got)
+	}
+	if n := len(fake.Requests()); n != 2 {
+		t.Fatalf("%d requests, want 2", n)
+	}
+}
+
+// A 429 without a usable Reset-In backs off like a failure; a 5xx and a network error back off 2, 4, 8 s.
+func TestFailuresBackOff(t *testing.T) {
+	fake := lbfake.New()
+	fake.AddUser("rob")
+	fake.Enqueue(limited(""), lbfake.Response{Status: 502}, limited("soon"), lbfake.Response{Status: 503})
+	clk := newClock()
+	if _, err := serve(t, fake, clk, 0).Listens(t.Context(), "rob", 0); err != nil {
+		t.Fatal(err)
+	}
+	want := []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second}
+	if got := clk.Waits(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("waits %v, want %v", got, want)
+	}
+}
+
+// The retries are bounded: after MaxAttempts the request gives up with the last failure's class.
+func TestRetriesGiveUpAfterTheBound(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply lbfake.Response
+		want  error
+		waits []time.Duration
+	}{
+		{"429", limited("3"), lbclient.ErrRateLimited, []time.Duration{3 * time.Second, 3 * time.Second, 3 * time.Second, 3 * time.Second}},
+		{"500", lbfake.Response{Status: 500}, lbclient.ErrUpstream, []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fake := lbfake.New()
+			fake.AddUser("rob")
+			for range lbclient.MaxAttempts + 1 {
+				fake.Enqueue(tc.reply)
+			}
+			clk := newClock()
+			_, err := serve(t, fake, clk, 0).Listens(t.Context(), "rob", 0)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+			if n := len(fake.Requests()); n != lbclient.MaxAttempts {
+				t.Fatalf("%d requests, want %d", n, lbclient.MaxAttempts)
+			}
+			if got := paced(clk.Waits()); !reflect.DeepEqual(got, tc.waits) {
+				t.Fatalf("waits %v, want %v", got, tc.waits)
+			}
+		})
+	}
+}
+
+func TestUnreachableGivesUpAfterTheBound(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	base := srv.URL
+	srv.Close()
+	clk := newClock()
+	c, err := lbclient.New(lbclient.Options{HTTP: &http.Client{}, BaseURL: base, Now: clk.Now, Sleep: clk.Sleep})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Listens(t.Context(), "rob", 0); !errors.Is(err, lbclient.ErrUnreachable) {
+		t.Fatalf("err = %v", err)
+	}
+	if got := len(clk.Waits()); got != lbclient.MaxAttempts-1 {
+		t.Fatalf("%d waits, want %d", got, lbclient.MaxAttempts-1)
+	}
+}
+
+// A 404 or another 4xx is not retried.
+func TestClientErrorsAreNotRetried(t *testing.T) {
+	fake := lbfake.New()
+	fake.Enqueue(lbfake.Response{Status: 400})
+	c := serve(t, fake, newClock(), 0)
+	if _, err := c.Listens(t.Context(), "rob", 0); !errors.Is(err, lbclient.ErrUpstream) {
+		t.Fatalf("400: %v", err)
+	}
+	if _, err := c.Listens(t.Context(), "nobody", 0); !errors.Is(err, lbclient.ErrUserNotFound) {
+		t.Fatalf("404: %v", err)
+	}
+	if n := len(fake.Requests()); n != 2 {
+		t.Fatalf("%d requests, want 2", n)
+	}
+}
+
+// A context that ends during a wait ends the request with its error; nothing more is sent.
+func TestACanceledWaitEndsTheRequest(t *testing.T) {
+	fake := lbfake.New()
+	fake.AddUser("rob")
+	fake.Enqueue(limited("30"))
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	c, err := lbclient.New(lbclient.Options{
+		HTTP: srv.Client(), BaseURL: srv.URL,
+		Sleep: func(ctx context.Context, _ time.Duration) error { cancel(); return ctx.Err() },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Listens(ctx, "rob", 0); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if n := len(fake.Requests()); n != 1 {
+		t.Fatalf("%d requests, want 1", n)
+	}
+}

@@ -56,10 +56,13 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 const (
 	MinInterval      = time.Second      // LB asks for at most one call per second
 	MaxRateLimitWait = 60 * time.Second // the longest wait for a rate-limit window to reset
+	MaxAttempts      = 5                // tries of one request: a 429, a 5xx or a network error is retried
+	firstBackoff     = 2 * time.Second  // the first retry's wait after a failure; it doubles
 )
 
 // get sends GET /1/user/{user}/{endpoint}?q and returns the body of a 200. Requests are serialized and paced: at
-// least MinInterval apart, and after an exhausted window (X-RateLimit-Remaining: 0) not before it resets.
+// least MinInterval apart, and after an exhausted window (X-RateLimit-Remaining: 0) not before it resets. A failure
+// worth retrying is sent again, up to MaxAttempts tries (see retryAfter).
 func (c *Client) get(ctx context.Context, user, endpoint string, q url.Values) ([]byte, error) {
 	u := *c.base
 	u.Path = "/1/user/" + user + "/" + endpoint
@@ -67,11 +70,51 @@ func (c *Client) get(ctx context.Context, user, endpoint string, q url.Values) (
 	u.RawQuery = q.Encode()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := c.pace(ctx); err != nil {
-		return nil, err
+	for attempt := 1; ; attempt++ {
+		if err := c.pace(ctx); err != nil {
+			return nil, err
+		}
+		body, h, err := c.once(ctx, u.String())
+		if err == nil {
+			return body, nil
+		}
+		wait, retry := retryAfter(err, h, attempt)
+		if !retry || attempt == MaxAttempts {
+			return nil, err
+		}
+		c.log.DebugContext(ctx, "ListenBrainz request retried", "attempt", attempt, "wait", wait.String(),
+			"err", err.Error())
+		c.notBefore(wait)
 	}
-	body, _, err := c.once(ctx, u.String())
-	return body, err
+}
+
+// retryAfter says whether a failed request is sent again and after how long: a 429 after X-RateLimit-Reset-In
+// (else as a failure), a 5xx or a network error after 2, 4, 8, 16 s. Anything else is final.
+func retryAfter(err error, h http.Header, attempt int) (time.Duration, bool) {
+	backoff := firstBackoff << (attempt - 1)
+	var se *statusError
+	switch {
+	case errors.As(err, &se) && se.code == http.StatusTooManyRequests:
+		if d, ok := resetIn(h); ok {
+			return d, true
+		}
+		return backoff, true
+	case errors.As(err, &se) && se.code >= 500, errors.Is(err, ErrUnreachable):
+		return backoff, true
+	}
+	return 0, false
+}
+
+// statusError is an answer other than 200 or 404: rate limited for a 429, else upstream.
+type statusError struct{ code int }
+
+func (e *statusError) Error() string { return "status " + strconv.Itoa(e.code) }
+
+func (e *statusError) Unwrap() error {
+	if e.code == http.StatusTooManyRequests {
+		return ErrRateLimited
+	}
+	return ErrUpstream
 }
 
 // pace waits until the next request may start, and sets when the one after it may.
@@ -126,7 +169,7 @@ func (c *Client) once(ctx context.Context, rawURL string) ([]byte, http.Header, 
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, resp.Header, ErrUserNotFound
 	case resp.StatusCode != http.StatusOK:
-		return nil, resp.Header, fmt.Errorf("status %d: %w", resp.StatusCode, ErrUpstream)
+		return nil, resp.Header, &statusError{code: resp.StatusCode}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxBodyBytes+1))
 	if err != nil {
