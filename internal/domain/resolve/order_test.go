@@ -15,7 +15,7 @@ func batch(rng *rand.Rand, n int) []resolve.Input {
 	pick := func(s []string) string { return s[rng.IntN(len(s))] }
 	artists := []string{
 		"A", "a", "A, B", "B • A", "A feat. C", "Tyler, The Creator", "tyler, the creator, A",
-		"Various Artists", "Björk", "Björk", "C ft. D",
+		"Various Artists", "Björk", "Bjo\u0308rk", "C ft. D",
 	}
 	titles := []string{
 		"Song", "Song (feat. B & C)", "Song - Remastered 2011", "song [Bonus Track]", "Other (Live)",

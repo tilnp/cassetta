@@ -110,7 +110,7 @@ SQLite, React frontend, one Docker image. Start with [README.md](README.md), [do
 ## Commands
 
 ```bash
-make check        # the gate before every push: refcheck, cfcheck (no raw format characters in tracked or untracked, not ignored files), Go fmt/lint/tests (-race)/govulncheck, web format/lint/types/tests/audit
+make check        # the gate before every push: refcheck, cfcheck (no raw format characters in tracked or untracked, not ignored files; no raw combining marks or format characters in Go string or rune literals), Go fmt/lint/tests (-race)/govulncheck, web format/lint/types/tests/audit
 make test         # Go + web tests
 make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part of make check
 make docker-test  # build the image and check it (needs Docker): before every PR that touches the image

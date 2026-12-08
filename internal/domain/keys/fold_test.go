@@ -9,8 +9,8 @@ import (
 
 func TestFold(t *testing.T) {
 	const (
-		nfc = "Björk"  // ö as one code point
-		nfd = "Björk" // o + combining diaeresis
+		nfc = "Björk"       // ö as one code point
+		nfd = "Bjo\u0308rk" // o + combining diaeresis
 	)
 	cases := []struct{ name, in, want string }{
 		{"nfc", nfc, "björk"},
@@ -44,7 +44,7 @@ func TestFoldIdempotent(t *testing.T) {
 	if err := quick.Check(f, &quick.Config{MaxCount: 5000}); err != nil {
 		t.Error(err)
 	}
-	for _, s := range []string{"Björk", "İstanbul", "ǅ", "ﬀ", "AͅΙ"} {
+	for _, s := range []string{"Bjo\u0308rk", "İstanbul", "ǅ", "ﬀ", "A\u0345Ι"} {
 		if !f(s) {
 			t.Errorf("Fold not idempotent for %q: %q → %q", s, keys.Fold(s), keys.Fold(keys.Fold(s)))
 		}

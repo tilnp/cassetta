@@ -38,7 +38,7 @@ make check      # everything that must pass before a push (the pre-push hook run
 
 | Command | What it does |
 |---|---|
-| `make check` | Reference check, format-character check (`cfcheck`), stale sqlc code (`sqlc-check`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
+| `make check` | Reference check, format-character check (`cfcheck`: no raw format character in any file, no raw combining mark or format character in a Go literal), stale sqlc code (`sqlc-check`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
 | `make test` | Go and web tests |
 | `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`) |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |

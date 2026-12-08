@@ -77,10 +77,11 @@ refcheck: ## Fail if a tracked file or path mentions the predecessor project
 	@if git ls-files | grep -iE '$(REF_PATTERN)' || git grep -nIiE '$(REF_PATTERN)'; then \
 		echo "refcheck: forbidden reference found (see above)"; exit 1; fi
 
-# Raw invisible characters (zero-width space, word joiner, BOM, …) hide in diffs; tests write them as escapes. The
-# allowlist is archtest.FormatCharAllowlist (empty).
-cfcheck: ## Fail if a tracked or untracked (not ignored) text file holds a raw Unicode format character (Cf)
-	go test -count=1 -run '^TestRepoFilesHaveNoFormatChars$$' ./internal/archtest
+# Raw invisible characters (zero-width space, word joiner, BOM, …) hide in diffs, and a raw combining mark makes a
+# decomposed letter look composed; tests write them as escapes. The allowlists are archtest.FormatCharAllowlist and
+# archtest.GoLiteralAllowlist (testdata files only), both empty.
+cfcheck: ## Fail on a raw format character (Cf) in any repo text file, or a raw combining mark (Mn, Me) or Cf in a Go literal
+	go test -count=1 -run '^(TestRepoFilesHaveNoFormatChars|TestRepoGoLiteralsHaveNoRawMarks)$$' ./internal/archtest
 
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
 go-test: $(WEB_DIST) ## Go tests with the race detector

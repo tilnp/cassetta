@@ -1259,7 +1259,7 @@ lint exemption. One area. The `bug-reviewer` coverage manifest is complete: ever
 
 Slices:
 
-- [ ] `cfcheck` checks Go literals: `archtest.CheckGoLiterals` reports a raw Mn, Me or Cf character inside a string
+- [x] `cfcheck` checks Go literals: `archtest.CheckGoLiterals` reports a raw Mn, Me or Cf character inside a string
       or rune literal of any repo Go file, with its position. `GoLiteralAllowlist` is empty, and a test allows only
       testdata paths in it.
       - Tests: `TestCheckGoLiterals`:
@@ -1269,6 +1269,8 @@ Slices:
       - `TestRepoGoLiteralsHaveNoRawMarks`, which `make cfcheck` runs.
       - The 5 raw marks in tests today (credits, keys ×2, resolve, search) become escapes.
       - Docs: the Makefile, CLAUDE.md, the README and ADR-0023.
+      - Done: `goliterals.go` scans tokens with `go/scanner`, so a file with syntax errors is still checked. It
+        reported 7 raw marks on 5 lines, all now escapes.
 - [ ] `golden.Escape` also escapes combining marks (Mn, Me).
       - Test `TestEscape`: a decomposed "ö" gives `o\u0308`.
       - The keys v1 table's decomposed "Björk" row is rewritten escaped and the table re-pinned. Key output is

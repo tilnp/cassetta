@@ -57,22 +57,11 @@ func CheckFormatChars(root string, files []string, allow map[string]bool) ([]For
 		if allow[f] {
 			continue
 		}
-		p := filepath.Join(root, filepath.FromSlash(f))
-		info, err := os.Lstat(p)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
+		data, ok, err := readText(root, f)
 		if err != nil {
 			return nil, err
 		}
-		if !info.Mode().IsRegular() {
-			continue
-		}
-		data, err := os.ReadFile(p) //nolint:gosec // a tracked file of this repository, listed by git
-		if err != nil {
-			return nil, err
-		}
-		if bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 {
+		if !ok {
 			continue
 		}
 		for i, line := range strings.Split(string(data), "\n") {
@@ -86,4 +75,29 @@ func CheckFormatChars(root string, files []string, allow map[string]bool) ([]For
 		}
 	}
 	return out, nil
+}
+
+// readText reads the repository file f (a slash path) under root. ok is false, with no error, for a file that is
+// gone from the working tree, a symlink or other non-regular file, or a binary file (a NUL byte in the first 8000
+// bytes, as git decides).
+func readText(root, f string) (data []byte, ok bool, err error) {
+	p := filepath.Join(root, filepath.FromSlash(f))
+	info, err := os.Lstat(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, false, nil
+	}
+	data, err = os.ReadFile(p) //nolint:gosec // a tracked file of this repository, listed by git
+	if err != nil {
+		return nil, false, err
+	}
+	if bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0 {
+		return nil, false, nil
+	}
+	return data, true, nil
 }
