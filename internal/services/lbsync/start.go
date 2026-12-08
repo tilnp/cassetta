@@ -69,30 +69,71 @@ func (s *Service) Start(ctx context.Context, req Request) (Run, error) {
 	}, nil
 }
 
-// launch runs a recorded job in the background, interruptible by Close, and releases the job lock after it.
+// launch runs a recorded job in the background without ctx's cancellation (see runTracked).
 func (s *Service) launch(ctx context.Context, j *job, release func() error) {
-	jctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	go func() {
+		defer s.jobs.Done()
+		s.runTracked(context.WithoutCancel(ctx), j, release)
+	}()
+}
+
+// RunScheduled runs a scheduled sync, incremental (ADR-0017), and returns once it has ended: nothing before setup
+// (no current account); errs.ErrUnavailable once Close has begun; while any job holds the job lock, a skipped run is
+// recorded instead. The scheduler calls it: no rate limit.
+func (s *Service) RunScheduled(ctx context.Context) error {
+	if err := s.begin(); err != nil {
+		return err
+	}
+	defer s.jobs.Done()
+	acct, err := s.store.CurrentAccount(ctx)
+	if errors.Is(err, errs.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	release, err := s.lock.TryAcquire()
+	if errors.Is(err, errs.ErrBusy) {
+		id, err := s.store.CreateSyncRun(ctx, acct.ID, persistence.SyncIncremental, persistence.SyncSkipped, s.opts.Now())
+		if err != nil {
+			return err
+		}
+		s.opts.Logger.InfoContext(ctx, "scheduled sync skipped: another job runs", "run", id)
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("lbsync: %w", err)
+	}
+	j, err := s.newJob(ctx, acct, Request{Mode: persistence.SyncIncremental})
+	if err != nil {
+		_ = release() // nothing ran under it
+		return err
+	}
+	s.runTracked(ctx, j, release)
+	return nil
+}
+
+// runTracked runs a recorded job, interruptible by Close, and releases the job lock after it.
+func (s *Service) runTracked(ctx context.Context, j *job, release func() error) {
+	jctx, cancel := context.WithCancel(ctx)
 	s.mu.Lock()
 	s.running[j.id] = cancel
-	if s.closed { // Close found nothing to interrupt while Start recorded the run
+	if s.closed { // Close found nothing to interrupt while the run was recorded
 		cancel()
 	}
 	s.mu.Unlock()
-	go func() {
-		defer s.jobs.Done()
-		defer func() {
-			s.mu.Lock()
-			delete(s.running, j.id)
-			s.mu.Unlock()
-			cancel()
-		}()
-		defer func() {
-			if err := release(); err != nil {
-				s.opts.Logger.WarnContext(jctx, "releasing the job lock failed", "run", j.id, "err", err.Error())
-			}
-		}()
-		s.run(jctx, j)
+	defer func() {
+		s.mu.Lock()
+		delete(s.running, j.id)
+		s.mu.Unlock()
+		cancel()
 	}()
+	defer func() {
+		if err := release(); err != nil {
+			s.opts.Logger.WarnContext(jctx, "releasing the job lock failed", "run", j.id, "err", err.Error())
+		}
+	}()
+	s.run(jctx, j)
 }
 
 // begin counts a start in: errs.ErrUnavailable once Close has begun (the Add would race with Close's Wait).
