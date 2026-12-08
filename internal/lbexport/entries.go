@@ -2,8 +2,10 @@ package lbexport
 
 import (
 	"archive/zip"
+	"cmp"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -63,4 +65,41 @@ func validName(name string) bool {
 		}
 	}
 	return true
+}
+
+// checkData refuses entries read whose data overlap or run past the start of the central directory: an export's
+// entries follow one another, and entries that share their data (an overlapping-entry bomb) would have it inflated
+// again for each. It reads each such entry's local header once, for where its data starts.
+func (a *Archive) checkData(directoryOffset uint64) error {
+	type span struct{ start, end uint64 }
+	spans := make([]span, 0, len(a.listens)+1)
+	add := func(f *zip.File) error {
+		start, err := f.DataOffset()
+		if err != nil || start < 0 {
+			return fmt.Errorf("%w: an entry's local header can't be read", ErrArchive)
+		}
+		size := f.CompressedSize64
+		if size > directoryOffset || uint64(start) > directoryOffset-size {
+			return fmt.Errorf("%w: an entry's data runs into the central directory", ErrArchive)
+		}
+		spans = append(spans, span{uint64(start), uint64(start) + size})
+		return nil
+	}
+	if a.user != nil {
+		if err := add(a.user); err != nil {
+			return err
+		}
+	}
+	for _, f := range a.listens {
+		if err := add(f); err != nil {
+			return err
+		}
+	}
+	slices.SortFunc(spans, func(x, y span) int { return cmp.Compare(x.start, y.start) })
+	for i := 1; i < len(spans); i++ {
+		if spans[i].start < spans[i-1].end {
+			return fmt.Errorf("%w: entries that share their data", ErrArchive)
+		}
+	}
+	return nil
 }

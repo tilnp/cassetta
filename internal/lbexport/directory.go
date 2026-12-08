@@ -26,14 +26,14 @@ const (
 // record, so it parses exactly the records counted here.
 //
 // A zip64 end record is refused: no archive within the limits (10,000 entries, a 1 GiB upload) needs one. So are
-// multi-disk archives.
-func scanDirectory(r io.ReaderAt, size int64, limits Limits) error {
+// multi-disk archives. It returns where the central directory starts.
+func scanDirectory(r io.ReaderAt, size int64, limits Limits) (uint64, error) {
 	if size < endLen {
-		return fmt.Errorf("%w: too short for an end record", ErrArchive)
+		return 0, fmt.Errorf("%w: too short for an end record", ErrArchive)
 	}
 	end := make([]byte, endLen)
 	if _, err := r.ReadAt(end, size-endLen); err != nil {
-		return fmt.Errorf("%w: read the end record", ErrArchive)
+		return 0, fmt.Errorf("%w: read the end record", ErrArchive)
 	}
 	le := binary.LittleEndian
 	var (
@@ -47,26 +47,26 @@ func scanDirectory(r io.ReaderAt, size int64, limits Limits) error {
 	)
 	switch {
 	case le.Uint32(end) != endSignature || commentLen != 0:
-		return fmt.Errorf("%w: no end record without a comment at the end (truncated?)", ErrArchive)
+		return 0, fmt.Errorf("%w: no end record without a comment at the end (truncated?)", ErrArchive)
 	case disk != 0 || directoryDisk != 0 || recordsThisDisk != records:
-		return fmt.Errorf("%w: a multi-disk archive", ErrArchive)
+		return 0, fmt.Errorf("%w: a multi-disk archive", ErrArchive)
 	case records == 0xffff || directorySize == 0xffffffff || directoryOffset == 0xffffffff:
-		return fmt.Errorf("%w: a zip64 end record", ErrArchive)
+		return 0, fmt.Errorf("%w: a zip64 end record", ErrArchive)
 	case int(records) > limits.MaxEntries:
-		return fmt.Errorf("%w: more entries than the limit", ErrArchive)
+		return 0, fmt.Errorf("%w: more entries than the limit", ErrArchive)
 	case int64(directorySize) > limits.MaxDirectoryBytes:
-		return fmt.Errorf("%w: a central directory over the limit", ErrArchive)
+		return 0, fmt.Errorf("%w: a central directory over the limit", ErrArchive)
 	case int64(directoryOffset)+int64(directorySize) != size-endLen:
-		return fmt.Errorf("%w: the central directory doesn't end at the end record", ErrArchive)
+		return 0, fmt.Errorf("%w: the central directory doesn't end at the end record", ErrArchive)
 	}
 	n, err := countRecords(io.NewSectionReader(r, int64(directoryOffset), int64(directorySize)), limits.MaxEntries)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if n != int(records) {
-		return fmt.Errorf("%w: the end record declares another number of entries", ErrArchive)
+		return 0, fmt.Errorf("%w: the end record declares another number of entries", ErrArchive)
 	}
-	return nil
+	return uint64(directoryOffset), nil
 }
 
 // countRecords counts the central directory headers that tile dir exactly, refusing more than maxEntries.

@@ -172,7 +172,7 @@ func TestMaliciousArchivesFailCleanly(t *testing.T) {
 	cases := map[string]malicious{
 		"a zip bomb":                    {data: bomb(t, 8<<20, 8<<20), opts: smallLimits, class: ClassTooLarge},
 		"a zip bomb its header hides":   {data: bomb(t, 8<<20, 100), opts: smallLimits, class: ClassInvalidArchive},
-		"an overlapping-entry bomb":     {data: overlapping(t, 10, 1<<20-1), opts: smallLimits, class: ClassTooLarge},
+		"an overlapping-entry bomb":     {data: overlapping(t, 10, 1<<20-1), opts: smallLimits, rule: "archive"},
 		"a nested zip":                  {data: zipOf(t, [2]string{"user.json", userJSON}, [2]string{"listens/2023/3.jsonl", string(good)}), class: ClassInvalidArchive},
 		"a parent-directory name":       {data: named(t, "../listens/2023/4.jsonl"), rule: "archive"},
 		"a parent directory inside":     {data: named(t, "listens/../../4.jsonl"), rule: "archive"},

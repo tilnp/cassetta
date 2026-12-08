@@ -121,12 +121,13 @@ func TestBoundedReaderRefusesCorruptData(t *testing.T) {
 	}
 }
 
-// A local header that doesn't match (a corrupt or overlapping entry) is refused when the entry is opened.
-func TestBoundedReaderRefusesABadLocalHeader(t *testing.T) {
+// A local header that doesn't match (a corrupt or overlapping entry) is refused when the archive is opened, which
+// reads the local header of every entry it will read.
+func TestOpenRefusesABadLocalHeader(t *testing.T) {
 	b := buildZip(t, entry{name: "user.json", data: "{}"}, entry{name: "listens/1.jsonl", data: "x"})
 	second := 4 + bytes.Index(b[4:], []byte("PK\x03\x04")) // the listen entry's local header
 	b[second+2] = 9
-	if _, err := readAll(t, b, lbexport.DefaultLimits()); !errors.Is(err, lbexport.ErrArchive) {
+	if _, err := open(b); !errors.Is(err, lbexport.ErrArchive) {
 		t.Fatalf("err = %v, want ErrArchive", err)
 	}
 }

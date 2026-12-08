@@ -78,7 +78,8 @@ func open(r *source, size int64, limits Limits) (*Archive, error) {
 	if !HasMagic(head) {
 		return nil, ErrNotZip
 	}
-	if err := scanDirectory(r, size, limits); err != nil {
+	directoryOffset, err := scanDirectory(r, size, limits)
+	if err != nil {
 		return nil, err
 	}
 	zr, err := zip.NewReader(r, size)
@@ -87,6 +88,9 @@ func open(r *source, size int64, limits Limits) (*Archive, error) {
 	}
 	a := &Archive{src: r, zr: zr, limits: limits}
 	if err := a.selectEntries(); err != nil {
+		return nil, err
+	}
+	if err := a.checkData(directoryOffset); err != nil {
 		return nil, err
 	}
 	return a, nil
