@@ -1288,7 +1288,20 @@ Slices:
         - `TestFoldKeysEquivalentMarkOrdersAlike` adds seeded random runs of up to 80 marks; it fails without the
           fix.
         - The two golden rows are escaped; no other row changed. `goldenSHA256[1]` is re-pinned.
-- [ ] Docs: ADR-0010, the open question 23 row, the PR description and the handoff.
+- [x] Docs: ADR-0010, the open question 23 row, the PR description and the handoff.
+      - Done: also the CLAUDE.md digest (0010, 0023) and the ADR index.
+
+### Handoff (M4 review decisions, 2026-12-08)
+
+- **Done,** each slice test first with `make check` green on every push, all on PR #5
+  (https://github.com/tilnp/cassetta/pull/5), whose description records them. The PR stays ready for review.
+  - Long-mark passwords are refused (confirmed).
+  - `cfcheck` refuses a raw combining mark or format character in any Go literal (7 existing ones escaped).
+  - Golden tables escape combining marks.
+  - Identity keys of canonically equivalent spellings with more than 30 marks in a row are now one key, still key
+    version 1, with the table re-pinned.
+- **Next:** the owner reviews PR #5. M5 after the merge.
+- **Open:** none.
 
 ## M5 Export import
 
