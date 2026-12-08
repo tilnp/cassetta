@@ -1,0 +1,67 @@
+package lbexport
+
+import (
+	"archive/zip"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+)
+
+// ErrNested means a listen entry that holds a zip archive. Nested archives are never opened (ADR-0018). It is an
+// ErrArchive too.
+var ErrNested = fmt.Errorf("%w: a nested archive", ErrArchive)
+
+// cancelEvery is how many lines Walk reads between checks of its context.
+const cancelEvery = 256
+
+// Walk calls fn with every non-blank line of the listen entries (listens/**/*.jsonl), in archive order, in one pass
+// bounded by the limits: uncompressed bytes per entry and in total, and the line length. A line is valid only
+// during its call. Walk stops at the first error: fn's, ctx's, or one of ErrTooLarge, ErrLineTooLong, ErrNested
+// and ErrArchive. Each call is a pass of its own.
+func (a *Archive) Walk(ctx context.Context, fn func(line []byte) error) error {
+	p := a.newPass()
+	lr := newLineReader(a.limits.MaxLineBytes)
+	for _, f := range a.listens {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := p.walkEntry(ctx, f, lr, fn); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *pass) walkEntry(ctx context.Context, f *zip.File, lr *lineReader, fn func([]byte) error) error {
+	rc, err := p.open(f)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rc.Close() }()
+	lr.reset(rc)
+	head, err := lr.br.Peek(len(magic))
+	if err != nil && !errors.Is(err, io.EOF) { // a shorter entry is no zip
+		return err
+	}
+	if HasMagic(head) {
+		return ErrNested
+	}
+	for n := 1; ; n++ {
+		line, err := lr.next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := fn(line); err != nil {
+			return err
+		}
+		if n%cancelEvery == 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+	}
+}
