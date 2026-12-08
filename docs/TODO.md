@@ -1552,6 +1552,32 @@ Slices, each test first:
     make a sync that starts at that instant fail. Kept as decided: the lock only after the upload is checked.
   - The upload rate limit stays global (one admin).
 
+### Owner tweak on PR #6: wait for the job lock (2026-12-08)
+
+The owner asked for this: when an upload has been received and checked but the job lock is busy, wait up to 60 s
+for it before refusing. If the wait still ends in a busy 409, the upload's rate-limit token is given back. Both
+outcomes are tested. Slices, each test first:
+
+- [x] 1. `ratelimit.Bucket.Refund` gives a taken token back, never past the burst.
+      - Test: after a refund the next take succeeds; refunds on a full bucket add nothing.
+- [ ] 2. The service waits for the job lock, polling it, up to `Options.LockWait` (default 60 s, a fixed constant
+      like the other limits).
+      - Test: a lock freed within the wait → the import runs.
+      - Test: a lock held past the wait → 409, the upload deleted, and the token is back (the next upload isn't
+        rate limited).
+      - Test: a client that hangs up during the wait gets its context's error.
+      - Test: Close ends the wait at once with a 503, and nothing is left behind.
+      - The spec says so.
+- [ ] 3. The api moves the connection's deadlines once when the body ends, so they cover the checks and the wait.
+      Without that, net/http's background read after the body cancels the request at the last read's deadline (last
+      read + 60 s idle).
+      - Test: a service that takes longer than the idle timeout after the body keeps a live context, and the client
+        gets its answer.
+- [ ] 4. `serve` closes the import service when the HTTP shutdown begins, so an upload waiting for the lock is
+      answered with a 503 at once. Without it, the shutdown would wait out its 8 s and exit 1.
+      - Test: SIGTERM during a lock wait → 503, and serve exits 0 promptly.
+- [ ] 5. Docs (ADR-0018, README), the PR description, the handoff.
+
 ## M6 Sync
 
 - [ ] Fake ListenBrainz server for tests (Go tests reach it through an injected client)
