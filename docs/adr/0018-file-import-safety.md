@@ -78,8 +78,9 @@ M5 implements the decision as follows; where it is stricter than the text above,
   the line malformed, except `listened_at`, which is then rejected as `invalid_listened_at`, ADR-0006).
 - **Verify pass.** The job reads the whole archive and decodes every line under every limit, with at most 1,000
   malformed lines, before it writes anything: a malicious or broken archive fails with no listen stored. Then it
-  ingests in batches of 1,000 listens, or fewer once a batch's lines hold 8 MiB (1,000 lines of up to 1 MiB would
-  otherwise be 1 GiB in memory), and stores the progress after each. A failure after the verify pass (a database
+  ingests in batches of 1,000 listens, or fewer once a batch holds about 8 MiB decoded (its lines' bytes plus a value
+  per list element, which an empty element's 3 bytes decode to many times over; 1,000 lines of up to 1 MiB would
+  otherwise be 1 GiB in memory, or more), and stores the progress after each. A failure after the verify pass (a database
   error, a shutdown) keeps the batches stored; importing the export again completes it (ADR-0006).
 - **Failures** are stored as fixed classes (`invalid_archive`, `too_large`, `line_too_long`, `too_many_malformed`,
   `interrupted`, `internal`), never input or a library's text. A disk error reading the upload back is `internal`

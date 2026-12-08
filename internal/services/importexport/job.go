@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"reflect"
 	"runtime/debug"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/lbexport"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -134,9 +136,9 @@ func (s *Service) verify(ctx context.Context, a *lbexport.Archive) (int64, error
 }
 
 // ingest walks the lines again and stores them in batches of at most BatchSize listens, a batch stored early once
-// its lines hold MaxBatchBytes (memory stays bounded however long the lines are); a malformed line is rejected under
-// its reason. A line counts in report.Listens once its outcome is known: a malformed one at once, the others when
-// their batch is stored.
+// its listens hold about MaxBatchBytes decoded (memory stays bounded however long or dense the lines are); a
+// malformed line is rejected under its reason. A line counts in report.Listens once its outcome is known: a
+// malformed one at once, the others when their batch is stored.
 func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportProgress) error {
 	batch := make([]listen.Raw, 0, s.opts.BatchSize)
 	batchBytes := 0
@@ -167,7 +169,7 @@ func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportP
 		if err != nil {
 			return err
 		}
-		batch, batchBytes = append(batch, raw), batchBytes+len(line)
+		batch, batchBytes = append(batch, raw), batchBytes+decodedSize(line, raw)
 		if len(batch) == s.opts.BatchSize || batchBytes >= s.opts.MaxBatchBytes {
 			return flush()
 		}
@@ -177,6 +179,18 @@ func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportP
 		return err
 	}
 	return flush()
+}
+
+// Sizes of the values a decoded listen holds one of per list element.
+var (
+	stringSize   = int(reflect.TypeFor[string]().Size())
+	mbArtistSize = int(reflect.TypeFor[credits.MBArtist]().Size())
+)
+
+// decodedSize is about what a decoded listen holds: its line's bytes (the strings' contents) and a value per list
+// element, which is many times the element's 2 or 3 bytes in the line when it is empty ("", or {},).
+func decodedSize(line []byte, r listen.Raw) int {
+	return len(line) + stringSize*(len(r.ArtistNames)+len(r.Mapping.ArtistMBIDs)) + mbArtistSize*len(r.Mapping.MBArtists)
 }
 
 // endJob closes and deletes the upload and releases the job lock.

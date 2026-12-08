@@ -40,7 +40,7 @@ type Options struct {
 	Limits         lbexport.Limits
 	MaxMalformed   int64         // malformed lines after which an import fails
 	BatchSize      int           // listens per IngestBatch
-	MaxBatchBytes  int           // a batch is stored once its lines hold this many bytes, before BatchSize
+	MaxBatchBytes  int           // a batch is stored once its listens hold about this many bytes decoded
 	RateBurst      int           // uploads at once before the rate limit (ADR-0020)
 	RateEvery      time.Duration // the rate limit's refill: one upload per RateEvery
 	Now            func() time.Time
