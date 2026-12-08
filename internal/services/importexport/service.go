@@ -6,6 +6,7 @@ package importexport
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
@@ -88,12 +89,15 @@ type Service struct {
 	ingester Ingester
 	lock     Locker
 	opts     Options
+
+	mu      sync.Mutex
+	closed  bool               // Close has begun: no import starts
+	jobs    sync.WaitGroup     // Start's work and its job; Add only under mu, while not closed
+	running int64              // the running job's id; 0 when none runs
+	cancel  context.CancelFunc // interrupts the running job
 }
 
 // NewService returns the import service.
 func NewService(store Store, ingester Ingester, lock Locker, opts Options) *Service {
 	return &Service{store: store, ingester: ingester, lock: lock, opts: opts.withDefaults()}
 }
-
-// Close is a placeholder until the service runs jobs in the background.
-func (s *Service) Close() {}

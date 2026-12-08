@@ -1,0 +1,143 @@
+package importexport
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/lbexport"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// errBadArchive is a zip this reader refuses: malformed, truncated, unsafe or unsupported.
+var errBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "archive"}}}
+
+// Start imports the export uploaded in body (ADR-0018). Admin only (errs.ErrUnauthorized). In this order, before
+// the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun; errs.ErrBusy
+// while any job holds the global job lock, before the body is read; then the upload is streamed to a temp file
+// (see receive); then the archive's structure is checked (a 400 "archive"). Then the import is recorded as
+// running and Start returns it, while the job (see run) imports it in the background, without ctx's cancellation
+// but with its values. The job lock is held until the job has ended.
+func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistence.ImportJob, error) {
+	if err := access.RequireAdmin(ctx); err != nil {
+		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
+	}
+	if err := s.addJob(); err != nil {
+		return persistence.ImportJob{}, err
+	}
+	started := false
+	defer func() {
+		if !started {
+			s.jobs.Done()
+		}
+	}()
+	release, err := s.lock.TryAcquire()
+	if err != nil {
+		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
+	}
+	defer func() {
+		if !started {
+			_ = release() // nothing ran under it
+		}
+	}()
+	account, err := s.store.CurrentAccount(ctx)
+	if err != nil {
+		return persistence.ImportJob{}, err
+	}
+	file, size, err := s.receive(ctx, body)
+	if err != nil {
+		return persistence.ImportJob{}, err
+	}
+	defer func() {
+		if !started {
+			_ = file.Close()
+			_ = os.Remove(file.Name())
+		}
+	}()
+	archive, err := lbexport.Open(file, size, s.opts.Limits)
+	if err != nil {
+		return persistence.ImportJob{}, openError(err)
+	}
+	now := s.opts.Now()
+	id, err := s.store.CreateImportJob(ctx, account.ID, size, now)
+	if err != nil {
+		return persistence.ImportJob{}, err
+	}
+	jctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	s.setRunning(id, cancel)
+	started = true
+	s.opts.Logger.InfoContext(ctx, "import started", "job", id, "bytes", size)
+	go func() {
+		defer s.jobs.Done()
+		defer s.clearRunning(id) // the next import may already run: it has the lock once run released it
+		defer cancel()
+		s.run(jctx, job{id: id, account: account.ID, file: file, archive: archive, release: release})
+	}()
+	return persistence.ImportJob{
+		ID: id, AccountID: account.ID, Status: persistence.ImportRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0),
+	}, nil
+}
+
+// openError maps a refused archive to a 400; its reason stays in the error chain for the debug log, fixed text.
+func openError(err error) error {
+	if errors.Is(err, lbexport.ErrNotZip) {
+		return errors.Join(errNotZip, err)
+	}
+	return errors.Join(errBadArchive, err)
+}
+
+// Job reads an import. Admin only.
+func (s *Service) Job(ctx context.Context, id int64) (persistence.ImportJob, error) {
+	if err := access.RequireAdmin(ctx); err != nil {
+		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
+	}
+	return s.store.ImportJob(ctx, id)
+}
+
+// addJob counts an import in, unless Close has begun: then the Add would race with Close's Wait.
+func (s *Service) addJob() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return fmt.Errorf("importexport: shutting down: %w", errs.ErrUnavailable)
+	}
+	s.jobs.Add(1)
+	return nil
+}
+
+// setRunning records the running job and how to interrupt it.
+func (s *Service) setRunning(id int64, cancel context.CancelFunc) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.running, s.cancel = id, cancel
+}
+
+// clearRunning forgets job id, unless another job runs by now.
+func (s *Service) clearRunning(id int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running == id {
+		s.running, s.cancel = 0, nil
+	}
+}
+
+// Wait waits for a running import.
+func (s *Service) Wait() { s.jobs.Wait() }
+
+// Close refuses every later import (errs.ErrUnavailable), interrupts a running one (it fails as interrupted: the
+// batches it stored stay, and importing the export again completes it, ADR-0006) and waits for it; serve calls it on
+// shutdown, before it closes the database.
+func (s *Service) Close() {
+	s.mu.Lock()
+	s.closed = true
+	if s.cancel != nil {
+		s.cancel()
+	}
+	s.mu.Unlock()
+	s.jobs.Wait()
+}
