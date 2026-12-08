@@ -108,8 +108,8 @@ func (s *Service) run(ctx context.Context, j *job) {
 	status, class := persistence.SyncOK, ""
 	if err != nil {
 		status, class = persistence.SyncFailed, errorClass(err)
-		if class == ClassInternal && ctx.Err() != nil {
-			class = ClassInterrupted // a shutdown cut off a write, which fails with an error of its own
+		if ctx.Err() != nil {
+			class = ClassInterrupted // a shutdown cut off a request or a write, which may fail with an error of its own
 		}
 	}
 	if ferr := s.store.FinishSyncRun(bg, j.id, status, class, j.counts, rec, s.opts.Now()); ferr != nil {
