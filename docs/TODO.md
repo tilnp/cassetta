@@ -1355,7 +1355,7 @@ Choices made inside the ADRs (the PR lists them):
       `zip`, no file
 - [x] 13. Job lock: an upload while any job runs → `ErrBusy` (409) before the body is read. Test
 - [x] 14. Rate limit (ADR-0020): 429 + `Retry-After` past the limit. Test with a fake clock
-- [ ] 15. Structure and `user.json` checked in the request: an invalid archive → 400 `archive`, a zip that isn't an
+- [x] 15. Structure and `user.json` checked in the request: an invalid archive → 400 `archive`, a zip that isn't an
       export → 400 `export`, no current account → 409; the temp file removed. Tests
 - [ ] 16. Username: a mismatch without confirmation → 400, nothing written, temp removed; with it the job starts; case
       is ignored. Tests

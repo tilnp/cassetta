@@ -14,16 +14,21 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
-// errBadArchive is a zip this reader refuses: malformed, truncated, unsafe or unsupported.
-var errBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "archive"}}}
+var (
+	// errBadArchive is a zip this reader refuses: malformed, truncated, unsafe or unsupported.
+	errBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "archive"}}}
+	// errNotExport is a zip that is no ListenBrainz export: no user.json naming a valid username, within its limit.
+	errNotExport = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "export"}}}
+)
 
 // Start imports the export uploaded in body (ADR-0018). Admin only (errs.ErrUnauthorized). In this order, before
 // the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun; errs.ErrBusy
-// while any job holds the global job lock, before the body is read; *errs.RateLimitedError past the upload rate
-// limit, which every upload that is read counts (ADR-0020); then the upload is streamed to a temp file
-// (see receive); then the archive's structure is checked (a 400 "archive"). Then the import is recorded as
-// running and Start returns it, while the job (see run) imports it in the background, without ctx's cancellation
-// but with its values. The job lock is held until the job has ended.
+// while any job holds the global job lock, before the body is read; errs.ErrConflict without a current account;
+// *errs.RateLimitedError past the upload rate limit, which every upload that is read counts (ADR-0020); then the
+// upload is streamed to a temp file (see receive); then the archive's structure is checked (a 400 "archive"), and
+// its user.json (a 400 "export"). Then the import is recorded as running and Start returns it, while the job (see
+// run) imports it in the background, without ctx's cancellation but with its values. The job lock is held until
+// the job has ended.
 func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistence.ImportJob, error) {
 	if err := access.RequireAdmin(ctx); err != nil {
 		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
@@ -47,6 +52,9 @@ func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistenc
 		}
 	}()
 	account, err := s.store.CurrentAccount(ctx)
+	if errors.Is(err, errs.ErrNotFound) {
+		return persistence.ImportJob{}, fmt.Errorf("importexport: no current account: %w", errs.ErrConflict)
+	}
 	if err != nil {
 		return persistence.ImportJob{}, err
 	}
@@ -66,6 +74,9 @@ func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistenc
 	archive, err := lbexport.Open(file, size, s.opts.Limits)
 	if err != nil {
 		return persistence.ImportJob{}, openError(err)
+	}
+	if _, err := archive.Username(); err != nil {
+		return persistence.ImportJob{}, userError(err)
 	}
 	now := s.opts.Now()
 	id, err := s.store.CreateImportJob(ctx, account.ID, size, now)
@@ -91,6 +102,14 @@ func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistenc
 func openError(err error) error {
 	if errors.Is(err, lbexport.ErrNotZip) {
 		return errors.Join(errNotZip, err)
+	}
+	return errors.Join(errBadArchive, err)
+}
+
+// userError maps a refused user.json to a 400: no export, or (it can't be read) a broken archive.
+func userError(err error) error {
+	if errors.Is(err, lbexport.ErrNotExport) || errors.Is(err, lbexport.ErrTooLarge) {
+		return errors.Join(errNotExport, err)
 	}
 	return errors.Join(errBadArchive, err)
 }

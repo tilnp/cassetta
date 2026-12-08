@@ -535,7 +535,8 @@ components:
                       (anything after the body's JSON value), "read" (the body could not be read), "nonEmpty" (an
                       empty parameter value), "ianaZone" (not an IANA zone name), "zip" (an upload that is no zip archive
                       by its magic bytes), "archive" (a zip the import refuses: malformed, truncated, unsafe or
-                      unsupported), "invalid" (any other failure).
+                      unsupported), "export" (a zip that is no ListenBrainz export: no user.json naming a valid
+                      username), "invalid" (any other failure).
   responses:
     BadRequest:
       description: The request failed validation.
