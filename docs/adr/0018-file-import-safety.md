@@ -56,9 +56,9 @@ M5 implements the decision as follows; where it is stricter than the text above,
   the upload guard (409, before a byte is read); a current account (409); the rate limit, 5 uploads, then 1 per 10
   minutes (429 with `Retry-After`); the body streamed to `/data/tmp/import-*.zip` (directory mode 0700); magic bytes
   (400 `zip`); the archive's structure (400 `archive`); `user.json`, at most 64 KiB, naming a valid username (400
-  `export`); that username the account's, ignoring case, unless `confirmUsernameMismatch=true`; then the job lock
-  (409, the upload deleted) and, under it, the same account still current (409). Then 202, and the import runs as a
-  background job.
+  `export`); that username the account's, ignoring case, unless `confirmUsernameMismatch=true`; then the job lock,
+  waited for up to 60 s (409 if another job still holds it: the upload deleted, its rate-limit token given back)
+  and, under it, the same account still current (409). Then 202, and the import runs as a background job.
 - **Username mismatch.** An export of another ListenBrainz user than the account's is not imported without
   confirmation (ADR-0006, ADR-0016): a 400 of its own problem type, `username-mismatch`, listed with its URI, title
   and detail in docs/api/problems.md. It names `confirmUsernameMismatch` (rule `usernameMismatch`) and never the
@@ -68,9 +68,14 @@ M5 implements the decision as follows; where it is stricter than the text above,
   would otherwise block every sync and rebuild meanwhile. A guard in the import service admits one upload at a
   time, held from before the body is read until its import ends (a second one gets 409 before a byte is read), so
   `/data/tmp` holds one upload and memory one import. The job lock (ADR-0017) is taken only once the upload is
-  received and checked, and held until the job ends. An upload that finds another job holding it then is refused
-  with 409 and deleted; it has counted against the rate limit. Under the lock the account is read again and must be
-  the one the upload was checked against: a user change runs under the lock.
+  received and checked, and held until the job ends. An upload that finds another job holding it then waits for
+  it, trying every 100 ms, up to 60 s: a job that ends within that doesn't refuse a whole upload. If the job still
+  runs, the upload is refused with 409 and deleted, and its rate-limit token is given back: the upload was fine,
+  only the timing was not. A client that goes away ends the wait, and so does the shutdown, at once, with a 503
+  (`serve` closes the import service as the HTTP shutdown begins). When the body ends, the answer's write deadline
+  moves to cover the checks and the wait (2 minutes, then the write timeout); net/http clears the read deadline
+  itself after the body. Under the lock the account is read again and must be the one the upload was checked
+  against: a user change runs under the lock.
 - **Slow uploads.** The server's fixed timeouts would cut a large upload off: each read moves the connection's read
   deadline 60 s ahead, never past 1 hour from the first read, and the write deadline after it. An upload holds the
   upload guard, never the job lock, for at most that long. One that runs past a deadline gets the 400 `read`:
@@ -108,7 +113,8 @@ M5 implements the decision as follows; where it is stricter than the text above,
 - **Memory.** A synthetic export of 1M listens (80 MB) imports with a peak Go heap of 6 MiB (`make bench` fails over
   64 MiB), at 11,300 listens/s.
 - **The limits are fixed constants** (the owner's decision on question 24 in docs/TODO.md): the upload cap and
-  timeouts, the archive and line limits, the malformed-line cap, the batch sizes and the rate limit above. No
+  timeouts, the archive and line limits, the malformed-line cap, the batch sizes, the rate limit and the lock wait
+  above. No
   `CASSETTA_*` variable or setting changes them; this replaces "configurable" in the Consequences. The import
   service's options exist only so that tests can set small ones; `serve` passes none. A limit changes with a new
   release and an amendment here.
