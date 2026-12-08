@@ -3,6 +3,7 @@ package lbsync
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -15,6 +16,15 @@ import (
 
 // swapChunk is how many staged listens the swap reads and ingests at a time.
 const swapChunk = 1000
+
+// errVanishedGuard is a swap refused by the vanished-listens guard.
+var errVanishedGuard = errors.New("lbsync: too many listens would vanish")
+
+// guardRefuses is ADR-0017's vanished-listens guard: a swap may remove at most max(10, 1 % of the range's stored
+// listens), so that an LB outage answering empty pages can't wipe the data.
+func guardRefuses(vanished, stored int64) bool {
+	return vanished > 10 && vanished*100 > stored
+}
 
 // staged runs a full or range sync (ADR-0017): what LB has in the range is staged, then swapped in.
 func (s *Service) staged(ctx context.Context, j *job) error {
@@ -55,14 +65,22 @@ type swapped struct {
 	rejected                    map[listen.Reason]int
 }
 
-// swap replaces the range's listens with the staged ones in one transaction: each staged listen goes through the
-// ingest path as a sync's (new ones inserted, re-mapped ones updated in place), then the stored listens of the
-// range that weren't staged are removed with what only they used, and the staging is cleared. The job counts
-// only a committed swap.
+// swap replaces the range's listens with the staged ones in one transaction, unless the vanished-listens guard
+// refuses it first: each staged listen goes through the ingest path as a sync's (new ones inserted, re-mapped ones
+// updated in place), then the stored listens of the range that weren't staged are removed with what only they
+// used, and the staging is cleared. The job counts only a committed swap.
 func (s *Service) swap(ctx context.Context, j *job) error {
 	var done swapped
 	err := s.store.Write(ctx, func(tx persistence.Tx) error {
 		done = swapped{rejected: map[listen.Reason]int{}}
+		stored, vanished, err := tx.RangeCounts(ctx, j.id, j.account.ID, j.from, j.to)
+		if err != nil {
+			return err
+		}
+		if guardRefuses(vanished, stored) {
+			j.counts.Vanished = vanished
+			return fmt.Errorf("%w: %d of %d", errVanishedGuard, vanished, stored)
+		}
 		afterTS, afterMSID := int64(math.MinInt64), ""
 		for {
 			chunk, err := tx.StagedListens(ctx, j.id, afterTS, afterMSID, swapChunk)
