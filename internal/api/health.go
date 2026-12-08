@@ -38,7 +38,7 @@ func (s strictServer) GetReadyz(ctx context.Context, _ gen.GetReadyzRequestObjec
 	}
 	body := gen.Readiness{Status: gen.ReadinessStatusOk, Version: s.version}
 	if rep.LastSync != nil {
-		body.LastSync = &gen.LastSync{At: rep.LastSync.At, Ok: rep.LastSync.OK}
+		body.LastSync = &gen.LastSync{At: rep.LastSync.At.UTC(), Ok: rep.LastSync.OK}
 	}
 	if !rep.Ready {
 		body.Status = gen.ReadinessStatusUnavailable
