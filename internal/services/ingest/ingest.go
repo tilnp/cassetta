@@ -45,48 +45,67 @@ type Result struct {
 // validated (a rejected one is only counted), deduplicated on (account, listened_at, recording_msid), resolved
 // and inserted with its entities. The log gets counts only, never a submitted value (ADR-0020).
 func (s *Service) IngestBatch(ctx context.Context, accountID int64, origin listen.Origin, batch []listen.Raw) (Result, error) {
-	if origin != listen.OriginAPI && origin != listen.OriginExport {
-		return Result{}, fmt.Errorf("ingest: unknown origin %q", origin)
-	}
 	var res Result
 	err := s.store.Write(ctx, func(tx persistence.Tx) error {
-		res = Result{Rejected: map[listen.Reason]int{}}
-		cfg, err := loadConfig(ctx, tx)
-		if err != nil {
-			return err
-		}
-		b := &batchRun{
-			ctx: ctx, tx: tx, cfg: cfg, account: accountID, origin: origin, res: &res,
-			r: newResolver(ctx, tx, s.now()), dirty: map[entityRef]bool{}, credited: map[int64]bool{},
-			reresolved: map[int64]bool{},
-		}
-		for _, raw := range batch {
-			if err := b.add(raw); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.CleanUp(ctx, b.touched); err != nil {
-			return err
-		}
-		if err := b.recomputeCompilations(); err != nil {
-			return err
-		}
-		if err := tx.RecomputeExcluded(ctx, b.written); err != nil {
-			return err
-		}
-		if err := refreshNames(ctx, tx, cfg.rules, b.dirty); err != nil {
-			return err
-		}
-		if res.Inserted+res.Updated > 0 {
-			tx.StatsChanged()
-		}
-		return nil
+		var err error
+		res, err = s.IngestTx(ctx, tx, accountID, origin, batch)
+		return err
 	})
 	if err != nil {
 		return Result{}, err
 	}
 	s.logResult(ctx, origin, res)
 	return res, nil
+}
+
+// IngestTx is IngestBatch inside the caller's write transaction, which commits or rolls it back: a full sync's
+// swap stores many batches in one (ADR-0017). It logs nothing.
+func (s *Service) IngestTx(ctx context.Context, tx persistence.Tx, accountID int64, origin listen.Origin,
+	batch []listen.Raw,
+) (Result, error) {
+	if origin != listen.OriginAPI && origin != listen.OriginExport {
+		return Result{}, fmt.Errorf("ingest: unknown origin %q", origin)
+	}
+	res := Result{Rejected: map[listen.Reason]int{}}
+	cfg, err := loadConfig(ctx, tx)
+	if err != nil {
+		return Result{}, err
+	}
+	b := &batchRun{
+		ctx: ctx, tx: tx, cfg: cfg, account: accountID, origin: origin, res: &res,
+		r: newResolver(ctx, tx, s.now()), dirty: map[entityRef]bool{}, credited: map[int64]bool{},
+		reresolved: map[int64]bool{},
+	}
+	for _, raw := range batch {
+		if err := b.add(raw); err != nil {
+			return Result{}, err
+		}
+	}
+	if err := b.finish(); err != nil {
+		return Result{}, err
+	}
+	return res, nil
+}
+
+// finish cleans up what the batch left and recounts what it changed: orphans and stale MBIDs of re-resolved
+// listens, compilation flags, excluded bits and display names; then marks the statistics changed.
+func (b *batchRun) finish() error {
+	if _, err := b.tx.CleanUp(b.ctx, b.touched); err != nil {
+		return err
+	}
+	if err := b.recomputeCompilations(); err != nil {
+		return err
+	}
+	if err := b.tx.RecomputeExcluded(b.ctx, b.written); err != nil {
+		return err
+	}
+	if err := refreshNames(b.ctx, b.tx, b.cfg.rules, b.dirty); err != nil {
+		return err
+	}
+	if b.res.Inserted+b.res.Updated > 0 {
+		b.tx.StatsChanged()
+	}
+	return nil
 }
 
 func (s *Service) logResult(ctx context.Context, origin listen.Origin, res Result) {
