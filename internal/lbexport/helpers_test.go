@@ -26,6 +26,9 @@ func buildZip(t testing.TB, entries ...entry) []byte {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if e.data == "" {
+			continue // a directory takes no data
+		}
 		if _, err := f.Write([]byte(e.data)); err != nil {
 			t.Fatal(err)
 		}
