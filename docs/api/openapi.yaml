@@ -31,6 +31,8 @@ tags:
     description: The admin's runtime settings (ADR-0024).
   - name: imports
     description: Importing a ListenBrainz export (ADR-0018).
+  - name: syncs
+    description: Syncing listens from ListenBrainz (ADR-0017).
 paths:
   /livez:
     get:
@@ -432,6 +434,119 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/syncs:
+    post:
+      operationId: startSync
+      tags: [syncs]
+      summary: Sync from ListenBrainz now
+      description: |
+        Starts a sync of the current account's listens (ADR-0017). `incremental` fetches from now back to the newest
+        stored listen minus 7 days and stores what is new or re-mapped; `full` fetches the whole history, and `range`
+        the listens with `from` ≤ listened_at < `to` (whole seconds): both stage what ListenBrainz has and swap it in
+        at once, removing the stored listens of the range that ListenBrainz no longer has, unless more would go than
+        max(10, 1 % of the range's stored listens) (`vanishedGuard`). A full sync is then reconciled with
+        ListenBrainz's listen-count. Only a range sync takes `from` and `to` (400 `rangeOnly` otherwise; `to` not
+        after `from` is `afterFrom`). Checked in this order, each refusal leaving nothing behind: 400; 503 once the
+        server is shutting down; 409 before setup; 429 past the rate limit (5, then one per 10 minutes); 409 while
+        another job (an import, a sync, a rebuild) holds the job lock, which doesn't count against the rate limit.
+
+        Then 202: the sync runs in the background under the job lock, at most one request a second to ListenBrainz.
+        GET /api/syncs/{id} shows how it goes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncRequest"
+      responses:
+        "202":
+          description: The sync has started.
+          headers:
+            Location:
+              description: The sync's URL.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    get:
+      operationId: listSyncs
+      tags: [syncs]
+      summary: The latest syncs
+      description: The current account's syncs, newest first, scheduled ones included (skipped ones too).
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: The syncs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/syncs/{id}:
+    get:
+      operationId: getSync
+      tags: [syncs]
+      summary: A sync and its progress
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: The sync.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     session:
@@ -465,7 +580,7 @@ components:
           type: string
           description: Build version ("dev" for local builds).
         lastSync:
-          description: The latest finished sync that wasn't skipped; null before the first (always null until M6).
+          description: The latest finished sync that wasn't skipped; null before the first.
           oneOf:
             - $ref: "#/components/schemas/LastSync"
             - type: "null"
@@ -622,7 +737,7 @@ components:
           format: int64
           description: The listens that were already stored (listens − inserted − the rejected ones).
         rejected:
-          $ref: "#/components/schemas/ImportRejections"
+          $ref: "#/components/schemas/Rejections"
         error:
           description: Why a failed import failed; null otherwise.
           oneOf:
@@ -642,10 +757,10 @@ components:
         lineTooLong (a line over 1 MiB), tooManyMalformed (over 1,000 malformed lines), interrupted (the server
         stopped while it ran), internal (anything else; the server log has the detail). A failure after the first
         pass keeps the listens stored by then: importing the export again completes it.
-    ImportRejections:
+    Rejections:
       type: object
       additionalProperties: false
-      description: The lines not stored, per reason (ADR-0006).
+      description: The listens not stored, per reason (ADR-0006).
       required: [malformed, missingMsid, fractionalListenedAt, invalidListenedAt, blankArtistName, blankTrackName]
       properties:
         malformed:
@@ -668,6 +783,109 @@ components:
         blankTrackName:
           type: integer
           format: int64
+    SyncRequest:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [incremental, full, range]
+        from:
+          type: string
+          format: date-time
+          description: A range sync's first instant (inclusive); only a range sync takes it, and needs it.
+        to:
+          type: string
+          format: date-time
+          description: A range sync's end (exclusive), after from; only a range sync takes it, and needs it.
+    SyncList:
+      type: object
+      additionalProperties: false
+      required: [syncs]
+      properties:
+        syncs:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncRun"
+    SyncRun:
+      type: object
+      additionalProperties: false
+      required: [id, mode, status, startedAt, finishedAt, fetched, inserted, updated, vanished, rejected, error,
+        reconciliation]
+      properties:
+        id:
+          type: integer
+          format: int64
+        mode:
+          type: string
+          enum: [incremental, full, range]
+        status:
+          type: string
+          enum: [running, ok, failed, skipped]
+          description: skipped is a scheduled sync that found another job running.
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+        fetched:
+          type: integer
+          format: int64
+          description: The listens fetched from ListenBrainz so far.
+        inserted:
+          type: integer
+          format: int64
+          description: The listens stored that were new (a full or range sync counts them once its swap is done).
+        updated:
+          type: integer
+          format: int64
+          description: The stored listens ListenBrainz had re-mapped, updated and resolved again.
+        vanished:
+          type: integer
+          format: int64
+          description: |
+            The stored listens a full or range sync removed, as ListenBrainz no longer has them; for a vanishedGuard
+            failure, how many would have gone.
+        rejected:
+          $ref: "#/components/schemas/Rejections"
+        error:
+          description: Why a failed sync failed; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/SyncError"
+            - type: "null"
+        reconciliation:
+          description: A full sync's check against ListenBrainz's listen-count; null for any other, or when it failed.
+          oneOf:
+            - $ref: "#/components/schemas/Reconciliation"
+            - type: "null"
+    SyncError:
+      type: string
+      enum: [unreachable, rateLimited, upstream, userNotFound, vanishedGuard, interrupted, internal]
+      description: |
+        unreachable (ListenBrainz could not be reached), rateLimited (it kept answering 429), upstream (it answered
+        what it shouldn't), userNotFound (it doesn't know the account's username), vanishedGuard (a full or range
+        sync would have removed too many listens: nothing changed), interrupted (the server stopped while it ran),
+        internal (anything else; the server log has the detail). What an incremental sync stored before it failed
+        stays; a full or range sync changes nothing unless it succeeds.
+    Reconciliation:
+      type: object
+      additionalProperties: false
+      required: [lbCount, localCount, mismatch]
+      properties:
+        lbCount:
+          type: integer
+          format: int64
+          description: ListenBrainz's listen-count, read after the swap.
+        localCount:
+          type: integer
+          format: int64
+          description: The account's stored listens after the swap.
+        mismatch:
+          type: boolean
+          description: |
+            lbCount − localCount − the rejected listens is off by more than max(5, 0.1 % of lbCount), either way.
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.

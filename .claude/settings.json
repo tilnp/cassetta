@@ -10,7 +10,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "notify-send 'Claude Code' 'Stop hook triggered'"
+            "command": "notify-send 'Claude Code' \"Finished at $(date '+%H:%M:%S'). Hibernating in 2 minutes.\" && sleep 2m && systemctl hibernate"
           }
         ]
       }
