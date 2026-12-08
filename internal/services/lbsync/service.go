@@ -6,11 +6,13 @@ package lbsync
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/ratelimit"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 )
 
@@ -44,17 +46,30 @@ type Locker interface {
 
 // Options configure the service; zero values take the defaults.
 type Options struct {
-	Lookback time.Duration // how far before the newest stored listen an incremental sync looks
-	Now      func() time.Time
-	Logger   *slog.Logger
+	Lookback  time.Duration // how far before the newest stored listen an incremental sync looks
+	RateBurst int           // manual starts at once before the rate limit (ADR-0020)
+	RateEvery time.Duration // the rate limit's refill: one start per RateEvery
+	Now       func() time.Time
+	Logger    *slog.Logger
 }
 
-// DefaultLookback is ADR-0017's: late listens (offline scrobbling) and re-mapped ones are caught for a week.
-const DefaultLookback = 7 * 24 * time.Hour
+// Defaults. DefaultLookback is ADR-0017's: late listens (offline scrobbling) and re-mapped ones are caught for a
+// week. The rate limit is the upload's: a full sync makes as many LB requests as an export has pages.
+const (
+	DefaultLookback  = 7 * 24 * time.Hour
+	DefaultRateBurst = 5
+	DefaultRateEvery = 10 * time.Minute
+)
 
 func (o Options) withDefaults() Options {
 	if o.Lookback == 0 {
 		o.Lookback = DefaultLookback
+	}
+	if o.RateBurst == 0 {
+		o.RateBurst = DefaultRateBurst
+	}
+	if o.RateEvery == 0 {
+		o.RateEvery = DefaultRateEvery
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -72,9 +87,19 @@ type Service struct {
 	lb       LB
 	lock     Locker
 	opts     Options
+	starts   *ratelimit.Bucket // every manual start that gets past validation takes a token (ADR-0020)
+
+	mu      sync.Mutex
+	closed  bool                         // Close has begun: no sync starts
+	jobs    sync.WaitGroup               // running syncs; Add only under mu, while not closed
+	running map[int64]context.CancelFunc // interrupts a running sync, by run id
 }
 
 // NewService returns the sync service.
 func NewService(store Store, ingester Ingester, lb LB, lock Locker, opts Options) *Service {
-	return &Service{store: store, ingester: ingester, lb: lb, lock: lock, opts: opts.withDefaults()}
+	opts = opts.withDefaults()
+	return &Service{
+		store: store, ingester: ingester, lb: lb, lock: lock, opts: opts,
+		starts: ratelimit.New(opts.RateBurst, opts.RateEvery, opts.Now), running: map[int64]context.CancelFunc{},
+	}
 }
