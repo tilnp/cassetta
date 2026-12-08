@@ -1679,7 +1679,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       refused before any dial (the test server sees nothing)
 - [x] 4. Redirects re-checked against the allowlist, at most 5. Tests: a redirect off the allowlist is refused (the
       target sees nothing); one on it is followed
-- [ ] 5. `internal/lbfake`, the fake ListenBrainz server: listens newest first, `max_ts`/`min_ts` exclusive, both
+- [x] 5. `internal/lbfake`, the fake ListenBrainz server: listens newest first, `max_ts`/`min_ts` exclusive, both
       together → 400, `count` default 25 and capped at 1,000, `listen-count`, 404 for an unknown user, 429s with
       `X-RateLimit-Reset-In` and failures on demand, a request log. Tests per behaviour
 - [ ] 6. `lbclient` endpoint by build: the default build's base URL is the constant `https://api.listenbrainz.org`
