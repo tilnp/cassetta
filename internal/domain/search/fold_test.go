@@ -10,7 +10,7 @@ import (
 func TestSearchFold(t *testing.T) {
 	cases := map[string]string{
 		"Björk":          "bjork",
-		"Björk":         "bjork",
+		"Bjo\u0308rk":    "bjork",
 		"BJORK":          "bjork",
 		"  Sigur   Rós ": "sigur ros",
 		"Øystein":        "øystein", // Ø has no decomposition: it stays

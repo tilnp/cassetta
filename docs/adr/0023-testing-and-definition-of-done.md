@@ -47,4 +47,6 @@ A push once went out with `make check` failing: the command that ran the gate di
 owner decided on 2026-12-06 that the gate is enforced, not only required: `.githooks/pre-push` runs `make check`
 and blocks the push when it fails (`make hooks` enables it with the others). The draft `WIP:` exception above is
 the only reason to skip it, with `git push --no-verify`. `make check` also includes `cfcheck`, which fails on a raw
-Unicode format character (category Cf) in any tracked or untracked, not ignored text file.
+Unicode format character (category Cf) in any tracked or untracked, not ignored text file, and on a raw combining mark
+(Mn, Me) or format character in a Go string or rune literal, which tests write as `\u` escapes (owner decision,
+2026-12-08; only a testdata file that needs raw text may be allowlisted).

@@ -34,7 +34,7 @@ func TestSplitSeparators(t *testing.T) {
 		"A, A":                 {"A"},
 		"A, a":                 {"A"},
 		"  A  ,  B ":           {"A", "B"},
-		"Björk, Björk":        {"Björk"},
+		"Bjo\u0308rk, Björk":   {"Bjo\u0308rk"},
 		// Not separators.
 		"Simon & Garfunkel": {"Simon & Garfunkel"},
 		"A,B":               {"A,B"},
