@@ -78,7 +78,7 @@ func (s *Service) run(ctx context.Context, j job) {
 	if ferr := s.store.FinishImportJob(bg, j.id, status, class, report, s.opts.Now()); ferr != nil {
 		s.opts.Logger.ErrorContext(bg, "the import's outcome was not stored", "job", j.id, "err", ferr.Error())
 	}
-	s.cleanUp(bg, j)
+	s.endJob(bg, j)
 	s.logOutcome(bg, j.id, status, class, err, report, s.opts.Now().Sub(start))
 }
 
@@ -149,8 +149,8 @@ func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportP
 	return flush()
 }
 
-// cleanUp closes and deletes the upload and releases the job lock.
-func (s *Service) cleanUp(ctx context.Context, j job) {
+// endJob closes and deletes the upload and releases the job lock.
+func (s *Service) endJob(ctx context.Context, j job) {
 	if err := j.file.Close(); err != nil {
 		s.opts.Logger.WarnContext(ctx, "the upload was not closed cleanly", "job", j.id, "err", err.Error())
 	}
