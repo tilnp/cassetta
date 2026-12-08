@@ -1332,7 +1332,7 @@ Choices made inside the ADRs (the PR lists them):
 - [x] 2. `DecodeLB`, `additional_info` and `mbid_mapping`: `release_artist_names` joined with ", " when
       `release_artist_name` is absent; `duration_ms`, else `duration` × 1000; a null mapping; a read member of the
       wrong type → an error. Test per field
-- [ ] 3. `internal/lbexport` central-directory scan: the end record (no archive comment; zip64), the directory right
+- [x] 3. `internal/lbexport` central-directory scan: the end record (no archive comment; zip64), the directory right
       before it and tiled exactly by its records, at most 10,000 counted before `archive/zip` parses anything. Tests:
       a Go-written zip passes with `archive/zip`'s count; truncated, commented, prepended data, extra records past the
       declared directory, 10,001 entries → refused
