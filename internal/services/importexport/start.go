@@ -12,7 +12,6 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/account"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/lbexport"
-	"github.com/tilnp/cassetta/internal/persistence"
 )
 
 var (
@@ -35,12 +34,12 @@ var (
 // confirmUsernameMismatch (else a 400 naming it, ADR-0016). Then the import is recorded as running and Start
 // returns it, while the job (see run) imports it in the background, without ctx's cancellation but with its
 // values. The job lock is held until the job has ended.
-func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMismatch bool) (persistence.ImportJob, error) {
+func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMismatch bool) (Job, error) {
 	if err := access.RequireAdmin(ctx); err != nil {
-		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
+		return Job{}, fmt.Errorf("importexport: %w", err)
 	}
 	if err := s.addJob(); err != nil {
-		return persistence.ImportJob{}, err
+		return Job{}, err
 	}
 	started := false
 	defer func() {
@@ -50,7 +49,7 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	}()
 	release, err := s.lock.TryAcquire()
 	if err != nil {
-		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
+		return Job{}, fmt.Errorf("importexport: %w", err)
 	}
 	defer func() {
 		if !started {
@@ -59,17 +58,17 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	}()
 	acct, err := s.store.CurrentAccount(ctx)
 	if errors.Is(err, errs.ErrNotFound) {
-		return persistence.ImportJob{}, fmt.Errorf("importexport: no current account: %w", errs.ErrConflict)
+		return Job{}, fmt.Errorf("importexport: no current account: %w", errs.ErrConflict)
 	}
 	if err != nil {
-		return persistence.ImportJob{}, err
+		return Job{}, err
 	}
 	if wait := s.uploads.Take(); wait > 0 {
-		return persistence.ImportJob{}, &errs.RateLimitedError{RetryAfter: wait}
+		return Job{}, &errs.RateLimitedError{RetryAfter: wait}
 	}
 	file, size, err := s.receive(ctx, body)
 	if err != nil {
-		return persistence.ImportJob{}, err
+		return Job{}, err
 	}
 	defer func() {
 		if !started {
@@ -79,19 +78,19 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	}()
 	archive, err := lbexport.Open(file, size, s.opts.Limits)
 	if err != nil {
-		return persistence.ImportJob{}, openError(err)
+		return Job{}, openError(err)
 	}
 	username, err := archive.Username()
 	if err != nil {
-		return persistence.ImportJob{}, userError(err)
+		return Job{}, userError(err)
 	}
 	if !confirmUsernameMismatch && !account.SameUser(username, acct.LBUsername) {
-		return persistence.ImportJob{}, errUsernameMismatch
+		return Job{}, errUsernameMismatch
 	}
 	now := s.opts.Now()
 	id, err := s.store.CreateImportJob(ctx, acct.ID, size, now)
 	if err != nil {
-		return persistence.ImportJob{}, err
+		return Job{}, err
 	}
 	jctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	s.setRunning(id, cancel)
@@ -103,9 +102,7 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 		defer cancel()
 		s.run(jctx, job{id: id, account: acct.ID, file: file, archive: archive, release: release})
 	}()
-	return persistence.ImportJob{
-		ID: id, AccountID: acct.ID, Status: persistence.ImportRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0),
-	}, nil
+	return Job{ID: id, AccountID: acct.ID, Status: StatusRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0)}, nil
 }
 
 // openError maps a refused archive to a 400; its reason stays in the error chain for the debug log, fixed text.
@@ -125,11 +122,15 @@ func userError(err error) error {
 }
 
 // Job reads an import. Admin only.
-func (s *Service) Job(ctx context.Context, id int64) (persistence.ImportJob, error) {
+func (s *Service) Job(ctx context.Context, id int64) (Job, error) {
 	if err := access.RequireAdmin(ctx); err != nil {
-		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
+		return Job{}, fmt.Errorf("importexport: %w", err)
 	}
-	return s.store.ImportJob(ctx, id)
+	j, err := s.store.ImportJob(ctx, id)
+	if err != nil {
+		return Job{}, err
+	}
+	return jobOf(j), nil
 }
 
 // addJob counts an import in, unless Close has begun: then the Add would race with Close's Wait.

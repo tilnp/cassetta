@@ -66,7 +66,7 @@ func TestStartImportsInTheBackground(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ID == 0 || got.Status != persistence.ImportRunning || got.AccountID != f.account || got.Bytes != int64(len(data)) {
+	if got.ID == 0 || got.Status != StatusRunning || got.AccountID != f.account || got.Bytes != int64(len(data)) {
 		t.Fatalf("Start = %+v", got)
 	}
 	f.svc.Wait()
@@ -148,7 +148,9 @@ func TestJob(t *testing.T) {
 	}
 	f.svc.Wait()
 	got, err := f.svc.Job(adminCtx(t), started.ID)
-	if err != nil || got.ID != started.ID || got.Status != persistence.ImportOK {
+	if err != nil || got.ID != started.ID || got.AccountID != f.account || got.Status != StatusOK || !got.Counted ||
+		got.Total != 5 || got.Progress.Listens != 5 || got.Progress.Inserted != 4 || got.Progress.Duplicates() != 1 ||
+		got.Bytes != started.Bytes || got.Error != "" || !got.CreatedAt.Equal(started.CreatedAt) || got.FinishedAt.IsZero() {
 		t.Fatalf("Job = %+v, %v", got, err)
 	}
 	if _, err := f.svc.Job(adminCtx(t), started.ID+1); !errors.Is(err, errs.ErrNotFound) {
@@ -239,4 +241,14 @@ func TestStartIsRateLimited(t *testing.T) {
 		t.Fatalf("after the refill: %v", err)
 	}
 	f.svc.Wait()
+}
+
+func TestDuplicates(t *testing.T) {
+	p := Progress{Listens: 10, Inserted: 4, Rejected: map[listen.Reason]int64{listen.ReasonMalformed: 2, listen.ReasonBlankArtist: 1}}
+	if got := p.Duplicates(); got != 3 {
+		t.Fatalf("Duplicates = %d, want 3", got)
+	}
+	if got := (Progress{Listens: 1, Inserted: 2}).Duplicates(); got != 0 {
+		t.Fatalf("an inconsistent report: %d, want 0", got)
+	}
 }

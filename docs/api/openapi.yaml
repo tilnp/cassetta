@@ -29,6 +29,8 @@ tags:
     description: First-run setup (ADR-0015, ADR-0016).
   - name: settings
     description: The admin's runtime settings (ADR-0024).
+  - name: imports
+    description: Importing a ListenBrainz export (ADR-0018).
 paths:
   /livez:
     get:
@@ -328,6 +330,103 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/imports:
+    post:
+      operationId: startImport
+      tags: [imports]
+      summary: Import a ListenBrainz export
+      description: |
+        The body is the export zip as downloaded from ListenBrainz (`Content-Type: application/zip`, 415 otherwise),
+        streamed to a temp file under the upload cap (413 past it: 1 GiB); the server reads no part of it into
+        memory and does not validate it as a schema. Checked in the request, in this order, each refusal leaving
+        nothing behind: 409 while another job (an import, a sync, a rebuild) holds the job lock or before setup, both
+        before the body is read; 429 past the upload rate limit (5, then one per 10 minutes); 400 `zip` (no zip by
+        its magic bytes), `read` (the body broke off), `archive` (a zip the import refuses: malformed, truncated,
+        unsafe or unsupported) or `export` (no `user.json` naming a valid username); 400 naming
+        `confirmUsernameMismatch` (rule `usernameMismatch`) when the export is another ListenBrainz user's and the
+        query doesn't confirm it; 503 once the server is shutting down.
+
+        Then 202: the import runs in the background under the job lock (ADR-0017). It first reads every listen line
+        under every limit (ADR-0018) and fails before it writes anything when one is broken: the archive
+        (`invalidArchive`, among them a nested zip), the uncompressed size limits (`tooLarge`: 1 GiB per file, 4 GiB
+        in all, counted while reading), a line over 1 MiB (`lineTooLong`) or more than 1,000 malformed lines
+        (`tooManyMalformed`). Then it stores the listens in batches through the one ingest path (ADR-0006):
+        importing an export again adds only what is new. GET /api/imports/{id} shows how it goes.
+      parameters:
+        - name: confirmUsernameMismatch
+          in: query
+          required: false
+          description: Import an export of another ListenBrainz user than the account's (ADR-0016).
+          schema:
+            type: boolean
+            default: false
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              contentMediaType: application/zip
+      responses:
+        "202":
+          description: The import has started.
+          headers:
+            Location:
+              description: The import's URL.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/imports/{id}:
+    get:
+      operationId: getImport
+      tags: [imports]
+      summary: An import and its progress
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: The import.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     session:
@@ -484,6 +583,84 @@ components:
         zone:
           type: [string, "null"]
           description: The zone it sets; null when idle.
+    ImportJob:
+      type: object
+      additionalProperties: false
+      required: [id, status, bytes, total, listens, inserted, duplicates, rejected, error, createdAt, finishedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum: [queued, running, ok, failed]
+        bytes:
+          type: integer
+          format: int64
+          description: The upload's size.
+        total:
+          type: [integer, "null"]
+          format: int64
+          description: The listen lines the export holds, once the first pass has counted them; null before.
+        listens:
+          type: integer
+          format: int64
+          description: The listen lines read so far (blank lines aside).
+        inserted:
+          type: integer
+          format: int64
+          description: The listens stored that were new.
+        duplicates:
+          type: integer
+          format: int64
+          description: The listens that were already stored (listens − inserted − the rejected ones).
+        rejected:
+          $ref: "#/components/schemas/ImportRejections"
+        error:
+          description: Why a failed import failed; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/ImportError"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+    ImportError:
+      type: string
+      enum: [invalidArchive, tooLarge, lineTooLong, tooManyMalformed, interrupted, internal]
+      description: |
+        invalidArchive (corrupt, truncated, unsafe or nested), tooLarge (over an uncompressed size limit),
+        lineTooLong (a line over 1 MiB), tooManyMalformed (over 1,000 malformed lines), interrupted (the server
+        stopped while it ran), internal (anything else; the server log has the detail). A failure after the first
+        pass keeps the listens stored by then: importing the export again completes it.
+    ImportRejections:
+      type: object
+      additionalProperties: false
+      description: The lines not stored, per reason (ADR-0006).
+      required: [malformed, missingMsid, fractionalListenedAt, invalidListenedAt, blankArtistName, blankTrackName]
+      properties:
+        malformed:
+          type: integer
+          format: int64
+          description: Not a listen object of the expected types (not JSON, invalid UTF-8, a wrong type).
+        missingMsid:
+          type: integer
+          format: int64
+        fractionalListenedAt:
+          type: integer
+          format: int64
+        invalidListenedAt:
+          type: integer
+          format: int64
+          description: Absent, not a number, or out of range.
+        blankArtistName:
+          type: integer
+          format: int64
+        blankTrackName:
+          type: integer
+          format: int64
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.
@@ -586,7 +763,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     UnsupportedMediaType:
-      description: The body is not application/json.
+      description: The body is not of the operation's media type (application/json unless it says otherwise).
       content:
         application/problem+json:
           schema:
