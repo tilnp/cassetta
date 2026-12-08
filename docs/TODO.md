@@ -1675,7 +1675,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 2. `outbound.NewClient(Policy)`: the dialler refuses a non-public address after DNS resolution; no proxy. Tests:
       an allowlisted name resolving to `127.0.0.1` (`localhost`) and an IP literal are refused before a connection;
       the transport has no proxy
-- [ ] 3. Host allowlist: only https, an allowlisted host and its default port. Test: another host, scheme or port
+- [x] 3. Host allowlist: only https, an allowlisted host and its default port. Test: another host, scheme or port
       refused before any dial (the test server sees nothing)
 - [ ] 4. Redirects re-checked against the allowlist, at most 5. Tests: a redirect off the allowlist is refused (the
       target sees nothing); one on it is followed

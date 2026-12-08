@@ -7,9 +7,15 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 )
+
+// ErrNotAllowed means the request's URL is not one the policy allows: its scheme, host, port or user info.
+var ErrNotAllowed = errors.New("outbound: the URL is not on the allowlist")
 
 // ErrBlockedAddress means the host resolved to an address that is not public (Public), so no connection was made.
 var ErrBlockedAddress = errors.New("outbound: the address is not public")
@@ -50,7 +56,11 @@ func NewClient(p Policy) *http.Client {
 		MaxIdleConns:           4,
 		IdleConnTimeout:        90 * time.Second,
 	}
-	return &http.Client{Transport: &guard{next: tr}, Timeout: p.Timeout}
+	hosts := make([]string, len(p.Hosts))
+	for i, h := range p.Hosts {
+		hosts[i] = strings.TrimSuffix(strings.TrimPrefix(h, "["), "]")
+	}
+	return &http.Client{Transport: &guard{next: tr, hosts: hosts, loopback: p.AllowLoopback}, Timeout: p.Timeout}
 }
 
 // Dialer connects only to public addresses (or loopback ones when allowLoopback), checked after DNS resolution: the
@@ -74,9 +84,36 @@ func Dialer(allowLoopback bool) *net.Dialer {
 
 // guard checks every request, a redirect's too, before it reaches the transport.
 type guard struct {
-	next *http.Transport
+	next     *http.Transport
+	hosts    []string // without brackets
+	loopback bool     // an e2e build: http and any port too
 }
 
 func (g *guard) RoundTrip(req *http.Request) (*http.Response, error) {
+	if !g.allowed(req.URL) {
+		if req.Body != nil {
+			_ = req.Body.Close() // a RoundTripper closes the body, even on an error
+		}
+		return nil, ErrNotAllowed
+	}
 	return g.next.RoundTrip(req)
+}
+
+// allowed reports whether u is https (or, in an e2e build, http) to an allowlisted host on the scheme's default
+// port (any port in an e2e build), without user info.
+func (g *guard) allowed(u *url.URL) bool {
+	if u.User != nil || u.Opaque != "" {
+		return false
+	}
+	switch {
+	case u.Scheme == "https":
+		if p := u.Port(); p != "" && p != "443" && !g.loopback {
+			return false
+		}
+	case u.Scheme == "http" && g.loopback:
+	default:
+		return false
+	}
+	host := u.Hostname()
+	return slices.ContainsFunc(g.hosts, func(h string) bool { return strings.EqualFold(h, host) })
 }
