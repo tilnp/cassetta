@@ -13,12 +13,19 @@ import (
 // server's (500, internal), never as the file's (400, invalid_archive). archive/zip and compress/flate may drop
 // the read error's identity on the way; the kept one doesn't depend on them.
 type source struct {
-	r   io.ReaderAt
-	mu  sync.Mutex
-	err error
+	r    io.ReaderAt
+	size int64
+	mu   sync.Mutex
+	err  error
 }
 
+// ReadAt reads from r. An offset outside the upload comes from the archive (a crafted header): it ends there, as at
+// the end of the data, before the system's read can fail with an error of its own for it (a negative offset, or one
+// whose read would overflow), which would be kept as the disk's.
 func (s *source) ReadAt(p []byte, off int64) (int, error) {
+	if off < 0 || off >= s.size {
+		return 0, io.EOF
+	}
 	n, err := s.r.ReadAt(p, off)
 	if err != nil && !errors.Is(err, io.EOF) {
 		s.mu.Lock()
