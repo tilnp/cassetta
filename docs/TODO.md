@@ -1749,6 +1749,23 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       the owner's account on top of the imported export (fetched, inserted, updated, reconciliation, duration,
       `cassetta check`)
 
+### Real sync (2026-12-09)
+
+A full sync of the owner's account (release build, `cassetta/dev`, schedule off) on a scratch data directory, right
+after importing the export of 2026-12-04 (65,848 listens, 7.8 s):
+
+- fetched 66,162 in 79.8 s (pages of 1,000, at most one request a second), inserted 314, updated 321, vanished 0, rejected 0.
+- Inserted: 296 listens newer than the export and 18 older ones submitted late (listened 2026-12-04 20:43–21:59
+  UTC, submitted after the export). Updated: 321 listens without a recording MBID in the export, mapped since,
+  spread from 2023-06 to 2026-11 (a second database with only the export, diffed by listen identity): LB re-maps old
+  listens, and the sync picks it up. No difference was a formatting artifact.
+- Reconciliation: `lbCount` 65,782, `localCount` 66,162, rejected 0: a **mismatch** (380, 0.58 %, over max(5,
+  0.1 %)). Not a Cassetta error: the listens endpoint returned 66,162 distinct listens (staged once each; every
+  exported listen among them), and LB's count is exactly the listens submitted up to 2026-12-03 ~21:14 UTC (the
+  380 after it are the difference): LB's cached count was about five days old. Open question 27.
+- `cassetta check`: every invariant holds (also on the export-only database). The server log never names the
+  username.
+
 ## M7 Stats API
 
 - [ ] Timeframe → `local_ts` range: presets, calendar anchors (ISO weeks), custom, all time. Tests per kind, incl. a
@@ -1851,7 +1868,7 @@ On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B
 from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Questions 20 to 22 come from the M4 review
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
-from ListenBrainz's API docs, read at the start of M6 (2026-12-08).
+from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1883,3 +1900,4 @@ from ListenBrainz's API docs, read at the start of M6 (2026-12-08).
 | 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Keep them fixed constants; ADR-0018 amended (owner, 2026-12-08, PR #6) | settled |
 | 25 | ListenBrainz's API docs ask clients not to page through a user's whole history with the listens endpoint (they point to the export). ADR-0017's full sync does that. Keep it, or replace it (e.g. a fresh export import + an incremental sync)? | Kept as the ADR says, but manual only (the scheduler runs incremental syncs) and paced at one request per second, LB's rule | open |
 | 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | `cassetta/<version>` with no contact until decided: no project URL or personal data is sent. The repo's URL once it is public, or a contact the operator sets (a `CASSETTA_*` variable)? | open |
+| 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Kept as ADR-0006 says until decided: the run is ok, the mismatch flagged and logged | open |
