@@ -17,6 +17,12 @@ import (
 // ErrNotAllowed means the request's URL is not one the policy allows: its scheme, host, port or user info.
 var ErrNotAllowed = errors.New("outbound: the URL is not on the allowlist")
 
+// ErrTooManyRedirects means a request was redirected more than MaxRedirects times in a row.
+var ErrTooManyRedirects = errors.New("outbound: too many redirects")
+
+// MaxRedirects is how many redirects in a row a request follows; each goes through the same checks.
+const MaxRedirects = 5
+
 // ErrBlockedAddress means the host resolved to an address that is not public (Public), so no connection was made.
 var ErrBlockedAddress = errors.New("outbound: the address is not public")
 
@@ -60,7 +66,17 @@ func NewClient(p Policy) *http.Client {
 	for i, h := range p.Hosts {
 		hosts[i] = strings.TrimSuffix(strings.TrimPrefix(h, "["), "]")
 	}
-	return &http.Client{Transport: &guard{next: tr, hosts: hosts, loopback: p.AllowLoopback}, Timeout: p.Timeout}
+	return &http.Client{
+		Transport: &guard{next: tr, hosts: hosts, loopback: p.AllowLoopback},
+		// A redirect's request goes through the guard (and the dialler) like the first one.
+		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
+			if len(via) > MaxRedirects {
+				return ErrTooManyRedirects
+			}
+			return nil
+		},
+		Timeout: p.Timeout,
+	}
 }
 
 // Dialer connects only to public addresses (or loopback ones when allowLoopback), checked after DNS resolution: the

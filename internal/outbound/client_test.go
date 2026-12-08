@@ -2,6 +2,7 @@ package outbound_test
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -144,5 +145,49 @@ func TestClientRefusesAnotherSchemePortOrUserInfo(t *testing.T) {
 		if err := get(t, c, url); !errors.Is(err, outbound.ErrNotAllowed) {
 			t.Errorf("GET %s: %v, want ErrNotAllowed", url, err)
 		}
+	}
+}
+
+// redirecting is a server whose /hop/N redirects to /hop/N-1 and /hop/0 to target; /hop/off redirects to target.
+func redirecting(t *testing.T, target string) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /hop/{n}", func(w http.ResponseWriter, r *http.Request) {
+		n := r.PathValue("n")
+		switch n {
+		case "0", "off":
+			http.Redirect(w, r, target, http.StatusFound)
+		case "ok":
+			_, _ = w.Write([]byte("ok"))
+		default:
+			var i int
+			_, _ = fmt.Sscan(n, &i)
+			http.Redirect(w, r, fmt.Sprintf("/hop/%d", i-1), http.StatusFound)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// ADR-0020: a redirect goes through the same checks. One off the allowlist is refused, and its target sees nothing;
+// one to an allowlisted URL is followed, at most 5 in a row.
+func TestRedirectsAreCheckedAgainstTheAllowlist(t *testing.T) {
+	off, n := counting(t, false)
+	_, offPort, _ := net.SplitHostPort(off.Listener.Addr().String())
+	srv := redirecting(t, "http://localhost:"+offPort+"/")
+	c := outbound.NewClient(outbound.Policy{Hosts: []string{"127.0.0.1"}, AllowLoopback: true})
+	if err := get(t, c, srv.URL+"/hop/off"); !errors.Is(err, outbound.ErrNotAllowed) {
+		t.Fatalf("a redirect off the allowlist: %v, want ErrNotAllowed", err)
+	}
+	if n.Load() != 0 {
+		t.Fatalf("the redirect's target got %d requests", n.Load())
+	}
+	ok := redirecting(t, srv.URL+"/hop/ok")
+	if err := get(t, c, ok.URL+"/hop/4"); err != nil { // 5 redirects
+		t.Fatalf("5 redirects on the allowlist: %v", err)
+	}
+	if err := get(t, c, ok.URL+"/hop/5"); !errors.Is(err, outbound.ErrTooManyRedirects) {
+		t.Fatalf("6 redirects: %v, want ErrTooManyRedirects", err)
 	}
 }

@@ -1677,7 +1677,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       the transport has no proxy
 - [x] 3. Host allowlist: only https, an allowlisted host and its default port. Test: another host, scheme or port
       refused before any dial (the test server sees nothing)
-- [ ] 4. Redirects re-checked against the allowlist, at most 5. Tests: a redirect off the allowlist is refused (the
+- [x] 4. Redirects re-checked against the allowlist, at most 5. Tests: a redirect off the allowlist is refused (the
       target sees nothing); one on it is followed
 - [ ] 5. `internal/lbfake`, the fake ListenBrainz server: listens newest first, `max_ts`/`min_ts` exclusive, both
       together → 400, `count` default 25 and capped at 1,000, `listen-count`, 404 for an unknown user, 429s with
