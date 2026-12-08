@@ -1,7 +1,8 @@
 # 0018. File import safety
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
-  2026-12-08 with the implementation (see [Amendment](#amendment-2026-12-08-the-implementation))
+  2026-12-08 with the implementation and the owner's decisions on its review (see
+  [Amendment](#amendment-2026-12-08-the-implementation))
 - **Date:** 2026-12-04
 
 ## Context
@@ -51,16 +52,30 @@ M5 implements the decision as follows; where it is stricter than the text above,
   security checks read whole bodies (kin-openapi decompresses a zip body in memory), so the upload skips them; its
   query is validated. A `Content-Length` over the cap is a 413 before anything is read; otherwise the body is capped
   while it streams (`http.MaxBytesReader` and the service's own count).
-- **Order of the checks in the request**, each refusal leaving nothing behind: admin (401); the job lock (409,
-  before a byte is read); a current account (409); the rate limit, 5 uploads, then 1 per 10 minutes (429 with
-  `Retry-After`); the body streamed to `/data/tmp/import-*.zip` (directory mode 0700); magic bytes (400 `zip`); the
-  archive's structure (400 `archive`); `user.json`, at most 64 KiB, naming a valid username (400 `export`); that
-  username the account's, ignoring case, unless `confirmUsernameMismatch=true` (else a 400 naming that parameter,
-  rule `usernameMismatch`, ADR-0016). Then 202, and the import runs as a background job.
+- **Order of the checks in the request**, each refusal leaving nothing behind: admin (401); shutting down (503);
+  the upload guard (409, before a byte is read); a current account (409); the rate limit, 5 uploads, then 1 per 10
+  minutes (429 with `Retry-After`); the body streamed to `/data/tmp/import-*.zip` (directory mode 0700); magic bytes
+  (400 `zip`); the archive's structure (400 `archive`); `user.json`, at most 64 KiB, naming a valid username (400
+  `export`); that username the account's, ignoring case, unless `confirmUsernameMismatch=true`; then the job lock
+  (409, the upload deleted) and, under it, the same account still current (409). Then 202, and the import runs as a
+  background job.
+- **Username mismatch.** An export of another ListenBrainz user than the account's is not imported without
+  confirmation (ADR-0006, ADR-0016): a 400 of its own problem type, `username-mismatch`, listed with its URI, title
+  and detail in docs/api/problems.md. It names `confirmUsernameMismatch` (rule `usernameMismatch`) and never the
+  usernames. The same upload with `confirmUsernameMismatch=true` imports it into the current account. A client
+  tells it from other 400s by its type, not by parsing the errors list.
+- **Upload guard and job lock.** The upload holds no job lock while it is received: an upload of up to an hour
+  would otherwise block every sync and rebuild meanwhile. A guard in the import service admits one upload at a
+  time, held from before the body is read until its import ends (a second one gets 409 before a byte is read), so
+  `/data/tmp` holds one upload and memory one import. The job lock (ADR-0017) is taken only once the upload is
+  received and checked, and held until the job ends. An upload that finds another job holding it then is refused
+  with 409 and deleted; it has counted against the rate limit. Under the lock the account is read again and must be
+  the one the upload was checked against: a user change runs under the lock.
 - **Slow uploads.** The server's fixed timeouts would cut a large upload off: each read moves the connection's read
   deadline 60 s ahead, never past 1 hour from the first read, and the write deadline after it. An upload holds the
-  job lock for at most that long. One that runs past a deadline gets the 400 `read`: net/http cancels the request's
-  context then, as for a client that went away, so the service tells the two apart by the deadline error.
+  upload guard, never the job lock, for at most that long. One that runs past a deadline gets the 400 `read`:
+  net/http cancels the request's context then, as for a client that went away, so the service tells the two apart
+  by the deadline error.
 - **The archive's structure**, checked before `archive/zip` parses anything (it allocates a record for every
   central-directory entry it finds, whatever the end record declares): the end record is the last 22 bytes (no
   archive comment, nothing after it), on a single disk, without zip64 (markers or records); the central directory
@@ -80,16 +95,20 @@ M5 implements the decision as follows; where it is stricter than the text above,
   malformed lines, before it writes anything: a malicious or broken archive fails with no listen stored. Then it
   ingests in batches of 1,000 listens, or fewer once a batch holds about 8 MiB decoded (its lines' bytes plus a value
   per list element, which an empty element's 3 bytes decode to many times over; 1,000 lines of up to 1 MiB would
-  otherwise be 1 GiB in memory, or more), and stores the progress after each. A failure after the verify pass (a database
-  error, a shutdown) keeps the batches stored; importing the export again completes it (ADR-0006).
+  otherwise be 1 GiB in memory, or more), and stores the progress after each. A failure after the verify pass (a
+  database error, a shutdown) keeps the batches stored; importing the export again completes it (ADR-0006).
 - **Failures** are stored as fixed classes (`invalid_archive`, `too_large`, `line_too_long`, `too_many_malformed`,
   `interrupted`, `internal`), never input or a library's text. A disk error reading the upload back is `internal`
   (in the request, a 500), never blamed on the archive: the reader keeps the first read error that is no end of
   data, and reports it in place of the archive error it caused.
 - **Temp files.** Deleted when the job ends, and at startup, before the server listens, with the imports a crash
-  interrupted failed as `interrupted` (under the job lock; left while another process holds it). Shutdown
-  interrupts a running import before the database closes.
+  interrupted failed as `interrupted` (under the job lock; left while another process holds it). An upload that
+  another process is still receiving holds no lock. Deleting it does that process no harm: it writes and reads the
+  file through its open handle. Shutdown interrupts a running import before the database closes.
 - **Memory.** A synthetic export of 1M listens (80 MB) imports with a peak Go heap of 6 MiB (`make bench` fails over
   64 MiB), at 11,300 listens/s.
-- The limits are the import service's options with the defaults above; they are not `CASSETTA_*` variables (open
-  question 24 in docs/TODO.md).
+- **The limits are fixed constants** (the owner's decision on question 24 in docs/TODO.md): the upload cap and
+  timeouts, the archive and line limits, the malformed-line cap, the batch sizes and the rate limit above. No
+  `CASSETTA_*` variable or setting changes them; this replaces "configurable" in the Consequences. The import
+  service's options exist only so that tests can set small ones; `serve` passes none. A limit changes with a new
+  release and an amendment here.

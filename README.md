@@ -131,8 +131,11 @@ curl -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/zip' \
 
 It answers 202 with the import's URL in `Location`; `GET` it to follow the progress and read the report (listens
 read, inserted, duplicates, rejected per reason). Importing the same export again adds only what is new. An export
-of another ListenBrainz user than the one set up needs `?confirmUsernameMismatch=true`. The upload is at most 1 GiB;
-the archive and its lines have their own limits ([ADR-0018](docs/adr/0018-file-import-safety.md)). Behind a reverse
+of another ListenBrainz user than the one set up is refused with the problem type `username-mismatch`
+([docs/api/problems.md](docs/api/problems.md)); upload it again with `?confirmUsernameMismatch=true` to import it.
+One upload runs at a time. While it uploads, a sync can run; if another job still runs once the upload is
+complete, the upload is refused (409) and can be sent again. The upload is at most 1 GiB; the archive and its lines
+have their own limits, fixed in the code ([ADR-0018](docs/adr/0018-file-import-safety.md)). Behind a reverse
 proxy, allow request bodies of 1 GiB and pass them on unbuffered (nginx: `client_max_body_size 1g;` and
 `proxy_request_buffering off;`), so the upload streams to the server.
 

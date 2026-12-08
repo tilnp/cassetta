@@ -1524,8 +1524,11 @@ Slices, each test first:
         `TestStartRefusesWhileAnImportRuns`. Also: the account is read before the upload (409 before setup) and
         checked again under the job lock, where M9's user change will run (`TestStartRechecksTheAccountUnderTheLock`:
         409 if it changed). The spec's order of checks follows.
-- [ ] 5. Docs: the ADR-0018 amendment (fixed limits, the problem type, the guard and the order of the checks), the
+- [x] 5. Docs: the ADR-0018 amendment (fixed limits, the problem type, the guard and the order of the checks), the
       digest, README, architecture, and question 24 marked decided.
+      - Done: ADR-0018's 2026-12-08 amendment gains "Username mismatch" and "Upload guard and job lock", the new
+        order of checks, and "The limits are fixed constants" (replacing "configurable"); the digest, the ADR
+        index, README (mismatch, one upload at a time), architecture; question 24 settled.
 - [ ] 6. `/security-review` on these changes, the PR description, the handoff.
 
 ## M6 Sync
@@ -1692,4 +1695,4 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 | 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD; corrected later: -4 names NFC, -3 allowed NFKC or NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | Normalize: NFC under the stabilized-strings process (NIST SP 800-63B-4 section 3.1.1.2, UAX #15 section 12.1), in `hash-password` and at login; an unassigned code point is refused | settled |
 | 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | Info level with `aborted=true`; the connection is aborted, no 500 (ADR-0025 amendment) | settled |
 | 23 | `domain/keys.Fold` uses x/text's NFC, which inserts U+034F after 30 combining marks in a row: two canonically equivalent spellings of a name with such a run get different identity keys, so the same artist or title can become two entities (found in the M4 decision review; real names with that many marks in a row are rare). Fix it, which changes key output (key version 2 and a rebuild, ADR-0010/0028), or accept it? | Fix it now as key version 1 (nothing released, no deployed data: no bump), re-pin the golden tables; ADR-0010 explains the approach (owner, 2026-12-08) | settled |
-| 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Open (M5, 2026-12-08): fixed until the owner decides | open |
+| 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Keep them fixed constants; ADR-0018 amended (owner, 2026-12-08, PR #6) | settled |
