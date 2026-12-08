@@ -1371,7 +1371,7 @@ Choices made inside the ADRs (the PR lists them):
 - [x] 22. Streamed upload in the api: skips `StrictJSON` and body validation (test: the validator reads no byte),
       content type checked (415), `MaxBytesReader` and a Content-Length precheck (413), read deadline extended per
       read, write deadline after the body. Tests
-- [ ] 23. Handlers and `serve` wiring (tmp dir, startup cleanup, `Close` on shutdown). Test: through the handler with
+- [x] 23. Handlers and `serve` wiring (tmp dir, startup cleanup, `Close` on shutdown). Test: through the handler with
       the real service, upload → 202 → GET until `ok`
 - [ ] 24. `synth` export writer; bounded memory: peak Go heap ≤ 64 MiB while importing a 1M-listen synthetic export
       (`make bench`)

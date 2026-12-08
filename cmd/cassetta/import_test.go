@@ -1,0 +1,148 @@
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+)
+
+// testExport is a ListenBrainz export of rob with three listens.
+func testExport(t *testing.T) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	var lines []string
+	for i, track := range []string{"Song 1", "Song 2", "Song 3"} {
+		ts := 1678376068 + int64(i)*300
+		lines = append(lines, fmt.Sprintf(`{"listened_at": %d, "recording_msid": "msid-%d", "track_metadata": `+
+			`{"artist_name": "Artist", "track_name": %q, "release_name": "Album"}}`, ts, i, track))
+	}
+	for _, f := range [][2]string{
+		{"user.json", `{"user_id": 7, "username": "rob"}`}, {"listens/2023/3.jsonl", strings.Join(lines, "\n") + "\n"},
+	} {
+		fw, err := w.Create(f[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fw.Write([]byte(f[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// postExport uploads data as the admin.
+func postExport(t *testing.T, base, cookie string, data []byte) reply {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/api/imports", bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/zip")
+	req.Header.Set("X-Cassetta-CSRF", "1")
+	req.Header.Set("Cookie", cookie)
+	resp, err := (&http.Client{Transport: &http.Transport{}, Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return reply{status: resp.StatusCode, body: strings.TrimSpace(string(b)), header: resp.Header}
+}
+
+// importJob is the part of an import the test reads.
+type importJob struct {
+	Status   string  `json:"status"`
+	Inserted int64   `json:"inserted"`
+	Error    *string `json:"error"`
+}
+
+// pollImport reads the import at url until it is no longer running.
+func pollImport(t *testing.T, url, cookie string) importJob {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		r := call(t, http.MethodGet, url, cookie, "")
+		var j importJob
+		if r.status != 200 || json.Unmarshal([]byte(r.body), &j) != nil {
+			t.Fatalf("GET %s: %d %s", url, r.status, r.body)
+		}
+		if j.Status != "running" {
+			return j
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the import still runs: %s", r.body)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// The real server imports an export (ADR-0018): it cleaned up what a crash left at the start, takes the upload,
+// runs the import in the background and shows its progress.
+func TestServeImportsAnExport(t *testing.T) {
+	setServeEnv(t)
+	dataDir := t.TempDir()
+	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	db, err := openDB(t.Context(), dataDir, time.UTC) // a crash left a running import and its upload
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	acct, err := store.CreateAccount(t.Context(), "rob", true, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale, err := store.CreateImportJob(t.Context(), acct.ID, 10, time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	tmp := filepath.Join(dataDir, "tmp")
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmp, "import-1.zip"), []byte("PK\x03\x04"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	addr, stderr, _ := startServe(t)
+	base := "http://" + addr
+	waitForReady(t, addr, stderr) // the startup zone check holds the job lock until then
+	cookie := login(t, base)
+	if j := pollImport(t, fmt.Sprintf("%s/api/imports/%d", base, stale), cookie); j.Status != "failed" ||
+		j.Error == nil || *j.Error != "interrupted" {
+		t.Fatalf("the import a crash interrupted: %+v", j)
+	}
+	if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
+		t.Fatalf("the temp directory after the start: %v %v", entries, err)
+	}
+
+	r := postExport(t, base, cookie, testExport(t))
+	location := r.header.Get("Location")
+	if r.status != 202 || !strings.HasPrefix(location, "/api/imports/") {
+		t.Fatalf("POST /api/imports: %d %q %s", r.status, location, r.body)
+	}
+	if j := pollImport(t, base+location, cookie); j.Status != "ok" || j.Inserted != 3 {
+		t.Fatalf("the import: %+v", j)
+	}
+	if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
+		t.Fatalf("the temp directory after the import: %v %v", entries, err)
+	}
+}
