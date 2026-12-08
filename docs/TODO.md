@@ -1726,7 +1726,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       stored and flagged (`Run.Mismatch`) and logged; LB failing here leaves the run ok, unreconciled
 - [x] 22. Manual trigger: admin only, 503 after Close, 409 without an account, 429 + `Retry-After` past the rate
       limit, 409 while any job holds the lock (the token given back). Tests per case
-- [ ] 23. Job lock race (`-race`): an import and a sync started together, exactly one runs
+- [x] 23. Job lock race (`-race`): an import and a sync started together, exactly one runs
 - [ ] 24. Scheduled run: incremental; the lock taken → a `skipped` run; before setup → nothing. Tests
 - [ ] 25. Failures: each error class stored, no upstream text in the run or the log; Close interrupts a running sync
       (`interrupted`); startup fails interrupted runs and clears stale staging. Tests per case
