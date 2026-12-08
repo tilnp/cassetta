@@ -73,18 +73,20 @@ func (c *Client) Walk(ctx context.Context, user string, w Window, fn func([]List
 			return nil
 		}
 		next := oldest + 1
-		if maxTS != 0 && next >= maxTS { // the page is all one second, maxTS-1
+		below := maxTS != 0 && next >= maxTS // the page's known listens are all one second, maxTS-1
+		if below {
 			if len(page) == c.page {
 				c.log.WarnContext(ctx, "more listens in one second than a page: the rest of that second is skipped",
 					"pageSize", c.page)
 			}
-			next, prev = oldest, nil
-		} else {
-			prev = make(map[string]bool)
-			for _, e := range entries {
-				if !e.known || e.ts == oldest {
-					prev[e.key] = true
-				}
+			next = oldest
+		}
+		// The next page fetches the oldest second again, unless it starts below it; a listen whose time is unknown
+		// may come again either way.
+		prev = make(map[string]bool)
+		for _, e := range entries {
+			if !e.known || e.ts == oldest && !below {
+				prev[e.key] = true
 			}
 		}
 		if next <= 0 { // nothing comes before second 0, and max_ts 0 would mean no bound

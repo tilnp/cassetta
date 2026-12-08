@@ -163,6 +163,17 @@ func TestWalkYieldsAMalformedListenOnce(t *testing.T) {
 	}
 }
 
+// A malformed listen after a page's last known second is fetched again below that second, when the walk moves past
+// it: it is still yielded once.
+func TestWalkYieldsAMalformedListenOnceBelowASecond(t *testing.T) {
+	fake := fakeWith(60, 40)
+	fake.Add("rob", []byte(`{"listened_at": 50, "recording_msid": 7}`))
+	got := walk(t, serve(t, fake, newClock(), 2), lbclient.Window{}) // 60 m | 60 m (both again) | m 40 | 40 | (empty)
+	if !slices.Equal(sorted(got), []string{"m0", "m1", "malformed"}) {
+		t.Fatalf("yielded %v", got)
+	}
+}
+
 // fn's error ends the walk with it.
 func TestWalkStopsOnTheCallbacksError(t *testing.T) {
 	fake := fakeWith(30, 20, 10)
