@@ -1713,7 +1713,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       by chunks, clear a run's, clear those of finished runs. Tests
 - [x] 17. `ingest.RemoveTx`: delete listens and clean up what they leave (orphans, MBIDs, compilation flags, display
       names). Test: an entity only the removed listen used is gone, a name recounts, `cassetta check` passes
-- [ ] 18. Vanished listens: the account's stored listens in a range that the run didn't stage, and the range's
+- [x] 18. Vanished listens: the account's stored listens in a range that the run didn't stage, and the range's
       count. Test
 - [ ] 19. Full and range sync: staged, then swapped in one transaction (vanished removed, staged listens through
       `IngestTx`, staging cleared), then `AfterBulkWrite(swap)`. Tests: a sync failing in the fetch or in the swap

@@ -110,3 +110,50 @@ func TestClearStaging(t *testing.T) {
 		t.Fatal("ClearStaging in a transaction kept rows")
 	}
 }
+
+// A run's vanished listens are the account's stored listens in [from, to) that it didn't stage: another account's,
+// another run's staging and listens outside the range don't count (ADR-0017).
+func TestVanishedListens(t *testing.T) {
+	db := catalogFixture(t) // accounts 1 and 2 with a listen at 100 each; run 1 (account 1) stages (100, m)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db,
+		`INSERT INTO listens (id, account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		   track_id, credit_id) VALUES
+		   (10, 1, 100, 'x', 'A', 'T', 'api', 100, 1, 1),
+		   (11, 1, 200, 'm', 'A', 'T', 'api', 200, 1, 1),
+		   (12, 1, 300, 'm', 'A', 'T', 'api', 300, 1, 1),
+		   (13, 1,  50, 'm', 'A', 'T', 'api',  50, 1, 1),
+		   (14, 2, 200, 'n', 'A', 'T', 'api', 200, 1, 1)`,
+		`INSERT INTO sync_runs (id, account_id, mode, status, started_at) VALUES (2, 1, 'range', 'running', 0)`,
+		`INSERT INTO staging_listens (run_id, listened_at, recording_msid, artist_name, track_name)
+		   VALUES (1, 200, 'm', 'A', 'T'), (2, 100, 'x', 'A', 'T')`,
+	)
+	type want struct {
+		from, to        int64
+		stored, missing int64
+		ids             []int64
+	}
+	for _, c := range []want{
+		{0, math.MaxInt64, 5, 3, []int64{10, 12, 13}}, // a full sync: every listen of account 1
+		{100, 300, 3, 1, []int64{10}},                 // to is exclusive: 300 is outside
+		{100, 301, 4, 2, []int64{10, 12}},
+		{400, 500, 0, 0, nil},
+	} {
+		inTx(t, s, func(tx persistence.Tx) {
+			stored, missing, err := tx.RangeCounts(t.Context(), 1, 1, c.from, c.to)
+			if err != nil || stored != c.stored || missing != c.missing {
+				t.Fatalf("[%d, %d): RangeCounts = %d, %d, %v; want %d, %d", c.from, c.to, stored, missing, err,
+					c.stored, c.missing)
+			}
+			ids, err := tx.VanishedListens(t.Context(), 1, 1, c.from, c.to)
+			if err != nil || !reflect.DeepEqual(ids, c.ids) {
+				t.Fatalf("[%d, %d): VanishedListens = %v, %v; want %v", c.from, c.to, ids, err, c.ids)
+			}
+		})
+	}
+	inTx(t, s, func(tx persistence.Tx) {
+		if stored, missing, err := tx.RangeCounts(t.Context(), 2, 1, 0, math.MaxInt64); err != nil || stored != 5 || missing != 4 {
+			t.Fatalf("run 2: %d, %d, %v; want 5 stored, 4 missing", stored, missing, err)
+		}
+	})
+}
