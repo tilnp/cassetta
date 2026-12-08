@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -87,6 +88,7 @@ type schedFixture struct {
 	config *configBox
 	ran    chan time.Time // the clock's time at each run
 	sched  *Scheduler
+	log    *syncBuffer
 }
 
 func newSchedFixture(t *testing.T, now time.Time, cfg ScheduleConfig, maxWait time.Duration) schedFixture {
@@ -96,13 +98,13 @@ func newSchedFixture(t *testing.T, now time.Time, cfg ScheduleConfig, maxWait ti
 
 func newSchedFixtureWith(t *testing.T, now time.Time, box *configBox, maxWait time.Duration) schedFixture {
 	t.Helper()
-	f := schedFixture{clock: newFakeClock(now), config: box, ran: make(chan time.Time, 10)}
+	f := schedFixture{clock: newFakeClock(now), config: box, ran: make(chan time.Time, 10), log: &syncBuffer{}}
 	run := func(ctx context.Context) error {
 		f.ran <- f.clock.Now()
 		return ctx.Err()
 	}
 	f.sched = NewScheduler(f.config.get, run, SchedulerOptions{
-		Clock: f.clock, MaxWait: maxWait, RetryWait: time.Minute, Logger: slog.New(slog.DiscardHandler),
+		Clock: f.clock, MaxWait: maxWait, RetryWait: time.Minute, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
 	})
 	f.sched.Start()
 	t.Cleanup(f.sched.Close)
@@ -278,4 +280,24 @@ func TestSchedulerCloseUnstarted(_ *testing.T) {
 	sched := NewScheduler(func(context.Context) (ScheduleConfig, error) { return ScheduleConfig{}, nil },
 		func(context.Context) error { return nil }, SchedulerOptions{})
 	sched.Close()
+}
+
+// Each plan is logged: the next run's time, or that the sync is off.
+func TestSchedulerLogsItsPlan(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	now := time.Date(2026, 6, 10, 10, 30, 0, 0, lj)
+	f := newSchedFixture(t, now, ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}, 48*time.Hour)
+	f.nextWait(t)
+	if log := f.log.String(); !strings.Contains(log, `"msg":"next scheduled sync","at":"2026-06-10T12:00:00+02:00"`) {
+		t.Fatalf("log %s", log)
+	}
+	f.config.set(ScheduleConfig{Enabled: false, IntervalHours: 6, Zone: lj})
+	f.sched.Wake()
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(f.log.String(), `"msg":"scheduled syncs are off"`) {
+		if time.Now().After(deadline) {
+			t.Fatalf("log %s", f.log)
+		}
+		time.Sleep(time.Millisecond)
+	}
 }

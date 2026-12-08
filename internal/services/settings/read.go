@@ -21,7 +21,8 @@ type Store interface {
 
 // Service reads and changes the admin's settings (ADR-0024).
 type Service struct {
-	store Store
+	store      Store
+	onSchedule func() // see OnScheduleChange
 }
 
 // NewService returns the settings service.

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -44,5 +46,34 @@ func (s *Service) SetSyncSchedule(ctx context.Context, sch SyncSchedule) (SyncSc
 	if err := s.store.SetSetting(ctx, persistence.SettingSyncSchedule, value); err != nil {
 		return SyncSchedule{}, fmt.Errorf("settings: store %s: %w", persistence.SettingSyncSchedule, err)
 	}
+	if s.onSchedule != nil {
+		s.onSchedule()
+	}
 	return sch, nil
+}
+
+// OnScheduleChange registers fn, called after each stored change of the sync schedule: it wakes the scheduler.
+// Register it before the service is used.
+func (s *Service) OnScheduleChange(fn func()) { s.onSchedule = fn }
+
+// SyncConfig is what the sync scheduler reads (ADR-0017): the schedule and the configured zone. It checks no role:
+// the scheduler runs no request, and the API doesn't offer it. A missing or malformed setting, or a zone this
+// binary doesn't know, is an error.
+func (s *Service) SyncConfig(ctx context.Context) (SyncSchedule, *time.Location, error) {
+	var sch SyncSchedule
+	if err := s.read(ctx, persistence.SettingSyncSchedule, &sch); err != nil {
+		return SyncSchedule{}, nil, err
+	}
+	if !sch.valid() {
+		return SyncSchedule{}, nil, fmt.Errorf("settings: %s has an invalid interval", persistence.SettingSyncSchedule)
+	}
+	var zone string
+	if err := s.read(ctx, persistence.SettingTimezone, &zone); err != nil {
+		return SyncSchedule{}, nil, err
+	}
+	loc, err := domaintime.LoadZone(zone)
+	if err != nil {
+		return SyncSchedule{}, nil, fmt.Errorf("settings: %s is no zone this binary knows", persistence.SettingTimezone)
+	}
+	return sch, loc, nil
 }
