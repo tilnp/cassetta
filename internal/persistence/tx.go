@@ -17,6 +17,7 @@ type Tx interface {
 	NamesTx
 	CleanupTx
 	SettingsTx
+	SwapTx
 }
 
 // Writer runs write transactions and reads the cache generation.

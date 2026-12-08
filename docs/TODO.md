@@ -1709,7 +1709,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       (origin `api`), progress per page, `AfterBulkWrite(sync)` when something changed, the run ok with its counts
       and rejections per reason. Tests: a late listen caught; a re-mapped listen keeps its id, gets the new mapping
       and is re-resolved (`updated`); rejections stored per reason
-- [ ] 16. Staging store: stage a page (a listen staged twice keeps the newer copy), read staged listens in id order
+- [x] 16. Staging store: stage a page (a listen staged twice keeps the newer copy), read staged listens in key order
       by chunks, clear a run's, clear those of finished runs. Tests
 - [ ] 17. `ingest.RemoveTx`: delete listens and clean up what they leave (orphans, MBIDs, compilation flags, display
       names). Test: an entity only the removed listen used is gone, a name recounts, `cassetta check` passes

@@ -1,0 +1,76 @@
+package sqlite
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
+)
+
+// StageListens stores a run's listens in one transaction; a listen staged again takes the later copy's columns.
+func (s *Store) StageListens(ctx context.Context, runID int64, listens []persistence.StagedListen) error {
+	return s.write(ctx, func(t *Tx) error {
+		for _, l := range listens {
+			if err := t.q.StageListen(ctx, sqlcgen.StageListenParams{
+				RunID: runID, ListenedAt: l.ListenedAt, RecordingMsid: l.RecordingMSID, InsertedAt: nullInt(l.InsertedAt),
+				ArtistName: l.ArtistName, TrackName: l.TrackName, ReleaseName: nullString(l.ReleaseName),
+				ReleaseArtistName: nullString(l.ReleaseArtistName), ArtistNames: nullString(l.ArtistNames),
+				ReleaseGroupMbid: nullString(l.ReleaseGroupMBID), DurationMs: nullInt(l.DurationMS),
+				RecordingMbid: nullString(l.Mapping.RecordingMBID), ReleaseMbid: nullString(l.Mapping.ReleaseMBID),
+				CaaReleaseMbid: nullString(l.Mapping.CAAReleaseMBID), ArtistMbids: nullString(l.Mapping.ArtistMBIDs),
+				MbArtists: nullString(l.Mapping.MBArtists),
+			}); err != nil {
+				return fmt.Errorf("sqlite: stage listen: %w", err)
+			}
+		}
+		return nil
+	})
+}
+
+// ClearStaging deletes a run's staged listens.
+func (s *Store) ClearStaging(ctx context.Context, runID int64) error {
+	if err := s.writeQ.ClearStaging(ctx, runID); err != nil {
+		return fmt.Errorf("sqlite: clear staging: %w", err)
+	}
+	return nil
+}
+
+// ClearStaleStaging deletes the staged listens of every run that isn't running.
+func (s *Store) ClearStaleStaging(ctx context.Context) (int, error) {
+	n, err := s.writeQ.ClearStaleStaging(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("sqlite: clear stale staging: %w", err)
+	}
+	return int(n), nil
+}
+
+// StagedListens reads a run's staged listens after (afterTS, afterMSID), in (listened_at, recording_msid) order.
+func (t *Tx) StagedListens(ctx context.Context, runID, afterTS int64, afterMSID string, limit int) ([]persistence.StagedListen, error) {
+	rows, err := t.q.StagedListens(ctx, sqlcgen.StagedListensParams{RunID: runID, AfterTs: afterTS, AfterMsid: afterMSID, Lim: int64(limit)})
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: staged listens: %w", err)
+	}
+	out := make([]persistence.StagedListen, len(rows))
+	for i, r := range rows {
+		out[i] = persistence.StagedListen{
+			ListenedAt: r.ListenedAt, RecordingMSID: r.RecordingMsid, InsertedAt: r.InsertedAt.Int64,
+			ArtistName: r.ArtistName, TrackName: r.TrackName, ReleaseName: r.ReleaseName.String,
+			ReleaseArtistName: r.ReleaseArtistName.String, ArtistNames: r.ArtistNames.String,
+			ReleaseGroupMBID: r.ReleaseGroupMbid.String, DurationMS: r.DurationMs.Int64,
+			Mapping: persistence.MappingColumns{
+				RecordingMBID: r.RecordingMbid.String, ReleaseMBID: r.ReleaseMbid.String,
+				CAAReleaseMBID: r.CaaReleaseMbid.String, ArtistMBIDs: r.ArtistMbids.String, MBArtists: r.MbArtists.String,
+			},
+		}
+	}
+	return out, nil
+}
+
+// ClearStaging deletes a run's staged listens inside the transaction.
+func (t *Tx) ClearStaging(ctx context.Context, runID int64) error {
+	if err := t.q.ClearStaging(ctx, runID); err != nil {
+		return fmt.Errorf("sqlite: clear staging: %w", err)
+	}
+	return nil
+}
