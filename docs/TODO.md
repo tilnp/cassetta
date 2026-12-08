@@ -1317,7 +1317,7 @@ Choices made inside the ADRs (the PR lists them):
   `archive/zip` parses anything.
 - A username mismatch without confirmation is a 400 naming `confirmUsernameMismatch` (rule `usernameMismatch`), not
   a 409: the frontend shows a 409 as "busy" (M8), and the confirmation is a parameter the request lacks.
-- In the request: rate limit, job lock, account, upload, magic bytes, archive structure and `user.json`. Then the job
+- In the request: job lock, account, rate limit, upload, magic bytes, archive structure and `user.json`. Then the job
   (202) runs a verify pass over every listen line (every limit, the malformed-line cap) before it writes anything,
   and only then ingests in batches. A malicious archive fails before any listen is written; a database failure after
   some batches leaves them, and re-importing completes the import (ADR-0006).
