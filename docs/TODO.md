@@ -1336,7 +1336,7 @@ Choices made inside the ADRs (the PR lists them):
       before it and tiled exactly by its records, at most 10,000 counted before `archive/zip` parses anything. Tests:
       a Go-written zip passes with `archive/zip`'s count; truncated, commented, prepended data, extra records past the
       declared directory, 10,001 entries → refused
-- [ ] 4. Entry names and selection: absolute, `..`, `.`, empty segments, backslash, NUL, invalid UTF-8 and duplicate
+- [x] 4. Entry names and selection: absolute, `..`, `.`, empty segments, backslash, NUL, invalid UTF-8 and duplicate
       names refused; an encrypted expected entry or one with a method other than store or deflate refused; only
       `user.json` and `listens/**.jsonl` are read. Test per rule
 - [ ] 5. Bounded reader: uncompressed bytes counted while reading, per entry and in total. Test: a header that lies
