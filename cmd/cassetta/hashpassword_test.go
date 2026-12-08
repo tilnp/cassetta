@@ -121,6 +121,11 @@ func TestHashPasswordLengthInCharacters(t *testing.T) {
 
 func TestHashPasswordRefuses(t *testing.T) {
 	const secret = "secretpw"
+	// Hangul syllables typed as jamo, 9 bytes each: a line just over password.MaxBytes, refused before it is checked.
+	overMaxBytes := secret + strings.Repeat("\u1100\u1161\u11a8", password.MaxBytes/9)
+	if len(overMaxBytes) <= password.MaxBytes+2 {
+		t.Fatalf("%d bytes: not over the line bound", len(overMaxBytes))
+	}
 	cases := map[string]*fakeInput{
 		"empty":                   pipe(""),
 		"empty line":              pipe("\n"),
@@ -133,7 +138,7 @@ func TestHashPasswordRefuses(t *testing.T) {
 		"14 characters typed decomposed": pipe(secret + strings.Repeat("c\u030c", 6) + "\n"),
 		// U+0958 is excluded from composition: NFC makes 1,000 of them 2,000 characters.
 		"2000 characters once normalized": pipe(secret + strings.Repeat("\u0958", 1000) + "\n"),
-		"over MaxBytes":                   pipe(secret + strings.Repeat("\u1100\u1161\u11a8", 1025) + "\n"),
+		"over MaxBytes":                   pipe(overMaxBytes + "\n"),
 		"terminal mismatch":               {terminal: true, entries: []string{secret + " one entry", secret + " another one"}},
 		"terminal too short":              {terminal: true, entries: []string{secret, secret}},
 		"terminal read fails":             {terminal: true, err: errors.New("read failed")},
