@@ -1742,7 +1742,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       failed sync keeps 200. Tests
 - [x] 31. `serve` wiring: the sync service and the scheduler, startup cleanup, shutdown (Close interrupts), the
       settings and timezone services wake the scheduler. Test through `serve` with an injected fake LB client
-- [ ] 32. e2e: `cassetta-e2e fake-lb` (e2e build only) serves `lbfake` with seeded listens; Playwright: setup →
+- [x] 32. e2e: `cassetta-e2e fake-lb` (e2e build only) serves `lbfake` with seeded listens; Playwright: setup →
       `POST /api/syncs` → the run is ok with the listens fetched
 - [ ] 33. Docs: ADR-0017 and ADR-0020 amendments, digest, README (syncing), architecture
 - [ ] Review: `/code-review`, `/security-review` (outbound HTTP) and a fresh `bug-reviewer` pass; a real full sync of
