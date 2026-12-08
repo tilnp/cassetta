@@ -75,7 +75,7 @@ M5 implements the decision as follows; where it is stricter than the text above,
   refuses an entry longer than its header says. A listens entry that starts with zip magic is a nested archive and
   refused. Lines are at most 1 MiB, decoded strictly (`encoding/json/v2`: exact member names; duplicate members,
   invalid UTF-8, lone surrogates and trailing data refused; unknown members ignored; a member of the wrong type makes
-  the line malformed).
+  the line malformed, except `listened_at`, which is then rejected as `invalid_listened_at`, ADR-0006).
 - **Verify pass.** The job reads the whole archive and decodes every line under every limit, with at most 1,000
   malformed lines, before it writes anything: a malicious or broken archive fails with no listen stored. Then it
   ingests in batches of 1,000 listens, or fewer once a batch's lines hold 8 MiB (1,000 lines of up to 1 MiB would
