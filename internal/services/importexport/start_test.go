@@ -252,3 +252,55 @@ func TestDuplicates(t *testing.T) {
 		t.Fatalf("an inconsistent report: %d, want 0", got)
 	}
 }
+
+// A Close that begins while Start reads its upload still interrupts the import Start then starts: shutdown never
+// waits for a whole import.
+func TestCloseDuringStartInterruptsItsImport(t *testing.T) {
+	f := newFixture(t)
+	block(t, f) // an import that ran would wait in its first batch until the test ends
+	data := sample(t)
+	pr, pw := io.Pipe()
+	type result struct {
+		job Job
+		err error
+	}
+	started := make(chan result, 1)
+	go func() {
+		j, err := f.svc.Start(adminCtx(t), pr, false)
+		started <- result{j, err}
+	}()
+	if _, err := pw.Write(data[:10]); err != nil { // Start is in receive
+		t.Fatal(err)
+	}
+	closed := make(chan struct{})
+	go func() {
+		f.svc.Close()
+		close(closed)
+	}()
+	for isClosed := false; !isClosed; {
+		f.svc.mu.Lock()
+		isClosed = f.svc.closed
+		f.svc.mu.Unlock()
+		time.Sleep(time.Millisecond)
+	}
+	if _, err := pw.Write(data[10:]); err != nil {
+		t.Fatal(err)
+	}
+	_ = pw.Close()
+	r := <-started
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close waits for the import Start began")
+	}
+	if r.err == nil {
+		if got := f.job(t, r.job.ID); got.Status != persistence.ImportFailed || got.Error != ClassInterrupted {
+			t.Fatalf("the import: %+v, want failed as interrupted", got)
+		}
+	} else if !errors.Is(r.err, errs.ErrUnavailable) {
+		t.Fatalf("Start: %v, want a started job or ErrUnavailable", r.err)
+	}
+	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.lockFree(t) {
+		t.Fatalf("left %q, or the lock held", names)
+	}
+}
