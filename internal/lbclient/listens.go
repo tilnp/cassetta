@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 // Error classes. An error wraps one of these and never quotes LB's answer or the request's URL, which names the
@@ -51,43 +52,93 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 	return out, nil
 }
 
-// get sends GET /1/user/{user}/{endpoint}?q and returns the body of a 200.
+// Pacing (LB's rate limiting rules).
+const (
+	MinInterval      = time.Second      // LB asks for at most one call per second
+	MaxRateLimitWait = 60 * time.Second // the longest wait for a rate-limit window to reset
+)
+
+// get sends GET /1/user/{user}/{endpoint}?q and returns the body of a 200. Requests are serialized and paced: at
+// least MinInterval apart, and after an exhausted window (X-RateLimit-Remaining: 0) not before it resets.
 func (c *Client) get(ctx context.Context, user, endpoint string, q url.Values) ([]byte, error) {
 	u := *c.base
 	u.Path = "/1/user/" + user + "/" + endpoint
 	u.RawPath = "/1/user/" + url.PathEscape(user) + "/" + endpoint
 	u.RawQuery = q.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.pace(ctx); err != nil {
+		return nil, err
+	}
+	body, _, err := c.once(ctx, u.String())
+	return body, err
+}
+
+// pace waits until the next request may start, and sets when the one after it may.
+func (c *Client) pace(ctx context.Context) error {
+	if d := c.next.Sub(c.now()); d > 0 {
+		if err := c.wait(ctx, d); err != nil {
+			return err
+		}
+	}
+	c.next = c.now().Add(MinInterval)
+	return nil
+}
+
+// notBefore delays the next request until at least d from now.
+func (c *Client) notBefore(d time.Duration) {
+	if t := c.now().Add(min(d, MaxRateLimitWait)); t.After(c.next) {
+		c.next = t
+	}
+}
+
+// resetIn reads X-RateLimit-Reset-In, whole seconds; ok is false when it is absent or not a number.
+func resetIn(h http.Header) (time.Duration, bool) {
+	n, err := strconv.Atoi(h.Get("X-RateLimit-Reset-In"))
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return time.Duration(min(n, int(MaxRateLimitWait/time.Second))) * time.Second, true
+}
+
+// once sends one request and returns the body of a 200, or an error and the response's headers.
+func (c *Client) once(ctx context.Context, rawURL string) ([]byte, http.Header, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("request: %w", ErrUpstream) // never reached: the URL is built from parts
+		return nil, nil, fmt.Errorf("request: %w", ErrUpstream) // never reached: the URL is built from parts
 	}
 	req.Header.Set("User-Agent", c.ua)
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("%w: %w", ErrUnreachable, unwrapURL(err))
+		return nil, nil, fmt.Errorf("%w: %w", ErrUnreachable, unwrapURL(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.Header.Get("X-RateLimit-Remaining") == "0" {
+		if d, ok := resetIn(resp.Header); ok {
+			c.notBefore(d)
+		}
+	}
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
-		return nil, ErrUserNotFound
+		return nil, resp.Header, ErrUserNotFound
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("status %d: %w", resp.StatusCode, ErrUpstream)
+		return nil, resp.Header, fmt.Errorf("status %d: %w", resp.StatusCode, ErrUpstream)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxBodyBytes+1))
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
-		return nil, fmt.Errorf("%w: reading the body: %w", ErrUnreachable, unwrapURL(err))
+		return nil, nil, fmt.Errorf("%w: reading the body: %w", ErrUnreachable, unwrapURL(err))
 	}
 	if len(body) > MaxBodyBytes {
-		return nil, fmt.Errorf("the body is over %d bytes: %w", MaxBodyBytes, ErrUpstream)
+		return nil, nil, fmt.Errorf("the body is over %d bytes: %w", MaxBodyBytes, ErrUpstream)
 	}
-	return body, nil
+	return body, resp.Header, nil
 }
 
 // unwrapURL drops a url.Error's text, which quotes the URL and with it the username.
