@@ -80,7 +80,9 @@ M5 implements the decision as follows; where it is stricter than the text above,
   otherwise be 1 GiB in memory), and stores the progress after each. A failure after the verify pass (a database
   error, a shutdown) keeps the batches stored; importing the export again completes it (ADR-0006).
 - **Failures** are stored as fixed classes (`invalid_archive`, `too_large`, `line_too_long`, `too_many_malformed`,
-  `interrupted`, `internal`), never input or a library's text.
+  `interrupted`, `internal`), never input or a library's text. A disk error reading the upload back is `internal`
+  (in the request, a 500), never blamed on the archive: the reader keeps the first read error that is no end of
+  data, and reports it in place of the archive error it caused.
 - **Temp files.** Deleted when the job ends, and at startup, before the server listens, with the imports a crash
   interrupted failed as `interrupted` (under the job lock; left while another process holds it). Shutdown
   interrupts a running import before the database closes.

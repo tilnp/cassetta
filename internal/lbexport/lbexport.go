@@ -48,6 +48,7 @@ func HasMagic(b []byte) bool { return bytes.HasPrefix(b, magic) }
 
 // Archive is an opened export.
 type Archive struct {
+	src     *source
 	zr      *zip.Reader
 	limits  Limits
 	user    *zip.File   // user.json; nil when the archive has none
@@ -56,8 +57,17 @@ type Archive struct {
 
 // Open checks the archive's structure and entry names and returns it for reading. Before archive/zip parses
 // anything, the central directory is scanned (see scanDirectory), so the entry and directory limits hold for any
-// input. No entry's data is read.
+// input. No entry's data is read. A read error of r is returned as such, never as ErrArchive (see source).
 func Open(r io.ReaderAt, size int64, limits Limits) (*Archive, error) {
+	src := &source{r: r}
+	a, err := open(src, size, limits)
+	if err != nil {
+		return nil, src.blame(err)
+	}
+	return a, nil
+}
+
+func open(r *source, size int64, limits Limits) (*Archive, error) {
 	head := make([]byte, len(magic))
 	if size < int64(len(magic)) {
 		return nil, ErrNotZip
@@ -75,7 +85,7 @@ func Open(r io.ReaderAt, size int64, limits Limits) (*Archive, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: archive/zip refused it", ErrArchive) // its text may quote a name
 	}
-	a := &Archive{zr: zr, limits: limits}
+	a := &Archive{src: r, zr: zr, limits: limits}
 	if err := a.selectEntries(); err != nil {
 		return nil, err
 	}
