@@ -50,9 +50,11 @@ type uploader struct {
 	err     error // the body's read error
 	confirm bool
 	probe   *probe
+	hold    time.Duration // how long it works after the body, as the service checks it and waits for the job lock
+	ctxErr  error         // its context's error after that
 }
 
-func (u *uploader) Start(_ context.Context, body io.Reader, confirm bool) (importexport.Job, error) {
+func (u *uploader) Start(ctx context.Context, body io.Reader, confirm bool) (importexport.Job, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.calls++
@@ -62,6 +64,8 @@ func (u *uploader) Start(_ context.Context, body io.Reader, confirm bool) (impor
 	}
 	n, err := io.Copy(io.Discard, body)
 	u.got, u.err = int(n), err
+	time.Sleep(u.hold)
+	u.ctxErr = ctx.Err()
 	if errors.Is(err, os.ErrDeadlineExceeded) { // as the service answers a body past its read deadline
 		return importexport.Job{}, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "read"}}}
 	}
@@ -78,14 +82,14 @@ func (u *uploader) Job(context.Context, int64) (importexport.Job, error) {
 // uploadState is what an uploader saw.
 type uploadState struct {
 	calls, before, got int
-	err                error
+	err, ctxErr        error
 	confirm            bool
 }
 
 func (u *uploader) state() uploadState {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return uploadState{calls: u.calls, before: u.before, got: u.got, err: u.err, confirm: u.confirm}
+	return uploadState{calls: u.calls, before: u.before, got: u.got, err: u.err, ctxErr: u.ctxErr, confirm: u.confirm}
 }
 
 // upload is an admin's POST /api/imports of body with the given media type.
@@ -241,8 +245,24 @@ func TestUploadOutlivesTheServerTimeouts(t *testing.T) {
 	}
 }
 
-// A stalled upload ends at the idle timeout, and any upload at the absolute one (ADR-0018): neither holds the job
-// lock longer. The service sees a deadline error, whichever ended it, and the client is still there for its 400.
+// After the body the service checks the upload and may wait up to a minute for the job lock (ADR-0018). The
+// request's context outlives the idle timeout meanwhile: net/http clears the read deadline when it starts its read
+// after the body (which only watches for the client going away), so the wait is never canceled by it.
+func TestTheRequestOutlivesTheIdleTimeoutAfterTheBody(t *testing.T) {
+	u := &uploader{hold: 800 * time.Millisecond}
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: u, UploadIdleTimeout: 200 * time.Millisecond})
+	url := uploadServer(t, h, 200*time.Millisecond)
+	code, err := trickle(t, url, 2, 10*time.Millisecond)
+	if st := u.state(); st.err != nil || st.ctxErr != nil {
+		t.Fatalf("the service's read: %v; its context after the body: %v", st.err, st.ctxErr)
+	}
+	if err != nil || code != http.StatusAccepted {
+		t.Fatalf("the client got %d, %v; want the 202", code, err)
+	}
+}
+
+// A stalled upload ends at the idle timeout, and any upload at the absolute one (ADR-0018): neither holds the upload
+// guard longer. The service sees a deadline error, whichever ended it, and the client is still there for its 400.
 func TestUploadTimeouts(t *testing.T) {
 	for name, c := range map[string]struct {
 		opts   api.Options
