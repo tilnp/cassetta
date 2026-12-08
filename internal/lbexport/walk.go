@@ -18,8 +18,12 @@ const cancelEvery = 256
 // Walk calls fn with every non-blank line of the listen entries (listens/**/*.jsonl), in archive order, in one pass
 // bounded by the limits: uncompressed bytes per entry and in total, and the line length. A line is valid only
 // during its call. Walk stops at the first error: fn's, ctx's, or one of ErrTooLarge, ErrLineTooLong, ErrNested
-// and ErrArchive. Each call is a pass of its own.
+// and ErrArchive; a read error of the upload is returned as such (see source). Each call is a pass of its own.
 func (a *Archive) Walk(ctx context.Context, fn func(line []byte) error) error {
+	return a.src.blame(a.walk(ctx, fn))
+}
+
+func (a *Archive) walk(ctx context.Context, fn func(line []byte) error) error {
 	p := a.newPass()
 	lr := newLineReader(a.limits.MaxLineBytes)
 	for _, f := range a.listens {

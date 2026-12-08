@@ -106,19 +106,29 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 }
 
 // openError maps a refused archive to a 400; its reason stays in the error chain for the debug log, fixed text.
+// Anything else (the upload can't be read back) is the server's failure.
 func openError(err error) error {
-	if errors.Is(err, lbexport.ErrNotZip) {
+	switch {
+	case errors.Is(err, lbexport.ErrNotZip):
 		return errors.Join(errNotZip, err)
+	case errors.Is(err, lbexport.ErrArchive):
+		return errors.Join(errBadArchive, err)
+	default:
+		return err
 	}
-	return errors.Join(errBadArchive, err)
 }
 
-// userError maps a refused user.json to a 400: no export, or (it can't be read) a broken archive.
+// userError maps a refused user.json to a 400: no export, or (it can't be read) a broken archive. Anything else is
+// the server's failure, as for openError.
 func userError(err error) error {
-	if errors.Is(err, lbexport.ErrNotExport) || errors.Is(err, lbexport.ErrTooLarge) {
+	switch {
+	case errors.Is(err, lbexport.ErrNotExport), errors.Is(err, lbexport.ErrTooLarge):
 		return errors.Join(errNotExport, err)
+	case errors.Is(err, lbexport.ErrArchive):
+		return errors.Join(errBadArchive, err)
+	default:
+		return err
 	}
-	return errors.Join(errBadArchive, err)
 }
 
 // Job reads an import. Admin only.

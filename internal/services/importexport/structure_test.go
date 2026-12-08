@@ -131,3 +131,18 @@ func TestStartChecksTheUsername(t *testing.T) {
 	}
 	f.svc.Wait()
 }
+
+// An upload that can't be read back (a disk error, which lbexport returns as such) is the server's failure: a 500
+// and the class internal, never a 400 or invalid_archive that blames the file.
+func TestReadErrorsAreNoBadRequests(t *testing.T) {
+	disk := fmt.Errorf("lbexport: read the upload: %w", errors.New("input/output error"))
+	for name, err := range map[string]error{"Open": openError(disk), "Username": userError(disk)} {
+		var verr *errs.ValidationError
+		if errors.As(err, &verr) || !errors.Is(err, disk) {
+			t.Errorf("%s: %v; want the read error, no 400", name, err)
+		}
+	}
+	if class := errorClass(disk); class != ClassInternal {
+		t.Errorf("class %q, want internal", class)
+	}
+}

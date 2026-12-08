@@ -18,6 +18,11 @@ var ErrNotExport = errors.New("lbexport: not a ListenBrainz export")
 // (ADR-0006: it is compared with the account the export is imported into). The object must be exactly one JSON
 // object as DecodeLB reads a listen: strict, unknown members ignored.
 func (a *Archive) Username() (string, error) {
+	name, err := a.username()
+	return name, a.src.blame(err)
+}
+
+func (a *Archive) username() (string, error) {
 	if a.user == nil {
 		return "", fmt.Errorf("%w: no user.json", ErrNotExport)
 	}
