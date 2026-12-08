@@ -38,6 +38,8 @@ type Service struct {
 	closed bool           // Close has begun: no new change starts
 	jobs   sync.WaitGroup // a change's job; Add only under mu, while not closed
 	kick   chan struct{}  // wakes EnsureRulesAtStartup's wait after a change
+
+	onChange func() // see OnChange
 }
 
 // NewService returns the timezone service.
@@ -86,8 +88,15 @@ func (s *Service) set(ctx context.Context, value json.RawMessage, loc *time.Loca
 	}
 	s.log.InfoContext(ctx, "timezone rebuild", "listens", changed)
 	s.afterRebuild(ctx)
+	if s.onChange != nil {
+		s.onChange()
+	}
 	return nil
 }
+
+// OnChange registers fn, called after each committed change of the zone: it wakes the sync scheduler, whose runs
+// follow the zone (ADR-0017). Register it before the service is used.
+func (s *Service) OnChange(fn func()) { s.onChange = fn }
 
 // EnsureRules makes every local_ts follow this binary's rules for the configured zone (ADR-0014). Under the job lock
 // it compares the stored timezone_rules with domain/time.Fingerprint of the zone; when they are absent, don't decode

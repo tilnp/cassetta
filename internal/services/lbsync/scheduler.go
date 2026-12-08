@@ -142,13 +142,16 @@ func (s *Scheduler) plan(last time.Time) (next time.Time, recheck time.Duration)
 		return time.Time{}, s.opts.RetryWait
 	}
 	if !cfg.Enabled || cfg.Zone == nil {
+		s.opts.Logger.InfoContext(s.ctx, "scheduled syncs are off")
 		return time.Time{}, 0
 	}
 	from := s.opts.Clock.Now()
 	if from.Before(last) {
 		from = last
 	}
-	return NextRun(from, cfg.Zone, cfg.IntervalHours), 0
+	next = NextRun(from, cfg.Zone, cfg.IntervalHours)
+	s.opts.Logger.InfoContext(s.ctx, "next scheduled sync", "at", next)
+	return next, 0
 }
 
 // wait waits until next is due (no run is planned when it is zero), reading the clock again at least every

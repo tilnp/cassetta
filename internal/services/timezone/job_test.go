@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -309,4 +310,28 @@ func TestAPanicFailsTheChangeOnly(t *testing.T) {
 		t.Fatalf("the lock wasn't released: %v", err)
 	}
 	f.svc.Wait()
+}
+
+// A committed change calls the OnChange hook (it wakes the sync scheduler, ADR-0017); a failed one doesn't.
+func TestOnChangeAfterACommittedChange(t *testing.T) {
+	f, _ := jobFixture(t)
+	var calls atomic.Int32
+	f.svc.OnChange(func() { calls.Add(1) })
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Wait()
+	if err := f.svc.Set(t.Context(), "Asia/Tokyo"); err != nil {
+		t.Fatal(err)
+	}
+	if n := calls.Load(); n != 2 {
+		t.Fatalf("%d calls after two changes", n)
+	}
+	f.store.during = func() error { return errors.New("disk full") }
+	if err := f.svc.Set(t.Context(), "Europe/Ljubljana"); err == nil {
+		t.Fatal("the failing change succeeded")
+	}
+	if n := calls.Load(); n != 2 {
+		t.Fatalf("%d calls: a failed change called the hook", n)
+	}
 }
