@@ -81,7 +81,7 @@ func Normalize(password string) (string, error) {
 }
 
 // graphemeJoiner is U+034F COMBINING GRAPHEME JOINER, what the Stream-Safe Text Format inserts.
-const graphemeJoiner = "͏"
+const graphemeJoiner = "\u034f"
 
 // Chars is the length of password as NIST counts it: the code points of its normalized form.
 func Chars(password string) (int, error) {
