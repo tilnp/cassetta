@@ -274,3 +274,27 @@ func TestAShutdownInterruptsTheImport(t *testing.T) {
 		t.Fatalf("job = %+v, want failed interrupted", got)
 	}
 }
+
+// A batch is weighed by what its listens hold decoded, not only by their lines: a list element of 3 bytes ({},)
+// decodes to a struct of tens of bytes, so lines within the byte bound could hold many times it.
+func TestBatchesAreBoundedByDecodedSize(t *testing.T) {
+	f := newFixture(t, func(o *Options) { o.BatchSize, o.MaxBatchBytes = 1000, 100_000 })
+	sizes := &batchSizes{Ingester: f.svc.ingester}
+	f.svc.ingester = sizes
+	empty := "[" + strings.Repeat("{},", 999) + "{}]" // 3 KB of line, about 1,000 MB artists decoded
+	var lines []string
+	for i := range 10 {
+		l := line(1678376068+int64(i), "Artist", fmt.Sprint("Song ", i))
+		lines = append(lines, strings.Replace(l, `"mbid_mapping": null`, `"mbid_mapping": {"artists": `+empty+`}`, 1))
+	}
+	j := f.openJob(t, exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": lines}))
+	f.svc.run(t.Context(), j)
+	if got := f.job(t, j.id); got.Status != persistence.ImportOK || got.Inserted != 10 {
+		t.Fatalf("job = %+v", got)
+	}
+	for _, n := range sizes.sizes {
+		if n > 2 {
+			t.Fatalf("batches of %v listens, want at most 2 (each holds about 48 KB decoded)", sizes.sizes)
+		}
+	}
+}
