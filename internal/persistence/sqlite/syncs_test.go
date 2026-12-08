@@ -1,0 +1,139 @@
+package sqlite_test
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+)
+
+var _ persistence.SyncStore = (*sqlite.Store)(nil)
+
+func TestSyncRunLifecycle(t *testing.T) {
+	ctx := t.Context()
+	s := migratedStore(t)
+	a, err := s.CreateAccount(ctx, "rob", true, time.Unix(1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := time.Unix(1_700_000_000, 0)
+	id, err := s.CreateSyncRun(ctx, a.ID, persistence.SyncFull, persistence.SyncRunning, started)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := persistence.SyncRun{ID: id, AccountID: a.ID, Mode: persistence.SyncFull, Status: persistence.SyncRunning, StartedAt: started}
+	if got, err := s.SyncRun(ctx, id); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("SyncRun = %+v, %v; want %+v", got, err, want)
+	}
+
+	progress := persistence.SyncCounts{Fetched: 1000, Inserted: 10, Updated: 2, Rejected: map[listen.Reason]int64{listen.ReasonMalformed: 1}}
+	if err := s.UpdateSyncProgress(ctx, id, progress); err != nil {
+		t.Fatal(err)
+	}
+	want.SyncCounts = progress
+	if got, err := s.SyncRun(ctx, id); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("running: %+v, %v; want %+v", got, err, want)
+	}
+
+	finished := started.Add(time.Minute)
+	final := persistence.SyncCounts{Fetched: 65_900, Inserted: 52, Updated: 7, Vanished: 3, Rejected: map[listen.Reason]int64{listen.ReasonMissingMSID: 1}}
+	rec := &persistence.Reconciliation{LBCount: 65_901, LocalCount: 65_900}
+	if err := s.FinishSyncRun(ctx, id, persistence.SyncOK, "", final, rec, finished); err != nil {
+		t.Fatal(err)
+	}
+	want.Status, want.SyncCounts, want.Reconciliation, want.FinishedAt = persistence.SyncOK, final, rec, finished
+	if got, err := s.SyncRun(ctx, id); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("finished: %+v, %v; want %+v", got, err, want)
+	}
+	if err := s.FinishSyncRun(ctx, id, persistence.SyncFailed, "internal", final, nil, finished); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("finishing a finished run: %v, want ErrNotFound", err)
+	}
+	if err := s.UpdateSyncProgress(ctx, id, persistence.SyncCounts{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.SyncRun(ctx, id); !reflect.DeepEqual(got, want) {
+		t.Fatalf("progress changed a finished run: %+v", got)
+	}
+	if _, err := s.SyncRun(ctx, id+100); !errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("an unknown run: %v, want ErrNotFound", err)
+	}
+}
+
+// A failed run keeps its class; one without a reconciliation reads nil.
+func TestSyncRunFailed(t *testing.T) {
+	ctx := t.Context()
+	s := migratedStore(t)
+	a, _ := s.CreateAccount(ctx, "rob", true, time.Unix(1, 0))
+	id, _ := s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncRunning, time.Unix(10, 0))
+	if err := s.FinishSyncRun(ctx, id, persistence.SyncFailed, "unreachable", persistence.SyncCounts{Fetched: 5}, nil, time.Unix(20, 0)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SyncRun(ctx, id)
+	if err != nil || got.Status != persistence.SyncFailed || got.Error != "unreachable" || got.Reconciliation != nil || got.Fetched != 5 {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+// A skipped run is finished at once; the list is newest first and bounded; LastSync ignores skipped and running
+// runs.
+func TestSyncRunsListAndLastSync(t *testing.T) {
+	ctx := t.Context()
+	s := migratedStore(t)
+	if _, found, err := s.LastSync(ctx); err != nil || found {
+		t.Fatalf("LastSync before any run: found %v, %v", found, err)
+	}
+	a, _ := s.CreateAccount(ctx, "rob", true, time.Unix(1, 0))
+	ok, _ := s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncRunning, time.Unix(100, 0))
+	if err := s.FinishSyncRun(ctx, ok, persistence.SyncOK, "", persistence.SyncCounts{}, nil, time.Unix(110, 0)); err != nil {
+		t.Fatal(err)
+	}
+	failed, _ := s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncRunning, time.Unix(200, 0))
+	if err := s.FinishSyncRun(ctx, failed, persistence.SyncFailed, "upstream", persistence.SyncCounts{}, nil, time.Unix(210, 0)); err != nil {
+		t.Fatal(err)
+	}
+	skipped, err := s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncSkipped, time.Unix(300, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	running, _ := s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncRunning, time.Unix(400, 0))
+
+	sk, _ := s.SyncRun(ctx, skipped)
+	if sk.Status != persistence.SyncSkipped || !sk.FinishedAt.Equal(time.Unix(300, 0)) {
+		t.Fatalf("skipped run %+v", sk)
+	}
+	last, found, err := s.LastSync(ctx)
+	if err != nil || !found || last.ID != failed {
+		t.Fatalf("LastSync = %+v, %v, %v; want the failed run", last, found, err)
+	}
+	list, err := s.SyncRuns(ctx, a.ID, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []int64
+	for _, r := range list {
+		ids = append(ids, r.ID)
+	}
+	if !reflect.DeepEqual(ids, []int64{running, skipped, failed}) {
+		t.Fatalf("SyncRuns = %v, want %v", ids, []int64{running, skipped, failed})
+	}
+	other, _ := s.CreateAccount(ctx, "ann", false, time.Unix(1, 0))
+	if list, _ := s.SyncRuns(ctx, other.ID, 10); len(list) != 0 {
+		t.Fatalf("another account's runs: %+v", list)
+	}
+
+	n, err := s.FailInterruptedSyncs(ctx, "interrupted", time.Unix(500, 0))
+	if err != nil || n != 1 {
+		t.Fatalf("FailInterruptedSyncs = %d, %v; want 1", n, err)
+	}
+	if r, _ := s.SyncRun(ctx, running); r.Status != persistence.SyncFailed || r.Error != "interrupted" || !r.FinishedAt.Equal(time.Unix(500, 0)) {
+		t.Fatalf("interrupted run %+v", r)
+	}
+	if last, _, _ := s.LastSync(ctx); last.ID != running {
+		t.Fatalf("LastSync after the interruption = %d, want %d", last.ID, running)
+	}
+}
