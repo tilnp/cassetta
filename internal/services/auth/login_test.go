@@ -259,7 +259,7 @@ func TestLoginComparesAndCountsTheNormalizedPassword(t *testing.T) {
 		"2000 characters once normalized": strings.Repeat("\u0958", 1000), // excluded from composition
 		"an unassigned character":         composed[:20] + "\u0378",
 		"31 combining marks in a row":     composed[:20] + "a" + strings.Repeat("\u0301", 31),
-		"over MaxBytes":                   strings.Repeat("\u1100\u1161\u11a8", password.MaxChars) + "x",
+		"over MaxBytes":                   overMaxBytes(t),
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, verified := loginFixture(t, h)
@@ -302,4 +302,14 @@ func TestACanceledLoginWaitingForASlotReturnsTheCancellation(t *testing.T) {
 	if strings.Contains(f.log.String(), "slot") {
 		t.Fatalf("a busy slot was logged: %s", f.log)
 	}
+}
+
+// overMaxBytes is a password just over password.MaxBytes: Hangul syllables typed as jamo, 9 bytes each.
+func overMaxBytes(t *testing.T) string {
+	t.Helper()
+	pw := strings.Repeat("\u1100\u1161\u11a8", password.MaxBytes/9+1)
+	if len(pw) <= password.MaxBytes {
+		t.Fatalf("%d bytes: not over MaxBytes", len(pw))
+	}
+	return pw
 }
