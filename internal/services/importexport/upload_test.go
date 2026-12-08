@@ -36,11 +36,12 @@ func uploadService(t *testing.T, maxUpload int64) *Service {
 	return NewService(nil, nil, nil, Options{TmpDir: filepath.Join(t.TempDir(), "tmp"), MaxUploadBytes: maxUpload})
 }
 
-func wantRule(t *testing.T, err error, path, rule string) {
+// wantRule checks err is a 400 for the body's rule.
+func wantRule(t *testing.T, err error, rule string) {
 	t.Helper()
 	var ve *errs.ValidationError
-	if !errors.As(err, &ve) || len(ve.Fields) != 1 || ve.Fields[0] != (errs.FieldError{Path: path, Rule: rule}) {
-		t.Fatalf("err = %v, want 400 %s %s", err, path, rule)
+	if !errors.As(err, &ve) || len(ve.Fields) != 1 || ve.Fields[0] != (errs.FieldError{Rule: rule}) {
+		t.Fatalf("err = %v, want 400 %s", err, rule)
 	}
 }
 
@@ -109,7 +110,7 @@ func TestReceiveRefusesWhatIsNoZip(t *testing.T) {
 	s := uploadService(t, 1<<20)
 	for _, data := range []string{"", "P", "PK\x03", "PK\x05\x06" + strings.Repeat("\x00", 18), "listened_at\n1\n", "\x1f\x8b\x08\x00"} {
 		_, _, err := s.receive(t.Context(), strings.NewReader(data))
-		wantRule(t, err, "", "zip")
+		wantRule(t, err, "zip")
 	}
 	if names := tmpFiles(t, s.opts.TmpDir); len(names) != 0 {
 		t.Fatalf("left %q", names)
@@ -120,7 +121,7 @@ func TestReceiveFailsCleanlyWhenTheBodyBreaks(t *testing.T) {
 	s := uploadService(t, 1<<20)
 	broken := errors.New("connection reset")
 	_, _, err := s.receive(t.Context(), io.MultiReader(strings.NewReader("PK\x03\x04data"), iotest.ErrReader(broken)))
-	wantRule(t, err, "", "read")
+	wantRule(t, err, "read")
 	// A client that went away: its request's context is canceled, and the error says so (ADR-0025).
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
