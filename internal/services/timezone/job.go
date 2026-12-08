@@ -3,7 +3,10 @@ package timezone
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"runtime/debug"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
@@ -62,7 +65,7 @@ func (s *Service) Start(ctx context.Context, zone string) error {
 	go func() {
 		defer s.jobs.Done()
 		jctx := context.WithoutCancel(ctx)
-		err := s.set(jctx, value, loc)
+		err := s.setRecovered(jctx, value, loc)
 		// The outcome is recorded while the lock is held: a change that starts once it is released keeps its own.
 		if err != nil {
 			s.log.ErrorContext(jctx, "timezone change failed", "err", err.Error())
@@ -82,6 +85,23 @@ func (s *Service) Start(ctx context.Context, zone string) error {
 		}
 	}()
 	return nil
+}
+
+// errPanicked is a change that panicked: a bug, failed like any other error.
+var errPanicked = errors.New("timezone: the change panicked")
+
+// setRecovered is set with a panic turned into an error: no HTTP handler's recovery is above the job, so a bug fails
+// the change (its transaction rolls back, the old zone stays) and releases the lock instead of taking the server
+// down. The log names the panic value's type and the stack.
+func (s *Service) setRecovered(ctx context.Context, value json.RawMessage, loc *time.Location) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			s.log.ErrorContext(ctx, "timezone change panicked", "panic", fmt.Sprintf("%T", v),
+				"stack", string(debug.Stack()))
+			err = errPanicked
+		}
+	}()
+	return s.set(ctx, value, loc)
 }
 
 // addJob counts a change in, unless Close has begun: then the Add would race with Close's Wait (a handler can

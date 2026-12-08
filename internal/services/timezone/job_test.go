@@ -284,3 +284,29 @@ func TestCloseRefusesNewChanges(t *testing.T) {
 	}
 	_ = release()
 }
+
+// A panic in a change fails that change, not the server: the job goroutine has no HTTP handler's recovery above it.
+// The old zone stays (the transaction rolls back), the lock is released, and the log has the stack.
+func TestAPanicFailsTheChangeOnly(t *testing.T) {
+	f, log := jobFixture(t)
+	before := f.state(t)
+	f.store.during = func() error { panic("a bug") }
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Wait()
+	if got := f.svc.Status(); got != (Status{State: StateFailed, Zone: "America/New_York"}) {
+		t.Fatalf("Status = %+v, want failed", got)
+	}
+	if after := f.state(t); !equal(before, after) {
+		t.Fatalf("a failed change wrote: %v -> %v", before, after)
+	}
+	if !strings.Contains(log.String(), "timezone change panicked") || !strings.Contains(log.String(), "goroutine") {
+		t.Fatalf("the log has no stack: %s", log)
+	}
+	f.store.during = nil
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatalf("the lock wasn't released: %v", err)
+	}
+	f.svc.Wait()
+}
