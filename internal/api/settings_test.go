@@ -287,7 +287,8 @@ func TestABodyTheDecoderRejectsNamesTheField(t *testing.T) {
 	}
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Settings: settings.NewService(store), Logger: testLogger(&logBuf)})
-	code, body := putSyncSchedule(t, h, `{"enabled":true,"intervalHours":6.0}`)
+	// An integral value in a float literal; its text (with an exponent) can't occur in a log line's timestamp.
+	code, body := putSyncSchedule(t, h, `{"enabled":true,"intervalHours":600e-2}`)
 	var p struct {
 		Errors []struct{ Path, Rule string } `json:"errors"`
 	}
@@ -299,7 +300,7 @@ func TestABodyTheDecoderRejectsNamesTheField(t *testing.T) {
 	if !strings.Contains(log, "/intervalHours type") || !strings.Contains(log, "body decoding") {
 		t.Fatalf("the log doesn't say why: %s", log)
 	}
-	if strings.Contains(log, "6.0") || strings.Contains(body, "6.0") {
+	if strings.Contains(log, "600e-2") || strings.Contains(body, "600e-2") {
 		t.Fatalf("the value leaked: %s %s", log, body)
 	}
 }
