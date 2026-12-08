@@ -2,8 +2,12 @@ package lbexport_test
 
 import (
 	"archive/zip"
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/lbexport"
@@ -68,6 +72,59 @@ func TestReadErrorsAreNotTheArchives(t *testing.T) {
 				break
 			}
 			check(s.name, k, err)
+		}
+	}
+}
+
+// zip64Offset is an export whose month file's central-directory record gives its local header's offset in a zip64
+// extra field (the 32-bit field 0xFFFFFFFF): off, which archive/zip reads as a signed offset.
+func zip64Offset(t *testing.T, off uint64) []byte {
+	t.Helper()
+	extra := []byte{0x01, 0x00, 0x08, 0x00, 0, 0, 0, 0, 0, 0, 0, 0}
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for _, e := range []struct {
+		name, data string
+		extra      []byte
+	}{{"user.json", `{"username": "rob"}`, nil}, {"listens/1.jsonl", "{}\n", extra}} {
+		f, err := w.CreateHeader(&zip.FileHeader{Name: e.name, Method: zip.Store, Extra: e.extra})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write([]byte(e.data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
+	e := readEOCD(t, b)
+	cd := b[e.cdOffset:]
+	rec := cd[recordLen(cd):] // the month file's record: its name, then its extra field
+	binary.LittleEndian.PutUint32(rec[42:], 0xFFFFFFFF)
+	binary.LittleEndian.PutUint64(rec[46+len("listens/1.jsonl")+4:], off)
+	return b
+}
+
+// An offset the archive gives that lies outside the upload (negative, or so large that a read past it overflows) is
+// the archive's fault, not the disk's, though the system's read fails with an error of its own for it: a 400.
+func TestOffsetsOutsideTheUploadAreTheArchives(t *testing.T) {
+	for _, off := range []uint64{1 << 63, 1<<63 - 16} {
+		b := zip64Offset(t, off)
+		path := filepath.Join(t.TempDir(), "upload.zip")
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f, err := os.Open(path) //nolint:gosec // the test's own temp file
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Close() })
+		for name, r := range map[string]io.ReaderAt{"bytes": bytesReader(b), "file": f} {
+			if _, err := lbexport.Open(r, int64(len(b)), lbexport.DefaultLimits()); !errors.Is(err, lbexport.ErrArchive) {
+				t.Errorf("%s, offset %#x: err = %v, want ErrArchive", name, off, err)
+			}
 		}
 	}
 }

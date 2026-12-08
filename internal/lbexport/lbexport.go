@@ -59,7 +59,7 @@ type Archive struct {
 // anything, the central directory is scanned (see scanDirectory), so the entry and directory limits hold for any
 // input. No entry's data is read. A read error of r is returned as such, never as ErrArchive (see source).
 func Open(r io.ReaderAt, size int64, limits Limits) (*Archive, error) {
-	src := &source{r: r}
+	src := &source{r: r, size: size}
 	a, err := open(src, size, limits)
 	if err != nil {
 		return nil, src.blame(err)
