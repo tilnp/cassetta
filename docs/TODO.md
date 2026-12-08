@@ -1721,7 +1721,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       nothing outside its range
 - [x] 20. Vanished-listens guard: the swap is refused (`vanished_guard`, live data unchanged, the count stored) above
       max(10, 1 % of the range's stored listens). Tests on both sides of the threshold
-- [ ] 21. Reconciliation after a full sync: `lb_count` read after the swap, `local_count`, a mismatch when
+- [x] 21. Reconciliation after a full sync: `lb_count` read after the swap, `local_count`, a mismatch when
       |`lb_count` − `local_count` − rejected| > max(5, 0.1 % of `lb_count`). Tests on both sides; a mismatch is
       stored and flagged (`Run.Mismatch`) and logged; LB failing here leaves the run ok, unreconciled
 - [ ] 22. Manual trigger: admin only, 503 after Close, 409 without an account, 429 + `Retry-After` past the rate

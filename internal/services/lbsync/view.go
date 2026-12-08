@@ -33,13 +33,23 @@ type Run struct {
 	Vanished   int64
 	Rejected   map[listen.Reason]int64
 	Error      string // an error class (Class…); "" unless failed
+	// A full sync that ended ok is reconciled with LB's listen-count, unless LB or the count failed then.
+	Reconciled bool
+	LBCount    int64
+	LocalCount int64
+	Mismatch   bool // derived from the counts, never stored
 }
 
 // runOf is the stored run as a Run.
 func runOf(r persistence.SyncRun) Run {
-	return Run{
+	run := Run{
 		ID: r.ID, AccountID: r.AccountID, Mode: r.Mode, Status: r.Status, StartedAt: r.StartedAt,
 		FinishedAt: r.FinishedAt, Fetched: r.Fetched, Inserted: r.Inserted, Updated: r.Updated, Vanished: r.Vanished,
 		Rejected: r.Rejected, Error: r.Error,
 	}
+	if rec := r.Reconciliation; rec != nil {
+		run.Reconciled, run.LBCount, run.LocalCount = true, rec.LBCount, rec.LocalCount
+		run.Mismatch = mismatch(rec.LBCount, rec.LocalCount, total(r.Rejected))
+	}
+	return run
 }

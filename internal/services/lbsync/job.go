@@ -76,7 +76,7 @@ func (s *Service) newJob(ctx context.Context, acct persistence.Account, req Requ
 const finishTimeout = 30 * time.Second
 
 // run runs a recorded sync and records its outcome: a failed full or range sync's staging cleared, the planner's
-// statistics refreshed if listens changed, the counts, the status and the error class.
+// statistics refreshed if listens changed, a full sync reconciled, the counts, the status and the error class.
 func (s *Service) run(ctx context.Context, j *job) {
 	start := s.opts.Now()
 	j.counts.Rejected = map[listen.Reason]int64{}
@@ -99,6 +99,10 @@ func (s *Service) run(ctx context.Context, j *job) {
 			s.opts.Logger.WarnContext(bg, "statistics refresh after the sync failed", "run", j.id, "err", berr.Error())
 		}
 	}
+	var rec *persistence.Reconciliation
+	if err == nil && j.mode == persistence.SyncFull {
+		rec = s.reconcile(ctx, j)
+	}
 	status, class := persistence.SyncOK, ""
 	if err != nil {
 		status, class = persistence.SyncFailed, errorClass(err)
@@ -106,7 +110,7 @@ func (s *Service) run(ctx context.Context, j *job) {
 			class = ClassInterrupted // a shutdown cut off a write, which fails with an error of its own
 		}
 	}
-	if ferr := s.store.FinishSyncRun(bg, j.id, status, class, j.counts, nil, s.opts.Now()); ferr != nil {
+	if ferr := s.store.FinishSyncRun(bg, j.id, status, class, j.counts, rec, s.opts.Now()); ferr != nil {
 		s.opts.Logger.ErrorContext(bg, "the sync's outcome was not stored", "run", j.id, "err", ferr.Error())
 	}
 	s.logOutcome(bg, j, status, class, err, s.opts.Now().Sub(start))
