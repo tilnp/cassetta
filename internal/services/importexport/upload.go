@@ -30,7 +30,7 @@ func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size
 		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 			return nil, 0, errNotZip // shorter than the magic bytes
 		}
-		return nil, 0, readError(ctx)
+		return nil, 0, readError(ctx, err)
 	}
 	if !lbexport.HasMagic(head) {
 		return nil, 0, errNotZip
@@ -60,14 +60,19 @@ func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size
 	case errors.Is(err, errWrite):
 		return nil, 0, fmt.Errorf("importexport: write the temp file: %w", err)
 	case err != nil:
-		return nil, 0, readError(ctx)
+		return nil, 0, readError(ctx, err)
 	}
 	return f, size, nil
 }
 
-// readError is a body that couldn't be read: the client's hang-up when its request was canceled (ADR-0025), else
-// a 400. The read error itself is dropped: its text may hold anything.
-func readError(ctx context.Context) error {
+// readError is a body that couldn't be read: a 400, unless the client hung up, which its request's canceled context
+// says (ADR-0025). A read past its deadline (the api's idle or absolute upload timeout) is a 400 even then: net/http
+// cancels the context for it too, but the client is still there to be told. The read error itself is dropped: its
+// text may hold anything.
+func readError(ctx context.Context, err error) error {
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return errBadRead
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return fmt.Errorf("importexport: the upload stopped: %w", ctxErr)
 	}

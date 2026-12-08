@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -60,6 +61,9 @@ func (u *uploader) Start(_ context.Context, body io.Reader, confirm bool) (impor
 	}
 	n, err := io.Copy(io.Discard, body)
 	u.got, u.err = int(n), err
+	if errors.Is(err, os.ErrDeadlineExceeded) { // as the service answers a body past its read deadline
+		return importexport.Job{}, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "read"}}}
+	}
 	if err != nil {
 		return importexport.Job{}, err
 	}
@@ -237,7 +241,7 @@ func TestUploadOutlivesTheServerTimeouts(t *testing.T) {
 }
 
 // A stalled upload ends at the idle timeout, and any upload at the absolute one (ADR-0018): neither holds the job
-// lock longer.
+// lock longer. The service sees a deadline error, whichever ended it, and the client is still there for its 400.
 func TestUploadTimeouts(t *testing.T) {
 	for name, c := range map[string]struct {
 		opts   api.Options
@@ -252,9 +256,12 @@ func TestUploadTimeouts(t *testing.T) {
 			c.opts.Auth, c.opts.Imports = &fakeAuth{}, u
 			url := uploadServer(t, api.NewHandler(c.opts), 10*time.Second)
 			start := time.Now()
-			_, _ = trickle(t, url, c.chunks, c.pause)
-			if st := u.state(); st.calls != 1 || st.err == nil || errors.Is(st.err, errs.ErrTooLarge) {
-				t.Fatalf("the service's read: %v after %d calls, want a timeout", st.err, st.calls)
+			code, err := trickle(t, url, c.chunks, c.pause)
+			if st := u.state(); st.calls != 1 || !errors.Is(st.err, os.ErrDeadlineExceeded) {
+				t.Fatalf("the service's read: %v after %d calls, want a deadline error", st.err, st.calls)
+			}
+			if err != nil || code != http.StatusBadRequest {
+				t.Fatalf("the client got %d, %v; want the 400", code, err)
 			}
 			if d := time.Since(start); d > 1500*time.Millisecond {
 				t.Fatalf("the upload ran %v", d)

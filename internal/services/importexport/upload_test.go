@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -128,6 +129,22 @@ func TestReceiveFailsCleanlyWhenTheBodyBreaks(t *testing.T) {
 	_, _, err = s.receive(ctx, io.MultiReader(strings.NewReader("PK\x03\x04data"), iotest.ErrReader(broken)))
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if names := tmpFiles(t, s.opts.TmpDir); len(names) != 0 {
+		t.Fatalf("left %q", names)
+	}
+}
+
+// An upload past its read deadline (the api's idle or absolute timeout) is a 400 "read", not a hang-up, though
+// net/http cancels the request's context when the read fails: the client is still there to be told.
+func TestReceiveReportsATimedOutBody(t *testing.T) {
+	s := uploadService(t, 1<<20)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	timedOut := fmt.Errorf("read tcp: %w", os.ErrDeadlineExceeded)
+	for _, head := range []string{"PK\x03\x04data", "PK"} { // after the magic bytes, and within them
+		_, _, err := s.receive(ctx, io.MultiReader(strings.NewReader(head), iotest.ErrReader(timedOut)))
+		wantRule(t, err, "read")
 	}
 	if names := tmpFiles(t, s.opts.TmpDir); len(names) != 0 {
 		t.Fatalf("left %q", names)
