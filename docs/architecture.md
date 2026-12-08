@@ -172,7 +172,7 @@ cancellation while the client is still there stays a 500.
 - An export upload (`POST /api/imports`) is streamed, never buffered or validated as a body, to `/data/tmp`
   (owner only) and read in place by a background import (ADR-0018); its temp file is deleted when the import ends.
   It holds no job lock while it is received: the import service's own guard admits one upload with its import at a
-  time, and the job lock is taken once the upload is checked, waiting up to 60 s for another job to end.
+  time, and the job lock is taken once the upload is checked, waiting up to 20 s for another job to end.
   Before it listens, `serve` deletes the uploads a crash left there and fails their imports as interrupted; on
   shutdown it interrupts a running import before the database closes.
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive

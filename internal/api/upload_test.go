@@ -245,7 +245,7 @@ func TestUploadOutlivesTheServerTimeouts(t *testing.T) {
 	}
 }
 
-// After the body the service checks the upload and may wait up to a minute for the job lock (ADR-0018). The
+// After the body the service checks the upload and may wait up to 20 s for the job lock (ADR-0018). The
 // request's context outlives the idle timeout meanwhile: net/http clears the read deadline when it starts its read
 // after the body (which only watches for the client going away), so the wait is never canceled by it.
 func TestTheRequestOutlivesTheIdleTimeoutAfterTheBody(t *testing.T) {

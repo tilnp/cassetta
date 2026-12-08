@@ -134,12 +134,11 @@ read, inserted, duplicates, rejected per reason). Importing the same export agai
 of another ListenBrainz user than the one set up is refused with the problem type `username-mismatch`
 ([docs/api/problems.md](docs/api/problems.md)); upload it again with `?confirmUsernameMismatch=true` to import it.
 One upload runs at a time. While it uploads, a sync can run. If another job runs once the upload is complete, the
-server waits up to a minute for it to end; if it still runs, the upload is refused (409) without counting against
+server waits up to 20 s for it to end; if it still runs, the upload is refused (409) without counting against
 the rate limit, and can be sent again. The upload is at most 1 GiB; the archive and its lines
 have their own limits, fixed in the code ([ADR-0018](docs/adr/0018-file-import-safety.md)). Behind a reverse
 proxy, allow request bodies of 1 GiB and pass them on unbuffered (nginx: `client_max_body_size 1g;` and
-`proxy_request_buffering off;`), so the upload streams to the server, and give the answer 2 minutes after the body
-(nginx: `proxy_read_timeout 120s;`): the server may wait up to a minute for another job first.
+`proxy_request_buffering off;`), so the upload streams to the server.
 
 ## License
 

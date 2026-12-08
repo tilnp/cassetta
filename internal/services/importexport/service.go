@@ -56,7 +56,7 @@ const (
 	DefaultMaxBatchBytes  = 8 << 20 // bounds a batch of long lines: 1,000 of 1 MiB would be 1 GiB
 	DefaultRateBurst      = 5
 	DefaultRateEvery      = 10 * time.Minute
-	DefaultLockWait       = time.Minute // a job that ends within it doesn't refuse a whole upload
+	DefaultLockWait       = 20 * time.Second // a job that ends within it refuses no upload; below a proxy's 60 s
 )
 
 // withDefaults fills the zero options.
