@@ -36,6 +36,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
+ internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
 ```
 

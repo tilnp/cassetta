@@ -19,7 +19,8 @@ var errBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", R
 
 // Start imports the export uploaded in body (ADR-0018). Admin only (errs.ErrUnauthorized). In this order, before
 // the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun; errs.ErrBusy
-// while any job holds the global job lock, before the body is read; then the upload is streamed to a temp file
+// while any job holds the global job lock, before the body is read; *errs.RateLimitedError past the upload rate
+// limit, which every upload that is read counts (ADR-0020); then the upload is streamed to a temp file
 // (see receive); then the archive's structure is checked (a 400 "archive"). Then the import is recorded as
 // running and Start returns it, while the job (see run) imports it in the background, without ctx's cancellation
 // but with its values. The job lock is held until the job has ended.
@@ -48,6 +49,9 @@ func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistenc
 	account, err := s.store.CurrentAccount(ctx)
 	if err != nil {
 		return persistence.ImportJob{}, err
+	}
+	if wait := s.uploads.Take(); wait > 0 {
+		return persistence.ImportJob{}, &errs.RateLimitedError{RetryAfter: wait}
 	}
 	file, size, err := s.receive(ctx, body)
 	if err != nil {
