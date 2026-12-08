@@ -1730,7 +1730,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 24. Scheduled run: incremental; the lock taken → a `skipped` run; before setup → nothing. Tests
 - [x] 25. Failures: each error class stored, no upstream text in the run or the log; Close interrupts a running sync
       (`interrupted`); startup fails interrupted runs and clears stale staging. Tests per case
-- [ ] 26. Scheduler `NextRun`: local midnight + k × interval in the zone. Tests: each interval; a DST day each way
+- [x] 26. Scheduler `NextRun`: local midnight + k × interval in the zone. Tests: each interval; a DST day each way
       (Europe/Ljubljana); a zone whose midnight a DST change skips
 - [ ] 27. Scheduler loop with a fake clock: fires at `NextRun`; off → no run; a schedule change and a zone change wake
       it without a restart; Close ends it. Tests
