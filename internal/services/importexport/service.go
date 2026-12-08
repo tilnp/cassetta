@@ -43,6 +43,7 @@ type Options struct {
 	MaxBatchBytes  int           // a batch is stored once its listens hold about this many bytes decoded
 	RateBurst      int           // uploads at once before the rate limit (ADR-0020)
 	RateEvery      time.Duration // the rate limit's refill: one upload per RateEvery
+	LockWait       time.Duration // how long a received and checked upload waits for a busy job lock
 	Now            func() time.Time
 	Logger         *slog.Logger
 }
@@ -55,6 +56,7 @@ const (
 	DefaultMaxBatchBytes  = 8 << 20 // bounds a batch of long lines: 1,000 of 1 MiB would be 1 GiB
 	DefaultRateBurst      = 5
 	DefaultRateEvery      = 10 * time.Minute
+	DefaultLockWait       = time.Minute // a job that ends within it doesn't refuse a whole upload
 )
 
 // withDefaults fills the zero options.
@@ -80,6 +82,9 @@ func (o Options) withDefaults() Options {
 	if o.RateEvery == 0 {
 		o.RateEvery = DefaultRateEvery
 	}
+	if o.LockWait == 0 {
+		o.LockWait = DefaultLockWait
+	}
 	if o.Now == nil {
 		o.Now = time.Now
 	}
@@ -97,6 +102,7 @@ type Service struct {
 	opts     Options
 	uploads  *ratelimit.Bucket // every upload that is read takes a token (ADR-0020)
 
+	quit      chan struct{} // closed when Close begins: a wait for the job lock ends
 	mu        sync.Mutex
 	closed    bool               // Close has begun: no import starts
 	uploading bool               // the upload guard: an upload is received or checked, or its import runs
@@ -110,6 +116,6 @@ func NewService(store Store, ingester Ingester, lock Locker, opts Options) *Serv
 	opts = opts.withDefaults()
 	return &Service{
 		store: store, ingester: ingester, lock: lock, opts: opts,
-		uploads: ratelimit.New(opts.RateBurst, opts.RateEvery, opts.Now),
+		uploads: ratelimit.New(opts.RateBurst, opts.RateEvery, opts.Now), quit: make(chan struct{}),
 	}
 }
