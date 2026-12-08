@@ -112,7 +112,7 @@ func rejectedJSON(rejected map[listen.Reason]int64) (sql.NullString, error) {
 	}
 	b, err := json.Marshal(rejected)
 	if err != nil {
-		return sql.NullString{}, fmt.Errorf("sqlite: import rejections: %w", err)
+		return sql.NullString{}, fmt.Errorf("sqlite: rejections: %w", err)
 	}
 	return sql.NullString{String: string(b), Valid: true}, nil
 }

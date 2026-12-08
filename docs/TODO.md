@@ -1699,7 +1699,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       reported as such), deduplicating the refetched boundary second; ends at an empty page. Tests: same-second
       listens across page boundaries with a small page size, none lost or duplicated; the stop second; a page all
       one second; a full page all one second skipped and logged; no request with `min_ts`
-- [ ] 12. Sync run store: create (running or skipped), progress, finish (ok or failed with a class, counts,
+- [x] 12. Sync run store: create (running or skipped), progress, finish (ok or failed with a class, counts,
       `lb_count`/`local_count`), read, the latest runs of an account, the latest finished non-skipped run, fail the
       interrupted ones. Tests
 - [ ] 13. Listen queries for sync: the account's newest `listened_at` and listen count. Tests
