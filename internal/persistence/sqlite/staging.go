@@ -74,3 +74,23 @@ func (t *Tx) ClearStaging(ctx context.Context, runID int64) error {
 	}
 	return nil
 }
+
+// RangeCounts counts the account's listens in [from, to) and those of them the run didn't stage.
+func (t *Tx) RangeCounts(ctx context.Context, runID, accountID, from, to int64) (stored, vanished int64, err error) {
+	r, err := t.q.RangeCounts(ctx, sqlcgen.RangeCountsParams{RunID: runID, AccountID: accountID, FromTs: from, ToTs: to})
+	if err != nil {
+		return 0, 0, fmt.Errorf("sqlite: range counts: %w", err)
+	}
+	return r.InRange, r.Unstaged, nil
+}
+
+// VanishedListens lists the account's listens in [from, to) the run didn't stage.
+func (t *Tx) VanishedListens(ctx context.Context, runID, accountID, from, to int64) ([]int64, error) {
+	ids, err := t.q.VanishedListens(ctx, sqlcgen.VanishedListensParams{
+		RunID: runID, AccountID: accountID, FromTs: from, ToTs: to,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: vanished listens: %w", err)
+	}
+	return ids, nil
+}

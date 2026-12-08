@@ -31,6 +31,40 @@ func (q *Queries) ClearStaleStaging(ctx context.Context) (int64, error) {
 	return result.RowsAffected()
 }
 
+const rangeCounts = `-- name: RangeCounts :one
+SELECT COUNT(*) AS in_range,
+  CAST(COALESCE(SUM(NOT EXISTS (
+    SELECT 1 FROM staging_listens s
+    WHERE s.run_id = ?1 AND s.listened_at = l.listened_at AND s.recording_msid = l.recording_msid
+  )), 0) AS INTEGER) AS unstaged
+FROM listens l
+WHERE l.account_id = ?2 AND l.listened_at >= ?3 AND l.listened_at < ?4
+`
+
+type RangeCountsParams struct {
+	RunID     int64
+	AccountID int64
+	FromTs    int64
+	ToTs      int64
+}
+
+type RangeCountsRow struct {
+	InRange  int64
+	Unstaged int64
+}
+
+func (q *Queries) RangeCounts(ctx context.Context, arg RangeCountsParams) (RangeCountsRow, error) {
+	row := q.db.QueryRowContext(ctx, rangeCounts,
+		arg.RunID,
+		arg.AccountID,
+		arg.FromTs,
+		arg.ToTs,
+	)
+	var i RangeCountsRow
+	err := row.Scan(&i.InRange, &i.Unstaged)
+	return i, err
+}
+
 const stageListen = `-- name: StageListen :exec
 INSERT INTO staging_listens (run_id, listened_at, recording_msid, inserted_at, artist_name, track_name, release_name,
   release_artist_name, artist_names, release_group_mbid, duration_ms, recording_mbid, release_mbid, caa_release_mbid,
@@ -155,6 +189,51 @@ func (q *Queries) StagedListens(ctx context.Context, arg StagedListensParams) ([
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const vanishedListens = `-- name: VanishedListens :many
+SELECT l.id FROM listens l
+WHERE l.account_id = ?1 AND l.listened_at >= ?2 AND l.listened_at < ?3
+  AND NOT EXISTS (
+    SELECT 1 FROM staging_listens s
+    WHERE s.run_id = ?4 AND s.listened_at = l.listened_at AND s.recording_msid = l.recording_msid
+  )
+ORDER BY l.id
+`
+
+type VanishedListensParams struct {
+	AccountID int64
+	FromTs    int64
+	ToTs      int64
+	RunID     int64
+}
+
+func (q *Queries) VanishedListens(ctx context.Context, arg VanishedListensParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, vanishedListens,
+		arg.AccountID,
+		arg.FromTs,
+		arg.ToTs,
+		arg.RunID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

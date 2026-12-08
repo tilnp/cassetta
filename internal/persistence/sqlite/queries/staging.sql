@@ -25,3 +25,21 @@ DELETE FROM staging_listens WHERE run_id = ?;
 
 -- name: ClearStaleStaging :execrows
 DELETE FROM staging_listens WHERE run_id NOT IN (SELECT id FROM sync_runs WHERE status = 'running');
+
+-- name: RangeCounts :one
+SELECT COUNT(*) AS in_range,
+  CAST(COALESCE(SUM(NOT EXISTS (
+    SELECT 1 FROM staging_listens s
+    WHERE s.run_id = sqlc.arg(run_id) AND s.listened_at = l.listened_at AND s.recording_msid = l.recording_msid
+  )), 0) AS INTEGER) AS unstaged
+FROM listens l
+WHERE l.account_id = sqlc.arg(account_id) AND l.listened_at >= sqlc.arg(from_ts) AND l.listened_at < sqlc.arg(to_ts);
+
+-- name: VanishedListens :many
+SELECT l.id FROM listens l
+WHERE l.account_id = sqlc.arg(account_id) AND l.listened_at >= sqlc.arg(from_ts) AND l.listened_at < sqlc.arg(to_ts)
+  AND NOT EXISTS (
+    SELECT 1 FROM staging_listens s
+    WHERE s.run_id = sqlc.arg(run_id) AND s.listened_at = l.listened_at AND s.recording_msid = l.recording_msid
+  )
+ORDER BY l.id;
