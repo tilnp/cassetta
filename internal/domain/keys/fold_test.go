@@ -1,6 +1,9 @@
 package keys_test
 
 import (
+	"math/rand/v2"
+	"slices"
+	"strings"
 	"testing"
 	"testing/quick"
 
@@ -140,5 +143,73 @@ func TestFoldQuoteVariants(t *testing.T) {
 func TestFoldMapsAfterNFC(t *testing.T) {
 	if got := keys.Fold("A\u1FEFB"); got != "a'b" {
 		t.Errorf("Fold(%q) = %q, want %q", "A\u1FEFB", got, "a'b")
+	}
+}
+
+// TestFoldLongMarkRuns: x/text's NFC follows the Stream-Safe Text Format and inserts U+034F after 30 non-starters in a
+// row, which no reordering crosses, so canonically equivalent spellings of a name with a longer run of combining marks
+// keyed apart (open question 23, owner decision 2026-12-08). Each pair below is canonically equivalent and keys alike,
+// through Fold, Track and Release; two marks of one combining class in another order are not equivalent and stay
+// apart.
+func TestFoldLongMarkRuns(t *testing.T) {
+	acutes := func(n int) string { return strings.Repeat("\u0301", n) }
+	for _, p := range [][2]string{
+		{"Ta" + acutes(30) + "\u0323", "Ta\u0323" + acutes(30)},                    // dot below sorts before the acutes
+		{"T\u00e1" + acutes(30), "Ta" + acutes(31)},                                // precomposed and decomposed
+		{"T\u1ea1" + acutes(31), "Ta" + acutes(15) + "\u0323" + acutes(16)},        // a mark inside the run
+		{"TA" + acutes(30) + "\u0323", "ta\u0323" + acutes(30)},                    // and lower case
+		{"Ta" + acutes(40) + "\u0323 (Live)", "Ta\u0323" + acutes(40) + " (Live)"}, // a run past 2 x 30, a tag
+	} {
+		if a, b := keys.Fold(p[0]), keys.Fold(p[1]); a != b {
+			t.Errorf("Fold(%+q) = %+q\nFold(%+q) = %+q; want one key", p[0], a, p[1], b)
+		}
+		if a, b := keys.Track(p[0]), keys.Track(p[1]); a.Key != b.Key {
+			t.Errorf("Track keys of %+q and %+q differ: %+q, %+q", p[0], p[1], a.Key, b.Key)
+		}
+		if a, b := keys.Release(p[0]), keys.Release(p[1]); a != b {
+			t.Errorf("Release keys of %+q and %+q differ: %+q, %+q", p[0], p[1], a, b)
+		}
+	}
+	if keys.Fold("a"+acutes(30)+"\u0300") == keys.Fold("a\u0300"+acutes(30)) {
+		t.Error("acutes and a grave of one class in another order keyed alike: they are not equivalent")
+	}
+}
+
+// TestFoldKeysEquivalentMarkOrdersAlike: swapping two adjacent combining marks of different combining classes gives a
+// canonically equivalent spelling, which must key alike, whatever the length of the run (seeded, so repeatable).
+func TestFoldKeysEquivalentMarkOrdersAlike(t *testing.T) {
+	type mark struct {
+		r   rune
+		ccc int
+	}
+	marks := []mark{{0x0301, 230}, {0x0300, 230}, {0x0323, 220}, {0x0331, 220}, {0x031B, 216}, {0x0345, 240}}
+	rng := rand.New(rand.NewPCG(23, 2026)) //nolint:gosec // seeded on purpose: a reproducible property test
+	for range 500 {
+		ms := make([]mark, rng.IntN(80))
+		for i := range ms {
+			ms[i] = marks[rng.IntN(len(marks))]
+		}
+		spell := func(ms []mark) string {
+			var b strings.Builder
+			b.WriteString("Ta")
+			for _, m := range ms {
+				b.WriteRune(m.r)
+			}
+			b.WriteString(" b")
+			return b.String()
+		}
+		other := slices.Clone(ms)
+		for range len(other) * 3 {
+			if len(other) < 2 {
+				break
+			}
+			i := rng.IntN(len(other) - 1)
+			if other[i].ccc != other[i+1].ccc {
+				other[i], other[i+1] = other[i+1], other[i]
+			}
+		}
+		if a, b := keys.Fold(spell(ms)), keys.Fold(spell(other)); a != b {
+			t.Fatalf("Fold(%+q) = %+q\nFold(%+q) = %+q; want one key", spell(ms), a, spell(other), b)
+		}
 	}
 }

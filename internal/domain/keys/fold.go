@@ -4,8 +4,11 @@
 package keys
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -22,7 +25,7 @@ func Fold(s string) string {
 func clean(s string) string {
 	// Format characters go before NFC (a joiner between a letter and its mark blocks composition), the ASCII
 	// mapping after it (NFC turns U+1FEF into "`").
-	s = norm.NFC.String(strings.Map(func(r rune) rune {
+	s = nfc(strings.Map(func(r rune) rune {
 		if unicode.Is(unicode.Cf, r) {
 			return -1
 		}
@@ -45,7 +48,60 @@ func clean(s string) string {
 // lower lower-cases s, maps final sigma to sigma (as case folding does: "ΣΊΣΥΦΟΣ" and "Σίσυφος" are one word) and
 // re-normalizes, because lower-casing can leave a string that is not NFC.
 func lower(s string) string {
-	return norm.NFC.String(strings.ReplaceAll(strings.ToLower(s), "ς", "σ"))
+	return nfc(strings.ReplaceAll(strings.ToLower(s), "ς", "σ"))
+}
+
+// nfc is NFC that keys canonically equivalent spellings alike (ADR-0010). x/text's NFC follows UAX #15's Stream-Safe
+// Text Format: after 30 non-starters in a row it inserts a U+034F, and no reordering crosses it, so two spellings of
+// one name with a longer run of combining marks would normalize, and key, apart. When it inserted one (its result
+// has more U+034F than s: canonical NFC never adds one), nfc normalizes s's canonical decomposition instead. That is
+// one string for every canonically equivalent spelling, so they share the result, inserted U+034F included.
+func nfc(s string) string {
+	out := norm.NFC.String(s)
+	if !strings.Contains(out, graphemeJoiner) || strings.Count(out, graphemeJoiner) == strings.Count(s, graphemeJoiner) {
+		return out
+	}
+	return norm.NFC.String(canonicalDecomposition(s))
+}
+
+// graphemeJoiner is U+034F COMBINING GRAPHEME JOINER, what the Stream-Safe Text Format inserts.
+const graphemeJoiner = "\u034f"
+
+// canonicalDecomposition is s in NFD, computed without the Stream-Safe Text Format: each character's full canonical
+// decomposition on its own (at most 4 code points), then each run of non-starters stably sorted by canonical
+// combining class (canonical ordering). A byte that isn't UTF-8 is kept as it is, as a starter.
+func canonicalDecomposition(s string) string {
+	type unit struct {
+		s   string
+		ccc uint8
+	}
+	var us []unit
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		piece := s[i : i+size]
+		i += size
+		if r == utf8.RuneError && size == 1 {
+			us = append(us, unit{s: piece})
+			continue
+		}
+		for _, d := range norm.NFD.String(piece) {
+			us = append(us, unit{s: string(d), ccc: norm.NFD.PropertiesString(string(d)).CCC()})
+		}
+	}
+	for i := 0; i < len(us); {
+		j := i
+		for j < len(us) && us[j].ccc != 0 {
+			j++
+		}
+		slices.SortStableFunc(us[i:j], func(a, b unit) int { return cmp.Compare(a.ccc, b.ccc) })
+		i = max(j, i+1)
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, u := range us {
+		b.WriteString(u.s)
+	}
+	return b.String()
 }
 
 // isDashVariant accepts the hyphens and dashes that key as "-": U+2010–U+2015 (hyphen, non-breaking hyphen, figure,
