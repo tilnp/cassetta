@@ -144,3 +144,24 @@ func syncRun(r sqlcgen.SyncRun) (persistence.SyncRun, error) {
 	}
 	return run, nil
 }
+
+// NewestListenedAt is the account's newest listened_at; found is false when it has no listen.
+func (s *Store) NewestListenedAt(ctx context.Context, accountID int64) (int64, bool, error) {
+	ts, err := s.read.NewestListenedAt(ctx, accountID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("sqlite: newest listen: %w", err)
+	}
+	return ts, true, nil
+}
+
+// CountListens is how many listens the account has.
+func (s *Store) CountListens(ctx context.Context, accountID int64) (int64, error) {
+	n, err := s.read.CountListens(ctx, accountID)
+	if err != nil {
+		return 0, fmt.Errorf("sqlite: count listens: %w", err)
+	}
+	return n, nil
+}

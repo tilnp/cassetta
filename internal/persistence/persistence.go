@@ -11,3 +11,11 @@ type HealthStore interface {
 	// MigrationsCurrent reports whether the database's migration version is the binary's.
 	MigrationsCurrent(ctx context.Context) (bool, error)
 }
+
+// ListenReader answers what a sync reads about an account's listens, on the read pool.
+type ListenReader interface {
+	// NewestListenedAt is the account's newest listened_at; found is false when it has no listen.
+	NewestListenedAt(ctx context.Context, accountID int64) (ts int64, found bool, err error)
+	// CountListens is how many listens the account has.
+	CountListens(ctx context.Context, accountID int64) (int64, error)
+}
