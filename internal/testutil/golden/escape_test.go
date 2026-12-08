@@ -17,6 +17,8 @@ func TestEscape(t *testing.T) {
 		"\u201CA\u201D \u2033":  `\u201CA\u201D \u2033`,
 		"x\uFF0Dy":              `x\uFF0Dy`,
 		"Song\U000E0001":        `Song\uDB40\uDC01`,
+		"Bjo\u0308rk":           `Bjo\u0308rk`, // a combining mark (Mn): decomposed looks like composed
+		"1\u20dd":               `1\u20DD`,     // an enclosing mark (Me)
 		"Björk, 東京, 🦋, Σίσυφος": "Björk, 東京, 🦋, Σίσυφος",
 	}
 	for in, want := range cases {
