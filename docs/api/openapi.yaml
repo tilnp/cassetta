@@ -726,7 +726,8 @@ components:
                       by its magic bytes), "archive" (a zip the import refuses: malformed, truncated, unsafe or
                       unsupported), "export" (a zip that is no ListenBrainz export: no user.json naming a valid
                       username), "usernameMismatch" (an export of another ListenBrainz user than the account's,
-                      uploaded without confirmUsernameMismatch), "invalid" (any other failure).
+                      uploaded without confirmUsernameMismatch), "rangeOnly" (from or to in a sync that is no
+                      range sync), "afterFrom" (a range sync's to not after its from), "invalid" (any other failure).
   responses:
     BadRequest:
       description: The request failed validation.

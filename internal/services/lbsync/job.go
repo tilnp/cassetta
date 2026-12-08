@@ -53,6 +53,7 @@ type job struct {
 	window  lbclient.Window // a full or range sync's walk
 	from    int64           // a full or range sync's listened_at range [from, to): what the swap replaces
 	to      int64
+	started time.Time
 	counts  persistence.SyncCounts
 }
 
@@ -64,7 +65,8 @@ func (s *Service) newJob(ctx context.Context, acct persistence.Account, req Requ
 		j.from, j.to = req.From.Unix(), req.To.Unix()
 		j.window = lbclient.Window{Before: j.to, Since: j.from}
 	}
-	id, err := s.store.CreateSyncRun(ctx, acct.ID, req.Mode, persistence.SyncRunning, s.opts.Now())
+	j.started = s.opts.Now()
+	id, err := s.store.CreateSyncRun(ctx, acct.ID, req.Mode, persistence.SyncRunning, j.started)
 	if err != nil {
 		return nil, err
 	}
