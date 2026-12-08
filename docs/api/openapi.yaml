@@ -534,7 +534,8 @@ components:
                       (malformed body: not valid JSON, not UTF-8, or an escaped lone UTF-16 surrogate), "trailingData"
                       (anything after the body's JSON value), "read" (the body could not be read), "nonEmpty" (an
                       empty parameter value), "ianaZone" (not an IANA zone name), "zip" (an upload that is no zip archive
-                      by its magic bytes), "invalid" (any other failure).
+                      by its magic bytes), "archive" (a zip the import refuses: malformed, truncated, unsafe or
+                      unsupported), "invalid" (any other failure).
   responses:
     BadRequest:
       description: The request failed validation.
