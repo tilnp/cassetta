@@ -67,7 +67,8 @@ The decision above left the parameters open. M4 fixes them; each is checked by a
 - **Verification** recomputes the key with the hash's own parameters and compares it with
   `crypto/subtle.ConstantTimeCompare`. At most 2 verifications run at once (each takes 64 MiB); a login that waits
   more than 10 s for a slot gets the generic 503. Wrong password, an empty or over-long one, one that can't be
-  normalized and a malformed stored hash all give the same 401.
+  normalized and a malformed stored hash all give the same 401. (Invalid UTF-8 or an escaped lone surrogate never
+  reaches the login: the API refuses such a JSON body with 400 first.)
 - **Sessions:** a token is 32 bytes from `crypto/rand`, sent as unpadded base64url; the database stores only its
   SHA-256. A session ends after 7 days without a request (idle) or 30 days after login (absolute), whichever comes
   first; `last_seen_at` is written at most once a minute and a failed write doesn't fail the request. Login always
