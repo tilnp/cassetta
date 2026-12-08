@@ -40,6 +40,12 @@ type realAuth struct {
 
 func newRealAuth(t *testing.T) *realAuth {
 	t.Helper()
+	return newRealAuthOf(t, "guard test password")
+}
+
+// newRealAuthOf is newRealAuth with the admin password pw.
+func newRealAuthOf(t *testing.T, pw string) *realAuth {
+	t.Helper()
 	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +54,6 @@ func newRealAuth(t *testing.T) *realAuth {
 	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
 		t.Fatal(err)
 	}
-	const pw = "guard test password"
 	h, err := password.NewWithParams(pw,
 		password.Params{MemoryKiB: password.MinMemoryKiB, Passes: 1, Lanes: 1, SaltLen: 16, KeyLen: 32})
 	if err != nil {

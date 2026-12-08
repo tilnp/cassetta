@@ -103,6 +103,11 @@ func TestHashPasswordLengthInCharacters(t *testing.T) {
 		"1024 characters": strings.Repeat("🎵", 1024),
 		"spaces count":    "  fifteen chars ",
 		"a tab":           "fifteen\tchars!!",
+		// NFC first (ADR-0015): 30 code points typed, 15 characters once composed.
+		"15 characters typed decomposed": strings.Repeat("č", 15),
+		// 2,048 code points typed, 1,024 composed; 1,024 Hangul syllables typed as 3,072 jamo (9,216 bytes).
+		"1024 characters typed decomposed":    strings.Repeat("č", 1024),
+		"1024 Hangul syllables typed as jamo": strings.Repeat("각", 1024),
 	} {
 		t.Run(name, func(t *testing.T) {
 			code, out, errOut := runHashPassword(t, pipe(pw+"\n"))
@@ -117,18 +122,24 @@ func TestHashPasswordLengthInCharacters(t *testing.T) {
 func TestHashPasswordRefuses(t *testing.T) {
 	const secret = "secretpw"
 	cases := map[string]*fakeInput{
-		"empty":                  pipe(""),
-		"empty line":             pipe("\n"),
-		"14 characters":          pipe(secret + "123456\n"),
-		"1025 characters":        pipe(secret + strings.Repeat("x", 1017) + "\n"),
-		"a huge line":            pipe(secret + strings.Repeat("x", 1<<20)),
-		"invalid UTF-8":          pipe(secret + "\xff\xfe long enough\n"),
-		"terminal mismatch":      {terminal: true, entries: []string{secret + " one entry", secret + " another one"}},
-		"terminal too short":     {terminal: true, entries: []string{secret, secret}},
-		"terminal read fails":    {terminal: true, err: errors.New("read failed")},
-		"terminal ends early":    {terminal: true, entries: []string{secret + " only once!!"}},
-		"pipe read fails":        {Reader: io.MultiReader(strings.NewReader(secret), errReader{})},
-		"terminal empty entries": {terminal: true, entries: []string{"", ""}},
+		"empty":                   pipe(""),
+		"empty line":              pipe("\n"),
+		"14 characters":           pipe(secret + "123456\n"),
+		"1025 characters":         pipe(secret + strings.Repeat("x", 1017) + "\n"),
+		"a huge line":             pipe(secret + strings.Repeat("x", 1<<20)),
+		"invalid UTF-8":           pipe(secret + "\xff\xfe long enough\n"),
+		"an unassigned character": pipe(secret + "͸ long enough\n"),
+		// 28 code points typed, 14 characters once composed.
+		"14 characters typed decomposed": pipe(secret + strings.Repeat("č", 6) + "\n"),
+		// U+0958 is excluded from composition: NFC makes 1,000 of them 2,000 characters.
+		"2000 characters once normalized": pipe(secret + strings.Repeat("क़", 1000) + "\n"),
+		"over MaxBytes":                   pipe(secret + strings.Repeat("각", 1025) + "\n"),
+		"terminal mismatch":               {terminal: true, entries: []string{secret + " one entry", secret + " another one"}},
+		"terminal too short":              {terminal: true, entries: []string{secret, secret}},
+		"terminal read fails":             {terminal: true, err: errors.New("read failed")},
+		"terminal ends early":             {terminal: true, entries: []string{secret + " only once!!"}},
+		"pipe read fails":                 {Reader: io.MultiReader(strings.NewReader(secret), errReader{})},
+		"terminal empty entries":          {terminal: true, entries: []string{"", ""}},
 	}
 	for name, in := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -163,5 +174,26 @@ func TestHashPasswordTakesNoArguments(t *testing.T) {
 func TestUsageListsHashPassword(t *testing.T) {
 	if !strings.Contains(usage, "hash-password") {
 		t.Fatalf("usage doesn't list hash-password:\n%s", usage)
+	}
+}
+
+// A hash of a password typed decomposed verifies it composed, and the other way round (NFC, ADR-0015).
+func TestHashPasswordNormalizes(t *testing.T) {
+	const composed, decomposed = "ključ za časovnik", "ključ za časovnik"
+	for typed, other := range map[string]string{composed: decomposed, decomposed: composed} {
+		code, out, errOut := runHashPassword(t, pipe(typed+"\n"))
+		if code != 0 {
+			t.Fatalf("exit %d, stderr %q", code, errOut)
+		}
+		assertHashOf(t, out, other)
+	}
+}
+
+// A refused character gets a fixed message that names no character of the password.
+func TestHashPasswordNamesAnUnassignedCharacter(t *testing.T) {
+	code, _, errOut := runHashPassword(t, pipe("long enough secret ͸\n"))
+	want := "cassetta hash-password: the password has a character Unicode " + password.UnicodeVersion + " does not assign\n"
+	if code != 1 || errOut != want {
+		t.Fatalf("exit %d, stderr %q; want 1, %q", code, errOut, want)
 	}
 }

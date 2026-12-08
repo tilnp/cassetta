@@ -7,22 +7,14 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"unicode/utf8"
 
 	"golang.org/x/term"
 
 	"github.com/tilnp/cassetta/internal/domain/password"
 )
 
-// Password length limits of hash-password, in characters (Unicode code points): NIST SP 800-63B-4's minimum for a
-// single-factor password, and the login request's maximum (ADR-0015 amendment).
-const (
-	minPasswordChars = 15
-	maxPasswordChars = 1024
-)
-
-// maxPasswordLine bounds what is read from a pipe: the longest password in UTF-8 and a CRLF.
-const maxPasswordLine = 4*maxPasswordChars + 2
+// maxPasswordLine bounds what is read from a pipe: the longest spelling of the longest password and a CRLF.
+const maxPasswordLine = password.MaxBytes + 2
 
 // passwordInput is standard input: a terminal reads without echo, anything else is read as a stream.
 type passwordInput interface {
@@ -119,19 +111,24 @@ func readLine(r io.Reader) (string, error) {
 	return string(line), nil
 }
 
-var errTooLong = fmt.Errorf("the password is longer than %d characters", maxPasswordChars)
+var errTooLong = fmt.Errorf("the password is longer than %d characters", password.MaxChars)
 
-// checkPassword applies the length rules; the password is hashed as typed, without normalization.
+// checkPassword applies the length rules to the characters of the password's normalized form, which is what
+// password.New hashes (NFC, ADR-0015). The messages are fixed text: none names a character of the password.
 func checkPassword(pw string) error {
-	if !utf8.ValidString(pw) {
+	n, err := password.Chars(pw)
+	switch {
+	case errors.Is(err, password.ErrNotUTF8):
 		return errors.New("the password is not valid UTF-8")
-	}
-	switch n := utf8.RuneCountInString(pw); {
+	case errors.Is(err, password.ErrUnassigned):
+		return fmt.Errorf("the password has a character Unicode %s does not assign", password.UnicodeVersion)
+	case err != nil:
+		return errors.New("the password can't be normalized")
 	case n == 0:
 		return errors.New("the password is empty")
-	case n < minPasswordChars:
-		return fmt.Errorf("the password is shorter than %d characters", minPasswordChars)
-	case n > maxPasswordChars:
+	case n < password.MinChars:
+		return fmt.Errorf("the password is shorter than %d characters", password.MinChars)
+	case n > password.MaxChars:
 		return errTooLong
 	}
 	return nil

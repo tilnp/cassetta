@@ -235,3 +235,38 @@ func assertNoLoginInput(t *testing.T, log string) {
 		t.Fatalf("the log holds the client address: %s", log)
 	}
 }
+
+// ADR-0015 (the owner's decision on M4 question 21): the password is compared in NFC, and its length is counted in
+// characters of that form. A refused one fails like a wrong one, without a verification.
+func TestLoginComparesAndCountsTheNormalizedPassword(t *testing.T) {
+	composed := strings.Repeat("č", password.MaxChars-4) + " pw!"
+	h, err := password.NewWithParams(composed, cheap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 2,040 code points typed: 1,024 characters once composed.
+	decomposed := strings.Repeat("č", password.MaxChars-4) + " pw!"
+	f, verified := loginFixture(t, h)
+	if _, err := f.svc.Login(t.Context(), client, decomposed, ""); err != nil {
+		t.Fatalf("the decomposed spelling of the password: %v", err)
+	}
+	if verified.Load() != 1 {
+		t.Fatalf("%d verifications, want 1", verified.Load())
+	}
+	for name, pw := range map[string]string{
+		"1025 characters once composed":   strings.Repeat("č", password.MaxChars+1),
+		"2000 characters once normalized": strings.Repeat("क़", 1000), // excluded from composition
+		"an unassigned character":         composed[:20] + "͸",
+		"over MaxBytes":                   strings.Repeat("각", password.MaxChars) + "x",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, verified := loginFixture(t, h)
+			if _, err := f.svc.Login(t.Context(), client, pw, ""); !errors.Is(err, errs.ErrUnauthorized) {
+				t.Fatalf("Login = %v, want ErrUnauthorized", err)
+			}
+			if verified.Load() != 0 {
+				t.Fatalf("%d verifications, want none", verified.Load())
+			}
+		})
+	}
+}

@@ -5,15 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"time"
-	"unicode/utf8"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/password"
 )
 
 // Login limits (ADR-0015 amendment).
 const (
-	// MaxPasswordChars is the longest password Login checks; a longer one fails like a wrong one (ADR-0015).
-	MaxPasswordChars = 1024
 	// maxVerifications run at once: each takes the hash's memory (64 MiB by default).
 	maxVerifications = 2
 	// verifyWait is how long a login waits for a verification slot before it gets the generic 503.
@@ -26,9 +24,10 @@ var errLoginFailed = fmt.Errorf("auth: login failed: %w", errs.ErrUnauthorized)
 // Login signs the admin in: client is the rate-limit key (an IPv4 address or an IPv6 /64), pw the submitted
 // password, previous the session token the request came with ("" for none). In order: a client that must wait gets
 // a *errs.RateLimitedError and no password is checked; at most 2 verifications run at once (a login that waits more
-// than 10 s for a slot gets errs.ErrUnavailable); a wrong, empty or over-long password, or an unusable stored hash,
-// is errLoginFailed. A success clears the client's count, deletes the session of previous and the expired ones, and
-// starts a new session. Log lines never hold the password, a token or the client.
+// than 10 s for a slot gets errs.ErrUnavailable); a wrong, empty or over-long password, one that can't be normalized
+// (password.Normalize), or an unusable stored hash, is errLoginFailed. A success clears the client's count, deletes
+// the session of previous and the expired ones, and starts a new session. Log lines never hold the password, a token
+// or the client.
 func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issued, error) {
 	if wait := s.backoff.Begin(client); wait > 0 {
 		s.log.WarnContext(ctx, "login rate limited", "retryAfterSeconds", int(wait.Round(time.Second)/time.Second))
@@ -58,10 +57,14 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 	return is, nil
 }
 
-// check verifies pw against the admin's hash in a verification slot. An empty or over-long password is refused
-// without spending one.
+// check verifies pw against the admin's hash in a verification slot. A password that is empty, longer than
+// password.MaxChars characters once normalized (NFC, ADR-0015), or that can't be normalized is refused without
+// spending one; a hash from another tool may be shorter than password.MinChars, so that isn't checked here.
 func (s *Service) check(ctx context.Context, pw string) (bool, error) {
-	if pw == "" || len(pw) > 4*MaxPasswordChars || utf8.RuneCountInString(pw) > MaxPasswordChars {
+	if pw == "" || len(pw) > password.MaxBytes {
+		return false, nil
+	}
+	if n, err := password.Chars(pw); err != nil || n > password.MaxChars {
 		return false, nil
 	}
 	if !s.hashOK {
