@@ -1381,7 +1381,7 @@ Choices made inside the ADRs (the PR lists them):
 
 ### Review (2026-12-08)
 
-Scope `9a723d1..f92c7e1`, the whole milestone, in three areas: A, the archive reader (`lbexport`, the listen
+Scope `9a723d1..e62cb58`, the whole milestone, in three areas: A, the archive reader (`lbexport`, the listen
 decoder); B, the import service and the rate limit; C, the upload's HTTP side, the `serve` wiring, the job store,
 `synth` and the bench. Every coverage manifest is complete: every file read, none skipped. Each fix below had a
 failing test first.
@@ -1390,39 +1390,39 @@ failing test first.
   - a panic in the import goroutine took the server down (fixed, below);
   - the upload rate limit is global, not per client: kept, as there is one admin.
 - **`/code-review`:** 6 findings.
-  - Fixed: Close racing Start (35840b1), phantom duplicates (2afcd3e) and no panic recovery (6b73bbc); details
+  - Fixed: Close racing Start (40f5a11), phantom duplicates (b2a06ce) and no panic recovery (a53426c); details
     below.
-  - The request-check order in this file was wrong: corrected (4e9b706).
+  - The request-check order in this file was wrong: corrected (bd996cc).
   - Dropped: CleanUp leaves stale `running` rows while another process holds the job lock. Only `serve` takes the
     lock, so that means a second server on the same data directory, and the next start fails them.
   - The handoff was missing: written below.
 - **`bug-reviewer` pass 1** (A: 4 findings, B: 4, C: 5):
   - Fixed at ≥ 50:
     - B 80: Close racing Start between counting the job and recording it, so the job was never interrupted.
-      `setRunning` now cancels at once once Close has begun (35840b1).
+      `setRunning` now cancels at once once Close has begun (40f5a11).
     - A 85: a blank line holding a CR (`" \r "`) counted as malformed. The fuzz oracles used `TrimSpace`, which also
-      takes `\v` and `\f` (1c76f5e).
+      takes `\v` and `\f` (62c378f).
     - B 65 (major): a batch was bounded only by its count. 1,000 lines near the 1 MiB limit kept about 1 GiB live.
-      Batches now also end at 8 MiB of lines (f9e9a03).
-    - B 65 (C 45 too): a failed import counted a batch that was never stored as duplicates (2afcd3e).
+      Batches now also end at 8 MiB of lines (1943ff4).
+    - B 65 (C 45 too): a failed import counted a batch that was never stored as duplicates (b2a06ce).
     - A 65: Walk checked its context only every 256 non-blank lines, so an entry of blank lines ran to its end
-      after a cancel. A cancel during the last lines also returned success (ebaf6d7).
+      after a cancel. A cancel during the last lines also returned success (a58328e).
     - C 60: an upload past its idle or absolute deadline was dropped without an answer. net/http cancels the
-      request's context then, so it looked like a hang-up. It is now the 400 `read` (3c71ccc).
+      request's context then, so it looked like a hang-up. It is now the 400 `read` (33043c5).
     - C 60: a 413 waited for net/http to drain up to 256 KiB more of the body, until the read deadline (60 s).
       MaxBytesReader reaches only net/http's own writer, not a wrapped one. Every 413 now closes the connection.
-      Same pattern: the JSON bodies' cap, fixed by the same change (371be7e).
+      Same pattern: the JSON bodies' cap, fixed by the same change (51c7d59).
     - A 55: overlapping entries (shared data) were accepted, and only the 4 GiB total stopped the bomb. Open now
-      refuses data that overlap or run into the central directory (f2329cd).
+      refuses data that overlap or run into the central directory (2949b6a).
     - A 50: a disk error reading the upload back was blamed on the archive (400, `invalid_archive`). It is now the
-      server's (500, `internal`) (bf0402e).
+      server's (500, `internal`) (a59a258).
   - Fixed below 50:
-    - A panic in a background job took the server down (6b73bbc). Same pattern: the timezone change job (58ea600).
+    - A panic in a background job took the server down (a53426c). Same pattern: the timezone change job (e007303).
       The startup rules check is left to crash, since a bug there leaves a server that can never become ready.
     - B 35: an import a shutdown stopped, whose write failed with its own error, was recorded as `internal`, not
-      `interrupted` (5333ef3).
+      `interrupted` (fd34a2a).
     - A, doc: ADR-0018 said a wrong-typed member makes a line malformed. `listened_at` is
-      `invalid_listened_at` (ADR-0006) (4e9b706).
+      `invalid_listened_at` (ADR-0006) (bd996cc).
   - Dropped, below 50:
     - C 35: on SIGTERM during an import that inserted batches, the `ANALYZE` after it can outlast Docker's 10 s stop
       grace. The row then stays `running` and the upload stays until the next start's cleanup repairs both.
@@ -1431,17 +1431,17 @@ failing test first.
     - Lines of `{}` decode, so they are rejected as `invalid_listened_at`, not counted as malformed. About 1.4
       billion of them fit the 4 GiB per pass and would hold the job lock for hours.
     - An upload holds the lock for at most 1 hour.
-- **`bug-reviewer` pass 2** (fresh, on the changes since f92c7e1: A, the archive reader; B, the import service, the
+- **`bug-reviewer` pass 2** (fresh, on the changes since e62cb58: A, the archive reader; B, the import service, the
   upload path and the timezone job): no critical or major finding, so the loop ends after this pass. Both manifests
   are complete. Every pass 1 fix was confirmed correct.
   - Fixed, with a failing test first:
     - A 90: a zip64 extra field in a central-directory record can give a local-header offset that archive/zip reads
       as negative (or near the int64 maximum). The system's read error for it was kept as a disk error, so a crafted
-      file got a 500, not the 400 `archive`. A read outside the upload now ends as at the end of the data (a5cb430).
+      file got a 500, not the 400 `archive`. A read outside the upload now ends as at the end of the data (50f61e1).
     - B 60: the batch bound counted line bytes, but an empty list element (`{},`) decodes to a 48-byte value. 9 lines
-      of 1 MiB held 151 MiB. A listen now weighs its line plus a value per list element (52dd2f7).
+      of 1 MiB held 151 MiB. A listen now weighs its line plus a value per list element (7543d2c).
     - B 35: my `interrupted` fix dropped the cut-off write's error from the log. It is logged again, at info
-      (7c64172).
+      (c0fa85e).
   - Dropped, below 50:
     - B 30: a refusal before the body is read (409, 429, 415, 401) on a chunked upload that stalls waits for
       net/http to drain the body, until the server's read timeout (60 s). That is no worse than any slow client, and
@@ -1457,17 +1457,17 @@ failing test first.
   - The server takes a ListenBrainz export as `POST /api/imports` (the zip as the body, streamed to `/data/tmp`).
     It checks the archive in the request, then imports it as a background job with progress at
     `GET /api/imports/{id}`. ADR-0018's amendment records every limit and check.
-  - The commit `f020424` on this branch fails `make check`: it adds the `zip` rule to the spec without
-    regenerating `internal/api/gen` (`make gen`). The next commit (`4076cb2`), the same slice redone, is green; the
-    history isn't rewritten without the owner.
+  - The commit `f020424` failed `make check`: it added the `zip` rule to the spec without regenerating
+    `internal/api/gen`. On the owner's instruction it is squashed into the next commit, the same slice redone (see
+    the owner's decisions below).
 - **Real import** of the local export (`local/listenbrainz_*.zip`, never committed), through `serve` and the API
-  at 7c64172:
+  at c0fa85e:
   - 65,848 listens read, 65,848 inserted, 0 rejected (every reason 0), 0 duplicates. The upload was 14.2 MB.
   - 7.7 s from the upload's start to the job's end.
   - Peak Go heap during the import: 8 MB at most at the start of a GC, 4 MB at most live (383 GCs). The process's
     peak RSS is 150 MiB, set by the sign-in's argon2id (64 MiB), not by the import.
   - `cassetta check` passes, and `/data/tmp` is empty after the job.
-- **Bench** at 7c64172: 1M synthetic listens (an 80 MB export) import in 1 m 32 s (10.8k listens/s) with a peak Go
+- **Bench** at c0fa85e: 1M synthetic listens (an 80 MB export) import in 1 m 32 s (10.8k listens/s) with a peak Go
   heap of 6 MiB (bound 64 MiB); `cassetta check` is clean.
 - **Checks:** `make check` green. `make docker-test` not run: the image is unchanged (no Dockerfile or runtime-layout
   change; `/data/tmp` is created at startup).
@@ -1479,6 +1479,45 @@ failing test first.
     - a username mismatch is a 400, not a 409;
     - the upload rate limit is global;
     - an upload may hold the job lock for up to 1 hour.
+
+### Owner decisions on PR #6 (2026-12-08)
+
+The owner's review of PR #6 decided:
+
+- Question 24: the import limits stay fixed constants, and ADR-0018 says so.
+- Username mismatch: the status stays 400, but the problem has a type of its own (`username-mismatch`). Sending the
+  same export again with `confirmUsernameMismatch=true` imports it anyway (ADR-0006: a mismatch needs an explicit
+  confirmation). Both paths are tested.
+- The job lock is no longer held while the upload is received. A separate one-upload-at-a-time guard covers the
+  upload, and the job lock is taken once the file is received and validated, so a slow upload doesn't block a sync.
+- The branch is rewritten so that every commit passes `make check`: `f020424` is squashed into the next commit.
+
+Slices, each test first:
+
+- [x] 1. History: `f020424` squashed into its successor, now `2657504`.
+      - Done with plumbing: every later commit keeps its own tree, author, dates and message.
+      - Verified: the final tree is identical (same tree hash, empty diff). `c9435fa`, which was pushed together with
+        the next commit and never checked on its own, passes the Go checks; its only difference from that commit
+        is the fix for a flaky test probe.
+      - Pushed with `--force-with-lease` (pinned to the old head `96dc730`), `make check` green.
+      - The hashes quoted in this section are remapped to the rewritten commits.
+- [ ] 2. Problem types: a `ValidationError` can name a problem type (`errs.ProblemType`).
+      - The api maps a known type to its URI, title and detail (listed in `docs/api/problems.md`); an unknown type
+        stays generic. Spec first.
+      - Test: the ErrorWriter gives the typed problem with its `errors` list, and the generic ones stay `about:blank`.
+- [ ] 3. Username mismatch: the service's refusal carries `username-mismatch`.
+      - Test through `serve`: another user's export gets a 400 with the type and the
+        `confirmUsernameMismatch`/`usernameMismatch` error, and nothing is imported. The same file with
+        `confirmUsernameMismatch=true` gets 202, then the import is ok.
+- [ ] 4. Upload guard: one upload or import at a time (409 before the body is read). The job lock is taken after the
+      upload is received and validated, and the job holds it until it ends. If another job holds it then: 409, the
+      upload deleted.
+      - Test: a slow upload doesn't block a sync; the job lock is free while the body is read.
+      - Test: a job that holds the lock when the upload is complete refuses it cleanly.
+      - Test: a second upload during an upload or an import is refused before it is read.
+- [ ] 5. Docs: the ADR-0018 amendment (fixed limits, the problem type, the guard and the order of the checks), the
+      digest, README, architecture, and question 24 marked decided.
+- [ ] 6. `/security-review` on these changes, the PR description, the handoff.
 
 ## M6 Sync
 
