@@ -7,6 +7,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/api/gen"
+	"github.com/tilnp/cassetta/internal/services/importexport"
 )
 
 // validBodies holds a body the validator accepts for each operation that takes one. A new operation with a body
@@ -22,6 +23,19 @@ var validBodies = map[string]string{
 
 // bodyTypes are the media types of the bodies that are not JSON.
 var bodyTypes = map[string]string{"POST /api/imports": "application/zip"}
+
+// overCap is a request of o over its body cap: an upload declares a length over its own cap (it is streamed, never
+// sent whole here); a JSON body is one byte over MaxBodyBytes.
+func overCap(t *testing.T, o operation) *http.Request {
+	t.Helper()
+	name := o.method + " " + o.path
+	if _, ok := bodyTypes[name]; ok {
+		r := adminRequest(t, o, validBodies[name])
+		r.ContentLength = importexport.DefaultMaxUploadBytes + 1
+		return r
+	}
+	return adminRequest(t, o, strings.Repeat(" ", int(api.MaxBodyBytes)+1))
+}
 
 func adminRequest(t *testing.T, o operation, body string) *http.Request {
 	t.Helper()
@@ -71,7 +85,7 @@ func TestEveryAnswerIsDeclared(t *testing.T) {
 		validateResponse(t, r, serve(t, h, r))
 		// The body's own failures: over the cap (413) and another media type (415).
 		for want, r := range map[int]*http.Request{
-			http.StatusRequestEntityTooLarge: adminRequest(t, o, strings.Repeat(" ", int(api.MaxBodyBytes)+1)),
+			http.StatusRequestEntityTooLarge: overCap(t, o),
 			http.StatusUnsupportedMediaType:  with(adminRequest(t, o, body), "Content-Type", "text/plain"),
 		} {
 			rec := serve(t, h, r)

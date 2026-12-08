@@ -12,7 +12,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
-// MaxBodyBytes caps every request body. A route that streams large uploads (M5) gets its own limit.
+// MaxBodyBytes caps every request body but a streamed upload's, which has its own cap (streamUploads).
 const MaxBodyBytes int64 = 1 << 20
 
 // StrictJSON reads each request body under a cap (over it: 413) and, for JSON, requires exactly one valid value

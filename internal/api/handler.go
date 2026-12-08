@@ -5,8 +5,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/api/gen"
+	"github.com/tilnp/cassetta/internal/services/importexport"
 )
 
 // Options are the dependencies of the HTTP handler. Zero values are safe defaults for tests.
@@ -21,7 +23,11 @@ type Options struct {
 	Settings       SettingsService // nil: settings are 503
 	Timezone       TimezoneChanger // nil: a timezone change is 503
 	Imports        Importer        // nil: imports are 503
-	SPA            fs.FS           // the built frontend (web/dist); nil: unknown paths are 404
+	// The upload's limits (ADR-0018); zero: importexport.DefaultMaxUploadBytes, UploadIdleTimeout, UploadTimeout.
+	MaxUploadBytes    int64
+	UploadIdleTimeout time.Duration
+	UploadTimeout     time.Duration
+	SPA               fs.FS // the built frontend (web/dist); nil: unknown paths are 404
 }
 
 // NewHandler returns the complete HTTP handler: middleware around the router.
@@ -45,14 +51,31 @@ func NewHandler(opts Options) http.Handler {
 	gate := NewGate(v, GateOptions{
 		Sessions: opts.Auth, SecureCookies: opts.SecureCookies, TrustedProxies: opts.TrustedProxies,
 	}, ew)
-	// Innermost first; the request reaches them in the reverse order. The gate runs before the body is read.
-	h := v.Middleware(Routed(mux))
-	h = StrictJSON(MaxBodyBytes, ew)(h)
+	// Innermost first; the request reaches them in the reverse order. The gate runs before the body is read; an
+	// upload skips StrictJSON.
+	validated := v.Middleware(Routed(mux))
+	h := StrictJSON(MaxBodyBytes, ew)(validated)
+	h = streamUploads(v, opts.uploadLimits(), ew, validated)(h)
 	h = gate.Middleware(h)
 	h = Recover(ew)(h)
 	h = AccessLog(logger)(h)
 	h = SecurityHeaders(opts.SecureCookies)(h)
 	return RequestID(h)
+}
+
+// uploadLimits are the options' upload limits, defaults filled in.
+func (o Options) uploadLimits() uploadLimits {
+	l := uploadLimits{max: o.MaxUploadBytes, idle: o.UploadIdleTimeout, total: o.UploadTimeout}
+	if l.max == 0 {
+		l.max = importexport.DefaultMaxUploadBytes
+	}
+	if l.idle == 0 {
+		l.idle = UploadIdleTimeout
+	}
+	if l.total == 0 {
+		l.total = UploadTimeout
+	}
+	return l
 }
 
 // mustValidator builds the request validator from the spec embedded at generation time. It can only fail if the
