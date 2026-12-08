@@ -1364,7 +1364,7 @@ Choices made inside the ADRs (the PR lists them):
       re-importing the same export inserts 0 and changes no row
 - [x] 18. Temp upload deleted when the job ends (success and failure) and at startup; `Close` cancels a running job
       (failed, `interrupted`); interrupted jobs are failed at startup. Test per case
-- [ ] 19. Malicious archives: zip bomb, overlapping-entry bomb, nested zip, `../` and absolute names, truncated
+- [x] 19. Malicious archives: zip bomb, overlapping-entry bomb, nested zip, `../` and absolute names, truncated
       archive. Test per fixture: the import fails cleanly, no listen is written, the temp file is gone, the lock free
 - [ ] 20. Malicious input: huge line, wrong magic, oversize upload, too many malformed lines. Test per fixture as above
 - [ ] 21. Spec first: `POST /api/imports` and `GET /api/imports/{id}` in `docs/api/openapi.yaml`; `make gen`
