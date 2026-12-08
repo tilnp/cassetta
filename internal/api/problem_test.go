@@ -129,6 +129,53 @@ func TestValidationErrorListsFieldsAndRules(t *testing.T) {
 	}
 }
 
+// A ValidationError of a problem type of its own is sent as that type, with its fixed title and detail, and keeps
+// its errors list.
+func TestValidationErrorCanBeOfItsOwnProblemType(t *testing.T) {
+	err := &errs.ValidationError{
+		Type:   errs.ProblemUsernameMismatch,
+		Fields: []errs.FieldError{{Path: "confirmUsernameMismatch", Rule: "usernameMismatch"}},
+	}
+	rec := serve(t, errorHandler(api.NewErrorWriter(nil), err), newReq(t, http.MethodPost, "/", nil))
+	if rec.Code != http.StatusBadRequest || rec.Header().Get("Content-Type") != "application/problem+json" {
+		t.Fatalf("status %d, Content-Type %q: want 400 application/problem+json", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	var p problemBody
+	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
+		t.Fatal(err)
+	}
+	type head struct {
+		Type, Title     string
+		Status          int
+		Detail, Request string
+	}
+	want := head{
+		Type:   "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#username-mismatch",
+		Title:  "Username mismatch",
+		Status: http.StatusBadRequest,
+		Detail: "The export is of another ListenBrainz user than the account's. Upload it again with " +
+			"confirmUsernameMismatch=true to import it anyway.",
+		Request: rec.Header().Get("X-Request-Id"),
+	}
+	got := head{p.Type, p.Title, p.Status, p.Detail, p.RequestID}
+	if got != want || want.Request == "" {
+		t.Fatalf("problem = %+v\nwant %+v", got, want)
+	}
+	if len(p.Errors) != 1 || p.Errors[0].Path != "confirmUsernameMismatch" || p.Errors[0].Rule != "usernameMismatch" {
+		t.Fatalf("errors = %+v", p.Errors)
+	}
+}
+
+// A type the api does not know is sent as the generic 400: never a URI made of an unlisted name.
+func TestAnUnknownProblemTypeStaysGeneric(t *testing.T) {
+	err := &errs.ValidationError{Type: "no-such-type", Fields: []errs.FieldError{{Path: "q", Rule: "invalid"}}}
+	rec := serve(t, errorHandler(api.NewErrorWriter(nil), err), newReq(t, http.MethodGet, "/", nil))
+	p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+	if p.Status != http.StatusBadRequest || p.Title != "Bad request" || len(p.Errors) != 1 {
+		t.Fatalf("problem = %+v, want the generic 400 with its errors", p)
+	}
+}
+
 func TestRateLimitedSetsRetryAfter(t *testing.T) {
 	rec := serve(t, errorHandler(api.NewErrorWriter(nil), &errs.RateLimitedError{RetryAfter: 1500 * time.Millisecond}),
 		newReq(t, http.MethodGet, "/", nil))

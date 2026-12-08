@@ -43,6 +43,19 @@ var generic = map[int]struct{ title, detail string }{
 	503: {"Service temporarily unavailable", "The service is temporarily unavailable; try again later."},
 }
 
+// problemTypeBase is the URI of the problem types' list (docs/api/problems.md): a type's URI is it and the type's name.
+const problemTypeBase = "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#"
+
+// problemTypes holds the fixed title and detail of each problem type the api sends; a type not listed here is sent
+// as the generic problem of its status. Each is documented in docs/api/problems.md.
+var problemTypes = map[errs.ProblemType]struct{ title, detail string }{
+	errs.ProblemUsernameMismatch: {
+		"Username mismatch",
+		"The export is of another ListenBrainz user than the account's. Upload it again with " +
+			"confirmUsernameMismatch=true to import it anyway.",
+	},
+}
+
 // ErrorWriter maps errors to problems in one place and logs the detail that the response leaves out.
 type ErrorWriter struct {
 	logger *slog.Logger
@@ -126,6 +139,9 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 	p := newProblem(r, status)
 	var ve *errs.ValidationError
 	if errors.As(err, &ve) {
+		if pt, ok := problemTypes[ve.Type]; ok {
+			p.Type, p.Title, p.Detail = problemTypeBase+string(ve.Type), pt.title, pt.detail
+		}
 		for _, f := range ve.Fields {
 			p.Errors = append(p.Errors, fieldErrorJSON{Path: f.Path, Rule: f.Rule})
 		}
