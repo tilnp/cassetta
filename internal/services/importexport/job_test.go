@@ -3,6 +3,7 @@ package importexport
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -188,5 +189,36 @@ func TestAFailedImportReportsNoPhantomDuplicates(t *testing.T) {
 	got := jobOf(f.job(t, j.id))
 	if got.Status != StatusFailed || got.Progress.Listens != 3 || got.Progress.Inserted != 3 || got.Progress.Duplicates() != 0 {
 		t.Fatalf("job = %+v; want failed after 3 listens read and stored, no duplicates", got)
+	}
+}
+
+// batchSizes records the number of listens of every batch.
+type batchSizes struct {
+	Ingester
+	sizes []int
+}
+
+func (b *batchSizes) IngestBatch(ctx context.Context, account int64, origin listen.Origin, batch []listen.Raw) (ingest.Result, error) {
+	b.sizes = append(b.sizes, len(batch))
+	return b.Ingester.IngestBatch(ctx, account, origin, batch)
+}
+
+// A batch is bounded by its lines' bytes too, not only by its count: long lines (up to the 1 MiB limit each) must
+// not make a batch of a thousand of them (ADR-0018: memory stays bounded).
+func TestBatchesAreBoundedByBytes(t *testing.T) {
+	f := newFixture(t, func(o *Options) { o.BatchSize, o.MaxBatchBytes = 1000, 10_000 })
+	sizes := &batchSizes{Ingester: f.svc.ingester}
+	f.svc.ingester = sizes
+	var lines []string
+	for i := range 10 { // each line about 4 KB (the artist twice)
+		lines = append(lines, line(1678376068+int64(i), "Artist "+strings.Repeat("x", 2000), fmt.Sprint("Song ", i)))
+	}
+	j := f.openJob(t, exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": lines}))
+	f.svc.run(t.Context(), j)
+	if got := f.job(t, j.id); got.Status != persistence.ImportOK || got.Inserted != 10 {
+		t.Fatalf("job = %+v", got)
+	}
+	if !slices.Equal(sizes.sizes, []int{3, 3, 3, 1}) { // flushed once a batch holds 10,000 bytes or more
+		t.Fatalf("batches of %v listens, want [3 3 3 1]", sizes.sizes)
 	}
 }
