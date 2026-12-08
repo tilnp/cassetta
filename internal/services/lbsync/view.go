@@ -26,7 +26,7 @@ type Run struct {
 	Mode       Mode
 	Status     Status
 	StartedAt  time.Time
-	FinishedAt time.Time // zero while it runs, and never for a skipped run's start
+	FinishedAt time.Time // zero while it runs; a skipped run finishes as it starts
 	Fetched    int64
 	Inserted   int64
 	Updated    int64
