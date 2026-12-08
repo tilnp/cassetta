@@ -1344,7 +1344,7 @@ Choices made inside the ADRs (the PR lists them):
 - [x] 6. `user.json`: bounded, strict, `username` required. Tests: missing, wrong type, oversize
 - [x] 7. JSONL line reader: maximum line length (exact boundary), CRLF, blank lines skipped, a last line without a
       newline; a longer line → an error. Tests
-- [ ] 8. Walk: every line of the listen entries in archive order, through the bounded reader; an entry whose data
+- [x] 8. Walk: every line of the listen entries in archive order, through the bounded reader; an entry whose data
       starts with a zip signature → a nested-archive error. Tests
 - [ ] 9. Fuzz tests: the walker (any bytes: no panic, the limits hold), the line reader, `DecodeLB`
 - [ ] 10. Migration 00002: `import_jobs.total` (the listens the verify pass counted, for progress). Test: migrate up
