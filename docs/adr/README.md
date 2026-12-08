@@ -22,7 +22,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue) |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted |
-| [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked) |
+| [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked; the implementation) |
 | [0019](0019-backup-format.md) | Backup format | Accepted |
 | [0020](0020-security-baseline.md) | Security baseline | Accepted |
 | [0021](0021-health-checks.md) | Health checks | Accepted |

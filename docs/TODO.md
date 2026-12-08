@@ -1375,7 +1375,7 @@ Choices made inside the ADRs (the PR lists them):
       the real service, upload → 202 → GET until `ok`
 - [x] 24. `synth` export writer; bounded memory: peak Go heap ≤ 64 MiB while importing a 1M-listen synthetic export
       (`make bench`)
-- [ ] 25. Docs: README, architecture, ADR-0018 amendment (defaults, verify pass, central-directory scan), digest
+- [x] 25. Docs: README, architecture, ADR-0018 amendment (defaults, verify pass, central-directory scan), digest
 - [ ] Review: `/code-review`, `/security-review` and a fresh `bug-reviewer` pass focused on the import; a real import
       of the local export (duration, peak heap, counts, `cassetta check`)
 
@@ -1514,7 +1514,7 @@ already known:
 On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
 from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Questions 20 to 22 come from the M4 review
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
-(2026-12-08); the owner answered it on 2026-12-08.
+(2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1543,3 +1543,4 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 | 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD; corrected later: -4 names NFC, -3 allowed NFKC or NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | Normalize: NFC under the stabilized-strings process (NIST SP 800-63B-4 section 3.1.1.2, UAX #15 section 12.1), in `hash-password` and at login; an unassigned code point is refused | settled |
 | 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | Info level with `aborted=true`; the connection is aborted, no 500 (ADR-0025 amendment) | settled |
 | 23 | `domain/keys.Fold` uses x/text's NFC, which inserts U+034F after 30 combining marks in a row: two canonically equivalent spellings of a name with such a run get different identity keys, so the same artist or title can become two entities (found in the M4 decision review; real names with that many marks in a row are rare). Fix it, which changes key output (key version 2 and a rebuild, ADR-0010/0028), or accept it? | Fix it now as key version 1 (nothing released, no deployed data: no bump), re-pin the golden tables; ADR-0010 explains the approach (owner, 2026-12-08) | settled |
+| 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Open (M5, 2026-12-08): fixed until the owner decides | open |

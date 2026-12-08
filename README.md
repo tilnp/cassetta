@@ -5,9 +5,9 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M4, auth, setup and settings (done).** The server stores and resolves listens and has the admin
-> sign-in, the first-run setup and the settings as an API; the web UI for them comes in M8, importing and syncing in
-> M5 and M6. Progress is tracked in [docs/TODO.md](docs/TODO.md).
+> **Status: M5, export import (in progress).** The server stores and resolves listens and has the admin sign-in,
+> the first-run setup, the settings and the ListenBrainz export import as an API; the web UI for them comes in M8,
+> syncing in M6. Progress is tracked in [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -117,6 +117,24 @@ Health endpoints: `/livez` (the process is up) and `/readyz` (the database answe
 and that rebuild is done; ListenBrainz is never checked), both suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
 image's Docker HEALTHCHECK uses it. `cassetta check` verifies the database's invariants (in the container:
 `docker exec <container> /cassetta check`). Deployment scripts are personal and not part of this repository.
+
+### Importing a ListenBrainz export
+
+Download your export from ListenBrainz (your settings, Export) and upload the zip as it is: `POST /api/imports` with
+`Content-Type: application/zip`, as the admin. The web UI for it arrives in M8; until then, with the session cookie
+from `POST /api/session` in `cookies.txt`:
+
+```bash
+curl -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/zip' \
+  -X POST -T listenbrainz_export.zip https://cassetta.example.org/api/imports
+```
+
+It answers 202 with the import's URL in `Location`; `GET` it to follow the progress and read the report (listens
+read, inserted, duplicates, rejected per reason). Importing the same export again adds only what is new. An export
+of another ListenBrainz user than the one set up needs `?confirmUsernameMismatch=true`. The upload is at most 1 GiB;
+the archive and its lines have their own limits ([ADR-0018](docs/adr/0018-file-import-safety.md)). Behind a reverse
+proxy, allow request bodies of 1 GiB and pass them on unbuffered (nginx: `client_max_body_size 1g;` and
+`proxy_request_buffering off;`), so the upload streams to the server.
 
 ## License
 

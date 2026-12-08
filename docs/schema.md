@@ -218,7 +218,9 @@ CREATE TABLE import_jobs (                           -- ADR-0018
   listens    INTEGER NOT NULL DEFAULT 0,             -- listen lines read so far; duplicates = listens − inserted −
   inserted   INTEGER NOT NULL DEFAULT 0,             -- the rejected (not stored)
   rejected   TEXT,                                   -- JSON: counts per rejection reason (malformed included)
-  error      TEXT,                                   -- an error class when failed, never input or library text
+  error      TEXT,                                   -- an error class when failed, never input or library text:
+                                                     -- invalid_archive, too_large, line_too_long,
+                                                     -- too_many_malformed, interrupted, internal
   created_at INTEGER NOT NULL,
   finished_at INTEGER,
   total      INTEGER                                 -- 00002: the listens the verify pass counted (progress);
