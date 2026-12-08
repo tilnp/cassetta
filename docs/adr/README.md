@@ -19,7 +19,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests) |
-| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters) |
+| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue) |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted |
 | [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked) |
@@ -29,7 +29,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0022](0022-cover-art.md) | Cover art | Accepted |
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted |
 | [0024](0024-config.md) | Configuration | Accepted |
-| [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted |
+| [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups) |
 | [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge) |
 | [0027](0027-search.md) | Search | Accepted |
 | [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted |

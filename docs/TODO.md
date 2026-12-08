@@ -1192,8 +1192,24 @@ Slices:
       a server-side cancellation with the client still there stays a 500. Done: `hangup_test.go` (a real server and
       client: info, aborted, status 0, no warn or error line), and in `services/auth` the canceled login returns the
       cancellation, not the 503 (`TestACanceledLoginWaitingForASlotReturnsTheCancellation`)
-- [ ] ADR-0015 (normalization), ADR-0025 (hang-ups), CLAUDE.md (the lint rule and the digest), README, the PR
-      description
+- [x] ADR-0015 (normalization), ADR-0025 (hang-ups), CLAUDE.md (the lint rule and the digest), README, the PR
+      description. Done: also ADR-0010 (the lint's one exception), the ADR index, the architecture's logs and the
+      spec's password description
+
+### Handoff (M4 owner decisions, 2026-12-08)
+
+- **Done:** questions 20 to 22 as the owner decided, each slice test first, `make check` green on every push, all on
+  PR #5 (https://github.com/tilnp/cassetta/pull/5), whose description now records the decisions. The PR stays
+  ready for review.
+  - Q20 is an accepted risk in ADR-0015 and the README.
+  - Q21: passwords in NFC, per NIST SP 800-63B-4 (which names NFC, not NFKC or NFKD), in `hash-password` and at
+    login.
+  - Q22: a client's hang-up is an aborted request at info level.
+- **Next:** the owner reviews PR #5. M5 after the merge.
+- **Open:** none. One note for the owner: an existing hash of a password with a decomposed character (typed
+  before this change) no longer verifies. Re-run `cassetta hash-password` for it; an ASCII or NFC password is
+  unaffected.
+
 ## M5 Export import
 
 - [ ] Upload: admin only, streamed to `/data/tmp` under `MaxBytesReader`. Test: an oversize upload → 413, nothing

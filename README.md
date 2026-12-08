@@ -72,7 +72,9 @@ server at startup with a message naming the variable (never its value).
 
 The admin password is never stored or typed into a setup page: `serve` needs its argon2id hash in
 `CASSETTA_ADMIN_PASSWORD_HASH`. Make the hash with `cassetta hash-password` (it asks twice on a terminal, or reads
-the first line of a pipe; 15 to 1,024 characters), e.g. `docker run --rm -it cassetta hash-password`. The hash
+the first line of a pipe; 15 to 1,024 characters), e.g. `docker run --rm -it cassetta hash-password`. The password is
+put in Unicode NFC before it is hashed and at every sign-in, so an accented letter matches however a keyboard composes
+it; a hash made by another tool works if it was made from that form (any ASCII password is). The hash
 contains `$` signs, which Docker Compose would expand: write each `$` as `$$` in `compose.yaml`, single-quote the
 value in a Compose `.env` file, or (simplest) put the hash in a file and name it in
 `CASSETTA_ADMIN_PASSWORD_HASH_FILE`. `docker run -e` and `--env-file` take it as is. Changing the hash and

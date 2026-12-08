@@ -29,3 +29,16 @@ enumeration.
 
 - Debugging uses logs and request ids, not response bodies.
 - The frontend shows its own friendly messages per status and offers the request id.
+
+## Amendment (2026-12-07): a client's hang-up
+
+Owner decision (M4, open question 22): a client that goes away while its request waits is no server error, so it is
+not logged as a 500.
+
+- When the error is a cancellation (`context.Canceled`) and the request's own context was canceled (net/http does so
+  when the client's connection closes), the error writer logs the error at debug level as `request canceled by the
+  client` and aborts the connection with `http.ErrAbortHandler`.
+- The access log's `request` line is then info level, with `aborted: true` and the status actually sent (0), and no
+  error-level line is written.
+- A cancellation while the request's context is still live is the server's own and stays the generic 500.
+- A test has a real client hang up on a login that waits for a verification slot.
