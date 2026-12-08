@@ -3,13 +3,14 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M5 (export import). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
-> `version`; `internal/config`, `internal/api` (with the gate: roles and CSRF; the streamed upload), the web
-> scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one path for import and sync),
-> `services/auth` (sessions, login backoff), `services/setup`, `services/settings`, `services/period` (guest
-> timeframes), `services/timezone` (also as a background job), `services/importexport` (the export import, a
-> background job), `services/check`, `internal/lbexport`, `internal/joblock`, `internal/ratelimit` and
-> `internal/synth` exist.
+> Status: M6 (sync). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
+> `version` (and `fake-lb` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
+> the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
+> path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
+> `services/period` (guest timeframes), `services/timezone` (also as a background job), `services/importexport`
+> (the export import, a background job), `services/lbsync` (the sync and its scheduler), `services/check`,
+> `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/joblock`,
+> `internal/ratelimit` and `internal/synth` exist.
 > The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search
 > and `rebuild` arrive from M9 on.
 
@@ -22,8 +23,8 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
                      middleware: request id, security headers, access log, recover, the gate (CSRF, session →
                      role, admin-only → 401), body cap, validation · problem+json · SPA + bootstrap JSON
                                │  calls
- internal/services   use cases: setup, auth, settings, ingest, importexport, sync, scheduler, stats, period,
-                     timezone, check, rewind, changes, search, images, backup, health
+ internal/services   use cases: setup, auth, settings, ingest, importexport, lbsync (sync and scheduler), stats,
+                     period, timezone, check, rewind, changes, search, images, backup, health
                                │  through interfaces
  internal/persistence          Store / Tx interfaces
         ▲
@@ -36,12 +37,15 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
                      password (argon2id PHC hashes), account (LB username rules), timeframe (kinds);
                      importable by every layer, imports nothing outside internal/domain
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
- internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
+ internal/outbound   the one HTTP client to other servers (ADR-0020): https to an allowlisted host on its default
+                     port, the address checked after DNS resolution, no proxy, redirects re-checked
+ internal/lbclient   ListenBrainz API client over outbound (ADR-0017): pages by max_ts, pacing, retries, Walk
+ internal/lbfake     a fake ListenBrainz API server, for tests and the e2e build only (never in the release binary)
  internal/lbexport   reads an uploaded ListenBrainz export in place (ADR-0018): central-directory scan before
                      archive/zip, entry names, bounded streams, lines under a length limit; no I/O but the archive
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
  internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
- cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
+ cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version (+ fake-lb in the e2e build)
 ```
 
 Dependencies point inward only: `api → services → persistence` (interfaces) `← persistence/sqlite`; only `cmd/…`
@@ -60,8 +64,8 @@ internal/archtest          the layer rules of ADR-0002, the fold lint (ADR-0010:
 internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
 web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
                            embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta
-e2e/                       Playwright + axe tests (own package.json) against bin/cassetta-e2e; fake ListenBrainz
-                           (M6) and Cover Art Archive (M12) servers join later
+e2e/                       Playwright + axe tests (own package.json) against bin/cassetta-e2e, beside the fake
+                           ListenBrainz (`cassetta-e2e fake-lb`); a fake Cover Art Archive joins in M12
 docs/                      this page, schema.md, api/openapi.yaml, adr/, TODO.md
 tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc)
 .githooks/                 pre-commit, commit-msg and pre-push (make check) hooks (make hooks)
@@ -81,6 +85,15 @@ display name recounted: the most-played spelling, then the one heard first, then
 database and a rebuild agree (ADR-0010, ADR-0028). Batches of ~1,000 in one transaction through the single writer
 (15k listens/s at 1M, ADR-0013). Every write that can change a statistic bumps `db_generation`, a `settings` row
 (ADR-0013), and a bulk write ends with `AfterBulkWrite` (`ANALYZE` or `PRAGMA optimize`, ADR-0003).
+
+**Sync** (`services/lbsync`, ADR-0017): `lbclient.Walk` pages backward through the account's listens, newest first,
+at most one request a second. An incremental sync stores each page through `IngestBatch` (origin `api`) back to the
+newest stored listen minus 7 days. A full or range sync stages the pages in `staging_listens`, then swaps them in
+one write transaction: the vanished-listens guard, the staged listens through `IngestTx`, the stored listens LB no
+longer has removed through `RemoveTx` (with what only they used), the staging cleared. A full sync then compares
+the account's count with LB's `listen-count`. Every run is a `sync_runs` row with its counts and, if it failed, a
+fixed error class. The scheduler (`lbsync.Scheduler`) starts incremental syncs at local midnight + k × the
+interval; the settings and timezone services wake it when the schedule or the zone changes.
 
 **Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions; the
 stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation` (ADR-0013), which it
@@ -136,7 +149,9 @@ may carry usernames or secrets (ADR-0020). The request id is also the `X-Request
 `requestId` of a problem body, so a user's report leads to the log line (ADR-0025). A 5xx logs the error chain (`request failed`) and a
 panic logs its value and stack (`panic`); the response body stays generic. Sign-ins log `admin signed in`,
 `login failed`, `login rate limited` and `admin signed out`, never the password, the token or the client's address;
-`setup complete` logs the account id, never the username. A panic after the response has started
+`setup complete` logs the account id, never the username. A sync logs `sync finished` or `sync failed` with its run
+id, mode, counts and error class, and the scheduler `next scheduled sync`; never the username, a listen or
+ListenBrainz's answers. A panic after the response has started
 aborts the connection (`http.ErrAbortHandler`), so the client never takes a truncated body for a complete one. A
 client that hangs up while its request waits (a cancellation error, and the request's own context canceled) is no
 server error: the error writer logs `request canceled by the client` at debug and aborts the connection the same
@@ -175,8 +190,13 @@ cancellation while the client is still there stays a 500.
   time, and the job lock is taken once the upload is checked, waiting up to 20 s for another job to end.
   Before it listens, `serve` deletes the uploads a crash left there and fails their imports as interrupted; on
   shutdown it interrupts a running import before the database closes.
+- Syncs run as background jobs under the job lock: `POST /api/syncs` starts one (manual, rate-limited), the
+  scheduler the incremental ones (a run that finds the lock taken is recorded as skipped). Before it listens,
+  `serve` fails the runs a crash left running as interrupted and clears their staging; on shutdown it stops the
+  scheduler and interrupts a running sync before the database closes. `/readyz` reports the last sync, never
+  ListenBrainz itself (ADR-0021).
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
-  base URLs can point at the fake servers (ADR-0020).
+  base URLs can point at the fake servers and that has `fake-lb`, the fake ListenBrainz server (ADR-0020).
 - Docker (`Dockerfile`): a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the
   runtime image is `distroless/static-debian13:nonroot` (UID 65532) with `/data` owned by that user, a
   `HEALTHCHECK` running `cassetta healthcheck`, and `serve` as the default command. `make docker-test` checks it.
