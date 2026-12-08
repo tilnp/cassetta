@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// Server timeouts. Fixed, not configurable: a route that needs longer (the M5 upload) extends its own deadlines
-// with http.ResponseController.
+// Server timeouts. Fixed, not configurable: a route that needs longer (the upload, see uploadBody) extends its own
+// deadlines with http.ResponseController.
 const (
 	ReadHeaderTimeout = 10 * time.Second
 	ReadTimeout       = 60 * time.Second

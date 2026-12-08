@@ -1,0 +1,264 @@
+package api_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/services/importexport"
+)
+
+// probe is an upload body that counts what was read from it.
+type probe struct {
+	r  io.Reader
+	mu sync.Mutex
+	n  int
+}
+
+func (p *probe) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	p.mu.Lock()
+	p.n += n
+	p.mu.Unlock()
+	return n, err
+}
+
+func (p *probe) read() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.n
+}
+
+// uploader is an importer that reads the whole upload, as the service streams it to its temp file.
+type uploader struct {
+	mu      sync.Mutex
+	calls   int
+	before  int // bytes of the probe read before Start
+	got     int
+	err     error // the body's read error
+	confirm bool
+	probe   *probe
+}
+
+func (u *uploader) Start(_ context.Context, body io.Reader, confirm bool) (importexport.Job, error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.calls++
+	u.confirm = confirm
+	if u.probe != nil {
+		u.before = u.probe.read()
+	}
+	n, err := io.Copy(io.Discard, body)
+	u.got, u.err = int(n), err
+	if err != nil {
+		return importexport.Job{}, err
+	}
+	return importexport.Job{ID: 7, Status: importexport.StatusRunning, Bytes: n, CreatedAt: time.Unix(1_700_000_000, 0)}, nil
+}
+
+func (u *uploader) Job(context.Context, int64) (importexport.Job, error) {
+	return importexport.Job{}, errs.ErrNotFound
+}
+
+// uploadState is what an uploader saw.
+type uploadState struct {
+	calls, before, got int
+	err                error
+	confirm            bool
+}
+
+func (u *uploader) state() uploadState {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return uploadState{calls: u.calls, before: u.before, got: u.got, err: u.err, confirm: u.confirm}
+}
+
+// upload is an admin's POST /api/imports of body with the given media type.
+func upload(t *testing.T, query, contentType string, body io.Reader) *http.Request {
+	t.Helper()
+	r := asAdminReq(newReq(t, http.MethodPost, "/api/imports"+query, body))
+	r.Header.Set(api.CSRFHeader, "1")
+	if contentType != "" {
+		r.Header.Set("Content-Type", contentType)
+	}
+	return r
+}
+
+// The upload reaches the service as a stream (ADR-0018): neither StrictJSON nor the validator buffers or reads it,
+// whatever its size within the upload cap.
+func TestUploadIsStreamedNotValidated(t *testing.T) {
+	data := append([]byte("PK\x03\x04"), bytes.Repeat([]byte("z"), 2<<20)...) // over the JSON bodies' 1 MiB
+	p := &probe{r: bytes.NewReader(data)}
+	u := &uploader{probe: p}
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: u})
+	rec := serve(t, h, upload(t, "?confirmUsernameMismatch=true", "application/zip", p))
+	st := u.state()
+	if rec.Code != http.StatusAccepted || rec.Header().Get("Location") != "/api/imports/7" {
+		t.Fatalf("got %d %q %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
+	}
+	if st.calls != 1 || st.before != 0 || st.got != len(data) || st.err != nil || !st.confirm {
+		t.Fatalf("Start: %+v; want 1 call, nothing read before it, all %d bytes by it, confirmed", st, len(data))
+	}
+	if !sameJSON(t, rec.Body.String(), `{"id":7,"status":"running","bytes":`+fmt.Sprint(len(data))+`,"total":null,`+
+		`"listens":0,"inserted":0,"duplicates":0,"rejected":{"malformed":0,"missingMsid":0,"fractionalListenedAt":0,`+
+		`"invalidListenedAt":0,"blankArtistName":0,"blankTrackName":0},"error":null,"createdAt":"2023-11-14T22:13:20Z",`+
+		`"finishedAt":null}`) {
+		t.Fatalf("body %s", rec.Body.String())
+	}
+}
+
+// The query is still validated, before the body is read.
+func TestUploadQueryIsValidated(t *testing.T) {
+	p := &probe{r: strings.NewReader("PK\x03\x04")}
+	u := &uploader{}
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: u})
+	rec := serve(t, h, upload(t, "?confirmUsernameMismatch=maybe", "application/zip", p))
+	if calls := u.state().calls; rec.Code != 400 || calls != 0 || p.read() != 0 ||
+		!strings.Contains(rec.Body.String(), `{"path":"confirmUsernameMismatch","rule":"type"}`) {
+		t.Fatalf("got %d %s after %d calls, %d bytes read", rec.Code, rec.Body.String(), calls, p.read())
+	}
+}
+
+// The upload must be a zip by its media type (415), checked before the body is read.
+func TestUploadMediaType(t *testing.T) {
+	for contentType, want := range map[string]int{
+		"application/zip": 202, "Application/ZIP": 202, "application/zip; name=export": 202,
+		"application/json": 415, "text/plain": 415, "": 415, "application/zip; ;": 415, "application/x-zip": 415,
+	} {
+		p := &probe{r: strings.NewReader("PK\x03\x04")}
+		u := &uploader{}
+		h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: u})
+		rec := serve(t, h, upload(t, "", contentType, p))
+		if rec.Code != want {
+			t.Errorf("%q: %d %s, want %d", contentType, rec.Code, rec.Body.String(), want)
+		}
+		if calls := u.state().calls; want == 415 && (calls != 0 || p.read() != 0) {
+			t.Errorf("%q: Start called (%d) or the body read (%d bytes)", contentType, calls, p.read())
+		}
+	}
+}
+
+// An upload over the cap is a 413: by its Content-Length before anything is read, else while it streams; the
+// service gets errs.ErrTooLarge from the body.
+func TestUploadCap(t *testing.T) {
+	const limit = 1000
+	newHandler := func(u *uploader) http.Handler {
+		return api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: u, MaxUploadBytes: limit})
+	}
+	u := &uploader{}
+	p := &probe{r: strings.NewReader(strings.Repeat("z", 10))}
+	r := upload(t, "", "application/zip", p)
+	r.ContentLength = limit + 1
+	if rec := serve(t, newHandler(u), r); rec.Code != 413 || p.read() != 0 {
+		t.Fatalf("a declared length over the cap: %d after %d bytes", rec.Code, p.read())
+	}
+	if u.state().calls != 0 {
+		t.Fatal("Start was called")
+	}
+
+	u = &uploader{}
+	r = upload(t, "", "application/zip", &probe{r: strings.NewReader(strings.Repeat("z", limit+1))}) // no length
+	if rec := serve(t, newHandler(u), r); rec.Code != 413 {
+		t.Fatalf("a streamed upload over the cap: %d", rec.Code)
+	}
+	if st := u.state(); !errors.Is(st.err, errs.ErrTooLarge) || st.got > limit {
+		t.Fatalf("the service read %d bytes, then %v; want ErrTooLarge", st.got, st.err)
+	}
+
+	u = &uploader{}
+	r = upload(t, "", "application/zip", &probe{r: strings.NewReader(strings.Repeat("z", limit))})
+	if rec := serve(t, newHandler(u), r); rec.Code != 202 {
+		t.Fatalf("an upload at the cap: %d", rec.Code)
+	}
+}
+
+// uploadServer serves h with the server's timeouts shortened to timeout.
+func uploadServer(t *testing.T, h http.Handler, timeout time.Duration) string {
+	t.Helper()
+	srv := api.NewHTTPServer(h, nil)
+	srv.ReadTimeout, srv.WriteTimeout = timeout, timeout
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return "http://" + ln.Addr().String()
+}
+
+// trickle sends chunks of the upload with a pause before each, then ends it; it stops when the server hangs up.
+func trickle(t *testing.T, url string, chunks int, pause time.Duration) (int, error) {
+	t.Helper()
+	pr, pw := io.Pipe()
+	go func() {
+		if _, err := pw.Write([]byte("PK\x03\x04")); err != nil {
+			return
+		}
+		for range chunks {
+			time.Sleep(pause)
+			if _, err := pw.Write(bytes.Repeat([]byte("z"), 100)); err != nil {
+				return
+			}
+		}
+		_ = pw.Close()
+	}()
+	r := upload(t, "", "application/zip", pr)
+	r.URL.Host, r.Host = strings.TrimPrefix(url, "http://"), strings.TrimPrefix(url, "http://")
+	r.URL.Scheme, r.RequestURI = "http", ""
+	resp, err := http.DefaultClient.Do(r)
+	_ = pw.CloseWithError(errors.New("done"))
+	if err != nil {
+		return 0, err
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+// A slow upload is not cut off by the server's fixed timeouts: each read moves the read deadline (by the idle
+// timeout) and the write deadline after it, so the answer after the body can still be written.
+func TestUploadOutlivesTheServerTimeouts(t *testing.T) {
+	u := &uploader{}
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: u, UploadIdleTimeout: 500 * time.Millisecond})
+	url := uploadServer(t, h, 300*time.Millisecond)
+	code, err := trickle(t, url, 12, 60*time.Millisecond) // about 0.7 s in all
+	if st := u.state(); err != nil || code != 202 || st.got != 4+1200 || st.err != nil {
+		t.Fatalf("got %d %v; the service read %d bytes, then %v", code, err, st.got, st.err)
+	}
+}
+
+// A stalled upload ends at the idle timeout, and any upload at the absolute one (ADR-0018): neither holds the job
+// lock longer.
+func TestUploadTimeouts(t *testing.T) {
+	for name, c := range map[string]struct {
+		opts   api.Options
+		chunks int
+		pause  time.Duration
+	}{
+		"idle":     {opts: api.Options{UploadIdleTimeout: 200 * time.Millisecond}, chunks: 2, pause: 600 * time.Millisecond},
+		"absolute": {opts: api.Options{UploadIdleTimeout: 200 * time.Millisecond, UploadTimeout: 500 * time.Millisecond}, chunks: 40, pause: 50 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := &uploader{}
+			c.opts.Auth, c.opts.Imports = &fakeAuth{}, u
+			url := uploadServer(t, api.NewHandler(c.opts), 10*time.Second)
+			start := time.Now()
+			_, _ = trickle(t, url, c.chunks, c.pause)
+			if st := u.state(); st.calls != 1 || st.err == nil || errors.Is(st.err, errs.ErrTooLarge) {
+				t.Fatalf("the service's read: %v after %d calls, want a timeout", st.err, st.calls)
+			}
+			if d := time.Since(start); d > 1500*time.Millisecond {
+				t.Fatalf("the upload ran %v", d)
+			}
+		})
+	}
+}

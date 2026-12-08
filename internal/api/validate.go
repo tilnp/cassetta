@@ -90,10 +90,22 @@ func (v *Validator) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		notePattern(r, route.Method+" "+route.Path) // the generated route's pattern, also when validation rejects
+		stream, vr := streamed(route), r
+		if stream {
+			if err := checkMediaType(r, route); err != nil {
+				v.ew.Write(w, r, err)
+				return
+			}
+			// A streamed body is the handler's to read (streamUploads); the validator gets none. kin-openapi reads the
+			// whole body for the body's validation and again for the security check (for its AuthenticationFunc).
+			vr = r.WithContext(r.Context())
+			vr.Body, vr.GetBody, vr.ContentLength = http.NoBody, nil, 0
+		}
 		err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{
-			Request: r, PathParams: params, Route: route,
+			Request: vr, PathParams: params, Route: route,
 			Options: &openapi3filter.Options{
-				MultiError: true,
+				MultiError:         true,
+				ExcludeRequestBody: stream,
 				// Authentication is enforced by the services (ADR-0015), not by the validator.
 				AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
 			},
