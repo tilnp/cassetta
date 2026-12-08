@@ -1734,9 +1734,9 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       (Europe/Ljubljana); a zone whose midnight a DST change skips
 - [x] 27. Scheduler loop with a fake clock: fires at `NextRun`; off → no run; a schedule change and a zone change wake
       it without a restart; Close ends it. Tests
-- [ ] 28. Spec first: `POST /api/syncs`, `GET /api/syncs`, `GET /api/syncs/{id}` in `docs/api/openapi.yaml`;
+- [x] 28. Spec first: `POST /api/syncs`, `GET /api/syncs`, `GET /api/syncs/{id}` in `docs/api/openapi.yaml`;
       `make gen`
-- [ ] 29. Handlers. Tests through the handler with the real service and the fake LB: trigger → 202 + `Location` →
+- [x] 29. Handlers. Tests through the handler with the real service and the fake LB: trigger → 202 + `Location` →
       GET until done; the list; 409, 429 with `Retry-After`, 404
 - [ ] 30. `/readyz` `lastSync {at, ok}` from the latest finished run that wasn't skipped (`null` before the first); a
       failed sync keeps 200. Tests

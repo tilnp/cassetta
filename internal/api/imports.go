@@ -43,12 +43,12 @@ func (s strictServer) GetImport(ctx context.Context, req gen.GetImportRequestObj
 
 // importErrors name the service's error classes in the API; an unknown class is internal.
 var importErrors = map[string]gen.ImportError{
-	importexport.ClassInvalidArchive:   gen.InvalidArchive,
-	importexport.ClassTooLarge:         gen.TooLarge,
-	importexport.ClassLineTooLong:      gen.LineTooLong,
-	importexport.ClassTooManyMalformed: gen.TooManyMalformed,
-	importexport.ClassInterrupted:      gen.Interrupted,
-	importexport.ClassInternal:         gen.Internal,
+	importexport.ClassInvalidArchive:   gen.ImportErrorInvalidArchive,
+	importexport.ClassTooLarge:         gen.ImportErrorTooLarge,
+	importexport.ClassLineTooLong:      gen.ImportErrorLineTooLong,
+	importexport.ClassTooManyMalformed: gen.ImportErrorTooManyMalformed,
+	importexport.ClassInterrupted:      gen.ImportErrorInterrupted,
+	importexport.ClassInternal:         gen.ImportErrorInternal,
 }
 
 // importJob is an import in the API's form.
@@ -57,7 +57,7 @@ func importJob(j importexport.Job) gen.ImportJob {
 	out := gen.ImportJob{
 		Id: j.ID, Status: gen.ImportJobStatus(j.Status), Bytes: j.Bytes, Listens: p.Listens, Inserted: p.Inserted,
 		Duplicates: p.Duplicates(), CreatedAt: j.CreatedAt.UTC(),
-		Rejected: gen.ImportRejections{
+		Rejected: gen.Rejections{
 			Malformed:            p.Rejected[listen.ReasonMalformed],
 			MissingMsid:          p.Rejected[listen.ReasonMissingMSID],
 			FractionalListenedAt: p.Rejected[listen.ReasonFractional],
@@ -72,7 +72,7 @@ func importJob(j importexport.Job) gen.ImportJob {
 	if j.Error != "" {
 		e, ok := importErrors[j.Error]
 		if !ok {
-			e = gen.Internal
+			e = gen.ImportErrorInternal
 		}
 		out.Error = &e
 	}

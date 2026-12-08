@@ -19,6 +19,7 @@ var validBodies = map[string]string{
 	"PUT /api/settings/guest-timeframes": `{"guestTimeframes":["year"]}`,
 	"PUT /api/settings/sync-schedule":    `{"enabled":true,"intervalHours":6}`,
 	"POST /api/imports":                  "PK\x03\x04 an upload is not validated",
+	"POST /api/syncs":                    `{"mode":"incremental"}`,
 }
 
 // bodyTypes are the media types of the bodies that are not JSON.
