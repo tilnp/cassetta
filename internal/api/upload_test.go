@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -267,5 +268,50 @@ func TestUploadTimeouts(t *testing.T) {
 				t.Fatalf("the upload ran %v", d)
 			}
 		})
+	}
+}
+
+// overAndStall sends r chunked, its one chunk size bytes, then stalls with the connection open, and returns the
+// status line the server answers within a second.
+func overAndStall(t *testing.T, url string, r *http.Request, size int) string {
+	t.Helper()
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: cassetta.test\r\nTransfer-Encoding: chunked\r\n", r.Method, r.URL.RequestURI())
+	for k, vs := range r.Header {
+		for _, v := range vs {
+			fmt.Fprintf(&b, "%s: %s\r\n", k, v)
+		}
+	}
+	fmt.Fprintf(&b, "\r\n%x\r\n%s\r\n", size, strings.Repeat("z", size))
+	if _, err := io.WriteString(conn, b.String()); err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+	line, err := bufio.NewReader(conn).ReadString('\n')
+	if err != nil {
+		return err.Error()
+	}
+	return strings.TrimSpace(line)
+}
+
+// A body over its cap is answered at once and the connection closed: the rest is never waited for, which net/http
+// would do (up to 256 KiB, until the read deadline) to keep the connection, since the cap's MaxBytesReader can't
+// tell a wrapped ResponseWriter to close it. Both caps: an upload's and a JSON body's.
+func TestOverTheCapIsAnsweredAtOnce(t *testing.T) {
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: &uploader{}, MaxUploadBytes: 1000, UploadIdleTimeout: 3 * time.Second})
+	url := uploadServer(t, h, 3*time.Second)
+	if got := overAndStall(t, url, upload(t, "", "application/zip", nil), 1100); !strings.HasPrefix(got, "HTTP/1.1 413") {
+		t.Errorf("an upload over its cap: %q within a second, want 413", got)
+	}
+	login := newReq(t, http.MethodPost, "/api/session", nil)
+	login.Header.Set(api.CSRFHeader, "1")
+	login.Header.Set("Content-Type", "application/json")
+	if got := overAndStall(t, url, login, int(api.MaxBodyBytes)+1); !strings.HasPrefix(got, "HTTP/1.1 413") {
+		t.Errorf("a JSON body over its cap: %q within a second, want 413", got)
 	}
 }
