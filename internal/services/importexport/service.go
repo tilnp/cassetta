@@ -12,6 +12,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/lbexport"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/ratelimit"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 )
 
@@ -89,6 +90,7 @@ type Service struct {
 	ingester Ingester
 	lock     Locker
 	opts     Options
+	uploads  *ratelimit.Bucket // every upload that is read takes a token (ADR-0020)
 
 	mu      sync.Mutex
 	closed  bool               // Close has begun: no import starts
@@ -99,5 +101,9 @@ type Service struct {
 
 // NewService returns the import service.
 func NewService(store Store, ingester Ingester, lock Locker, opts Options) *Service {
-	return &Service{store: store, ingester: ingester, lock: lock, opts: opts.withDefaults()}
+	opts = opts.withDefaults()
+	return &Service{
+		store: store, ingester: ingester, lock: lock, opts: opts,
+		uploads: ratelimit.New(opts.RateBurst, opts.RateEvery, opts.Now),
+	}
 }

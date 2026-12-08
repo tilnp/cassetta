@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
@@ -190,4 +191,52 @@ func TestCloseInterruptsAndRefuses(t *testing.T) {
 	if _, err := f.svc.Start(adminCtx(t), body, false); !errors.Is(err, errs.ErrUnavailable) || body.n.Load() != 0 {
 		t.Fatalf("after Close: %v after %d bytes, want ErrUnavailable", err, body.n.Load())
 	}
+}
+
+// fakeClock is a settable clock, safe for the job goroutine that reads it too.
+type fakeClock struct{ unix atomic.Int64 }
+
+func newFakeClock() *fakeClock {
+	c := &fakeClock{}
+	c.unix.Store(1_700_000_000)
+	return c
+}
+func (c *fakeClock) now() time.Time      { return time.Unix(c.unix.Load(), 0) }
+func (c *fakeClock) add(d time.Duration) { c.unix.Add(int64(d / time.Second)) }
+
+// Uploads are rate limited (ADR-0020): every upload that is read costs a token, refused or not; a refusal before
+// the body is read (a 409 while a job runs) costs nothing.
+func TestStartIsRateLimited(t *testing.T) {
+	clock := newFakeClock()
+	f := newFixture(t, func(o *Options) { o.RateBurst, o.RateEvery, o.Now = 2, 10*time.Minute, clock.now })
+	ctx := adminCtx(t)
+	if _, err := f.svc.Start(ctx, bytes.NewReader([]byte("not a zip")), false); err == nil {
+		t.Fatal("a text upload started")
+	}
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Start(ctx, bytes.NewReader(sample(t)), false); !errors.Is(err, errs.ErrBusy) {
+		t.Fatalf("while the lock is held: err = %v", err)
+	}
+	_ = release()
+	if _, err := f.svc.Start(ctx, bytes.NewReader(sample(t)), false); err != nil {
+		t.Fatalf("the second token: %v", err)
+	}
+	f.svc.Wait()
+	body := &countingBody{r: bytes.NewReader(sample(t))}
+	_, err = f.svc.Start(ctx, body, false)
+	var limited *errs.RateLimitedError
+	if !errors.As(err, &limited) || limited.RetryAfter != 10*time.Minute {
+		t.Fatalf("past the burst: err = %v", err)
+	}
+	if body.n.Load() != 0 || len(tmpFiles(t, f.svc.opts.TmpDir)) != 0 || !f.lockFree(t) {
+		t.Fatalf("a limited upload read %d bytes, left a temp file or held the lock", body.n.Load())
+	}
+	clock.add(10 * time.Minute)
+	if _, err := f.svc.Start(ctx, bytes.NewReader(sample(t)), false); err != nil {
+		t.Fatalf("after the refill: %v", err)
+	}
+	f.svc.Wait()
 }
