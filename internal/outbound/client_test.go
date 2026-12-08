@@ -1,0 +1,109 @@
+package outbound_test
+
+import (
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/outbound"
+)
+
+// counting is a test server that counts the requests it gets.
+func counting(t *testing.T, tls bool) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var n atomic.Int32
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n.Add(1)
+		_, _ = w.Write([]byte("ok"))
+	})
+	var srv *httptest.Server
+	if tls {
+		srv = httptest.NewTLSServer(h)
+	} else {
+		srv = httptest.NewServer(h)
+	}
+	t.Cleanup(srv.Close)
+	return srv, &n
+}
+
+func get(t *testing.T, c *http.Client, url string) error {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := c.Do(req)
+	if err == nil {
+		_ = resp.Body.Close()
+	}
+	return err
+}
+
+// ADR-0020: the address is checked after DNS resolution, when it is dialled: an allowlisted name that resolves to a
+// loopback address (localhost) is refused before any connection, as is a loopback literal.
+func TestDialRefusesANameResolvingToLoopback(t *testing.T) {
+	c := outbound.NewClient(outbound.Policy{Hosts: []string{"localhost", "127.0.0.1", "[::1]"}})
+	for _, url := range []string{"https://localhost/", "https://127.0.0.1/", "https://[::1]/"} {
+		if err := get(t, c, url); !errors.Is(err, outbound.ErrBlockedAddress) {
+			t.Errorf("GET %s: %v, want ErrBlockedAddress", url, err)
+		}
+	}
+}
+
+// The dialler itself refuses a loopback address, so nothing reaches a server listening there; an e2e policy allows
+// loopback (and nothing else that isn't public).
+func TestDialerRefusesLoopbackUnlessAllowed(t *testing.T) {
+	srv, n := counting(t, false)
+	addr := srv.Listener.Addr().String()
+	_, port, _ := net.SplitHostPort(addr)
+	d := outbound.Dialer(false)
+	for _, a := range []string{addr, "localhost:" + port} {
+		conn, err := d.DialContext(t.Context(), "tcp", a)
+		if err == nil {
+			_ = conn.Close()
+			t.Fatalf("dial %s: connected", a)
+		}
+		if !errors.Is(err, outbound.ErrBlockedAddress) {
+			t.Fatalf("dial %s: %v, want ErrBlockedAddress", a, err)
+		}
+	}
+	conn, err := outbound.Dialer(true).DialContext(t.Context(), "tcp", addr)
+	if err != nil {
+		t.Fatalf("dial with loopback allowed: %v", err)
+	}
+	_ = conn.Close()
+	if _, err := outbound.Dialer(true).DialContext(t.Context(), "tcp", "10.255.255.1:9"); !errors.Is(err, outbound.ErrBlockedAddress) {
+		t.Fatalf("a private address with loopback allowed: %v, want ErrBlockedAddress", err)
+	}
+	if n.Load() != 0 {
+		t.Fatalf("the server got %d requests", n.Load())
+	}
+}
+
+// The error names no URL: it would carry the username of a ListenBrainz request (ADR-0020).
+func TestBlockedErrorNamesNoURL(t *testing.T) {
+	c := outbound.NewClient(outbound.Policy{Hosts: []string{"localhost"}})
+	err := get(t, c, "https://localhost/1/user/someone/listens")
+	if !errors.Is(err, outbound.ErrBlockedAddress) {
+		t.Fatalf("err = %v", err)
+	}
+	var ue interface{ Unwrap() error }
+	if !errors.As(err, &ue) {
+		t.Fatalf("err = %v", err)
+	}
+	if strings.Contains(errors.Unwrap(err).Error(), "someone") {
+		t.Fatalf("the error inside the url.Error quotes the URL: %v", errors.Unwrap(err))
+	}
+}
+
+// No proxy from the environment: a proxy would be dialled instead of the checked address.
+func TestClientIgnoresProxyVariables(t *testing.T) {
+	c := outbound.NewClient(outbound.Policy{Hosts: []string{"api.example.org"}})
+	if tr := outbound.BaseTransport(c); tr.Proxy != nil {
+		t.Fatal("the transport has a proxy function")
+	}
+}

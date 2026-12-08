@@ -1672,7 +1672,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 1. `outbound.Public(addr)`: false for loopback, private (RFC 1918, ULA), link-local, unspecified, multicast,
       broadcast, CGNAT, "this network", IETF protocol assignments, benchmarking, reserved, and IPv4 inside IPv6
       (mapped, NAT64, 6to4) when the IPv4 is one of those. Test: a table per range, and public addresses allowed
-- [ ] 2. `outbound.NewClient(Policy)`: the dialler refuses a non-public address after DNS resolution; no proxy. Tests:
+- [x] 2. `outbound.NewClient(Policy)`: the dialler refuses a non-public address after DNS resolution; no proxy. Tests:
       an allowlisted name resolving to `127.0.0.1` (`localhost`) and an IP literal are refused before a connection;
       the transport has no proxy
 - [ ] 3. Host allowlist: only https, an allowlisted host and its default port. Test: another host, scheme or port
