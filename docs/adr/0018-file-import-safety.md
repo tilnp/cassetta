@@ -1,6 +1,7 @@
 # 0018. File import safety
 
-- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05))
+- **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
+  2026-12-08 with the implementation (see [Amendment](#amendment-2026-12-08-the-implementation))
 - **Date:** 2026-12-04
 
 ## Context
@@ -40,3 +41,48 @@ traversal, huge lines, wrong file types, memory exhaustion).
 The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries) (14.2 MB compressed) stays far below half of every default, so the defaults stand:
 largest line 2,754 B (limit 1 MiB), 47 entries (limit 10,000), largest entry 5.4 MB and total 75.5 MB uncompressed
 (limit 4 GiB).
+
+## Amendment (2026-12-08): the implementation
+
+M5 implements the decision as follows; where it is stricter than the text above, this section holds.
+
+- **Request.** `POST /api/imports` takes the zip itself as the body (`application/zip`, else 415), not multipart, so
+  nothing is parsed before the bytes reach the temp file. The JSON body check and the request validator's body and
+  security checks read whole bodies (kin-openapi decompresses a zip body in memory), so the upload skips them; its
+  query is validated. A `Content-Length` over the cap is a 413 before anything is read; otherwise the body is capped
+  while it streams (`http.MaxBytesReader` and the service's own count).
+- **Order of the checks in the request**, each refusal leaving nothing behind: admin (401); the job lock (409,
+  before a byte is read); a current account (409); the rate limit, 5 uploads, then 1 per 10 minutes (429 with
+  `Retry-After`); the body streamed to `/data/tmp/import-*.zip` (directory mode 0700); magic bytes (400 `zip`); the
+  archive's structure (400 `archive`); `user.json`, at most 64 KiB, naming a valid username (400 `export`); that
+  username the account's, ignoring case, unless `confirmUsernameMismatch=true` (else a 400 naming that parameter,
+  rule `usernameMismatch`, ADR-0016). Then 202, and the import runs as a background job.
+- **Slow uploads.** The server's fixed timeouts would cut a large upload off: each read moves the connection's read
+  deadline 60 s ahead, never past 1 hour from the first read, and the write deadline after it. An upload holds the
+  job lock for at most that long.
+- **The archive's structure**, checked before `archive/zip` parses anything (it allocates a record for every
+  central-directory entry it finds, whatever the end record declares): the end record is the last 22 bytes (no
+  archive comment, nothing after it), on a single disk, without zip64 (markers or records); the central directory
+  sits right before it, at most 10 MiB, and its records tile it exactly, at most 10,000, as many as declared.
+  Prepended data is refused.
+- **Names.** Every entry's name is checked, not only the read ones: UTF-8; no absolute path, `.`, `..` or empty
+  segment; no backslash, colon or control character; no duplicate. One unsafe name refuses the archive. The entries
+  read are stored or deflated, never encrypted.
+- **Reading.** At most 1 GiB per entry and 4 GiB per pass, uncompressed, counted while reading; `archive/zip` also
+  refuses an entry longer than its header says. A listens entry that starts with zip magic is a nested archive and
+  refused. Lines are at most 1 MiB, decoded strictly (`encoding/json/v2`: exact member names; duplicate members,
+  invalid UTF-8, lone surrogates and trailing data refused; unknown members ignored; a member of the wrong type makes
+  the line malformed).
+- **Verify pass.** The job reads the whole archive and decodes every line under every limit, with at most 1,000
+  malformed lines, before it writes anything: a malicious or broken archive fails with no listen stored. Then it
+  ingests in batches of 1,000 and stores the progress after each. A failure after the verify pass (a database error,
+  a shutdown) keeps the batches stored; importing the export again completes it (ADR-0006).
+- **Failures** are stored as fixed classes (`invalid_archive`, `too_large`, `line_too_long`, `too_many_malformed`,
+  `interrupted`, `internal`), never input or a library's text.
+- **Temp files.** Deleted when the job ends, and at startup, before the server listens, with the imports a crash
+  interrupted failed as `interrupted` (under the job lock; left while another process holds it). Shutdown
+  interrupts a running import before the database closes.
+- **Memory.** A synthetic export of 1M listens (80 MB) imports with a peak Go heap of 6 MiB (`make bench` fails over
+  64 MiB), at 11,300 listens/s.
+- The limits are the import service's options with the defaults above; they are not `CASSETTA_*` variables (open
+  question 24 in docs/TODO.md).

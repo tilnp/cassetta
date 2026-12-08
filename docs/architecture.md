@@ -3,11 +3,13 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M4 (auth, setup, settings). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
-> `version`; `internal/config`, `internal/api` (with the gate: roles and CSRF), the web scaffold, the iteration-1
-> schema and its SQLite store, `services/ingest` (the one path for import and sync), `services/auth` (sessions,
-> login backoff), `services/setup`, `services/settings`, `services/period` (guest timeframes),
-> `services/timezone` (also as a background job), `services/check`, `internal/joblock` and `internal/synth` exist.
+> Status: M5 (export import). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
+> `version`; `internal/config`, `internal/api` (with the gate: roles and CSRF; the streamed upload), the web
+> scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one path for import and sync),
+> `services/auth` (sessions, login backoff), `services/setup`, `services/settings`, `services/period` (guest
+> timeframes), `services/timezone` (also as a background job), `services/importexport` (the export import, a
+> background job), `services/check`, `internal/lbexport`, `internal/joblock`, `internal/ratelimit` and
+> `internal/synth` exist.
 > The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search
 > and `rebuild` arrive from M9 on.
 
@@ -35,6 +37,8 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
                      importable by every layer, imports nothing outside internal/domain
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/lbclient   ListenBrainz HTTP client (allowlisted outbound host)
+ internal/lbexport   reads an uploaded ListenBrainz export in place (ADR-0018): central-directory scan before
+                     archive/zip, entry names, bounded streams, lines under a length limit; no I/O but the archive
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
  internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
  cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version
@@ -101,7 +105,11 @@ Outermost first: request id → security headers (CSP, `nosniff`, referrer and o
 cookies are on; ADR-0020) → access log → recover → **the gate** → strict body (1 MiB cap → 413; JSON must be exactly
 one value, else 400) → request validation → router. Unknown JSON fields fail validation because every request-body
 object schema sets `additionalProperties: false`, which a spec lint test enforces. Headers are set before the handler
-runs, so errors and panics carry them too.
+runs, so errors and panics carry them too. The export upload (`POST /api/imports`) is streamed instead: after the
+gate it skips the strict body, its `Content-Length` and size are checked against the upload cap (413), and request
+validation checks its media type (415) and query but never reads the body (kin-openapi would read it whole, and
+decompress a zip). Each read moves the connection's deadlines (`uploadBody`), so a large upload outlives the
+server's fixed timeouts, up to an absolute limit (ADR-0018).
 
 The gate (`internal/api/gate.go`, ADR-0015) runs before any body is read. An `/api/` path that is no spec operation
 ends there (404, or 405 with the spec's methods), so a route registered outside the spec can't skip it; an operation
