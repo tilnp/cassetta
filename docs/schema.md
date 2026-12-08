@@ -215,7 +215,7 @@ CREATE TABLE import_jobs (                           -- ADR-0018
   account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,   -- owned by its account (ADR-0003)
   status     TEXT    NOT NULL CHECK (status IN ('queued', 'running', 'ok', 'failed')),   -- created running
   bytes      INTEGER NOT NULL DEFAULT 0,             -- the upload's size
-  listens    INTEGER NOT NULL DEFAULT 0,             -- listen lines read so far; duplicates = listens − inserted −
+  listens    INTEGER NOT NULL DEFAULT 0,             -- listen lines done so far; duplicates = listens − inserted −
   inserted   INTEGER NOT NULL DEFAULT 0,             -- the rejected (not stored)
   rejected   TEXT,                                   -- JSON: counts per rejection reason (malformed included)
   error      TEXT,                                   -- an error class when failed, never input or library text:
