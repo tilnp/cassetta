@@ -1604,6 +1604,7 @@ outcomes are tested. Slices, each test first:
   the merge is the owner's call.
 - **PR:** https://github.com/tilnp/cassetta/pull/6, description updated, waiting for the owner's review.
 - **Next:** the owner reviews PR #6. M6 after the merge.
+- **README:** behind nginx, `proxy_read_timeout 120s;` too. Its default, 60 s, would answer 504 during a full wait.
 - **Open:** the upload rate limit stays global (one admin).
 
 ## M6 Sync
