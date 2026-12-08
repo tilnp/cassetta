@@ -65,17 +65,21 @@ type Hash struct {
 	salt, key []byte
 }
 
-// New hashes password with the Default parameters and a random salt.
+// New hashes password's normalized form (Normalize) with the Default parameters and a random salt.
 func New(password string) (Hash, error) { return NewWithParams(password, Default) }
 
-// NewWithParams hashes password with p and a random salt; p must be within the bounds.
+// NewWithParams hashes password's normalized form (Normalize) with p and a random salt; p must be within the bounds.
 func NewWithParams(password string, p Params) (Hash, error) {
 	if err := p.check(); err != nil {
 		return Hash{}, err
 	}
+	normalized, err := Normalize(password)
+	if err != nil {
+		return Hash{}, err
+	}
 	salt := make([]byte, p.SaltLen)
 	_, _ = rand.Read(salt) // crypto/rand.Read never returns an error
-	return Hash{params: p, salt: salt, key: derive(password, salt, p)}, nil
+	return Hash{params: p, salt: salt, key: derive(normalized, salt, p)}, nil
 }
 
 func derive(password string, salt []byte, p Params) []byte {
@@ -191,13 +195,18 @@ func (h Hash) Encode() string {
 		version, p.MemoryKiB, p.Passes, p.Lanes, b64.EncodeToString(h.salt), b64.EncodeToString(h.key))
 }
 
-// Verify reports whether password is the hashed one. It derives the key with the hash's own parameters and compares
-// in constant time. The zero Hash (a failed Parse) verifies nothing.
+// Verify reports whether password is the hashed one. It derives the key of password's normalized form (Normalize)
+// with the hash's own parameters and compares in constant time. The zero Hash (a failed Parse) verifies nothing, and
+// neither does a password Normalize refuses.
 func (h Hash) Verify(password string) bool {
 	if len(h.key) == 0 || h.params.check() != nil {
 		return false
 	}
-	return subtle.ConstantTimeCompare(derive(password, h.salt, h.params), h.key) == 1
+	normalized, err := Normalize(password)
+	if err != nil {
+		return false
+	}
+	return subtle.ConstantTimeCompare(derive(normalized, h.salt, h.params), h.key) == 1
 }
 
 // redacted is what a Hash shows when formatted or logged.
