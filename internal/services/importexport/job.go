@@ -207,8 +207,8 @@ func (s *Service) endJob(ctx context.Context, j job) {
 	}
 }
 
-// logOutcome logs counts and the error class, never a listen or a name (ADR-0020). An internal error's chain is
-// logged: it comes from the database or the file system, never from the archive.
+// logOutcome logs counts and the error class, never a listen or a name (ADR-0020). An internal or interrupted
+// error's chain is logged: it comes from the context, the database or the file system, never from the archive.
 func (s *Service) logOutcome(ctx context.Context, id int64, status persistence.ImportStatus, class string, err error,
 	report persistence.ImportProgress, took time.Duration,
 ) {
@@ -227,6 +227,8 @@ func (s *Service) logOutcome(ctx context.Context, id int64, status persistence.I
 		s.opts.Logger.InfoContext(ctx, "import finished", attrs...)
 	case ClassInternal:
 		s.opts.Logger.ErrorContext(ctx, "import failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
+	case ClassInterrupted: // the context's error, or the one of the write it cut off (the database's)
+		s.opts.Logger.InfoContext(ctx, "import failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
 	default:
 		s.opts.Logger.InfoContext(ctx, "import failed", append(attrs, "class", class)...)
 	}

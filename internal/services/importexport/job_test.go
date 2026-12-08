@@ -258,7 +258,8 @@ func (s stopsOnCancel) IngestBatch(ctx context.Context, _ int64, _ listen.Origin
 	return ingest.Result{}, errors.New("interrupted (9)")
 }
 
-// An import that a shutdown stops fails as interrupted, whatever error the write it stopped returns.
+// An import that a shutdown stops fails as interrupted, whatever error the write it stopped returns; that error is
+// logged.
 func TestAShutdownInterruptsTheImport(t *testing.T) {
 	f := newFixture(t)
 	ing := stopsOnCancel{entered: make(chan struct{})}
@@ -272,6 +273,9 @@ func TestAShutdownInterruptsTheImport(t *testing.T) {
 	f.svc.run(ctx, j)
 	if got := f.job(t, j.id); got.Status != persistence.ImportFailed || got.Error != ClassInterrupted {
 		t.Fatalf("job = %+v, want failed interrupted", got)
+	}
+	if !strings.Contains(f.log.String(), "interrupted (9)") { // the write's own error still reaches the log
+		t.Fatalf("the log doesn't say why: %s", f.log.String())
 	}
 }
 
