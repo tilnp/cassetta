@@ -1,0 +1,109 @@
+package lbsync
+
+import (
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+const day = 24 * time.Hour
+
+// ADR-0017: an incremental sync looks back 7 days from the newest stored listen. A late listen (scrobbled offline,
+// 3 days before the newest) is caught; one older than the lookback isn't fetched into the store; new ones are.
+func TestIncrementalCatchesLateListens(t *testing.T) {
+	f := newFixture(t)
+	stored := raw(10*day, "stored", "A", "T")
+	f.importListens(t, stored)
+	late, old, newer := raw(13*day, "late", "A", "U"), raw(18*day, "old", "A", "V"), raw(day, "new", "B", "W")
+	f.onLB(stored, late, old, newer)
+
+	run := f.incremental(t)
+	if run.Status != persistence.SyncOK || run.Error != "" {
+		t.Fatalf("run %+v", run)
+	}
+	if run.Fetched != 3 || run.Inserted != 2 || run.Updated != 0 {
+		t.Fatalf("counts fetched %d inserted %d updated %d, want 3 2 0", run.Fetched, run.Inserted, run.Updated)
+	}
+	got := sqlStrings(t, f.db, "SELECT recording_msid || ' ' || origin FROM listens ORDER BY listened_at")
+	if want := []string{"late api", "stored export", "new api"}; !slices.Equal(got, want) {
+		t.Fatalf("listens %q, want %q", got, want)
+	}
+	if kinds := f.store.Kinds(); !slices.Equal(kinds, []persistence.BulkKind{persistence.BulkSync}) {
+		t.Fatalf("AfterBulkWrite %v, want sync", kinds)
+	}
+	for _, r := range f.fake.Requests() {
+		if r.Query.Has("min_ts") {
+			t.Fatalf("a request with min_ts: %v", r.Query)
+		}
+	}
+}
+
+// ADR-0017: a stored listen LB re-mapped keeps its id, gets the new mapping and is re-resolved: the run counts it
+// as updated. A copy whose mapping is unchanged changes nothing.
+func TestIncrementalUpdatesRemappedListens(t *testing.T) {
+	f := newFixture(t)
+	plain := raw(2*day, "m1", "A & B", "Song")
+	same := raw(day, "m2", "C", "Other")
+	f.importListens(t, plain, same)
+	ids := sqlStrings(t, f.db, "SELECT id || '' FROM listens ORDER BY listened_at")
+	credit := sqlStrings(t, f.db, "SELECT credit_id || '' FROM listens WHERE recording_msid = 'm1'")
+
+	remapped := plain
+	remapped.Mapping = listen.Mapping{
+		RecordingMBID: "11111111-1111-1111-1111-111111111111",
+		MBArtists:     []credits.MBArtist{{CreditName: "A & B", MBID: "22222222-2222-2222-2222-222222222222"}},
+	}
+	f.onLB(remapped, same)
+	run := f.incremental(t)
+	if run.Status != persistence.SyncOK || run.Fetched != 2 || run.Inserted != 0 || run.Updated != 1 {
+		t.Fatalf("run %+v", run)
+	}
+	if got := sqlStrings(t, f.db, "SELECT id || '' FROM listens ORDER BY listened_at"); !slices.Equal(got, ids) {
+		t.Fatalf("ids %v, want %v kept", got, ids)
+	}
+	if got := sqlStrings(t, f.db, "SELECT ifnull(recording_mbid, '') FROM listens WHERE recording_msid = 'm1'"); got[0] != remapped.Mapping.RecordingMBID {
+		t.Fatalf("recording_mbid %q", got[0])
+	}
+	// The credit's identity includes LB's MusicBrainz list (ADR-0008): the listen is re-resolved to a new credit.
+	got := sqlStrings(t, f.db, "SELECT l.credit_id || ' ' || c.mb_artists FROM listens l JOIN credits c ON c.id = l.credit_id WHERE recording_msid = 'm1'")
+	if len(got) != 1 || got[0] == credit[0]+" " || !strings.Contains(got[0], "22222222") {
+		t.Fatalf("credit %q (was %q), want the re-resolved credit with the MusicBrainz list", got, credit)
+	}
+	if n := sqlStrings(t, f.db, "SELECT COUNT(*) || '' FROM credits"); n[0] != "2" {
+		t.Fatalf("%s credits: the old one is cleaned up when unused", n[0])
+	}
+}
+
+// Rejections are stored per reason (ADR-0006): a malformed listen and a listen without an msid.
+func TestIncrementalStoresRejectionsPerReason(t *testing.T) {
+	f := newFixture(t)
+	f.onLB(raw(day, "", "A", "T"), raw(2*day, "ok", "A", "T"))
+	f.fake.Add("rob", []byte(`{"listened_at": 1764900000, "recording_msid": 7}`))
+	run := f.incremental(t)
+	want := map[listen.Reason]int64{listen.ReasonMalformed: 1, listen.ReasonMissingMSID: 1}
+	if run.Status != persistence.SyncOK || run.Fetched != 3 || run.Inserted != 1 || !maps.Equal(run.Rejected, want) {
+		t.Fatalf("run %+v, want rejected %v", run, want)
+	}
+}
+
+// With nothing stored, an incremental sync fetches everything; nothing changed refreshes no statistics.
+func TestIncrementalFromNothingAndNothingNew(t *testing.T) {
+	f := newFixture(t)
+	f.onLB(raw(400*day, "a", "A", "T"), raw(day, "b", "A", "T"))
+	if run := f.incremental(t); run.Inserted != 2 {
+		t.Fatalf("first run %+v", run)
+	}
+	run := f.incremental(t)
+	if run.Status != persistence.SyncOK || run.Fetched != 1 || run.Inserted != 0 || run.Updated != 0 {
+		t.Fatalf("second run %+v: the lookback reaches only b", run)
+	}
+	if kinds := f.store.Kinds(); len(kinds) != 1 {
+		t.Fatalf("AfterBulkWrite %v: only the first run changed listens", kinds)
+	}
+}

@@ -1,0 +1,170 @@
+package lbsync
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"runtime/debug"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/lbclient"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// Error classes of a failed sync (sync_runs.error): fixed names, never upstream text or personal data (ADR-0025).
+const (
+	ClassUnreachable  = "unreachable"    // LB could not be reached, after the retries
+	ClassRateLimited  = "rate_limited"   // LB kept answering 429, after the retries
+	ClassUpstream     = "upstream"       // LB answered a status or body it shouldn't
+	ClassUserNotFound = "user_not_found" // LB doesn't know the account's username
+	ClassInterrupted  = "interrupted"    // the server stopped while it ran
+	ClassInternal     = "internal"       // anything else: the server log has the detail
+)
+
+// errorClass names what made a sync fail.
+func errorClass(err error) string {
+	switch {
+	case errors.Is(err, lbclient.ErrUserNotFound):
+		return ClassUserNotFound
+	case errors.Is(err, lbclient.ErrRateLimited):
+		return ClassRateLimited
+	case errors.Is(err, lbclient.ErrUnreachable):
+		return ClassUnreachable
+	case errors.Is(err, lbclient.ErrUpstream):
+		return ClassUpstream
+	case errors.Is(err, context.Canceled):
+		return ClassInterrupted
+	default:
+		return ClassInternal
+	}
+}
+
+// job is a running sync: its run, its account and what it has done.
+type job struct {
+	id      int64
+	account persistence.Account
+	mode    Mode
+	counts  persistence.SyncCounts
+}
+
+// newJob records a running sync of acct.
+func (s *Service) newJob(ctx context.Context, acct persistence.Account, mode Mode) (*job, error) {
+	id, err := s.store.CreateSyncRun(ctx, acct.ID, mode, persistence.SyncRunning, s.opts.Now())
+	if err != nil {
+		return nil, err
+	}
+	return &job{id: id, account: acct, mode: mode}, nil
+}
+
+// finishTimeout bounds the bookkeeping after a sync, which runs even when the sync's context was canceled.
+const finishTimeout = 30 * time.Second
+
+// run runs a recorded sync and records its outcome: the planner's statistics refreshed if listens changed, the
+// counts, the status and the error class.
+func (s *Service) run(ctx context.Context, j *job) {
+	start := s.opts.Now()
+	j.counts.Rejected = map[listen.Reason]int64{}
+	err := s.runRecovered(ctx, j)
+
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
+	if j.counts.Inserted+j.counts.Updated > 0 {
+		if berr := s.store.AfterBulkWrite(bg, persistence.BulkSync); berr != nil { // the listens are stored
+			s.opts.Logger.WarnContext(bg, "statistics refresh after the sync failed", "run", j.id, "err", berr.Error())
+		}
+	}
+	status, class := persistence.SyncOK, ""
+	if err != nil {
+		status, class = persistence.SyncFailed, errorClass(err)
+		if class == ClassInternal && ctx.Err() != nil {
+			class = ClassInterrupted // a shutdown cut off a write, which fails with an error of its own
+		}
+	}
+	if ferr := s.store.FinishSyncRun(bg, j.id, status, class, j.counts, nil, s.opts.Now()); ferr != nil {
+		s.opts.Logger.ErrorContext(bg, "the sync's outcome was not stored", "run", j.id, "err", ferr.Error())
+	}
+	s.logOutcome(bg, j, status, class, err, s.opts.Now().Sub(start))
+}
+
+// errPanicked is a sync that panicked: a bug, failed as internal.
+var errPanicked = errors.New("lbsync: the sync panicked")
+
+// runRecovered is runMode with a panic turned into an error: no handler's recovery is above a job. The log names
+// the panic value's type and the stack, never the value, which may quote a listen (ADR-0020).
+func (s *Service) runRecovered(ctx context.Context, j *job) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			s.opts.Logger.ErrorContext(ctx, "the sync panicked", "run", j.id, "panic", fmt.Sprintf("%T", v),
+				"stack", string(debug.Stack()))
+			err = errPanicked
+		}
+	}()
+	return s.incremental(ctx, j)
+}
+
+// incremental fetches from now back to the newest stored listen minus the lookback and stores each page through
+// the ingest path as a sync's (ADR-0017): new listens are inserted, re-mapped ones updated and re-resolved.
+func (s *Service) incremental(ctx context.Context, j *job) error {
+	var since int64
+	newest, found, err := s.store.NewestListenedAt(ctx, j.account.ID)
+	if err != nil {
+		return err
+	}
+	if found {
+		since = max(0, newest-int64(s.opts.Lookback/time.Second))
+	}
+	return s.lb.Walk(ctx, j.account.LBUsername, lbclient.Window{Since: since}, func(page []lbclient.Listen) error {
+		batch := make([]listen.Raw, 0, len(page))
+		for _, l := range page {
+			j.counts.Fetched++
+			if l.Malformed {
+				j.counts.Rejected[listen.ReasonMalformed]++
+				continue
+			}
+			batch = append(batch, l.Raw)
+		}
+		res, err := s.ingester.IngestBatch(ctx, j.account.ID, listen.OriginAPI, batch)
+		if err != nil {
+			return err
+		}
+		j.add(res.Inserted, res.Updated, res.Rejected)
+		return s.store.UpdateSyncProgress(ctx, j.id, j.counts)
+	})
+}
+
+// add counts a batch's outcome.
+func (j *job) add(inserted, updated int, rejected map[listen.Reason]int) {
+	j.counts.Inserted += int64(inserted)
+	j.counts.Updated += int64(updated)
+	for r, n := range rejected {
+		j.counts.Rejected[r] += int64(n)
+	}
+}
+
+// logOutcome logs counts and the error class, never a listen or the username (ADR-0020). An internal or
+// interrupted error's chain is logged: it comes from the context or the database, never from LB's answers.
+func (s *Service) logOutcome(ctx context.Context, j *job, status persistence.SyncStatus, class string, err error, took time.Duration) {
+	rejected := make([]any, 0, len(listen.Reasons))
+	for _, r := range listen.Reasons {
+		if n := j.counts.Rejected[r]; n > 0 {
+			rejected = append(rejected, slog.Int64(string(r), n))
+		}
+	}
+	attrs := []any{
+		"run", j.id, "mode", string(j.mode), "status", string(status), "fetched", j.counts.Fetched,
+		"inserted", j.counts.Inserted, "updated", j.counts.Updated, "vanished", j.counts.Vanished,
+		slog.Group("rejected", rejected...), "ms", took.Milliseconds(),
+	}
+	switch class {
+	case "":
+		s.opts.Logger.InfoContext(ctx, "sync finished", attrs...)
+	case ClassInternal:
+		s.opts.Logger.ErrorContext(ctx, "sync failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
+	case ClassInterrupted:
+		s.opts.Logger.InfoContext(ctx, "sync failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
+	default:
+		s.opts.Logger.WarnContext(ctx, "sync failed", append(attrs, "class", class)...)
+	}
+}

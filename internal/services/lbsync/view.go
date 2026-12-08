@@ -1,0 +1,39 @@
+package lbsync
+
+import (
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// Mode is how a sync fetches.
+type Mode = persistence.SyncMode
+
+// Status is a run's state.
+type Status = persistence.SyncStatus
+
+// Run is a sync as its admin sees it.
+type Run struct {
+	ID         int64
+	AccountID  int64
+	Mode       Mode
+	Status     Status
+	StartedAt  time.Time
+	FinishedAt time.Time // zero while it runs, and never for a skipped run's start
+	Fetched    int64
+	Inserted   int64
+	Updated    int64
+	Vanished   int64
+	Rejected   map[listen.Reason]int64
+	Error      string // an error class (Class…); "" unless failed
+}
+
+// runOf is the stored run as a Run.
+func runOf(r persistence.SyncRun) Run {
+	return Run{
+		ID: r.ID, AccountID: r.AccountID, Mode: r.Mode, Status: r.Status, StartedAt: r.StartedAt,
+		FinishedAt: r.FinishedAt, Fetched: r.Fetched, Inserted: r.Inserted, Updated: r.Updated, Vanished: r.Vanished,
+		Rejected: r.Rejected, Error: r.Error,
+	}
+}

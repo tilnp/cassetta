@@ -1705,7 +1705,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 13. Listen queries for sync: the account's newest `listened_at` and listen count. Tests
 - [x] 14. `ingest.IngestTx`: a batch inside the caller's transaction (`IngestBatch` wraps it). Test: two batches in
       one transaction that then fails leave nothing
-- [ ] 15. Incremental sync job: from now back to the newest stored listen − 7 days, each page through `IngestTx`
+- [x] 15. Incremental sync job: from now back to the newest stored listen − 7 days, each page through `IngestTx`
       (origin `api`), progress per page, `AfterBulkWrite(sync)` when something changed, the run ok with its counts
       and rejections per reason. Tests: a late listen caught; a re-mapped listen keeps its id, gets the new mapping
       and is re-resolved (`updated`); rejections stored per reason
