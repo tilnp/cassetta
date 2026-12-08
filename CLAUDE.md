@@ -173,7 +173,7 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0007 | Write-time entities; folded match keys decide identity; merges move keys; MBIDs are never match keys. |
 | 0008 | Credits: override > MB list > `artist_names` > separators, + title feats; both lists stored, canonical JSON; a play counts for every credited artist. |
 | 0009 | Track = primary artist + title key (song across releases); release = album artist (first artist of `release_artist_name`, else primary) + submitted release-name key; Various Artists. |
-| 0010 | Key version 1: fold = lower(NFC(trim)); track key strips remaster/bonus/feat.; album key strips edition labels, any "… Edition", EP/Single. |
+| 0010 | Key version 1: fold = lower(NFC(trim)), canonically equivalent spellings key alike even past x/text's 30-mark stream-safe limit; track key strips remaster/bonus/feat.; album key strips edition labels, any "… Edition", EP/Single. |
 | 0011 | Edits staged in a tray, previewed in a SAVEPOINT, Apply final after a VACUUM INTO snapshot; every UNIQUE handled. |
 | 0012 | Hidden: out of charts, still in play totals (guests' distinct counts leave it out). Excluded: counts nowhere (display names still count it). `excluded` bits kept by one function. |
 | 0013 | No counters: GROUP BY over covering per-entity indexes on modernc; 250 ms p95 at 1M; all-time totals warmed after ingest/sync/Apply, cold ≤ 1 s; cache keyed by `db_generation` (DB row, stats-changing writes). |
@@ -186,7 +186,7 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound allowlist (fake servers only in `e2e` builds); no secrets/PII in logs; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version + startup jobs done, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook; plain `.githooks`; a finding is accepted at confidence ≥ 50 + a failing test. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook; plain `.githooks`; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
 | 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |

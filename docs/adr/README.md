@@ -14,7 +14,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0007](0007-entities-and-match-keys.md) | Entities and match keys | Accepted |
 | [0008](0008-artist-credits.md) | Artist credits | Accepted (amended after the export scan) |
 | [0009](0009-track-and-release-identity.md) | Track and release identity | Accepted (amended: album artist of a multi-artist string) |
-| [0010](0010-folding-and-title-keys.md) | Folding and title keys (key version 1) | Accepted (amended: more edition, EP and bonus tags) |
+| [0010](0010-folding-and-title-keys.md) | Folding and title keys (key version 1) | Accepted (amended: more edition, EP and bonus tags; long runs of combining marks) |
 | [0011](0011-staged-edits.md) | Staged edits, Apply is final | Accepted |
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark) |
@@ -27,7 +27,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0020](0020-security-baseline.md) | Security baseline | Accepted |
 | [0021](0021-health-checks.md) | Health checks | Accepted |
 | [0022](0022-cover-art.md) | Cover art | Accepted |
-| [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted |
+| [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted (amended: the gate enforced; cfcheck) |
 | [0024](0024-config.md) | Configuration | Accepted |
 | [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups) |
 | [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge) |
