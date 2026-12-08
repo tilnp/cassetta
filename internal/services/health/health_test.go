@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/health"
 )
 
@@ -18,6 +19,8 @@ type fakeStore struct {
 	migErr      error
 	block       bool
 	sawDeadline bool
+	last        *persistence.SyncRun // nil: no finished sync
+	lastErr     error
 }
 
 func (f *fakeStore) Ping(ctx context.Context) error {
@@ -30,6 +33,13 @@ func (f *fakeStore) Ping(ctx context.Context) error {
 }
 
 func (f *fakeStore) MigrationsCurrent(context.Context) (bool, error) { return f.current, f.migErr }
+
+func (f *fakeStore) LastSync(context.Context) (persistence.SyncRun, bool, error) {
+	if f.last == nil {
+		return persistence.SyncRun{}, false, f.lastErr
+	}
+	return *f.last, true, f.lastErr
+}
 
 func TestReady(t *testing.T) {
 	cases := []struct {
@@ -53,7 +63,7 @@ func TestReady(t *testing.T) {
 				t.Fatalf("Ready = %v, want %v", rep.Ready, tc.ready)
 			}
 			if rep.LastSync != nil {
-				t.Fatalf("LastSync = %+v, want nil until M6", rep.LastSync)
+				t.Fatalf("LastSync = %+v, want nil before the first sync", rep.LastSync)
 			}
 			if !tc.store.sawDeadline {
 				t.Fatal("the store call had no deadline")
@@ -85,5 +95,29 @@ func TestHold(t *testing.T) {
 	second()
 	if !s.Ready(t.Context()).Ready {
 		t.Fatal("not ready after every hold was released")
+	}
+}
+
+// ADR-0021: lastSync is the latest finished sync that wasn't skipped; a failed one keeps the server ready, since the
+// stats work from the local database.
+func TestReadyReportsTheLastSync(t *testing.T) {
+	finished := time.Unix(1_765_000_000, 0)
+	for _, status := range []persistence.SyncStatus{persistence.SyncOK, persistence.SyncFailed} {
+		store := &fakeStore{current: true, last: &persistence.SyncRun{Status: status, FinishedAt: finished}}
+		rep := health.NewService(store, nil).Ready(t.Context())
+		want := health.LastSync{At: finished, OK: status == persistence.SyncOK}
+		if !rep.Ready || rep.LastSync == nil || *rep.LastSync != want {
+			t.Fatalf("%s: %+v, want ready with %+v", status, rep, want)
+		}
+	}
+}
+
+// A database that can't read the last sync is not ready; the reason is logged.
+func TestReadyLastSyncFails(t *testing.T) {
+	var buf bytes.Buffer
+	store := &fakeStore{current: true, lastErr: errors.New("no such table: sync_runs")}
+	rep := health.NewService(store, slog.New(slog.NewJSONHandler(&buf, nil))).Ready(t.Context())
+	if rep.Ready || rep.LastSync != nil || !strings.Contains(buf.String(), "sync_runs") {
+		t.Fatalf("%+v, log %s", rep, buf.String())
 	}
 }

@@ -1738,7 +1738,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       `make gen`
 - [x] 29. Handlers. Tests through the handler with the real service and the fake LB: trigger → 202 + `Location` →
       GET until done; the list; 409, 429 with `Retry-After`, 404
-- [ ] 30. `/readyz` `lastSync {at, ok}` from the latest finished run that wasn't skipped (`null` before the first); a
+- [x] 30. `/readyz` `lastSync {at, ok}` from the latest finished run that wasn't skipped (`null` before the first); a
       failed sync keeps 200. Tests
 - [ ] 31. `serve` wiring: the sync service and the scheduler, startup cleanup, shutdown (Close interrupts), the
       settings and timezone services wake the scheduler. Test through `serve` with an injected fake LB client
