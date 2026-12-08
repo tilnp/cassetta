@@ -1206,8 +1206,8 @@ Slices:
     login.
   - Q22: a client's hang-up is an aborted request at info level.
 - **Next:** the owner reviews PR #5. M5 after the merge.
-- **Open:** question 23 (identity keys and long runs of combining marks), found in the review below; it doesn't
-  block PR #5. One note for the owner: an existing hash of a password with a decomposed character (typed before this
+- **Open:** question 23 (identity keys and long runs of combining marks), found in the review below; the owner
+  answered it on 2026-12-08 (next section). One note for the owner: an existing hash of a password with a decomposed character (typed before this
   change) no longer verifies. Re-run `cassetta hash-password` for it; an ASCII or NFC password is unaffected.
 
 ### Review of the decision commits (2026-12-08)
@@ -1241,6 +1241,46 @@ lint exemption. One area. The `bug-reviewer` coverage manifest is complete: ever
   "č" looked like the composed one, and an editor normalizing the file would have silently weakened the tests. They
   are now `\u` escapes. A future `cfcheck` rule could refuse combining marks or non-NFC text in Go string literals
   (not done: it is a new repo-wide rule).
+
+### Owner decisions on the review (2026-12-08)
+
+- Refusing a password with more than 30 combining marks in a row (`ErrLongMarkRun`): confirmed.
+- **Question 23:**
+  - Fix `domain/keys` now, as key version 1: nothing is released and no data is deployed, so there is no version
+    bump.
+  - Re-pin the golden tables.
+  - Canonically equivalent spellings with more than 30 marks in a row key alike. ADR-0010 explains the approach.
+  - Escaped golden rows hold two such spellings with one key.
+- **`cfcheck`:**
+  - No raw combining mark (Mn, Me) or format character (Cf) in a Go string or rune literal anywhere in the repo;
+    write `\u` escapes.
+  - The allowlist may name only testdata files that need raw text, and none is expected.
+  - A test shows a raw decomposed "č" in a literal is caught.
+
+Slices:
+
+- [ ] `cfcheck` checks Go literals: `archtest.CheckGoLiterals` reports a raw Mn, Me or Cf character inside a string
+      or rune literal of any repo Go file, with its position. `GoLiteralAllowlist` is empty, and a test allows only
+      testdata paths in it.
+      - Tests: `TestCheckGoLiterals`:
+        - Reported: a raw decomposed "č" in a string literal, and a raw mark in a rune literal, a raw string, an
+          enclosing mark (Me) and a Cf.
+        - Not reported: a comment, an escape, a precomposed letter, a non-Go file, an allowlisted file.
+      - `TestRepoGoLiteralsHaveNoRawMarks`, which `make cfcheck` runs.
+      - The 5 raw marks in tests today (credits, keys ×2, resolve, search) become escapes.
+      - Docs: the Makefile, CLAUDE.md, the README and ADR-0023.
+- [ ] `golden.Escape` also escapes combining marks (Mn, Me).
+      - Test `TestEscape`: a decomposed "ö" gives `o\u0308`.
+      - The keys v1 table's decomposed "Björk" row is rewritten escaped and the table re-pinned. Key output is
+        unchanged, and the resolve table holds no raw mark.
+- [ ] `domain/keys`: canonically equivalent spellings with more than 30 combining marks in a row key alike, as key
+      version 1.
+      - Test `TestFoldLongMarkRuns`, failing first: pairs with the marks in another order, precomposed vs
+        decomposed, and a mark inside the run give the same `Fold`, `Track` and `Release` keys. Two marks of one
+        class in another order (not equivalent) stay apart.
+      - Escaped golden rows for two such spellings, each with one key; the table re-pinned.
+      - ADR-0010 explains the approach.
+- [ ] Docs: ADR-0010, the open question 23 row, the PR description and the handoff.
 
 ## M5 Export import
 
@@ -1401,7 +1441,7 @@ already known:
 On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
 from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Questions 20 to 22 come from the M4 review
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
-(2026-12-08) and is open.
+(2026-12-08); the owner answered it on 2026-12-08.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1429,4 +1469,4 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 | 20 | At most 2 password verifications run at once for all clients together, so a login flood from many rate-limit keys (an IPv6 /48 holds 65,536 /64s) can make the admin's own sign-in wait over 10 s and get 503 while it lasts (existing sessions keep working). Reserve a slot, e.g. for clients that signed in before? | Accepted risk: one shared queue; rate-limit `POST /api/session` at the reverse proxy (ADR-0015 amendment, 2026-12-07) | settled |
 | 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD; corrected later: -4 names NFC, -3 allowed NFKC or NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | Normalize: NFC under the stabilized-strings process (NIST SP 800-63B-4 section 3.1.1.2, UAX #15 section 12.1), in `hash-password` and at login; an unassigned code point is refused | settled |
 | 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | Info level with `aborted=true`; the connection is aborted, no 500 (ADR-0025 amendment) | settled |
-| 23 | `domain/keys.Fold` uses x/text's NFC, which inserts U+034F after 30 combining marks in a row: two canonically equivalent spellings of a name with such a run get different identity keys, so the same artist or title can become two entities (found in the M4 decision review; real names with that many marks in a row are rare). Fix it, which changes key output (key version 2 and a rebuild, ADR-0010/0028), or accept it? | | open |
+| 23 | `domain/keys.Fold` uses x/text's NFC, which inserts U+034F after 30 combining marks in a row: two canonically equivalent spellings of a name with such a run get different identity keys, so the same artist or title can become two entities (found in the M4 decision review; real names with that many marks in a row are rare). Fix it, which changes key output (key version 2 and a rebuild, ADR-0010/0028), or accept it? | Fix it now as key version 1 (nothing released, no deployed data: no bump), re-pin the golden tables; ADR-0010 explains the approach (owner, 2026-12-08) | settled |
