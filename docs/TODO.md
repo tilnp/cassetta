@@ -1686,7 +1686,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       and loopback is refused; only `-tags e2e` reads `CASSETTA_E2E_LB_BASE_URL` and allows loopback. Test in the
       default build: with the variable set, the client still targets the real host and refuses loopback. Test with
       `-tags e2e` (`make go-test` runs the package with the tag too): the variable is used
-- [ ] 7. `lbclient.Listens`: one page by `max_ts` and `count` (never `min_ts`), the username escaped as a path
+- [x] 7. `lbclient.Listens`: one page by `max_ts` and `count` (never `min_ts`), the username escaped as a path
       segment, the User-Agent, the body capped and decoded strictly to raw listen objects; 404 → `ErrUserNotFound`,
       another status or a bad body → `ErrUpstream`. Tests per case, incl. a username with `/`, `?`, `#` and `%`
 - [ ] 8. Pacing: requests at least 1 s apart, and `X-RateLimit-Remaining: 0` waits `X-RateLimit-Reset-In`. Tests with
