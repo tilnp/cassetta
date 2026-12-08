@@ -8,6 +8,7 @@ import (
 	"errors"
 	"math"
 	"strconv"
+	"strings"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 )
@@ -91,11 +92,22 @@ func (a *lbAdditionalInfo) apply(r *Raw) error {
 	if r.ArtistNames, ok = stringList(a.ArtistNames); !ok {
 		return ErrMalformed
 	}
-	r.ReleaseArtistName = a.ReleaseArtistName
-	r.ReleaseGroupMBID = a.ReleaseGroupMBID
-	ms, ok := number(a.DurationMS)
+	releaseArtists, ok := stringList(a.ReleaseArtistNames)
 	if !ok {
 		return ErrMalformed
+	}
+	r.ReleaseArtistName = a.ReleaseArtistName
+	if r.ReleaseArtistName == "" {
+		r.ReleaseArtistName = strings.Join(releaseArtists, ", ")
+	}
+	r.ReleaseGroupMBID = a.ReleaseGroupMBID
+	ms, okMS := number(a.DurationMS)
+	s, okS := number(a.Duration)
+	if !okMS || !okS {
+		return ErrMalformed
+	}
+	if math.IsNaN(ms) { // duration_ms decides when it is sent, else duration in seconds
+		ms = s * 1000
 	}
 	r.DurationMS = durationMS(ms)
 	return nil
