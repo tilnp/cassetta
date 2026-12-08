@@ -73,10 +73,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	default:
+		if cmd, ok := extraCommands[args[0]]; ok {
+			return cmd(args[1:], stdout, stderr)
+		}
 		_, _ = fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
 		return 2
 	}
 }
+
+// extraCommands are the commands of a special build: an e2e build adds fake-lb (ADR-0020); the default build none.
+var extraCommands = map[string]func(args []string, stdout, stderr io.Writer) int{}
 
 // serve runs the server until SIGTERM or SIGINT, then shuts down gracefully (exit 0).
 func serve(stderr io.Writer) int {

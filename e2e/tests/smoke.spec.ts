@@ -26,5 +26,7 @@ test("a deep link serves the app shell", async ({ page }) => {
 test("the server is ready", async ({ request }) => {
   const response = await request.get("/readyz");
   expect(response.status()).toBe(200);
-  expect(await response.json()).toMatchObject({ status: "ok", lastSync: null });
+  const body = await response.json();
+  expect(body).toMatchObject({ status: "ok" });
+  expect(body).toHaveProperty("lastSync"); // null until the sync test has run: the files run in parallel
 });

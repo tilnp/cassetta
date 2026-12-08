@@ -11,6 +11,10 @@ process.env["E2E_DATA_DIR"] ??= mkdtempSync(join(tmpdir(), "cassetta-e2e-"));
 const dataDir = process.env["E2E_DATA_DIR"];
 const port = process.env["E2E_PORT"] ?? "18080";
 const baseURL = `http://127.0.0.1:${port}`;
+// The fake ListenBrainz (`cassetta-e2e fake-lb`, an e2e build only): the server syncs with it, never with LB.
+const lbPort = process.env["E2E_LB_PORT"] ?? "18081";
+const lbBaseURL = `http://127.0.0.1:${lbPort}`;
+export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
 
 // Test-only admin credentials (ADR-0015): the hash (cheapest accepted argon2id parameters) of this password.
 export const adminPassword = "e2e admin password, test only";
@@ -24,19 +28,31 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: "../bin/cassetta-e2e serve",
-    url: `${baseURL}/readyz`,
-    reuseExistingServer: false,
-    timeout: 30_000,
-    stdout: "ignore",
-    stderr: "pipe",
-    env: {
-      CASSETTA_ADMIN_PASSWORD_HASH: adminPasswordHash,
-      CASSETTA_DATA_DIR: dataDir,
-      CASSETTA_LISTEN_ADDR: `127.0.0.1:${port}`,
-      CASSETTA_SECURE_COOKIES: "false",
-      CASSETTA_LOG_LEVEL: "warn",
+  webServer: [
+    {
+      command: "../bin/cassetta-e2e fake-lb",
+      url: `${lbBaseURL}/1/user/${lbUser}/listen-count`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      stdout: "ignore",
+      stderr: "pipe",
+      env: { CASSETTA_E2E_FAKE_LB_ADDR: `127.0.0.1:${lbPort}` },
     },
-  },
+    {
+      command: "../bin/cassetta-e2e serve",
+      url: `${baseURL}/readyz`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      stdout: "ignore",
+      stderr: "pipe",
+      env: {
+        CASSETTA_ADMIN_PASSWORD_HASH: adminPasswordHash,
+        CASSETTA_DATA_DIR: dataDir,
+        CASSETTA_LISTEN_ADDR: `127.0.0.1:${port}`,
+        CASSETTA_SECURE_COOKIES: "false",
+        CASSETTA_LOG_LEVEL: "warn",
+        CASSETTA_E2E_LB_BASE_URL: lbBaseURL,
+      },
+    },
+  ],
 });
