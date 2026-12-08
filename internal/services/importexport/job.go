@@ -1,0 +1,189 @@
+package importexport
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/lbexport"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// Error classes of a failed import (import_jobs.error): fixed names, never input or a library's text (ADR-0025).
+const (
+	ClassInvalidArchive   = "invalid_archive"    // corrupt, truncated, unsafe or nested (lbexport.ErrArchive)
+	ClassTooLarge         = "too_large"          // over an uncompressed size limit
+	ClassLineTooLong      = "line_too_long"      // a line over the length limit
+	ClassTooManyMalformed = "too_many_malformed" // more malformed lines than MaxMalformed
+	ClassInterrupted      = "interrupted"        // the server stopped while it ran
+	ClassInternal         = "internal"           // anything else: the server log has the detail
+)
+
+var errTooManyMalformed = errors.New("importexport: more malformed lines than the limit")
+
+// errorClass names what made an import fail.
+func errorClass(err error) string {
+	switch {
+	case errors.Is(err, errTooManyMalformed):
+		return ClassTooManyMalformed
+	case errors.Is(err, lbexport.ErrLineTooLong):
+		return ClassLineTooLong
+	case errors.Is(err, lbexport.ErrTooLarge):
+		return ClassTooLarge
+	case errors.Is(err, lbexport.ErrArchive):
+		return ClassInvalidArchive
+	case errors.Is(err, context.Canceled):
+		return ClassInterrupted
+	default:
+		return ClassInternal
+	}
+}
+
+// job is a started import: its row, its account, the open upload and the job lock it holds.
+type job struct {
+	id      int64
+	account int64
+	file    *os.File
+	archive *lbexport.Archive
+	release func() error
+}
+
+// finishTimeout bounds the bookkeeping after an import, which runs even when the import's context was canceled.
+const finishTimeout = 30 * time.Second
+
+// run imports the archive (ADR-0018): a verify pass reads every line under every limit before anything is written,
+// then the ingest pass stores the listens in batches through IngestBatch as an export, storing the progress after
+// each. Then it refreshes the planner's statistics if anything was inserted, records the outcome, deletes the
+// upload and releases the job lock, whatever happened.
+func (s *Service) run(ctx context.Context, j job) {
+	start := s.opts.Now()
+	report := persistence.ImportProgress{Rejected: map[listen.Reason]int64{}}
+	err := s.importArchive(ctx, j, &report)
+
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
+	defer cancel()
+	if report.Inserted > 0 {
+		if berr := s.store.AfterBulkWrite(bg, persistence.BulkImport); berr != nil { // the listens are stored
+			s.opts.Logger.WarnContext(bg, "statistics refresh after the import failed", "job", j.id, "err", berr.Error())
+		}
+	}
+	status, class := persistence.ImportOK, ""
+	if err != nil {
+		status, class = persistence.ImportFailed, errorClass(err)
+	}
+	if ferr := s.store.FinishImportJob(bg, j.id, status, class, report, s.opts.Now()); ferr != nil {
+		s.opts.Logger.ErrorContext(bg, "the import's outcome was not stored", "job", j.id, "err", ferr.Error())
+	}
+	s.cleanUp(bg, j)
+	s.logOutcome(bg, j.id, status, class, err, report, s.opts.Now().Sub(start))
+}
+
+// importArchive runs the two passes.
+func (s *Service) importArchive(ctx context.Context, j job, report *persistence.ImportProgress) error {
+	total, err := s.verify(ctx, j.archive)
+	if err != nil {
+		return err
+	}
+	if err := s.store.SetImportTotal(ctx, j.id, total); err != nil {
+		return err
+	}
+	return s.ingest(ctx, j, report)
+}
+
+// verify walks every listen line and decodes it, writing nothing: every limit and the malformed-line cap hold for the
+// whole archive before the first listen is stored. It returns the number of lines.
+func (s *Service) verify(ctx context.Context, a *lbexport.Archive) (int64, error) {
+	var total, malformed int64
+	err := a.Walk(ctx, func(line []byte) error {
+		total++
+		if _, err := listen.DecodeLB(line); err != nil {
+			if malformed++; malformed > s.opts.MaxMalformed {
+				return errTooManyMalformed
+			}
+		}
+		return nil
+	})
+	return total, err
+}
+
+// ingest walks the lines again and stores them in batches; a malformed line is rejected under its reason.
+func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportProgress) error {
+	batch := make([]listen.Raw, 0, s.opts.BatchSize)
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		res, err := s.ingester.IngestBatch(ctx, j.account, listen.OriginExport, batch)
+		if err != nil {
+			return err
+		}
+		batch = batch[:0]
+		report.Inserted += int64(res.Inserted)
+		for reason, n := range res.Rejected {
+			report.Rejected[reason] += int64(n)
+		}
+		return s.store.UpdateImportProgress(ctx, j.id, *report)
+	}
+	err := j.archive.Walk(ctx, func(line []byte) error {
+		report.Listens++
+		raw, err := listen.DecodeLB(line)
+		if errors.Is(err, listen.ErrMalformed) {
+			report.Rejected[listen.ReasonMalformed]++
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if batch = append(batch, raw); len(batch) == s.opts.BatchSize {
+			return flush()
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return flush()
+}
+
+// cleanUp closes and deletes the upload and releases the job lock.
+func (s *Service) cleanUp(ctx context.Context, j job) {
+	if err := j.file.Close(); err != nil {
+		s.opts.Logger.WarnContext(ctx, "the upload was not closed cleanly", "job", j.id, "err", err.Error())
+	}
+	if err := os.Remove(j.file.Name()); err != nil && !errors.Is(err, os.ErrNotExist) {
+		// The path is ours (TmpDir and a random name), not the client's; CleanUp removes it at the next start.
+		s.opts.Logger.ErrorContext(ctx, "the upload was not deleted", "job", j.id, "err", err.Error())
+	}
+	if err := j.release(); err != nil {
+		s.opts.Logger.WarnContext(ctx, "the job lock was not released cleanly", "job", j.id, "err", err.Error())
+	}
+}
+
+// logOutcome logs counts and the error class, never a listen or a name (ADR-0020). An internal error's chain is
+// logged: it comes from the database or the file system, never from the archive.
+func (s *Service) logOutcome(ctx context.Context, id int64, status persistence.ImportStatus, class string, err error,
+	report persistence.ImportProgress, took time.Duration,
+) {
+	rejected := make([]any, 0, len(listen.Reasons))
+	for _, r := range listen.Reasons {
+		if n := report.Rejected[r]; n > 0 {
+			rejected = append(rejected, slog.Int64(string(r), n))
+		}
+	}
+	attrs := []any{
+		"job", id, "status", string(status), "listens", report.Listens, "inserted", report.Inserted,
+		slog.Group("rejected", rejected...), "ms", took.Milliseconds(),
+	}
+	switch class {
+	case "":
+		s.opts.Logger.InfoContext(ctx, "import finished", attrs...)
+	case ClassInternal:
+		s.opts.Logger.ErrorContext(ctx, "import failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
+	default:
+		s.opts.Logger.InfoContext(ctx, "import failed", append(attrs, "class", class)...)
+	}
+}

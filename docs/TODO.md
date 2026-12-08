@@ -1359,7 +1359,7 @@ Choices made inside the ADRs (the PR lists them):
       export → 400 `export`, no current account → 409; the temp file removed. Tests
 - [ ] 16. Username: a mismatch without confirmation → 400, nothing written, temp removed; with it the job starts; case
       is ignored. Tests
-- [ ] 17. Job: verify pass, then `export` batches through `IngestBatch`, progress per batch, final report (read,
+- [x] 17. Job: verify pass, then `export` batches through `IngestBatch`, progress per batch, final report (read,
       inserted, rejected per reason, duplicates = read − inserted − rejected), then `AfterBulkWrite(import)`. Test:
       re-importing the same export inserts 0 and changes no row
 - [ ] 18. Temp upload deleted when the job ends (success and failure) and at startup; `Close` cancels a running job

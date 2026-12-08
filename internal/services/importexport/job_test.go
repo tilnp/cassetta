@@ -1,0 +1,165 @@
+package importexport
+
+import (
+	"context"
+	"errors"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// spy records what the job writes besides the listens.
+type spy struct {
+	Store
+	mu       chan struct{} // a one-slot mutex usable from the job's goroutine
+	totals   []int64
+	progress []persistence.ImportProgress
+	bulk     []persistence.BulkKind
+}
+
+func newSpy(s Store) *spy { return &spy{Store: s, mu: make(chan struct{}, 1)} }
+
+func (s *spy) SetImportTotal(ctx context.Context, id, total int64) error {
+	s.mu <- struct{}{}
+	s.totals = append(s.totals, total)
+	<-s.mu
+	return s.Store.SetImportTotal(ctx, id, total)
+}
+
+func (s *spy) UpdateImportProgress(ctx context.Context, id int64, p persistence.ImportProgress) error {
+	s.mu <- struct{}{}
+	s.progress = append(s.progress, persistence.ImportProgress{Listens: p.Listens, Inserted: p.Inserted})
+	<-s.mu
+	return s.Store.UpdateImportProgress(ctx, id, p)
+}
+
+func (s *spy) AfterBulkWrite(ctx context.Context, kind persistence.BulkKind) error {
+	s.mu <- struct{}{}
+	s.bulk = append(s.bulk, kind)
+	<-s.mu
+	return s.Store.AfterBulkWrite(ctx, kind)
+}
+
+// spied gives the fixture's service a spy store.
+func spied(f *fixture) *spy {
+	s := newSpy(f.svc.store)
+	f.svc.store = s
+	return s
+}
+
+func TestRunImportsTheExport(t *testing.T) {
+	f := newFixture(t)
+	s := spied(&f)
+	j := f.openJob(t, sample(t))
+	f.svc.run(t.Context(), j)
+
+	got := f.job(t, j.id)
+	if got.Status != persistence.ImportOK || got.Error != "" || !got.Counted || got.Total != 5 || got.Listens != 5 ||
+		got.Inserted != 4 || len(got.Rejected) != 0 || got.FinishedAt.IsZero() {
+		t.Fatalf("job = %+v", got)
+	}
+	if n := f.count(t, "SELECT count(*) FROM listens WHERE origin = 'export'"); n != 4 {
+		t.Fatalf("%d listens stored, want 4 (one line is a duplicate)", n)
+	}
+	if _, err := os.Stat(j.file.Name()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the upload is still there: %v", err)
+	}
+	if !f.lockFree(t) {
+		t.Fatal("the job lock is still held")
+	}
+	// The total is known before the first batch; progress is stored after every batch of 3.
+	want := []persistence.ImportProgress{{Listens: 3, Inserted: 3}, {Listens: 5, Inserted: 4}}
+	if !slices.Equal(s.totals, []int64{5}) || !reflect.DeepEqual(s.progress, want) {
+		t.Fatalf("totals %v, progress %+v; want [5], %+v", s.totals, s.progress, want)
+	}
+	if !slices.Equal(s.bulk, []persistence.BulkKind{persistence.BulkImport}) {
+		t.Fatalf("AfterBulkWrite calls %v, want one import", s.bulk)
+	}
+}
+
+// An import duplicate changes nothing (ADR-0006): re-importing the same export inserts nothing and changes no row,
+// db_generation included, and refreshes no statistics.
+func TestReimportChangesNothing(t *testing.T) {
+	f := newFixture(t)
+	f.svc.run(t.Context(), f.openJob(t, sample(t)))
+	before := f.rows(t)
+	s := spied(&f)
+	j := f.openJob(t, sample(t))
+	f.svc.run(t.Context(), j)
+	if got := f.job(t, j.id); got.Status != persistence.ImportOK || got.Listens != 5 || got.Inserted != 0 || len(got.Rejected) != 0 {
+		t.Fatalf("re-import: %+v", got)
+	}
+	if after := f.rows(t); !slices.Equal(before, after) {
+		t.Fatalf("re-import changed rows:\nbefore %q\nafter  %q", before, after)
+	}
+	if len(s.bulk) != 0 {
+		t.Fatalf("AfterBulkWrite after an import that inserted nothing: %v", s.bulk)
+	}
+}
+
+// The report counts rejections per reason; duplicates are read − inserted − rejected.
+func TestRunReportsRejections(t *testing.T) {
+	f := newFixture(t)
+	data := exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": {
+		line(1678376068, "A", "T1"),
+		`{"listened_at": 1678376069.5, "recording_msid": "m", "track_metadata": {"artist_name": "A", "track_name": "T"}}`,
+		`{"listened_at": 1678376070, "track_metadata": {"artist_name": "A", "track_name": "T"}}`,
+		`{"listened_at": 1678376071, "recording_msid": "m", "track_metadata": {"artist_name": " ", "track_name": "T"}}`,
+		`{"listened_at": "x", "recording_msid": "m"}`,
+		`not json`, `{"recording_msid": 5}`,
+		line(1678376068, "A", "T1"),
+	}})
+	j := f.openJob(t, data)
+	f.svc.run(t.Context(), j)
+	got := f.job(t, j.id)
+	want := map[listen.Reason]int64{
+		listen.ReasonFractional: 1, listen.ReasonMissingMSID: 1, listen.ReasonBlankArtist: 1,
+		listen.ReasonInvalidListenedAt: 1, listen.ReasonMalformed: 2,
+	}
+	if got.Status != persistence.ImportOK || got.Listens != 8 || got.Inserted != 1 || !reflect.DeepEqual(got.Rejected, want) {
+		t.Fatalf("job = %+v; want 8 read, 1 inserted, rejected %v (1 duplicate)", got, want)
+	}
+}
+
+// The verify pass reads the whole archive before anything is written: a problem in the last file fails the import
+// with no listen stored (ADR-0018).
+func TestRunVerifiesBeforeWriting(t *testing.T) {
+	cases := map[string]struct {
+		last  []string
+		class string
+		opts  func(*Options)
+	}{
+		"a line over the limit": {last: []string{strings.Repeat("x", 300)}, class: ClassLineTooLong, opts: func(o *Options) { o.Limits.MaxLineBytes = 299 }},
+		"too many malformed":    {last: []string{"x", "y", "z"}, class: ClassTooManyMalformed, opts: func(o *Options) { o.MaxMalformed = 2 }},
+		"over the total":        {last: []string{strings.Repeat("x", 200)}, class: ClassTooLarge, opts: func(o *Options) { o.Limits.MaxTotalBytes = 1000 }},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, func(o *Options) { o.Limits = defaultLimits(); c.opts(o) })
+			s := spied(&f)
+			data := exportZip(t, "rob", map[string][]string{
+				"listens/2023/3.jsonl": {line(1678376068, "A", "T1"), line(1678376069, "A", "T2"), line(1678376070, "A", "T3")},
+				"listens/2023/4.jsonl": c.last,
+			})
+			j := f.openJob(t, data)
+			f.svc.run(t.Context(), j)
+			if got := f.job(t, j.id); got.Status != persistence.ImportFailed || got.Error != c.class || got.Counted {
+				t.Fatalf("job = %+v, want failed %s before counting", got, c.class)
+			}
+			if n := f.count(t, "SELECT count(*) FROM listens"); n != 0 {
+				t.Fatalf("%d listens written", n)
+			}
+			if len(s.bulk) != 0 || len(s.progress) != 0 {
+				t.Fatalf("wrote progress %v or refreshed statistics %v", s.progress, s.bulk)
+			}
+			if _, err := os.Stat(j.file.Name()); !errors.Is(err, os.ErrNotExist) || !f.lockFree(t) {
+				t.Fatalf("the upload is left (%v) or the lock held", err)
+			}
+		})
+	}
+}
