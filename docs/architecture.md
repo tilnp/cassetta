@@ -128,7 +128,11 @@ may carry usernames or secrets (ADR-0020). The request id is also the `X-Request
 panic logs its value and stack (`panic`); the response body stays generic. Sign-ins log `admin signed in`,
 `login failed`, `login rate limited` and `admin signed out`, never the password, the token or the client's address;
 `setup complete` logs the account id, never the username. A panic after the response has started
-aborts the connection (`http.ErrAbortHandler`), so the client never takes a truncated body for a complete one.
+aborts the connection (`http.ErrAbortHandler`), so the client never takes a truncated body for a complete one. A
+client that hangs up while its request waits (a cancellation error, and the request's own context canceled) is no
+server error: the error writer logs `request canceled by the client` at debug and aborts the connection the same
+way, so the `request` line says `aborted: true` with status 0 at info, and nothing is logged as a 500 (ADR-0025). A
+cancellation while the client is still there stays a 500.
 
 ## Runtime layout
 

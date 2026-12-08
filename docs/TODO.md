@@ -1186,10 +1186,12 @@ Slices:
       `password.MinChars`/`MaxChars`, and `password.MaxBytes` (16 bytes a character: a test checks every assigned
       character's decomposition) bounds the raw input, so 1,024 Hangul syllables typed as jamo fit; the spec's
       password description says NFC (`TestALoginTypedDecomposedSignsIn`)
-- [ ] A client's hang-up: the error writer aborts the connection (`http.ErrAbortHandler`) instead of writing a 500
+- [x] A client's hang-up: the error writer aborts the connection (`http.ErrAbortHandler`) instead of writing a 500
       when the error is a cancellation and the request's own context was canceled; the access log line is info with
       `aborted=true`, and no error-level line is written. Tests: a canceled login waiting for a verification slot;
-      a server-side cancellation with the client still there stays a 500
+      a server-side cancellation with the client still there stays a 500. Done: `hangup_test.go` (a real server and
+      client: info, aborted, status 0, no warn or error line), and in `services/auth` the canceled login returns the
+      cancellation, not the 503 (`TestACanceledLoginWaitingForASlotReturnsTheCancellation`)
 - [ ] ADR-0015 (normalization), ADR-0025 (hang-ups), CLAUDE.md (the lint rule and the digest), README, the PR
       description
 ## M5 Export import

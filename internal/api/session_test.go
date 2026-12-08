@@ -22,12 +22,15 @@ import (
 
 const issuedToken = "issued-token"
 
-// fakeAuth signs in with "right"; "limited" is rate limited, "busy" unavailable, anything else fails with a text
-// that names the password (the API must not pass it on).
+// fakeAuth signs in with "right"; "limited" is rate limited, "busy" unavailable, "hangup" waits for the request to
+// end (as Login does while it waits for a verification slot) and returns its cancellation, "canceled inside" returns
+// a cancellation of the server's own; anything else fails with a text that names the password (the API must not pass
+// it on).
 type fakeAuth struct {
 	mu      sync.Mutex
 	logins  []string // client|password|previous
 	logouts []string
+	entered chan struct{} // "hangup" sends on it, if set, before it waits
 }
 
 func (f *fakeAuth) Authenticate(_ context.Context, token string) (access.Role, error) {
@@ -37,7 +40,7 @@ func (f *fakeAuth) Authenticate(_ context.Context, token string) (access.Role, e
 	return access.Guest, nil
 }
 
-func (f *fakeAuth) Login(_ context.Context, client, pw, previous string) (auth.Issued, error) {
+func (f *fakeAuth) Login(ctx context.Context, client, pw, previous string) (auth.Issued, error) {
 	f.mu.Lock()
 	f.logins = append(f.logins, client+"|"+pw+"|"+previous)
 	f.mu.Unlock()
@@ -48,6 +51,14 @@ func (f *fakeAuth) Login(_ context.Context, client, pw, previous string) (auth.I
 		return auth.Issued{}, &errs.RateLimitedError{RetryAfter: 1500 * time.Millisecond}
 	case "busy":
 		return auth.Issued{}, fmt.Errorf("auth: no verification slot: %w", errs.ErrUnavailable)
+	case "hangup":
+		if f.entered != nil {
+			f.entered <- struct{}{}
+		}
+		<-ctx.Done()
+		return auth.Issued{}, ctx.Err()
+	case "canceled inside":
+		return auth.Issued{}, fmt.Errorf("auth: a job of the server's own: %w", context.Canceled)
 	default:
 		return auth.Issued{}, fmt.Errorf("auth: %q is wrong: %w", pw, errs.ErrUnauthorized)
 	}
