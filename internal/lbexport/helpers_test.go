@@ -77,6 +77,9 @@ func writeEOCD(b []byte, e eocd) []byte {
 }
 
 // open opens b with the default limits.
+// bytesReader reads b.
+func bytesReader(b []byte) *bytes.Reader { return bytes.NewReader(b) }
+
 func open(b []byte) (*lbexport.Archive, error) {
 	return lbexport.Open(bytes.NewReader(b), int64(len(b)), lbexport.DefaultLimits())
 }

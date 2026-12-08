@@ -1341,7 +1341,7 @@ Choices made inside the ADRs (the PR lists them):
       `user.json` and `listens/**.jsonl` are read. Test per rule
 - [x] 5. Bounded reader: uncompressed bytes counted while reading, per entry and in total. Test: a header that lies
       (claims 4 GiB, or less than the data) is caught
-- [ ] 6. `user.json`: bounded, strict, `username` required. Tests: missing, wrong type, oversize
+- [x] 6. `user.json`: bounded, strict, `username` required. Tests: missing, wrong type, oversize
 - [ ] 7. JSONL line reader: maximum line length (exact boundary), CRLF, blank lines skipped, a last line without a
       newline; a longer line → an error. Tests
 - [ ] 8. Walk: every line of the listen entries in archive order, through the bounded reader; an entry whose data
