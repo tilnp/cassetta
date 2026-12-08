@@ -172,3 +172,31 @@ func TestMaxBytesHoldsEverySpellingOfMaxChars(t *testing.T) {
 		t.Fatalf("the longest decomposition is %d code points: the scan saw too little (U+1F82 has 4)", longest)
 	}
 }
+
+// x/text's NFC follows UAX #15's Stream-Safe Text Format: after 30 non-starters in a row it inserts U+034F, which is
+// not in the input, and no reordering crosses it, so canonically equivalent spellings could normalize apart. Normalize
+// refuses such a password: every password it accepts is in true NFC, and every spelling of it hashes alike.
+func TestNormalizeRefusesARunTheStreamSafeFormatWouldSplit(t *testing.T) {
+	for _, pw := range []string{
+		"a" + strings.Repeat("́", 30) + "̣",
+		"ạ" + strings.Repeat("́", 30), // the same password, another order
+		"a" + strings.Repeat("́", 31),
+		"a" + strings.Repeat("́", 15) + "ﾞ" + strings.Repeat("́", 15), // U+FF9E counts by NFKD
+	} {
+		if got, err := password.Normalize(pw); !errors.Is(err, password.ErrLongMarkRun) {
+			t.Errorf("Normalize(%+q) = %+q, %v; want ErrLongMarkRun", pw, got, err)
+		}
+		if _, err := password.Chars(pw); !errors.Is(err, password.ErrLongMarkRun) {
+			t.Errorf("Chars(%+q): %v, want ErrLongMarkRun", pw, err)
+		}
+	}
+	// Up to the limit, the spellings normalize alike and nothing is inserted; a U+034F typed is kept.
+	a, errA := password.Normalize("a" + strings.Repeat("́", 29) + "̣")
+	b, errB := password.Normalize("ạ" + strings.Repeat("́", 29))
+	if errA != nil || errB != nil || a != b || strings.Contains(a, "͏") {
+		t.Fatalf("30 marks: %+q, %v and %+q, %v; want one NFC form without U+034F", a, errA, b, errB)
+	}
+	if got, err := password.Normalize("x͏y͏"); err != nil || got != "x͏y͏" {
+		t.Fatalf("a typed U+034F: %+q, %v", got, err)
+	}
+}

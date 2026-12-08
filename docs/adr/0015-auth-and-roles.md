@@ -49,6 +49,9 @@ The decision above left the parameters open. M4 fixes them; each is checked by a
     17.0.0) leaves unassigned, noncharacters included: a later version could normalize it differently and lock the
     password out. A newer version only assigns more, and NFC is stable for assigned code points, so an `x/text`
     update keeps every hash verifying.
+  - x/text's NFC follows the Stream-Safe Text Format: after 30 combining marks (non-starters) in a row it inserts a
+    U+034F, which would keep canonically equivalent spellings apart. So a password with such a run is refused too:
+    every accepted one is in true NFC.
   - `hash-password` refuses such a password or invalid UTF-8 (exit 1, a fixed message); at login it fails like a
     wrong one.
   - Lengths count code points of the NFC form (NIST counts each code point as one character): 15 to 1,024 for

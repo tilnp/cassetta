@@ -197,3 +197,12 @@ func TestHashPasswordNamesAnUnassignedCharacter(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q; want 1, %q", code, errOut, want)
 	}
 }
+
+// More than 30 combining marks in a row can't be put in NFC by x/text (ADR-0015): a fixed message, exit 1.
+func TestHashPasswordRefusesALongRunOfMarks(t *testing.T) {
+	code, out, errOut := runHashPassword(t, pipe("long enough secret a"+strings.Repeat("́", 31)+"\n"))
+	want := "cassetta hash-password: the password has more than 30 combining marks in a row\n"
+	if code != 1 || out != "" || errOut != want {
+		t.Fatalf("exit %d, stdout %q, stderr %q; want 1, nothing, %q", code, out, errOut, want)
+	}
+}
