@@ -2,6 +2,8 @@
 /local/
 .env
 *.env.local
+# Personal Claude Code settings (hooks, permissions); .claude/settings.json is the shared one.
+/.claude/settings.local.json
 
 # Data
 /data/

@@ -3,17 +3,5 @@
     "commit": "Co-Authored-By: Claude <noreply@anthropic.com>",
     "pr": "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
     "sessionUrl": false
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "notify-send 'Claude Code' \"Finished at $(date '+%H:%M:%S'). Hibernating in 2 minutes.\" && sleep 2m && systemctl hibernate"
-          }
-        ]
-      }
-    ]
   }
 }
