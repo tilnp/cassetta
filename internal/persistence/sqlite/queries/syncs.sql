@@ -27,3 +27,9 @@ FROM sync_runs WHERE status IN ('ok', 'failed') ORDER BY finished_at DESC, id DE
 
 -- name: FailInterruptedSyncs :execrows
 UPDATE sync_runs SET status = 'failed', error = ?, finished_at = ? WHERE status = 'running';
+
+-- name: NewestListenedAt :one
+SELECT listened_at FROM listens WHERE account_id = ? ORDER BY listened_at DESC LIMIT 1;
+
+-- name: CountListens :one
+SELECT COUNT(*) FROM listens WHERE account_id = ?;

@@ -1702,7 +1702,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 12. Sync run store: create (running or skipped), progress, finish (ok or failed with a class, counts,
       `lb_count`/`local_count`), read, the latest runs of an account, the latest finished non-skipped run, fail the
       interrupted ones. Tests
-- [ ] 13. Listen queries for sync: the account's newest `listened_at` and listen count. Tests
+- [x] 13. Listen queries for sync: the account's newest `listened_at` and listen count. Tests
 - [ ] 14. `ingest.IngestTx`: a batch inside the caller's transaction (`IngestBatch` wraps it). Test: two batches in
       one transaction that then fails leave nothing
 - [ ] 15. Incremental sync job: from now back to the newest stored listen − 7 days, each page through `IngestTx`

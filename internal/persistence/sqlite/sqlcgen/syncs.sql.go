@@ -10,6 +10,17 @@ import (
 	"database/sql"
 )
 
+const countListens = `-- name: CountListens :one
+SELECT COUNT(*) FROM listens WHERE account_id = ?
+`
+
+func (q *Queries) CountListens(ctx context.Context, accountID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countListens, accountID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createSyncRun = `-- name: CreateSyncRun :one
 INSERT INTO sync_runs (account_id, mode, status, started_at, finished_at) VALUES (?, ?, ?, ?, ?) RETURNING id
 `
@@ -118,6 +129,17 @@ func (q *Queries) LastSync(ctx context.Context) (SyncRun, error) {
 		&i.Error,
 	)
 	return i, err
+}
+
+const newestListenedAt = `-- name: NewestListenedAt :one
+SELECT listened_at FROM listens WHERE account_id = ? ORDER BY listened_at DESC LIMIT 1
+`
+
+func (q *Queries) NewestListenedAt(ctx context.Context, accountID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, newestListenedAt, accountID)
+	var listened_at int64
+	err := row.Scan(&listened_at)
+	return listened_at, err
 }
 
 const syncRun = `-- name: SyncRun :one
