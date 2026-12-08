@@ -84,3 +84,32 @@ func TestLineReaderPassesReadErrorsOn(t *testing.T) {
 		t.Fatalf("err = %v, want the read error", err)
 	}
 }
+
+// FuzzLineReader compares the reader with a plain split (ADR-0023): the same lines until the first one over the
+// limit, which is ErrLineTooLong.
+func FuzzLineReader(f *testing.F) {
+	for _, s := range []string{"", "a\nb", "a\r\nb\r\n", "\n \t\n", "0123456789\n0123456789a\n", "a\r\r\n", "\r"} {
+		f.Add(s, 10)
+	}
+	f.Fuzz(func(t *testing.T, in string, maxLine int) {
+		if maxLine < 1 || maxLine > 1<<12 {
+			return
+		}
+		var want []string
+		tooLong := false
+		for _, line := range strings.Split(in, "\n") {
+			line = strings.TrimSuffix(line, "\r")
+			if len(line) > maxLine {
+				tooLong = true
+				break
+			}
+			if strings.Trim(line, " \t") != "" {
+				want = append(want, line)
+			}
+		}
+		got, err := readLines(iotest.HalfReader(strings.NewReader(in)), maxLine)
+		if tooLong != errors.Is(err, ErrLineTooLong) || (!tooLong && err != nil) || !slices.Equal(got, want) {
+			t.Fatalf("%q (max %d): %q, %v; want %q, too long %v", in, maxLine, got, err, want, tooLong)
+		}
+	})
+}
