@@ -99,3 +99,35 @@ func TestStartNeedsACurrentAccount(t *testing.T) {
 	}
 	refusedCleanly(t, f)
 }
+
+// An export of another ListenBrainz user needs the confirmation (ADR-0016): without it a 400 that names the
+// parameter, before anything is written; case is ignored.
+func TestStartChecksTheUsername(t *testing.T) {
+	other := exportZip(t, "someone", map[string][]string{"listens/2023/3.jsonl": {line(1678376068, "Artist A", "Song 1")}})
+	f := newFixture(t)
+	_, err := f.svc.Start(adminCtx(t), bytes.NewReader(other), false)
+	var ve *errs.ValidationError
+	if !errors.As(err, &ve) || len(ve.Fields) != 1 ||
+		ve.Fields[0] != (errs.FieldError{Path: "confirmUsernameMismatch", Rule: "usernameMismatch"}) {
+		t.Fatalf("err = %v, want 400 confirmUsernameMismatch usernameMismatch", err)
+	}
+	if strings.Contains(err.Error(), "someone") || strings.Contains(f.log.String(), "someone") {
+		t.Fatal("the export's username reached the error or the log")
+	}
+	refusedCleanly(t, f)
+
+	j, err := f.svc.Start(adminCtx(t), bytes.NewReader(other), true)
+	if err != nil {
+		t.Fatalf("confirmed: %v", err)
+	}
+	f.svc.Wait()
+	if got := f.job(t, j.ID); got.Status != persistence.ImportOK || got.Inserted != 1 {
+		t.Fatalf("the confirmed import: %+v", got)
+	}
+
+	upper := exportZip(t, "ROB", map[string][]string{"listens/2023/4.jsonl": {line(1680000000, "Artist B", "Song 3")}})
+	if _, err := f.svc.Start(adminCtx(t), bytes.NewReader(upper), false); err != nil {
+		t.Fatalf("the account's own name in capitals: %v", err)
+	}
+	f.svc.Wait()
+}

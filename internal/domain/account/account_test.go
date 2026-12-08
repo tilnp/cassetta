@@ -41,3 +41,23 @@ func TestUsernameRule(t *testing.T) {
 		})
 	}
 }
+
+// An export's username names the account it came from; ListenBrainz usernames compare without case.
+func TestSameUser(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"rob", "rob", true},
+		{"rob", "Rob", true},
+		{"ROB", "rob", true},
+		{"rob", "robert", false},
+		{"rob", " rob", false},
+		{"rob", "", false},
+		{"Ünal", "ünal", true},
+	} {
+		if got := account.SameUser(tc.a, tc.b); got != tc.want {
+			t.Errorf("SameUser(%q, %q) = %v", tc.a, tc.b, got)
+		}
+	}
+}

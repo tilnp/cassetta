@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/account"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/lbexport"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -19,6 +20,10 @@ var (
 	errBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "archive"}}}
 	// errNotExport is a zip that is no ListenBrainz export: no user.json naming a valid username, within its limit.
 	errNotExport = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "export"}}}
+	// errUsernameMismatch is an export of another ListenBrainz user, uploaded without the confirmation.
+	errUsernameMismatch = &errs.ValidationError{
+		Fields: []errs.FieldError{{Path: "confirmUsernameMismatch", Rule: "usernameMismatch"}},
+	}
 )
 
 // Start imports the export uploaded in body (ADR-0018). Admin only (errs.ErrUnauthorized). In this order, before
@@ -26,10 +31,11 @@ var (
 // while any job holds the global job lock, before the body is read; errs.ErrConflict without a current account;
 // *errs.RateLimitedError past the upload rate limit, which every upload that is read counts (ADR-0020); then the
 // upload is streamed to a temp file (see receive); then the archive's structure is checked (a 400 "archive"), and
-// its user.json (a 400 "export"). Then the import is recorded as running and Start returns it, while the job (see
-// run) imports it in the background, without ctx's cancellation but with its values. The job lock is held until
-// the job has ended.
-func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistence.ImportJob, error) {
+// its user.json (a 400 "export"); an export of another ListenBrainz user than the account's needs
+// confirmUsernameMismatch (else a 400 naming it, ADR-0016). Then the import is recorded as running and Start
+// returns it, while the job (see run) imports it in the background, without ctx's cancellation but with its
+// values. The job lock is held until the job has ended.
+func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMismatch bool) (persistence.ImportJob, error) {
 	if err := access.RequireAdmin(ctx); err != nil {
 		return persistence.ImportJob{}, fmt.Errorf("importexport: %w", err)
 	}
@@ -51,7 +57,7 @@ func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistenc
 			_ = release() // nothing ran under it
 		}
 	}()
-	account, err := s.store.CurrentAccount(ctx)
+	acct, err := s.store.CurrentAccount(ctx)
 	if errors.Is(err, errs.ErrNotFound) {
 		return persistence.ImportJob{}, fmt.Errorf("importexport: no current account: %w", errs.ErrConflict)
 	}
@@ -75,11 +81,15 @@ func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistenc
 	if err != nil {
 		return persistence.ImportJob{}, openError(err)
 	}
-	if _, err := archive.Username(); err != nil {
+	username, err := archive.Username()
+	if err != nil {
 		return persistence.ImportJob{}, userError(err)
 	}
+	if !confirmUsernameMismatch && !account.SameUser(username, acct.LBUsername) {
+		return persistence.ImportJob{}, errUsernameMismatch
+	}
 	now := s.opts.Now()
-	id, err := s.store.CreateImportJob(ctx, account.ID, size, now)
+	id, err := s.store.CreateImportJob(ctx, acct.ID, size, now)
 	if err != nil {
 		return persistence.ImportJob{}, err
 	}
@@ -91,10 +101,10 @@ func (s *Service) Start(ctx context.Context, body io.Reader, _ bool) (persistenc
 		defer s.jobs.Done()
 		defer s.clearRunning(id) // the next import may already run: it has the lock once run released it
 		defer cancel()
-		s.run(jctx, job{id: id, account: account.ID, file: file, archive: archive, release: release})
+		s.run(jctx, job{id: id, account: acct.ID, file: file, archive: archive, release: release})
 	}()
 	return persistence.ImportJob{
-		ID: id, AccountID: account.ID, Status: persistence.ImportRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0),
+		ID: id, AccountID: acct.ID, Status: persistence.ImportRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0),
 	}, nil
 }
 
