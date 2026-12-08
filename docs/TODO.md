@@ -18,7 +18,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M2 | Domain core: keys, credit splitting, resolution, local time | 1 | done | #3 |
 | M3 | Persistence + ingest | 1 | done | #4 |
 | M4 | Auth, first-run setup, settings | 1 | done | #5 |
-| M5 | Export import | 1 | in progress | |
+| M5 | Export import | 1 | done | #6 |
 | M6 | Sync with ListenBrainz | 1 | todo | |
 | M7 | Stats API | 1 | todo | |
 | M8 | Frontend, iteration 1 | 1 | todo | |
@@ -33,7 +33,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | Feature | Priority | Iter. | Milestones | Status | PR |
 |---|---|---|---|---|---|
 | First-run setup: admin login, LB username in the UI | P0 | 1 | M4, M8 | in progress (API done in M4, UI in M8) | #5 (API) |
-| ListenBrainz export import (secure) | P0 | 1 | M5, M8 | in progress | |
+| ListenBrainz export import (secure) | P0 | 1 | M5, M8 | in progress (API done in M5, UI in M8) | #6 (API) |
 | Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | todo | |
 | Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | in progress | |
 | Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | todo | |
@@ -1303,7 +1303,7 @@ Slices:
 - **Next:** the owner reviews PR #5. M5 after the merge.
 - **Open:** none.
 
-## M5 Export import
+## M5 Export import (done, PR #6)
 
 Slices re-checked against ADR-0003/0006/0017/0018/0020/0023/0025 and docs/schema.md at the start (2026-12-08).
 Choices made inside the ADRs (the PR lists them):
@@ -1471,8 +1471,8 @@ failing test first.
   heap of 6 MiB (bound 64 MiB); `cassetta check` is clean.
 - **Checks:** `make check` green. `make docker-test` not run: the image is unchanged (no Dockerfile or runtime-layout
   change; `/data/tmp` is created at startup).
-- **PR:** opened after this handoff; the commit that marks M5 done adds the link.
-- **Next:** the owner reviews the PR. M6 after the merge.
+- **PR:** https://github.com/tilnp/cassetta/pull/6 (open, waiting for the owner's review).
+- **Next:** the owner reviews PR #6. M6 after the merge.
 - **Open:**
   - Question 24: should the import limits become `CASSETTA_*` variables? They are fixed until decided.
   - For the owner to confirm in review, the choices inside ADR-0018 that the PR lists, among them:
