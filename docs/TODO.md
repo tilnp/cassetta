@@ -1669,7 +1669,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - No migration: `sync_runs` and `staging_listens` exist since M3. A mismatch is not stored as a flag but derived
   from the stored `lb_count`, `local_count` and `rejected`.
 
-- [ ] 1. `outbound.Public(addr)`: false for loopback, private (RFC 1918, ULA), link-local, unspecified, multicast,
+- [x] 1. `outbound.Public(addr)`: false for loopback, private (RFC 1918, ULA), link-local, unspecified, multicast,
       broadcast, CGNAT, "this network", IETF protocol assignments, benchmarking, reserved, and IPv4 inside IPv6
       (mapped, NAT64, 6to4) when the IPv4 is one of those. Test: a table per range, and public addresses allowed
 - [ ] 2. `outbound.NewClient(Policy)`: the dialler refuses a non-public address after DNS resolution; no proxy. Tests:
