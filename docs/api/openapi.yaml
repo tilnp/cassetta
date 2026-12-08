@@ -347,7 +347,7 @@ paths:
         `confirmUsernameMismatch` (rule `usernameMismatch`), when the export is another ListenBrainz user's and the
         query doesn't confirm it: the same upload with `confirmUsernameMismatch=true` imports it. The upload holds no
         job lock while it is received, so a slow upload blocks no sync: the lock is taken once the upload is checked.
-        While another job (a sync, a rebuild) holds it then, the request waits up to 60 s for it; if the job still
+        While another job (a sync, a rebuild) holds it then, the request waits up to 20 s for it; if the job still
         runs, the upload is refused with 409 and deleted, and it doesn't count against the rate limit. Also 409 if the
         account changed during the upload.
 

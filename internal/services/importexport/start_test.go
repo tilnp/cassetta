@@ -129,9 +129,11 @@ func startAsync(ctx context.Context, f fixture, body io.Reader) <-chan error {
 	return done
 }
 
-func TestTheLockWaitDefaultsToAMinute(t *testing.T) {
-	if got := (Options{}).withDefaults().LockWait; got != time.Minute {
-		t.Fatalf("LockWait = %v, want 1m", got)
+// The lock wait stays well below a reverse proxy's default read timeout (nginx: 60 s), so a waiting upload is
+// answered before the proxy gives up on it.
+func TestTheLockWaitDefaultsTo20Seconds(t *testing.T) {
+	if got := (Options{}).withDefaults().LockWait; got != 20*time.Second {
+		t.Fatalf("LockWait = %v, want 20s", got)
 	}
 }
 

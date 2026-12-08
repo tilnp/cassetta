@@ -1605,7 +1605,23 @@ outcomes are tested. Slices, each test first:
 - **PR:** https://github.com/tilnp/cassetta/pull/6, description updated, waiting for the owner's review.
 - **Next:** the owner reviews PR #6. M6 after the merge.
 - **README:** behind nginx, `proxy_read_timeout 120s;` too. Its default, 60 s, would answer 504 during a full wait.
+  (Superseded by the 20 s wait below: no proxy setting is needed.)
 - **Open:** the upload rate limit stays global (one admin).
+
+### Owner tweak on PR #6: a 20 s lock wait (2026-12-08)
+
+The owner asked for this: reduce the upload's lock wait from 60 s to 20 s, below nginx's default 60 s
+`proxy_read_timeout`, and drop the README's `proxy_read_timeout 120s` requirement. Tests keep a short or injected
+wait, never real seconds. Then `/security-review` on the commits since `dac5554`.
+
+- [x] 1. `DefaultLockWait` is 20 s.
+      - Test: the default is 20 s; the other tests keep their injected waits (100 ms in the fixture, and upper bounds
+        that end within 300 ms).
+      - The spec, ADR-0018, the digest, README (no proxy read timeout) and architecture follow.
+      - Done: `TestTheLockWaitDefaultsTo20Seconds` was red first. The answer's write allowance after the body is the
+        wait + 60 s, now 80 s, and ADR-0018 says so.
+- [ ] 2. `/security-review` on `dac5554..HEAD` (the lock wait, the token refund, the write deadline, the shutdown
+      close); its result recorded here and in the PR description.
 
 ## M6 Sync
 

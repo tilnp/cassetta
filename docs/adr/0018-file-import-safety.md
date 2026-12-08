@@ -57,7 +57,7 @@ M5 implements the decision as follows; where it is stricter than the text above,
   minutes (429 with `Retry-After`); the body streamed to `/data/tmp/import-*.zip` (directory mode 0700); magic bytes
   (400 `zip`); the archive's structure (400 `archive`); `user.json`, at most 64 KiB, naming a valid username (400
   `export`); that username the account's, ignoring case, unless `confirmUsernameMismatch=true`; then the job lock,
-  waited for up to 60 s (409 if another job still holds it: the upload deleted, its rate-limit token given back)
+  waited for up to 20 s (409 if another job still holds it: the upload deleted, its rate-limit token given back)
   and, under it, the same account still current (409). Then 202, and the import runs as a background job.
 - **Username mismatch.** An export of another ListenBrainz user than the account's is not imported without
   confirmation (ADR-0006, ADR-0016): a 400 of its own problem type, `username-mismatch`, listed with its URI, title
@@ -69,13 +69,15 @@ M5 implements the decision as follows; where it is stricter than the text above,
   time, held from before the body is read until its import ends (a second one gets 409 before a byte is read), so
   `/data/tmp` holds one upload and memory one import. The job lock (ADR-0017) is taken only once the upload is
   received and checked, and held until the job ends. An upload that finds another job holding it then waits for
-  it, trying every 100 ms, up to 60 s: a job that ends within that doesn't refuse a whole upload. If the job still
-  runs, the upload is refused with 409 and deleted, and its rate-limit token is given back: the upload was fine,
-  only the timing was not. A client that goes away ends the wait, and so does the shutdown, at once, with a 503
-  (`serve` closes the import service as the HTTP shutdown begins). When the body ends, the answer's write deadline
-  moves to cover the checks and the wait (2 minutes, then the write timeout); net/http clears the read deadline
-  itself after the body. Under the lock the account is read again and must be the one the upload was checked
-  against: a user change runs under the lock.
+  it, trying every 100 ms, up to 20 s: a job that ends within that doesn't refuse a whole upload. The wait is
+  20 s, not the 60 s first chosen (owner, 2026-12-08), so that the answer comes well before a reverse proxy's
+  default read timeout (nginx: 60 s), and no proxy setting is needed. If the job still runs, the upload is refused
+  with 409 and deleted, and its rate-limit token is given back: the upload was fine, only the timing was not. A
+  client that goes away ends the wait, and so does the shutdown, at once, with a 503 (`serve` closes the import
+  service as the HTTP shutdown begins). When the body ends, the answer's write deadline moves to cover the checks
+  and the wait (80 s, then the write timeout); net/http clears the read deadline itself after the body. Under the
+  lock the account is read again and must be the one the upload was checked against: a user change runs under the
+  lock.
 - **Slow uploads.** The server's fixed timeouts would cut a large upload off: each read moves the connection's read
   deadline 60 s ahead, never past 1 hour from the first read, and the write deadline after it. An upload holds the
   upload guard, never the job lock, for at most that long. One that runs past a deadline gets the 400 `read`:
