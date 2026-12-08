@@ -12,12 +12,16 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/services/importexport"
 )
 
 // Upload limits (ADR-0018). The cap defaults to the import service's (importexport.DefaultMaxUploadBytes).
 const (
 	UploadIdleTimeout = ReadTimeout // the longest wait for the next bytes of an upload
 	UploadTimeout     = time.Hour   // the longest an upload may take in all: it holds the upload guard meanwhile
+	// UploadCheckTimeout is the time after the body for the service's checks and its wait for a busy job lock; the
+	// answer then has WriteTimeout.
+	UploadCheckTimeout = importexport.DefaultLockWait + time.Minute
 )
 
 // streamedOperations take their body as a stream, never buffered: StrictJSON skips them and the validator checks
@@ -29,6 +33,7 @@ type uploadLimits struct {
 	max   int64         // bytes
 	idle  time.Duration // between two reads
 	total time.Duration // from the first read
+	check time.Duration // after the body: the service's checks and its wait for the job lock
 }
 
 // streamed reports whether route's operation takes its body as a stream.
@@ -71,23 +76,30 @@ var errUploadTimeout = fmt.Errorf("api: the upload took longer than its limit: %
 
 // uploadBody is a streamed body: capped (past the cap a read fails with errs.ErrTooLarge), and alive past the
 // server's fixed timeouts while it moves. Before each read the connection's read deadline is set to the idle
-// timeout from now, never past the upload's absolute end, and its write deadline to WriteTimeout after that, so the
-// answer after the body can still be written.
+// timeout from now, never past the upload's absolute end, and its write deadline to WriteTimeout after that. When
+// the body ends, the write deadline moves once more, to cover the service's checks and its wait for the job lock
+// (check), then the answer. net/http clears the read deadline itself then: its read after the body only watches for
+// the client going away.
 type uploadBody struct {
-	body io.ReadCloser
-	rc   *http.ResponseController
-	idle time.Duration
-	end  time.Time
+	body  io.ReadCloser
+	rc    *http.ResponseController
+	idle  time.Duration
+	check time.Duration
+	end   time.Time
+	done  bool // the body has ended
 }
 
 func newUploadBody(w http.ResponseWriter, body io.ReadCloser, l uploadLimits) *uploadBody {
 	return &uploadBody{
-		body: http.MaxBytesReader(w, body, l.max), rc: http.NewResponseController(w), idle: l.idle,
+		body: http.MaxBytesReader(w, body, l.max), rc: http.NewResponseController(w), idle: l.idle, check: l.check,
 		end: time.Now().Add(l.total),
 	}
 }
 
 func (u *uploadBody) Read(p []byte) (int, error) {
+	if u.done {
+		return 0, io.EOF
+	}
 	now := time.Now()
 	if !now.Before(u.end) {
 		return 0, errUploadTimeout
@@ -102,6 +114,10 @@ func (u *uploadBody) Read(p []byte) (int, error) {
 	n, err := u.body.Read(p)
 	if mbe := (*http.MaxBytesError)(nil); errors.As(err, &mbe) {
 		return n, fmt.Errorf("api: the upload is over its cap: %w", errs.ErrTooLarge)
+	}
+	if errors.Is(err, io.EOF) {
+		u.done = true
+		_ = u.rc.SetWriteDeadline(time.Now().Add(u.check + WriteTimeout))
 	}
 	return n, err
 }

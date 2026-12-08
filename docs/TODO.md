@@ -1571,11 +1571,15 @@ outcomes are tested. Slices, each test first:
       - Done: `acquire` tries the lock every 100 ms. `TestStartWaitsForTheLock`,
         `TestStartGivesTheTokenBackWhenTheLockStaysBusy`, `TestALockWaitEndsWhenTheClientGoesAway` and
         `TestCloseEndsALockWait` pass 10 runs in a row with `-race`.
-- [ ] 3. The api moves the connection's deadlines once when the body ends, so they cover the checks and the wait.
-      Without that, net/http's background read after the body cancels the request at the last read's deadline (last
-      read + 60 s idle).
-      - Test: a service that takes longer than the idle timeout after the body keeps a live context, and the client
-        gets its answer.
+- [x] 3. When the body ends, the api moves the write deadline once, to cover the checks and the wait.
+      - My first premise was wrong: net/http's read after the body does not cancel the request at the last read's
+        deadline, because it clears the read deadline when it starts (`startBackgroundRead`).
+      - The write deadline was still the last read's: the read deadline (capped at the upload's 1 h end) plus 60 s.
+        An upload ending at its limit could then lose its answer after a full wait.
+      - At the body's end the write deadline is now `UploadCheckTimeout` (the 60 s wait + 60 s) + `WriteTimeout`,
+        and a read after the end moves nothing back.
+      - Tests: `TestTheBodysEndMovesTheWriteDeadline` (red first: 61 s), and
+        `TestTheRequestOutlivesTheIdleTimeoutAfterTheBody`, a regression guard that the context survives.
 - [ ] 4. `serve` closes the import service when the HTTP shutdown begins, so an upload waiting for the lock is
       answered with a 503 at once. Without it, the shutdown would wait out its 8 s and exit 1.
       - Test: SIGTERM during a lock wait → 503, and serve exits 0 promptly.

@@ -65,7 +65,7 @@ func NewHandler(opts Options) http.Handler {
 
 // uploadLimits are the options' upload limits, defaults filled in.
 func (o Options) uploadLimits() uploadLimits {
-	l := uploadLimits{max: o.MaxUploadBytes, idle: o.UploadIdleTimeout, total: o.UploadTimeout}
+	l := uploadLimits{max: o.MaxUploadBytes, idle: o.UploadIdleTimeout, total: o.UploadTimeout, check: UploadCheckTimeout}
 	if l.max == 0 {
 		l.max = importexport.DefaultMaxUploadBytes
 	}
