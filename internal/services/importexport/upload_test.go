@@ -33,7 +33,7 @@ func tmpFiles(t *testing.T, dir string) []string {
 
 func uploadService(t *testing.T, maxUpload int64) *Service {
 	t.Helper()
-	return NewService(Options{TmpDir: filepath.Join(t.TempDir(), "tmp"), MaxUploadBytes: maxUpload})
+	return NewService(nil, nil, nil, Options{TmpDir: filepath.Join(t.TempDir(), "tmp"), MaxUploadBytes: maxUpload})
 }
 
 func wantRule(t *testing.T, err error, path, rule string) {

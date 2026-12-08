@@ -4,11 +4,32 @@
 package importexport
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/lbexport"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/ingest"
 )
+
+// Store is what an import reads and writes besides the listens.
+type Store interface {
+	persistence.AccountStore
+	persistence.ImportStore
+	persistence.Maintainer
+}
+
+// Ingester stores listens through the one ingest path (services/ingest).
+type Ingester interface {
+	IngestBatch(ctx context.Context, accountID int64, origin listen.Origin, batch []listen.Raw) (ingest.Result, error)
+}
+
+// Locker is the global job lock (joblock.Lock).
+type Locker interface {
+	TryAcquire() (release func() error, err error)
+}
 
 // Options configure the import. Zero values take the defaults (DefaultOptions) except TmpDir, which is required.
 type Options struct {
@@ -63,10 +84,16 @@ func (o Options) withDefaults() Options {
 
 // Service imports exports.
 type Service struct {
-	opts Options
+	store    Store
+	ingester Ingester
+	lock     Locker
+	opts     Options
 }
 
 // NewService returns the import service.
-func NewService(opts Options) *Service {
-	return &Service{opts: opts.withDefaults()}
+func NewService(store Store, ingester Ingester, lock Locker, opts Options) *Service {
+	return &Service{store: store, ingester: ingester, lock: lock, opts: opts.withDefaults()}
 }
+
+// Close is a placeholder until the service runs jobs in the background.
+func (s *Service) Close() {}
