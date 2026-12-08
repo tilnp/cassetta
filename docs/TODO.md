@@ -1339,8 +1339,8 @@ Choices made inside the ADRs (the PR lists them):
 - [x] 4. Entry names and selection: absolute, `..`, `.`, empty segments, backslash, NUL, invalid UTF-8 and duplicate
       names refused; an encrypted expected entry or one with a method other than store or deflate refused; only
       `user.json` and `listens/**.jsonl` are read. Test per rule
-- [ ] 5. Bounded reader: uncompressed bytes counted while reading, per entry and in total. Test: a header that lies
-      (claims 1 TiB, or less than the data) is caught
+- [x] 5. Bounded reader: uncompressed bytes counted while reading, per entry and in total. Test: a header that lies
+      (claims 4 GiB, or less than the data) is caught
 - [ ] 6. `user.json`: bounded, strict, `username` required. Tests: missing, wrong type, oversize
 - [ ] 7. JSONL line reader: maximum line length (exact boundary), CRLF, blank lines skipped, a last line without a
       newline; a longer line → an error. Tests

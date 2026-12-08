@@ -110,6 +110,18 @@ func TestOpenRefusesAnUnexpectedLayout(t *testing.T) {
 	}
 }
 
+// Go's writer adds zip64 end records (between the directory and the end record) once an entry needs a zip64 extra
+// field, even when the end record's own fields fit.
+func TestOpenRefusesZip64EndRecords(t *testing.T) {
+	b := rawZip(t, entry{}, zip.FileHeader{Name: "listens/1.jsonl", Method: zip.Store, UncompressedSize64: 1 << 32}, nil)
+	if !bytes.Contains(b, []byte("PK\x06\x06")) {
+		t.Fatal("the writer wrote no zip64 end record")
+	}
+	if _, err := open(b); !errors.Is(err, lbexport.ErrArchive) {
+		t.Fatalf("err = %v, want ErrArchive", err)
+	}
+}
+
 func TestOpenCountsEntries(t *testing.T) {
 	entries := make([]entry, 5)
 	for i := range entries {
