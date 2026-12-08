@@ -52,6 +52,24 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 	return out, nil
 }
 
+// ListenCount returns how many listens LB stores for user (GET /1/user/{user}/listen-count).
+func (c *Client) ListenCount(ctx context.Context, user string) (int64, error) {
+	body, err := c.get(ctx, user, "listen-count", url.Values{})
+	if err != nil {
+		return 0, fmt.Errorf("lbclient: listen-count: %w", err)
+	}
+	var env struct {
+		Payload *struct {
+			Count *int64 `json:"count"`
+		} `json:"payload"`
+	}
+	if err := jsonv2.Unmarshal(body, &env); err != nil || env.Payload == nil || env.Payload.Count == nil ||
+		*env.Payload.Count < 0 {
+		return 0, fmt.Errorf("lbclient: listen-count: the body is not a count: %w", ErrUpstream)
+	}
+	return *env.Payload.Count, nil
+}
+
 // Pacing (LB's rate limiting rules).
 const (
 	MinInterval      = time.Second      // LB asks for at most one call per second
