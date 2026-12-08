@@ -1740,7 +1740,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       GET until done; the list; 409, 429 with `Retry-After`, 404
 - [x] 30. `/readyz` `lastSync {at, ok}` from the latest finished run that wasn't skipped (`null` before the first); a
       failed sync keeps 200. Tests
-- [ ] 31. `serve` wiring: the sync service and the scheduler, startup cleanup, shutdown (Close interrupts), the
+- [x] 31. `serve` wiring: the sync service and the scheduler, startup cleanup, shutdown (Close interrupts), the
       settings and timezone services wake the scheduler. Test through `serve` with an injected fake LB client
 - [ ] 32. e2e: `cassetta-e2e fake-lb` (e2e build only) serves `lbfake` with seeded listens; Playwright: setup →
       `POST /api/syncs` → the run is ok with the listens fetched

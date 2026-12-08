@@ -1,0 +1,186 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/lbclient"
+	"github.com/tilnp/cassetta/internal/lbfake"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/lbsync"
+)
+
+// lbServer is the fake LB the in-process serve syncs with: no test ever reaches ListenBrainz, whatever the
+// scheduler does. Without useFakeLB it knows no user, so a sync fails as user_not_found.
+var (
+	lbMu     sync.Mutex
+	lbServer *httptest.Server
+)
+
+func TestMain(m *testing.M) {
+	lbServer = httptest.NewServer(lbfake.New())
+	newLB = func(logger *slog.Logger) lbsync.LB {
+		lbMu.Lock()
+		srv := lbServer
+		lbMu.Unlock()
+		c, err := lbclient.New(lbclient.Options{
+			HTTP: srv.Client(), BaseURL: srv.URL, Logger: logger,
+			Sleep: func(ctx context.Context, _ time.Duration) error { return ctx.Err() },
+		})
+		if err != nil {
+			panic(err)
+		}
+		return c
+	}
+	code := m.Run()
+	lbServer.Close()
+	os.Exit(code)
+}
+
+// useFakeLB points the next serve's syncs at a new fake LB.
+func useFakeLB(t *testing.T) *lbfake.Server {
+	t.Helper()
+	fake := lbfake.New()
+	srv := httptest.NewServer(fake)
+	lbMu.Lock()
+	prev := lbServer
+	lbServer = srv
+	lbMu.Unlock()
+	t.Cleanup(func() {
+		lbMu.Lock()
+		lbServer = prev
+		lbMu.Unlock()
+		srv.Close()
+	})
+	return fake
+}
+
+// waitForLogWhere waits until a JSON log line with msg satisfies ok, and returns it.
+func waitForLogWhere(t *testing.T, buf *syncBuffer, msg string, ok func(map[string]any) bool) map[string]any {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		for line := range strings.SplitSeq(buf.String(), "\n") {
+			var m map[string]any
+			if json.Unmarshal([]byte(line), &m) == nil && m["msg"] == msg && ok(m) {
+				return m
+			}
+		}
+	}
+	t.Fatalf("no matching %q log line; stderr:\n%s", msg, buf.String())
+	return nil
+}
+
+type syncRun struct {
+	Status         string          `json:"status"`
+	Error          *string         `json:"error"`
+	Fetched        int64           `json:"fetched"`
+	Inserted       int64           `json:"inserted"`
+	Reconciliation *map[string]any `json:"reconciliation"`
+}
+
+func pollSync(t *testing.T, url, cookie string) syncRun {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		r := call(t, http.MethodGet, url, cookie, "")
+		var run syncRun
+		if r.status != 200 || json.Unmarshal([]byte(r.body), &run) != nil {
+			t.Fatalf("GET %s: %d %s", url, r.status, r.body)
+		}
+		if run.Status != "running" || time.Now().After(deadline) {
+			return run
+		}
+	}
+}
+
+// The real server syncs with (a fake) ListenBrainz: the runs a crash left running fail as interrupted at startup, a
+// manual full sync stores the listens and is reconciled, and /readyz reports it.
+func TestServeSyncs(t *testing.T) {
+	setServeEnv(t)
+	dataDir := t.TempDir()
+	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	db, err := openDB(t.Context(), dataDir, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	acct, err := store.CreateAccount(t.Context(), "rob", true, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale, err := store.CreateSyncRun(t.Context(), acct.ID, persistence.SyncFull, persistence.SyncRunning, time.Unix(100, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.StageListens(t.Context(), stale, []persistence.StagedListen{
+		{ListenedAt: 1, RecordingMSID: "m", ArtistName: "A", TrackName: "T"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	fake := useFakeLB(t)
+	fake.AddUser("rob")
+	fake.Add("rob", lbfake.Listen(1_700_000_000, "a", "Artist A", "Song 1"), lbfake.Listen(1_700_000_300, "b", "Artist B", "Song 2"))
+
+	addr, stderr, _ := startServe(t)
+	base := "http://" + addr
+	waitForReady(t, addr, stderr)
+	cookie := login(t, base)
+	if run := pollSync(t, fmt.Sprintf("%s/api/syncs/%d", base, stale), cookie); run.Status != "failed" ||
+		run.Error == nil || *run.Error != "interrupted" {
+		t.Fatalf("the sync a crash interrupted: %+v", run)
+	}
+
+	r := call(t, http.MethodPost, base+"/api/syncs", cookie, `{"mode":"full"}`)
+	location := r.header.Get("Location")
+	if r.status != 202 || !strings.HasPrefix(location, "/api/syncs/") {
+		t.Fatalf("POST /api/syncs: %d %q %s", r.status, location, r.body)
+	}
+	run := pollSync(t, base+location, cookie)
+	if run.Status != "ok" || run.Fetched != 2 || run.Inserted != 2 || run.Reconciliation == nil ||
+		(*run.Reconciliation)["mismatch"] != false {
+		t.Fatalf("the sync: %+v", run)
+	}
+	if r := call(t, http.MethodGet, base+"/readyz", "", ""); r.status != 200 || !strings.Contains(r.body, `"ok":true`) {
+		t.Fatalf("/readyz: %d %s", r.status, r.body)
+	}
+	if strings.Contains(stderr.String(), "rob") {
+		t.Fatalf("the username is logged:\n%s", stderr)
+	}
+}
+
+// A schedule change and a zone change wake the scheduler at once: no restart.
+func TestServeWakesTheScheduler(t *testing.T) {
+	setServeEnv(t)
+	addr, stderr, _ := startServe(t)
+	base := "http://" + addr
+	waitForReady(t, addr, stderr)
+	waitForLog(t, stderr, "next scheduled sync") // on by default
+	cookie := login(t, base)
+
+	if r := call(t, http.MethodPut, base+"/api/settings/sync-schedule", cookie, `{"enabled":false,"intervalHours":1}`); r.status != 200 {
+		t.Fatalf("PUT sync-schedule: %d %s", r.status, r.body)
+	}
+	waitForLog(t, stderr, "scheduled syncs are off")
+	if r := call(t, http.MethodPut, base+"/api/settings/sync-schedule", cookie, `{"enabled":true,"intervalHours":1}`); r.status != 200 {
+		t.Fatalf("PUT sync-schedule: %d %s", r.status, r.body)
+	}
+	if r := call(t, http.MethodPut, base+"/api/settings/timezone", cookie, `{"timezone":"Asia/Kolkata"}`); r.status != 202 {
+		t.Fatalf("PUT timezone: %d %s", r.status, r.body)
+	}
+	waitForLogWhere(t, stderr, "next scheduled sync", func(m map[string]any) bool {
+		at, _ := m["at"].(string)
+		return strings.HasSuffix(at, ":00:00+05:30") // hourly, in the new zone
+	})
+}
