@@ -20,6 +20,7 @@ type strictServer struct {
 	setup         Setup
 	settings      SettingsService
 	timezone      TimezoneChanger
+	imports       Importer
 	secureCookies bool
 }
 

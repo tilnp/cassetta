@@ -20,6 +20,7 @@ type Options struct {
 	Setup          Setup           // nil: setup is 503
 	Settings       SettingsService // nil: settings are 503
 	Timezone       TimezoneChanger // nil: a timezone change is 503
+	Imports        Importer        // nil: imports are 503
 	SPA            fs.FS           // the built frontend (web/dist); nil: unknown paths are 404
 }
 
@@ -36,7 +37,7 @@ func NewHandler(opts Options) http.Handler {
 	}
 	ss := strictServer{
 		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
-		timezone:      opts.Timezone,
+		timezone: opts.Timezone, imports: opts.Imports,
 		secureCookies: opts.SecureCookies,
 	}
 	v := mustValidator(ew)

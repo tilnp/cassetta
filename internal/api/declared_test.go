@@ -17,12 +17,20 @@ var validBodies = map[string]string{
 	"PUT /api/settings/timezone":         `{"timezone":"UTC"}`,
 	"PUT /api/settings/guest-timeframes": `{"guestTimeframes":["year"]}`,
 	"PUT /api/settings/sync-schedule":    `{"enabled":true,"intervalHours":6}`,
+	"POST /api/imports":                  "PK\x03\x04 an upload is not validated",
 }
+
+// bodyTypes are the media types of the bodies that are not JSON.
+var bodyTypes = map[string]string{"POST /api/imports": "application/zip"}
 
 func adminRequest(t *testing.T, o operation, body string) *http.Request {
 	t.Helper()
 	r := asAdminReq(newReq(t, o.method, o.path, strings.NewReader(body)))
-	r.Header.Set("Content-Type", "application/json")
+	contentType, ok := bodyTypes[o.method+" "+o.path]
+	if !ok {
+		contentType = "application/json"
+	}
+	r.Header.Set("Content-Type", contentType)
 	r.Header.Set(api.CSRFHeader, "1")
 	return r
 }
