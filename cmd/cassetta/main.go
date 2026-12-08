@@ -128,10 +128,13 @@ func serve(stderr io.Writer) int {
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settings.NewService(store), timezone: tzSvc, imports: importSvc,
 	}), logger)
+	// Once the shutdown begins, an upload waiting for the job lock is answered (503) at once, and a running import
+	// is interrupted: neither holds the shutdown up.
+	srv.RegisterOnShutdown(importSvc.Close)
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
-	importSvc.Close() // a running import is interrupted (failed, interrupted) before the database closes
+	importSvc.Close() // waits: an interrupted import is recorded (failed, interrupted) before the database closes
 	tzSvc.Close()     // a timezone change the API started finishes; a handler that outlived the shutdown starts none
 	if err != nil {
 		logger.Error("server stopped with an error", "err", err)
