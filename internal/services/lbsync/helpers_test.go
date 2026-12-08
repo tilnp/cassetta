@@ -83,15 +83,17 @@ type fixture struct {
 }
 
 // flaky passes requests to the fake LB until failFrom (1-based; 0: never), then answers 400, which the client
-// doesn't retry: the walk fails as upstream.
+// doesn't retry: the walk fails as upstream. failCount fails the listen-count requests alike.
 type flaky struct {
-	next     http.Handler
-	n        atomic.Int64
-	failFrom atomic.Int64
+	next      http.Handler
+	n         atomic.Int64
+	failFrom  atomic.Int64
+	failCount atomic.Bool
 }
 
 func (h *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if from := h.failFrom.Load(); from > 0 && h.n.Add(1) >= from {
+	from := h.failFrom.Load()
+	if from > 0 && h.n.Add(1) >= from || h.failCount.Load() && strings.HasSuffix(r.URL.Path, "/listen-count") {
 		http.Error(w, `{"code": 400, "error": "no"}`, http.StatusBadRequest)
 		return
 	}
