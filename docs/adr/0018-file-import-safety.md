@@ -65,7 +65,9 @@ M5 implements the decision as follows; where it is stricter than the text above,
   central-directory entry it finds, whatever the end record declares): the end record is the last 22 bytes (no
   archive comment, nothing after it), on a single disk, without zip64 (markers or records); the central directory
   sits right before it, at most 10 MiB, and its records tile it exactly, at most 10,000, as many as declared.
-  Prepended data is refused.
+  Prepended data is refused. The entries read have their local headers checked when the archive is opened, and
+  their data must not overlap or run into the central directory: entries that share their data (an
+  overlapping-entry bomb) are refused before anything is inflated.
 - **Names.** Every entry's name is checked, not only the read ones: UTF-8; no absolute path, `.`, `..` or empty
   segment; no backslash, colon or control character; no duplicate. One unsafe name refuses the archive. The entries
   read are stored or deflated, never encrypted.

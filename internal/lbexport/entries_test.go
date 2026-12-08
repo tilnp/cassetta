@@ -3,6 +3,7 @@ package lbexport_test
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"slices"
 	"testing"
@@ -109,6 +110,53 @@ func TestOpenChecksTheEntriesItReads(t *testing.T) {
 	} {
 		if _, err := open(rawZip(t, user, fh, []byte("data"))); err != nil {
 			t.Errorf("%s: %v, want it ignored", name, err)
+		}
+	}
+}
+
+// recordLen is the length of the central directory record that starts r.
+func recordLen(r []byte) uint32 {
+	le := binary.LittleEndian
+	return 46 + uint32(le.Uint16(r[28:])) + uint32(le.Uint16(r[30:])) + uint32(le.Uint16(r[32:]))
+}
+
+// twoEntries is an export of user.json and one month file, with its end record.
+func twoEntries(t *testing.T) ([]byte, eocd) {
+	t.Helper()
+	b := buildZip(t, entry{name: "user.json", data: `{"username": "rob"}`}, entry{name: "listens/1.jsonl", data: "{}\n"})
+	return b, readEOCD(t, b)
+}
+
+// sharedData lists a second month file whose record points at the first one's local header: two entries, one copy
+// of the data.
+func sharedData(t *testing.T) []byte {
+	t.Helper()
+	b, e := twoEntries(t)
+	cd := b[e.cdOffset : len(b)-22]
+	clone := bytes.Clone(cd[recordLen(cd):])
+	copy(clone[46:], "listens/2.jsonl") // the name, as long as the first's
+	out := append(bytes.Clone(b[:len(b)-22]), clone...)
+	out = append(out, b[len(b)-22:]...)
+	e.records, e.recordsThisDisk, e.cdSize = e.records+1, e.recordsThisDisk+1, e.cdSize+recordLen(clone)
+	return writeEOCD(out, e)
+}
+
+// intoDirectory claims a compressed size for the month file that runs past the start of the central directory.
+func intoDirectory(t *testing.T) []byte {
+	t.Helper()
+	b, e := twoEntries(t)
+	cd := b[e.cdOffset:]
+	binary.LittleEndian.PutUint32(cd[recordLen(cd)+20:], e.cdOffset)
+	return b
+}
+
+// The data of the entries read follow one another before the central directory, as in every export: entries that
+// share their data (an overlapping-entry bomb would inflate it again for each) or run into the directory are refused
+// when the archive is opened.
+func TestOpenRefusesEntriesWhoseDataOverlap(t *testing.T) {
+	for name, b := range map[string][]byte{"shared data": sharedData(t), "data into the directory": intoDirectory(t)} {
+		if _, err := open(b); !errors.Is(err, lbexport.ErrArchive) {
+			t.Errorf("%s: err = %v, want ErrArchive", name, err)
 		}
 	}
 }
