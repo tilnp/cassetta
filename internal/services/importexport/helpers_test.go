@@ -58,7 +58,7 @@ func newFixture(t *testing.T, edit ...func(*Options)) fixture {
 	}
 	log := &syncBuffer{}
 	logger := slog.New(slog.NewJSONHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	opts := Options{TmpDir: filepath.Join(dir, "tmp"), Logger: logger, BatchSize: 3}
+	opts := Options{TmpDir: filepath.Join(dir, "tmp"), Logger: logger, BatchSize: 3, LockWait: 100 * time.Millisecond}
 	for _, e := range edit {
 		e(&opts)
 	}

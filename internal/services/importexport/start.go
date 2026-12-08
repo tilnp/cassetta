@@ -35,9 +35,10 @@ var (
 // that is read counts (ADR-0020); then the upload is streamed to a temp file (see receive); then the archive's
 // structure is checked (a 400 "archive"), and its user.json (a 400 "export"); an export of another ListenBrainz
 // user than the account's needs confirmUsernameMismatch (else a 400 of the problem type username-mismatch naming
-// it, ADR-0006, ADR-0016). Only then is the global job lock taken (errs.ErrBusy while another job holds it): a slow
-// upload blocks no sync. Under it the account must still be the one the upload was checked against (else
-// errs.ErrConflict). Then the import is recorded as running and Start returns it, while the job (see run) imports
+// it, ADR-0006, ADR-0016). Only then is the global job lock taken, so a slow upload blocks no sync: while another
+// job holds it, Start waits up to LockWait (see acquire); errs.ErrBusy if it still runs then, and the upload's
+// rate-limit token is given back. Under the lock the account must still be the one the upload was checked against
+// (else errs.ErrConflict). Then the import is recorded as running and Start returns it, while the job (see run) imports
 // it in the background, without ctx's cancellation but with its values. The job holds the job lock and the upload
 // guard until it has ended.
 func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMismatch bool) (Job, error) {
@@ -81,9 +82,12 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	if !confirmUsernameMismatch && !account.SameUser(username, acct.LBUsername) {
 		return Job{}, errUsernameMismatch
 	}
-	release, err := s.lock.TryAcquire()
+	release, err := s.acquire(ctx)
+	if errors.Is(err, errs.ErrBusy) {
+		s.uploads.Refund() // the upload was fine, only the timing was not: the client sends it again
+	}
 	if err != nil {
-		return Job{}, fmt.Errorf("importexport: %w", err)
+		return Job{}, err
 	}
 	defer func() {
 		if !started {
@@ -112,6 +116,36 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 		s.run(jctx, job{id: id, account: acct.ID, file: file, archive: archive, release: release})
 	}()
 	return Job{ID: id, AccountID: acct.ID, Status: StatusRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0)}, nil
+}
+
+// lockPoll is how often acquire tries the job lock again.
+const lockPoll = 100 * time.Millisecond
+
+// acquire takes the job lock, waiting up to LockWait while another job holds it: then errs.ErrBusy. A client that
+// goes away ends the wait with ctx's error, and Close with errs.ErrUnavailable.
+func (s *Service) acquire(ctx context.Context) (func() error, error) {
+	timeout := time.NewTimer(s.opts.LockWait)
+	defer timeout.Stop()
+	poll := time.NewTicker(lockPoll)
+	defer poll.Stop()
+	for {
+		release, err := s.lock.TryAcquire()
+		if !errors.Is(err, errs.ErrBusy) {
+			if err != nil {
+				return nil, fmt.Errorf("importexport: %w", err)
+			}
+			return release, nil
+		}
+		select {
+		case <-poll.C:
+		case <-timeout.C:
+			return nil, fmt.Errorf("importexport: the job lock stayed busy: %w", err)
+		case <-ctx.Done():
+			return nil, fmt.Errorf("importexport: waiting for the job lock: %w", ctx.Err())
+		case <-s.quit:
+			return nil, fmt.Errorf("importexport: shutting down: %w", errs.ErrUnavailable)
+		}
+	}
 }
 
 // currentAccount is the account an import goes to; without one (before setup), errs.ErrConflict.
@@ -215,6 +249,9 @@ func (s *Service) Wait() { s.jobs.Wait() }
 // shutdown, before it closes the database.
 func (s *Service) Close() {
 	s.mu.Lock()
+	if !s.closed {
+		close(s.quit)
+	}
 	s.closed = true
 	if s.cancel != nil {
 		s.cancel()

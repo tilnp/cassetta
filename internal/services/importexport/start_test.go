@@ -108,6 +108,156 @@ func TestStartTakesTheLockOnceTheUploadIsChecked(t *testing.T) {
 	f.svc.Wait()
 }
 
+// waitFullyRead waits until body has given all n bytes: the upload is received, and Start checks it next.
+func waitFullyRead(t *testing.T, body *countingBody, n int) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); body.n.Load() < int64(n); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the upload was not read: %d of %d bytes", body.n.Load(), n)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// startAsync runs Start in a goroutine; its result arrives on the channel.
+func startAsync(ctx context.Context, f fixture, body io.Reader) <-chan error {
+	done := make(chan error, 1)
+	go func() {
+		_, err := f.svc.Start(ctx, body, false)
+		done <- err
+	}()
+	return done
+}
+
+func TestTheLockWaitDefaultsToAMinute(t *testing.T) {
+	if got := (Options{}).withDefaults().LockWait; got != time.Minute {
+		t.Fatalf("LockWait = %v, want 1m", got)
+	}
+}
+
+// An upload that is received and checked while another job holds the job lock waits for it (ADR-0018): a lock
+// freed within the wait lets the import run.
+func TestStartWaitsForTheLock(t *testing.T) {
+	f := newFixture(t, func(o *Options) { o.LockWait = 10 * time.Second })
+	release, err := f.lock.TryAcquire() // a sync that ends soon
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := sample(t)
+	body := &countingBody{r: bytes.NewReader(data)}
+	done := startAsync(adminCtx(t), f, body)
+	waitFullyRead(t, body, len(data))
+	select {
+	case err := <-done:
+		t.Fatalf("Start returned %v while the lock was held, want it to wait", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("after the lock was freed: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Start still waits after the lock was freed")
+	}
+	f.svc.Wait()
+	if got := f.job(t, 1); got.Status != persistence.ImportOK || got.Inserted != 4 {
+		t.Fatalf("the import: %+v", got)
+	}
+}
+
+// A lock still held when the wait ends refuses the upload (409) and gives its rate-limit token back: the upload was
+// fine, only the timing was not.
+func TestStartGivesTheTokenBackWhenTheLockStaysBusy(t *testing.T) {
+	clock := newFakeClock()
+	f := newFixture(t, func(o *Options) {
+		o.RateBurst, o.RateEvery, o.Now, o.LockWait = 1, 10*time.Minute, clock.now, 200*time.Millisecond
+	})
+	release, err := f.lock.TryAcquire() // a job that outlasts the wait
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if _, err := f.svc.Start(adminCtx(t), bytes.NewReader(sample(t)), false); !errors.Is(err, errs.ErrBusy) {
+		t.Fatalf("err = %v, want ErrBusy", err)
+	}
+	if waited := time.Since(start); waited < 200*time.Millisecond {
+		t.Fatalf("refused after %v, want after the 200ms wait", waited)
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	refusedCleanly(t, f)
+	if _, err := f.svc.Start(adminCtx(t), bytes.NewReader(sample(t)), false); err != nil {
+		t.Fatalf("the next upload: %v, want its token back", err)
+	}
+	f.svc.Wait()
+}
+
+// A client that goes away while its upload waits for the lock ends the wait: the request's context's error, nothing
+// left behind.
+func TestALockWaitEndsWhenTheClientGoesAway(t *testing.T) {
+	f := newFixture(t, func(o *Options) { o.LockWait = 10 * time.Second })
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(adminCtx(t))
+	data := sample(t)
+	body := &countingBody{r: bytes.NewReader(data)}
+	done := startAsync(ctx, f, body)
+	waitFullyRead(t, body, len(data))
+	time.Sleep(50 * time.Millisecond) // into the wait
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the wait outlived the client")
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	refusedCleanly(t, f)
+}
+
+// Close ends a lock wait at once (503): shutdown never waits for it.
+func TestCloseEndsALockWait(t *testing.T) {
+	f := newFixture(t, func(o *Options) { o.LockWait = 10 * time.Second })
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := sample(t)
+	body := &countingBody{r: bytes.NewReader(data)}
+	done := startAsync(adminCtx(t), f, body)
+	waitFullyRead(t, body, len(data))
+	time.Sleep(50 * time.Millisecond) // into the wait
+	closed := make(chan struct{})
+	go func() {
+		f.svc.Close()
+		close(closed)
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, errs.ErrUnavailable) {
+			t.Fatalf("err = %v, want ErrUnavailable", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close did not end the wait")
+	}
+	<-closed
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	refusedCleanly(t, f)
+}
+
 // A slow upload holds no job lock while it is received: a sync (any job) runs meanwhile. Another upload is refused
 // before it is read: one upload at a time (the upload guard).
 func TestASlowUploadDoesNotBlockASync(t *testing.T) {

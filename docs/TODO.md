@@ -1560,7 +1560,7 @@ outcomes are tested. Slices, each test first:
 
 - [x] 1. `ratelimit.Bucket.Refund` gives a taken token back, never past the burst.
       - Test: after a refund the next take succeeds; refunds on a full bucket add nothing.
-- [ ] 2. The service waits for the job lock, polling it, up to `Options.LockWait` (default 60 s, a fixed constant
+- [x] 2. The service waits for the job lock, polling it, up to `Options.LockWait` (default 60 s, a fixed constant
       like the other limits).
       - Test: a lock freed within the wait → the import runs.
       - Test: a lock held past the wait → 409, the upload deleted, and the token is back (the next upload isn't
@@ -1568,6 +1568,9 @@ outcomes are tested. Slices, each test first:
       - Test: a client that hangs up during the wait gets its context's error.
       - Test: Close ends the wait at once with a 503, and nothing is left behind.
       - The spec says so.
+      - Done: `acquire` tries the lock every 100 ms. `TestStartWaitsForTheLock`,
+        `TestStartGivesTheTokenBackWhenTheLockStaysBusy`, `TestALockWaitEndsWhenTheClientGoesAway` and
+        `TestCloseEndsALockWait` pass 10 runs in a row with `-race`.
 - [ ] 3. The api moves the connection's deadlines once when the body ends, so they cover the checks and the wait.
       Without that, net/http's background read after the body cancels the request at the last read's deadline (last
       read + 60 s idle).
