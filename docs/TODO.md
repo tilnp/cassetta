@@ -1550,6 +1550,7 @@ Slices, each test first:
   - An upload that is complete while another job holds the lock is refused with 409 after it was read whole, and
     it has used a rate-limit token. A try-and-release of the lock before reading would refuse it early, but it could
     make a sync that starts at that instant fail. Kept as decided: the lock only after the upload is checked.
+    (Superseded by the owner's tweak below: a 60 s wait, and the token given back.)
   - The upload rate limit stays global (one admin).
 
 ### Owner tweak on PR #6: wait for the job lock (2026-12-08)
@@ -1585,7 +1586,25 @@ outcomes are tested. Slices, each test first:
       - Test: SIGTERM during a lock wait → 503, and serve exits 0 promptly.
       - Done: `srv.RegisterOnShutdown(importSvc.Close)`. `TestServeAnswersALockWaitAtShutdown` was red first (8.6 s,
         exit 1); with the change it passes 3 runs in a row with `-race`.
-- [ ] 5. Docs (ADR-0018, README), the PR description, the handoff.
+- [x] 5. Docs (ADR-0018, README), the PR description, the handoff.
+      - ADR-0018: the order of checks, "Upload guard and job lock" (the wait, the refund, the shutdown, the write
+        deadline) and the fixed limits include the lock wait. The digest, README and architecture follow.
+      - The real import, rerun at `2b02dc1`: 65,848 read and inserted, 0 rejected, 8.1 s, Go heap at most 8 MB at a
+        GC's start and 4 MB live, `cassetta check` passes, `/data/tmp` empty.
+
+#### Handoff (the lock-wait tweak, 2026-12-08)
+
+- **Done:** slices 1 to 5. Commits: `3793405` Refund, `8babf67` the wait and the refund, `a39bc03` the write
+  deadline after the body, `2b02dc1` serve answers a wait at shutdown, plus the docs commit. Every push passed `make
+  check`.
+- **Beyond the request:** slices 3 and 4, needed so that a 60 s wait is answered:
+  - The answer's write deadline after the body: an upload ending at its 1 h limit could have lost its answer.
+  - The shutdown: SIGTERM during a wait would have held serve for its 8 s timeout, then exited 1 without an answer.
+- **Not run:** `/security-review`, not asked for this tweak. The change touches the upload path; a fresh pass before
+  the merge is the owner's call.
+- **PR:** https://github.com/tilnp/cassetta/pull/6, description updated, waiting for the owner's review.
+- **Next:** the owner reviews PR #6. M6 after the merge.
+- **Open:** the upload rate limit stays global (one admin).
 
 ## M6 Sync
 
