@@ -1,8 +1,11 @@
 package sqlite_test
 
 import (
+	"database/sql"
+	"io/fs"
 	"slices"
 	"testing"
+	"testing/fstest"
 
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
@@ -94,5 +97,41 @@ func TestStagingListensHoldTheRawColumns(t *testing.T) {
 	}
 	if !slices.Contains(staged, "run_id") {
 		t.Error("staging_listens lacks run_id")
+	}
+}
+
+// TestImportProgressMigration: 00002 adds import_jobs.total (NULL until counted) and keeps the rows of 00001.
+func TestImportProgressMigration(t *testing.T) {
+	db := openTemp(t)
+	init, err := fs.ReadFile(sqlite.EmbeddedMigrations(), "00001_init.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlite.Migrate(t.Context(), db, fstest.MapFS{"00001_init.sql": {Data: init}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO accounts (id, lb_username, created_at, is_current) VALUES (1, 'rob', 0, 1)`,
+		`INSERT INTO import_jobs (account_id, status, bytes, listens, inserted, rejected, created_at)
+		 VALUES (1, 'ok', 10, 3, 2, '{"malformed":1}', 5)`,
+	} {
+		if _, err := db.Write.ExecContext(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	var (
+		total                    sql.NullInt64
+		bytes, listens, inserted int64
+		rejected                 string
+	)
+	if err := db.Read.QueryRowContext(t.Context(),
+		`SELECT total, bytes, listens, inserted, rejected FROM import_jobs`).Scan(&total, &bytes, &listens, &inserted, &rejected); err != nil {
+		t.Fatal(err)
+	}
+	if total.Valid || bytes != 10 || listens != 3 || inserted != 2 || rejected != `{"malformed":1}` {
+		t.Fatalf("after 00002: total %v, %d %d %d %s", total, bytes, listens, inserted, rejected)
 	}
 }

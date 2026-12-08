@@ -1,9 +1,9 @@
 # Database schema
 
 The target schema, designed up front so later features don't need a redesign. Migration `00001_init.sql` (M3,
-`internal/persistence/sqlite/migrations`) creates the iteration-1 tables below; later iterations add theirs in new
-migrations. The migrations are the source of truth and this page explains them; the later-iteration tables are
-still the plan. Reasons are in the ADRs referenced per table.
+`internal/persistence/sqlite/migrations`) creates the iteration-1 tables below and `00002_import_progress.sql` (M5)
+adds `import_jobs.total`; later iterations add theirs in new migrations. The migrations are the source of truth and
+this page explains them; the later-iteration tables are still the plan. Reasons are in the ADRs referenced per table.
 
 Conventions:
 - Times are unix seconds (UTC) unless named `local_ts`. JSON columns are `TEXT` holding JSON. JSON that is part of a
@@ -220,7 +220,9 @@ CREATE TABLE import_jobs (                           -- ADR-0018
   rejected   TEXT,                                   -- JSON: counts per rejection reason
   error      TEXT,
   created_at INTEGER NOT NULL,
-  finished_at INTEGER
+  finished_at INTEGER,
+  total      INTEGER                                 -- 00002: the listens the verify pass counted (progress);
+                                                     -- NULL until it is done
 );
 ```
 

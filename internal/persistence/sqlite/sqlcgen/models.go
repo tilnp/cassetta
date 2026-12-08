@@ -70,6 +70,7 @@ type ImportJob struct {
 	Error      sql.NullString
 	CreatedAt  int64
 	FinishedAt sql.NullInt64
+	Total      sql.NullInt64
 }
 
 type Listen struct {
