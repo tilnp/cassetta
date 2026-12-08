@@ -104,10 +104,10 @@ func TestHashPasswordLengthInCharacters(t *testing.T) {
 		"spaces count":    "  fifteen chars ",
 		"a tab":           "fifteen\tchars!!",
 		// NFC first (ADR-0015): 30 code points typed, 15 characters once composed.
-		"15 characters typed decomposed": strings.Repeat("č", 15),
+		"15 characters typed decomposed": strings.Repeat("c\u030c", 15),
 		// 2,048 code points typed, 1,024 composed; 1,024 Hangul syllables typed as 3,072 jamo (9,216 bytes).
-		"1024 characters typed decomposed":    strings.Repeat("č", 1024),
-		"1024 Hangul syllables typed as jamo": strings.Repeat("각", 1024),
+		"1024 characters typed decomposed":    strings.Repeat("c\u030c", 1024),
+		"1024 Hangul syllables typed as jamo": strings.Repeat("\u1100\u1161\u11a8", 1024),
 	} {
 		t.Run(name, func(t *testing.T) {
 			code, out, errOut := runHashPassword(t, pipe(pw+"\n"))
@@ -128,12 +128,12 @@ func TestHashPasswordRefuses(t *testing.T) {
 		"1025 characters":         pipe(secret + strings.Repeat("x", 1017) + "\n"),
 		"a huge line":             pipe(secret + strings.Repeat("x", 1<<20)),
 		"invalid UTF-8":           pipe(secret + "\xff\xfe long enough\n"),
-		"an unassigned character": pipe(secret + "͸ long enough\n"),
+		"an unassigned character": pipe(secret + "\u0378 long enough\n"),
 		// 28 code points typed, 14 characters once composed.
-		"14 characters typed decomposed": pipe(secret + strings.Repeat("č", 6) + "\n"),
+		"14 characters typed decomposed": pipe(secret + strings.Repeat("c\u030c", 6) + "\n"),
 		// U+0958 is excluded from composition: NFC makes 1,000 of them 2,000 characters.
-		"2000 characters once normalized": pipe(secret + strings.Repeat("क़", 1000) + "\n"),
-		"over MaxBytes":                   pipe(secret + strings.Repeat("각", 1025) + "\n"),
+		"2000 characters once normalized": pipe(secret + strings.Repeat("\u0958", 1000) + "\n"),
+		"over MaxBytes":                   pipe(secret + strings.Repeat("\u1100\u1161\u11a8", 1025) + "\n"),
 		"terminal mismatch":               {terminal: true, entries: []string{secret + " one entry", secret + " another one"}},
 		"terminal too short":              {terminal: true, entries: []string{secret, secret}},
 		"terminal read fails":             {terminal: true, err: errors.New("read failed")},
@@ -179,7 +179,7 @@ func TestUsageListsHashPassword(t *testing.T) {
 
 // A hash of a password typed decomposed verifies it composed, and the other way round (NFC, ADR-0015).
 func TestHashPasswordNormalizes(t *testing.T) {
-	const composed, decomposed = "ključ za časovnik", "ključ za časovnik"
+	const composed, decomposed = "klju\u010d za \u010dasovnik", "kljuc\u030c za c\u030casovnik"
 	for typed, other := range map[string]string{composed: decomposed, decomposed: composed} {
 		code, out, errOut := runHashPassword(t, pipe(typed+"\n"))
 		if code != 0 {
@@ -191,7 +191,7 @@ func TestHashPasswordNormalizes(t *testing.T) {
 
 // A refused character gets a fixed message that names no character of the password.
 func TestHashPasswordNamesAnUnassignedCharacter(t *testing.T) {
-	code, _, errOut := runHashPassword(t, pipe("long enough secret ͸\n"))
+	code, _, errOut := runHashPassword(t, pipe("long enough secret \u0378\n"))
 	want := "cassetta hash-password: the password has a character Unicode " + password.UnicodeVersion + " does not assign\n"
 	if code != 1 || errOut != want {
 		t.Fatalf("exit %d, stderr %q; want 1, %q", code, errOut, want)
@@ -200,7 +200,7 @@ func TestHashPasswordNamesAnUnassignedCharacter(t *testing.T) {
 
 // More than 30 combining marks in a row can't be put in NFC by x/text (ADR-0015): a fixed message, exit 1.
 func TestHashPasswordRefusesALongRunOfMarks(t *testing.T) {
-	code, out, errOut := runHashPassword(t, pipe("long enough secret a"+strings.Repeat("́", 31)+"\n"))
+	code, out, errOut := runHashPassword(t, pipe("long enough secret a"+strings.Repeat("\u0301", 31)+"\n"))
 	want := "cassetta hash-password: the password has more than 30 combining marks in a row\n"
 	if code != 1 || out != "" || errOut != want {
 		t.Fatalf("exit %d, stdout %q, stderr %q; want 1, nothing, %q", code, out, errOut, want)

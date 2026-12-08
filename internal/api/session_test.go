@@ -269,9 +269,9 @@ func TestGetSessionSaysTheRole(t *testing.T) {
 // ADR-0015 (the owner's decision on M4 question 21): the password is compared in NFC, so the admin signs in whichever
 // form their keyboard sends; the spec's description says so.
 func TestALoginTypedDecomposedSignsIn(t *testing.T) {
-	a := newRealAuthOf(t, "ključ za časovnik")
+	a := newRealAuthOf(t, "klju\u010d za \u010dasovnik")
 	h := api.NewHandler(api.Options{Auth: a.svc})
-	body, err := json.Marshal(map[string]string{"password": "ključ za časovnik"})
+	body, err := json.Marshal(map[string]string{"password": "kljuc\u030c za c\u030casovnik"})
 	if err != nil {
 		t.Fatal(err)
 	}
