@@ -1715,7 +1715,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       names). Test: an entity only the removed listen used is gone, a name recounts, `cassetta check` passes
 - [x] 18. Vanished listens: the account's stored listens in a range that the run didn't stage, and the range's
       count. Test
-- [ ] 19. Full and range sync: staged, then swapped in one transaction (vanished removed, staged listens through
+- [x] 19. Full and range sync: staged, then swapped in one transaction (vanished removed, staged listens through
       `IngestTx`, staging cleared), then `AfterBulkWrite(swap)`. Tests: a sync failing in the fetch or in the swap
       leaves live data byte-identical (every table dumped); re-mapped listens keep their ids; a range sync touches
       nothing outside its range

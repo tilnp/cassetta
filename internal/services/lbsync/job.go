@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"runtime/debug"
 	"time"
 
@@ -41,28 +42,38 @@ func errorClass(err error) string {
 	}
 }
 
-// job is a running sync: its run, its account and what it has done.
+// job is a running sync: its run, its account, what it fetches and what it has done.
 type job struct {
 	id      int64
 	account persistence.Account
 	mode    Mode
+	window  lbclient.Window // a full or range sync's walk
+	from    int64           // a full or range sync's listened_at range [from, to): what the swap replaces
+	to      int64
 	counts  persistence.SyncCounts
 }
 
-// newJob records a running sync of acct.
-func (s *Service) newJob(ctx context.Context, acct persistence.Account, mode Mode) (*job, error) {
-	id, err := s.store.CreateSyncRun(ctx, acct.ID, mode, persistence.SyncRunning, s.opts.Now())
+// newJob records a running sync of acct. A full sync's range is every listened_at; a range sync's is the
+// request's, in whole seconds.
+func (s *Service) newJob(ctx context.Context, acct persistence.Account, req Request) (*job, error) {
+	j := &job{account: acct, mode: req.Mode, to: math.MaxInt64}
+	if req.Mode == persistence.SyncRange {
+		j.from, j.to = req.From.Unix(), req.To.Unix()
+		j.window = lbclient.Window{Before: j.to, Since: j.from}
+	}
+	id, err := s.store.CreateSyncRun(ctx, acct.ID, req.Mode, persistence.SyncRunning, s.opts.Now())
 	if err != nil {
 		return nil, err
 	}
-	return &job{id: id, account: acct, mode: mode}, nil
+	j.id = id
+	return j, nil
 }
 
 // finishTimeout bounds the bookkeeping after a sync, which runs even when the sync's context was canceled.
 const finishTimeout = 30 * time.Second
 
-// run runs a recorded sync and records its outcome: the planner's statistics refreshed if listens changed, the
-// counts, the status and the error class.
+// run runs a recorded sync and records its outcome: a failed full or range sync's staging cleared, the planner's
+// statistics refreshed if listens changed, the counts, the status and the error class.
 func (s *Service) run(ctx context.Context, j *job) {
 	start := s.opts.Now()
 	j.counts.Rejected = map[listen.Reason]int64{}
@@ -70,8 +81,17 @@ func (s *Service) run(ctx context.Context, j *job) {
 
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
-	if j.counts.Inserted+j.counts.Updated > 0 {
-		if berr := s.store.AfterBulkWrite(bg, persistence.BulkSync); berr != nil { // the listens are stored
+	kind := persistence.BulkSync
+	if j.mode != persistence.SyncIncremental {
+		kind = persistence.BulkSwap
+		if err != nil {
+			if cerr := s.store.ClearStaging(bg, j.id); cerr != nil { // startup clears it otherwise
+				s.opts.Logger.WarnContext(bg, "clearing the sync's staging failed", "run", j.id, "err", cerr.Error())
+			}
+		}
+	}
+	if j.counts.Inserted+j.counts.Updated+j.counts.Vanished > 0 {
+		if berr := s.store.AfterBulkWrite(bg, kind); berr != nil { // the listens are stored
 			s.opts.Logger.WarnContext(bg, "statistics refresh after the sync failed", "run", j.id, "err", berr.Error())
 		}
 	}
@@ -101,7 +121,10 @@ func (s *Service) runRecovered(ctx context.Context, j *job) (err error) {
 			err = errPanicked
 		}
 	}()
-	return s.incremental(ctx, j)
+	if j.mode == persistence.SyncIncremental {
+		return s.incremental(ctx, j)
+	}
+	return s.staged(ctx, j)
 }
 
 // incremental fetches from now back to the newest stored listen minus the lookback and stores each page through
