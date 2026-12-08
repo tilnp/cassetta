@@ -213,12 +213,12 @@ CREATE TABLE staging_listens (                       -- full/range sync, swapped
 CREATE TABLE import_jobs (                           -- ADR-0018
   id         INTEGER PRIMARY KEY,
   account_id INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,   -- owned by its account (ADR-0003)
-  status     TEXT    NOT NULL CHECK (status IN ('queued', 'running', 'ok', 'failed')),
-  bytes      INTEGER NOT NULL DEFAULT 0,
-  listens    INTEGER NOT NULL DEFAULT 0,
-  inserted   INTEGER NOT NULL DEFAULT 0,
-  rejected   TEXT,                                   -- JSON: counts per rejection reason
-  error      TEXT,
+  status     TEXT    NOT NULL CHECK (status IN ('queued', 'running', 'ok', 'failed')),   -- created running
+  bytes      INTEGER NOT NULL DEFAULT 0,             -- the upload's size
+  listens    INTEGER NOT NULL DEFAULT 0,             -- listen lines read so far; duplicates = listens − inserted −
+  inserted   INTEGER NOT NULL DEFAULT 0,             -- the rejected (not stored)
+  rejected   TEXT,                                   -- JSON: counts per rejection reason (malformed included)
+  error      TEXT,                                   -- an error class when failed, never input or library text
   created_at INTEGER NOT NULL,
   finished_at INTEGER,
   total      INTEGER                                 -- 00002: the listens the verify pass counted (progress);
