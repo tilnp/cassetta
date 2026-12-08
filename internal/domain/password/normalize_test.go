@@ -6,8 +6,12 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
+	"golang.org/x/text/unicode/norm"
+	"golang.org/x/text/unicode/rangetable"
 
 	"github.com/tilnp/cassetta/internal/domain/password"
 )
@@ -137,5 +141,34 @@ func TestCharsCountsCodePointsOfTheNormalizedForm(t *testing.T) {
 	}
 	if _, err := password.Chars("x\u0378"); !errors.Is(err, password.ErrUnassigned) {
 		t.Errorf("Chars with an unassigned code point: %v", err)
+	}
+}
+
+// The length rules of ADR-0015: NIST's minimum for a single-factor password, and the login request's maximum.
+func TestLengthLimits(t *testing.T) {
+	if password.MinChars != 15 || password.MaxChars != 1024 {
+		t.Fatalf("MinChars, MaxChars = %d, %d; want 15, 1024", password.MinChars, password.MaxChars)
+	}
+}
+
+// MaxBytes holds every spelling of a password of MaxChars characters, so a caller may refuse a longer input unread.
+// A spelling canonically equivalent to one normalized character has at most as many code points as that character's
+// full canonical decomposition (each code point decomposes to at least one), and each takes at most 4 bytes.
+func TestMaxBytesHoldsEverySpellingOfMaxChars(t *testing.T) {
+	perChar := password.MaxBytes / password.MaxChars
+	assigned := rangetable.Assigned(norm.Version)
+	longest := 0
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if !unicode.Is(assigned, r) {
+			continue
+		}
+		longest = max(longest, utf8.RuneCountInString(norm.NFD.String(string(r))))
+	}
+	if longest*utf8.UTFMax > perChar {
+		t.Fatalf("a character decomposes to %d code points: up to %d bytes, MaxBytes allows %d per character",
+			longest, longest*utf8.UTFMax, perChar)
+	}
+	if longest < 4 {
+		t.Fatalf("the longest decomposition is %d code points: the scan saw too little (U+1F82 has 4)", longest)
 	}
 }

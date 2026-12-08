@@ -1179,10 +1179,13 @@ Slices:
       (U+010D) verifies the decomposed one (c + U+030C) and the other way round; a password with an unassigned
       code point hashes to an error and verifies nothing; ASCII is unchanged. Done: `normalize_test.go` (also: NFC,
       not NFKC; a hash another tool made of the NFC form verifies; `Chars` counts code points of the NFC form)
-- [ ] `cassetta hash-password` and login check lengths in code points of the normalized password (15 to 1,024; login
+- [x] `cassetta hash-password` and login check lengths in code points of the normalized password (15 to 1,024; login
       only the maximum, as a hash from another tool may be shorter) and refuse an unassigned code point (hash-password:
       exit 1 with a fixed message; login: the same 401). Tests in `hashpassword_test.go` and `login_test.go`; through
-      the API, a login typed decomposed with a hash of the composed password signs in
+      the API, a login typed decomposed with a hash of the composed password signs in. Done: the limits are
+      `password.MinChars`/`MaxChars`, and `password.MaxBytes` (16 bytes a character: a test checks every assigned
+      character's decomposition) bounds the raw input, so 1,024 Hangul syllables typed as jamo fit; the spec's
+      password description says NFC (`TestALoginTypedDecomposedSignsIn`)
 - [ ] A client's hang-up: the error writer aborts the connection (`http.ErrAbortHandler`) instead of writing a 500
       when the error is a cancellation and the request's own context was canceled; the access log line is info with
       `aborted=true`, and no error-level line is written. Tests: a canceled login waiting for a verification slot;

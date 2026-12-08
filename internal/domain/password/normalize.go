@@ -9,10 +9,24 @@ import (
 	"golang.org/x/text/unicode/rangetable"
 )
 
+// Length rules of a password, in characters of its normalized form (code points, as NIST SP 800-63B-4 counts them;
+// ADR-0015): NIST's minimum for a single-factor password, which hash-password enforces, and the longest one checked.
+const (
+	MinChars = 15
+	MaxChars = 1024
+	// MaxBytes bounds a password's UTF-8 as typed: every spelling of a password of MaxChars characters fits, since a
+	// character's canonical decomposition has at most 4 code points (a test checks every one) of at most 4 bytes, and
+	// an equivalent spelling has no more code points than that. A longer input can be refused unread.
+	MaxBytes = 16 * MaxChars
+)
+
+// UnicodeVersion is the Unicode version of the normalization tables, which decides which characters are assigned.
+const UnicodeVersion = norm.Version
+
 // The errors of Normalize. Their text is fixed: it never quotes the password.
 var (
 	ErrNotUTF8    = errors.New("password: not valid UTF-8")
-	ErrUnassigned = errors.New("password: a character is not assigned in Unicode " + norm.Version)
+	ErrUnassigned = errors.New("password: a character is not assigned in Unicode " + UnicodeVersion)
 )
 
 // assigned is every code point Unicode norm.Version assigns (General_Category other than Cn), the version of the

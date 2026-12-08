@@ -13,8 +13,10 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/api/gen"
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/services/auth"
 )
 
@@ -151,7 +153,7 @@ func TestAnOverLongPasswordIsTheSame401(t *testing.T) {
 	a := newRealAuth(t)
 	h := api.NewHandler(api.Options{Auth: a.svc})
 	var first string
-	for _, pw := range []string{"wrong", strings.Repeat("x", auth.MaxPasswordChars+1), strings.Repeat("\u00e9", 5000)} {
+	for _, pw := range []string{"wrong", strings.Repeat("x", password.MaxChars+1), strings.Repeat("\u00e9", 5000)} {
 		body, _ := json.Marshal(map[string]string{"password": pw})
 		r := loginReq(t, string(body))
 		rec := serve(t, h, r)
@@ -250,5 +252,30 @@ func TestGetSessionSaysTheRole(t *testing.T) {
 		if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != `{"role":"`+tc.want+`"}` {
 			t.Fatalf("token %q: %d %s, want %s", tc.token, rec.Code, rec.Body, tc.want)
 		}
+	}
+}
+
+// ADR-0015 (the owner's decision on M4 question 21): the password is compared in NFC, so the admin signs in whichever
+// form their keyboard sends; the spec's description says so.
+func TestALoginTypedDecomposedSignsIn(t *testing.T) {
+	a := newRealAuthOf(t, "ključ za časovnik")
+	h := api.NewHandler(api.Options{Auth: a.svc})
+	body, err := json.Marshal(map[string]string{"password": "ključ za časovnik"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := loginReq(t, string(body))
+	rec := serve(t, h, r)
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"role":"admin"}` {
+		t.Fatalf("login = %d %s, want 200 admin", rec.Code, rec.Body)
+	}
+	validateResponse(t, r, rec)
+	spec, err := gen.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	desc := spec.Components.Schemas["LoginRequest"].Value.Properties["password"].Value.Description
+	if !strings.Contains(desc, "NFC") || strings.Contains(desc, "no normalization") {
+		t.Fatalf("the spec's password description doesn't say it is normalized to NFC: %q", desc)
 	}
 }
