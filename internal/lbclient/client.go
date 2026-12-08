@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/outbound"
@@ -38,6 +39,9 @@ type Client struct {
 	now  func() time.Time
 	wait func(ctx context.Context, d time.Duration) error
 	log  *slog.Logger
+
+	mu   sync.Mutex // serializes requests, for the pacing
+	next time.Time  // when the next request may start
 }
 
 var errBaseURL = errors.New("lbclient: the base URL must be http(s)://host[:port] without a path")
