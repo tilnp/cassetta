@@ -247,3 +247,30 @@ func TestAPanicFailsTheImportOnly(t *testing.T) {
 		t.Fatalf("log %s", log)
 	}
 }
+
+// stopsOnCancel waits for its context, then fails as the database does when a statement is interrupted: with an
+// error of its own, not the context's.
+type stopsOnCancel struct{ entered chan struct{} }
+
+func (s stopsOnCancel) IngestBatch(ctx context.Context, _ int64, _ listen.Origin, _ []listen.Raw) (ingest.Result, error) {
+	close(s.entered)
+	<-ctx.Done()
+	return ingest.Result{}, errors.New("interrupted (9)")
+}
+
+// An import that a shutdown stops fails as interrupted, whatever error the write it stopped returns.
+func TestAShutdownInterruptsTheImport(t *testing.T) {
+	f := newFixture(t)
+	ing := stopsOnCancel{entered: make(chan struct{})}
+	f.svc.ingester = ing
+	j := f.openJob(t, sample(t))
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() {
+		<-ing.entered
+		cancel()
+	}()
+	f.svc.run(ctx, j)
+	if got := f.job(t, j.id); got.Status != persistence.ImportFailed || got.Error != ClassInterrupted {
+		t.Fatalf("job = %+v, want failed interrupted", got)
+	}
+}
