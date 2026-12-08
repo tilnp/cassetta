@@ -73,32 +73,117 @@ func TestStartImportsInTheBackground(t *testing.T) {
 	if j := f.job(t, got.ID); j.Status != persistence.ImportOK || j.Inserted != 4 {
 		t.Fatalf("after the job: %+v", j)
 	}
-	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.lockFree(t) {
-		t.Fatalf("left %q, or the lock held", names)
+	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.idle(t) {
+		t.Fatalf("left %q, or the lock or the upload guard held", names)
 	}
 }
 
-// The job lock is taken before the body is read (ADR-0018): while any job holds it, nothing is read or written.
-func TestStartRefusesWhileAJobHoldsTheLock(t *testing.T) {
+// The job lock is taken only once the upload is received and checked (ADR-0018): while another job holds it then,
+// the upload is refused (409) and deleted; a broken upload gets its own 400 first.
+func TestStartTakesTheLockOnceTheUploadIsChecked(t *testing.T) {
 	f := newFixture(t)
 	release, err := f.lock.TryAcquire() // another job: a sync, a timezone rebuild, a CLI rebuild
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := &countingBody{r: bytes.NewReader(sample(t))}
+	var ve *errs.ValidationError
+	if _, err := f.svc.Start(adminCtx(t), bytes.NewReader([]byte("not a zip")), false); !errors.As(err, &ve) {
+		t.Fatalf("no zip while the lock is held: err = %v, want its 400", err)
+	}
+	data := sample(t)
+	body := &countingBody{r: bytes.NewReader(data)}
 	if _, err := f.svc.Start(adminCtx(t), body, false); !errors.Is(err, errs.ErrBusy) {
 		t.Fatalf("err = %v, want ErrBusy", err)
 	}
-	if body.n.Load() != 0 || len(tmpFiles(t, f.svc.opts.TmpDir)) != 0 || f.count(t, "SELECT count(*) FROM import_jobs") != 0 {
-		t.Fatalf("read %d bytes, or wrote something", body.n.Load())
+	if body.n.Load() != int64(len(data)) {
+		t.Fatalf("read %d of %d bytes: the lock is taken after the upload", body.n.Load(), len(data))
 	}
 	if err := release(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Start(adminCtx(t), bytes.NewReader(sample(t)), false); err != nil {
+	refusedCleanly(t, f)
+	if _, err := f.svc.Start(adminCtx(t), bytes.NewReader(data), false); err != nil {
 		t.Fatalf("after the other job: %v", err)
 	}
 	f.svc.Wait()
+}
+
+// A slow upload holds no job lock while it is received: a sync (any job) runs meanwhile. Another upload is refused
+// before it is read: one upload at a time (the upload guard).
+func TestASlowUploadDoesNotBlockASync(t *testing.T) {
+	f := newFixture(t)
+	data := sample(t)
+	pr, pw := io.Pipe()
+	t.Cleanup(func() { _ = pw.CloseWithError(errors.New("the test failed")) }) // before the fixture's Close
+	type result struct {
+		job Job
+		err error
+	}
+	started := make(chan result, 1)
+	go func() {
+		j, err := f.svc.Start(adminCtx(t), pr, false)
+		started <- result{j, err}
+	}()
+	if _, err := pw.Write(data[:10]); err != nil { // Start is in receive
+		t.Fatal(err)
+	}
+	release, err := f.lock.TryAcquire() // a sync starts while the upload is received
+	if err != nil {
+		t.Fatalf("a sync during an upload: %v", err)
+	}
+	if err := release(); err != nil { // and ends
+		t.Fatal(err)
+	}
+	body := &countingBody{r: bytes.NewReader(data)}
+	if _, err := f.svc.Start(adminCtx(t), body, false); !errors.Is(err, errs.ErrBusy) || body.n.Load() != 0 {
+		t.Fatalf("a second upload: %v after %d bytes, want ErrBusy before reading", err, body.n.Load())
+	}
+	if _, err := pw.Write(data[10:]); err != nil {
+		t.Fatal(err)
+	}
+	_ = pw.Close()
+	r := <-started
+	if r.err != nil {
+		t.Fatalf("the slow upload: %v", r.err)
+	}
+	f.svc.Wait()
+	if got := f.job(t, r.job.ID); got.Status != persistence.ImportOK || got.Inserted != 4 {
+		t.Fatalf("the import: %+v", got)
+	}
+	if !f.idle(t) {
+		t.Fatal("the lock or the upload guard is held after the import")
+	}
+}
+
+// The account the upload was checked against is still current once the job lock is taken (a user change runs under
+// it): else 409, and nothing is left behind.
+func TestStartRechecksTheAccountUnderTheLock(t *testing.T) {
+	f := newFixture(t)
+	data := sample(t)
+	pr, pw := io.Pipe()
+	t.Cleanup(func() { _ = pw.CloseWithError(errors.New("the test failed")) }) // before the fixture's Close
+	refused := make(chan error, 1)
+	go func() {
+		_, err := f.svc.Start(adminCtx(t), pr, false)
+		refused <- err
+	}()
+	if _, err := pw.Write(data[:10]); err != nil { // Start is in receive
+		t.Fatal(err)
+	}
+	if _, err := f.db.Write.ExecContext(t.Context(), "UPDATE accounts SET is_current = 0"); err != nil { // a user change
+		t.Fatal(err)
+	}
+	if _, err := f.store.CreateAccount(t.Context(), "someone", true, time.Unix(1, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pw.Write(data[10:]); err != nil {
+		t.Fatal(err)
+	}
+	_ = pw.Close()
+	if err := <-refused; !errors.Is(err, errs.ErrConflict) {
+		t.Fatalf("err = %v, want ErrConflict", err)
+	}
+	refusedCleanly(t, f)
 }
 
 func TestStartRefusesWhileAnImportRuns(t *testing.T) {
@@ -158,14 +243,14 @@ func TestJob(t *testing.T) {
 	}
 }
 
-// A failure after the lock was taken releases it and leaves no file.
+// A refused upload releases the upload guard and leaves no file.
 func TestStartCleansUpAfterARefusedUpload(t *testing.T) {
 	f := newFixture(t)
 	if _, err := f.svc.Start(adminCtx(t), bytes.NewReader([]byte("PK\x03\x04 truncated")), false); err == nil {
 		t.Fatal("a truncated zip was accepted")
 	}
-	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.lockFree(t) {
-		t.Fatalf("left %q, or the lock held", names)
+	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.idle(t) {
+		t.Fatalf("left %q, or the lock or the upload guard held", names)
 	}
 	if n := f.count(t, "SELECT count(*) FROM import_jobs"); n != 0 {
 		t.Fatalf("%d jobs recorded", n)
@@ -207,7 +292,7 @@ func (c *fakeClock) now() time.Time      { return time.Unix(c.unix.Load(), 0) }
 func (c *fakeClock) add(d time.Duration) { c.unix.Add(int64(d / time.Second)) }
 
 // Uploads are rate limited (ADR-0020): every upload that is read costs a token, refused or not; a refusal before
-// the body is read (a 409 while a job runs) costs nothing.
+// the body is read (a 409 while another upload or import runs) costs nothing.
 func TestStartIsRateLimited(t *testing.T) {
 	clock := newFakeClock()
 	f := newFixture(t, func(o *Options) { o.RateBurst, o.RateEvery, o.Now = 2, 10*time.Minute, clock.now })
@@ -215,26 +300,24 @@ func TestStartIsRateLimited(t *testing.T) {
 	if _, err := f.svc.Start(ctx, bytes.NewReader([]byte("not a zip")), false); err == nil {
 		t.Fatal("a text upload started")
 	}
-	release, err := f.lock.TryAcquire()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.Start(ctx, bytes.NewReader(sample(t)), false); !errors.Is(err, errs.ErrBusy) {
-		t.Fatalf("while the lock is held: err = %v", err)
-	}
-	_ = release()
+	entered, unblock := block(t, f)
 	if _, err := f.svc.Start(ctx, bytes.NewReader(sample(t)), false); err != nil {
 		t.Fatalf("the second token: %v", err)
 	}
+	<-entered
+	if _, err := f.svc.Start(ctx, bytes.NewReader(sample(t)), false); !errors.Is(err, errs.ErrBusy) {
+		t.Fatalf("while an import runs: err = %v", err)
+	}
+	unblock()
 	f.svc.Wait()
 	body := &countingBody{r: bytes.NewReader(sample(t))}
-	_, err = f.svc.Start(ctx, body, false)
+	_, err := f.svc.Start(ctx, body, false)
 	var limited *errs.RateLimitedError
 	if !errors.As(err, &limited) || limited.RetryAfter != 10*time.Minute {
 		t.Fatalf("past the burst: err = %v", err)
 	}
-	if body.n.Load() != 0 || len(tmpFiles(t, f.svc.opts.TmpDir)) != 0 || !f.lockFree(t) {
-		t.Fatalf("a limited upload read %d bytes, left a temp file or held the lock", body.n.Load())
+	if body.n.Load() != 0 || len(tmpFiles(t, f.svc.opts.TmpDir)) != 0 || !f.idle(t) {
+		t.Fatalf("a limited upload read %d bytes, left a temp file or held the lock or the guard", body.n.Load())
 	}
 	clock.add(10 * time.Minute)
 	if _, err := f.svc.Start(ctx, bytes.NewReader(sample(t)), false); err != nil {

@@ -97,11 +97,12 @@ type Service struct {
 	opts     Options
 	uploads  *ratelimit.Bucket // every upload that is read takes a token (ADR-0020)
 
-	mu      sync.Mutex
-	closed  bool               // Close has begun: no import starts
-	jobs    sync.WaitGroup     // Start's work and its job; Add only under mu, while not closed
-	running int64              // the running job's id; 0 when none runs
-	cancel  context.CancelFunc // interrupts the running job
+	mu        sync.Mutex
+	closed    bool               // Close has begun: no import starts
+	uploading bool               // the upload guard: an upload is received or checked, or its import runs
+	jobs      sync.WaitGroup     // Start's work and its job; Add only under mu, while not closed
+	running   int64              // the running job's id; 0 when none runs
+	cancel    context.CancelFunc // interrupts the running job
 }
 
 // NewService returns the import service.

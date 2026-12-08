@@ -216,6 +216,15 @@ func (f fixture) lockFree(t *testing.T) bool {
 	return true
 }
 
+// idle reports whether the job lock can be taken and the upload guard is free: no upload or import is under way.
+func (f fixture) idle(t *testing.T) bool {
+	t.Helper()
+	f.svc.mu.Lock()
+	uploading := f.svc.uploading
+	f.svc.mu.Unlock()
+	return !uploading && f.lockFree(t)
+}
+
 type syncBuffer struct {
 	mu sync.Mutex
 	b  bytes.Buffer

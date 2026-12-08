@@ -17,7 +17,7 @@ import (
 // Upload limits (ADR-0018). The cap defaults to the import service's (importexport.DefaultMaxUploadBytes).
 const (
 	UploadIdleTimeout = ReadTimeout // the longest wait for the next bytes of an upload
-	UploadTimeout     = time.Hour   // the longest an upload may take in all: it holds the job lock meanwhile
+	UploadTimeout     = time.Hour   // the longest an upload may take in all: it holds the upload guard meanwhile
 )
 
 // streamedOperations take their body as a stream, never buffered: StrictJSON skips them and the validator checks

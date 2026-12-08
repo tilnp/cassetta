@@ -13,7 +13,7 @@ import (
 var (
 	ErrNotFound     = errors.New("not found")              // 404; also what a guest gets for hidden things
 	ErrConflict     = errors.New("conflict")               // 409
-	ErrBusy         = errors.New("another job is running") // 409: the global job lock is held (ADR-0017)
+	ErrBusy         = errors.New("another job is running") // 409: the job lock (ADR-0017) or upload guard is held
 	ErrUnauthorized = errors.New("unauthorized")           // 401: no valid session, or a failed login
 	ErrForbidden    = errors.New("forbidden")              // 403
 	ErrTooLarge     = errors.New("content too large")      // 413
