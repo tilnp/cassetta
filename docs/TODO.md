@@ -1682,7 +1682,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 5. `internal/lbfake`, the fake ListenBrainz server: listens newest first, `max_ts`/`min_ts` exclusive, both
       together → 400, `count` default 25 and capped at 1,000, `listen-count`, 404 for an unknown user, 429s with
       `X-RateLimit-Reset-In` and failures on demand, a request log. Tests per behaviour
-- [ ] 6. `lbclient` endpoint by build: the default build's base URL is the constant `https://api.listenbrainz.org`
+- [x] 6. `lbclient` endpoint by build: the default build's base URL is the constant `https://api.listenbrainz.org`
       and loopback is refused; only `-tags e2e` reads `CASSETTA_E2E_LB_BASE_URL` and allows loopback. Test in the
       default build: with the variable set, the client still targets the real host and refuses loopback. Test with
       `-tags e2e` (`make go-test` runs the package with the tag too): the variable is used

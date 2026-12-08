@@ -7,6 +7,8 @@ MAKEFLAGS += --no-print-directory
 GO_TOOL  := go tool -modfile=tools/go.mod
 # Not ./...: npm packages may ship Go code under web/node_modules, which must not be tested, linted or scanned.
 GO_PKGS  := ./cmd/... ./internal/...
+# The packages with files only an e2e build compiles (ADR-0020): tested and linted with the tag as well.
+E2E_GO_PKGS := ./internal/lbclient/...
 WEB      := web
 WEB_DEPS := $(WEB)/node_modules/.package-lock.json
 # The Go binary embeds the web bundle (package web), so every Go target needs it built first.
@@ -84,15 +86,17 @@ cfcheck: ## Fail on a raw format character (Cf) in any repo text file, or a raw 
 	go test -count=1 -run '^(TestRepoFilesHaveNoFormatChars|TestRepoGoLiteralsHaveNoRawMarks)$$' ./internal/archtest
 
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
-go-test: $(WEB_DIST) ## Go tests with the race detector
+go-test: $(WEB_DIST) ## Go tests with the race detector, and the e2e build's own files (-tags e2e)
 	CGO_ENABLED=1 go test -race -count=1 $(GO_PKGS)
+	CGO_ENABLED=1 go test -race -count=1 -tags e2e $(E2E_GO_PKGS)
 
 # ADR-0013: 1M synthetic listens; fails below the ingest floor. Not part of make check (minutes, machine-dependent).
 bench: $(WEB_DIST) ## Benchmarks at 1M listens: ingest throughput (>= 10,000 listens/s), bulk operations, import heap (<= 64 MiB)
 	go test -tags bench -run '^TestBench' -count=1 -timeout 30m -v ./internal/bench/
 
-go-lint: $(WEB_DIST) ## golangci-lint
+go-lint: $(WEB_DIST) ## golangci-lint, also over the e2e build's own files
 	$(GO_TOOL) golangci-lint run $(GO_PKGS)
+	$(GO_TOOL) golangci-lint run --build-tags bench,e2e $(E2E_GO_PKGS)
 
 go-fmt-check: ## Fail if Go files need formatting
 	$(GO_TOOL) golangci-lint fmt --diff
