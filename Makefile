@@ -88,7 +88,7 @@ go-test: $(WEB_DIST) ## Go tests with the race detector
 	CGO_ENABLED=1 go test -race -count=1 $(GO_PKGS)
 
 # ADR-0013: 1M synthetic listens; fails below the ingest floor. Not part of make check (minutes, machine-dependent).
-bench: $(WEB_DIST) ## Benchmarks at 1M listens: ingest throughput (>= 10,000 listens/s) and bulk operations
+bench: $(WEB_DIST) ## Benchmarks at 1M listens: ingest throughput (>= 10,000 listens/s), bulk operations, import heap (<= 64 MiB)
 	go test -tags bench -run '^TestBench' -count=1 -timeout 30m -v ./internal/bench/
 
 go-lint: $(WEB_DIST) ## golangci-lint

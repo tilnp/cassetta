@@ -46,7 +46,7 @@ make check      # everything that must pass before a push (the pre-push hook run
 | `make go-build` | Compile every Go package; executables go into `bin/` (a bare `go build ./cmd/...` at the root would write `./cassetta`) |
 | `make docker-test` | Build the Docker image and check it; needs Docker, run before every PR that touches the image |
 | `make gen` | Regenerate the Go server code from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc), and copy the Go toolchain's tzdata (`make tzdata`); commit the result (a test and `make check` fail while it is stale, e.g. after a Go toolchain update) |
-| `make bench` | Benchmarks at 1M synthetic listens (`internal/bench`): ingest throughput (fails below 10,000 listens/s) and bulk operations; takes minutes, numbers in ADR-0013 |
+| `make bench` | Benchmarks at 1M synthetic listens (`internal/bench`): ingest throughput (fails below 10,000 listens/s), bulk operations, and an export's import (fails over 64 MiB of Go heap); takes minutes, numbers in ADR-0013 and ADR-0018 |
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
 | `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta serve` | Run the server locally (stops gracefully on SIGTERM or Ctrl-C) |
