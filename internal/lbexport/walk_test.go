@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -127,5 +128,40 @@ func TestWalkStopsWhenCanceled(t *testing.T) {
 	})
 	if !errors.Is(err, context.Canceled) || n >= 5000 {
 		t.Fatalf("err = %v after %d lines", err, n)
+	}
+}
+
+// countingReaderAt counts the bytes read through it while counting is on.
+type countingReaderAt struct {
+	r  io.ReaderAt
+	on bool
+	n  int
+}
+
+func (c *countingReaderAt) ReadAt(p []byte, off int64) (int, error) {
+	n, err := c.r.ReadAt(p, off)
+	if c.on {
+		c.n += n
+	}
+	return n, err
+}
+
+// A canceled walk stops within a bounded number of lines, blank ones included, and reports the cancellation even
+// when it came with the last line: an entry of blank lines is no way past a shutdown.
+func TestWalkStopsAmongBlankLinesWhenCanceled(t *testing.T) {
+	b := buildZip(t, entry{name: "listens/1.jsonl", data: "{}\n" + strings.Repeat("\n", 1<<20)})
+	r := &countingReaderAt{r: bytesReader(b)}
+	a, err := lbexport.Open(r, int64(len(b)), limits(func(l *lbexport.Limits) { l.MaxLineBytes = 1 << 10 }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	err = a.Walk(ctx, func([]byte) error {
+		cancel()
+		r.on = true
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || r.n > 64<<10 {
+		t.Fatalf("Walk = %v after %d bytes read past the cancel; want canceled within 64 KiB", err, r.n)
 	}
 }

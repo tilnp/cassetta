@@ -12,7 +12,7 @@ import (
 // ErrArchive too.
 var ErrNested = fmt.Errorf("%w: a nested archive", ErrArchive)
 
-// cancelEvery is how many lines Walk reads between checks of its context.
+// cancelEvery is how many lines, blank ones included, Walk reads between checks of its context.
 const cancelEvery = 256
 
 // Walk calls fn with every non-blank line of the listen entries (listens/**/*.jsonl), in archive order, in one pass
@@ -30,7 +30,7 @@ func (a *Archive) Walk(ctx context.Context, fn func(line []byte) error) error {
 			return err
 		}
 	}
-	return nil
+	return ctx.Err() // canceled during the last lines: the caller must not take the walk as complete
 }
 
 func (p *pass) walkEntry(ctx context.Context, f *zip.File, lr *lineReader, fn func([]byte) error) error {
@@ -47,8 +47,8 @@ func (p *pass) walkEntry(ctx context.Context, f *zip.File, lr *lineReader, fn fu
 	if HasMagic(head) {
 		return ErrNested
 	}
-	for n := 1; ; n++ {
-		line, err := lr.next()
+	for {
+		line, err := lr.next(ctx)
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
@@ -57,11 +57,6 @@ func (p *pass) walkEntry(ctx context.Context, f *zip.File, lr *lineReader, fn fu
 		}
 		if err := fn(line); err != nil {
 			return err
-		}
-		if n%cancelEvery == 0 {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
 		}
 	}
 }

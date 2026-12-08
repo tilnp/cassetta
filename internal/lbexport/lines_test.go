@@ -1,6 +1,7 @@
 package lbexport
 
 import (
+	"context"
 	"errors"
 	"io"
 	"slices"
@@ -15,7 +16,7 @@ func readLines(in io.Reader, maxLine int) ([]string, error) {
 	lr.reset(in)
 	var out []string
 	for {
-		line, err := lr.next()
+		line, err := lr.next(context.Background())
 		if errors.Is(err, io.EOF) {
 			return out, nil
 		}
@@ -69,7 +70,7 @@ func TestLineReaderKeepsOneBuffer(t *testing.T) {
 	lr := newLineReader(1 << 10)
 	size := lr.br.Size()
 	lr.reset(strings.NewReader(strings.Repeat("z", 1<<20)))
-	if _, err := lr.next(); !errors.Is(err, ErrLineTooLong) {
+	if _, err := lr.next(t.Context()); !errors.Is(err, ErrLineTooLong) {
 		t.Fatalf("err = %v", err)
 	}
 	if lr.br.Size() != size || size > 1<<10+2 {
