@@ -92,6 +92,18 @@ func (t *Tx) ListenSubmitted(ctx context.Context, id int64) (persistence.Submitt
 	}, nil
 }
 
+// DeleteListen deletes a listen and returns what it resolved to.
+func (t *Tx) DeleteListen(ctx context.Context, id int64) (persistence.Resolution, error) {
+	r, err := t.q.DeleteListen(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return persistence.Resolution{}, fmt.Errorf("sqlite: listen %d: %w", id, errs.ErrNotFound)
+	}
+	if err != nil {
+		return persistence.Resolution{}, fmt.Errorf("sqlite: delete listen: %w", err)
+	}
+	return persistence.Resolution{TrackID: r.TrackID, ReleaseID: r.ReleaseID.Int64, CreditID: r.CreditID}, nil
+}
+
 // Reresolve stores a listen's new LB mapping and resolved ids; the submitted columns stay as they are.
 func (t *Tx) Reresolve(ctx context.Context, id int64, m persistence.MappingColumns, ids persistence.Resolution) error {
 	if err := t.q.Reresolve(ctx, sqlcgen.ReresolveParams{

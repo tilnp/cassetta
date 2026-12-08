@@ -14,6 +14,9 @@ type ListenTx interface {
 	InsertListen(ctx context.Context, l NewListen) (int64, error)
 	// ListenSubmitted reads a stored listen's submitted columns and resolved ids, for re-resolution.
 	ListenSubmitted(ctx context.Context, id int64) (Submitted, error)
+	// DeleteListen deletes a listen and returns what it resolved to; errs.ErrNotFound when there is none. The
+	// caller cleans up what the listen leaves (ingest.RemoveTx).
+	DeleteListen(ctx context.Context, id int64) (Resolution, error)
 	// Reresolve stores a listen's new LB mapping and resolved ids (ADR-0017); its submitted columns stay.
 	Reresolve(ctx context.Context, id int64, m MappingColumns, ids Resolution) error
 	// RecomputeExcluded sets bit 2 of each listen's excluded to whether its track, release or a credited artist

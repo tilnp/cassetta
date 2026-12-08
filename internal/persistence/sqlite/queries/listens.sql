@@ -56,3 +56,6 @@ SELECT id, listened_at, local_ts FROM listens WHERE id > ? ORDER BY id LIMIT ?;
 
 -- name: SetLocalTS :exec
 UPDATE listens SET local_ts = ? WHERE id = ?;
+
+-- name: DeleteListen :one
+DELETE FROM listens WHERE id = ? RETURNING track_id, release_id, credit_id;
