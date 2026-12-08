@@ -53,6 +53,7 @@ type Reason string
 // Rejection reasons (ADR-0006). Valid is the empty reason.
 const (
 	Valid                   Reason = ""
+	ReasonMalformed         Reason = "malformed" // not a listen object of the expected types (DecodeLB)
 	ReasonMissingMSID       Reason = "missing_msid"
 	ReasonFractional        Reason = "fractional_listened_at"
 	ReasonInvalidListenedAt Reason = "invalid_listened_at" // absent, not a JSON number, or out of range
@@ -62,7 +63,7 @@ const (
 
 // Reasons lists every rejection reason, in report order.
 var Reasons = []Reason{
-	ReasonMissingMSID, ReasonFractional, ReasonInvalidListenedAt, ReasonBlankArtist, ReasonBlankTrack,
+	ReasonMalformed, ReasonMissingMSID, ReasonFractional, ReasonInvalidListenedAt, ReasonBlankArtist, ReasonBlankTrack,
 }
 
 // MaxListenedAt bounds listened_at (exclusive): 9999-12-31T00:00:00Z. SQLite's date functions end at year 9999

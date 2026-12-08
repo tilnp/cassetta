@@ -1324,7 +1324,7 @@ Choices made inside the ADRs (the PR lists them):
 - Default limits (ADR-0018, open question 8): upload 1 GiB, 10,000 entries, uncompressed 1 GiB per entry and 4 GiB in
   total, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines. Rate limit: 5 uploads, then 1 per 10 minutes.
 
-- [ ] 1. `listen.ReasonMalformed` and `listen.DecodeLB`: one ListenBrainz listen object (an export line; a sync item
+- [x] 1. `listen.ReasonMalformed` and `listen.DecodeLB`: one ListenBrainz listen object (an export line; a sync item
       in M6) → `listen.Raw`, strict through `encoding/json/v2` (exact member names; duplicate members, invalid UTF-8,
       lone surrogates and anything after the value refused; unknown members ignored). Test: a line shaped like the
       real export decodes to the expected Raw, `listened_at` kept as its literal (`1678376068.0`); each strictness
