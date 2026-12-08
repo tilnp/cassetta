@@ -1362,7 +1362,7 @@ Choices made inside the ADRs (the PR lists them):
 - [x] 17. Job: verify pass, then `export` batches through `IngestBatch`, progress per batch, final report (read,
       inserted, rejected per reason, duplicates = read − inserted − rejected), then `AfterBulkWrite(import)`. Test:
       re-importing the same export inserts 0 and changes no row
-- [ ] 18. Temp upload deleted when the job ends (success and failure) and at startup; `Close` cancels a running job
+- [x] 18. Temp upload deleted when the job ends (success and failure) and at startup; `Close` cancels a running job
       (failed, `interrupted`); interrupted jobs are failed at startup. Test per case
 - [ ] 19. Malicious archives: zip bomb, overlapping-entry bomb, nested zip, `../` and absolute names, truncated
       archive. Test per fixture: the import fails cleanly, no listen is written, the temp file is gone, the lock free
