@@ -1580,9 +1580,11 @@ outcomes are tested. Slices, each test first:
         and a read after the end moves nothing back.
       - Tests: `TestTheBodysEndMovesTheWriteDeadline` (red first: 61 s), and
         `TestTheRequestOutlivesTheIdleTimeoutAfterTheBody`, a regression guard that the context survives.
-- [ ] 4. `serve` closes the import service when the HTTP shutdown begins, so an upload waiting for the lock is
+- [x] 4. `serve` closes the import service when the HTTP shutdown begins, so an upload waiting for the lock is
       answered with a 503 at once. Without it, the shutdown would wait out its 8 s and exit 1.
       - Test: SIGTERM during a lock wait → 503, and serve exits 0 promptly.
+      - Done: `srv.RegisterOnShutdown(importSvc.Close)`. `TestServeAnswersALockWaitAtShutdown` was red first (8.6 s,
+        exit 1); with the change it passes 3 runs in a row with `-race`.
 - [ ] 5. Docs (ADR-0018, README), the PR description, the handoff.
 
 ## M6 Sync

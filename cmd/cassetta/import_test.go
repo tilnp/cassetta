@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
@@ -205,5 +206,68 @@ func TestServeAsksToConfirmAnotherUsersExport(t *testing.T) {
 	}
 	if j := pollImport(t, base+location, cookie); j.Status != "ok" || j.Inserted != 3 {
 		t.Fatalf("the confirmed import: %+v", j)
+	}
+}
+
+// An upload that waits for the job lock when serve is told to stop is answered at once with a 503: the shutdown
+// doesn't wait out its timeout for it, and serve exits cleanly.
+func TestServeAnswersALockWaitAtShutdown(t *testing.T) {
+	setServeEnv(t)
+	dataDir := t.TempDir()
+	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	db, err := openDB(t.Context(), dataDir, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := sqlite.NewStore(db, sqlite.EmbeddedMigrations()).CreateAccount(t.Context(), "rob", true, time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	addr, stderr, stopServe := startServe(t)
+	base := "http://" + addr
+	waitForReady(t, addr, stderr) // the startup zone check has released the job lock
+	cookie := login(t, base)
+	release, err := joblock.New(dataDir).TryAcquire() // another job, e.g. a CLI rebuild, that outlasts the shutdown
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = release() }()
+
+	type result struct {
+		status int
+		err    error
+	}
+	answered := make(chan result, 1)
+	export := testExport(t, "rob")
+	go func() {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/api/imports", bytes.NewReader(export))
+		if err != nil {
+			answered <- result{err: err}
+			return
+		}
+		req.Header.Set("Content-Type", "application/zip")
+		req.Header.Set("X-Cassetta-CSRF", "1")
+		req.Header.Set("Cookie", cookie)
+		resp, err := (&http.Client{Transport: &http.Transport{}, Timeout: 20 * time.Second}).Do(req)
+		if err != nil {
+			answered <- result{err: err}
+			return
+		}
+		_ = resp.Body.Close()
+		answered <- result{status: resp.StatusCode}
+	}()
+	time.Sleep(500 * time.Millisecond) // the upload is received and waits for the lock
+	start := time.Now()
+	stopServe() // SIGTERM; fails unless serve exits 0
+	if took := time.Since(start); took > 3*time.Second {
+		t.Fatalf("serve took %v to stop", took)
+	}
+	if r := <-answered; r.err != nil || r.status != http.StatusServiceUnavailable {
+		t.Fatalf("the waiting upload got %d, %v; want 503", r.status, r.err)
+	}
+	if entries, err := os.ReadDir(filepath.Join(dataDir, "tmp")); err != nil || len(entries) != 0 {
+		t.Fatalf("the temp directory after the shutdown: %v %v", entries, err)
 	}
 }
