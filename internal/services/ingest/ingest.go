@@ -102,7 +102,7 @@ func (b *batchRun) finish() error {
 	if err := refreshNames(b.ctx, b.tx, b.cfg.rules, b.dirty); err != nil {
 		return err
 	}
-	if b.res.Inserted+b.res.Updated > 0 {
+	if b.res.Inserted+b.res.Updated+b.removed > 0 {
 		b.tx.StatsChanged()
 	}
 	return nil
@@ -180,8 +180,9 @@ type batchRun struct {
 	dirty    map[entityRef]bool // entities whose display name needs a recount
 	credited map[int64]bool     // ArtistIsCredited, cached for the batch
 
-	reresolved map[int64]bool      // releases with a re-resolved listen: is_compilation is recomputed
-	touched    persistence.Touched // the old and new entities of re-resolved listens, for the orphan cleanup
+	reresolved map[int64]bool      // releases with a re-resolved or removed listen: is_compilation is recomputed
+	touched    persistence.Touched // the old and new entities of re-resolved or removed listens, for the cleanup
+	removed    int                 // listens RemoveTx deleted
 }
 
 // add stores one listen, or counts it as rejected or a duplicate. A sync copy of a stored listen whose LB mapping

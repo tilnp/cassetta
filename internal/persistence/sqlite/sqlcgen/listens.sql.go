@@ -51,6 +51,23 @@ func (q *Queries) CreditOverrides(ctx context.Context) ([]CreditSplitOverride, e
 	return items, nil
 }
 
+const deleteListen = `-- name: DeleteListen :one
+DELETE FROM listens WHERE id = ? RETURNING track_id, release_id, credit_id
+`
+
+type DeleteListenRow struct {
+	TrackID   int64
+	ReleaseID sql.NullInt64
+	CreditID  int64
+}
+
+func (q *Queries) DeleteListen(ctx context.Context, id int64) (DeleteListenRow, error) {
+	row := q.db.QueryRowContext(ctx, deleteListen, id)
+	var i DeleteListenRow
+	err := row.Scan(&i.TrackID, &i.ReleaseID, &i.CreditID)
+	return i, err
+}
+
 const findListen = `-- name: FindListen :one
 SELECT id, recording_mbid, release_mbid, caa_release_mbid, artist_mbids, mb_artists
 FROM listens

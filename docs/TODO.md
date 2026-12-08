@@ -1711,7 +1711,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       and is re-resolved (`updated`); rejections stored per reason
 - [x] 16. Staging store: stage a page (a listen staged twice keeps the newer copy), read staged listens in key order
       by chunks, clear a run's, clear those of finished runs. Tests
-- [ ] 17. `ingest.RemoveTx`: delete listens and clean up what they leave (orphans, MBIDs, compilation flags, display
+- [x] 17. `ingest.RemoveTx`: delete listens and clean up what they leave (orphans, MBIDs, compilation flags, display
       names). Test: an entity only the removed listen used is gone, a name recounts, `cassetta check` passes
 - [ ] 18. Vanished listens: the account's stored listens in a range that the run didn't stage, and the range's
       count. Test
