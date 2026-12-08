@@ -16,12 +16,13 @@ import (
 
 // Error classes of a failed sync (sync_runs.error): fixed names, never upstream text or personal data (ADR-0025).
 const (
-	ClassUnreachable  = "unreachable"    // LB could not be reached, after the retries
-	ClassRateLimited  = "rate_limited"   // LB kept answering 429, after the retries
-	ClassUpstream     = "upstream"       // LB answered a status or body it shouldn't
-	ClassUserNotFound = "user_not_found" // LB doesn't know the account's username
-	ClassInterrupted  = "interrupted"    // the server stopped while it ran
-	ClassInternal     = "internal"       // anything else: the server log has the detail
+	ClassUnreachable   = "unreachable"    // LB could not be reached, after the retries
+	ClassRateLimited   = "rate_limited"   // LB kept answering 429, after the retries
+	ClassUpstream      = "upstream"       // LB answered a status or body it shouldn't
+	ClassUserNotFound  = "user_not_found" // LB doesn't know the account's username
+	ClassVanishedGuard = "vanished_guard" // a full or range sync would have removed too many listens: refused
+	ClassInterrupted   = "interrupted"    // the server stopped while it ran
+	ClassInternal      = "internal"       // anything else: the server log has the detail
 )
 
 // errorClass names what made a sync fail.
@@ -29,6 +30,8 @@ func errorClass(err error) string {
 	switch {
 	case errors.Is(err, lbclient.ErrUserNotFound):
 		return ClassUserNotFound
+	case errors.Is(err, errVanishedGuard):
+		return ClassVanishedGuard
 	case errors.Is(err, lbclient.ErrRateLimited):
 		return ClassRateLimited
 	case errors.Is(err, lbclient.ErrUnreachable):
@@ -81,16 +84,17 @@ func (s *Service) run(ctx context.Context, j *job) {
 
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
-	kind := persistence.BulkSync
+	kind, changed := persistence.BulkSync, j.counts.Inserted+j.counts.Updated > 0 // each page commits on its own
 	if j.mode != persistence.SyncIncremental {
-		kind = persistence.BulkSwap
+		// The swap is all or nothing; a refused swap's Vanished counts what it would have removed.
+		kind, changed = persistence.BulkSwap, err == nil && j.counts.Inserted+j.counts.Updated+j.counts.Vanished > 0
 		if err != nil {
 			if cerr := s.store.ClearStaging(bg, j.id); cerr != nil { // startup clears it otherwise
 				s.opts.Logger.WarnContext(bg, "clearing the sync's staging failed", "run", j.id, "err", cerr.Error())
 			}
 		}
 	}
-	if j.counts.Inserted+j.counts.Updated+j.counts.Vanished > 0 {
+	if changed {
 		if berr := s.store.AfterBulkWrite(bg, kind); berr != nil { // the listens are stored
 			s.opts.Logger.WarnContext(bg, "statistics refresh after the sync failed", "run", j.id, "err", berr.Error())
 		}
