@@ -11,6 +11,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/ingest"
 )
 
 // spy records what the job writes besides the listens.
@@ -161,5 +162,31 @@ func TestRunVerifiesBeforeWriting(t *testing.T) {
 				t.Fatalf("the upload is left (%v) or the lock held", err)
 			}
 		})
+	}
+}
+
+// failSecond stores the first batch and fails every later one.
+type failSecond struct {
+	Ingester
+	calls int
+}
+
+func (f *failSecond) IngestBatch(ctx context.Context, account int64, origin listen.Origin, batch []listen.Raw) (ingest.Result, error) {
+	if f.calls++; f.calls > 1 {
+		return ingest.Result{}, errors.New("disk I/O error")
+	}
+	return f.Ingester.IngestBatch(ctx, account, origin, batch)
+}
+
+// A failed import's report counts only the lines whose outcome is known: a batch that was never stored holds no
+// duplicates.
+func TestAFailedImportReportsNoPhantomDuplicates(t *testing.T) {
+	f := newFixture(t) // batches of 3; sample's 5 lines make two
+	f.svc.ingester = &failSecond{Ingester: f.svc.ingester}
+	j := f.openJob(t, sample(t))
+	f.svc.run(t.Context(), j)
+	got := jobOf(f.job(t, j.id))
+	if got.Status != StatusFailed || got.Progress.Listens != 3 || got.Progress.Inserted != 3 || got.Progress.Duplicates() != 0 {
+		t.Fatalf("job = %+v; want failed after 3 listens read and stored, no duplicates", got)
 	}
 }

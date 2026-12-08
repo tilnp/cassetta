@@ -110,7 +110,8 @@ func (s *Service) verify(ctx context.Context, a *lbexport.Archive) (int64, error
 	return total, err
 }
 
-// ingest walks the lines again and stores them in batches; a malformed line is rejected under its reason.
+// ingest walks the lines again and stores them in batches; a malformed line is rejected under its reason. A line
+// counts in report.Listens once its outcome is known: a malformed one at once, the others when their batch is stored.
 func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportProgress) error {
 	batch := make([]listen.Raw, 0, s.opts.BatchSize)
 	flush := func() error {
@@ -121,6 +122,7 @@ func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportP
 		if err != nil {
 			return err
 		}
+		report.Listens += int64(len(batch)) // counted once their outcome is known: a lost batch holds no duplicates
 		batch = batch[:0]
 		report.Inserted += int64(res.Inserted)
 		for reason, n := range res.Rejected {
@@ -129,9 +131,9 @@ func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportP
 		return s.store.UpdateImportProgress(ctx, j.id, *report)
 	}
 	err := j.archive.Walk(ctx, func(line []byte) error {
-		report.Listens++
 		raw, err := listen.DecodeLB(line)
 		if errors.Is(err, listen.ErrMalformed) {
+			report.Listens++
 			report.Rejected[listen.ReasonMalformed]++
 			return nil
 		}

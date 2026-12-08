@@ -605,7 +605,9 @@ components:
         listens:
           type: integer
           format: int64
-          description: The listen lines read so far (blank lines aside).
+          description: |
+            The listen lines done so far (blank lines aside): stored, already stored or rejected. Lines of a batch
+            that was not stored (the import failed or was interrupted) are not counted.
         inserted:
           type: integer
           format: int64
