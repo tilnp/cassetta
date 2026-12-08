@@ -1,0 +1,218 @@
+package lbclient_test
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/lbclient"
+	"github.com/tilnp/cassetta/internal/lbfake"
+)
+
+// walk collects what Walk yields: msids (or "malformed") in order.
+func walk(t *testing.T, c *lbclient.Client, w lbclient.Window) []string {
+	t.Helper()
+	var got []string
+	err := c.Walk(t.Context(), "rob", w, func(page []lbclient.Listen) error {
+		for _, l := range page {
+			if l.Malformed {
+				got = append(got, "malformed")
+				continue
+			}
+			got = append(got, l.Raw.RecordingMSID)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// fakeWith seeds rob's listens: one per stamp, msid "m<i>".
+func fakeWith(stamps ...int64) *lbfake.Server {
+	fake := lbfake.New()
+	fake.AddUser("rob")
+	for i, ts := range stamps {
+		fake.Add("rob", lbfake.Listen(ts, fmt.Sprintf("m%d", i), "A", "T"))
+	}
+	return fake
+}
+
+func noMinTS(t *testing.T, fake *lbfake.Server) {
+	t.Helper()
+	for _, r := range fake.Requests() {
+		if r.Query.Has("min_ts") {
+			t.Fatalf("a request with min_ts: %v", r.Query)
+		}
+	}
+}
+
+func sorted(s []string) []string { s = slices.Clone(s); slices.Sort(s); return s }
+
+// ADR-0017: listens in the same second as a page's last one are fetched again with the next page and deduplicated,
+// so none is lost or yielded twice.
+func TestWalkKeepsSameSecondListensAcrossPageBoundaries(t *testing.T) {
+	stamps := []int64{100, 100, 100, 99, 99, 98, 97, 97, 96, 96, 96, 95}
+	fake := fakeWith(stamps...)
+	got := walk(t, serve(t, fake, newClock(), 4), lbclient.Window{})
+	want := make([]string, len(stamps))
+	for i := range stamps {
+		want[i] = fmt.Sprintf("m%d", i)
+	}
+	if !slices.Equal(sorted(got), sorted(want)) {
+		t.Fatalf("yielded %v, want each of %v once", got, want)
+	}
+	noMinTS(t, fake)
+}
+
+// The same property over random stamps with many collisions, whenever no second holds a full page.
+func TestWalkYieldsEveryListenOnceProperty(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 8)) //nolint:gosec // seeded on purpose: a reproducible property test
+	for run := range 200 {
+		pageSize := 2 + r.IntN(5)
+		n := r.IntN(12*(pageSize-1) + 1) // 12 seconds, each fewer than a page
+		stamps := make([]int64, n)
+		perSecond := map[int64]int{}
+		for i := range stamps {
+			for {
+				ts := int64(1000 + r.IntN(12))
+				if perSecond[ts] < pageSize-1 {
+					stamps[i], perSecond[ts] = ts, perSecond[ts]+1
+					break
+				}
+			}
+		}
+		fake := fakeWith(stamps...)
+		got := walk(t, serve(t, fake, newClock(), pageSize), lbclient.Window{})
+		want := make([]string, n)
+		for i := range stamps {
+			want[i] = fmt.Sprintf("m%d", i)
+		}
+		if !slices.Equal(sorted(got), sorted(want)) {
+			t.Fatalf("run %d (page %d, stamps %v): yielded %v", run, pageSize, stamps, got)
+		}
+		noMinTS(t, fake)
+	}
+}
+
+// Since: the walk stops once a page reaches below it, and yields nothing it knows to be older. Before: nothing at
+// or after it.
+func TestWalkStaysInsideItsWindow(t *testing.T) {
+	fake := fakeWith(10, 20, 30, 40, 50, 60, 70, 80, 90)
+	got := walk(t, serve(t, fake, newClock(), 2), lbclient.Window{Before: 80, Since: 40})
+	if !slices.Equal(sorted(got), []string{"m3", "m4", "m5", "m6"}) {
+		t.Fatalf("yielded %v, want m3..m6 (40 to 70)", got)
+	}
+	if q := fake.Requests()[0].Query; q.Get("max_ts") != "80" {
+		t.Fatalf("first request %v", q)
+	}
+	if n := len(fake.Requests()); n != 4 { // 70 60 | 60 50 | 50 40 | 40 30: below 40, stop
+		t.Fatalf("%d requests, want 4", n)
+	}
+}
+
+// A page that is all one second moves the walk below that second: nothing is lost when the page isn't full.
+func TestWalkMovesPastASecondThatFillsNoPage(t *testing.T) {
+	fake := fakeWith(60, 50, 50, 40) // 60 50 50 | 50 50 40 | 40: all one second, not full | (empty)
+	got := walk(t, serve(t, fake, newClock(), 3), lbclient.Window{})
+	if !slices.Equal(sorted(got), []string{"m0", "m1", "m2", "m3"}) {
+		t.Fatalf("yielded %v", got)
+	}
+}
+
+// More listens in one second than a page holds can't be paged through by max_ts: the rest of that second is
+// skipped, and the log says so (without the time or any listen data).
+func TestWalkSkipsTheRestOfASecondThatFillsAPage(t *testing.T) {
+	fake := fakeWith(60, 50, 50, 50, 50, 40)
+	var logs bytes.Buffer
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	clk := newClock()
+	c, err := lbclient.New(lbclient.Options{
+		HTTP: srv.Client(), BaseURL: srv.URL, PageSize: 3, Now: clk.Now,
+		Sleep: clk.Sleep, Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := walk(t, c, lbclient.Window{})
+	if len(got) != 5 || !slices.Contains(got, "m0") || !slices.Contains(got, "m5") {
+		t.Fatalf("yielded %v, want m0, three of the four at 50, and m5", got)
+	}
+	if !strings.Contains(logs.String(), "more listens in one second than a page") || strings.Contains(logs.String(), `"m4"`) {
+		t.Fatalf("log: %s", logs.String())
+	}
+}
+
+// A malformed listen is yielded as such, once, even in a refetched second.
+func TestWalkYieldsAMalformedListenOnce(t *testing.T) {
+	fake := fakeWith(60, 50)
+	fake.Add("rob", []byte(`{"listened_at": 50, "recording_msid": 7}`))
+	got := walk(t, serve(t, fake, newClock(), 3), lbclient.Window{}) // 60 50 50 | 50 50 (both again) | (empty)
+	if !slices.Equal(sorted(got), []string{"m0", "m1", "malformed"}) {
+		t.Fatalf("yielded %v", got)
+	}
+}
+
+// fn's error ends the walk with it.
+func TestWalkStopsOnTheCallbacksError(t *testing.T) {
+	fake := fakeWith(30, 20, 10)
+	stop := errors.New("stop")
+	err := serve(t, fake, newClock(), 1).Walk(t.Context(), "rob", lbclient.Window{}, func([]lbclient.Listen) error { return stop })
+	if !errors.Is(err, stop) || len(fake.Requests()) != 1 {
+		t.Fatalf("err %v after %d requests", err, len(fake.Requests()))
+	}
+}
+
+// A page LB shouldn't send ends the walk as upstream instead of looping: no usable listened_at, or listens at or
+// after max_ts.
+func TestWalkRefusesAPageItCannotPageFrom(t *testing.T) {
+	for name, body := range map[string]string{
+		"no listened_at": `{"payload":{"listens":[{"recording_msid":"a","track_metadata":{"artist_name":"A","track_name":"T"}}]}}`,
+		"past max_ts":    string(fmt.Appendf(nil, `{"payload":{"listens":[%s]}}`, lbfake.Listen(90, "a", "A", "T"))),
+	} {
+		h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) })
+		err := serve(t, h, newClock(), 0).Walk(t.Context(), "rob", lbclient.Window{Before: 50}, func([]lbclient.Listen) error { return nil })
+		if !errors.Is(err, lbclient.ErrUpstream) {
+			t.Errorf("%s: %v, want ErrUpstream", name, err)
+		}
+	}
+}
+
+// What Walk yields decodes like an export line: the Raw is DecodeLB's.
+func TestWalkYieldsDecodedListens(t *testing.T) {
+	fake := lbfake.New()
+	raw := listen.Raw{ListenedAt: "1700000000", RecordingMSID: "x", ArtistName: "A", TrackName: "T", ReleaseName: "R"}
+	fake.Add("rob", lbfake.ListenJSON(raw))
+	var got []lbclient.Listen
+	if err := serve(t, fake, newClock(), 0).Walk(t.Context(), "rob", lbclient.Window{}, func(p []lbclient.Listen) error {
+		got = append(got, p...)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Malformed || got[0].Raw.ReleaseName != "R" || got[0].Raw.ListenedAt != "1700000000" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+// Second 0 is the first there is: the walk ends below it instead of asking again without a bound.
+func TestWalkEndsBelowSecondZero(t *testing.T) {
+	fake := fakeWith(1, 0, 0)
+	got := walk(t, serve(t, fake, newClock(), 3), lbclient.Window{})
+	if !slices.Equal(sorted(got), []string{"m0", "m1", "m2"}) {
+		t.Fatalf("yielded %v", got)
+	}
+	if n := len(fake.Requests()); n > 3 {
+		t.Fatalf("%d requests", n)
+	}
+}

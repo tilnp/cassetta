@@ -1,0 +1,126 @@
+package lbclient
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"math"
+	"strconv"
+
+	"github.com/tilnp/cassetta/internal/domain/listen"
+)
+
+// Listen is a listen a walk yields: decoded, or Malformed when it isn't a listen object of the expected types
+// (listen.DecodeLB), to be counted as rejected.
+type Listen struct {
+	Raw       listen.Raw
+	Malformed bool
+}
+
+// Window bounds a walk: listens before Before (no bound when 0) back to Since. The walk stops once a page reaches
+// below Since, and yields no listen whose listened_at it knows to be older.
+type Window struct {
+	Before int64
+	Since  int64
+}
+
+// Walk pages backward through user's listens in w (ADR-0017), calling fn with each page's listens that no earlier
+// page yielded, newest first; fn's error ends the walk with it. It ends at an empty page.
+//
+// max_ts is exclusive, so the next page starts at the oldest second of the last one plus one: that second is fetched
+// again, and its listens (and those whose time it can't read) are deduplicated against the last page's. A page all
+// in one second moves below it; if that page is full, the second may hold more listens than a page, which max_ts
+// can't reach: the rest of it is skipped and logged.
+func (c *Client) Walk(ctx context.Context, user string, w Window, fn func([]Listen) error) error {
+	maxTS := w.Before
+	var prev map[string]bool // keys of the last page's listens the next page fetches again
+	for {
+		page, err := c.Listens(ctx, user, maxTS)
+		if err != nil {
+			return err
+		}
+		if len(page) == 0 {
+			return nil
+		}
+		entries := make([]entry, len(page))
+		oldest := int64(math.MaxInt64)
+		for i, b := range page {
+			entries[i] = decode(b)
+			if e := entries[i]; e.known && e.ts < oldest {
+				oldest = e.ts
+			}
+		}
+		if oldest == math.MaxInt64 {
+			return fmt.Errorf("lbclient: walk: a page without a listen time to page from: %w", ErrUpstream)
+		}
+		if maxTS != 0 && oldest >= maxTS {
+			return fmt.Errorf("lbclient: walk: a page past its max_ts: %w", ErrUpstream)
+		}
+		out := make([]Listen, 0, len(entries))
+		for _, e := range entries {
+			if prev[e.key] || e.known && e.ts < w.Since {
+				continue
+			}
+			out = append(out, e.Listen)
+		}
+		if len(out) > 0 {
+			if err := fn(out); err != nil {
+				return err
+			}
+		}
+		if oldest < w.Since {
+			return nil
+		}
+		next := oldest + 1
+		if maxTS != 0 && next >= maxTS { // the page is all one second, maxTS-1
+			if len(page) == c.page {
+				c.log.WarnContext(ctx, "more listens in one second than a page: the rest of that second is skipped",
+					"pageSize", c.page)
+			}
+			next, prev = oldest, nil
+		} else {
+			prev = make(map[string]bool)
+			for _, e := range entries {
+				if !e.known || e.ts == oldest {
+					prev[e.key] = true
+				}
+			}
+		}
+		if next <= 0 { // nothing comes before second 0, and max_ts 0 would mean no bound
+			return nil
+		}
+		maxTS = next
+	}
+}
+
+// entry is a page's listen with its time, when it can be read, and its dedupe key.
+type entry struct {
+	Listen
+	ts    int64
+	known bool
+	key   string
+}
+
+// decode reads a listen. Its key is its identity (ADR-0006) when it has a time and an msid, else a digest of its
+// bytes: LB sends the same listen the same way twice.
+func decode(b json.RawMessage) entry {
+	raw, err := listen.DecodeLB(b)
+	if err != nil {
+		return entry{Listen: Listen{Malformed: true}, key: digest(b)}
+	}
+	e := entry{Listen: Listen{Raw: raw}}
+	ts, reason := listen.ListenedAt(raw.ListenedAt)
+	e.ts, e.known = ts, reason == listen.Valid
+	if e.known && raw.RecordingMSID != "" {
+		e.key = strconv.FormatInt(ts, 10) + "\x00" + raw.RecordingMSID
+	} else {
+		e.key = digest(b)
+	}
+	return e
+}
+
+func digest(b []byte) string {
+	d := sha256.Sum256(b)
+	return "sha256:" + string(d[:])
+}

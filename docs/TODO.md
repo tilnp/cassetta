@@ -1695,7 +1695,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       gives up after 5 attempts (`ErrRateLimited`, `ErrUpstream`, `ErrUnreachable`); a cancelled context ends a
       wait. Tests with a fake clock: the waits and the bound
 - [x] 10. `lbclient.ListenCount`. Tests: the count; 404; a bad body
-- [ ] 11. `lbclient.Walk`: pages backward from a bound down to a stop second, decoding each listen (malformed ones
+- [x] 11. `lbclient.Walk`: pages backward from a bound down to a stop second, decoding each listen (malformed ones
       reported as such), deduplicating the refetched boundary second; ends at an empty page. Tests: same-second
       listens across page boundaries with a small page size, none lost or duplicated; the stop second; a page all
       one second; a full page all one second skipped and logged; no request with `min_ts`
