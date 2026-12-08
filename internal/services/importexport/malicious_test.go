@@ -10,7 +10,10 @@ import (
 	"hash/crc32"
 	"strings"
 	"testing"
+	"unicode/utf16"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -186,5 +189,68 @@ func TestMaliciousArchivesFailCleanly(t *testing.T) {
 	}
 	for name, m := range cases {
 		t.Run(name, func(t *testing.T) { failsCleanly(t, m) })
+	}
+}
+
+// repeat is n copies of line.
+func repeat(line string, n int) []string {
+	lines := make([]string, n)
+	for i := range lines {
+		lines[i] = line
+	}
+	return lines
+}
+
+// utf16Line is s in UTF-16 (little-endian), as a misencoded export would hold it.
+func utf16Line(s string) string {
+	var b []byte
+	for _, u := range utf16.Encode([]rune(s)) {
+		b = binary.LittleEndian.AppendUint16(b, u)
+	}
+	return string(b)
+}
+
+// Malicious input (ADR-0018): each fails cleanly, before any listen is written.
+func TestMaliciousInputFailsCleanly(t *testing.T) {
+	export := func(lines ...string) []byte {
+		return exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": lines})
+	}
+	good := line(1678376068, "A", "T")
+	invalidUTF8 := strings.Replace(good, `"artist_name": "A"`, "\"artist_name\": \"\xff\"", 1)
+	cases := map[string]malicious{
+		"a line over 1 MiB":        {data: export(good, strings.Repeat("x", 1<<20+1)), class: ClassLineTooLong},
+		"a listen over 1 MiB":      {data: export(strings.Replace(good, `"Album"`, `"`+strings.Repeat("a", 1<<20)+`"`, 1)), class: ClassLineTooLong},
+		"an empty upload":          {data: nil, rule: "zip"},
+		"gzip":                     {data: []byte{0x1f, 0x8b, 8, 0, 0, 0, 0, 0}, rule: "zip"},
+		"JSON lines, not zipped":   {data: []byte(good + "\n"), rule: "zip"},
+		"an end record first":      {data: []byte("PK\x05\x06" + strings.Repeat("\x00", 18)), rule: "zip"},
+		"an oversize upload":       {data: sample(t), opts: func(o *Options) { o.MaxUploadBytes = 100 }, err: errs.ErrTooLarge},
+		"too many malformed lines": {data: export(append(repeat("x", 1001), good)...), class: ClassTooManyMalformed},
+		"too many invalid UTF-8":   {data: export(append(repeat(invalidUTF8, 1001), good)...), class: ClassTooManyMalformed},
+		"an export in UTF-16":      {data: export(append(repeat(utf16Line(good), 1001), good)...), class: ClassTooManyMalformed},
+	}
+	for name, m := range cases {
+		t.Run(name, func(t *testing.T) { failsCleanly(t, m) })
+	}
+}
+
+// Malformed lines up to the limit are counted, not fatal: invalid UTF-8 is malformed, never stored.
+func TestMalformedLinesUpToTheLimitAreCounted(t *testing.T) {
+	f := newFixture(t, func(o *Options) { o.MaxMalformed = 2 })
+	bad := strings.Replace(line(1678376069, "A", "T"), `"artist_name": "A"`, "\"artist_name\": \"A\xff\"", 1)
+	data := exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": {
+		line(1678376068, "A", "T"), bad, "\xef\xbb\xbf" + line(1678376070, "A", "T"),
+	}})
+	j, err := f.svc.Start(adminCtx(t), bytes.NewReader(data), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Wait()
+	got := f.job(t, j.ID)
+	if got.Status != persistence.ImportOK || got.Inserted != 1 || got.Rejected[listen.ReasonMalformed] != 2 {
+		t.Fatalf("job = %+v, want ok, 1 inserted, 2 malformed", got)
+	}
+	if n := f.count(t, "SELECT count(*) FROM artists WHERE name NOT LIKE 'A'"); n != 0 {
+		t.Fatalf("%d other artists stored", n)
 	}
 }

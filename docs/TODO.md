@@ -1366,7 +1366,7 @@ Choices made inside the ADRs (the PR lists them):
       (failed, `interrupted`); interrupted jobs are failed at startup. Test per case
 - [x] 19. Malicious archives: zip bomb, overlapping-entry bomb, nested zip, `../` and absolute names, truncated
       archive. Test per fixture: the import fails cleanly, no listen is written, the temp file is gone, the lock free
-- [ ] 20. Malicious input: huge line, wrong magic, oversize upload, too many malformed lines. Test per fixture as above
+- [x] 20. Malicious input: huge line, wrong magic, oversize upload, too many malformed lines. Test per fixture as above
 - [ ] 21. Spec first: `POST /api/imports` and `GET /api/imports/{id}` in `docs/api/openapi.yaml`; `make gen`
 - [ ] 22. Streamed upload in the api: skips `StrictJSON` and body validation (test: the validator reads no byte),
       content type checked (415), `MaxBytesReader` and a Content-Length precheck (413), read deadline extended per
