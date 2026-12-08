@@ -1,0 +1,281 @@
+package lbsync
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"sync"
+	"testing"
+	"time"
+)
+
+// fakeClock is a Clock the test moves: After's channel fires once Advance reaches its deadline, and each After
+// reports its deadline on waits, so the test knows where the scheduler waits.
+type fakeClock struct {
+	mu      sync.Mutex
+	now     time.Time
+	pending []fakeTimer
+	waits   chan time.Time
+}
+
+type fakeTimer struct {
+	at time.Time
+	ch chan time.Time
+}
+
+func newFakeClock(now time.Time) *fakeClock {
+	return &fakeClock{now: now, waits: make(chan time.Time, 100)}
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
+func (c *fakeClock) After(d time.Duration) <-chan time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ch := make(chan time.Time, 1)
+	at := c.now.Add(d)
+	if d <= 0 {
+		ch <- c.now
+	} else {
+		c.pending = append(c.pending, fakeTimer{at: at, ch: ch})
+	}
+	c.waits <- at
+	return ch
+}
+
+// Advance moves the clock to t and fires the timers due by then.
+func (c *fakeClock) Advance(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = t
+	kept := c.pending[:0]
+	for _, p := range c.pending {
+		if !p.at.After(t) {
+			p.ch <- t
+		} else {
+			kept = append(kept, p)
+		}
+	}
+	c.pending = kept
+}
+
+// configBox is a schedule the test changes.
+type configBox struct {
+	mu  sync.Mutex
+	cfg ScheduleConfig
+	err error
+}
+
+func (b *configBox) set(cfg ScheduleConfig) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.cfg, b.err = cfg, nil
+}
+
+func (b *configBox) get(context.Context) (ScheduleConfig, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.cfg, b.err
+}
+
+type schedFixture struct {
+	clock  *fakeClock
+	config *configBox
+	ran    chan time.Time // the clock's time at each run
+	sched  *Scheduler
+}
+
+func newSchedFixture(t *testing.T, now time.Time, cfg ScheduleConfig, maxWait time.Duration) schedFixture {
+	t.Helper()
+	return newSchedFixtureWith(t, now, &configBox{cfg: cfg}, maxWait)
+}
+
+func newSchedFixtureWith(t *testing.T, now time.Time, box *configBox, maxWait time.Duration) schedFixture {
+	t.Helper()
+	f := schedFixture{clock: newFakeClock(now), config: box, ran: make(chan time.Time, 10)}
+	run := func(ctx context.Context) error {
+		f.ran <- f.clock.Now()
+		return ctx.Err()
+	}
+	f.sched = NewScheduler(f.config.get, run, SchedulerOptions{
+		Clock: f.clock, MaxWait: maxWait, RetryWait: time.Minute, Logger: slog.New(slog.DiscardHandler),
+	})
+	f.sched.Start()
+	t.Cleanup(f.sched.Close)
+	return f
+}
+
+// nextWait is the deadline of the scheduler's next wait.
+func (f schedFixture) nextWait(t *testing.T) time.Time {
+	t.Helper()
+	select {
+	case at := <-f.clock.waits:
+		return at
+	case <-time.After(5 * time.Second):
+		t.Fatal("the scheduler doesn't wait")
+		return time.Time{}
+	}
+}
+
+func (f schedFixture) noWait(t *testing.T) {
+	t.Helper()
+	select {
+	case at := <-f.clock.waits:
+		t.Fatalf("the scheduler waits until %v", at)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+func (f schedFixture) mustRun(t *testing.T) time.Time {
+	t.Helper()
+	select {
+	case at := <-f.ran:
+		return at
+	case <-time.After(5 * time.Second):
+		t.Fatal("no run")
+		return time.Time{}
+	}
+}
+
+func (f schedFixture) noRun(t *testing.T) {
+	t.Helper()
+	select {
+	case at := <-f.ran:
+		t.Fatalf("a run at %v", at)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+// It fires at NextRun, once, then waits for the following run.
+func TestSchedulerFiresAtNextRun(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	now := time.Date(2026, 6, 10, 10, 30, 0, 0, lj)
+	f := newSchedFixture(t, now, ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}, 48*time.Hour)
+	noon := time.Date(2026, 6, 10, 12, 0, 0, 0, lj)
+	if at := f.nextWait(t); !at.Equal(noon) {
+		t.Fatalf("waits until %v, want %v", at, noon)
+	}
+	f.clock.Advance(noon.Add(-time.Second))
+	f.noRun(t)
+	f.clock.Advance(noon)
+	if at := f.mustRun(t); !at.Equal(noon) {
+		t.Fatalf("ran at %v", at)
+	}
+	if at := f.nextWait(t); !at.Equal(noon.Add(6 * time.Hour)) {
+		t.Fatalf("then waits until %v", at)
+	}
+	f.noRun(t)
+}
+
+// A long wait is cut into MaxWait pieces, rechecking the clock each time; the run still comes at NextRun.
+func TestSchedulerRechecksTheClock(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	now := time.Date(2026, 6, 10, 10, 30, 0, 0, lj)
+	f := newSchedFixture(t, now, ScheduleConfig{Enabled: true, IntervalHours: 24, Zone: lj}, time.Hour)
+	if at := f.nextWait(t); !at.Equal(now.Add(time.Hour)) {
+		t.Fatalf("waits until %v", at)
+	}
+	midnight := time.Date(2026, 6, 11, 0, 0, 0, 0, lj)
+	f.clock.Advance(midnight.Add(-10 * time.Minute)) // a suspend: past the hour
+	if at := f.nextWait(t); !at.Equal(midnight) {
+		t.Fatalf("waits until %v, want the run time", at)
+	}
+	f.noRun(t)
+	f.clock.Advance(midnight.Add(time.Minute)) // late: runs at once
+	if at := f.mustRun(t); !at.Equal(midnight.Add(time.Minute)) {
+		t.Fatalf("ran at %v", at)
+	}
+}
+
+// Off, nothing runs and nothing waits but a Wake.
+func TestSchedulerOff(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	now := time.Date(2026, 6, 10, 10, 30, 0, 0, lj)
+	f := newSchedFixture(t, now, ScheduleConfig{Enabled: false, IntervalHours: 1, Zone: lj}, 48*time.Hour)
+	f.noWait(t)
+	f.clock.Advance(now.Add(72 * time.Hour))
+	f.noRun(t)
+}
+
+// A schedule change and a zone change take effect at Wake, without a restart.
+func TestSchedulerWakesOnChanges(t *testing.T) {
+	lj, utc := zone(t, "Europe/Ljubljana"), zone(t, "UTC")
+	now := time.Date(2026, 6, 10, 10, 30, 0, 0, utc)
+	f := newSchedFixture(t, now, ScheduleConfig{Enabled: false, IntervalHours: 24, Zone: utc}, 48*time.Hour)
+	f.noWait(t)
+
+	f.config.set(ScheduleConfig{Enabled: true, IntervalHours: 24, Zone: utc}) // switched on
+	f.sched.Wake()
+	if at, want := f.nextWait(t), time.Date(2026, 6, 11, 0, 0, 0, 0, utc); !at.Equal(want) {
+		t.Fatalf("on: waits until %v, want %v", at, want)
+	}
+	f.config.set(ScheduleConfig{Enabled: true, IntervalHours: 24, Zone: lj}) // the zone changed
+	f.sched.Wake()
+	if at, want := f.nextWait(t), time.Date(2026, 6, 11, 0, 0, 0, 0, lj); !at.Equal(want) {
+		t.Fatalf("new zone: waits until %v, want %v", at, want)
+	}
+	f.config.set(ScheduleConfig{Enabled: true, IntervalHours: 1, Zone: lj}) // the interval changed
+	f.sched.Wake()
+	if at, want := f.nextWait(t), time.Date(2026, 6, 10, 11, 0, 0, 0, utc); !at.Equal(want) {
+		t.Fatalf("hourly: waits until %v, want %v", at, want)
+	}
+	f.config.set(ScheduleConfig{Enabled: false, IntervalHours: 1, Zone: lj}) // switched off
+	f.sched.Wake()
+	f.noWait(t)
+	f.clock.Advance(now.Add(48 * time.Hour))
+	f.noRun(t)
+}
+
+// A config that can't be read is read again after RetryWait; nothing runs meanwhile.
+func TestSchedulerRetriesTheConfig(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	now := time.Date(2026, 6, 10, 10, 30, 0, 0, lj)
+	f := newSchedFixtureWith(t, now, &configBox{err: errors.New("database gone")}, 48*time.Hour)
+	if at := f.nextWait(t); !at.Equal(now.Add(time.Minute)) {
+		t.Fatalf("waits until %v, want a minute", at)
+	}
+	f.config.set(ScheduleConfig{Enabled: true, IntervalHours: 1, Zone: lj})
+	f.clock.Advance(now.Add(time.Minute))
+	if at, want := f.nextWait(t), time.Date(2026, 6, 10, 11, 0, 0, 0, lj); !at.Equal(want) {
+		t.Fatalf("waits until %v, want %v", at, want)
+	}
+	f.noRun(t)
+}
+
+// Close ends the loop, interrupting a run in progress, and a second Close only waits.
+func TestSchedulerClose(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	now := time.Date(2026, 6, 10, 10, 30, 0, 0, lj)
+	clock := newFakeClock(now)
+	started := make(chan struct{})
+	var runErr error
+	sched := NewScheduler(func(context.Context) (ScheduleConfig, error) {
+		return ScheduleConfig{Enabled: true, IntervalHours: 1, Zone: lj}, nil
+	}, func(ctx context.Context) error {
+		close(started)
+		<-ctx.Done()
+		runErr = ctx.Err()
+		return runErr
+	}, SchedulerOptions{Clock: clock, MaxWait: 48 * time.Hour, Logger: slog.New(slog.DiscardHandler)})
+	sched.Start()
+	<-clock.waits
+	clock.Advance(now.Add(time.Hour))
+	<-started
+	sched.Close()
+	if !errors.Is(runErr, context.Canceled) {
+		t.Fatalf("the run ended with %v, want it interrupted", runErr)
+	}
+	sched.Close()
+	sched.Wake() // after Close: nothing
+}
+
+// Close before Start returns at once.
+func TestSchedulerCloseUnstarted(_ *testing.T) {
+	sched := NewScheduler(func(context.Context) (ScheduleConfig, error) { return ScheduleConfig{}, nil },
+		func(context.Context) error { return nil }, SchedulerOptions{})
+	sched.Close()
+}
