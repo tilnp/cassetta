@@ -533,7 +533,8 @@ components:
                       "additionalProperties", "enum", or "type" (also a parameter not of its type); or "parse"
                       (malformed body: not valid JSON, not UTF-8, or an escaped lone UTF-16 surrogate), "trailingData"
                       (anything after the body's JSON value), "read" (the body could not be read), "nonEmpty" (an
-                      empty parameter value), "ianaZone" (not an IANA zone name), "invalid" (any other failure).
+                      empty parameter value), "ianaZone" (not an IANA zone name), "zip" (an upload that is no zip archive
+                      by its magic bytes), "invalid" (any other failure).
   responses:
     BadRequest:
       description: The request failed validation.
