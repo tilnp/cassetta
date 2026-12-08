@@ -35,3 +35,11 @@ func (b *Bucket) Take() time.Duration {
 	b.next = next.Add(b.every)
 	return 0
 }
+
+// Refund gives back a token that Take took for an operation that then did not run. It never fills the bucket past
+// its burst: Take treats any refill time before now as now.
+func (b *Bucket) Refund() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.next = b.next.Add(-b.every)
+}
