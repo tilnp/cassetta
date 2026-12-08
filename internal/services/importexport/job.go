@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
@@ -62,7 +63,7 @@ const finishTimeout = 30 * time.Second
 func (s *Service) run(ctx context.Context, j job) {
 	start := s.opts.Now()
 	report := persistence.ImportProgress{Rejected: map[listen.Reason]int64{}}
-	err := s.importArchive(ctx, j, &report)
+	err := s.importRecovered(ctx, j, &report)
 
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
@@ -80,6 +81,23 @@ func (s *Service) run(ctx context.Context, j job) {
 	}
 	s.endJob(bg, j)
 	s.logOutcome(bg, j.id, status, class, err, report, s.opts.Now().Sub(start))
+}
+
+// errPanicked is an import that panicked: a bug, failed as internal.
+var errPanicked = errors.New("importexport: the import panicked")
+
+// importRecovered is importArchive with a panic turned into an error: no HTTP handler's recovery is above the job,
+// so a bug on some input fails that import (recorded, the upload deleted, the lock released) and not the server. The
+// log names the panic value's type and the stack, never the value, which may quote the archive (ADR-0020).
+func (s *Service) importRecovered(ctx context.Context, j job, report *persistence.ImportProgress) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			s.opts.Logger.ErrorContext(ctx, "the import panicked", "job", j.id, "panic", fmt.Sprintf("%T", v),
+				"stack", string(debug.Stack()))
+			err = errPanicked
+		}
+	}()
+	return s.importArchive(ctx, j, report)
 }
 
 // importArchive runs the two passes.

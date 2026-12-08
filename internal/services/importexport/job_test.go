@@ -222,3 +222,28 @@ func TestBatchesAreBoundedByBytes(t *testing.T) {
 		t.Fatalf("batches of %v listens, want [3 3 3 1]", sizes.sizes)
 	}
 }
+
+// panicking panics in every batch, as a bug in the ingest path would, with a value that quotes the input.
+type panicking struct{}
+
+func (panicking) IngestBatch(context.Context, int64, listen.Origin, []listen.Raw) (ingest.Result, error) {
+	panic("bad listen from someone")
+}
+
+// A panic in an import fails that import as internal and cleans up after it, without taking the server down: the
+// job goroutine has no HTTP handler's recovery above it. The log has the stack, not the panic's value.
+func TestAPanicFailsTheImportOnly(t *testing.T) {
+	f := newFixture(t)
+	f.svc.ingester = panicking{}
+	j := f.openJob(t, sample(t))
+	f.svc.run(t.Context(), j)
+	if got := f.job(t, j.id); got.Status != persistence.ImportFailed || got.Error != ClassInternal {
+		t.Fatalf("job = %+v, want failed internal", got)
+	}
+	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.lockFree(t) {
+		t.Fatalf("left %q, or the lock held", names)
+	}
+	if log := f.log.String(); !strings.Contains(log, "the import panicked") || strings.Contains(log, "someone") {
+		t.Fatalf("log %s", log)
+	}
+}
