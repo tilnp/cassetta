@@ -1501,10 +1501,12 @@ Slices, each test first:
         is the fix for a flaky test probe.
       - Pushed with `--force-with-lease` (pinned to the old head `96dc730`), `make check` green.
       - The hashes quoted in this section are remapped to the rewritten commits.
-- [ ] 2. Problem types: a `ValidationError` can name a problem type (`errs.ProblemType`).
+- [x] 2. Problem types: a `ValidationError` can name a problem type (`errs.ProblemType`).
       - The api maps a known type to its URI, title and detail (listed in `docs/api/problems.md`); an unknown type
         stays generic. Spec first.
       - Test: the ErrorWriter gives the typed problem with its `errors` list, and the generic ones stay `about:blank`.
+      - Done: `username-mismatch`, URI `…/docs/api/problems.md#username-mismatch`; a test holds `problems.md` and
+        the api's table in step.
 - [ ] 3. Username mismatch: the service's refusal carries `username-mismatch`.
       - Test through `serve`: another user's export gets a 400 with the type and the
         `confirmUsernameMismatch`/`usernameMismatch` error, and nothing is imported. The same file with

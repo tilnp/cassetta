@@ -27,8 +27,21 @@ type FieldError struct {
 	Rule string // e.g. "maxLength", "required", "enum"
 }
 
-// ValidationError is a 400 listing the failing fields.
+// ProblemType names a problem a client can act on, which the api sends as a type of its own (its URI, title and
+// detail are listed in docs/api/problems.md) instead of its status's generic problem.
+type ProblemType string
+
+// Problem types.
+const (
+	// ProblemUsernameMismatch is an export of another ListenBrainz user than the account's, uploaded without the
+	// confirmation that imports it anyway.
+	ProblemUsernameMismatch ProblemType = "username-mismatch"
+)
+
+// ValidationError is a 400 listing the failing fields. A Type sends it as that problem type; empty, it is the
+// generic 400.
 type ValidationError struct {
+	Type   ProblemType
 	Fields []FieldError
 }
 
