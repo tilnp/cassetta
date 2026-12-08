@@ -1620,8 +1620,26 @@ wait, never real seconds. Then `/security-review` on the commits since `dac5554`
       - The spec, ADR-0018, the digest, README (no proxy read timeout) and architecture follow.
       - Done: `TestTheLockWaitDefaultsTo20Seconds` was red first. The answer's write allowance after the body is the
         wait + 60 s, now 80 s, and ADR-0018 says so.
-- [ ] 2. `/security-review` on `dac5554..HEAD` (the lock wait, the token refund, the write deadline, the shutdown
+- [x] 2. `/security-review` on `dac5554..HEAD` (the lock wait, the token refund, the write deadline, the shutdown
       close); its result recorded here and in the PR description.
+      - No finding at its bar. Checked:
+        - no import writes alongside another job: the wait only polls the unchanged flock, and the guard admits one
+          upload;
+        - every refusal during or after the wait leaves no file, guard or lock;
+        - only the admin reaches the wait and the refund, and each refund pairs with one take, never past the
+          burst;
+        - the moved write deadline applies only after a real end of the body (a truncated one is
+          `io.ErrUnexpectedEOF`) and writes nothing extra;
+        - Close at shutdown start can't panic on its second call, and no import writes after the database closes;
+        - the new error texts are fixed strings.
+
+#### Handoff (the 20 s wait, 2026-12-08)
+
+- **Done:** `8787caf` makes the wait 20 s, and the README asks for no proxy read timeout. `/security-review` on
+  `dac5554..HEAD` found nothing. Every push passed `make check`.
+- **PR:** https://github.com/tilnp/cassetta/pull/6, description updated, waiting for the owner's review.
+- **Next:** the owner reviews PR #6. M6 after the merge.
+- **Open:** the upload rate limit stays global (one admin).
 
 ## M6 Sync
 
