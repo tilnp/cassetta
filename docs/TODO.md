@@ -1350,7 +1350,7 @@ Choices made inside the ADRs (the PR lists them):
 - [x] 10. Migration 00002: `import_jobs.total` (the listens the verify pass counted, for progress). Test: migrate up
       from 00001; docs/schema.md
 - [x] 11. Import job store: create, progress, finish, read, fail the interrupted ones. Tests
-- [ ] 12. Service upload: admin only, streamed to `<data dir>/tmp/import-*.zip` under the cap; magic bytes checked
+- [x] 12. Service upload: admin only, streamed to `<data dir>/tmp/import-*.zip` under the cap; magic bytes checked
       before anything is written. Tests: oversize → `ErrTooLarge` and nothing left in tmp; a renamed non-zip → 400
       `zip`, no file
 - [ ] 13. Job lock: an upload while any job runs → `ErrBusy` (409) before the body is read. Test
