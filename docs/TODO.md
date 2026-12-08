@@ -1694,7 +1694,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 9. 429 and retries: a 429 waits `X-RateLimit-Reset-In` (capped) and retries; a 5xx or network error backs off;
       gives up after 5 attempts (`ErrRateLimited`, `ErrUpstream`, `ErrUnreachable`); a cancelled context ends a
       wait. Tests with a fake clock: the waits and the bound
-- [ ] 10. `lbclient.ListenCount`. Tests: the count; 404; a bad body
+- [x] 10. `lbclient.ListenCount`. Tests: the count; 404; a bad body
 - [ ] 11. `lbclient.Walk`: pages backward from a bound down to a stop second, decoding each listen (malformed ones
       reported as such), deduplicating the refetched boundary second; ends at an empty page. Tests: same-second
       listens across page boundaries with a small page size, none lost or duplicated; the stop second; a page all
