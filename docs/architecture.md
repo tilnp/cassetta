@@ -161,6 +161,10 @@ cancellation while the client is still there stays a 500.
   writes becomes the generic problem, never a library's plain-text message.
 - Long jobs (import, sync, timezone rebuild, Apply, restore, `cassetta rebuild`) are mutually exclusive through one
   OS file lock, `/data/cassetta.lock`, shared by the server and the CLI (ADR-0017).
+- An export upload (`POST /api/imports`) is streamed, never buffered or validated as a body, to `/data/tmp`
+  (owner only) and read in place by a background import (ADR-0018); its temp file is deleted when the import ends.
+  Before it listens, `serve` deletes the uploads a crash left there and fails their imports as interrupted; on
+  shutdown it interrupts a running import before the database closes.
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
   base URLs can point at the fake servers (ADR-0020).
 - Docker (`Dockerfile`): a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the

@@ -20,6 +20,8 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/auth"
 	"github.com/tilnp/cassetta/internal/services/health"
+	"github.com/tilnp/cassetta/internal/services/importexport"
+	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/services/setup"
 	"github.com/tilnp/cassetta/internal/services/timezone"
@@ -27,8 +29,11 @@ import (
 	"github.com/tilnp/cassetta/web"
 )
 
-// dbFile is the database's file name inside the data directory.
-const dbFile = "cassetta.db"
+// dbFile is the database's file name inside the data directory; tmpDir the directory of uploads in it.
+const (
+	dbFile = "cassetta.db"
+	tmpDir = "tmp"
+)
 
 const usage = `usage: cassetta <command>
 
@@ -98,6 +103,16 @@ func serve(stderr io.Writer) int {
 		return 1
 	}
 
+	// Before the server listens and before the startup zone check takes the job lock: the uploads and imports a
+	// crash interrupted are cleaned up (ADR-0018).
+	lock := joblock.New(cfg.DataDir)
+	importSvc := importexport.NewService(store, ingest.NewService(store, logger), lock,
+		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Logger: logger})
+	if err := importSvc.CleanUp(ctx); err != nil {
+		logger.Error("import cleanup failed", "err", err)
+		return 1
+	}
+
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.ListenAddr)
 	if err != nil {
@@ -107,16 +122,17 @@ func serve(stderr io.Writer) int {
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
 	healthSvc := health.NewService(store, logger)
-	tzSvc := timezone.NewService(store, joblock.New(cfg.DataDir), logger) // one: a change wakes the startup check
+	tzSvc := timezone.NewService(store, lock, logger) // one: a change wakes the startup check
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
 	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
-		settings: settings.NewService(store), timezone: tzSvc,
+		settings: settings.NewService(store), timezone: tzSvc, imports: importSvc,
 	}), logger)
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
-	tzSvc.Close() // a timezone change the API started finishes; a handler that outlived the shutdown starts none
+	importSvc.Close() // a running import is interrupted (failed, interrupted) before the database closes
+	tzSvc.Close()     // a timezone change the API started finishes; a handler that outlived the shutdown starts none
 	if err != nil {
 		logger.Error("server stopped with an error", "err", err)
 		return 1
@@ -167,6 +183,7 @@ type services struct {
 	setup    api.Setup
 	settings api.SettingsService
 	timezone api.TimezoneChanger
+	imports  api.Importer
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
@@ -181,6 +198,7 @@ func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handl
 		Setup:          svc.setup,
 		Settings:       svc.settings,
 		Timezone:       svc.timezone,
+		Imports:        svc.imports,
 		SPA:            web.Dist(),
 	})
 }
