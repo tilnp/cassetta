@@ -144,11 +144,15 @@ func (s *Service) addJob() error {
 	return nil
 }
 
-// setRunning records the running job and how to interrupt it.
+// setRunning records the running job and how to interrupt it. Once Close has begun, which may have found no job
+// to cancel while Start still read its upload, the job is interrupted at once: it fails as interrupted.
 func (s *Service) setRunning(id int64, cancel context.CancelFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.running, s.cancel = id, cancel
+	if s.closed {
+		cancel()
+	}
 }
 
 // clearRunning forgets job id, unless another job runs by now.
