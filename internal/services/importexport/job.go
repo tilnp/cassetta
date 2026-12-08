@@ -75,6 +75,11 @@ func (s *Service) run(ctx context.Context, j job) {
 	status, class := persistence.ImportOK, ""
 	if err != nil {
 		status, class = persistence.ImportFailed, errorClass(err)
+		if class == ClassInternal && ctx.Err() != nil {
+			// A shutdown stopped it: the write it cut off fails with an error of its own (an interrupted
+			// statement, a finished transaction), not the context's.
+			class = ClassInterrupted
+		}
 	}
 	if ferr := s.store.FinishImportJob(bg, j.id, status, class, report, s.opts.Now()); ferr != nil {
 		s.opts.Logger.ErrorContext(bg, "the import's outcome was not stored", "job", j.id, "err", ferr.Error())
