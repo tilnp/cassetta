@@ -172,3 +172,131 @@ func TestMalformedIsAReason(t *testing.T) {
 			listen.Reasons)
 	}
 }
+
+// decodeInfo decodes a listen whose additional_info is info.
+func decodeInfo(t *testing.T, info string) (listen.Raw, error) {
+	t.Helper()
+	return listen.DecodeLB([]byte(`{"listened_at": 1, "recording_msid": "m", "track_metadata": {"artist_name": "A",
+		"track_name": "T", "additional_info": ` + info + `}}`))
+}
+
+func TestDecodeLBReleaseArtist(t *testing.T) {
+	for info, want := range map[string]string{
+		`{"release_artist_name": "X"}`:                                     "X",
+		`{"release_artist_name": "X", "release_artist_names": ["Y", "Z"]}`: "X",
+		`{"release_artist_names": ["Y", "Z"]}`:                             "Y, Z",
+		`{"release_artist_name": null, "release_artist_names": ["Y"]}`:     "Y",
+		`{"release_artist_name": "", "release_artist_names": ["Y", "Z"]}`:  "Y, Z",
+		`{"release_artist_names": []}`:                                     "",
+		`{"release_artist_names": null}`:                                   "",
+		`{}`:                                                               "",
+		`null`:                                                             "",
+	} {
+		raw, err := decodeInfo(t, info)
+		if err != nil {
+			t.Errorf("%s: %v", info, err)
+			continue
+		}
+		if raw.ReleaseArtistName != want {
+			t.Errorf("%s: ReleaseArtistName = %q, want %q", info, raw.ReleaseArtistName, want)
+		}
+	}
+}
+
+func TestDecodeLBDuration(t *testing.T) {
+	for info, want := range map[string]int64{
+		`{"duration_ms": 215000}`:                215000,
+		`{"duration_ms": 215000.4}`:              215000,
+		`{"duration_ms": 1.6}`:                   2,
+		`{"duration": 215}`:                      215000,
+		`{"duration": 215.5}`:                    215500,
+		`{"duration_ms": 1000, "duration": 215}`: 1000, // duration_ms decides when it is sent
+		`{"duration_ms": null, "duration": 215}`: 215000,
+		`{"duration_ms": 0, "duration": 215}`:    0,
+		`{"duration_ms": -1}`:                    0,
+		`{"duration_ms": 86400000}`:              86400000,
+		`{"duration_ms": 86400001}`:              0,
+		`{"duration": 86401}`:                    0,
+		`{"duration_ms": 1e400}`:                 0,
+		`{"duration_ms": 9223372036854775808}`:   0,
+		`{}`:                                     0,
+	} {
+		raw, err := decodeInfo(t, info)
+		if err != nil {
+			t.Errorf("%s: %v", info, err)
+			continue
+		}
+		if raw.DurationMS != want {
+			t.Errorf("%s: DurationMS = %d, want %d", info, raw.DurationMS, want)
+		}
+	}
+}
+
+func TestDecodeLBSubmitterLists(t *testing.T) {
+	raw, err := decodeInfo(t, `{"artist_names": ["A", "B"], "release_group_mbid": "g"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(raw.ArtistNames, []string{"A", "B"}) || raw.ReleaseGroupMBID != "g" {
+		t.Fatalf("DecodeLB = %+v", raw)
+	}
+	for _, info := range []string{`{"artist_names": null}`, `{"artist_names": []}`} {
+		raw, err := decodeInfo(t, info)
+		if err != nil || raw.ArtistNames != nil {
+			t.Errorf("%s: ArtistNames = %#v, %v; want nil", info, raw.ArtistNames, err)
+		}
+	}
+}
+
+// decodeMapping decodes a listen whose mbid_mapping is m.
+func decodeMapping(t *testing.T, m string) (listen.Raw, error) {
+	t.Helper()
+	return listen.DecodeLB([]byte(`{"listened_at": 1, "recording_msid": "m", "track_metadata": {"artist_name": "A",
+		"track_name": "T", "mbid_mapping": ` + m + `}}`))
+}
+
+func TestDecodeLBMapping(t *testing.T) {
+	for _, m := range []string{`null`, `{}`} {
+		raw, err := decodeMapping(t, m)
+		if err != nil || !reflect.DeepEqual(raw.Mapping, listen.Mapping{}) {
+			t.Errorf("%s: Mapping = %+v, %v; want none", m, raw.Mapping, err)
+		}
+	}
+	raw, err := decodeMapping(t, `{"recording_mbid": "r", "release_mbid": null, "caa_release_mbid": null,
+		"artist_mbids": ["a1", "a2"], "artists": [{"artist_credit_name": "A", "artist_mbid": "a1", "join_phrase": " & "},
+		{"artist_credit_name": "B", "artist_mbid": null, "join_phrase": null, "extra": 1}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := listen.Mapping{
+		RecordingMBID: "r", ArtistMBIDs: []string{"a1", "a2"},
+		MBArtists: []credits.MBArtist{{CreditName: "A", MBID: "a1", JoinPhrase: " & "}, {CreditName: "B"}},
+	}
+	if !reflect.DeepEqual(raw.Mapping, want) {
+		t.Fatalf("Mapping = %+v, want %+v", raw.Mapping, want)
+	}
+}
+
+// A member Raw reads with another type than LB writes makes the line malformed (strict, ADR-0018).
+func TestDecodeLBRefusesMistypedMembers(t *testing.T) {
+	for _, info := range []string{
+		`{"artist_names": "A"}`, `{"artist_names": [1]}`, `{"artist_names": ["A", null]}`, `{"artist_names": {}}`,
+		`{"release_artist_name": ["A"]}`, `{"release_artist_names": "A"}`, `{"release_artist_names": [null]}`,
+		`{"release_group_mbid": 1}`, `{"duration_ms": "215000"}`, `{"duration_ms": true}`, `{"duration": "215"}`,
+		`{"duration": [215]}`,
+	} {
+		if _, err := decodeInfo(t, info); !errors.Is(err, listen.ErrMalformed) {
+			t.Errorf("additional_info %s: err = %v, want ErrMalformed", info, err)
+		}
+	}
+	for _, m := range []string{
+		`{"recording_mbid": 1}`, `{"release_mbid": {}}`, `{"caa_release_mbid": true}`, `{"artist_mbids": "a"}`,
+		`{"artist_mbids": [null]}`, `{"artist_mbids": [1]}`, `{"artists": {}}`, `{"artists": [null]}`,
+		`{"artists": ["A"]}`, `{"artists": [{"artist_credit_name": 1}]}`, `{"artists": [{"artist_mbid": []}]}`,
+		`{"artists": [{"join_phrase": 0}]}`,
+	} {
+		if _, err := decodeMapping(t, m); !errors.Is(err, listen.ErrMalformed) {
+			t.Errorf("mbid_mapping %s: err = %v, want ErrMalformed", m, err)
+		}
+	}
+}

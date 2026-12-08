@@ -1329,7 +1329,7 @@ Choices made inside the ADRs (the PR lists them):
       lone surrogates and anything after the value refused; unknown members ignored). Test: a line shaped like the
       real export decodes to the expected Raw, `listened_at` kept as its literal (`1678376068.0`); each strictness
       rule → an error
-- [ ] 2. `DecodeLB`, `additional_info` and `mbid_mapping`: `release_artist_names` joined with ", " when
+- [x] 2. `DecodeLB`, `additional_info` and `mbid_mapping`: `release_artist_names` joined with ", " when
       `release_artist_name` is absent; `duration_ms`, else `duration` × 1000; a null mapping; a read member of the
       wrong type → an error. Test per field
 - [ ] 3. `internal/lbexport` central-directory scan: the end record (no archive comment; zip64), the directory right
