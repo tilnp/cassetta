@@ -107,3 +107,42 @@ func TestClientIgnoresProxyVariables(t *testing.T) {
 		t.Fatal("the transport has a proxy function")
 	}
 }
+
+// ADR-0020: only an allowlisted host. The check comes before any dial: with loopback allowed (an e2e policy) the
+// server could be reached, and still sees nothing for a host that isn't listed.
+func TestClientRefusesAHostOffTheAllowlist(t *testing.T) {
+	srv, n := counting(t, false)
+	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+	off := outbound.NewClient(outbound.Policy{Hosts: []string{"localhost"}, AllowLoopback: true})
+	if err := get(t, off, "http://127.0.0.1:"+port+"/"); !errors.Is(err, outbound.ErrNotAllowed) {
+		t.Fatalf("a host off the allowlist: %v, want ErrNotAllowed", err)
+	}
+	if n.Load() != 0 {
+		t.Fatalf("the server got %d requests", n.Load())
+	}
+	on := outbound.NewClient(outbound.Policy{Hosts: []string{"LocalHost"}, AllowLoopback: true})
+	if err := get(t, on, "http://localhost:"+port+"/"); err != nil { // host names compare without case
+		t.Fatalf("an allowlisted host: %v", err)
+	}
+	if n.Load() != 1 {
+		t.Fatalf("the server got %d requests, want 1", n.Load())
+	}
+}
+
+// Outside an e2e build: https only, on the default port, without user info; checked before DNS or a dial.
+func TestClientRefusesAnotherSchemePortOrUserInfo(t *testing.T) {
+	c := outbound.NewClient(outbound.Policy{Hosts: []string{"api.example.org"}})
+	for _, url := range []string{
+		"http://api.example.org/",
+		"https://api.example.org:8443/",
+		"https://api.example.org:80/",
+		"https://user:secret@api.example.org/",
+		"https://api.example.org.evil.test/",
+		"https://evil.test/api.example.org",
+		"ftp://api.example.org/",
+	} {
+		if err := get(t, c, url); !errors.Is(err, outbound.ErrNotAllowed) {
+			t.Errorf("GET %s: %v, want ErrNotAllowed", url, err)
+		}
+	}
+}
