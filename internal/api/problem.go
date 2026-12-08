@@ -187,6 +187,12 @@ func writeProblem(w http.ResponseWriter, p problem) {
 	}
 	h.Set("Content-Type", "application/problem+json")
 	h.Set("Cache-Control", "no-store")
+	if p.Status == http.StatusRequestEntityTooLarge {
+		// The rest of the body is never read: closing beats net/http's wait for it (up to 256 KiB, until the read
+		// deadline) to keep the connection. MaxBytesReader would ask for this, but only of net/http's own writer,
+		// not a wrapped one.
+		h.Set("Connection", "close")
+	}
 	w.WriteHeader(p.Status)
 	_ = json.NewEncoder(w).Encode(p) // the status is sent; a failed body write has no one left to tell
 }
