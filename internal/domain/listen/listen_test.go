@@ -127,8 +127,8 @@ func TestReasonsAreListedOnce(t *testing.T) {
 		}
 		seen[r] = true
 	}
-	if len(seen) != 5 {
-		t.Fatalf("%d reasons, want 5", len(seen))
+	if len(seen) != 6 {
+		t.Fatalf("%d reasons, want 6", len(seen))
 	}
 }
 

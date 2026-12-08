@@ -1,0 +1,177 @@
+package listen
+
+import (
+	"bytes"
+	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	"errors"
+	"math"
+	"strconv"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+)
+
+// ErrMalformed means the input is not one ListenBrainz listen object of the expected types. It never quotes the
+// input: a decoder's own error text would (ADR-0020).
+var ErrMalformed = errors.New("listen: not a ListenBrainz listen object of the expected types")
+
+// lbListen is a ListenBrainz listen as an export line and the API write it. Only the members Raw needs are named;
+// any other member is skipped (LB adds members over time, and additional_info is free-form).
+type lbListen struct {
+	ListenedAt    jsontext.Value   `json:"listened_at"`
+	InsertedAt    jsontext.Value   `json:"inserted_at"`
+	RecordingMSID string           `json:"recording_msid"`
+	TrackMetadata *lbTrackMetadata `json:"track_metadata"`
+}
+
+type lbTrackMetadata struct {
+	ArtistName     string            `json:"artist_name"`
+	TrackName      string            `json:"track_name"`
+	ReleaseName    string            `json:"release_name"`
+	AdditionalInfo *lbAdditionalInfo `json:"additional_info"`
+	MBIDMapping    *lbMBIDMapping    `json:"mbid_mapping"`
+}
+
+type lbAdditionalInfo struct {
+	ArtistNames        []*string      `json:"artist_names"`
+	ReleaseArtistName  string         `json:"release_artist_name"`
+	ReleaseArtistNames []*string      `json:"release_artist_names"`
+	ReleaseGroupMBID   string         `json:"release_group_mbid"`
+	DurationMS         jsontext.Value `json:"duration_ms"`
+	Duration           jsontext.Value `json:"duration"`
+}
+
+type lbMBIDMapping struct {
+	RecordingMBID  string              `json:"recording_mbid"`
+	ReleaseMBID    string              `json:"release_mbid"`
+	CAAReleaseMBID string              `json:"caa_release_mbid"`
+	ArtistMBIDs    []*string           `json:"artist_mbids"`
+	Artists        []*credits.MBArtist `json:"artists"`
+}
+
+// DecodeLB decodes one ListenBrainz listen object (a line of an export's listens/*.jsonl; a listen of the API) into
+// a Raw, strictly (ADR-0018): the input must be exactly one JSON object in valid UTF-8 without a lone surrogate or a
+// duplicate member name, member names match exactly, and each member Raw reads has its expected type (null reads as
+// absent). Anything else is ErrMalformed. The identity rules are Validate's: a listened_at that is absent or not a
+// number is passed on as absent, to be rejected under its own reason (ADR-0006). Values are kept as sent.
+func DecodeLB(data []byte) (Raw, error) {
+	if jsontext.Value(bytes.TrimLeft(data, " \t\r\n")).Kind() != '{' {
+		return Raw{}, ErrMalformed
+	}
+	var l lbListen
+	if err := jsonv2.Unmarshal(data, &l); err != nil {
+		return Raw{}, ErrMalformed // its text quotes the input
+	}
+	insertedAt, ok := wholeSeconds(l.InsertedAt)
+	if !ok {
+		return Raw{}, ErrMalformed
+	}
+	r := Raw{RecordingMSID: l.RecordingMSID, InsertedAt: insertedAt}
+	if l.ListenedAt.Kind() == '0' {
+		r.ListenedAt = json.Number(l.ListenedAt)
+	}
+	if tm := l.TrackMetadata; tm != nil {
+		r.ArtistName, r.TrackName, r.ReleaseName = tm.ArtistName, tm.TrackName, tm.ReleaseName
+		if err := tm.AdditionalInfo.apply(&r); err != nil {
+			return Raw{}, err
+		}
+		if err := tm.MBIDMapping.apply(&r.Mapping); err != nil {
+			return Raw{}, err
+		}
+	}
+	return r, nil
+}
+
+func (a *lbAdditionalInfo) apply(r *Raw) error {
+	if a == nil {
+		return nil
+	}
+	var ok bool
+	if r.ArtistNames, ok = stringList(a.ArtistNames); !ok {
+		return ErrMalformed
+	}
+	r.ReleaseArtistName = a.ReleaseArtistName
+	r.ReleaseGroupMBID = a.ReleaseGroupMBID
+	ms, ok := number(a.DurationMS)
+	if !ok {
+		return ErrMalformed
+	}
+	r.DurationMS = durationMS(ms)
+	return nil
+}
+
+func (m *lbMBIDMapping) apply(out *Mapping) error {
+	if m == nil {
+		return nil
+	}
+	mbids, ok := stringList(m.ArtistMBIDs)
+	if !ok {
+		return ErrMalformed
+	}
+	var artists []credits.MBArtist
+	for _, a := range m.Artists {
+		if a == nil {
+			return ErrMalformed
+		}
+		artists = append(artists, *a)
+	}
+	*out = Mapping{
+		RecordingMBID: m.RecordingMBID, ReleaseMBID: m.ReleaseMBID, CAAReleaseMBID: m.CAAReleaseMBID,
+		ArtistMBIDs: mbids, MBArtists: artists,
+	}
+	return nil
+}
+
+// stringList reads a list of strings: absent and null are nil; a null element is not a string.
+func stringList(list []*string) ([]string, bool) {
+	if len(list) == 0 {
+		return nil, true
+	}
+	out := make([]string, len(list))
+	for i, s := range list {
+		if s == nil {
+			return nil, false
+		}
+		out[i] = *s
+	}
+	return out, true
+}
+
+// number reads an optional JSON number: absent and null are NaN, another type is not ok. A number too large for a
+// float64 is infinite.
+func number(v jsontext.Value) (float64, bool) {
+	switch v.Kind() {
+	case 0, 'n': // absent, null
+		return math.NaN(), true
+	case '0':
+		f, err := strconv.ParseFloat(string(v), 64)
+		if err != nil && !errors.Is(err, strconv.ErrRange) {
+			return 0, false // never reached: the decoder checked the literal
+		}
+		return f, true
+	default:
+		return 0, false
+	}
+}
+
+// wholeSeconds reads an optional timestamp that isn't identity (inserted_at) in whole seconds: 0 when absent, null,
+// fractional below a second, or outside listened_at's range (InsertedAt stores those as NULL).
+func wholeSeconds(v jsontext.Value) (int64, bool) {
+	f, ok := number(v)
+	if !ok {
+		return 0, false
+	}
+	if !(f >= 0 && f < MaxListenedAt) { // NaN and ±Inf too
+		return 0, true
+	}
+	return int64(f), true
+}
+
+// durationMS is a duration in milliseconds as Raw holds it: rounded, 0 when absent or outside (0, MaxDurationMS].
+func durationMS(ms float64) int64 {
+	if !(ms > 0 && ms <= MaxDurationMS) {
+		return 0
+	}
+	return int64(math.Round(ms))
+}
