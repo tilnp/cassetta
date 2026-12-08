@@ -9,7 +9,8 @@ import (
 )
 
 // Escape writes every character a reader can't see or tell apart in encoded JSON as a \u escape: format
-// characters (Unicode category Cf) and non-ASCII dashes and quotes (NeedsEscape). JSON decodes the
+// characters (Unicode category Cf), combining marks (Mn, Me: a decomposed letter looks like the composed one) and
+// non-ASCII dashes and quotes (NeedsEscape). JSON decodes the
 // escapes back, so golden tables stay readable in a diff and hold no raw invisible character.
 func Escape(s string) string {
 	var b strings.Builder
@@ -28,10 +29,10 @@ func Escape(s string) string {
 	return b.String()
 }
 
-// NeedsEscape reports whether Escape escapes r: a format character, or a non-ASCII dash, quotation mark, prime or
-// modifier apostrophe (they look like ASCII "-", "'" and '"').
+// NeedsEscape reports whether Escape escapes r: a format character, a combining mark, or a non-ASCII dash,
+// quotation mark, prime or modifier apostrophe (they look like ASCII "-", "'" and '"').
 func NeedsEscape(r rune) bool {
-	if unicode.Is(unicode.Cf, r) {
+	if unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) {
 		return true
 	}
 	if r < 0x80 {

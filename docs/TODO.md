@@ -1271,10 +1271,11 @@ Slices:
       - Docs: the Makefile, CLAUDE.md, the README and ADR-0023.
       - Done: `goliterals.go` scans tokens with `go/scanner`, so a file with syntax errors is still checked. It
         reported 7 raw marks on 5 lines, all now escapes.
-- [ ] `golden.Escape` also escapes combining marks (Mn, Me).
+- [x] `golden.Escape` also escapes combining marks (Mn, Me).
       - Test `TestEscape`: a decomposed "ö" gives `o\u0308`.
       - The keys v1 table's decomposed "Björk" row is rewritten escaped and the table re-pinned. Key output is
         unchanged, and the resolve table holds no raw mark.
+      - Done: one row changed in the diff, `Bjo\u0308rk`, and `goldenSHA256[1]` is re-pinned.
 - [ ] `domain/keys`: canonically equivalent spellings with more than 30 combining marks in a row key alike, as key
       version 1.
       - Test `TestFoldLongMarkRuns`, failing first: pairs with the marks in another order, precomposed vs
