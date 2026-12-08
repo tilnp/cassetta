@@ -1206,9 +1206,41 @@ Slices:
     login.
   - Q22: a client's hang-up is an aborted request at info level.
 - **Next:** the owner reviews PR #5. M5 after the merge.
-- **Open:** none. One note for the owner: an existing hash of a password with a decomposed character (typed
-  before this change) no longer verifies. Re-run `cassetta hash-password` for it; an ASCII or NFC password is
-  unaffected.
+- **Open:** question 23 (identity keys and long runs of combining marks), found in the review below; it doesn't
+  block PR #5. One note for the owner: an existing hash of a password with a decomposed character (typed before this
+  change) no longer verifies. Re-run `cassetta hash-password` for it; an ASCII or NFC password is unaffected.
+
+### Review of the decision commits (2026-12-08)
+
+Scope `d9b4f6b..ee889e8`: password NFC, refusing unassigned characters, the length limits, hang-up logging, and the
+lint exemption. One area. The `bug-reviewer` coverage manifest is complete: every file read, none skipped.
+
+- **`/security-review`:** no finding at its bar. It confirmed:
+  - Only canonical equivalence collapses, and Verify accepts nothing New would refuse.
+  - Every refusal is the same 401, and no log line or message holds the password.
+  - The abort panic skips no check and hides no failed login: the backoff counts at `Begin`.
+  - The comparison is still constant time.
+- **`bug-reviewer` (fresh pass):** no critical or major finding, so the loop ends after this pass.
+  - Fixed, with a failing test first (f62b6c9), confidence 60: x/text's NFC follows the Stream-Safe Text Format and
+    inserts U+034F after 30 non-starters in a row, so two canonically equivalent spellings hashed differently.
+    `Normalize` now refuses such a password (`ErrLongMarkRun`).
+    - Same pattern elsewhere: `domain/keys.Fold` (a probe confirmed it). Not fixed, because a fix changes key
+      output (a key version bump and a rebuild, ADR-0010/0028): open question 23.
+    - `domain/search` removes every Mn mark, U+034F included, so it isn't affected.
+  - Dropped, below 50:
+    - Confidence 35: after the 8 s shutdown grace, net/http's forced close is logged as a client's hang-up.
+      `serve` still logs "server stopped with an error".
+    - Confidence 30: a hang-up after the verification logs two warn lines about session cleanup. That is noise;
+      nothing is issued.
+    - Confidence 25: ADR-0015 said invalid UTF-8 gets the same 401, but the API refuses such a body with 400 first.
+      The ADR wording is corrected.
+  - Note fixed (c78aef4): both "over MaxBytes" test cases were under MaxBytes. They now exceed it and check that.
+  - Note kept: `password.Normalize` is exported, so other packages could apply NFC unseen by the fold lint. Nothing
+    does.
+- **Also fixed (16fe34d):** my edits had left raw combining marks, jamo and a U+034F in string literals. A decomposed
+  "č" looked like the composed one, and an editor normalizing the file would have silently weakened the tests. They
+  are now `\u` escapes. A future `cfcheck` rule could refuse combining marks or non-NFC text in Go string literals
+  (not done: it is a new repo-wide rule).
 
 ## M5 Export import
 
@@ -1368,7 +1400,8 @@ already known:
 
 On 2026-12-04 the owner accepted the plan defaults (PR #1 review) and answered B and 11. Questions 18 and 19 came
 from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Questions 20 to 22 come from the M4 review
-(2026-12-07); the owner answered them on 2026-12-07.
+(2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
+(2026-12-08) and is open.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1394,5 +1427,6 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 | 18 | Which tzdata decides `local_ts`, and what happens when its rules change (ADR-0014)? | Only the Go toolchain's tzdata, embedded in `domain/time` and loaded from there, never `$ZONEINFO` or the system zoneinfo; a fingerprint of the zone's rules (with the Go and tzdata releases) is stored; a different one rebuilds `local_ts` at startup under the job lock before `/readyz` is ready, with a `db_generation` bump and `ANALYZE` (ADR-0014 amendment) | settled |
 | 19 | Do excluded listens count towards display names (ADR-0012 "counts nowhere")? | Yes, as implemented: a name is the submitted spelling, not a statistic, and an excluded entity still needs a name (ADR-0012 amendment) | settled |
 | 20 | At most 2 password verifications run at once for all clients together, so a login flood from many rate-limit keys (an IPv6 /48 holds 65,536 /64s) can make the admin's own sign-in wait over 10 s and get 503 while it lasts (existing sessions keep working). Reserve a slot, e.g. for clients that signed in before? | Accepted risk: one shared queue; rate-limit `POST /api/session` at the reverse proxy (ADR-0015 amendment, 2026-12-07) | settled |
-| 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | Normalize: NFC under the stabilized-strings process (NIST SP 800-63B-4 section 3.1.1.2, UAX #15 section 12.1), in `hash-password` and at login; an unassigned code point is refused | settled |
+| 21 | NIST SP 800-63B-4 says a verifier SHOULD normalize passwords (NFKC/NFKD; corrected later: -4 names NFC, -3 allowed NFKC or NFKD). Normalize in `hash-password` and at login (an ADR-0015 change and a lint exemption), or hash the exact bytes? | Normalize: NFC under the stabilized-strings process (NIST SP 800-63B-4 section 3.1.1.2, UAX #15 section 12.1), in `hash-password` and at login; an unassigned code point is refused | settled |
 | 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | Info level with `aborted=true`; the connection is aborted, no 500 (ADR-0025 amendment) | settled |
+| 23 | `domain/keys.Fold` uses x/text's NFC, which inserts U+034F after 30 combining marks in a row: two canonically equivalent spellings of a name with such a run get different identity keys, so the same artist or title can become two entities (found in the M4 decision review; real names with that many marks in a row are rare). Fix it, which changes key output (key version 2 and a rebuild, ADR-0010/0028), or accept it? | | open |
