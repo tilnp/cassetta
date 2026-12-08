@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -88,7 +89,20 @@ func statusOf(err error) int {
 //
 // If the response has already started (a body write failed, e.g. the client went away), nothing more can be sent:
 // it logs "response write failed" at warn level instead of claiming a 500.
+//
+// A client's hang-up is no server error (ADR-0025): when err is a cancellation and the request's own context was
+// canceled (net/http does so when the client goes away), it logs the error at debug level and panics with
+// http.ErrAbortHandler, so the access log says aborted=true at info level and net/http drops the connection. A
+// cancellation with the request still live is the server's own and stays a 500.
 func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, context.Canceled) && errors.Is(r.Context().Err(), context.Canceled) {
+		ew.logger.LogAttrs(r.Context(), slog.LevelDebug, "request canceled by the client",
+			slog.String("requestId", RequestIDFrom(r.Context())),
+			slog.String("method", r.Method),
+			slog.String("err", err.Error()),
+		)
+		panic(http.ErrAbortHandler)
+	}
 	if responseStarted(w) {
 		ew.logger.LogAttrs(r.Context(), slog.LevelWarn, "response write failed",
 			slog.String("requestId", RequestIDFrom(r.Context())),

@@ -1,6 +1,7 @@
 package auth_test
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"strings"
@@ -268,5 +269,36 @@ func TestLoginComparesAndCountsTheNormalizedPassword(t *testing.T) {
 				t.Fatalf("%d verifications, want none", verified.Load())
 			}
 		})
+	}
+}
+
+// A login whose request ends while it waits for a verification slot returns that cancellation, not the 503 of a
+// full queue, and logs no busy slot: the API logs it as the client's hang-up (ADR-0025, the owner's decision on M4
+// question 22).
+func TestACanceledLoginWaitingForASlotReturnsTheCancellation(t *testing.T) {
+	f, _ := loginFixture(t, hashOfThePassword(t))
+	release := make(chan struct{})
+	entered := make(chan struct{}, 2)
+	auth.WrapVerify(f.svc, func(next func(string) bool) func(string) bool {
+		return func(pw string) bool { entered <- struct{}{}; <-release; return next(pw) }
+	})
+	var wg sync.WaitGroup
+	for _, c := range []string{"a", "b"} {
+		wg.Go(func() { _, _ = f.svc.Login(t.Context(), c, thePassword, "") })
+	}
+	<-entered
+	<-entered
+	ctx, cancel := context.WithCancel(t.Context())
+	errc := make(chan error, 1)
+	go func() { _, err := f.svc.Login(ctx, "c", thePassword, ""); errc <- err }()
+	cancel() // before or while it waits: either way it meets the cancellation with every slot taken
+	err := <-errc
+	close(release)
+	wg.Wait()
+	if !errors.Is(err, context.Canceled) || errors.Is(err, errs.ErrUnavailable) {
+		t.Fatalf("Login = %v, want the cancellation", err)
+	}
+	if strings.Contains(f.log.String(), "slot") {
+		t.Fatalf("a busy slot was logged: %s", f.log)
 	}
 }
