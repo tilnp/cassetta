@@ -38,6 +38,8 @@ func TestLineReaderSplitsLines(t *testing.T) {
 		"a\r":                        {"a"},
 		"\n\n a \n\t\n\r\n  \r\nb\n": {" a ", "b"},
 		"{\"x\": 1}\n{\"y\": 2}\n":   {`{"x": 1}`, `{"y": 2}`},
+		" \r \n\r\r\n\t\r\t":         nil,          // blank: only JSON whitespace (space, tab, CR)
+		"\v\n\f\n":                   {"\v", "\f"}, // no JSON whitespace: a line, which the decoder refuses
 	}
 	for in, want := range cases {
 		for _, r := range []io.Reader{strings.NewReader(in), iotest.OneByteReader(strings.NewReader(in))} {
@@ -89,7 +91,7 @@ func TestLineReaderPassesReadErrorsOn(t *testing.T) {
 // FuzzLineReader compares the reader with a plain split (ADR-0023): the same lines until the first one over the
 // limit, which is ErrLineTooLong.
 func FuzzLineReader(f *testing.F) {
-	for _, s := range []string{"", "a\nb", "a\r\nb\r\n", "\n \t\n", "0123456789\n0123456789a\n", "a\r\r\n", "\r"} {
+	for _, s := range []string{"", "a\nb", "a\r\nb\r\n", "\n \t\n", "0123456789\n0123456789a\n", "a\r\r\n", "\r", " \r \n", "\v\n"} {
 		f.Add(s, 10)
 	}
 	f.Fuzz(func(t *testing.T, in string, maxLine int) {
@@ -104,7 +106,7 @@ func FuzzLineReader(f *testing.F) {
 				tooLong = true
 				break
 			}
-			if strings.Trim(line, " \t") != "" {
+			if strings.Trim(line, " \t\r") != "" {
 				want = append(want, line)
 			}
 		}

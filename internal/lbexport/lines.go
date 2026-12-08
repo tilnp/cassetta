@@ -13,8 +13,8 @@ import (
 var ErrLineTooLong = errors.New("lbexport: a line over the length limit")
 
 // lineReader splits JSONL into lines in one fixed buffer: a line is at most maxLine bytes without its line break
-// (\n, or \r\n), else ErrLineTooLong. Blank lines (only spaces and tabs) are skipped. It is reused for every entry
-// of a pass, so its buffer is allocated once.
+// (\n, or \r\n), else ErrLineTooLong. Blank lines (only spaces, tabs and CRs: JSON whitespace) are skipped. It is
+// reused for every entry of a pass, so its buffer is allocated once.
 type lineReader struct {
 	br      *bufio.Reader
 	maxLine int
@@ -51,7 +51,7 @@ func (l *lineReader) next(ctx context.Context) ([]byte, error) {
 		if len(line) > l.maxLine {
 			return nil, ErrLineTooLong
 		}
-		if len(bytes.Trim(line, " \t")) == 0 {
+		if len(bytes.Trim(line, " \t\r")) == 0 { // JSON whitespace only (RFC 8259): nothing to decode
 			if err != nil {
 				return nil, io.EOF
 			}

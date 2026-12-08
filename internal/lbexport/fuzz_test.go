@@ -43,7 +43,7 @@ func FuzzOpenAndWalk(f *testing.F) {
 		_, _ = a.Username()
 		var total int64
 		_ = a.Walk(t.Context(), func(line []byte) error {
-			if len(line) > fuzzLimits.MaxLineBytes || len(bytes.TrimSpace(line)) == 0 || bytes.ContainsRune(line, '\n') {
+			if len(line) > fuzzLimits.MaxLineBytes || len(bytes.Trim(line, " \t\r")) == 0 || bytes.ContainsRune(line, '\n') {
 				t.Fatalf("a line of %d bytes: %q", len(line), line)
 			}
 			total += int64(len(line))
