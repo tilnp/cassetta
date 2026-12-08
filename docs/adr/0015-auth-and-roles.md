@@ -39,14 +39,32 @@ The decision above left the parameters open. M4 fixes them; each is checked by a
   unpadded standard base64): 64 MiB, 3 passes, 4 lanes (RFC 9106's second recommended option), a 16-byte random salt,
   a 32-byte key. `cassetta hash-password` reads the password from standard input (twice and without echo on a
   terminal), never from an argument, and refuses one under 15 or over 1,024 characters (NIST SP 800-63B-4 for a
-  single-factor password). The password is hashed as the exact UTF-8 bytes typed, without normalization.
+  single-factor password), counted in its normalized form (next point).
+- **Normalization** (owner decision, 2026-12-07): before hashing and before verifying, `domain/password.Normalize`
+  puts the password in Unicode NFC, the form NIST SP 800-63B-4 section 3.1.1.2 names ("the normalization process for
+  stabilized strings using the Normalization Form Canonical Composition (NFC)", UAX #15 section 12.1). It is not a
+  compatibility form (NFKC or NFKD, which the older SP 800-63-3 allowed): a composed and a decomposed "č" are one
+  password, while a ligature or a full-width letter stays itself.
+  - The stabilized-strings process refuses a code point that the tables' Unicode version (the pinned `x/text`'s,
+    17.0.0) leaves unassigned, noncharacters included: a later version could normalize it differently and lock the
+    password out. A newer version only assigns more, and NFC is stable for assigned code points, so an `x/text`
+    update keeps every hash verifying.
+  - `hash-password` refuses such a password or invalid UTF-8 (exit 1, a fixed message); at login it fails like a
+    wrong one.
+  - Lengths count code points of the NFC form (NIST counts each code point as one character): 15 to 1,024 for
+    `hash-password`. At login only the maximum applies, since a hash from another tool may be shorter. Input over
+    16 KiB is refused unread: 16 bytes a character holds every spelling of a 1,024-character password, which a test
+    checks against every assigned character's decomposition.
+  - A hash made by another tool verifies only if it was made from the NFC form, which every ASCII password is.
+  - Besides `domain/keys` and `domain/search`, only `domain/password` may import `x/text/unicode/norm` (ADR-0010's
+    lint).
 - **Configuration:** `CASSETTA_ADMIN_PASSWORD_HASH` is required; `serve` refuses to start without it or when it isn't
   an argon2id PHC string within bounds: memory 19 MiB (OWASP's minimum) to 1 GiB, 1 to 10 passes, 1 to 16 lanes, a
   salt and a key of 16 to 64 bytes. A hash from another tool within these bounds is accepted.
 - **Verification** recomputes the key with the hash's own parameters and compares it with
   `crypto/subtle.ConstantTimeCompare`. At most 2 verifications run at once (each takes 64 MiB); a login that waits
-  more than 10 s for a slot gets the generic 503. Wrong password, an empty or over-long one and a malformed stored
-  hash all give the same 401.
+  more than 10 s for a slot gets the generic 503. Wrong password, an empty or over-long one, one that can't be
+  normalized and a malformed stored hash all give the same 401.
 - **Sessions:** a token is 32 bytes from `crypto/rand`, sent as unpadded base64url; the database stores only its
   SHA-256. A session ends after 7 days without a request (idle) or 30 days after login (absolute), whichever comes
   first; `last_seen_at` is written at most once a minute and a failed write doesn't fail the request. Login always
