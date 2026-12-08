@@ -110,10 +110,13 @@ func (s *Service) verify(ctx context.Context, a *lbexport.Archive) (int64, error
 	return total, err
 }
 
-// ingest walks the lines again and stores them in batches; a malformed line is rejected under its reason. A line
-// counts in report.Listens once its outcome is known: a malformed one at once, the others when their batch is stored.
+// ingest walks the lines again and stores them in batches of at most BatchSize listens, a batch stored early once
+// its lines hold MaxBatchBytes (memory stays bounded however long the lines are); a malformed line is rejected under
+// its reason. A line counts in report.Listens once its outcome is known: a malformed one at once, the others when
+// their batch is stored.
 func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportProgress) error {
 	batch := make([]listen.Raw, 0, s.opts.BatchSize)
+	batchBytes := 0
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
@@ -123,7 +126,8 @@ func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportP
 			return err
 		}
 		report.Listens += int64(len(batch)) // counted once their outcome is known: a lost batch holds no duplicates
-		batch = batch[:0]
+		clear(batch)                        // the decoded listens are garbage now, not held by the slice's array
+		batch, batchBytes = batch[:0], 0
 		report.Inserted += int64(res.Inserted)
 		for reason, n := range res.Rejected {
 			report.Rejected[reason] += int64(n)
@@ -140,7 +144,8 @@ func (s *Service) ingest(ctx context.Context, j job, report *persistence.ImportP
 		if err != nil {
 			return err
 		}
-		if batch = append(batch, raw); len(batch) == s.opts.BatchSize {
+		batch, batchBytes = append(batch, raw), batchBytes+len(line)
+		if len(batch) == s.opts.BatchSize || batchBytes >= s.opts.MaxBatchBytes {
 			return flush()
 		}
 		return nil

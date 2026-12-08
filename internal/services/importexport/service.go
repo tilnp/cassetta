@@ -40,6 +40,7 @@ type Options struct {
 	Limits         lbexport.Limits
 	MaxMalformed   int64         // malformed lines after which an import fails
 	BatchSize      int           // listens per IngestBatch
+	MaxBatchBytes  int           // a batch is stored once its lines hold this many bytes, before BatchSize
 	RateBurst      int           // uploads at once before the rate limit (ADR-0020)
 	RateEvery      time.Duration // the rate limit's refill: one upload per RateEvery
 	Now            func() time.Time
@@ -51,6 +52,7 @@ const (
 	DefaultMaxUploadBytes = 1 << 30
 	DefaultMaxMalformed   = 1_000
 	DefaultBatchSize      = 1_000
+	DefaultMaxBatchBytes  = 8 << 20 // bounds a batch of long lines: 1,000 of 1 MiB would be 1 GiB
 	DefaultRateBurst      = 5
 	DefaultRateEvery      = 10 * time.Minute
 )
@@ -68,6 +70,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.BatchSize == 0 {
 		o.BatchSize = DefaultBatchSize
+	}
+	if o.MaxBatchBytes == 0 {
+		o.MaxBatchBytes = DefaultMaxBatchBytes
 	}
 	if o.RateBurst == 0 {
 		o.RateBurst = DefaultRateBurst
