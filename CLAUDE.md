@@ -114,7 +114,7 @@ make check        # the gate before every push: refcheck, cfcheck (no raw format
 make test         # Go + web tests
 make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part of make check
 make docker-test  # build the image and check it (needs Docker): before every PR that touches the image
-make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings; minutes
+make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB; minutes
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
 make go-build     # compile every Go package, executables into bin/ (a bare `go build ./cmd/...` writes ./cassetta)

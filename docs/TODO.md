@@ -1373,7 +1373,7 @@ Choices made inside the ADRs (the PR lists them):
       read, write deadline after the body. Tests
 - [x] 23. Handlers and `serve` wiring (tmp dir, startup cleanup, `Close` on shutdown). Test: through the handler with
       the real service, upload → 202 → GET until `ok`
-- [ ] 24. `synth` export writer; bounded memory: peak Go heap ≤ 64 MiB while importing a 1M-listen synthetic export
+- [x] 24. `synth` export writer; bounded memory: peak Go heap ≤ 64 MiB while importing a 1M-listen synthetic export
       (`make bench`)
 - [ ] 25. Docs: README, architecture, ADR-0018 amendment (defaults, verify pass, central-directory scan), digest
 - [ ] Review: `/code-review`, `/security-review` and a fresh `bug-reviewer` pass focused on the import; a real import
