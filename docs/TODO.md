@@ -1744,7 +1744,7 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
       settings and timezone services wake the scheduler. Test through `serve` with an injected fake LB client
 - [x] 32. e2e: `cassetta-e2e fake-lb` (e2e build only) serves `lbfake` with seeded listens; Playwright: setup →
       `POST /api/syncs` → the run is ok with the listens fetched
-- [ ] 33. Docs: ADR-0017 and ADR-0020 amendments, digest, README (syncing), architecture
+- [x] 33. Docs: ADR-0017 and ADR-0020 amendments, digest, README (syncing), architecture
 - [ ] Review: `/code-review`, `/security-review` (outbound HTTP) and a fresh `bug-reviewer` pass; a real full sync of
       the owner's account on top of the imported export (fetched, inserted, updated, reconciliation, duration,
       `cassetta check`)

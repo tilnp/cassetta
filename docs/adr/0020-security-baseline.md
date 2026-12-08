@@ -1,6 +1,7 @@
 # 0020. Security baseline
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-08 for M6 (see
+  [Amendment](#amendment-2026-12-08-outbound-http-and-the-e2e-fake))
 - **Date:** 2026-12-04
 
 ## Context
@@ -36,3 +37,27 @@ The app is internet-facing behind a TLS reverse proxy and should be treated as a
 
 - A CSP violation in development is a bug to fix, not a header to relax.
 - A header test runs on every route (M1).
+
+## Amendment (2026-12-08): outbound HTTP and the e2e fake
+
+M6 implements outbound HTTP in `internal/outbound`, the one client for every request to another server (the
+ListenBrainz API now, cover art from M12):
+
+- **URL.** Only `https`, to a host on the caller's allowlist (`internal/lbclient`: `api.listenbrainz.org`), on the
+  default port, without user info; anything else fails before a connection is made. Every redirect's request
+  passes the same check, at most 5 redirects.
+- **Address.** The dialler checks the address it is about to connect to, after DNS resolution, so a name can't
+  resolve to one address when checked and another when used. Refused: loopback, private (RFC 1918, unique local),
+  link-local, unspecified, multicast, broadcast, carrier-grade NAT, "this network", IETF protocol assignments,
+  documentation, benchmarking, reserved and discard-only ranges, deprecated site-local and IPv4-compatible
+  addresses (Teredo is inside the IETF block), and IPv4 inside IPv6 (mapped, NAT64, 6to4) when the IPv4 address is
+  one of those.
+- **No proxy** from the environment (`HTTP_PROXY` and friends are ignored): a proxy would see the requests and
+  would bypass the address check.
+- **Timeouts.** Dial 10 s, TLS handshake 10 s, response headers 30 s, the whole request with its body 60 s; the
+  response headers are capped. Callers cap the body (`lbclient`: 16 MiB).
+- **The e2e build** (tag `e2e`) adds plain `http`, any port and loopback addresses, for the fake servers only, and
+  the command `cassetta-e2e fake-lb`, which serves the fake ListenBrainz (`internal/lbfake`) with seeded listens
+  for Playwright. Neither exists in the release binary, and `internal/lbfake` is linked only into tests and the e2e
+  build. A default-build test sets `CASSETTA_E2E_LB_BASE_URL` and asserts the client still targets the real host
+  and refuses loopback; another asserts `fake-lb` is an unknown command.

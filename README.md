@@ -5,9 +5,9 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M5, export import (done).** The server stores and resolves listens and has the admin sign-in,
-> the first-run setup, the settings and the ListenBrainz export import as an API; the web UI for them comes in M8,
-> syncing in M6. Progress is tracked in [docs/TODO.md](docs/TODO.md).
+> **Status: M6, sync (in progress).** The server stores and resolves listens and has the admin sign-in, the
+> first-run setup, the settings, the ListenBrainz export import and the sync with the ListenBrainz API (scheduled
+> and manual) as an API; the web UI for them comes in M8. Progress is tracked in [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -139,6 +139,34 @@ the rate limit, and can be sent again. The upload is at most 1 GiB; the archive 
 have their own limits, fixed in the code ([ADR-0018](docs/adr/0018-file-import-safety.md)). Behind a reverse
 proxy, allow request bodies of 1 GiB and pass them on unbuffered (nginx: `client_max_body_size 1g;` and
 `proxy_request_buffering off;`), so the upload streams to the server.
+
+### Syncing with ListenBrainz
+
+Once set up, the server fetches new listens from the ListenBrainz API on a schedule: by default every 6 hours,
+counted from local midnight in the configured timezone (the sync schedule setting: on or off, every 1, 2, 3, 4, 6,
+8, 12 or 24 hours). Each run fetches back to the newest stored listen minus 7 days, so listens submitted late and
+listens ListenBrainz has matched again since are picked up. Import your export first: a sync with no listens stored
+fetches the whole history, one page of 1,000 a second.
+
+A sync can also be started by hand, as the admin: `POST /api/syncs` with `{"mode":"incremental"}`, `{"mode":"full"}`
+or `{"mode":"range","from":"…","to":"…"}` (RFC 3339 times). It answers 202 with the run's URL in `Location`; `GET` it
+to follow the progress and read the report: listens fetched, inserted, updated (matched again), vanished (deleted
+on ListenBrainz), rejected per reason, and an error class if it failed. `GET /api/syncs` lists the latest runs.
+
+```bash
+curl -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/json' \
+  -d '{"mode":"full"}' https://cassetta.example.org/api/syncs
+```
+
+A full sync replaces every stored listen with what ListenBrainz has, so listens deleted there are deleted here
+too, and then compares the count with ListenBrainz's own (`reconciliation`). A range sync does the same for one
+period. Both fetch everything first and swap it in at once; if more than 10 listens and 1 % of the period's would
+disappear (an outage answering empty pages), nothing changes and the run fails as `vanishedGuard`. ListenBrainz
+asks clients not to page through whole histories, so a full sync is never scheduled: run it rarely. Manual syncs
+are rate-limited (5, then 1 per 10 minutes); one that finds another job running (an import, another sync) is
+refused with 409 without counting against the limit. `/readyz` shows the last sync's time and result, and a failed
+sync never makes the server unready. The server only ever connects to `api.listenbrainz.org` over HTTPS
+([ADR-0017](docs/adr/0017-sync.md), [ADR-0020](docs/adr/0020-security-baseline.md)).
 
 ## License
 

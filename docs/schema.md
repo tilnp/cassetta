@@ -178,16 +178,19 @@ CREATE TABLE sync_runs (                             -- ADR-0017
   account_id  INTEGER NOT NULL REFERENCES accounts ON DELETE CASCADE,
   mode        TEXT    NOT NULL CHECK (mode IN ('incremental', 'full', 'range')),
   status      TEXT    NOT NULL CHECK (status IN ('running', 'ok', 'failed', 'skipped')),   -- skipped: job lock taken
+                                                     -- (a scheduled run; it finishes as it starts)
   started_at  INTEGER NOT NULL,
   finished_at INTEGER,
   fetched     INTEGER NOT NULL DEFAULT 0,
   inserted    INTEGER NOT NULL DEFAULT 0,
   updated     INTEGER NOT NULL DEFAULT 0,
-  vanished    INTEGER NOT NULL DEFAULT 0,
+  vanished    INTEGER NOT NULL DEFAULT 0,            -- full/range: listens the swap removed (or, refused by the
+                                                     -- guard, would have removed)
   rejected    TEXT,                                  -- JSON: counts per rejection reason (ADR-0006)
   lb_count    INTEGER,                               -- full sync: LB's listen-count after the swap (ADR-0006)
   local_count INTEGER,                               -- full sync: the account's listens after the swap;
-                                                     -- reconciled: lb_count = local_count + sum(rejected) ± threshold
+                                                     -- reconciled: lb_count = local_count + sum(rejected) ± threshold;
+                                                     -- the mismatch flag is derived from these, not stored
   error       TEXT                                   -- an error class, never upstream text or personal data
 );
 CREATE TABLE staging_listens (                       -- full/range sync, swapped in atomically
