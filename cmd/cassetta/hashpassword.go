@@ -122,6 +122,8 @@ func checkPassword(pw string) error {
 		return errors.New("the password is not valid UTF-8")
 	case errors.Is(err, password.ErrUnassigned):
 		return fmt.Errorf("the password has a character Unicode %s does not assign", password.UnicodeVersion)
+	case errors.Is(err, password.ErrLongMarkRun):
+		return errors.New("the password has more than 30 combining marks in a row")
 	case err != nil:
 		return errors.New("the password can't be normalized")
 	case n == 0:

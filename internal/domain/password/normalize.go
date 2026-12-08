@@ -2,6 +2,7 @@ package password
 
 import (
 	"errors"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
@@ -27,6 +28,8 @@ const UnicodeVersion = norm.Version
 var (
 	ErrNotUTF8    = errors.New("password: not valid UTF-8")
 	ErrUnassigned = errors.New("password: a character is not assigned in Unicode " + UnicodeVersion)
+	// ErrLongMarkRun: more than 30 combining marks in a row, which x/text's NFC would split with an inserted U+034F.
+	ErrLongMarkRun = errors.New("password: more than 30 combining marks in a row")
 )
 
 // assigned is every code point Unicode norm.Version assigns (General_Category other than Cn), the version of the
@@ -45,8 +48,9 @@ func assignedTable() *unicode.RangeTable {
 // Unicode (ADR-0015): composed and decomposed spellings of one character, such as U+010D and "c" + U+030C, hash
 // alike. It follows UAX #15's normalization process for stabilized strings, which NIST names: a code point Unicode
 // norm.Version leaves unassigned (noncharacters included) is ErrUnassigned, since a later Unicode version could
-// normalize it differently and lock the password out. Invalid UTF-8 is ErrNotUTF8. Compatibility forms (NFKC) are
-// not applied: a ligature or a full-width letter stays as typed.
+// normalize it differently and lock the password out. Invalid UTF-8 is ErrNotUTF8. More than 30 combining marks in a
+// row is ErrLongMarkRun: x/text's NFC would insert a U+034F there, so the result would not be NFC. Compatibility forms
+// (NFKC) are not applied: a ligature or a full-width letter stays as typed.
 func Normalize(password string) (string, error) {
 	ascii := true
 	for i := 0; i < len(password); i++ {
@@ -66,8 +70,18 @@ func Normalize(password string) (string, error) {
 			return "", ErrUnassigned
 		}
 	}
-	return norm.NFC.String(password), nil
+	nfc := norm.NFC.String(password)
+	// x/text follows the Stream-Safe Text Format: after 30 non-starters in a row it inserts U+034F, which no
+	// reordering crosses, so canonically equivalent spellings would normalize apart. Canonical NFC never adds or drops
+	// a U+034F, so one more than typed means it was inserted.
+	if strings.Count(nfc, graphemeJoiner) != strings.Count(password, graphemeJoiner) {
+		return "", ErrLongMarkRun
+	}
+	return nfc, nil
 }
+
+// graphemeJoiner is U+034F COMBINING GRAPHEME JOINER, what the Stream-Safe Text Format inserts.
+const graphemeJoiner = "͏"
 
 // Chars is the length of password as NIST counts it: the code points of its normalized form.
 func Chars(password string) (int, error) {

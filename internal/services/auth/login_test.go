@@ -258,6 +258,7 @@ func TestLoginComparesAndCountsTheNormalizedPassword(t *testing.T) {
 		"1025 characters once composed":   strings.Repeat("č", password.MaxChars+1),
 		"2000 characters once normalized": strings.Repeat("क़", 1000), // excluded from composition
 		"an unassigned character":         composed[:20] + "͸",
+		"31 combining marks in a row":     composed[:20] + "a" + strings.Repeat("́", 31),
 		"over MaxBytes":                   strings.Repeat("각", password.MaxChars) + "x",
 	} {
 		t.Run(name, func(t *testing.T) {
