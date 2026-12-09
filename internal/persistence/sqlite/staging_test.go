@@ -160,7 +160,8 @@ func TestVanishedListens(t *testing.T) {
 }
 
 // A second the walk skipped keeps its stored listens: StageStoredSecond stages the account's listens of that second
-// as they are stored, leaving a copy the run staged (LB's) as it is, and no other second's or account's.
+// as they are stored, leaving a copy the run staged (LB's) as it is, and no other second's or account's; it returns
+// how many it staged.
 func TestStageStoredSecond(t *testing.T) {
 	db := catalogFixture(t) // accounts 1 and 2 with a listen at 100 each; run 1 (account 1) stages (100, m)
 	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
@@ -173,8 +174,8 @@ func TestStageStoredSecond(t *testing.T) {
 		`UPDATE staging_listens SET track_name = 'staged copy' WHERE run_id = 1`,
 	)
 	inTx(t, s, func(tx persistence.Tx) {
-		if err := tx.StageStoredSecond(t.Context(), 1, 1, 100); err != nil {
-			t.Fatal(err)
+		if n, err := tx.StageStoredSecond(t.Context(), 1, 1, 100); err != nil || n != 1 {
+			t.Fatalf("StageStoredSecond = %d, %v; want 1 staged (x; m was staged already)", n, err)
 		}
 		if stored, missing, err := tx.RangeCounts(t.Context(), 1, 1, 0, math.MaxInt64); err != nil || stored != 3 || missing != 1 {
 			t.Fatalf("RangeCounts = %d, %d, %v; want 3 stored, only the listen at 200 missing", stored, missing, err)

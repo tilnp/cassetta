@@ -69,6 +69,7 @@ var syncErrors = map[string]gen.SyncError{
 	lbsync.ClassUpstream:      gen.SyncErrorUpstream,
 	lbsync.ClassUserNotFound:  gen.SyncErrorUserNotFound,
 	lbsync.ClassVanishedGuard: gen.SyncErrorVanishedGuard,
+	lbsync.ClassCountMismatch: gen.SyncErrorCountMismatch,
 	lbsync.ClassInterrupted:   gen.SyncErrorInterrupted,
 	lbsync.ClassInternal:      gen.SyncErrorInternal,
 }

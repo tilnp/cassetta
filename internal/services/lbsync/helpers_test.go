@@ -48,11 +48,20 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// bulkStore records AfterBulkWrite's kinds.
+// bulkStore records AfterBulkWrite's kinds. StageListens drops a listen whose msid is dropMSID: a staging bug the
+// swap's count check catches (set it before a sync, which the fixture runs synchronously).
 type bulkStore struct {
 	*sqlite.Store
-	mu    sync.Mutex
-	kinds []persistence.BulkKind
+	mu       sync.Mutex
+	kinds    []persistence.BulkKind
+	dropMSID string
+}
+
+func (b *bulkStore) StageListens(ctx context.Context, runID int64, listens []persistence.StagedListen) error {
+	kept := slices.DeleteFunc(slices.Clone(listens), func(l persistence.StagedListen) bool {
+		return b.dropMSID != "" && l.RecordingMSID == b.dropMSID
+	})
+	return b.Store.StageListens(ctx, runID, kept)
 }
 
 func (b *bulkStore) AfterBulkWrite(ctx context.Context, kind persistence.BulkKind) error {

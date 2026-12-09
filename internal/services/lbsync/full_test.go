@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
@@ -141,6 +142,37 @@ func TestFullSyncSwapFailureChangesNothing(t *testing.T) {
 	}
 	if after := dump(t, f.db); !slices.Equal(before, after) {
 		t.Fatalf("live data changed:\nbefore %q\nafter  %q", before, after)
+	}
+}
+
+// Question 27 (ADR-0017): after a full sync's swap the account's listens must be the distinct listens fetched minus
+// the rejected ones. A difference is a bug (here: staging that loses a listen): the swap rolls back, every table as
+// it was, and the run fails as count_mismatch, logged at error with the counts and not the username.
+func TestFullSyncCountMismatchRollsBack(t *testing.T) {
+	f := newFixture(t)
+	f.importListens(t, raw(5*day, "a", "A", "T"))
+	f.onLB(raw(5*day, "a", "A", "T"), raw(4*day, "b", "B", "U"), raw(3*day, "c", "C", "V"), raw(2*day, "", "D", "W"))
+	before := dump(t, f.db)
+	f.store.dropMSID = "c"
+
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncFailed || run.Error != ClassCountMismatch || run.Reconciled {
+		t.Fatalf("run %+v, want failed as %s", run, ClassCountMismatch)
+	}
+	if run.Fetched != 4 || run.Inserted+run.Updated+run.Vanished != 0 {
+		t.Fatalf("run %+v: nothing was written", run)
+	}
+	if after := dump(t, f.db); !slices.Equal(before, after) {
+		t.Fatalf("live data changed:\nbefore %q\nafter  %q", before, after)
+	}
+	log := f.log.String()
+	for _, want := range []string{`"level":"ERROR","msg":"sync failed"`, `"class":"count_mismatch"`, "2 listens, want 3"} {
+		if !strings.Contains(log, want) {
+			t.Fatalf("log lacks %s: %s", want, log)
+		}
+	}
+	if strings.Contains(log, "rob") {
+		t.Fatalf("the username is logged: %s", log)
 	}
 }
 

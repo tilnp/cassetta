@@ -20,6 +20,9 @@ const swapChunk = 1000
 // errVanishedGuard is a swap refused by the vanished-listens guard.
 var errVanishedGuard = errors.New("lbsync: too many listens would vanish")
 
+// errCountMismatch is a full sync's swap that didn't leave the account the listens the walk fetched (question 27).
+var errCountMismatch = errors.New("lbsync: the swapped listens don't match the fetched ones")
+
 // guardRefuses is ADR-0017's vanished-listens guard: a swap may remove at most max(10, 1 % of the range's stored
 // listens), so that an LB outage answering empty pages can't wipe the data.
 func guardRefuses(vanished, stored int64) bool {
@@ -75,10 +78,15 @@ func (s *Service) swap(ctx context.Context, j *job) error {
 	var done swapped
 	err := s.store.Write(ctx, func(tx persistence.Tx) error {
 		done = swapped{rejected: map[listen.Reason]int{}}
-		for _, second := range j.skipped { // LB wasn't asked for all of it: what is stored stays
-			if err := tx.StageStoredSecond(ctx, j.id, j.account.ID, second); err != nil {
+		// A second the walk skipped: LB wasn't asked for all of it, so what is stored stays. kept counts the stored
+		// listens of it that the walk didn't fetch.
+		var kept int64
+		for _, second := range j.skipped {
+			n, err := tx.StageStoredSecond(ctx, j.id, j.account.ID, second)
+			if err != nil {
 				return err
 			}
+			kept += n
 		}
 		stored, vanished, err := tx.RangeCounts(ctx, j.id, j.account.ID, j.from, j.to)
 		if err != nil {
@@ -122,6 +130,11 @@ func (s *Service) swap(ctx context.Context, j *job) error {
 		if done.vanished, err = s.ingester.RemoveTx(ctx, tx, ids); err != nil {
 			return err
 		}
+		if j.mode == persistence.SyncFull {
+			if err := checkCount(ctx, tx, j, done, kept); err != nil {
+				return err
+			}
+		}
 		return tx.ClearStaging(ctx, j.id)
 	})
 	if err != nil {
@@ -129,6 +142,25 @@ func (s *Service) swap(ctx context.Context, j *job) error {
 	}
 	j.add(done.inserted, done.updated, done.rejected)
 	j.counts.Vanished += int64(done.vanished)
+	return nil
+}
+
+// checkCount is a full sync's primary reconciliation (ADR-0017, question 27), inside the swap's transaction: the
+// account's listens (a full sync's range holds every valid listened_at) must be the distinct listens fetched minus
+// the rejected ones, plus the kept listens of a skipped second. A difference rolls the swap back.
+func checkCount(ctx context.Context, tx persistence.Tx, j *job, done swapped, kept int64) error {
+	local, _, err := tx.RangeCounts(ctx, j.id, j.account.ID, j.from, j.to)
+	if err != nil {
+		return err
+	}
+	rejected := total(j.counts.Rejected)
+	for _, n := range done.rejected {
+		rejected += int64(n)
+	}
+	if want := j.counts.Fetched - rejected + kept; local != want {
+		return fmt.Errorf("%w: %d listens, want %d (fetched %d, rejected %d, kept %d)", errCountMismatch, local, want,
+			j.counts.Fetched, rejected, kept)
+	}
 	return nil
 }
 
