@@ -875,7 +875,10 @@ components:
     Reconciliation:
       type: object
       additionalProperties: false
-      required: [lbCount, localCount, mismatch]
+      required: [lbCount, localCount, mismatch, lbBehind]
+      description: |
+        ListenBrainz's listen-count is cached and can lag days behind its listens, so the check is one-sided: fewer
+        listens here than it counts is a mismatch; more is only ListenBrainz's count being behind.
       properties:
         lbCount:
           type: integer
@@ -888,7 +891,14 @@ components:
         mismatch:
           type: boolean
           description: |
-            lbCount − localCount − the rejected listens is off by more than max(5, 0.1 % of lbCount), either way.
+            localCount + the rejected listens is below lbCount by more than max(5, 0.1 % of lbCount).
+        lbBehind:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            How far lbCount is below localCount + the rejected listens (ListenBrainz's count is behind, not a
+            mismatch); 0 when it isn't.
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.
