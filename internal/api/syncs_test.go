@@ -132,6 +132,10 @@ func TestStartSyncRefusals(t *testing.T) {
 		`{"mode": "range"}`:                                `"/from"`,
 		`{"mode": "full", "from": "2026-01-01T00:00:00Z"}`: `"rangeOnly"`,
 		`{"mode": "range", "from": "2026-01-02T00:00:00Z", "to": "2026-01-01T00:00:00Z"}`: `"afterFrom"`,
+		// The zero instant is a value sent, not an absent one.
+		`{"mode": "full", "from": "0001-01-01T00:00:00Z"}`:                                `"rangeOnly"`,
+		`{"mode": "range", "from": "0001-01-01T00:00:00Z", "to": "2026-01-01T00:00:00Z"}`: `"minimum"`,
+		`{"mode": "range", "from": "2026-01-01T00:00:00Z", "to": "0001-01-01T00:00:00Z"}`: `"afterFrom"`,
 	} {
 		if rec := f.post(t, body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("%s: %d %s, want 400 naming %s", body, rec.Code, rec.Body, want)

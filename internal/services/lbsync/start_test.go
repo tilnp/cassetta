@@ -64,13 +64,15 @@ func TestStartValidates(t *testing.T) {
 	}{
 		{Request{Mode: "sometimes"}, []errs.FieldError{{Path: "/mode", Rule: "enum"}}},
 		{Request{Mode: persistence.SyncRange}, []errs.FieldError{{Path: "/from", Rule: "required"}, {Path: "/to", Rule: "required"}}},
-		{Request{Mode: persistence.SyncRange, From: from}, []errs.FieldError{{Path: "/to", Rule: "required"}}},
-		{Request{Mode: persistence.SyncRange, From: to, To: from}, []errs.FieldError{{Path: "/to", Rule: "afterFrom"}}},
-		{Request{Mode: persistence.SyncRange, From: from, To: from}, []errs.FieldError{{Path: "/to", Rule: "afterFrom"}}},
-		{Request{Mode: persistence.SyncRange, From: time.Unix(-1, 0), To: to}, []errs.FieldError{{Path: "/from", Rule: "minimum"}}},
-		{Request{Mode: persistence.SyncRange, From: from, To: time.Unix(253402214401, 0)}, []errs.FieldError{{Path: "/to", Rule: "maximum"}}},
-		{Request{Mode: persistence.SyncFull, From: from}, []errs.FieldError{{Path: "/from", Rule: "rangeOnly"}}},
-		{Request{Mode: persistence.SyncIncremental, To: to}, []errs.FieldError{{Path: "/to", Rule: "rangeOnly"}}},
+		{Request{Mode: persistence.SyncRange, From: ptr(from)}, []errs.FieldError{{Path: "/to", Rule: "required"}}},
+		{Request{Mode: persistence.SyncRange, From: ptr(to), To: ptr(from)}, []errs.FieldError{{Path: "/to", Rule: "afterFrom"}}},
+		{Request{Mode: persistence.SyncRange, From: ptr(from), To: ptr(from)}, []errs.FieldError{{Path: "/to", Rule: "afterFrom"}}},
+		{Request{Mode: persistence.SyncRange, From: ptr(time.Unix(-1, 0)), To: ptr(to)}, []errs.FieldError{{Path: "/from", Rule: "minimum"}}},
+		{Request{Mode: persistence.SyncRange, From: ptr(from), To: ptr(time.Unix(253402214401, 0))}, []errs.FieldError{{Path: "/to", Rule: "maximum"}}},
+		{Request{Mode: persistence.SyncFull, From: ptr(from)}, []errs.FieldError{{Path: "/from", Rule: "rangeOnly"}}},
+		{Request{Mode: persistence.SyncIncremental, To: ptr(to)}, []errs.FieldError{{Path: "/to", Rule: "rangeOnly"}}},
+		{Request{Mode: persistence.SyncFull, From: ptr(time.Time{})}, []errs.FieldError{{Path: "/from", Rule: "rangeOnly"}}}, // the zero instant is given
+		{Request{Mode: persistence.SyncRange, From: ptr(time.Time{}), To: ptr(to)}, []errs.FieldError{{Path: "/from", Rule: "minimum"}}},
 	} {
 		_, err := f.svc.Start(adminCtx(t), c.req)
 		var v *errs.ValidationError
@@ -81,7 +83,7 @@ func TestStartValidates(t *testing.T) {
 	if n := runCount(t, f); n != "0" {
 		t.Fatalf("%s runs", n)
 	}
-	if _, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncRange, From: from, To: to}); err != nil {
+	if _, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncRange, From: ptr(from), To: ptr(to)}); err != nil {
 		t.Fatalf("a valid range: %v", err)
 	}
 	f.svc.Wait()

@@ -283,3 +283,5 @@ func sqlStrings(t *testing.T, db *sqlite.DB, query string) []string {
 	}
 	return out
 }
+
+func ptr[T any](v T) *T { return &v }

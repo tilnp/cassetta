@@ -24,14 +24,7 @@ func (s strictServer) StartSync(ctx context.Context, req gen.StartSyncRequestObj
 	if s.syncs == nil {
 		return nil, errs.ErrUnavailable
 	}
-	r := lbsync.Request{Mode: lbsync.Mode(req.Body.Mode)}
-	if req.Body.From != nil {
-		r.From = *req.Body.From
-	}
-	if req.Body.To != nil {
-		r.To = *req.Body.To
-	}
-	run, err := s.syncs.Start(ctx, r)
+	run, err := s.syncs.Start(ctx, lbsync.Request{Mode: lbsync.Mode(req.Body.Mode), From: req.Body.From, To: req.Body.To})
 	if err != nil {
 		return nil, err
 	}

@@ -153,7 +153,7 @@ func TestRangeSyncStaysInRange(t *testing.T) {
 	f.onLB(raw(11*day, "lb-old", "E", "X"), raw(4*day, "in-kept", "C", "V"), raw(3*day, "in-new", "F", "Y"),
 		raw(2*day, "lb-new", "G", "Z"))
 
-	run := f.sync(t, Request{Mode: persistence.SyncRange, From: testNow.Add(-6 * day), To: testNow.Add(-2 * day)})
+	run := f.sync(t, Request{Mode: persistence.SyncRange, From: ptr(testNow.Add(-6 * day)), To: ptr(testNow.Add(-2 * day))})
 	if run.Status != persistence.SyncOK || run.Inserted != 1 || run.Vanished != 1 {
 		t.Fatalf("run %+v", run)
 	}
@@ -174,7 +174,7 @@ func TestRangeSyncToIsExclusive(t *testing.T) {
 	f := newFixture(t)
 	at := raw(2*day, "at-to", "A", "T")
 	f.importListens(t, at)
-	run := f.sync(t, Request{Mode: persistence.SyncRange, From: testNow.Add(-3 * day), To: testNow.Add(-2 * day)})
+	run := f.sync(t, Request{Mode: persistence.SyncRange, From: ptr(testNow.Add(-3 * day)), To: ptr(testNow.Add(-2 * day))})
 	if run.Status != persistence.SyncOK || run.Vanished != 0 {
 		t.Fatalf("run %+v: the listen at To is outside the range", run)
 	}

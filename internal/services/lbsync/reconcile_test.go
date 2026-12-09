@@ -84,7 +84,7 @@ func TestOnlyAFullSyncReconciles(t *testing.T) {
 	f.onLB(raw(day, "a", "A", "T"))
 	for _, req := range []Request{
 		{Mode: persistence.SyncIncremental},
-		{Mode: persistence.SyncRange, From: testNow.Add(-2 * day), To: testNow},
+		{Mode: persistence.SyncRange, From: ptr(testNow.Add(-2 * day)), To: ptr(testNow)},
 	} {
 		if run := f.sync(t, req); run.Status != persistence.SyncOK || run.Reconciled {
 			t.Fatalf("%s: run %+v", req.Mode, run)
