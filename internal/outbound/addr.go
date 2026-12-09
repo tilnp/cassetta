@@ -26,16 +26,18 @@ var blocked4 = prefixes(
 	"240.0.0.0/4",     // reserved, and the limited broadcast address
 )
 
-// blocked6 are the IPv6 ranges that are not public unicast destinations, besides those netip classifies (loopback,
-// unspecified, link-local, multicast, unique local) and those that embed an IPv4 address (see embedded4).
+// blocked6 are the IPv6 ranges inside global6 that are not public unicast destinations. The ranges outside it
+// (loopback, unspecified, IPv4-compatible, link-local, site-local, multicast, unique local, IPv4-translated,
+// local-use translation, discard-only, SRv6 SIDs and the unassigned space) are refused as a whole; those that embed
+// an IPv4 address are judged by it (see embedded4).
 var blocked6 = prefixes(
-	"::/96",          // IPv4-compatible (deprecated), with :: and ::1
-	"64:ff9b:1::/48", // local-use IPv4/IPv6 translation
-	"100::/64",       // discard-only
-	"2001::/23",      // IETF protocol assignments, Teredo among them
-	"2001:db8::/32",  // documentation
-	"fec0::/10",      // site-local (deprecated)
+	"2001::/23",     // IETF protocol assignments, Teredo among them
+	"2001:db8::/32", // documentation
+	"3fff::/20",     // documentation (RFC 9637)
 )
+
+// global6 is the IPv6 space IANA allocates for global unicast.
+var global6 = netip.MustParsePrefix("2000::/3")
 
 var (
 	nat64   = netip.MustParsePrefix("64:ff9b::/96") // the well-known prefix: the last 32 bits are the IPv4 address
@@ -66,7 +68,7 @@ func Public(a netip.Addr) bool {
 	if v4, ok := embedded4(a); ok {
 		return public4(v4)
 	}
-	if !a.IsGlobalUnicast() || a.IsPrivate() || a.Zone() != "" {
+	if !global6.Contains(a) || a.Zone() != "" {
 		return false
 	}
 	for _, p := range blocked6 {

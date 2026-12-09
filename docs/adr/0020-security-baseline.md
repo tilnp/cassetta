@@ -49,9 +49,10 @@ ListenBrainz API now, cover art from M12):
 - **Address.** The dialler checks the address it is about to connect to, after DNS resolution, so a name can't
   resolve to one address when checked and another when used. Refused: loopback, private (RFC 1918, unique local),
   link-local, unspecified, multicast, broadcast, carrier-grade NAT, "this network", IETF protocol assignments,
-  documentation, benchmarking, reserved and discard-only ranges, deprecated site-local and IPv4-compatible
-  addresses (Teredo is inside the IETF block), and IPv4 inside IPv6 (mapped, NAT64, 6to4) when the IPv4 address is
-  one of those.
+  documentation, benchmarking and reserved ranges; for IPv6, everything outside `2000::/3`, the global unicast
+  space (discard-only, site-local, IPv4-compatible and IPv4-translated addresses, SRv6 SIDs, the unassigned space),
+  and inside it the IETF protocol assignments (Teredo among them) and documentation (`2001:db8::/32`,
+  `3fff::/20`); and IPv4 inside IPv6 (mapped, NAT64, 6to4) when the IPv4 address is one of those.
 - **No proxy** from the environment (`HTTP_PROXY` and friends are ignored): a proxy would see the requests and
   would bypass the address check.
 - **Timeouts.** Dial 10 s, TLS handshake 10 s, response headers 30 s, the whole request with its body 60 s; the

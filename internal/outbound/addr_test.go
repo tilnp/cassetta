@@ -65,11 +65,16 @@ func TestPublicRefusesEveryNonPublicRange(t *testing.T) {
 		"100::ffff:ffff:ffff:ffff", // discard-only, its end
 		"fec0::", "feff::1",        // site-local, its edges
 		"fc00::", "fdff:ffff::1", // unique local, its edges
-		"::ffff:192.0.0.255",   // mapped protocol assignments
-		"64:ff9b::c058:6301",   // NAT64 of 192.88.99.1
-		"2002:c612:1::1",       // 6to4 of 198.18.0.1
-		"::ffff:203.0.113.255", // mapped documentation, its end
-		"::2",                  // IPv4-compatible
+		"::ffff:192.0.0.255",     // mapped protocol assignments
+		"64:ff9b::c058:6301",     // NAT64 of 192.88.99.1
+		"2002:c612:1::1",         // 6to4 of 198.18.0.1
+		"::ffff:203.0.113.255",   // mapped documentation, its end
+		"::2",                    // IPv4-compatible
+		"3fff::1", "3fff:fff::1", // documentation (RFC 9637)
+		"5f00::1",                                      // SRv6 SIDs
+		"::ffff:0:7f00:1",                              // IPv4-translated 127.0.0.1
+		"::ffff:0:101:101",                             // IPv4-translated, even of a public address
+		"200::1", "4000::1", "e000::1", "1fff:ffff::1", // outside 2000::/3, the global unicast space
 	}
 	for _, s := range refused {
 		a, err := netip.ParseAddr(s)
@@ -97,6 +102,7 @@ func TestPublicAllowsPublicAddresses(t *testing.T) {
 		"198.17.255.255", "198.20.0.0", // around 198.18/15
 		"223.255.255.255",                                     // below multicast
 		"2a00:1450:4001::1", "2606:4700::1111", "2001:200::1", // global unicast, past 2001::/23
+		"2000::1", "3fff:1000::1", // the start of 2000::/3, past 3fff::/20
 		"::ffff:1.1.1.1",   // mapped public
 		"64:ff9b::101:101", // NAT64 of 1.1.1.1
 		"2002:808:808::1",  // 6to4 of 8.8.8.8
