@@ -155,3 +155,17 @@ func TestIncrementalFutureListenLeavesNoGap(t *testing.T) {
 		t.Fatalf("run %+v, want the listen between the export and a week ago inserted", run)
 	}
 }
+
+// Before any ok sync, an exported listen dated after it was submitted (a client's clock ahead) isn't the export's
+// newest: once the clock has passed it, it would still lift the bound past what LB has after the export.
+func TestIncrementalListenDatedAfterItsSubmissionLeavesNoGap(t *testing.T) {
+	f := newFixture(t)
+	stored, wrong := raw(20*day, "stored", "A", "T"), raw(10*day, "wrong", "A", "U")
+	stored.InsertedAt = testNow.Add(-20 * day).Unix()
+	wrong.InsertedAt = testNow.Add(-25 * day).Unix()
+	f.importListens(t, stored, wrong)
+	f.onLB(stored, wrong, raw(18*day, "between", "B", "V"))
+	if run := f.incremental(t); run.Status != persistence.SyncOK || run.Inserted != 1 {
+		t.Fatalf("run %+v, want the listen after the export inserted", run)
+	}
+}

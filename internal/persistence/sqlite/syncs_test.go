@@ -166,14 +166,18 @@ func TestNewestCoveredListenedAt(t *testing.T) {
 	newest(2, 100)
 	exec(t, db, `INSERT INTO sync_runs (account_id, mode, status, started_at) VALUES (1, 'full', 'ok', 1000)`)
 	newest(1, 900)
-	// A listen dated after now counts for neither branch: not after an ok sync whose start (a clock ahead) is
-	// later, nor as the newest exported listen.
+	// A listen dated after now counts for neither branch, and an ok sync that started after now (a clock ahead)
+	// covers nothing: a failed run's page at 5000 stays uncovered.
 	exec(t, db, `INSERT INTO sync_runs (account_id, mode, status, started_at) VALUES (1, 'full', 'ok', 50000)`,
 		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
-		track_id, credit_id) VALUES (1, 20000, 'f', 'A', 'T', 'api', 20000, 1, 1), (2, 20000, 'f', 'A', 'T', 'export', 20000, 1, 1)`)
+		track_id, credit_id) VALUES (1, 20000, 'f', 'A', 'T', 'api', 20000, 1, 1), (2, 20000, 'f', 'A', 'T', 'export', 20000, 1, 1),
+		(1, 5000, 'p', 'A', 'T', 'api', 5000, 1, 1)`)
 	newest(1, 900)
-	now = 30000
+	now = 60000
 	newest(1, 20000)
+	// A listen dated after its own submission (a client's clock ahead) is never covered.
+	exec(t, db, `UPDATE listens SET inserted_at = 19000 WHERE account_id = 1 AND listened_at = 20000`)
+	newest(1, 5000)
 }
 
 // The reconciliation's local count is per account.
