@@ -157,6 +157,20 @@ func TestWalkSkipsTheRestOfASecondThatFillsAPage(t *testing.T) {
 	}
 }
 
+// A listen LB sends twice in one page, not at its oldest second (so no refetch deduplicates it), is yielded once:
+// one identity is one listen (ADR-0006), and a full sync's count check counts what the walk yields. The same bytes
+// twice (a malformed listen) are yielded once too.
+func TestWalkYieldsAListenSentTwiceInAPageOnce(t *testing.T) {
+	fake := fakeWith(70, 50)
+	twice := lbfake.Listen(60, "twice", "A", "T")
+	bad := []byte(`{"listened_at": 60, "recording_msid": 7}`)
+	fake.Add("rob", twice, twice, bad, bad)
+	got := walk(t, serve(t, fake, newClock(), 10), lbclient.Window{}) // one page: 70 60 60 60 60 50
+	if !slices.Equal(sorted(got), []string{"m0", "m1", "malformed", "twice"}) {
+		t.Fatalf("yielded %v", got)
+	}
+}
+
 // A malformed listen is yielded as such, once, even in a refetched second.
 func TestWalkYieldsAMalformedListenOnce(t *testing.T) {
 	fake := fakeWith(60, 50)
