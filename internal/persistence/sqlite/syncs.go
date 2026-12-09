@@ -147,8 +147,8 @@ func syncRun(r sqlcgen.SyncRun) (persistence.SyncRun, error) {
 
 // NewestCoveredListenedAt is the newest listened_at a sync of the account is known to have covered (see
 // persistence.ListenReader); found is false when there is none.
-func (s *Store) NewestCoveredListenedAt(ctx context.Context, accountID int64) (int64, bool, error) {
-	ts, err := s.read.NewestCoveredListenedAt(ctx, accountID)
+func (s *Store) NewestCoveredListenedAt(ctx context.Context, accountID, now int64) (int64, bool, error) {
+	ts, err := s.read.NewestCoveredListenedAt(ctx, sqlcgen.NewestCoveredListenedAtParams{AccountID: accountID, Now: now})
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
 	}

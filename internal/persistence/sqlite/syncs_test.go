@@ -146,9 +146,10 @@ var _ persistence.ListenReader = (*sqlite.Store)(nil)
 func TestNewestCoveredListenedAt(t *testing.T) {
 	db := catalogFixture(t) // accounts 1 (an exported listen at 100) and 2 (a synced one at 100); run 1 of 1 running
 	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	now := int64(10_000)
 	newest := func(account, want int64) {
 		t.Helper()
-		ts, found, err := s.NewestCoveredListenedAt(t.Context(), account)
+		ts, found, err := s.NewestCoveredListenedAt(t.Context(), account, now)
 		if err != nil || found != (want >= 0) || found && ts != want {
 			t.Fatalf("NewestCoveredListenedAt(%d) = %d, %v, %v; want %d", account, ts, found, err, want)
 		}
@@ -165,6 +166,14 @@ func TestNewestCoveredListenedAt(t *testing.T) {
 	newest(2, 100)
 	exec(t, db, `INSERT INTO sync_runs (account_id, mode, status, started_at) VALUES (1, 'full', 'ok', 1000)`)
 	newest(1, 900)
+	// A listen dated after now counts for neither branch: not after an ok sync whose start (a clock ahead) is
+	// later, nor as the newest exported listen.
+	exec(t, db, `INSERT INTO sync_runs (account_id, mode, status, started_at) VALUES (1, 'full', 'ok', 50000)`,
+		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		track_id, credit_id) VALUES (1, 20000, 'f', 'A', 'T', 'api', 20000, 1, 1), (2, 20000, 'f', 'A', 'T', 'export', 20000, 1, 1)`)
+	newest(1, 900)
+	now = 30000
+	newest(1, 20000)
 }
 
 // The reconciliation's local count is per account.
