@@ -1875,6 +1875,67 @@ The owner answered on PR #7 (2026-12-09). Slices, each test → implement → gr
 - **Next:** the owner reviews PR #7. M7 after the merge.
 - **Open:** none.
 
+### Review of the owner's answers (2026-12-09)
+
+Scope `e1a3bc4..1e18462` (slices 34 to 39): the swap's count check (`checkCount`), the one-sided LB count and
+`lbBehind`, `StageStoredSecond`'s count, `CASSETTA_CONTACT`, the API mapping, and the docs. Focus: can the primary
+check roll back a correct sync or accept a wrong one (rejected listens, seconds with more than 1,000 listens,
+listens arriving during the sync)? `/code-review` (6 findings) and one fresh `bug-reviewer` pass (3 minor; no
+critical or major). Its coverage manifest is complete: every file of the area was read in full (staged.go,
+reconcile.go, job.go, view.go, start.go, walk.go, the staging store and queries, ingest.go, syncs.go, config.go,
+main.go, lbfake.go and the new tests). Each fix had a failing test first, one commit each:
+
+- **A listen LB sends twice inside one page** (not at its oldest second) counted twice in `Fetched`, but staging
+  kept one row. Every full sync of the account then rolled back as `count_mismatch` (code review, important;
+  reviewer 65). The walk now yields each key once per page (1ebff7e).
+- **A listen at or after a page's `max_ts`, beside older ones,** passed (only the oldest was checked) and was
+  yielded twice: the same false `count_mismatch` (reviewer, same pattern). It is now `upstream` (deb6e13).
+- **A malformed listen LB re-maps between the two fetches of a boundary second** changed bytes and was counted and
+  rejected twice, which inflates `local + rejected` against LB's count (reviewer, 55, minor). It is now keyed by its
+  identity when its time and msid read (`listen.RecordingMSIDOfLB`), in a namespace of its own, so that a decodable
+  copy is never dropped for it (86e43ae).
+- **`CASSETTA_CONTACT=https://:443`** passed: the host was only a port (reviewer, 75, minor). It now needs a
+  hostname (eb39c24).
+- **ADR-0017** still said only `internal` and `interrupted` log their error chain; `count_mismatch` does too, at
+  error (code review, nit; 932c013).
+
+Answers to the focus questions (the reviewer's and mine):
+
+- **Roll back a correct sync.** The swap leaves exactly the distinct staged identities plus the kept listens, so
+  `want` is wrong only when the walk yields an identity twice; the fixes above close the two ways it could.
+  These cases net to zero or are consistent:
+  - rejected listens of every reason (each one in `Fetched` and in `rejected`), `N.0` times;
+  - seconds with more than 1,000 listens (`StageStoredSecond` counts only the stored listens it adds; a second
+    skipped twice adds 0);
+  - listens arriving at LB or deleted from it during the walk (paging is by time; an arrival in the boundary second
+    is a new key);
+  - future-dated listens (the range is every `listened_at`);
+  - a retried write (the closure resets its counts, and `sqlite.Store.write` doesn't retry).
+- **Accept a wrong one.** A UNIQUE identity can't be stored twice, and any staging or swap loss changes `local`.
+  Listens the walk never yields (the rest of a skipped second) are left to LB's count, as designed. No path makes
+  two errors cancel out: `RangeCounts`, `VanishedListens` and `FindListen` match by the same key.
+
+Not fixed:
+
+- **Open question 28 (owner):** a skipped second's stored listen whose LB copy was fetched but rejected (malformed)
+  is kept, and its rejection still counts. `local + rejected` is then one above LB's count (a false `lbBehind` of
+  1, hiding a shortfall of 1; reviewer, 55). The primary check is unaffected. Whether that listen should be kept
+  (and its rejection not count against LB) or removed like in any other second is a choice for ADR-0017.
+- **Dropped:**
+  - A kept listen of a skipped second that the swap's `IngestTx` rejects (code review, important) has no trigger.
+    Every stored listen passed the same `Validate`, and a key-version change is refused (`ErrKeyVersion`); the
+    reviewer puts it below 20.
+  - `lbBehind` overflowing needs `local + rejected` near 2^63 (LB's count is never negative; both are row counts).
+  - Two process nits (an ADR and its digest in one change, docs with the slice): the commits are pushed and `main`
+    isn't touched, so history isn't rewritten for them. They are noted for later slices.
+
+### Handoff (M6, review of the owner's answers, 2026-12-09)
+
+- **Done:** the review above. Four fixes and an ADR wording fix, each pushed with `make check` green.
+- **PR:** https://github.com/tilnp/cassetta/pull/7 (description updated; waiting for the owner's review).
+- **Next:** the owner reviews PR #7 and answers question 28. M7 after the merge.
+- **Open:** question 28.
+
 ## M7 Stats API
 
 - [ ] Timeframe → `local_ts` range: presets, calendar anchors (ISO weeks), custom, all time. Tests per kind, incl. a
@@ -1978,7 +2039,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2011,3 +2072,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7).
 | 25 | ListenBrainz's API docs ask clients not to page through a user's whole history with the listens endpoint (they point to the export). ADR-0017's full sync does that. Keep it, or replace it (e.g. a fresh export import + an incremental sync)? | Kept, manual only: the scheduler runs incremental syncs only, a full sync starts only from `POST /api/syncs`, paced at one request per second, LB's rule (ADR-0017 amendment, 2026-12-09) | settled |
 | 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | An optional `CASSETTA_CONTACT` (an email address or an http(s) URL), validated at startup and never logged: `cassetta/<version> (<contact>)` when set, else `cassetta/<version>` (ADR-0017 amendment, 2026-12-09) | settled |
 | 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Two steps (ADR-0006/0017 amendments, 2026-12-09): the swap's count must equal the distinct listens fetched − rejected (+ a skipped second's kept listens), else it rolls back as `count_mismatch`; then LB's count one-sided: fewer here than `lb − max(5, 0.1 %)` is a mismatch, more is `lbBehind` (info), both derived, no new column | settled |
+| 28 | A full sync keeps the stored listens of a second with more than 1,000 listens, because LB wasn't asked for them all (ADR-0017). One of them whose LB copy *was* fetched, but malformed, is kept too, and its rejection also counts: `local + rejected` is then one above LB's count (a false `lbBehind` of 1, hiding a shortfall of 1; the swap's own count check is unaffected). Keep it and leave its rejection out of the comparison with LB's count, or remove it as in any other second (LB's copy doesn't decode)? | Default until answered: kept, and counted as rejected too (as now) | open |
