@@ -101,7 +101,7 @@ func (c *Client) get(ctx context.Context, user, endpoint string, q url.Values) (
 			return nil, err
 		}
 		c.log.DebugContext(ctx, "ListenBrainz request retried", "attempt", attempt, "wait", wait.String(),
-			"err", err.Error())
+			"reason", retryReason(err))
 		c.notBefore(wait)
 	}
 }
@@ -121,6 +121,16 @@ func retryAfter(err error, h http.Header, attempt int) (time.Duration, bool) {
 		return backoff, true
 	}
 	return 0, false
+}
+
+// retryReason names why a request is retried, never with the error's text: a transport error can quote what the
+// server sent (ADR-0020).
+func retryReason(err error) string {
+	var se *statusError
+	if errors.As(err, &se) {
+		return se.Error()
+	}
+	return "unreachable"
 }
 
 // statusError is an answer other than 200 or 404: rate limited for a 429, else upstream.

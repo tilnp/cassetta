@@ -1,11 +1,15 @@
 package lbclient_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -149,5 +153,40 @@ func TestACanceledWaitEndsTheRequest(t *testing.T) {
 	}
 	if n := len(fake.Requests()); n != 1 {
 		t.Fatalf("%d requests, want 1", n)
+	}
+}
+
+// A retried request's debug line says why without the error's text: a transport error can quote what the server
+// sent (here a malformed status line), and that never reaches a log (ADR-0017, ADR-0020).
+func TestARetryLogsNoUpstreamText(t *testing.T) {
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_, _ = conn.Write([]byte("HTTP/1.1 upstream-secret OK\r\n\r\n"))
+			_ = conn.Close()
+		}
+	}()
+	var logs bytes.Buffer
+	clk := newClock()
+	c, err := lbclient.New(lbclient.Options{
+		HTTP: &http.Client{}, BaseURL: "http://" + ln.Addr().String(), Now: clk.Now, Sleep: clk.Sleep,
+		Logger: slog.New(slog.NewJSONHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Listens(t.Context(), "rob", 0); !errors.Is(err, lbclient.ErrUnreachable) {
+		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(logs.String(), "ListenBrainz request retried") || strings.Contains(logs.String(), "upstream-secret") {
+		t.Fatalf("log: %s", logs.String())
 	}
 }
