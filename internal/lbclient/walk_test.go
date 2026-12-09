@@ -234,6 +234,29 @@ func TestWalkRefusesAPageItCannotPageFrom(t *testing.T) {
 	}
 }
 
+// A listen at or after max_ts beside older ones is upstream too: an earlier page yielded it already (it is past
+// that page's oldest second), and a full sync would count it twice and fail as count_mismatch.
+func TestWalkRefusesAListenPastMaxTSBesideOlderOnes(t *testing.T) {
+	fake := lbfake.New()
+	fake.AddUser("rob") // no listens of its own: after the queued pages it answers an empty one
+	page := func(listens ...[]byte) lbfake.Response {
+		return lbfake.Response{Status: http.StatusOK, Body: string(fmt.Appendf(nil, `{"payload":{"listens":[%s]}}`,
+			bytes.Join(listens, []byte(","))))}
+	}
+	a := lbfake.Listen(60, "a", "A", "T")
+	fake.Enqueue(page(a, lbfake.Listen(50, "b", "A", "T")), page(a, lbfake.Listen(40, "c", "A", "T")))
+	var got []string
+	err := serve(t, fake, newClock(), 2).Walk(t.Context(), "rob", lbclient.Window{}, func(p []lbclient.Listen) error {
+		for _, l := range p {
+			got = append(got, l.Raw.RecordingMSID)
+		}
+		return nil
+	})
+	if !errors.Is(err, lbclient.ErrUpstream) || slices.Contains(got, "c") {
+		t.Fatalf("err %v after yielding %v, want ErrUpstream before the second page is yielded", err, got)
+	}
+}
+
 // What Walk yields decodes like an export line: the Raw is DecodeLB's.
 func TestWalkYieldsDecodedListens(t *testing.T) {
 	fake := lbfake.New()
