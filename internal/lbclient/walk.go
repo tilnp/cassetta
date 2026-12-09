@@ -19,10 +19,12 @@ type Listen struct {
 }
 
 // Window bounds a walk: listens before Before (no bound when 0) back to Since. The walk stops once a page reaches
-// below Since, and yields no listen whose listened_at it knows to be older.
+// below Since, and yields no listen whose listened_at it knows to be older. Skipped, when set, is told each second
+// whose listens the walk couldn't all fetch (more than a page).
 type Window struct {
-	Before int64
-	Since  int64
+	Before  int64
+	Since   int64
+	Skipped func(second int64)
 }
 
 // Walk pages backward through user's listens in w (ADR-0017), calling fn with each page's listens that no earlier
@@ -78,6 +80,9 @@ func (c *Client) Walk(ctx context.Context, user string, w Window, fn func([]List
 			if len(page) == c.page {
 				c.log.WarnContext(ctx, "more listens in one second than a page: the rest of that second is skipped",
 					"pageSize", c.page)
+				if w.Skipped != nil {
+					w.Skipped(oldest)
+				}
 			}
 			next = oldest
 		}

@@ -53,6 +53,7 @@ type job struct {
 	window  lbclient.Window // a full or range sync's walk
 	from    int64           // a full or range sync's listened_at range [from, to): what the swap replaces
 	to      int64
+	skipped []int64 // the seconds the walk couldn't fetch whole: their stored listens are kept
 	started time.Time
 	counts  persistence.SyncCounts
 }

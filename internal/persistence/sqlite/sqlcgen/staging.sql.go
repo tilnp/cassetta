@@ -119,6 +119,29 @@ func (q *Queries) StageListen(ctx context.Context, arg StageListenParams) error 
 	return err
 }
 
+const stageStoredSecond = `-- name: StageStoredSecond :exec
+INSERT INTO staging_listens (run_id, listened_at, recording_msid, inserted_at, artist_name, track_name, release_name,
+  release_artist_name, artist_names, release_group_mbid, duration_ms, recording_mbid, release_mbid, caa_release_mbid,
+  artist_mbids, mb_artists)
+SELECT ?1, l.listened_at, l.recording_msid, l.inserted_at, l.artist_name, l.track_name, l.release_name,
+  l.release_artist_name, l.artist_names, l.release_group_mbid, l.duration_ms, l.recording_mbid, l.release_mbid,
+  l.caa_release_mbid, l.artist_mbids, l.mb_artists
+FROM listens l WHERE l.account_id = ?2 AND l.listened_at = ?3
+ON CONFLICT (run_id, listened_at, recording_msid) DO NOTHING
+`
+
+type StageStoredSecondParams struct {
+	RunID      int64
+	AccountID  int64
+	ListenedAt int64
+}
+
+// The account's stored listens of one second, staged as they are stored unless the run staged them already.
+func (q *Queries) StageStoredSecond(ctx context.Context, arg StageStoredSecondParams) error {
+	_, err := q.db.ExecContext(ctx, stageStoredSecond, arg.RunID, arg.AccountID, arg.ListenedAt)
+	return err
+}
+
 const stagedListens = `-- name: StagedListens :many
 SELECT listened_at, recording_msid, inserted_at, artist_name, track_name, release_name, release_artist_name,
   artist_names, release_group_mbid, duration_ms, recording_mbid, release_mbid, caa_release_mbid, artist_mbids,

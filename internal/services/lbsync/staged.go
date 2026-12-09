@@ -37,7 +37,9 @@ func (s *Service) staged(ctx context.Context, j *job) error {
 // stage fetches the job's window into staging_listens, page by page; a listen ingest would reject is counted
 // here and never staged.
 func (s *Service) stage(ctx context.Context, j *job) error {
-	return s.lb.Walk(ctx, j.account.LBUsername, j.window, func(page []lbclient.Listen) error {
+	w := j.window
+	w.Skipped = func(second int64) { j.skipped = append(j.skipped, second) }
+	return s.lb.Walk(ctx, j.account.LBUsername, w, func(page []lbclient.Listen) error {
 		batch := make([]persistence.StagedListen, 0, len(page))
 		for _, l := range page {
 			j.counts.Fetched++
@@ -73,6 +75,11 @@ func (s *Service) swap(ctx context.Context, j *job) error {
 	var done swapped
 	err := s.store.Write(ctx, func(tx persistence.Tx) error {
 		done = swapped{rejected: map[listen.Reason]int{}}
+		for _, second := range j.skipped { // LB wasn't asked for all of it: what is stored stays
+			if err := tx.StageStoredSecond(ctx, j.id, j.account.ID, second); err != nil {
+				return err
+			}
+		}
 		stored, vanished, err := tx.RangeCounts(ctx, j.id, j.account.ID, j.from, j.to)
 		if err != nil {
 			return err

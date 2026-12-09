@@ -217,3 +217,27 @@ func TestFullSyncStoresWhatIncrementalDoes(t *testing.T) {
 		t.Fatalf("incremental %q\nfull        %q", a, b)
 	}
 }
+
+// A second with more listens than a page can't be paged through: the walk skips the rest of it (ADR-0017). The
+// stored listens of that second aren't vanished, since LB wasn't asked for them: the swap keeps them as they are,
+// and still removes a listen gone from elsewhere.
+func TestFullSyncKeepsTheStoredListensOfASkippedSecond(t *testing.T) {
+	f := newFixture(t) // pages of 2
+	var crowd []listen.Raw
+	for _, msid := range []string{"a", "b", "c", "d"} {
+		crowd = append(crowd, raw(3*day, msid, "A", "T "+msid))
+	}
+	gone := raw(day, "gone", "B", "U")
+	f.importListens(t, append(crowd, gone)...)
+	before := sqlStrings(t, f.db, "SELECT id || ' ' || recording_msid FROM listens WHERE recording_msid != 'gone' ORDER BY id")
+	f.onLB(crowd...)
+
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncOK || run.Vanished != 1 || run.Inserted != 0 || run.Updated != 0 {
+		t.Fatalf("run %+v, want ok with only the gone listen vanished", run)
+	}
+	if got := sqlStrings(t, f.db, "SELECT id || ' ' || recording_msid FROM listens ORDER BY id"); !slices.Equal(got, before) {
+		t.Fatalf("listens %v, want %v", got, before)
+	}
+	noViolations(t, f)
+}
