@@ -320,3 +320,21 @@ func TestListenedAtOfLB(t *testing.T) {
 		}
 	}
 }
+
+// RecordingMSIDOfLB reads a non-blank string recording_msid out of a listen DecodeLB refuses, and nothing else.
+func TestRecordingMSIDOfLB(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"listened_at": 50, "recording_msid": "m", "track_metadata": "x"}`:                  "m",
+		`{"recording_msid": "m", "track_metadata": {"mbid_mapping": {"recording_mbid": 7}}}`: "m",
+		`{"recording_msid": 7}`:                          "",
+		`{"recording_msid": " "}`:                        "", // blank: no identity (Validate's missing_msid)
+		`{"recording_msid": null}`:                       "",
+		`{"listened_at": 50}`:                            "",
+		`{"recording_msid": "m", "recording_msid": "n"}`: "", // duplicate members are refused
+		`["m"]`: "",
+	} {
+		if got := listen.RecordingMSIDOfLB([]byte(in)); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+}

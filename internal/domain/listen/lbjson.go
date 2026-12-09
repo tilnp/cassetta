@@ -97,6 +97,23 @@ func ListenedAtOfLB(data []byte) (int64, bool) {
 	return ts, reason == Valid
 }
 
+// RecordingMSIDOfLB reads only the recording_msid of a listen object, for one DecodeLB refuses: the msid when it is a
+// string that isn't blank (Validate's rule), else "". With ListenedAtOfLB it is the malformed listen's identity
+// (ADR-0006), which a walk deduplicates it by, since LB may send its bytes changed (ADR-0017).
+func RecordingMSIDOfLB(data []byte) string {
+	var l struct {
+		RecordingMSID jsontext.Value `json:"recording_msid"`
+	}
+	if jsonv2.Unmarshal(data, &l) != nil || l.RecordingMSID.Kind() != '"' {
+		return ""
+	}
+	var msid string
+	if jsonv2.Unmarshal(l.RecordingMSID, &msid) != nil || strings.TrimSpace(msid) == "" {
+		return ""
+	}
+	return msid
+}
+
 func (a *lbAdditionalInfo) apply(r *Raw) error {
 	if a == nil {
 		return nil
