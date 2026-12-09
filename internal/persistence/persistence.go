@@ -18,7 +18,8 @@ type HealthStore interface {
 type ListenReader interface {
 	// NewestCoveredListenedAt is the newest listened_at a sync of the account is known to have covered: of a listen
 	// listened at or before the start of its latest ok incremental or full sync, or, before any, of its newest
-	// exported listen; never one dated after now (a client's wrong clock), which no sync covered. A failed sync's
+	// exported listen; never one dated after now or after its own submission (a client's clock ahead), which no
+	// sync covered, nor by a sync that started after now (the server's clock ahead then). A failed sync's
 	// pages don't count, so the next one fetches past them (ADR-0017). found is false when there is none.
 	NewestCoveredListenedAt(ctx context.Context, accountID, now int64) (ts int64, found bool, err error)
 	// CountListens is how many listens the account has.

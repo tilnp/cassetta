@@ -30,13 +30,16 @@ UPDATE sync_runs SET status = 'failed', error = ?, finished_at = ? WHERE status 
 
 -- name: NewestCoveredListenedAt :one
 -- The newest listen a sync is known to have covered: listened at or before the start of the account's latest ok
--- incremental or full sync, or, before any, the newest exported one; never one dated after now.
+-- incremental or full sync that started by now, or, before any, the newest exported one; never one dated after now
+-- or after its own submission (a client's clock ahead).
 SELECT l.listened_at FROM listens l
-WHERE l.account_id = sqlc.arg(account_id) AND l.listened_at <= sqlc.arg(now) AND (
+WHERE l.account_id = sqlc.arg(account_id) AND l.listened_at <= sqlc.arg(now)
+  AND (l.inserted_at IS NULL OR l.listened_at <= l.inserted_at) AND (
   l.listened_at <= (SELECT r.started_at FROM sync_runs r WHERE r.account_id = sqlc.arg(account_id) AND r.status = 'ok'
-    AND r.mode IN ('incremental', 'full') ORDER BY r.started_at DESC, r.id DESC LIMIT 1)
+    AND r.mode IN ('incremental', 'full') AND r.started_at <= sqlc.arg(now)
+    ORDER BY r.started_at DESC, r.id DESC LIMIT 1)
   OR l.origin = 'export' AND NOT EXISTS (SELECT 1 FROM sync_runs r WHERE r.account_id = sqlc.arg(account_id)
-    AND r.status = 'ok' AND r.mode IN ('incremental', 'full')))
+    AND r.status = 'ok' AND r.mode IN ('incremental', 'full') AND r.started_at <= sqlc.arg(now)))
 ORDER BY l.listened_at DESC LIMIT 1;
 
 -- name: CountListens :one
