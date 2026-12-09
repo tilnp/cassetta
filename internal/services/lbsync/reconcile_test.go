@@ -1,6 +1,7 @@
 package lbsync
 
 import (
+	"math"
 	"strings"
 	"testing"
 
@@ -25,6 +26,10 @@ func TestMismatchThreshold(t *testing.T) {
 		{100_000, 100_100, 0, false},
 		{100_000, 100_101, 0, true},
 		{100_000, 99_000, 1000, false},
+		{1e16, 0, 0, true}, // an absurd count from LB: d × 1000 would overflow
+		{math.MaxInt64, 0, 0, true},
+		{math.MaxInt64, math.MaxInt64 - 5, 0, false},
+		{1e16 + 1, 1e16 + 1 - 1e13, 0, false}, // 0.1 % below, within
 	} {
 		if got := mismatch(c.lb, c.local, c.rejected); got != c.mismatch {
 			t.Errorf("lb %d local %d rejected %d: mismatch %v, want %v", c.lb, c.local, c.rejected, got, c.mismatch)

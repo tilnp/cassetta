@@ -14,7 +14,7 @@ func mismatch(lbCount, localCount, rejected int64) bool {
 	if d < 0 {
 		d = -d
 	}
-	return d > 5 && d*1000 > lbCount
+	return d > 5 && d > lbCount/1000 // d × 1000 > lbCount, without overflow for an absurd count
 }
 
 // total is the number of rejected listens.
