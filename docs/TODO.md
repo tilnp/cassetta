@@ -19,7 +19,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M3 | Persistence + ingest | 1 | done | #4 |
 | M4 | Auth, first-run setup, settings | 1 | done | #5 |
 | M5 | Export import | 1 | done | #6 |
-| M6 | Sync with ListenBrainz | 1 | in progress | |
+| M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | todo | |
 | M8 | Frontend, iteration 1 | 1 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -1641,7 +1641,7 @@ wait, never real seconds. Then `/security-review` on the commits since `dac5554`
 - **Next:** the owner reviews PR #6. M6 after the merge.
 - **Open:** the upload rate limit stays global (one admin).
 
-## M6 Sync
+## M6 Sync (done, PR #7)
 
 Slices re-checked against ADR-0003/0006/0012/0013/0016/0017/0020/0021/0023/0025/0028 and docs/schema.md at the start
 (2026-12-08), and against ListenBrainz's API docs (core API, rate limiting): `max_ts` and `min_ts` are exclusive and
@@ -1823,8 +1823,8 @@ after importing the export of 2026-12-04 (65,848 listens, 7.8 s):
   that run did (no skipped second, no malformed listen, no future-dated listen, no failed run).
 - **Checks:** `make check` green. `make docker-test` not run: the image is unchanged (no Dockerfile change; the
   distroless base carries the CA certificates the HTTPS client needs).
-- **PR:** see the milestone table.
-- **Next:** the owner reviews the PR. M7 after the merge.
+- **PR:** https://github.com/tilnp/cassetta/pull/7 (open, waiting for the owner's review).
+- **Next:** the owner reviews PR #7. M7 after the merge.
 - **Open:** questions 25 (full sync vs LB's paging guideline), 26 (the User-Agent's contact) and 27 (LB's stale
   listen-count makes the reconciliation flag a mismatch).
 
