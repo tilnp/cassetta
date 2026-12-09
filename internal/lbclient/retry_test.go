@@ -10,11 +10,13 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/lbfake"
+	"github.com/tilnp/cassetta/internal/outbound"
 )
 
 func limited(resetIn string) lbfake.Response {
@@ -188,5 +190,30 @@ func TestARetryLogsNoUpstreamText(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "ListenBrainz request retried") || strings.Contains(logs.String(), "upstream-secret") {
 		t.Fatalf("log: %s", logs.String())
+	}
+}
+
+// A redirect the outbound client refuses (off the allowlist) is final, never retried: the policy won't change in
+// the next attempt. It is upstream, LB answering what it shouldn't.
+func TestARefusedRedirectIsUpstreamAndFinal(t *testing.T) {
+	var hits atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		http.Redirect(w, r, "https://elsewhere.example/1/user/rob/listens", http.StatusFound)
+	}))
+	defer srv.Close()
+	clk := newClock()
+	c, err := lbclient.New(lbclient.Options{
+		HTTP:    outbound.NewClient(outbound.Policy{Hosts: []string{"127.0.0.1"}, AllowLoopback: true}),
+		BaseURL: srv.URL, Now: clk.Now, Sleep: clk.Sleep,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Listens(t.Context(), "rob", 0); !errors.Is(err, lbclient.ErrUpstream) || errors.Is(err, lbclient.ErrUnreachable) {
+		t.Fatalf("err = %v, want upstream", err)
+	}
+	if n := hits.Load(); n != 1 {
+		t.Fatalf("%d requests, want 1", n)
 	}
 }
