@@ -1803,7 +1803,8 @@ after importing the export of 2026-12-04 (65,848 listens, 7.8 s):
 - Reconciliation: `lbCount` 65,782, `localCount` 66,162, rejected 0: a **mismatch** (380, 0.58 %, over max(5,
   0.1 %)). Not a Cassetta error: the listens endpoint returned 66,162 distinct listens (staged once each; every
   exported listen among them), and LB's count is exactly the listens submitted up to 2026-12-03 ~21:14 UTC (the
-  380 after it are the difference): LB's cached count was about five days old. Open question 27.
+  380 after it are the difference): LB's cached count was about five days old. Question 27; under its answer the
+  same numbers read as `lbBehind` 380, no mismatch.
 - `cassetta check`: every invariant holds (also on the export-only database). The server log never names the
   username.
 
@@ -1825,7 +1826,7 @@ The owner answered on PR #7 (2026-12-09). Slices, each test → implement → gr
       OpenAPI spec first) and logs it at info ("LB's listen-count is behind"), not as a mismatch. No `sync_runs`
       column changes. Tests: the threshold table one-sided; a full sync against a low LB count → no mismatch,
       `lbBehind` N, the info line; the API body
-- [ ] 37. Docs for 35 and 36: ADR-0006 and ADR-0017 amendments, the digest, docs/schema.md's `sync_runs` comments,
+- [x] 37. Docs for 35 and 36: ADR-0006 and ADR-0017 amendments, the digest, docs/schema.md's `sync_runs` comments,
       architecture
 - [ ] 38. Question 26: optional `CASSETTA_CONTACT` (an email address or an http(s) URL), validated at startup (the
       error never quotes it), never logged; the User-Agent is `cassetta/<version> (<contact>)` when set, else
@@ -1991,4 +1992,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7).
 | 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Keep them fixed constants; ADR-0018 amended (owner, 2026-12-08, PR #6) | settled |
 | 25 | ListenBrainz's API docs ask clients not to page through a user's whole history with the listens endpoint (they point to the export). ADR-0017's full sync does that. Keep it, or replace it (e.g. a fresh export import + an incremental sync)? | Kept, manual only: the scheduler runs incremental syncs only, a full sync starts only from `POST /api/syncs`, paced at one request per second, LB's rule (ADR-0017 amendment, 2026-12-09) | settled |
 | 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | `cassetta/<version>` with no contact until decided: no project URL or personal data is sent. The repo's URL once it is public, or a contact the operator sets (a `CASSETTA_*` variable)? | open |
-| 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Kept as ADR-0006 says until decided: the run is ok, the mismatch flagged and logged | open |
+| 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Two steps (ADR-0006/0017 amendments, 2026-12-09): the swap's count must equal the distinct listens fetched − rejected (+ a skipped second's kept listens), else it rolls back as `count_mismatch`; then LB's count one-sided: fewer here than `lb − max(5, 0.1 %)` is a mismatch, more is `lbBehind` (info), both derived, no new column | settled |

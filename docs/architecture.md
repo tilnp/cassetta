@@ -90,8 +90,10 @@ database and a rebuild agree (ADR-0010, ADR-0028). Batches of ~1,000 in one tran
 at most one request a second. An incremental sync stores each page through `IngestBatch` (origin `api`) back to the
 newest stored listen minus 7 days. A full or range sync stages the pages in `staging_listens`, then swaps them in
 one write transaction: the vanished-listens guard, the staged listens through `IngestTx`, the stored listens LB no
-longer has removed through `RemoveTx` (with what only they used), the staging cleared. A full sync then compares
-the account's count with LB's `listen-count`. Every run is a `sync_runs` row with its counts and, if it failed, a
+longer has removed through `RemoveTx` (with what only they used), a full sync's count checked against the listens
+fetched (a difference rolls back as `count_mismatch`), the staging cleared. A full sync then compares the account's
+count with LB's `listen-count`, one way only: fewer here is a mismatch, more is LB's cached count behind
+(`lbBehind`). Every run is a `sync_runs` row with its counts and, if it failed, a
 fixed error class. The scheduler (`lbsync.Scheduler`) starts incremental syncs at local midnight + k × the
 interval; the settings and timezone services wake it when the schedule or the zone changes.
 

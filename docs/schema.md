@@ -188,10 +188,13 @@ CREATE TABLE sync_runs (                             -- ADR-0017
                                                      -- guard, would have removed)
   rejected    TEXT,                                  -- JSON: counts per rejection reason (ADR-0006)
   lb_count    INTEGER,                               -- full sync: LB's listen-count after the swap (ADR-0006)
-  local_count INTEGER,                               -- full sync: the account's listens after the swap;
-                                                     -- reconciled: lb_count = local_count + sum(rejected) ± threshold;
-                                                     -- the mismatch flag is derived from these, not stored
-  error       TEXT                                   -- an error class, never upstream text or personal data
+  local_count INTEGER,                               -- full sync: the account's listens after the swap (the swap
+                                                     -- checked it against fetched − sum(rejected), ADR-0017);
+                                                     -- mismatch: local_count + sum(rejected) < lb_count − threshold;
+                                                     -- above lb_count it is lbBehind (LB's count lags); both are
+                                                     -- derived from these, not stored
+  error       TEXT                                   -- an error class (e.g. vanished_guard, count_mismatch), never
+                                                     -- upstream text or personal data
 );
 CREATE TABLE staging_listens (                       -- full/range sync, swapped in atomically
   run_id              INTEGER NOT NULL REFERENCES sync_runs ON DELETE CASCADE, -- owned by its run (ADR-0003)

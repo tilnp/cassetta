@@ -1,7 +1,8 @@
 # 0006. Listen identity
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
-  2026-12-06 at the start of M3 (see [Amendment](#amendment-2026-12-06-listened_at-bounds))
+  2026-12-06 at the start of M3 (see [Amendment](#amendment-2026-12-06-listened_at-bounds)) and 2026-12-09 after
+  M6's real sync (see [Amendment](#amendment-2026-12-09-reconciliation))
 - **Date:** 2026-12-04
 
 ## Context
@@ -32,7 +33,7 @@ The export format (a zip with `user.json` and `listens/<year>/<month>.jsonl`, mo
 - The export's month files are found by walking `listens/`, not by assuming a name pattern.
 - The username in the export's `user.json` is compared with the account it is imported into; a mismatch needs an
   explicit confirmation.
-- Empirical check (M6): after a full sync, LB's `GET /1/user/{user}/listen-count` must equal the listens stored
+- Empirical check (M6; changed by the [amendment of 2026-12-09](#amendment-2026-12-09-reconciliation)): after a full sync, LB's `GET /1/user/{user}/listen-count` must equal the listens stored
   plus the listens rejected: `lb_count = local_count + rejected` (the sum over `sync_runs.rejected`). `lb_count` is
   read after the swap; listens scrobbled during the sync are absorbed by a threshold: the run is a **mismatch** when
   the difference exceeds max(5, 0.1 % of `lb_count`). All three numbers are stored in the run; a mismatch is
@@ -78,3 +79,22 @@ must stay inside it. The value is parsed exactly (`1678376068.0` and `1.67837606
 
 Rejection reasons are stored as codes, in this order (the first that applies): `missing_msid`,
 `fractional_listened_at`, `invalid_listened_at`, `blank_artist_name`, `blank_track_name`.
+
+## Amendment (2026-12-09): reconciliation
+
+M6's real sync of the owner's account found LB's `listen-count` stale: 65,782, the listens submitted up to about
+five days before, while the listens endpoint returned 66,162 distinct listens, all stored. LB's count is cached and
+can lag by days, so the two-sided check above flagged most full syncs of an active account. The owner decided
+(question 27) to check a full sync in two steps instead:
+
+1. **Primary check, against what was fetched.** After the swap, inside its transaction, the account's stored
+   listens must equal the distinct listens fetched minus the rejected ones (plus the stored listens of a second the
+   walk couldn't page through, which the swap keeps; ADR-0017). A difference is an error: the swap rolls back and
+   the run fails as `count_mismatch`.
+2. **LB's listen-count, one-sided.** The run is a **mismatch** only when `local_count + rejected` falls short of
+   `lb_count` by more than max(5, 0.1 % of `lb_count`): listens LB has and Cassetta doesn't. When
+   `local_count + rejected` is above `lb_count`, LB's count is behind by the difference: the run reports it
+   (`lbBehind`) and logs it at info, and it is not a mismatch.
+
+Both the mismatch flag and `lbBehind` are derived from the stored `lb_count`, `local_count` and `rejected`; no
+column was added.

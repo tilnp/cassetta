@@ -159,7 +159,10 @@ curl -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/json' 
 ```
 
 A full sync replaces every stored listen with what ListenBrainz has, so listens deleted there are deleted here
-too, and then compares the count with ListenBrainz's own (`reconciliation`). A range sync does the same for one
+too. It checks that it stored every listen it fetched (otherwise nothing changes and the run fails as
+`countMismatch`), then compares the count with ListenBrainz's own (`reconciliation`): fewer listens here than
+ListenBrainz counts is a `mismatch`; more is normal, as ListenBrainz's count can lag by days, and shows as
+`lbBehind`. A range sync does the same for one
 period. Both fetch everything first and swap it in at once; if more than 10 listens and 1 % of the period's would
 disappear (an outage answering empty pages), nothing changes and the run fails as `vanishedGuard`. ListenBrainz
 asks clients not to page through whole histories, so a full sync is never scheduled: run it rarely. Manual syncs
