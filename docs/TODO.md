@@ -1811,7 +1811,7 @@ after importing the export of 2026-12-04 (65,848 listens, 7.8 s):
 
 The owner answered on PR #7 (2026-12-09). Slices, each test → implement → green:
 
-- [ ] 34. Question 25: a full sync stays manual only. ADR-0017 records it as decided, not open. Done when the
+- [x] 34. Question 25: a full sync stays manual only. ADR-0017 records it as decided, not open. Done when the
       amendment and the question's row say so (docs only: `TestScheduledRunIsIncremental` already pins that the
       scheduler runs only incremental syncs)
 - [ ] 35. Question 27, primary check: after a full sync's swap, inside its transaction, the account's listens must
@@ -1959,6 +1959,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
+The owner answered 25 to 27 on 2026-12-09 (PR #7).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -1988,6 +1989,6 @@ from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 
 | 22 | A client that hangs up while its request waits (a login waiting for a verification slot) is logged as an error-level 500. Log hang-ups at a lower level, for every handler? | Info level with `aborted=true`; the connection is aborted, no 500 (ADR-0025 amendment) | settled |
 | 23 | `domain/keys.Fold` uses x/text's NFC, which inserts U+034F after 30 combining marks in a row: two canonically equivalent spellings of a name with such a run get different identity keys, so the same artist or title can become two entities (found in the M4 decision review; real names with that many marks in a row are rare). Fix it, which changes key output (key version 2 and a rebuild, ADR-0010/0028), or accept it? | Fix it now as key version 1 (nothing released, no deployed data: no bump), re-pin the golden tables; ADR-0010 explains the approach (owner, 2026-12-08) | settled |
 | 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Keep them fixed constants; ADR-0018 amended (owner, 2026-12-08, PR #6) | settled |
-| 25 | ListenBrainz's API docs ask clients not to page through a user's whole history with the listens endpoint (they point to the export). ADR-0017's full sync does that. Keep it, or replace it (e.g. a fresh export import + an incremental sync)? | Kept as the ADR says, but manual only (the scheduler runs incremental syncs) and paced at one request per second, LB's rule | open |
+| 25 | ListenBrainz's API docs ask clients not to page through a user's whole history with the listens endpoint (they point to the export). ADR-0017's full sync does that. Keep it, or replace it (e.g. a fresh export import + an incremental sync)? | Kept, manual only: the scheduler runs incremental syncs only, a full sync starts only from `POST /api/syncs`, paced at one request per second, LB's rule (ADR-0017 amendment, 2026-12-09) | settled |
 | 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | `cassetta/<version>` with no contact until decided: no project URL or personal data is sent. The repo's URL once it is public, or a contact the operator sets (a `CASSETTA_*` variable)? | open |
 | 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Kept as ADR-0006 says until decided: the run is ok, the mismatch flagged and logged | open |
