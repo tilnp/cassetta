@@ -138,18 +138,16 @@ func (s *Service) runRecovered(ctx context.Context, j *job) (err error) {
 	return s.staged(ctx, j)
 }
 
-// incremental fetches from now back to the newest listen a sync is known to have covered (at most now) minus the
+// incremental fetches from now back to the newest listen a sync is known to have covered (none after now) minus the
 // lookback, and stores each page through the ingest path as a sync's (ADR-0017): new listens are inserted,
 // re-mapped ones updated and re-resolved. A failed run's pages don't move that bound: the next run fetches past them.
 func (s *Service) incremental(ctx context.Context, j *job) error {
 	var since int64
-	newest, found, err := s.store.NewestCoveredListenedAt(ctx, j.account.ID)
+	newest, found, err := s.store.NewestCoveredListenedAt(ctx, j.account.ID, s.opts.Now().Unix())
 	if err != nil {
 		return err
 	}
 	if found {
-		// A listen dated in the future (a client's wrong clock) must not lift the bound past now.
-		newest = min(newest, s.opts.Now().Unix())
 		since = max(0, newest-int64(s.opts.Lookback/time.Second))
 	}
 	return s.lb.Walk(ctx, j.account.LBUsername, lbclient.Window{Since: since}, func(page []lbclient.Listen) error {

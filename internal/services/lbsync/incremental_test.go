@@ -143,3 +143,15 @@ func TestIncrementalAfterAPartialFailureLeavesNoGap(t *testing.T) {
 		t.Fatalf("%s listens, want 5", n[0])
 	}
 }
+
+// A future-dated listen is no listen a sync covered: the bound is the newest one not in the future. Taking the
+// future one as now would skip what LB has between the export's real newest listen and a week ago.
+func TestIncrementalFutureListenLeavesNoGap(t *testing.T) {
+	f := newFixture(t)
+	stored, future := raw(20*day, "stored", "A", "T"), raw(-365*day, "future", "A", "U")
+	f.importListens(t, stored, future)
+	f.onLB(stored, future, raw(15*day, "between", "B", "V"))
+	if run := f.incremental(t); run.Status != persistence.SyncOK || run.Inserted != 1 {
+		t.Fatalf("run %+v, want the listen between the export and a week ago inserted", run)
+	}
+}
