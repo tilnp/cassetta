@@ -28,8 +28,16 @@ FROM sync_runs WHERE status IN ('ok', 'failed') ORDER BY finished_at DESC, id DE
 -- name: FailInterruptedSyncs :execrows
 UPDATE sync_runs SET status = 'failed', error = ?, finished_at = ? WHERE status = 'running';
 
--- name: NewestListenedAt :one
-SELECT listened_at FROM listens WHERE account_id = ? ORDER BY listened_at DESC LIMIT 1;
+-- name: NewestCoveredListenedAt :one
+-- The newest listen a sync is known to have covered: listened at or before the start of the account's latest ok
+-- incremental or full sync, or, before any, the newest exported one.
+SELECT l.listened_at FROM listens l
+WHERE l.account_id = sqlc.arg(account_id) AND (
+  l.listened_at <= (SELECT r.started_at FROM sync_runs r WHERE r.account_id = sqlc.arg(account_id) AND r.status = 'ok'
+    AND r.mode IN ('incremental', 'full') ORDER BY r.started_at DESC, r.id DESC LIMIT 1)
+  OR l.origin = 'export' AND NOT EXISTS (SELECT 1 FROM sync_runs r WHERE r.account_id = sqlc.arg(account_id)
+    AND r.status = 'ok' AND r.mode IN ('incremental', 'full')))
+ORDER BY l.listened_at DESC LIMIT 1;
 
 -- name: CountListens :one
 SELECT COUNT(*) FROM listens WHERE account_id = ?;

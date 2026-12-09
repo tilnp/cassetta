@@ -131,12 +131,20 @@ func (q *Queries) LastSync(ctx context.Context) (SyncRun, error) {
 	return i, err
 }
 
-const newestListenedAt = `-- name: NewestListenedAt :one
-SELECT listened_at FROM listens WHERE account_id = ? ORDER BY listened_at DESC LIMIT 1
+const newestCoveredListenedAt = `-- name: NewestCoveredListenedAt :one
+SELECT l.listened_at FROM listens l
+WHERE l.account_id = ?1 AND (
+  l.listened_at <= (SELECT r.started_at FROM sync_runs r WHERE r.account_id = ?1 AND r.status = 'ok'
+    AND r.mode IN ('incremental', 'full') ORDER BY r.started_at DESC, r.id DESC LIMIT 1)
+  OR l.origin = 'export' AND NOT EXISTS (SELECT 1 FROM sync_runs r WHERE r.account_id = ?1
+    AND r.status = 'ok' AND r.mode IN ('incremental', 'full')))
+ORDER BY l.listened_at DESC LIMIT 1
 `
 
-func (q *Queries) NewestListenedAt(ctx context.Context, accountID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, newestListenedAt, accountID)
+// The newest listen a sync is known to have covered: listened at or before the start of the account's latest ok
+// incremental or full sync, or, before any, the newest exported one.
+func (q *Queries) NewestCoveredListenedAt(ctx context.Context, accountID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, newestCoveredListenedAt, accountID)
 	var listened_at int64
 	err := row.Scan(&listened_at)
 	return listened_at, err
