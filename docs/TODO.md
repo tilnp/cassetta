@@ -1807,6 +1807,34 @@ after importing the export of 2026-12-04 (65,848 listens, 7.8 s):
 - `cassetta check`: every invariant holds (also on the export-only database). The server log never names the
   username.
 
+### Owner's answers to questions 25 to 27 (2026-12-09)
+
+The owner answered on PR #7 (2026-12-09). Slices, each test → implement → green:
+
+- [ ] 34. Question 25: a full sync stays manual only. ADR-0017 records it as decided, not open. Done when the
+      amendment and the question's row say so (docs only: `TestScheduledRunIsIncremental` already pins that the
+      scheduler runs only incremental syncs)
+- [ ] 35. Question 27, primary check: after a full sync's swap, inside its transaction, the account's listens must
+      equal the distinct listens fetched − the rejected ones + the stored listens of a skipped second that the walk
+      didn't fetch (`StageStoredSecond` returns how many it staged). A difference rolls the swap back: the run fails
+      as `count_mismatch` (API `countMismatch`, in the OpenAPI enum first), logged at error with the counts. Tests:
+      a store that drops a staged listen → failed `count_mismatch`, the live data unchanged, the log has the counts
+      and not the username; a skipped second's kept listens and a rejected listen still pass (existing tests)
+- [ ] 36. Question 27, LB's listen-count is one-sided: a mismatch only when `local + rejected < lb − max(5, 0.1 %
+      of lb)`; when `local + rejected > lb` the run reports `lbBehind` (N, derived from the stored numbers, in the
+      OpenAPI spec first) and logs it at info ("LB's listen-count is behind"), not as a mismatch. No `sync_runs`
+      column changes. Tests: the threshold table one-sided; a full sync against a low LB count → no mismatch,
+      `lbBehind` N, the info line; the API body
+- [ ] 37. Docs for 35 and 36: ADR-0006 and ADR-0017 amendments, the digest, docs/schema.md's `sync_runs` comments,
+      architecture
+- [ ] 38. Question 26: optional `CASSETTA_CONTACT` (an email address or an http(s) URL), validated at startup (the
+      error never quotes it), never logged; the User-Agent is `cassetta/<version> (<contact>)` when set, else
+      `cassetta/<version>`. Tests: config valid and invalid values (the error names the variable, not the value);
+      the User-Agent with and without a contact; serve passes it to the LB client. README env table,
+      `.env.example`, ADR-0017's amendment
+- [ ] 39. CLAUDE.md: never `git add -A` or `git add .`; explicit paths only, `git status` before every commit. The PR
+      description and this handoff updated
+
 ### Handoff (M6, 2026-12-09)
 
 - **Done:** every slice (1 to 33) and the review above.
