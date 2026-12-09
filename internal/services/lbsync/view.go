@@ -38,7 +38,8 @@ type Run struct {
 	Reconciled bool
 	LBCount    int64
 	LocalCount int64
-	Mismatch   bool // derived from the counts, never stored
+	Mismatch   bool  // derived from the counts, never stored: fewer here than LB counts, past the threshold
+	LBBehind   int64 // derived likewise: how far LB's count is below what is here (it lags); 0 when it isn't
 }
 
 // runOf is the stored run as a Run.
@@ -51,6 +52,7 @@ func runOf(r persistence.SyncRun) Run {
 	if rec := r.Reconciliation; rec != nil {
 		run.Reconciled, run.LBCount, run.LocalCount = true, rec.LBCount, rec.LocalCount
 		run.Mismatch = mismatch(rec.LBCount, rec.LocalCount, total(r.Rejected))
+		run.LBBehind = lbBehind(rec.LBCount, rec.LocalCount, total(r.Rejected))
 	}
 	return run
 }

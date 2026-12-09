@@ -100,7 +100,9 @@ func syncRun(r lbsync.Run) gen.SyncRun {
 		out.Error = &e
 	}
 	if r.Reconciled {
-		out.Reconciliation = &gen.Reconciliation{LbCount: r.LBCount, LocalCount: r.LocalCount, Mismatch: r.Mismatch}
+		out.Reconciliation = &gen.Reconciliation{
+			LbCount: r.LBCount, LocalCount: r.LocalCount, Mismatch: r.Mismatch, LbBehind: r.LBBehind,
+		}
 	}
 	return out
 }

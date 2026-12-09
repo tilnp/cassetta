@@ -27,3 +27,15 @@ func TestSyncErrorClassesMapToTheSpec(t *testing.T) {
 		}
 	}
 }
+
+// A reconciled run carries LB's count being behind (question 27); an unreconciled one has no reconciliation.
+func TestSyncRunReconciliation(t *testing.T) {
+	got := syncRun(lbsync.Run{Status: "ok", Reconciled: true, LBCount: 65_782, LocalCount: 66_162, LBBehind: 380})
+	want := gen.Reconciliation{LbCount: 65_782, LocalCount: 66_162, LbBehind: 380}
+	if got.Reconciliation == nil || *got.Reconciliation != want {
+		t.Fatalf("reconciliation %+v, want %+v", got.Reconciliation, want)
+	}
+	if got := syncRun(lbsync.Run{Status: "ok"}); got.Reconciliation != nil {
+		t.Fatalf("unreconciled: %+v", got.Reconciliation)
+	}
+}

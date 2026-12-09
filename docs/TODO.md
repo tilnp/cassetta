@@ -1820,7 +1820,7 @@ The owner answered on PR #7 (2026-12-09). Slices, each test → implement → gr
       as `count_mismatch` (API `countMismatch`, in the OpenAPI enum first), logged at error with the counts. Tests:
       a store that drops a staged listen → failed `count_mismatch`, the live data unchanged, the log has the counts
       and not the username; a skipped second's kept listens and a rejected listen still pass (existing tests)
-- [ ] 36. Question 27, LB's listen-count is one-sided: a mismatch only when `local + rejected < lb − max(5, 0.1 %
+- [x] 36. Question 27, LB's listen-count is one-sided: a mismatch only when `local + rejected < lb − max(5, 0.1 %
       of lb)`; when `local + rejected > lb` the run reports `lbBehind` (N, derived from the stored numbers, in the
       OpenAPI spec first) and logs it at info ("LB's listen-count is behind"), not as a mismatch. No `sync_runs`
       column changes. Tests: the threshold table one-sided; a full sync against a low LB count → no mismatch,

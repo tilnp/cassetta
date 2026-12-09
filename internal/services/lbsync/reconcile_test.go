@@ -8,31 +8,40 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
-// ADR-0017: a mismatch is |lb_count - local_count - rejected| > max(5, 0.1 % of lb_count), either way.
+// ADR-0017 (question 27): LB's listen-count is cached and can lag, so the check is one-sided. A mismatch is
+// local + rejected below lb by more than max(5, 0.1 % of lb); local + rejected above lb is LB behind by the
+// difference, never a mismatch.
 func TestMismatchThreshold(t *testing.T) {
 	for _, c := range []struct {
 		lb, local, rejected int64
 		mismatch            bool
+		behind              int64
 	}{
-		{0, 0, 0, false},
-		{10, 4, 1, false},
-		{10, 4, 0, true},
-		{10, 15, 0, false},
-		{10, 16, 0, true},
-		{6000, 5994, 0, false},
-		{6000, 5993, 0, true},
-		{100_000, 99_900, 0, false},
-		{100_000, 99_899, 0, true},
-		{100_000, 100_100, 0, false},
-		{100_000, 100_101, 0, true},
-		{100_000, 99_000, 1000, false},
-		{1e16, 0, 0, true}, // an absurd count from LB: d × 1000 would overflow
-		{math.MaxInt64, 0, 0, true},
-		{math.MaxInt64, math.MaxInt64 - 5, 0, false},
-		{1e16 + 1, 1e16 + 1 - 1e13, 0, false}, // 0.1 % below, within
+		{0, 0, 0, false, 0},
+		{10, 4, 1, false, 0},
+		{10, 4, 0, true, 0},
+		{10, 15, 0, false, 5},
+		{10, 16, 0, false, 6}, // more here than LB counts: behind, not a mismatch
+		{10, 15, 1, false, 6}, // the rejected listens count on LB's side
+		{6000, 5994, 0, false, 0},
+		{6000, 5993, 0, true, 0},
+		{100_000, 99_900, 0, false, 0},
+		{100_000, 99_899, 0, true, 0},
+		{100_000, 100_100, 0, false, 100},
+		{100_000, 100_101, 0, false, 101},
+		{65_782, 66_162, 0, false, 380}, // the real sync of 2026-12-09: LB's count was days old
+		{100_000, 99_000, 1000, false, 0},
+		{1e16, 0, 0, true, 0}, // an absurd count from LB: d × 1000 would overflow
+		{math.MaxInt64, 0, 0, true, 0},
+		{math.MaxInt64, math.MaxInt64 - 5, 0, false, 0},
+		{0, math.MaxInt64, 0, false, math.MaxInt64},
+		{1e16 + 1, 1e16 + 1 - 1e13, 0, false, 0}, // 0.1 % below, within
 	} {
 		if got := mismatch(c.lb, c.local, c.rejected); got != c.mismatch {
 			t.Errorf("lb %d local %d rejected %d: mismatch %v, want %v", c.lb, c.local, c.rejected, got, c.mismatch)
+		}
+		if got := lbBehind(c.lb, c.local, c.rejected); got != c.behind {
+			t.Errorf("lb %d local %d rejected %d: behind %d, want %d", c.lb, c.local, c.rejected, got, c.behind)
 		}
 	}
 }
@@ -42,11 +51,12 @@ func TestFullSyncReconciles(t *testing.T) {
 	f := newFixture(t)
 	f.onLB(raw(day, "a", "A", "T"), raw(2*day, "b", "B", "U"), raw(3*day, "", "C", "V"))
 	run := f.sync(t, Request{Mode: persistence.SyncFull})
-	if run.Status != persistence.SyncOK || !run.Reconciled || run.LBCount != 3 || run.LocalCount != 2 || run.Mismatch {
+	if run.Status != persistence.SyncOK || !run.Reconciled || run.LBCount != 3 || run.LocalCount != 2 || run.Mismatch ||
+		run.LBBehind != 0 {
 		t.Fatalf("run %+v, want 3 on LB, 2 here, 1 rejected: no mismatch", run)
 	}
-	if strings.Contains(f.log.String(), "mismatch") {
-		t.Fatalf("a mismatch logged: %s", f.log)
+	if log := f.log.String(); strings.Contains(log, "mismatch") || strings.Contains(log, "behind") {
+		t.Fatalf("a mismatch or LB behind logged: %s", log)
 	}
 }
 
@@ -69,6 +79,25 @@ func TestFullSyncFlagsAMismatch(t *testing.T) {
 	f.fake.SetCount("rob", 6)
 	if run := f.sync(t, Request{Mode: persistence.SyncFull}); !run.Reconciled || run.Mismatch {
 		t.Fatalf("off by 5: run %+v", run)
+	}
+}
+
+// A low LB count (cached, days old) is reported as LB behind, at info: no mismatch, no warning.
+func TestFullSyncReportsLBBehind(t *testing.T) {
+	f := newFixture(t)
+	f.onLB(raw(day, "a", "A", "T"), raw(2*day, "b", "B", "U"), raw(3*day, "c", "C", "V"), raw(4*day, "", "D", "W"))
+	f.fake.SetCount("rob", 1)
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncOK || !run.Reconciled || run.LocalCount != 3 || run.Mismatch || run.LBBehind != 3 {
+		t.Fatalf("run %+v, want LB 3 behind (3 here + 1 rejected against 1) and no mismatch", run)
+	}
+	log := f.log.String()
+	if !strings.Contains(log, `"level":"INFO","msg":"sync reconciliation: LB's listen-count is behind"`) ||
+		!strings.Contains(log, `"lbBehind":3`) {
+		t.Fatalf("log %s", log)
+	}
+	if strings.Contains(log, "mismatch") || strings.Contains(log, "rob") {
+		t.Fatalf("log %s", log)
 	}
 }
 
