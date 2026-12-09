@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/tilnp/cassetta/internal/outbound"
 )
 
 // Error classes. An error wraps one of these and never quotes LB's answer or the request's URL, which names the
@@ -185,6 +187,9 @@ func (c *Client) once(ctx context.Context, rawURL string) ([]byte, http.Header, 
 		if ctx.Err() != nil {
 			return nil, nil, ctx.Err()
 		}
+		if refused(err) { // the policy, not the network: the next attempt would be refused alike
+			return nil, nil, fmt.Errorf("a request the outbound policy refuses: %w", ErrUpstream)
+		}
 		return nil, nil, fmt.Errorf("%w: %w", ErrUnreachable, unwrapURL(err))
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -210,6 +215,13 @@ func (c *Client) once(ctx context.Context, rawURL string) ([]byte, http.Header, 
 		return nil, nil, fmt.Errorf("the body is over %d bytes: %w", MaxBodyBytes, ErrUpstream)
 	}
 	return body, resp.Header, nil
+}
+
+// refused reports whether the outbound client refused the request (ADR-0020): a redirect off the allowlist, too
+// many redirects, or an address that isn't public. LB answering so is upstream, and final.
+func refused(err error) bool {
+	return errors.Is(err, outbound.ErrNotAllowed) || errors.Is(err, outbound.ErrTooManyRedirects) ||
+		errors.Is(err, outbound.ErrBlockedAddress)
 }
 
 // unwrapURL drops a url.Error's text, which quotes the URL and with it the username.
