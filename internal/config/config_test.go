@@ -179,6 +179,8 @@ func TestInvalidContact(t *testing.T) {
 		"ftp://example.org",            // another scheme
 		"mailto:ops@example.org",       // a URL, but not http(s)
 		"https://",                     // no host
+		"https://:443",                 // a port, no host
+		"http://:80/me",                // likewise
 		"https:example.org",            // opaque
 		"https://user:pw@example.org",  // userinfo: a secret in every request
 		"https://example.org/a b",      // a space

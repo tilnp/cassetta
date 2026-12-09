@@ -277,9 +277,9 @@ func isEmail(v string) bool {
 	return err == nil && a.Name == "" && a.Address == v && strings.Count(v, "@") == 1
 }
 
-// isWebURL is an absolute http or https URL with a host and no userinfo.
+// isWebURL is an absolute http or https URL with a host (not only a port) and no userinfo.
 func isWebURL(v string) bool {
 	u, err := url.Parse(v)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Opaque == "" && u.Host != "" &&
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Opaque == "" && u.Hostname() != "" &&
 		u.User == nil
 }
