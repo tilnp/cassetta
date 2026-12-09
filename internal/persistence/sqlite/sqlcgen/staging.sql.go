@@ -119,7 +119,7 @@ func (q *Queries) StageListen(ctx context.Context, arg StageListenParams) error 
 	return err
 }
 
-const stageStoredSecond = `-- name: StageStoredSecond :exec
+const stageStoredSecond = `-- name: StageStoredSecond :execrows
 INSERT INTO staging_listens (run_id, listened_at, recording_msid, inserted_at, artist_name, track_name, release_name,
   release_artist_name, artist_names, release_group_mbid, duration_ms, recording_mbid, release_mbid, caa_release_mbid,
   artist_mbids, mb_artists)
@@ -137,9 +137,12 @@ type StageStoredSecondParams struct {
 }
 
 // The account's stored listens of one second, staged as they are stored unless the run staged them already.
-func (q *Queries) StageStoredSecond(ctx context.Context, arg StageStoredSecondParams) error {
-	_, err := q.db.ExecContext(ctx, stageStoredSecond, arg.RunID, arg.AccountID, arg.ListenedAt)
-	return err
+func (q *Queries) StageStoredSecond(ctx context.Context, arg StageStoredSecondParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, stageStoredSecond, arg.RunID, arg.AccountID, arg.ListenedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const stagedListens = `-- name: StagedListens :many

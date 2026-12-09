@@ -21,6 +21,7 @@ const (
 	ClassUpstream      = "upstream"       // LB answered a status or body it shouldn't
 	ClassUserNotFound  = "user_not_found" // LB doesn't know the account's username
 	ClassVanishedGuard = "vanished_guard" // a full or range sync would have removed too many listens: refused
+	ClassCountMismatch = "count_mismatch" // a full sync's swap didn't store the listens fetched: rolled back
 	ClassInterrupted   = "interrupted"    // the server stopped while it ran
 	ClassInternal      = "internal"       // anything else: the server log has the detail
 )
@@ -32,6 +33,8 @@ func errorClass(err error) string {
 		return ClassUserNotFound
 	case errors.Is(err, errVanishedGuard):
 		return ClassVanishedGuard
+	case errors.Is(err, errCountMismatch):
+		return ClassCountMismatch
 	case errors.Is(err, lbclient.ErrRateLimited):
 		return ClassRateLimited
 	case errors.Is(err, lbclient.ErrUnreachable):
@@ -179,7 +182,8 @@ func (j *job) add(inserted, updated int, rejected map[listen.Reason]int) {
 }
 
 // logOutcome logs counts and the error class, never a listen or the username (ADR-0020). An internal or
-// interrupted error's chain is logged: it comes from the context or the database, never from LB's answers.
+// interrupted error's chain is logged: it comes from the context or the database, never from LB's answers; so is a
+// count mismatch's, which holds only counts.
 func (s *Service) logOutcome(ctx context.Context, j *job, status persistence.SyncStatus, class string, err error, took time.Duration) {
 	rejected := make([]any, 0, len(listen.Reasons))
 	for _, r := range listen.Reasons {
@@ -195,7 +199,7 @@ func (s *Service) logOutcome(ctx context.Context, j *job, status persistence.Syn
 	switch class {
 	case "":
 		s.opts.Logger.InfoContext(ctx, "sync finished", attrs...)
-	case ClassInternal:
+	case ClassInternal, ClassCountMismatch: // a count mismatch is a bug: its error has the counts and nothing else
 		s.opts.Logger.ErrorContext(ctx, "sync failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)
 	case ClassInterrupted:
 		s.opts.Logger.InfoContext(ctx, "sync failed", append(attrs, "class", class, "err", fmt.Sprint(err))...)

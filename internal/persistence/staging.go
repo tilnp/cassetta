@@ -38,8 +38,9 @@ type SwapTx interface {
 	// ClearStaging deletes a run's staged listens.
 	ClearStaging(ctx context.Context, runID int64) error
 	// StageStoredSecond stages the account's stored listens of one second as they are stored, those the run didn't
-	// stage: a second the walk skipped (more listens than a page) keeps them, since LB wasn't asked (ADR-0017).
-	StageStoredSecond(ctx context.Context, runID, accountID, second int64) error
+	// stage: a second the walk skipped (more listens than a page) keeps them, since LB wasn't asked (ADR-0017). It
+	// returns how many it staged.
+	StageStoredSecond(ctx context.Context, runID, accountID, second int64) (int64, error)
 	// RangeCounts counts the account's stored listens with listened_at in [from, to), and how many of them the run
 	// didn't stage: the listens the swap would remove (ADR-0017).
 	RangeCounts(ctx context.Context, runID, accountID, from, to int64) (stored, vanished int64, err error)

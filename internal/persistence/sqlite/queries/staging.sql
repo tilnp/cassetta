@@ -26,7 +26,7 @@ DELETE FROM staging_listens WHERE run_id = ?;
 -- name: ClearStaleStaging :execrows
 DELETE FROM staging_listens WHERE run_id NOT IN (SELECT id FROM sync_runs WHERE status = 'running');
 
--- name: StageStoredSecond :exec
+-- name: StageStoredSecond :execrows
 -- The account's stored listens of one second, staged as they are stored unless the run staged them already.
 INSERT INTO staging_listens (run_id, listened_at, recording_msid, inserted_at, artist_name, track_name, release_name,
   release_artist_name, artist_names, release_group_mbid, duration_ms, recording_mbid, release_mbid, caa_release_mbid,

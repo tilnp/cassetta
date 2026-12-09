@@ -1814,7 +1814,7 @@ The owner answered on PR #7 (2026-12-09). Slices, each test → implement → gr
 - [x] 34. Question 25: a full sync stays manual only. ADR-0017 records it as decided, not open. Done when the
       amendment and the question's row say so (docs only: `TestScheduledRunIsIncremental` already pins that the
       scheduler runs only incremental syncs)
-- [ ] 35. Question 27, primary check: after a full sync's swap, inside its transaction, the account's listens must
+- [x] 35. Question 27, primary check: after a full sync's swap, inside its transaction, the account's listens must
       equal the distinct listens fetched − the rejected ones + the stored listens of a skipped second that the walk
       didn't fetch (`StageStoredSecond` returns how many it staged). A difference rolls the swap back: the run fails
       as `count_mismatch` (API `countMismatch`, in the OpenAPI enum first), logged at error with the counts. Tests:

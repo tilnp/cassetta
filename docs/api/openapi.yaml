@@ -862,11 +862,14 @@ components:
             - type: "null"
     SyncError:
       type: string
-      enum: [unreachable, rateLimited, upstream, userNotFound, vanishedGuard, interrupted, internal]
+      enum: [unreachable, rateLimited, upstream, userNotFound, vanishedGuard, countMismatch, interrupted, internal]
       description: |
         unreachable (ListenBrainz could not be reached), rateLimited (it kept answering 429), upstream (it answered
         what it shouldn't), userNotFound (it doesn't know the account's username), vanishedGuard (a full or range
-        sync would have removed too many listens: nothing changed), interrupted (the server stopped while it ran),
+        sync would have removed too many listens: nothing changed), countMismatch (after a full sync's swap the
+        account's listens weren't the distinct listens fetched minus the rejected ones, plus the kept listens of a
+        second it couldn't page through: nothing changed),
+        interrupted (the server stopped while it ran),
         internal (anything else; the server log has the detail). What an incremental sync stored before it failed
         stays; a full or range sync changes nothing unless it succeeds.
     Reconciliation:
