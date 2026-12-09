@@ -84,6 +84,19 @@ func DecodeLB(data []byte) (Raw, error) {
 	return r, nil
 }
 
+// ListenedAtOfLB reads only the listened_at of a listen object, for one DecodeLB refuses: its time when that is
+// valid (ListenedAt), else false. A walk pages by it (ADR-0017); the listen stays malformed.
+func ListenedAtOfLB(data []byte) (int64, bool) {
+	var l struct {
+		ListenedAt jsontext.Value `json:"listened_at"`
+	}
+	if jsonv2.Unmarshal(data, &l) != nil || l.ListenedAt.Kind() != '0' {
+		return 0, false
+	}
+	ts, reason := ListenedAt(json.Number(l.ListenedAt))
+	return ts, reason == Valid
+}
+
 func (a *lbAdditionalInfo) apply(r *Raw) error {
 	if a == nil {
 		return nil

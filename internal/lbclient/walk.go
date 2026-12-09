@@ -104,12 +104,13 @@ type entry struct {
 	key   string
 }
 
-// decode reads a listen. Its key is its identity (ADR-0006) when it has a time and an msid, else a digest of its
-// bytes: LB sends the same listen the same way twice.
+// decode reads a listen, and the time of a malformed one when it can. Its key is its identity (ADR-0006) when it
+// decodes with a time and an msid, else a digest of its bytes: LB sends the same listen the same way twice.
 func decode(b json.RawMessage) entry {
 	raw, err := listen.DecodeLB(b)
-	if err != nil {
-		return entry{Listen: Listen{Malformed: true}, key: digest(b)}
+	if err != nil { // its time, if it reads, still pages and bounds the walk
+		ts, known := listen.ListenedAtOfLB(b)
+		return entry{Listen: Listen{Malformed: true}, ts: ts, known: known, key: digest(b)}
 	}
 	e := entry{Listen: Listen{Raw: raw}}
 	ts, reason := listen.ListenedAt(raw.ListenedAt)

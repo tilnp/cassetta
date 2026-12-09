@@ -300,3 +300,23 @@ func TestDecodeLBRefusesMistypedMembers(t *testing.T) {
 		}
 	}
 }
+
+// ListenedAtOfLB reads a valid listened_at out of a listen DecodeLB refuses, and nothing else.
+func TestListenedAtOfLB(t *testing.T) {
+	for in, want := range map[string]int64{
+		`{"listened_at": 50, "recording_msid": 7}`:     50,
+		`{"listened_at": 50.0, "track_metadata": "x"}`: 50,
+		`{"listened_at": "50"}`:                        -1,
+		`{"listened_at": 50.5}`:                        -1,
+		`{"listened_at": -1}`:                          -1,
+		`{"recording_msid": "a"}`:                      -1,
+		`{"listened_at": 50, "listened_at": 60}`:       -1, // duplicate members are refused
+		`[50]`:                                         -1,
+		`{"listened_at": 50, "additional_info": {"duration_ms": "1"}}`: 50,
+	} {
+		ts, ok := listen.ListenedAtOfLB([]byte(in))
+		if ok != (want >= 0) || ok && ts != want {
+			t.Errorf("%s: %d, %v; want %d", in, ts, ok, want)
+		}
+	}
+}

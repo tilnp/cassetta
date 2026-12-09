@@ -174,6 +174,23 @@ func TestWalkYieldsAMalformedListenOnceBelowASecond(t *testing.T) {
 	}
 }
 
+// A malformed listen whose listened_at reads pages like any other (ADR-0017): as the account's oldest, the walk
+// still ends at an empty page instead of failing on a page with nothing else to page from; below Since it isn't
+// yielded.
+func TestWalkPagesByAMalformedListensTime(t *testing.T) {
+	fake := fakeWith(60)
+	fake.Add("rob", []byte(`{"listened_at": 50, "recording_msid": 7}`))
+	got := walk(t, serve(t, fake, newClock(), 3), lbclient.Window{}) // 60 m | 60 m (again) | m (again) | (empty)
+	if !slices.Equal(sorted(got), []string{"m0", "malformed"}) {
+		t.Fatalf("yielded %v", got)
+	}
+	fake = fakeWith(60, 40)
+	fake.Add("rob", []byte(`{"listened_at": 50, "recording_msid": 7}`))
+	if got := walk(t, serve(t, fake, newClock(), 3), lbclient.Window{Since: 55}); !slices.Equal(got, []string{"m0"}) {
+		t.Fatalf("yielded %v below Since 55", got)
+	}
+}
+
 // fn's error ends the walk with it.
 func TestWalkStopsOnTheCallbacksError(t *testing.T) {
 	fake := fakeWith(30, 20, 10)
