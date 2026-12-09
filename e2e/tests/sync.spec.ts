@@ -12,6 +12,12 @@ test("a manual full sync fetches the listens", async ({ request }) => {
     data: { password: adminPassword },
   });
   expect(login.status()).toBe(200);
+  // Scheduled syncs off first: one due during the test would take the job lock or add a skipped run.
+  const schedule = await request.put("/api/settings/sync-schedule", {
+    headers: csrf,
+    data: { enabled: false, intervalHours: 6 },
+  });
+  expect(schedule.status()).toBe(200);
   const setup = await request.post("/api/setup", { headers: csrf, data: { lbUsername: lbUser } });
   expect(setup.status()).toBe(201);
 
