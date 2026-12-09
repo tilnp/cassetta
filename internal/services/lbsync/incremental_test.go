@@ -107,3 +107,18 @@ func TestIncrementalFromNothingAndNothingNew(t *testing.T) {
 		t.Fatalf("AfterBulkWrite %v: only the first run changed listens", kinds)
 	}
 }
+
+// A stored listen dated in the future (a scrobbler's wrong clock; ADR-0006 accepts it) doesn't move the lookback
+// past now: new listens are still fetched.
+func TestIncrementalIgnoresAFutureListenForTheLookback(t *testing.T) {
+	f := newFixture(t)
+	future, stored := raw(-365*day, "future", "A", "T"), raw(10*day, "stored", "A", "U")
+	f.importListens(t, future, stored)
+	newer := raw(day, "new", "B", "W")
+	f.onLB(future, stored, newer)
+
+	run := f.incremental(t)
+	if run.Status != persistence.SyncOK || run.Inserted != 1 {
+		t.Fatalf("run %+v, want the new listen inserted", run)
+	}
+}

@@ -137,7 +137,7 @@ func (s *Service) runRecovered(ctx context.Context, j *job) (err error) {
 	return s.staged(ctx, j)
 }
 
-// incremental fetches from now back to the newest stored listen minus the lookback and stores each page through
+// incremental fetches from now back to the newest stored listen (at most now) minus the lookback and stores each page through
 // the ingest path as a sync's (ADR-0017): new listens are inserted, re-mapped ones updated and re-resolved.
 func (s *Service) incremental(ctx context.Context, j *job) error {
 	var since int64
@@ -146,6 +146,8 @@ func (s *Service) incremental(ctx context.Context, j *job) error {
 		return err
 	}
 	if found {
+		// A listen dated in the future (a client's wrong clock) must not lift the bound past now.
+		newest = min(newest, s.opts.Now().Unix())
 		since = max(0, newest-int64(s.opts.Lookback/time.Second))
 	}
 	return s.lb.Walk(ctx, j.account.LBUsername, lbclient.Window{Since: since}, func(page []lbclient.Listen) error {
