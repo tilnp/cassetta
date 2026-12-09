@@ -136,6 +136,8 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
   for bisect); no squash, no merge commits. Never merge a PR. `main` is never rewritten; an unmerged feature
   branch may be rewritten (force-push with `--force-with-lease`) only on the owner's explicit instruction, never
   otherwise.
+- **Staging:** never `git add -A` or `git add .`; stage explicit paths only, and check `git status` before every
+  commit.
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
   and docs, README, OpenAPI and `docs/TODO.md` updated in the same change.
 - **Spec first** (ADR-0004): a new endpoint goes into `docs/api/openapi.yaml` before its handler.
