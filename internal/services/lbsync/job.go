@@ -137,11 +137,12 @@ func (s *Service) runRecovered(ctx context.Context, j *job) (err error) {
 	return s.staged(ctx, j)
 }
 
-// incremental fetches from now back to the newest stored listen (at most now) minus the lookback and stores each page through
-// the ingest path as a sync's (ADR-0017): new listens are inserted, re-mapped ones updated and re-resolved.
+// incremental fetches from now back to the newest listen a sync is known to have covered (at most now) minus the
+// lookback, and stores each page through the ingest path as a sync's (ADR-0017): new listens are inserted,
+// re-mapped ones updated and re-resolved. A failed run's pages don't move that bound: the next run fetches past them.
 func (s *Service) incremental(ctx context.Context, j *job) error {
 	var since int64
-	newest, found, err := s.store.NewestListenedAt(ctx, j.account.ID)
+	newest, found, err := s.store.NewestCoveredListenedAt(ctx, j.account.ID)
 	if err != nil {
 		return err
 	}

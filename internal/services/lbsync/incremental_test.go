@@ -122,3 +122,24 @@ func TestIncrementalIgnoresAFutureListenForTheLookback(t *testing.T) {
 		t.Fatalf("run %+v, want the new listen inserted", run)
 	}
 }
+
+// ADR-0017: an incremental sync that fails partway keeps the newest pages it stored, but they don't move the next
+// run's bound: the next run fetches past them, so the older listens between them and the export aren't skipped.
+func TestIncrementalAfterAPartialFailureLeavesNoGap(t *testing.T) {
+	f := newFixture(t)
+	stored := raw(40*day, "stored", "A", "T")
+	f.importListens(t, stored)
+	f.onLB(stored, raw(30*day, "gap1", "A", "U"), raw(20*day, "gap2", "A", "V"), raw(2*day, "new1", "B", "W"),
+		raw(day, "new2", "B", "X"))
+	f.flaky.failFrom.Store(2) // the newest page (two listens) is stored, then the walk fails
+	if run := f.incremental(t); run.Status != persistence.SyncFailed || run.Inserted != 2 {
+		t.Fatalf("first run %+v, want failed after one page", run)
+	}
+	f.flaky.failFrom.Store(0)
+	if run := f.incremental(t); run.Status != persistence.SyncOK || run.Inserted != 2 {
+		t.Fatalf("second run %+v, want the two older listens inserted", run)
+	}
+	if n := sqlStrings(t, f.db, "SELECT COUNT(*) || '' FROM listens"); n[0] != "5" {
+		t.Fatalf("%s listens, want 5", n[0])
+	}
+}

@@ -16,8 +16,11 @@ type HealthStore interface {
 
 // ListenReader answers what a sync reads about an account's listens, on the read pool.
 type ListenReader interface {
-	// NewestListenedAt is the account's newest listened_at; found is false when it has no listen.
-	NewestListenedAt(ctx context.Context, accountID int64) (ts int64, found bool, err error)
+	// NewestCoveredListenedAt is the newest listened_at a sync of the account is known to have covered: of a listen
+	// listened at or before the start of its latest ok incremental or full sync, or, before any, of its newest
+	// exported listen. A failed sync's pages don't count, so the next one fetches past them (ADR-0017). found is
+	// false when there is none.
+	NewestCoveredListenedAt(ctx context.Context, accountID int64) (ts int64, found bool, err error)
 	// CountListens is how many listens the account has.
 	CountListens(ctx context.Context, accountID int64) (int64, error)
 }

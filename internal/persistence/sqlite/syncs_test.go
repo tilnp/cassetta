@@ -140,23 +140,44 @@ func TestSyncRunsListAndLastSync(t *testing.T) {
 
 var _ persistence.ListenReader = (*sqlite.Store)(nil)
 
-// The incremental sync's lower bound and the reconciliation's local count are per account.
-func TestNewestListenedAtAndCount(t *testing.T) {
+// The incremental sync's lower bound (ADR-0017) is the newest listen a sync is known to have covered: one listened
+// at or before the start of the account's latest ok incremental or full sync; before any, the newest exported one.
+// A failed run's pages, a range sync and another account don't move it.
+func TestNewestCoveredListenedAt(t *testing.T) {
+	db := catalogFixture(t) // accounts 1 (an exported listen at 100) and 2 (a synced one at 100); run 1 of 1 running
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	newest := func(account, want int64) {
+		t.Helper()
+		ts, found, err := s.NewestCoveredListenedAt(t.Context(), account)
+		if err != nil || found != (want >= 0) || found && ts != want {
+			t.Fatalf("NewestCoveredListenedAt(%d) = %d, %v, %v; want %d", account, ts, found, err, want)
+		}
+	}
+	exec(t, db, `INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		track_id, credit_id) VALUES (1, 900, 'n', 'A', 'T', 'api', 900, 1, 1), (1, 400, 'o', 'A', 'T', 'api', 400, 1, 1)`)
+	newest(1, 100) // no ok sync yet: the export's newest
+	newest(2, -1)  // no ok sync, nothing exported
+	newest(3, -1)  // no listen
+	exec(t, db, `INSERT INTO sync_runs (account_id, mode, status, started_at) VALUES
+		(1, 'incremental', 'ok', 500), (1, 'incremental', 'failed', 1000), (1, 'range', 'ok', 2000),
+		(1, 'incremental', 'skipped', 3000), (2, 'full', 'ok', 5000)`)
+	newest(1, 400) // the latest ok incremental started at 500
+	newest(2, 100)
+	exec(t, db, `INSERT INTO sync_runs (account_id, mode, status, started_at) VALUES (1, 'full', 'ok', 1000)`)
+	newest(1, 900)
+}
+
+// The reconciliation's local count is per account.
+func TestCountListens(t *testing.T) {
 	db := catalogFixture(t) // accounts 1 and 2 with a listen at 100 each
 	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	exec(t, db, `INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
 		track_id, credit_id) VALUES (1, 900, 'n', 'A', 'T', 'api', 900, 1, 1), (1, 50, 'o', 'A', 'T', 'api', 50, 1, 1)`)
-	if ts, found, err := s.NewestListenedAt(t.Context(), 1); err != nil || !found || ts != 900 {
-		t.Fatalf("NewestListenedAt(1) = %d, %v, %v; want 900", ts, found, err)
-	}
 	if n, err := s.CountListens(t.Context(), 1); err != nil || n != 3 {
 		t.Fatalf("CountListens(1) = %d, %v; want 3", n, err)
 	}
 	if n, err := s.CountListens(t.Context(), 2); err != nil || n != 1 {
 		t.Fatalf("CountListens(2) = %d, %v; want 1", n, err)
-	}
-	if _, found, err := s.NewestListenedAt(t.Context(), 3); err != nil || found {
-		t.Fatalf("an account without listens: found %v, %v", found, err)
 	}
 	if n, err := s.CountListens(t.Context(), 3); err != nil || n != 0 {
 		t.Fatalf("CountListens(3) = %d, %v", n, err)
