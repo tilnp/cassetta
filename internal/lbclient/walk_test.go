@@ -130,7 +130,7 @@ func TestWalkMovesPastASecondThatFillsNoPage(t *testing.T) {
 }
 
 // More listens in one second than a page holds can't be paged through by max_ts: the rest of that second is
-// skipped, and the log says so (without the time or any listen data).
+// skipped, reported to Window.Skipped, and the log says so (without the time or any listen data).
 func TestWalkSkipsTheRestOfASecondThatFillsAPage(t *testing.T) {
 	fake := fakeWith(60, 50, 50, 50, 50, 40)
 	var logs bytes.Buffer
@@ -144,7 +144,11 @@ func TestWalkSkipsTheRestOfASecondThatFillsAPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := walk(t, c, lbclient.Window{})
+	var skipped []int64
+	got := walk(t, c, lbclient.Window{Skipped: func(s int64) { skipped = append(skipped, s) }})
+	if !slices.Equal(skipped, []int64{50}) {
+		t.Fatalf("skipped %v, want second 50 reported once", skipped)
+	}
 	if len(got) != 5 || !slices.Contains(got, "m0") || !slices.Contains(got, "m5") {
 		t.Fatalf("yielded %v, want m0, three of the four at 50, and m5", got)
 	}

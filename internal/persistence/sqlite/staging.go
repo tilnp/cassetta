@@ -75,6 +75,16 @@ func (t *Tx) ClearStaging(ctx context.Context, runID int64) error {
 	return nil
 }
 
+// StageStoredSecond stages the account's stored listens of one second as they are stored, unless the run staged them.
+func (t *Tx) StageStoredSecond(ctx context.Context, runID, accountID, second int64) error {
+	if err := t.q.StageStoredSecond(ctx, sqlcgen.StageStoredSecondParams{
+		RunID: runID, AccountID: accountID, ListenedAt: second,
+	}); err != nil {
+		return fmt.Errorf("sqlite: stage a stored second: %w", err)
+	}
+	return nil
+}
+
 // RangeCounts counts the account's listens in [from, to) and those of them the run didn't stage.
 func (t *Tx) RangeCounts(ctx context.Context, runID, accountID, from, to int64) (stored, vanished int64, err error) {
 	r, err := t.q.RangeCounts(ctx, sqlcgen.RangeCountsParams{RunID: runID, AccountID: accountID, FromTs: from, ToTs: to})

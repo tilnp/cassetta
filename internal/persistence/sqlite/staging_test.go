@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -156,4 +157,32 @@ func TestVanishedListens(t *testing.T) {
 			t.Fatalf("run 2: %d, %d, %v; want 5 stored, 4 missing", stored, missing, err)
 		}
 	})
+}
+
+// A second the walk skipped keeps its stored listens: StageStoredSecond stages the account's listens of that second
+// as they are stored, leaving a copy the run staged (LB's) as it is, and no other second's or account's.
+func TestStageStoredSecond(t *testing.T) {
+	db := catalogFixture(t) // accounts 1 and 2 with a listen at 100 each; run 1 (account 1) stages (100, m)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db,
+		`INSERT INTO listens (id, account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		   track_id, credit_id, recording_mbid) VALUES
+		   (10, 1, 100, 'x', 'A', 'X', 'api', 100, 1, 1, 'mbid'),
+		   (11, 1, 200, 'y', 'A', 'Y', 'api', 200, 1, 1, NULL),
+		   (12, 2, 100, 'z', 'A', 'Z', 'api', 100, 1, 1, NULL)`,
+		`UPDATE staging_listens SET track_name = 'staged copy' WHERE run_id = 1`,
+	)
+	inTx(t, s, func(tx persistence.Tx) {
+		if err := tx.StageStoredSecond(t.Context(), 1, 1, 100); err != nil {
+			t.Fatal(err)
+		}
+		if stored, missing, err := tx.RangeCounts(t.Context(), 1, 1, 0, math.MaxInt64); err != nil || stored != 3 || missing != 1 {
+			t.Fatalf("RangeCounts = %d, %d, %v; want 3 stored, only the listen at 200 missing", stored, missing, err)
+		}
+	})
+	got := queryStrings(t, db, `SELECT listened_at || ' ' || recording_msid || ' ' || track_name || ' ' ||
+		ifnull(recording_mbid, '-') FROM staging_listens WHERE run_id = 1 ORDER BY recording_msid`)
+	if want := []string{"100 m staged copy -", "100 x X mbid"}; !slices.Equal(got, want) {
+		t.Fatalf("staged %q, want %q", got, want)
+	}
 }

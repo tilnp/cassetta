@@ -26,6 +26,17 @@ DELETE FROM staging_listens WHERE run_id = ?;
 -- name: ClearStaleStaging :execrows
 DELETE FROM staging_listens WHERE run_id NOT IN (SELECT id FROM sync_runs WHERE status = 'running');
 
+-- name: StageStoredSecond :exec
+-- The account's stored listens of one second, staged as they are stored unless the run staged them already.
+INSERT INTO staging_listens (run_id, listened_at, recording_msid, inserted_at, artist_name, track_name, release_name,
+  release_artist_name, artist_names, release_group_mbid, duration_ms, recording_mbid, release_mbid, caa_release_mbid,
+  artist_mbids, mb_artists)
+SELECT sqlc.arg(run_id), l.listened_at, l.recording_msid, l.inserted_at, l.artist_name, l.track_name, l.release_name,
+  l.release_artist_name, l.artist_names, l.release_group_mbid, l.duration_ms, l.recording_mbid, l.release_mbid,
+  l.caa_release_mbid, l.artist_mbids, l.mb_artists
+FROM listens l WHERE l.account_id = sqlc.arg(account_id) AND l.listened_at = sqlc.arg(listened_at)
+ON CONFLICT (run_id, listened_at, recording_msid) DO NOTHING;
+
 -- name: RangeCounts :one
 SELECT COUNT(*) AS in_range,
   CAST(COALESCE(SUM(NOT EXISTS (
