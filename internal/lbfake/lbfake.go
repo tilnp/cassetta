@@ -31,8 +31,9 @@ type Response struct {
 
 // Request is a logged request.
 type Request struct {
-	Path  string
-	Query url.Values
+	Path      string
+	Query     url.Values
+	UserAgent string
 }
 
 type item struct {
@@ -132,7 +133,7 @@ func (s *Server) Requests() []Request {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.requests = append(s.requests, Request{Path: r.URL.Path, Query: r.URL.Query()})
+	s.requests = append(s.requests, Request{Path: r.URL.Path, Query: r.URL.Query(), UserAgent: r.UserAgent()})
 	if len(s.queue) > 0 {
 		q := s.queue[0]
 		s.queue = s.queue[1:]

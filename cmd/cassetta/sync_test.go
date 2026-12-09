@@ -18,6 +18,7 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/lbsync"
+	"github.com/tilnp/cassetta/internal/version"
 )
 
 // lbServer is the fake LB the in-process serve syncs with: no test ever reaches ListenBrainz, whatever the
@@ -29,12 +30,12 @@ var (
 
 func TestMain(m *testing.M) {
 	lbServer = httptest.NewServer(lbfake.New())
-	newLB = func(logger *slog.Logger) lbsync.LB {
+	newLB = func(userAgent string, logger *slog.Logger) lbsync.LB {
 		lbMu.Lock()
 		srv := lbServer
 		lbMu.Unlock()
 		c, err := lbclient.New(lbclient.Options{
-			HTTP: srv.Client(), BaseURL: srv.URL, Logger: logger,
+			HTTP: srv.Client(), BaseURL: srv.URL, Logger: logger, UserAgent: userAgent,
 			Sleep: func(ctx context.Context, _ time.Duration) error { return ctx.Err() },
 		})
 		if err != nil {
@@ -103,9 +104,12 @@ func pollSync(t *testing.T, url, cookie string) syncRun {
 }
 
 // The real server syncs with (a fake) ListenBrainz: the runs a crash left running fail as interrupted at startup, a
-// manual full sync stores the listens and is reconciled, and /readyz reports it.
+// manual full sync stores the listens and is reconciled, and /readyz reports it. Every request to LB carries the
+// User-Agent with CASSETTA_CONTACT, which is never logged.
 func TestServeSyncs(t *testing.T) {
 	setServeEnv(t)
+	const contact = "ops-contact@example.org"
+	t.Setenv("CASSETTA_CONTACT", contact)
 	dataDir := t.TempDir()
 	t.Setenv("CASSETTA_DATA_DIR", dataDir)
 	db, err := openDB(t.Context(), dataDir, time.UTC)
@@ -157,6 +161,29 @@ func TestServeSyncs(t *testing.T) {
 	}
 	if strings.Contains(stderr.String(), "rob") {
 		t.Fatalf("the username is logged:\n%s", stderr)
+	}
+	if strings.Contains(stderr.String(), contact) {
+		t.Fatalf("the contact is logged:\n%s", stderr)
+	}
+	reqs := fake.Requests()
+	if len(reqs) == 0 {
+		t.Fatal("no request reached LB")
+	}
+	for _, req := range reqs {
+		if want := "cassetta/" + version.String() + " (" + contact + ")"; req.UserAgent != want {
+			t.Fatalf("User-Agent %q, want %q", req.UserAgent, want)
+		}
+	}
+}
+
+// The User-Agent names the application and its version, and the operator's contact when one is set (question 26).
+func TestUserAgent(t *testing.T) {
+	v := version.String()
+	if got := userAgent(""); got != "cassetta/"+v {
+		t.Errorf("no contact: %q", got)
+	}
+	if got := userAgent("https://example.org/me"); got != "cassetta/"+v+" (https://example.org/me)" {
+		t.Errorf("a contact: %q", got)
 	}
 }
 
