@@ -176,6 +176,24 @@ func TestFullSyncCountMismatchRollsBack(t *testing.T) {
 	}
 }
 
+// The same listen twice inside one page, not at its oldest second (one identity, ADR-0006), is one listen fetched:
+// the full sync stores it once and the swap's count check passes, instead of failing every full sync of the account
+// as count_mismatch.
+func TestFullSyncCountsAListenSentTwiceOnce(t *testing.T) {
+	f := newFixturePaged(t, 10) // one page
+	twice := raw(3*day, "twice", "A", "T")
+	f.onLB(raw(4*day, "a", "A", "U"), twice, twice, raw(2*day, "b", "B", "V"))
+
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncOK || run.Error != "" || run.Fetched != 3 || run.Inserted != 3 {
+		t.Fatalf("run %+v, want ok with 3 fetched and inserted", run)
+	}
+	if run.LocalCount != 3 || run.Mismatch {
+		t.Fatalf("run %+v, want 3 here and no mismatch", run)
+	}
+	noViolations(t, f)
+}
+
 // A range sync stages and swaps only [From, To): a stored listen outside it that LB doesn't have stays, and LB's
 // listens outside it aren't fetched into the store.
 func TestRangeSyncStaysInRange(t *testing.T) {

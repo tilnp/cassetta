@@ -135,6 +135,12 @@ const pageSize = 2
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
+	return newFixturePaged(t, pageSize)
+}
+
+// newFixturePaged is newFixture with LB pages of size listens.
+func newFixturePaged(t *testing.T, size int) fixture {
+	t.Helper()
 	dir := t.TempDir()
 	db, err := sqlite.Open(t.Context(), filepath.Join(dir, "cassetta.db"))
 	if err != nil {
@@ -171,7 +177,7 @@ func newFixture(t *testing.T) fixture {
 	srv := httptest.NewServer(fl)
 	t.Cleanup(srv.Close)
 	lb, err := lbclient.New(lbclient.Options{
-		HTTP: srv.Client(), BaseURL: srv.URL, Logger: logger, PageSize: pageSize,
+		HTTP: srv.Client(), BaseURL: srv.URL, Logger: logger, PageSize: size,
 		Sleep: func(ctx context.Context, _ time.Duration) error { return ctx.Err() },
 	})
 	if err != nil {

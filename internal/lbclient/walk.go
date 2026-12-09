@@ -28,7 +28,8 @@ type Window struct {
 }
 
 // Walk pages backward through user's listens in w (ADR-0017), calling fn with each page's listens that no earlier
-// page yielded, newest first; fn's error ends the walk with it. It ends at an empty page.
+// page yielded, newest first, each once (a listen LB sends twice in a page is one listen: one identity, ADR-0006);
+// fn's error ends the walk with it. It ends at an empty page.
 //
 // max_ts is exclusive, so the next page starts at the oldest second of the last one plus one: that second is fetched
 // again, and its listens (and those whose time it can't read) are deduplicated against the last page's. A page all
@@ -60,10 +61,12 @@ func (c *Client) Walk(ctx context.Context, user string, w Window, fn func([]List
 			return fmt.Errorf("lbclient: walk: a page past its max_ts: %w", ErrUpstream)
 		}
 		out := make([]Listen, 0, len(entries))
+		seen := make(map[string]bool, len(entries)) // a listen sent twice in the page is yielded once
 		for _, e := range entries {
-			if prev[e.key] || e.known && e.ts < w.Since {
+			if prev[e.key] || seen[e.key] || e.known && e.ts < w.Since {
 				continue
 			}
+			seen[e.key] = true
 			out = append(out, e.Listen)
 		}
 		if len(out) > 0 {
