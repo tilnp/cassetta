@@ -121,7 +121,8 @@ func serve(stderr io.Writer) int {
 		logger.Error("import cleanup failed", "err", err)
 		return 1
 	}
-	syncSvc := lbsync.NewService(store, ingestSvc, newLB(logger), lock, lbsync.Options{Logger: logger})
+	syncSvc := lbsync.NewService(store, ingestSvc, newLB(userAgent(cfg.Contact), logger), lock,
+		lbsync.Options{Logger: logger})
 	if err := syncSvc.CleanUp(ctx); err != nil {
 		logger.Error("sync cleanup failed", "err", err)
 		return 1
@@ -168,8 +169,18 @@ func serve(stderr io.Writer) int {
 
 // newLB is the ListenBrainz client serve syncs with: the real API through the allowlisted outbound client
 // (ADR-0020). The tests replace it with one for a fake LB, so that no test reaches ListenBrainz.
-var newLB = func(logger *slog.Logger) lbsync.LB {
-	return lbclient.NewDefault("cassetta/"+version.String(), logger)
+var newLB = func(userAgent string, logger *slog.Logger) lbsync.LB {
+	return lbclient.NewDefault(userAgent, logger)
+}
+
+// userAgent is what ListenBrainz asks for (question 26): "cassetta/<version>", with the operator's contact
+// (CASSETTA_CONTACT, validated by config) as a comment when one is set. It is never logged.
+func userAgent(contact string) string {
+	ua := "cassetta/" + version.String()
+	if contact != "" {
+		ua += " (" + contact + ")"
+	}
+	return ua
 }
 
 // syncConfig reads the scheduler's config from the settings: the schedule and the zone.

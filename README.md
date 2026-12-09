@@ -97,6 +97,7 @@ it lasts (signed-in sessions are unaffected): rate-limit `POST /api/session` at 
 | `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs of reverse proxies whose `X-Forwarded-For` names the client (for the sign-in wait) |
 | `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network (the session cookie loses `Secure` and its `__Host-` prefix; no HSTS) |
 | `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `CASSETTA_CONTACT` | (none) | Your email address or an http(s) URL, sent to ListenBrainz in the User-Agent (`cassetta/<version> (<contact>)`) so it can reach you about your requests; never logged. Unset: `cassetta/<version>` |
 
 ## Running
 

@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/mail"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -29,11 +31,13 @@ const (
 	VarTrustedProxies    = "CASSETTA_TRUSTED_PROXIES"
 	VarSecureCookies     = "CASSETTA_SECURE_COOKIES"
 	VarLogLevel          = "CASSETTA_LOG_LEVEL"
+	VarContact           = "CASSETTA_CONTACT"
 )
 
 // Vars lists every variable Load reads.
 var Vars = []string{
 	VarAdminPasswordHash, VarDataDir, VarListenAddr, VarTimezone, VarTrustedProxies, VarSecureCookies, VarLogLevel,
+	VarContact,
 }
 
 // Config is the validated deployment configuration.
@@ -47,6 +51,9 @@ type Config struct {
 	TrustedProxies    []netip.Prefix // proxies whose X-Forwarded-For is trusted
 	SecureCookies     bool           // Secure cookies and HSTS
 	LogLevel          slog.Level
+	// Contact is the operator's email address or http(s) URL for ListenBrainz's User-Agent (ADR-0017); "" when
+	// unset. It is never logged.
+	Contact string
 }
 
 // Source is where Load reads from: the environment and the file system (for *_FILE).
@@ -83,6 +90,7 @@ func load(src Source, serve bool) (Config, error) {
 		TrustedProxies:    l.trustedProxies(),
 		SecureCookies:     l.secureCookies(),
 		LogLevel:          l.logLevel(),
+		Contact:           l.contact(),
 	}
 	if len(l.errs) > 0 {
 		return Config{}, errors.Join(l.errs...)
@@ -239,4 +247,39 @@ func (l *loader) logLevel() slog.Level {
 		l.fail(from, "must be debug, info, warn or error")
 		return slog.LevelInfo
 	}
+}
+
+// maxContact bounds CASSETTA_CONTACT: an email address is at most 254 characters (RFC 5321), a URL here no longer.
+const maxContact = 254
+
+// contact is the operator's contact for the User-Agent sent to ListenBrainz (question 26): an email address
+// (addr-spec only) or an http(s) URL with a host and no userinfo. It goes into a header comment, so only printable
+// ASCII without spaces, parentheses or a backslash.
+func (l *loader) contact() string {
+	v, from, ok := l.get(VarContact)
+	if !ok {
+		return ""
+	}
+	const rule = "must be an email address or an http(s) URL, at most 254 printable ASCII characters without " +
+		"spaces, parentheses or backslashes"
+	if len(v) > maxContact || strings.ContainsFunc(v, func(r rune) bool {
+		return r <= ' ' || r >= 0x7f || r == '(' || r == ')' || r == '\\'
+	}) || !isEmail(v) && !isWebURL(v) {
+		l.fail(from, rule)
+		return ""
+	}
+	return v
+}
+
+// isEmail is a bare address: local@domain, no display name or comment.
+func isEmail(v string) bool {
+	a, err := mail.ParseAddress(v)
+	return err == nil && a.Name == "" && a.Address == v && strings.Count(v, "@") == 1
+}
+
+// isWebURL is an absolute http or https URL with a host and no userinfo.
+func isWebURL(v string) bool {
+	u, err := url.Parse(v)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Opaque == "" && u.Host != "" &&
+		u.User == nil
 }

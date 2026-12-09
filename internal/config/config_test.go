@@ -45,7 +45,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	if c.DataDir != "/data" || c.ListenAddr != ":8080" || c.Timezone.String() != "UTC" ||
-		len(c.TrustedProxies) != 0 || !c.SecureCookies || c.LogLevel != slog.LevelInfo {
+		len(c.TrustedProxies) != 0 || !c.SecureCookies || c.LogLevel != slog.LevelInfo || c.Contact != "" {
 		t.Fatalf("defaults = %+v", c)
 	}
 }
@@ -117,6 +117,7 @@ func TestInvalidValuesNameTheVariableNotTheValue(t *testing.T) {
 		"CASSETTA_TRUSTED_PROXIES": "10.0.0.0/8," + secret,
 		"CASSETTA_SECURE_COOKIES":  secret,
 		"CASSETTA_LOG_LEVEL":       secret,
+		"CASSETTA_CONTACT":         secret,
 	}
 	for name, value := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -149,6 +150,49 @@ func TestMoreInvalidValues(t *testing.T) {
 			_, err := load(t, map[string]string{tc.name: tc.value})
 			assertVarError(t, err, tc.name)
 		})
+	}
+}
+
+// CASSETTA_CONTACT goes into the User-Agent sent to ListenBrainz (question 26): an email address or an http(s) URL,
+// kept as given.
+func TestContact(t *testing.T) {
+	for _, v := range []string{
+		"ops@example.org", "first.last+lb@sub.example.org", "https://example.org/cassetta", "http://example.org",
+		"https://example.org:8443/a?b=c",
+	} {
+		c, err := load(t, map[string]string{"CASSETTA_CONTACT": v})
+		if err != nil || c.Contact != v {
+			t.Errorf("%q: contact %q, %v", v, c.Contact, err)
+		}
+	}
+}
+
+// A contact that isn't an email address or an http(s) URL, or that would break the User-Agent's comment (spaces,
+// parentheses, a backslash, control or non-ASCII characters), stops the startup, naming only the variable.
+func TestInvalidContact(t *testing.T) {
+	for _, v := range []string{
+		"ops",                          // neither
+		"ops@",                         // no domain
+		"@example.org",                 // no local part
+		"Ops <ops@example.org>",        // a display name
+		"ops@example.org (me)",         // a comment
+		"ftp://example.org",            // another scheme
+		"mailto:ops@example.org",       // a URL, but not http(s)
+		"https://",                     // no host
+		"https:example.org",            // opaque
+		"https://user:pw@example.org",  // userinfo: a secret in every request
+		"https://example.org/a b",      // a space
+		"https://example.org/(x)",      // a parenthesis ends the comment
+		"https://example.org/a\\b",     // a backslash quotes in a comment
+		"ops@example.org\r\nX-Evil: 1", // header injection
+		"ops@exämple.org",              // non-ASCII
+		"https://example.org/" + strings.Repeat("a", 300), // too long
+	} {
+		_, err := load(t, map[string]string{"CASSETTA_CONTACT": v})
+		assertVarError(t, err, "CASSETTA_CONTACT")
+		if err != nil && strings.Contains(err.Error(), v) {
+			t.Errorf("%q: the error quotes the value: %v", v, err)
+		}
 	}
 }
 
