@@ -50,15 +50,16 @@ func (c *Client) Walk(ctx context.Context, user string, w Window, fn func([]List
 		oldest := int64(math.MaxInt64)
 		for i, b := range page {
 			entries[i] = decode(b)
-			if e := entries[i]; e.known && e.ts < oldest {
+			e := entries[i]
+			if e.known && maxTS != 0 && e.ts >= maxTS { // an earlier page yielded it, or the page can't be paged from
+				return fmt.Errorf("lbclient: walk: a listen past its page's max_ts: %w", ErrUpstream)
+			}
+			if e.known && e.ts < oldest {
 				oldest = e.ts
 			}
 		}
 		if oldest == math.MaxInt64 {
 			return fmt.Errorf("lbclient: walk: a page without a listen time to page from: %w", ErrUpstream)
-		}
-		if maxTS != 0 && oldest >= maxTS {
-			return fmt.Errorf("lbclient: walk: a page past its max_ts: %w", ErrUpstream)
 		}
 		out := make([]Listen, 0, len(entries))
 		seen := make(map[string]bool, len(entries)) // a listen sent twice in the page is yielded once
