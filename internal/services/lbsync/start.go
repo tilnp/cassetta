@@ -169,24 +169,24 @@ func validate(req Request) error {
 	var fields []errs.FieldError
 	switch req.Mode {
 	case persistence.SyncIncremental, persistence.SyncFull:
-		if !req.From.IsZero() {
+		if req.From != nil {
 			fields = append(fields, errs.FieldError{Path: "/from", Rule: "rangeOnly"})
 		}
-		if !req.To.IsZero() {
+		if req.To != nil {
 			fields = append(fields, errs.FieldError{Path: "/to", Rule: "rangeOnly"})
 		}
 	case persistence.SyncRange:
-		if req.From.IsZero() {
+		if req.From == nil {
 			fields = append(fields, errs.FieldError{Path: "/from", Rule: "required"})
 		} else if req.From.Unix() < 0 {
 			fields = append(fields, errs.FieldError{Path: "/from", Rule: "minimum"})
 		}
 		switch {
-		case req.To.IsZero():
+		case req.To == nil:
 			fields = append(fields, errs.FieldError{Path: "/to", Rule: "required"})
 		case req.To.Unix() > listen.MaxListenedAt:
 			fields = append(fields, errs.FieldError{Path: "/to", Rule: "maximum"})
-		case !req.From.IsZero() && req.To.Unix() <= req.From.Unix():
+		case req.From != nil && req.To.Unix() <= req.From.Unix():
 			fields = append(fields, errs.FieldError{Path: "/to", Rule: "afterFrom"})
 		}
 	default:

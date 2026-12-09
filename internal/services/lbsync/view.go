@@ -13,10 +13,11 @@ type Mode = persistence.SyncMode
 // Status is a run's state.
 type Status = persistence.SyncStatus
 
-// Request is a sync to run: its mode and, for a range sync, the listened_at range [From, To).
+// Request is a sync to run: its mode and, for a range sync, the listened_at range [From, To); nil when not given
+// (the zero instant is a time given).
 type Request struct {
 	Mode     Mode
-	From, To time.Time
+	From, To *time.Time
 }
 
 // Run is a sync as its admin sees it.
