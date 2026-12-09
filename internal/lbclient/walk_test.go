@@ -181,6 +181,44 @@ func TestWalkYieldsAMalformedListenOnce(t *testing.T) {
 	}
 }
 
+// A malformed listen whose time and msid read is deduplicated by that identity at a refetched second, not by its
+// bytes: LB re-mapping it between the two requests changes them, and it would be counted (and rejected) twice.
+func TestWalkYieldsARemappedMalformedListenOnce(t *testing.T) {
+	fake := lbfake.New()
+	fake.AddUser("rob") // after the queued pages it answers an empty one
+	bad := func(mbid int) []byte {
+		return fmt.Appendf(nil, `{"listened_at": 50, "recording_msid": "m", "track_metadata": {"artist_name": "A", `+
+			`"track_name": "T", "mbid_mapping": {"recording_mbid": %d}}}`, mbid)
+	}
+	page := func(listens ...[]byte) lbfake.Response {
+		return lbfake.Response{Status: http.StatusOK, Body: string(fmt.Appendf(nil, `{"payload":{"listens":[%s]}}`,
+			bytes.Join(listens, []byte(","))))}
+	}
+	fake.Enqueue(page(lbfake.Listen(60, "a", "A", "T"), bad(7)), page(bad(8), lbfake.Listen(40, "c", "A", "T")))
+	got := walk(t, serve(t, fake, newClock(), 2), lbclient.Window{})
+	if !slices.Equal(got, []string{"a", "malformed", "c"}) {
+		t.Fatalf("yielded %v, want the malformed listen once", got)
+	}
+}
+
+// A listen LB sends malformed on one page and decodable on the next (at the refetched second) is yielded both ways:
+// the decodable copy is never dropped as a duplicate of the malformed one, so a full sync still stores it.
+func TestWalkKeepsADecodableCopyOfAMalformedListen(t *testing.T) {
+	fake := lbfake.New()
+	fake.AddUser("rob")
+	bad := []byte(`{"listened_at": 50, "recording_msid": "m", "track_metadata": {"artist_name": "A", ` +
+		`"track_name": "T", "mbid_mapping": {"recording_mbid": 7}}}`)
+	page := func(listens ...[]byte) lbfake.Response {
+		return lbfake.Response{Status: http.StatusOK, Body: string(fmt.Appendf(nil, `{"payload":{"listens":[%s]}}`,
+			bytes.Join(listens, []byte(","))))}
+	}
+	fake.Enqueue(page(lbfake.Listen(60, "a", "A", "T"), bad), page(lbfake.Listen(50, "m", "A", "T")))
+	got := walk(t, serve(t, fake, newClock(), 2), lbclient.Window{})
+	if !slices.Equal(got, []string{"a", "malformed", "m"}) {
+		t.Fatalf("yielded %v, want the decodable copy too", got)
+	}
+}
+
 // A malformed listen after a page's last known second is fetched again below that second, when the walk moves past
 // it: it is still yielded once.
 func TestWalkYieldsAMalformedListenOnceBelowASecond(t *testing.T) {

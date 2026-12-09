@@ -113,23 +113,31 @@ type entry struct {
 	key   string
 }
 
-// decode reads a listen, and the time of a malformed one when it can. Its key is its identity (ADR-0006) when it
-// decodes with a time and an msid, else a digest of its bytes: LB sends the same listen the same way twice.
+// decode reads a listen, and the time of a malformed one when it can. Its key is its identity (ADR-0006) when its
+// time and msid read, else a digest of its bytes: LB sends the same listen the same way twice, but may change a
+// listen's bytes when it re-maps it between two requests. A malformed listen's identity is a key of its own, so that
+// a decoded copy of the same listen is never dropped in favour of a malformed one.
 func decode(b json.RawMessage) entry {
 	raw, err := listen.DecodeLB(b)
 	if err != nil { // its time, if it reads, still pages and bounds the walk
 		ts, known := listen.ListenedAtOfLB(b)
-		return entry{Listen: Listen{Malformed: true}, ts: ts, known: known, key: digest(b)}
+		e := entry{Listen: Listen{Malformed: true}, ts: ts, known: known}
+		e.key = key("malformed", e, listen.RecordingMSIDOfLB(b), b)
+		return e
 	}
 	e := entry{Listen: Listen{Raw: raw}}
 	ts, reason := listen.ListenedAt(raw.ListenedAt)
 	e.ts, e.known = ts, reason == listen.Valid
-	if e.known && raw.RecordingMSID != "" {
-		e.key = strconv.FormatInt(ts, 10) + "\x00" + raw.RecordingMSID
-	} else {
-		e.key = digest(b)
-	}
+	e.key = key("listen", e, raw.RecordingMSID, b)
 	return e
+}
+
+// key is a listen's identity in kind's namespace when its time and msid read, else a digest of its bytes.
+func key(kind string, e entry, msid string, b []byte) string {
+	if e.known && msid != "" {
+		return kind + "\x00" + strconv.FormatInt(e.ts, 10) + "\x00" + msid
+	}
+	return digest(b)
 }
 
 func digest(b []byte) string {
