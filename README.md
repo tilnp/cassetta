@@ -5,7 +5,7 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M6, sync (in progress).** The server stores and resolves listens and has the admin sign-in, the
+> **Status: M6, sync (done).** The server stores and resolves listens and has the admin sign-in, the
 > first-run setup, the settings, the ListenBrainz export import and the sync with the ListenBrainz API (scheduled
 > and manual) as an API; the web UI for them comes in M8. Progress is tracked in [docs/TODO.md](docs/TODO.md).
 
