@@ -1833,7 +1833,7 @@ The owner answered on PR #7 (2026-12-09). Slices, each test → implement → gr
       `cassetta/<version>`. Tests: config valid and invalid values (the error names the variable, not the value);
       the User-Agent with and without a contact; serve passes it to the LB client. README env table,
       `.env.example`, ADR-0017's amendment
-- [ ] 39. CLAUDE.md: never `git add -A` or `git add .`; explicit paths only, `git status` before every commit. The PR
+- [x] 39. CLAUDE.md: never `git add -A` or `git add .`; explicit paths only, `git status` before every commit. The PR
       description and this handoff updated
 
 ### Handoff (M6, 2026-12-09)
@@ -1854,8 +1854,26 @@ The owner answered on PR #7 (2026-12-09). Slices, each test → implement → gr
   distroless base carries the CA certificates the HTTPS client needs).
 - **PR:** https://github.com/tilnp/cassetta/pull/7 (open, waiting for the owner's review).
 - **Next:** the owner reviews PR #7. M7 after the merge.
-- **Open:** questions 25 (full sync vs LB's paging guideline), 26 (the User-Agent's contact) and 27 (LB's stale
-  listen-count makes the reconciliation flag a mismatch).
+- **Open:** none. Questions 25 to 27 were answered on 2026-12-09 (see the handoff below).
+
+### Handoff (M6, owner's answers, 2026-12-09)
+
+- **Done:** slices 34 to 39, each pushed with `make check` green.
+  - Question 25: a full sync stays manual only (ADR-0017 amendment; docs only).
+  - Question 27: a full sync's swap now checks, inside its transaction, that the account's listens equal the
+    distinct listens fetched − the rejected ones (+ a skipped second's kept listens); a difference rolls back and
+    fails the run as `count_mismatch` (API `countMismatch`). LB's listen-count is then compared one way only: a
+    mismatch when `local + rejected < lb − max(5, 0.1 %)`, else `lbBehind` (the difference, logged at info). Both
+    are derived; `sync_runs` gains no column. ADR-0006 and ADR-0017 amendments, schema.md, architecture, README.
+  - Question 26: optional `CASSETTA_CONTACT` (email address or http(s) URL), validated at startup, never logged;
+    the User-Agent is `cassetta/<version> (<contact>)` when set, else `cassetta/<version>`. README table,
+    `.env.example`, ADR-0017 amendment.
+  - CLAUDE.md: never `git add -A` or `git add .`; explicit paths, `git status` before every commit.
+- **Not run:** `/code-review` and `bug-reviewer` on these slices (the prompt asked for test, `make check`, push and
+  docs only); `make docker-test` (the image is unchanged).
+- **PR:** https://github.com/tilnp/cassetta/pull/7 (description updated; waiting for the owner's review).
+- **Next:** the owner reviews PR #7. M7 after the merge.
+- **Open:** none.
 
 ## M7 Stats API
 
