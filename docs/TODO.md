@@ -1745,9 +1745,50 @@ may not be sent together, at most 1,000 listens a request, newest first; at most
 - [x] 32. e2e: `cassetta-e2e fake-lb` (e2e build only) serves `lbfake` with seeded listens; Playwright: setup →
       `POST /api/syncs` → the run is ok with the listens fetched
 - [x] 33. Docs: ADR-0017 and ADR-0020 amendments, digest, README (syncing), architecture
-- [ ] Review: `/code-review`, `/security-review` (outbound HTTP) and a fresh `bug-reviewer` pass; a real full sync of
+- [x] Review: `/code-review`, `/security-review` (outbound HTTP) and a fresh `bug-reviewer` pass; a real full sync of
       the owner's account on top of the imported export (fetched, inserted, updated, reconciliation, duration,
       `cassetta check`)
+
+### Review (2026-12-09)
+
+Scope `0c9110a..HEAD`, the whole milestone, in five areas: A, `outbound` + `lbclient`; B, the `lbsync` service core
+(and `ingest.RemoveTx`); C, the sync persistence (store, queries, the schema's sync tables); D, the scheduler and the
+`serve` wiring (settings and timezone hooks, health); E, the sync API (handlers, spec, `lbfake`, e2e). Every
+coverage manifest is complete: every file in its area read. Each fix had a failing test first.
+
+- **`/security-review`:** no finding at its bar (confidence 0.8). Checked: the outbound guard and dialler (SSRF,
+  DNS rebinding, redirects, IPv6 forms, no proxy, TLS), the username in the URL, admin-only sync routes (gate and
+  service), parameterized SQL, logs and error bodies without LB text or the username, bounded LB bodies, the e2e-only
+  fake.
+- **`/code-review`** (8 findings) and **`bug-reviewer` pass 1** (A: 5, B: 6, C: 2, D: 1, E: 2; the code review and
+  the reviewers overlapped). Fixed at ≥ 50, or important in the code review:
+  - a failed incremental sync left a gap below the pages it stored (d188fb0);
+  - a stored listen dated in the future stopped incremental syncs (60a7ee8, corrected in pass 2 by 48bf1c2);
+  - a second with more listens than a page: its stored listens were removed as vanished (3e6dbeb);
+  - a page of only malformed listens failed every full sync as `upstream` (23e3cff);
+  - `from`/`to` at the zero instant read as absent (c1a4362);
+  - the mismatch arithmetic overflowed on an absurd LB count (509d6e3);
+  - the retry debug line logged transport error text, which can quote the server (32e7c14);
+  - IPv6 reserved and special-purpose space passed `Public` (086346b);
+  - the e2e sync test could meet a scheduled sync (c932932; a flake, fixed without a failing run).
+- Not fixed (below 50, or a nit): `/readyz` unready on a corrupt `sync_runs.rejected` row (data corruption only); no
+  rate-limit refund when recording a run fails (ADR-0017 refunds only a busy lock); `from`/`to` truncated to whole
+  seconds (the spec says whole seconds); `GET /api/syncs/{id}` reads a dormant account's run (one admin, no user
+  change yet); the account read before the job lock (no user change exists yet: M9 must re-read it under the lock, as the import does); `finishTimeout` shared by the
+  bookkeeping after a slow `ANALYZE`; `interrupted` hiding a guard refusal on a racing Close; a clock stepped back
+  stalls the scheduler until it catches up; `LastSync` ordered by `finished_at`; listens at or past `max_ts` beside an
+  older oldest; `.` or `..` as a username (path only, on LB's host); LB's case-sensitive user lookup in the fake.
+- **`bug-reviewer` pass 2** (fresh, on A, B + E's handlers, C): one major, fixed: capping a future-dated listen at
+  now claimed coverage no sync gave, leaving a gap behind an export older than a week (48bf1c2: the bound's query
+  ignores listens after now). One at 50, fixed: a request the outbound client refuses was retried 5 times as
+  `unreachable` (4c6c465: upstream, final). Below 50: the bound's query scanning every api listen of an account
+  without an ok sync and an export (35); a clock ahead at an ok sync (40, closed by pass 3's fix); a full page
+  whose last listen has no readable time reported as skipped (25).
+- **`bug-reviewer` pass 3** (fresh, on the incremental bound and `lbclient`'s request errors): no critical or major
+  finding, so the review ends here. Two minor at ≥ 50, fixed in one slice: an exported listen dated after its own
+  submission still lifted the bound once now passed it (65), and an ok sync that started after now counted (55)
+  (both in the bound's query). Below 50: a DNS answer mixing a private and a public address that also fails on the
+  network is `upstream`, not `unreachable` (35).
 
 ### Real sync (2026-12-09)
 
@@ -1765,6 +1806,27 @@ after importing the export of 2026-12-04 (65,848 listens, 7.8 s):
   380 after it are the difference): LB's cached count was about five days old. Open question 27.
 - `cassetta check`: every invariant holds (also on the export-only database). The server log never names the
   username.
+
+### Handoff (M6, 2026-12-09)
+
+- **Done:** every slice (1 to 33) and the review above.
+  - The server syncs listens from the ListenBrainz API: incremental syncs on the schedule (every 6 hours from local
+    midnight by default), and manual incremental, full or range syncs through `POST /api/syncs`, read back at
+    `GET /api/syncs` and `GET /api/syncs/{id}`. `/readyz` reports the last sync.
+  - Every outbound request goes through `internal/outbound`.
+  - ADR-0017's and ADR-0020's amendments record the choices.
+  - A personal Claude Code hook had been committed into `.claude/settings.json` by mistake. It moved to the
+    gitignored `.claude/settings.local.json` (1294dd3); main's file is unchanged by the branch.
+- **Real sync:** see the real sync above. A full sync of the owner's account on top of the export: 66,162 fetched,
+  314 inserted, 321 updated, 0 vanished, 79.8 s, `cassetta check` clean; flagged as a reconciliation mismatch only
+  because LB's listen-count was stale (question 27). It ran before the review's fixes; none of them changes what
+  that run did (no skipped second, no malformed listen, no future-dated listen, no failed run).
+- **Checks:** `make check` green. `make docker-test` not run: the image is unchanged (no Dockerfile change; the
+  distroless base carries the CA certificates the HTTPS client needs).
+- **PR:** see the milestone table.
+- **Next:** the owner reviews the PR. M7 after the merge.
+- **Open:** questions 25 (full sync vs LB's paging guideline), 26 (the User-Agent's contact) and 27 (LB's stale
+  listen-count makes the reconciliation flag a mismatch).
 
 ## M7 Stats API
 
