@@ -2035,7 +2035,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
 - [x] 12. Result cache keyed by `db_generation`, read from the database per request. Tests: a second read is a hit (a
       counting store); a bump from another connection (as a CLI rebuild would) invalidates it; the bound drops the
       least recently used entry; one cached totals entry answers the admin and a guest each with their counts. Done: green
-- [ ] 13. Warm the all-time totals after an import and a sync that changed listens. Tests: a read right
+- [x] 13. Warm the all-time totals after an import and a sync that changed listens. Tests: a read right
       after an import, and after a sync, is a cache hit; a warm failure is logged at warn and the job stays ok.
       Done: green
 - [ ] 14. Spec first: the six operations, shared parameters and schemas in `docs/api/openapi.yaml`; the rule list;

@@ -165,3 +165,28 @@ func TestCacheTotalsServeBothRoles(t *testing.T) {
 		t.Fatalf("%d reads; admin %+v, guest %+v", n, adminTotals, guestTotals)
 	}
 }
+
+// Warming reads the all-time totals once; the admin's and a guest's next reads are hits. Before setup it reads nothing.
+func TestWarmTotals(t *testing.T) {
+	f := newFixture(t)
+	f.add(f.play("2025-01-01 10:00", "Alpha", "Song", ""))
+	svc, c := f.countingService(0)
+	if n := reads(t, c, func() error { return svc.WarmTotals(t.Context()) }); n != 1 {
+		t.Fatalf("warming: %d reads", n)
+	}
+	n := reads(t, c, func() error {
+		if _, err := svc.Totals(admin(t), allTime); err != nil {
+			return err
+		}
+		_, err := svc.Totals(t.Context(), allTime)
+		return err
+	})
+	if n != 0 {
+		t.Fatalf("after warming: %d reads, want hits", n)
+	}
+	empty := newFixtureIn(t, "UTC", false)
+	esvc, ec := empty.countingService(0)
+	if n := reads(t, ec, func() error { return esvc.WarmTotals(t.Context()) }); n != 0 {
+		t.Fatalf("before setup: %d reads", n)
+	}
+}

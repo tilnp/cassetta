@@ -264,3 +264,26 @@ func (s *Service) heatmap(ctx context.Context, sc scope) ([]persistence.DayCount
 		return s.store.Heatmap(ctx, sc.read)
 	})
 }
+
+// WarmTotals reads the current account's all-time totals into the cache (ADR-0013 amendment): the import and sync
+// services call it when a job that changed listens ends, so the dashboard's first read is a hit. It is no caller's
+// request, so no role applies; one entry serves the admin and guests. Before setup it does nothing.
+func (s *Service) WarmTotals(ctx context.Context) error {
+	acct, err := s.store.CurrentAccount(ctx)
+	if errors.Is(err, errs.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("stats: the current account: %w", err)
+	}
+	spec, err := timeframe.Parse(timeframe.AllTime, "", "", "")
+	if err != nil {
+		return err
+	}
+	rng := spec.Range(s.now(), time.UTC) // all time doesn't depend on the clock or the zone
+	sc := scope{rng: rng, found: true, read: persistence.StatsRange{AccountID: acct.ID, Start: rng.Start, End: rng.End}}
+	_, err = cached(ctx, s, sc.key("totals", persistence.Page{}), func() (persistence.Totals, error) {
+		return s.store.Totals(ctx, sc.read)
+	})
+	return err
+}

@@ -105,6 +105,12 @@ func (s *Service) run(ctx context.Context, j *job) {
 		if berr := s.store.AfterBulkWrite(bg, kind); berr != nil { // the listens are stored
 			s.opts.Logger.WarnContext(bg, "statistics refresh after the sync failed", "run", j.id, "err", berr.Error())
 		}
+		if s.opts.Warmer != nil {
+			if werr := s.opts.Warmer.WarmTotals(bg); werr != nil { // the dashboard computes them cold instead
+				s.opts.Logger.WarnContext(bg, "warming the all-time totals after the sync failed", "run", j.id,
+					"err", werr.Error())
+			}
+		}
 	}
 	var rec *persistence.Reconciliation
 	if err == nil && j.mode == persistence.SyncFull {

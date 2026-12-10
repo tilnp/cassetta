@@ -44,8 +44,14 @@ type Options struct {
 	RateBurst      int           // uploads at once before the rate limit (ADR-0020)
 	RateEvery      time.Duration // the rate limit's refill: one upload per RateEvery
 	LockWait       time.Duration // how long a received and checked upload waits for a busy job lock
+	Warmer         Warmer        // re-warms the all-time totals after an import that stored listens; nil: none
 	Now            func() time.Time
 	Logger         *slog.Logger
+}
+
+// Warmer reads the all-time totals into the stats cache (services/stats, ADR-0013 amendment).
+type Warmer interface {
+	WarmTotals(ctx context.Context) error
 }
 
 // Defaults (ADR-0018, ADR-0020; docs/TODO.md M5).
