@@ -90,11 +90,31 @@ func (q *Queries) CountTopTracks(ctx context.Context, arg CountTopTracksParams) 
 }
 
 const heatmap = `-- name: Heatmap :many
-SELECT CAST(CASE WHEN local_ts >= 0 THEN local_ts / 86400 ELSE (local_ts - 86399) / 86400 END AS INTEGER) AS day,
-       COUNT(*) AS plays, CAST(COALESCE(SUM(duration_ms), 0) AS INTEGER) AS ms
-FROM listens
-WHERE account_id = ?1 AND local_ts >= ?2 AND local_ts < ?3 AND excluded = 0
-GROUP BY day
+WITH RECURSIVE firsts AS (
+    SELECT MIN(f.local_ts) AS ts FROM listens f
+    WHERE f.account_id = ?1 AND f.local_ts >= ?2 AND f.local_ts < ?3
+    UNION ALL
+    SELECT (SELECT MIN(n.local_ts) FROM listens n
+            WHERE n.account_id = ?1
+              AND n.local_ts >= firsts.ts - ((firsts.ts % 86400) + 86400) % 86400 + 86400 AND n.local_ts < ?3)
+    FROM firsts WHERE firsts.ts IS NOT NULL
+),
+days AS (
+    SELECT firsts.ts - ((firsts.ts % 86400) + 86400) % 86400 AS s FROM firsts WHERE firsts.ts IS NOT NULL
+),
+counted AS (
+    SELECT days.s,
+           (SELECT COUNT(*) FROM listens c
+            WHERE c.account_id = ?1 AND c.local_ts >= MAX(?2, days.s) AND c.local_ts < MIN(?3, days.s + 86400)
+              AND c.excluded = 0) AS plays,
+           (SELECT COALESCE(SUM(d.duration_ms), 0) FROM listens d
+            WHERE d.account_id = ?1 AND d.local_ts >= MAX(?2, days.s) AND d.local_ts < MIN(?3, days.s + 86400)
+              AND d.excluded = 0) AS ms
+    FROM days
+)
+SELECT CAST(counted.s / 86400 AS INTEGER) AS day, CAST(counted.plays AS INTEGER) AS plays, CAST(counted.ms AS INTEGER) AS ms
+FROM counted
+WHERE counted.plays > 0
 ORDER BY day
 `
 
@@ -110,8 +130,11 @@ type HeatmapRow struct {
 	Ms    int64
 }
 
-// One row per local day with counted listens. The day floors (timeframe.DayOf): local_ts is negative in 1970-01-01's
-// first hours west of UTC, and SQLite's / truncates toward zero. listens_stats covers the range scan.
+// One row per local day with counted listens. A GROUP BY on the day sorts every listen in the range (over budget at
+// 1M, ADR-0013), so the query walks the days instead: from the range's first listen, each step seeks the first
+// listen of a later day, so a gap of years costs one seek, then counts each day's slice of listens_stats in index
+// order. The day floors (timeframe.DayOf): local_ts is negative in 1970-01-01's first hours west of UTC, and SQLite's
+// % keeps the dividend's sign, so a day starts at ts - ((ts % 86400) + 86400) % 86400.
 func (q *Queries) Heatmap(ctx context.Context, arg HeatmapParams) ([]HeatmapRow, error) {
 	rows, err := q.db.QueryContext(ctx, heatmap, arg.AccountID, arg.Start, arg.End)
 	if err != nil {

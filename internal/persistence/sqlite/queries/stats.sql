@@ -100,13 +100,36 @@ JOIN artists a ON a.id = r.artist_id
 WHERE r.visibility = 0 AND a.visibility = 0;
 
 -- name: Heatmap :many
--- One row per local day with counted listens. The day floors (timeframe.DayOf): local_ts is negative in 1970-01-01's
--- first hours west of UTC, and SQLite's / truncates toward zero. listens_stats covers the range scan.
-SELECT CAST(CASE WHEN local_ts >= 0 THEN local_ts / 86400 ELSE (local_ts - 86399) / 86400 END AS INTEGER) AS day,
-       COUNT(*) AS plays, CAST(COALESCE(SUM(duration_ms), 0) AS INTEGER) AS ms
-FROM listens
-WHERE account_id = @account_id AND local_ts >= @start AND local_ts < @end AND excluded = 0
-GROUP BY day
+-- One row per local day with counted listens. A GROUP BY on the day sorts every listen in the range (over budget at
+-- 1M, ADR-0013), so the query walks the days instead: from the range's first listen, each step seeks the first
+-- listen of a later day, so a gap of years costs one seek, then counts each day's slice of listens_stats in index
+-- order. The day floors (timeframe.DayOf): local_ts is negative in 1970-01-01's first hours west of UTC, and SQLite's
+-- % keeps the dividend's sign, so a day starts at ts - ((ts % 86400) + 86400) % 86400.
+WITH RECURSIVE firsts AS (
+    SELECT MIN(f.local_ts) AS ts FROM listens f
+    WHERE f.account_id = @account_id AND f.local_ts >= @start AND f.local_ts < @end
+    UNION ALL
+    SELECT (SELECT MIN(n.local_ts) FROM listens n
+            WHERE n.account_id = @account_id
+              AND n.local_ts >= firsts.ts - ((firsts.ts % 86400) + 86400) % 86400 + 86400 AND n.local_ts < @end)
+    FROM firsts WHERE firsts.ts IS NOT NULL
+),
+days AS (
+    SELECT firsts.ts - ((firsts.ts % 86400) + 86400) % 86400 AS s FROM firsts WHERE firsts.ts IS NOT NULL
+),
+counted AS (
+    SELECT days.s,
+           (SELECT COUNT(*) FROM listens c
+            WHERE c.account_id = @account_id AND c.local_ts >= MAX(@start, days.s) AND c.local_ts < MIN(@end, days.s + 86400)
+              AND c.excluded = 0) AS plays,
+           (SELECT COALESCE(SUM(d.duration_ms), 0) FROM listens d
+            WHERE d.account_id = @account_id AND d.local_ts >= MAX(@start, days.s) AND d.local_ts < MIN(@end, days.s + 86400)
+              AND d.excluded = 0) AS ms
+    FROM days
+)
+SELECT CAST(counted.s / 86400 AS INTEGER) AS day, CAST(counted.plays AS INTEGER) AS plays, CAST(counted.ms AS INTEGER) AS ms
+FROM counted
+WHERE counted.plays > 0
 ORDER BY day;
 
 -- name: Totals :one
