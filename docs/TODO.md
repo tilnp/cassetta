@@ -20,7 +20,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M4 | Auth, first-run setup, settings | 1 | done | #5 |
 | M5 | Export import | 1 | done | #6 |
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
-| M7 | Stats API | 1 | todo | |
+| M7 | Stats API | 1 | in progress | |
 | M8 | Frontend, iteration 1 | 1 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
@@ -1965,39 +1965,93 @@ left for the owner to judge.
 - **Next:** the owner reviews PR #7. M7 after the merge.
 - **Open:** none; the note above (a re-mapped listen's malformed copy at a refetched second) is the owner's call.
 
-## M7 Stats API
+## M7 Stats API (in progress)
 
-- [ ] Timeframe → `local_ts` range: presets, calendar anchors (ISO weeks), custom, all time. Tests per kind, incl. a
-      DST day and ISO week 53. Day, hour and weekday math floors: `local_ts` is negative for a listen in
-      1970-01-01's first hours west of UTC (`listened_at` ≥ 0), and SQLite's `/` and `%` truncate toward zero
-      (M3 review)
-- [ ] Fuzz test for the timeframe parser (ADR-0023): no panic; every accepted input gives a range with start < end
-- [ ] A string query or path parameter (the first ones come here) that isn't valid UTF-8 after percent-decoding is a
-      400 naming it, as JSON bodies are since the M4 review: the generated binder would pass it on altered or as is.
-      Test per parameter kind
-- [ ] Guest timeframe visibility enforced in the service; test per kind
-- [ ] Top artists (per credit first), `RANK() OVER`, total, `limit ≤ 500`, `offset`. Tests: a two-artist credit
-      counts for both; hidden entities left out; ties share a rank
-- [ ] Top tracks, same contract. Test: a song's single and album versions count as one track
-- [ ] Top releases, same contract. Tests: listens without a release left out; a compilation counts as one release
-- [ ] Heatmap: one entry per local day with plays (count, duration). Tests: a DST day counts once; excluded listens
-      left out, hidden ones counted (ADR-0012)
-- [ ] Totals for a timeframe: plays, listening time (sum of `duration_ms`), distinct artists, releases and tracks.
-      Done when they match a hand-computed fixture: an artist in several credits counts once; hidden entities'
-      listens count in plays and time; excluded listens don't; a guest's distinct counts leave hidden entities out,
-      the admin's include them (ADR-0012)
-- [ ] Streaks. A **streak** is a run of consecutive local days (`local_ts / 86400`) each with at least one counted
-      listen (`excluded = 0`). The API returns the longest streak inside the timeframe (first day, last day, length;
-      the earliest on a tie; a run crossing the timeframe's edge is cut at the edge) and, when the timeframe includes
-      today, the current streak (the run ending today, or yesterday if today has no listen yet; else 0). Done when a
-      fixture covers: a gap day breaks a run, a DST day counts once, a run cut at the edge, a day with only excluded
-      listens breaks a run, today without listens keeps yesterday's run
-- [ ] Result cache keyed by `db_generation`, read from the database. Test: a bump from another connection (as a CLI
-      rebuild would) invalidates the cache
-- [ ] Warm the all-time totals after every ingest (import) and sync (Apply joins in M11). Test: a read right after
-      ingest is a cache hit
-- [ ] Stats benchmarks at 1M listens (`internal/synth`) with the ADR-0013 budgets (`make bench`): top lists and
-      heatmap p95 ≤ 250 ms, cold totals p95 ≤ 1 s
+Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 and docs/schema.md at the start
+(2026-12-10). Choices made inside the ADRs (the PR lists them):
+
+- **API:** six read operations, each for guests and the admin (`security: [{}, {session: []}]`):
+  `GET /api/stats/top-artists`, `/top-tracks`, `/top-releases` (`limit` 1–500, default 50; `offset` ≥ 0),
+  `/heatmap`, `/totals`, `/streaks`. The timeframe is the query: `timeframe` (a kind, required), `anchor` for
+  `day` (`2025-03-14`), `week` (`2025-W09`), `month` (`2025-03`) and `year` (`2025`), `from` and `to` (days,
+  both included) for `custom`. Each answer echoes the resolved timeframe (`kind`, first and last local day; null
+  for all time). New 400 rules: `anchorOnly` (an anchor for a kind without one), `customOnly` (from or to for a kind
+  that isn't custom), `notBeforeFrom` (a custom range's to before its from), `utf8` (a string parameter that isn't
+  UTF-8 after percent-decoding); a missing anchor or day is `required`, a malformed one `format`.
+- **Ranges:** a local day is `[d × 86400, (d + 1) × 86400)` of `local_ts` (ADR-0014: 23 or 25 real hours on a DST
+  day, one entry). Rolling presets end with today (the local day of now in the configured zone), today included:
+  last 7 days is today and the 6 days before. All time is the whole `int64` range. Years 0001–9999.
+- **Charts and hidden entities** (ADR-0012, open question 29): a hidden artist is left out of top artists; a track
+  or release is left out of its chart when it is hidden **or the artist it is filed under** (the track's primary
+  artist, the release's album artist) is; a hidden entity's listens still count for the others (a hidden track's
+  plays count for its artist). A guest's distinct counts leave out exactly what the charts leave out. Ranks are
+  `RANK() OVER (ORDER BY plays DESC)`; ties share a rank and are ordered by name, then id.
+- **Before setup** (no current account) every stats operation answers its empty result: there are no listens.
+- **Cache:** results in memory per (operation, account, range, page, role for totals), cleared when
+  `db_generation` (read from the database on every request) changes; at most 1,024 entries, least recently used
+  dropped first. The import and sync services warm the all-time totals of both roles when a job that changed
+  listens ends.
+
+- [ ] 1. `timeframe.Parse(kind, anchor, from, to)`: a `Spec`, or a `*errs.ValidationError` naming the parameter and
+      the rule (`required`, `format`, `anchorOnly`, `customOnly`, `notBeforeFrom`; an unknown kind is `timeframe`
+      `enum`). Test: a table per kind, valid and invalid, incl. `2026-W53` valid and `2025-W53` not, `2024-02-29`
+      valid and `2025-02-29` not. Done: green
+- [ ] 2. `Spec.Range(now, loc)`: the `local_ts` range `[Start, End)` and the first and last local day; `timeframe.Day`
+      floors (`local_ts` < 0 west of UTC in 1970's first hours). Tests: each kind; a DST day each way in
+      Europe/Ljubljana is one 86,400 range holding its 23 or 25 hours of listens; ISO week 53 (2026-W53 is
+      2026-12-28 to 2027-01-03); week 1 starting in the previous year (2025-W01 starts 2024-12-30); a +5:45 zone just
+      after local midnight; New Year; `Day(-1)` = −1. Done: green
+- [ ] 3. Fuzz `FuzzTimeframe` (ADR-0023): any kind, anchor, from, to and now: no panic; every accepted input gives
+      Start < End and first day ≤ last day. Done: `go test -fuzz` runs a minute clean; seeds in the normal run
+- [ ] 4. A string query or path parameter that isn't valid UTF-8 after percent-decoding is a 400 naming it (rule
+      `utf8`), before kin-openapi, whose pattern and enum checks see replacement characters: the generated binder
+      would pass it on altered or as is. Tests per kind on a spec with a string query and a string path parameter:
+      `%FF` → 400 `{path: name, rule: utf8}`; valid UTF-8 passes; the log line doesn't quote it. Done: green
+- [ ] 5. `services/stats` skeleton: `Service.TopArtists(ctx, Query)`: `period.Authorize` before any read, the
+      current account (none → empty), the zone, the range; persistence `StatsReader.TopArtists` (per `credit_id`
+      first, then `credit_artists`, `RANK() OVER`, total, `limit`, `offset`). Tests (real SQLite, ingested
+      fixture): a two-artist credit counts for both; a hidden artist left out, its listens still count for its
+      co-artist; ties share a rank; excluded listens count nowhere; limit/offset pages and total; offset past the
+      end keeps the total; before setup empty. Done: green
+- [ ] 6. Guest timeframe enforcement, per kind and per operation: a guest's hidden kind is `ErrForbidden` before
+      anything is read (a store that fails every read proves it); the admin's every kind passes. Done: green (grows
+      with each operation below; the test iterates over all of them)
+- [ ] 7. Top tracks, same contract. Tests: a song's single and album versions count as one track; a track of a hidden
+      artist and a hidden track left out; ties. Done: green
+- [ ] 8. Top releases, same contract. Tests: listens without a release left out; a compilation (Various Artists)
+      counts as one release; a release of a hidden album artist left out. Done: green
+- [ ] 9. Heatmap: one entry per local day with plays (count, duration). Tests: a DST day counts once (its 25 hours);
+      excluded listens left out, hidden ones counted; a listen before 1970-01-01 local (negative `local_ts`) floors to
+      1969-12-31; a range keeps only its days. Done: green
+- [ ] 10. Totals: plays, listening time (sum of `duration_ms`, unknown as 0), distinct artists, releases and
+      tracks. Done when they match a hand-computed fixture: an artist in several credits counts once; hidden
+      entities' listens count in plays and time; excluded listens don't; a guest's distinct counts leave hidden
+      entities (and tracks and releases filed under a hidden artist) out, the admin's include them (ADR-0012)
+- [ ] 11. Streaks: the longest run of consecutive local days with a counted listen inside the timeframe (first, last,
+      length; the earliest on a tie; cut at the timeframe's edges) and, when the timeframe includes today, the
+      current one (ending today, or yesterday when today has none yet; else 0). Done when a fixture covers: a gap day
+      breaks a run, a DST day counts once, a run cut at the edge, a day with only excluded listens breaks a run,
+      today without listens keeps yesterday's run, a timeframe without today has no current streak
+- [ ] 12. Result cache keyed by `db_generation`, read from the database per request. Tests: a second read is a hit (a
+      counting store); a bump from another connection (as a CLI rebuild would) invalidates it; the bound drops the
+      least recently used entry; guest and admin totals are cached apart. Done: green
+- [ ] 13. Warm the all-time totals (both roles) after an import and a sync that changed listens. Tests: a read right
+      after an import, and after a sync, is a cache hit; a warm failure is logged at warn and the job stays ok.
+      Done: green
+- [ ] 14. Spec first: the six operations, shared parameters and schemas in `docs/api/openapi.yaml`; the rule list;
+      `make gen`. Done: the spec lint tests green
+- [ ] 15. Handlers. Tests through the handler with the real service: each operation as a guest and as the admin;
+      a guest's hidden kind → 403; 400 per rule (`anchorOnly`, `customOnly`, `notBeforeFrom`, `required`,
+      `format`, `utf8`, `limit` over 500); the bodies match the schemas. Done: green
+- [ ] 16. `serve` wiring: the stats service in the handler; the import and sync services warm through it. Test
+      through `serve`: `GET /api/stats/totals?timeframe=all-time` as a guest answers 200. Done: green
+- [ ] 17. Stats benchmarks (`make bench`, `internal/bench`): 1M `synth.M0(1)` listens, `ANALYZE`, then p95 over 20
+      runs of all-time and per-year (every year) top artists, releases and tracks and the heatmap against 250 ms, cold
+      totals against 1 s, warm totals; `CASSETTA_BENCH_EXPORT` (a path to a real export, never committed) runs the
+      same on it, reported without budgets. Done: the budgets met; numbers recorded in ADR-0013 (M7 measurements)
+- [ ] 18. Docs: README (stats), architecture, ADR-0013 M7 measurements, docs/api/openapi.yaml descriptions, this file
+- [ ] Review: `/code-review`, a fresh `bug-reviewer` pass per area (domain/timeframe + validator; services/stats +
+      its persistence; API + wiring + warm hooks); `/security-review` (guest visibility)
 
 ## M8 Frontend, iteration 1
 
@@ -2068,7 +2122,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10.
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2102,3 +2156,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | An optional `CASSETTA_CONTACT` (an email address or an http(s) URL), validated at startup and never logged: `cassetta/<version> (<contact>)` when set, else `cassetta/<version>` (ADR-0017 amendment, 2026-12-09) | settled |
 | 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Two steps (ADR-0006/0017 amendments, 2026-12-09): the swap's count must equal the distinct listens fetched − rejected (+ a skipped second's kept listens), else it rolls back as `count_mismatch`; then LB's count one-sided: fewer here than `lb − max(5, 0.1 %)` is a mismatch, more is `lbBehind` (info), both derived, no new column | settled |
 | 28 | A full sync keeps the stored listens of a second with more than 1,000 listens, because LB wasn't asked for them all (ADR-0017). One of them whose LB copy *was* fetched, but malformed, is kept too, and its rejection also counts: `local + rejected` is then one above LB's count (a false `lbBehind` of 1, hiding a shortfall of 1; the swap's own count check is unaffected). Keep it and leave its rejection out of the comparison with LB's count, or remove it as in any other second (LB's copy doesn't decode)? | Kept, and its malformed copy not counted as rejected: the same listen, already counted as stored (owner, 2026-12-10; ADR-0017 amendment) | settled |
+| 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Default applied in M7: yes, it is left out of its chart and of a guest's distinct counts; its listens still count for every other entity (a hidden track's plays count for its artist) and in plays and time. A co-artist of a credit is not "filed under", so a hidden featured artist leaves the track charted | open |
