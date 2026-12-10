@@ -135,3 +135,56 @@ func TestImportProgressMigration(t *testing.T) {
 		t.Fatalf("after 00002: total %v, %d %d %d %s", total, bytes, listens, inserted, rejected)
 	}
 }
+
+// TestListensTrackCoversTheCredit: 00003 puts credit_id right after track_id in listens_track, so top tracks group
+// a range's plays per track and credit in one scan of the index, in index order, and vote each track's credit from
+// those groups: no listen's row is read and no listen sorted (ADR-0013). Which index the planner takes depends on
+// ANALYZE's statistics, so the plan and its time are checked at 1M listens by make bench, not here.
+func TestListensTrackCoversTheCredit(t *testing.T) {
+	db := migrated(t)
+	cols := queryStrings(t, db, "SELECT name FROM pragma_index_info('listens_track') ORDER BY seqno")
+	if want := []string{"account_id", "track_id", "credit_id", "local_ts", "excluded", "duration_ms"}; !slices.Equal(cols, want) {
+		t.Fatalf("listens_track = %v, want %v", cols, want)
+	}
+}
+
+// TestListensTrackMigration: 00003 rebuilds the index over the listens 00002 left, which stay as they were.
+func TestListensTrackMigration(t *testing.T) {
+	db := openTemp(t)
+	before := fstest.MapFS{}
+	for _, name := range []string{"00001_init.sql", "00002_import_progress.sql"} {
+		data, err := fs.ReadFile(sqlite.EmbeddedMigrations(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[name] = &fstest.MapFile{Data: data}
+	}
+	if err := sqlite.Migrate(t.Context(), db, before); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO accounts (id, lb_username, created_at, is_current) VALUES (1, 'rob', 0, 1)`,
+		`INSERT INTO artists (id, name, created_at) VALUES (1, 'Alpha', 0)`,
+		`INSERT INTO tracks (id, artist_id, title, created_at) VALUES (1, 1, 'Song', 0)`,
+		`INSERT INTO credits (id, raw_name, primary_artist_id, display_name) VALUES (1, 'Alpha', 1, 'Alpha')`,
+		`INSERT INTO credit_artists (credit_id, position, artist_id, credited_name) VALUES (1, 0, 1, 'Alpha')`,
+		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		 track_id, credit_id) VALUES (1, 100, 'm', 'Alpha', 'Song', 'export', 100, 1, 1)`,
+	} {
+		if _, err := db.Write.ExecContext(t.Context(), q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	got := queryStrings(t, db, `SELECT track_name || '/' || credit_id FROM listens INDEXED BY listens_track
+		WHERE account_id = 1 AND track_id = 1`)
+	if !slices.Equal(got, []string{"Song/1"}) {
+		t.Fatalf("after 00003: %q", got)
+	}
+	var integrity string
+	if err := db.Read.QueryRowContext(t.Context(), "PRAGMA integrity_check").Scan(&integrity); err != nil || integrity != "ok" {
+		t.Fatalf("integrity_check = %q, err %v", integrity, err)
+	}
+}

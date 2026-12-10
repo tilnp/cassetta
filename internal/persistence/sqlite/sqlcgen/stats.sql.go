@@ -317,13 +317,18 @@ func (q *Queries) TopReleases(ctx context.Context, arg TopReleasesParams) ([]Top
 }
 
 const topTracks = `-- name: TopTracks :many
-WITH per_track AS (
-  SELECT pl.track_id, COUNT(*) AS plays, COALESCE(SUM(pl.duration_ms), 0) AS ms
+WITH per_credit AS (
+  SELECT pl.track_id, pl.credit_id, COUNT(*) AS plays, COALESCE(SUM(pl.duration_ms), 0) AS ms
   FROM listens pl
   WHERE pl.account_id = ?1 AND pl.local_ts >= ?2 AND pl.local_ts < ?3 AND pl.excluded = 0
-  GROUP BY pl.track_id
+  GROUP BY pl.track_id, pl.credit_id
+), per_track AS (
+  SELECT pc.track_id, SUM(pc.plays) AS plays, SUM(pc.ms) AS ms,
+         MAX(pc.plays) * 4294967296 - MAX(pc.plays * 4294967296 - pc.credit_id) AS credit_id
+  FROM per_credit pc
+  GROUP BY pc.track_id
 ), ranked AS (
-  SELECT t.id, t.title, t.artist_id, a.name AS artist_name, CAST(p.plays AS INTEGER) AS plays,
+  SELECT t.id, t.title, t.artist_id, a.name AS artist_name, p.credit_id, CAST(p.plays AS INTEGER) AS plays,
          CAST(p.ms AS INTEGER) AS ms,
          CAST(RANK() OVER (ORDER BY p.plays DESC) AS INTEGER) AS position, COUNT(*) OVER () AS total
   FROM per_track p
@@ -331,25 +336,16 @@ WITH per_track AS (
   JOIN artists a ON a.id = t.artist_id
   WHERE t.visibility = 0 AND a.visibility = 0
 ), page AS (
-  SELECT id, title, artist_id, artist_name, plays, ms, position, total FROM ranked
+  SELECT id, title, artist_id, artist_name, credit_id, plays, ms, position, total FROM ranked
   ORDER BY position, title, id
   LIMIT ?5 OFFSET ?4
-), credited AS (
-  SELECT page.id, page.title, page.artist_id, page.artist_name, page.plays, page.ms, page.position, page.total,
-         (SELECT l.credit_id FROM listens l
-          WHERE l.account_id = ?1 AND l.track_id = page.id AND l.local_ts >= ?2 AND l.local_ts < ?3
-            AND l.excluded = 0
-          GROUP BY l.credit_id
-          ORDER BY COUNT(*) DESC, l.credit_id
-          LIMIT 1) AS credit_id
-  FROM page
 )
-SELECT c.id, c.title, c.artist_id, c.artist_name, c.plays, c.ms, c.position, c.total,
+SELECT pg.id, pg.title, pg.artist_id, pg.artist_name, pg.plays, pg.ms, pg.position, pg.total,
        ca.artist_id AS credit_artist_id, cr.name AS credit_artist_name, cr.visibility AS credit_artist_visibility
-FROM credited c
-LEFT JOIN credit_artists ca ON ca.credit_id = c.credit_id
+FROM page pg
+LEFT JOIN credit_artists ca ON ca.credit_id = pg.credit_id
 LEFT JOIN artists cr ON cr.id = ca.artist_id
-ORDER BY c.position, c.title, c.id, ca.position
+ORDER BY pg.position, pg.title, pg.id, ca.position
 `
 
 type TopTracksParams struct {
@@ -374,9 +370,13 @@ type TopTracksRow struct {
 	CreditArtistVisibility sql.NullInt64
 }
 
-// listens_track covers the grouping. A track is charted unless it or its primary artist is hidden (ADR-0012). Each
-// entry of the page comes with its credit, the one with the most counted plays in the range (a tie: the credit first
-// created), one row per credited artist in credit order, hidden ones included (the service filters for guests).
+// One scan of listens_track groups the range's plays per track and credit in index order (credit_id follows
+// track_id), then per track: its plays and time, and its credit, the one with the most plays (a tie: the lowest id,
+// the credit first created). The vote is one MAX over plays * 2^32 - credit_id, so more plays win, then the lower id;
+// exact while a track has fewer than 2^31 plays in the range and credit ids stay below 2^32 (one listener's history
+// is orders of magnitude below both). A track is charted unless it or its primary artist is hidden (ADR-0012). Each
+// entry of the page comes with one row per credited artist in credit order, hidden ones included (the service
+// filters for guests).
 func (q *Queries) TopTracks(ctx context.Context, arg TopTracksParams) ([]TopTracksRow, error) {
 	rows, err := q.db.QueryContext(ctx, topTracks,
 		arg.AccountID,
