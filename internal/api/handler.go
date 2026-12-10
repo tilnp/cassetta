@@ -24,6 +24,7 @@ type Options struct {
 	Timezone       TimezoneChanger // nil: a timezone change is 503
 	Imports        Importer        // nil: imports are 503
 	Syncs          Syncer          // nil: syncs are 503
+	Stats          Stats           // nil: statistics are 503
 	// The upload's limits (ADR-0018); zero: importexport.DefaultMaxUploadBytes, UploadIdleTimeout, UploadTimeout.
 	MaxUploadBytes    int64
 	UploadIdleTimeout time.Duration
@@ -44,7 +45,7 @@ func NewHandler(opts Options) http.Handler {
 	}
 	ss := strictServer{
 		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
-		timezone: opts.Timezone, imports: opts.Imports, syncs: opts.Syncs,
+		timezone: opts.Timezone, imports: opts.Imports, syncs: opts.Syncs, stats: opts.Stats,
 		secureCookies: opts.SecureCookies,
 	}
 	v := mustValidator(ew)

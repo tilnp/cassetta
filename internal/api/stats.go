@@ -3,30 +3,184 @@ package api
 import (
 	"context"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/tilnp/cassetta/internal/api/gen"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/services/stats"
 )
 
-func (s strictServer) GetTopArtists(context.Context, gen.GetTopArtistsRequestObject) (gen.GetTopArtistsResponseObject, error) {
-	return nil, errs.ErrUnavailable
+// Stats answers statistics for a timeframe (ADR-0013); services/stats implements it, authorizing the timeframe for
+// the caller's role.
+type Stats interface {
+	TopArtists(ctx context.Context, q stats.Query) (stats.Chart, error)
+	TopTracks(ctx context.Context, q stats.Query) (stats.Chart, error)
+	TopReleases(ctx context.Context, q stats.Query) (stats.Chart, error)
+	Heatmap(ctx context.Context, q stats.Query) (stats.Heatmap, error)
+	Totals(ctx context.Context, q stats.Query) (stats.Totals, error)
+	Streaks(ctx context.Context, q stats.Query) (stats.Streaks, error)
 }
 
-func (s strictServer) GetTopTracks(context.Context, gen.GetTopTracksRequestObject) (gen.GetTopTracksResponseObject, error) {
-	return nil, errs.ErrUnavailable
+// query is a stats query from the shared timeframe parameters; limit and offset are nil for all but the charts.
+func query(kind gen.Timeframe, anchor, from, to *string, limit, offset *int) stats.Query {
+	q := stats.Query{Timeframe: timeframe.Kind(kind), Anchor: deref(anchor), From: deref(from), To: deref(to)}
+	if limit != nil {
+		q.Limit = *limit
+	}
+	if offset != nil {
+		q.Offset = *offset
+	}
+	return q
 }
 
-func (s strictServer) GetTopReleases(context.Context, gen.GetTopReleasesRequestObject) (gen.GetTopReleasesResponseObject, error) {
-	return nil, errs.ErrUnavailable
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
-func (s strictServer) GetHeatmap(context.Context, gen.GetHeatmapRequestObject) (gen.GetHeatmapResponseObject, error) {
-	return nil, errs.ErrUnavailable
+func (s strictServer) GetTopArtists(ctx context.Context, req gen.GetTopArtistsRequestObject) (gen.GetTopArtistsResponseObject, error) {
+	if s.stats == nil {
+		return nil, errs.ErrUnavailable
+	}
+	p := req.Params
+	c, err := s.stats.TopArtists(ctx, query(p.Timeframe, p.Anchor, p.From, p.To, p.Limit, p.Offset))
+	if err != nil {
+		return nil, err
+	}
+	out := gen.GetTopArtists200JSONResponse{
+		Timeframe: resolved(c.Range), Total: c.Total, Artists: make([]gen.ArtistEntry, len(c.Entries)),
+	}
+	for i, e := range c.Entries {
+		out.Artists[i] = counts(e)
+	}
+	return out, nil
 }
 
-func (s strictServer) GetTotals(context.Context, gen.GetTotalsRequestObject) (gen.GetTotalsResponseObject, error) {
-	return nil, errs.ErrUnavailable
+func (s strictServer) GetTopTracks(ctx context.Context, req gen.GetTopTracksRequestObject) (gen.GetTopTracksResponseObject, error) {
+	if s.stats == nil {
+		return nil, errs.ErrUnavailable
+	}
+	p := req.Params
+	c, err := s.stats.TopTracks(ctx, query(p.Timeframe, p.Anchor, p.From, p.To, p.Limit, p.Offset))
+	if err != nil {
+		return nil, err
+	}
+	out := gen.GetTopTracks200JSONResponse{
+		Timeframe: resolved(c.Range), Total: c.Total, Tracks: make([]gen.TrackEntry, len(c.Entries)),
+	}
+	for i, e := range c.Entries {
+		n := counts(e)
+		out.Tracks[i] = gen.TrackEntry{
+			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs,
+			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName},
+		}
+	}
+	return out, nil
 }
 
-func (s strictServer) GetStreaks(context.Context, gen.GetStreaksRequestObject) (gen.GetStreaksResponseObject, error) {
-	return nil, errs.ErrUnavailable
+func (s strictServer) GetTopReleases(ctx context.Context, req gen.GetTopReleasesRequestObject) (gen.GetTopReleasesResponseObject, error) {
+	if s.stats == nil {
+		return nil, errs.ErrUnavailable
+	}
+	p := req.Params
+	c, err := s.stats.TopReleases(ctx, query(p.Timeframe, p.Anchor, p.From, p.To, p.Limit, p.Offset))
+	if err != nil {
+		return nil, err
+	}
+	out := gen.GetTopReleases200JSONResponse{
+		Timeframe: resolved(c.Range), Total: c.Total, Releases: make([]gen.ReleaseEntry, len(c.Entries)),
+	}
+	for i, e := range c.Entries {
+		n := counts(e)
+		out.Releases[i] = gen.ReleaseEntry{
+			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs,
+			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Compilation: e.Compilation,
+		}
+	}
+	return out, nil
+}
+
+func (s strictServer) GetHeatmap(ctx context.Context, req gen.GetHeatmapRequestObject) (gen.GetHeatmapResponseObject, error) {
+	if s.stats == nil {
+		return nil, errs.ErrUnavailable
+	}
+	p := req.Params
+	h, err := s.stats.Heatmap(ctx, query(p.Timeframe, p.Anchor, p.From, p.To, nil, nil))
+	if err != nil {
+		return nil, err
+	}
+	out := gen.GetHeatmap200JSONResponse{Timeframe: resolved(h.Range)}
+	out.Days = make([]struct {
+		Date       openapi_types.Date `json:"date"`
+		DurationMs int64              `json:"durationMs"`
+		Plays      int64              `json:"plays"`
+	}, len(h.Days))
+	for i, d := range h.Days {
+		out.Days[i].Date, out.Days[i].Plays, out.Days[i].DurationMs = date(d.Day), d.Plays, d.DurationMS
+	}
+	return out, nil
+}
+
+func (s strictServer) GetTotals(ctx context.Context, req gen.GetTotalsRequestObject) (gen.GetTotalsResponseObject, error) {
+	if s.stats == nil {
+		return nil, errs.ErrUnavailable
+	}
+	p := req.Params
+	t, err := s.stats.Totals(ctx, query(p.Timeframe, p.Anchor, p.From, p.To, nil, nil))
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetTotals200JSONResponse{
+		Timeframe: resolved(t.Range), Plays: t.Plays, DurationMs: t.DurationMS,
+		Artists: t.Artists, Releases: t.Releases, Tracks: t.Tracks,
+	}, nil
+}
+
+func (s strictServer) GetStreaks(ctx context.Context, req gen.GetStreaksRequestObject) (gen.GetStreaksResponseObject, error) {
+	if s.stats == nil {
+		return nil, errs.ErrUnavailable
+	}
+	p := req.Params
+	st, err := s.stats.Streaks(ctx, query(p.Timeframe, p.Anchor, p.From, p.To, nil, nil))
+	if err != nil {
+		return nil, err
+	}
+	out := gen.GetStreaks200JSONResponse{Timeframe: resolved(st.Range), Longest: streak(st.Longest)}
+	if st.Current != nil {
+		c := streak(*st.Current)
+		out.Current = &c
+	}
+	return out, nil
+}
+
+// counts is a chart entry's shared fields.
+func counts(e stats.Entry) gen.ChartCounts {
+	return gen.ChartCounts{Rank: e.Rank, Id: e.ID, Name: e.Name, Plays: e.Plays, DurationMs: e.DurationMS}
+}
+
+// resolved is a timeframe as the API echoes it; all time has no days.
+func resolved(r timeframe.Range) gen.ResolvedTimeframe {
+	out := gen.ResolvedTimeframe{Kind: gen.TimeframeKind(r.Kind)}
+	if !r.All {
+		first, last := date(r.First), date(r.Last)
+		out.First, out.Last = &first, &last
+	}
+	return out
+}
+
+func streak(s stats.Streak) gen.Streak {
+	out := gen.Streak{Days: s.Days}
+	if s.Days > 0 {
+		first, last := date(s.First), date(s.Last)
+		out.First, out.Last = &first, &last
+	}
+	return out
+}
+
+// date is a local day (timeframe.DayOf) as an API date.
+func date(day int64) openapi_types.Date {
+	return openapi_types.Date{Time: timeframe.DayTime(day)}
 }

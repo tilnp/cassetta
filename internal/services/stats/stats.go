@@ -68,6 +68,9 @@ const (
 	MaxLimit     = 500
 )
 
+// Entry is a chart entry (the API reads services, never persistence, ADR-0002).
+type Entry = persistence.ChartEntry
+
 // Chart is a page of a top list for a resolved timeframe.
 type Chart struct {
 	Range timeframe.Range
