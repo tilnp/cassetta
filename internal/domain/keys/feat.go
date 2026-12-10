@@ -11,6 +11,10 @@ var (
 	featGroup = regexp.MustCompile(`(?i)^(?:feat\.?|ft\.|featuring)\s+(\S.*)$`)
 	// featInline starts an unbracketed feat. part: " feat. X", " ft. X" or " featuring X".
 	featInline = regexp.MustCompile(`(?i) (?:feat\.|ft\.|featuring) `)
+	// featLeading starts an unbracketed feat. part at the start of a title, for display only (WithoutFeats,
+	// question 32): "feat. X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key ignores it
+	// (ADR-0010: an unbracketed part follows a word).
+	featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring) `)
 )
 
 // stripFeats removes feat. parts from cleaned title s and returns what is left and each part's raw text in title
@@ -18,13 +22,14 @@ var (
 // the end, the next dashed tail or the next bracket of the original title. "with" is never a feat. (ADR-0010).
 // Removed parts are blanked in place, so the words around a part stay apart. The work is linear in len(s).
 func stripFeats(s string) (rest string, feats []string) {
-	b, feats := blankFeats(s)
+	b, feats := blankFeats(s, false)
 	return clean(string(b)), feats
 }
 
 // blankFeats is stripFeats before the clean: s with its feat. parts and their dangling dashes blanked, and each
-// part's raw text. It works on any string, cleaned or not (WithoutFeats keeps the submitted spelling).
-func blankFeats(s string) (b []byte, feats []string) {
+// part's raw text. It works on any string, cleaned or not (WithoutFeats keeps the submitted spelling). leading (for
+// display only, never for a key) also takes a featLeading part at the start, which runs like an unbracketed one.
+func blankFeats(s string, leading bool) (b []byte, feats []string) {
 	type part struct {
 		from, to int
 		text     string
@@ -37,6 +42,13 @@ func blankFeats(s string) (b []byte, feats []string) {
 	}
 	depth, stop := depths(s), stops(s)
 	end := 0 // an inline part runs over any later match inside it
+	if m := featLeading.FindStringIndex(s); leading && m != nil {
+		to := stop[m[1]]
+		if name := strings.TrimSpace(s[m[1]:to]); name != "" {
+			parts = append(parts, part{m[0], to, name})
+			end = to
+		}
+	}
 	for _, m := range featInline.FindAllStringIndex(s, -1) {
 		if m[0] < end || depth[m[0]] != 0 {
 			continue

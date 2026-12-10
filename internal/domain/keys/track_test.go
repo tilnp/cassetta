@@ -161,6 +161,9 @@ func TestTrackFeat(t *testing.T) {
 		{in: "Song (Feather Mix)", key: "song (feather mix)"},
 		{in: "Song (feat.)", key: "song (feat.)"},
 		{in: "Featuring X", key: "featuring x"},
+		// A leading unbracketed part stays in the key and isn't credited; only a guest's display drops it (Q32).
+		{in: "feat. X", key: "feat. x"},
+		{in: "Feat. X - Song", key: "feat. x (song)"},
 		{in: "Song ft X", key: "song ft x"},
 	})
 }
