@@ -35,3 +35,29 @@ func (s *Store) TopArtists(ctx context.Context, r persistence.StatsRange, p pers
 	}
 	return c, nil
 }
+
+// TopTracks ranks the range's tracks by plays.
+func (s *Store) TopTracks(ctx context.Context, r persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
+	rows, err := s.read.TopTracks(ctx, sqlcgen.TopTracksParams{
+		AccountID: r.AccountID, Start: r.Start, End: r.End, Lim: int64(p.Limit), Off: int64(p.Offset),
+	})
+	if err != nil {
+		return persistence.Chart{}, fmt.Errorf("sqlite: top tracks: %w", err)
+	}
+	c := persistence.Chart{Entries: make([]persistence.ChartEntry, len(rows))}
+	for i, row := range rows {
+		c.Entries[i] = persistence.ChartEntry{
+			Rank: row.Position, ID: row.ID, Name: row.Title, Plays: row.Plays, DurationMS: row.Ms,
+			ArtistID: row.ArtistID, ArtistName: row.ArtistName,
+		}
+		c.Total = row.Total
+	}
+	if len(rows) == 0 && p.Offset > 0 {
+		if c.Total, err = s.read.CountTopTracks(ctx, sqlcgen.CountTopTracksParams{
+			AccountID: r.AccountID, Start: r.Start, End: r.End,
+		}); err != nil {
+			return persistence.Chart{}, fmt.Errorf("sqlite: count top tracks: %w", err)
+		}
+	}
+	return c, nil
+}

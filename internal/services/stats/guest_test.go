@@ -22,6 +22,10 @@ var operations = map[string]func(*stats.Service, context.Context, stats.Query) e
 		_, err := s.TopArtists(ctx, q)
 		return err
 	},
+	"TopTracks": func(s *stats.Service, ctx context.Context, q stats.Query) error {
+		_, err := s.TopTracks(ctx, q)
+		return err
+	},
 }
 
 // validQuery is a query of kind with the parameters it takes.
