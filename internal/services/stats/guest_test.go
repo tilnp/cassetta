@@ -34,6 +34,10 @@ var operations = map[string]func(*stats.Service, context.Context, stats.Query) e
 		_, err := s.Heatmap(ctx, q)
 		return err
 	},
+	"Totals": func(s *stats.Service, ctx context.Context, q stats.Query) error {
+		_, err := s.Totals(ctx, q)
+		return err
+	},
 }
 
 // validQuery is a query of kind with the parameters it takes.

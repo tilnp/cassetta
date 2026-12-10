@@ -56,11 +56,11 @@ func TestTopArtistsTiesAndExcluded(t *testing.T) {
 		f.play("2025-01-01 12:00", "Delta", "D1", ""),
 		f.play("2025-01-01 13:00", "Delta", "D1", ""),
 		f.play("2025-01-01 14:00", "Foxtrot", "F1", ""),
-		f.play("2025-01-01 15:00", "Golf", "Noise", ""),
-		f.play("2025-01-01 16:00", "Golf", "Noise", ""),
-		f.play("2025-01-01 17:00", "Golf", "Noise", ""),
+		f.play("2025-01-01 15:00", "Golf", "Static", ""),
+		f.play("2025-01-01 16:00", "Golf", "Static", ""),
+		f.play("2025-01-01 17:00", "Golf", "Static", ""),
 	)
-	f.exclude("Noise")
+	f.exclude("Static")
 	c, err := f.svc.TopArtists(admin(t), allTime)
 	if err != nil {
 		t.Fatal(err)

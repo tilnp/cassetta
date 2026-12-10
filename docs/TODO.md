@@ -1987,10 +1987,10 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
   plays count for its artist). A guest's distinct counts leave out exactly what the charts leave out. Ranks are
   `RANK() OVER (ORDER BY plays DESC)`; ties share a rank and are ordered by name, then id.
 - **Before setup** (no current account) every stats operation answers its empty result: there are no listens.
-- **Cache:** results in memory per (operation, account, range, page, role for totals), cleared when
-  `db_generation` (read from the database on every request) changes; at most 1,024 entries, least recently used
-  dropped first. The import and sync services warm the all-time totals of both roles when a job that changed
-  listens ends.
+- **Cache:** results in memory per (operation, account, range, page), cleared when `db_generation` (read from the
+  database on every request) changes; at most 1,024 entries, least recently used dropped first. One totals query
+  counts the distinct entities both ways (every one, and those the charts show), so one cached entry serves the
+  admin and guests. The import and sync services warm the all-time totals when a job that changed listens ends.
 
 - [x] 1. `timeframe.Parse(kind, anchor, from, to)`: a `Spec`, or a `*errs.ValidationError` naming the parameter and
       the rule (`required`, `format`, `anchorOnly`, `customOnly`, `notBeforeFrom`; an unknown kind is `timeframe`
@@ -2023,7 +2023,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
 - [x] 9. Heatmap: one entry per local day with plays (count, duration). Tests: a DST day counts once (its 25 hours);
       excluded listens left out, hidden ones counted; a listen before 1970-01-01 local (negative `local_ts`) floors to
       1969-12-31; a range keeps only its days. Done: green
-- [ ] 10. Totals: plays, listening time (sum of `duration_ms`, unknown as 0), distinct artists, releases and
+- [x] 10. Totals: plays, listening time (sum of `duration_ms`, unknown as 0), distinct artists, releases and
       tracks. Done when they match a hand-computed fixture: an artist in several credits counts once; hidden
       entities' listens count in plays and time; excluded listens don't; a guest's distinct counts leave hidden
       entities (and tracks and releases filed under a hidden artist) out, the admin's include them (ADR-0012)
@@ -2034,8 +2034,8 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       today without listens keeps yesterday's run, a timeframe without today has no current streak
 - [ ] 12. Result cache keyed by `db_generation`, read from the database per request. Tests: a second read is a hit (a
       counting store); a bump from another connection (as a CLI rebuild would) invalidates it; the bound drops the
-      least recently used entry; guest and admin totals are cached apart. Done: green
-- [ ] 13. Warm the all-time totals (both roles) after an import and a sync that changed listens. Tests: a read right
+      least recently used entry; one cached totals entry answers the admin and a guest each with their counts. Done: green
+- [ ] 13. Warm the all-time totals after an import and a sync that changed listens. Tests: a read right
       after an import, and after a sync, is a cache hit; a warm failure is logged at warn and the job stays ok.
       Done: green
 - [ ] 14. Spec first: the six operations, shared parameters and schemas in `docs/api/openapi.yaml`; the rule list;

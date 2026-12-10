@@ -369,3 +369,81 @@ func (q *Queries) TopTracks(ctx context.Context, arg TopTracksParams) ([]TopTrac
 	}
 	return items, nil
 }
+
+const totals = `-- name: Totals :one
+WITH base AS (
+  SELECT COUNT(*) AS plays, COALESCE(SUM(duration_ms), 0) AS ms
+  FROM listens l
+  WHERE l.account_id = ?1 AND l.local_ts >= ?2 AND l.local_ts < ?3 AND l.excluded = 0
+), tr AS (
+  SELECT COUNT(*) AS all_n, COALESCE(SUM(t.visibility = 0 AND a.visibility = 0), 0) AS shown_n
+  FROM (
+    SELECT l.track_id FROM listens l
+    WHERE l.account_id = ?1 AND l.local_ts >= ?2 AND l.local_ts < ?3 AND l.excluded = 0
+    GROUP BY l.track_id
+  ) p
+  JOIN tracks t ON t.id = p.track_id
+  JOIN artists a ON a.id = t.artist_id
+), re AS (
+  SELECT COUNT(*) AS all_n, COALESCE(SUM(r.visibility = 0 AND a.visibility = 0), 0) AS shown_n
+  FROM (
+    SELECT l.release_id FROM listens l
+    WHERE l.account_id = ?1 AND l.release_id IS NOT NULL AND l.local_ts >= ?2 AND l.local_ts < ?3
+      AND l.excluded = 0
+    GROUP BY l.release_id
+  ) p
+  JOIN releases r ON r.id = p.release_id
+  JOIN artists a ON a.id = r.artist_id
+), ar AS (
+  SELECT COUNT(DISTINCT ca.artist_id) AS all_n,
+         COUNT(DISTINCT CASE WHEN a.visibility = 0 THEN ca.artist_id END) AS shown_n
+  FROM (
+    SELECT l.credit_id FROM listens l
+    WHERE l.account_id = ?1 AND l.local_ts >= ?2 AND l.local_ts < ?3 AND l.excluded = 0
+    GROUP BY l.credit_id
+  ) p
+  JOIN credit_artists ca ON ca.credit_id = p.credit_id
+  JOIN artists a ON a.id = ca.artist_id
+)
+SELECT CAST(base.plays AS INTEGER) AS plays, CAST(base.ms AS INTEGER) AS ms,
+       CAST(ar.all_n AS INTEGER) AS artists, CAST(ar.shown_n AS INTEGER) AS shown_artists,
+       CAST(re.all_n AS INTEGER) AS releases, CAST(re.shown_n AS INTEGER) AS shown_releases,
+       CAST(tr.all_n AS INTEGER) AS tracks, CAST(tr.shown_n AS INTEGER) AS shown_tracks
+FROM base, tr, re, ar
+`
+
+type TotalsParams struct {
+	AccountID int64
+	Start     int64
+	End       int64
+}
+
+type TotalsRow struct {
+	Plays         int64
+	Ms            int64
+	Artists       int64
+	ShownArtists  int64
+	Releases      int64
+	ShownReleases int64
+	Tracks        int64
+	ShownTracks   int64
+}
+
+// Plays and listening time over listens_stats; each distinct count groups over its covering index first, then counts
+// every entity (the admin's count) and the charted ones (a guest's: not hidden, nor filed under a hidden artist,
+// ADR-0012). Excluded entities have no counted listens (excluded bit 2).
+func (q *Queries) Totals(ctx context.Context, arg TotalsParams) (TotalsRow, error) {
+	row := q.db.QueryRowContext(ctx, totals, arg.AccountID, arg.Start, arg.End)
+	var i TotalsRow
+	err := row.Scan(
+		&i.Plays,
+		&i.Ms,
+		&i.Artists,
+		&i.ShownArtists,
+		&i.Releases,
+		&i.ShownReleases,
+		&i.Tracks,
+		&i.ShownTracks,
+	)
+	return i, err
+}

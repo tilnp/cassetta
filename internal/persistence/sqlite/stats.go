@@ -100,3 +100,16 @@ func (s *Store) Heatmap(ctx context.Context, r persistence.StatsRange) ([]persis
 	}
 	return out, nil
 }
+
+// Totals sums the range's plays and listening time and counts its distinct artists, releases and tracks.
+func (s *Store) Totals(ctx context.Context, r persistence.StatsRange) (persistence.Totals, error) {
+	row, err := s.read.Totals(ctx, sqlcgen.TotalsParams{AccountID: r.AccountID, Start: r.Start, End: r.End})
+	if err != nil {
+		return persistence.Totals{}, fmt.Errorf("sqlite: totals: %w", err)
+	}
+	return persistence.Totals{
+		Plays: row.Plays, DurationMS: row.Ms,
+		All:   persistence.Distinct{Artists: row.Artists, Releases: row.Releases, Tracks: row.Tracks},
+		Shown: persistence.Distinct{Artists: row.ShownArtists, Releases: row.ShownReleases, Tracks: row.ShownTracks},
+	}, nil
+}

@@ -46,6 +46,22 @@ type StatsReader interface {
 	TopReleases(ctx context.Context, r StatsRange, p Page) (Chart, error)
 	// Heatmap is one entry per local day with counted listens, in day order. Hidden entities' listens count.
 	Heatmap(ctx context.Context, r StatsRange) ([]DayCount, error)
+	// Totals is the range's plays, listening time and distinct entities, counted both ways.
+	Totals(ctx context.Context, r StatsRange) (Totals, error)
+}
+
+// Totals are a range's plays, listening time (the sum of duration_ms, an unknown one counting 0) and distinct
+// artists, releases and tracks with a counted listen: All of them (the admin's counts), and Shown, those the charts
+// show (a guest's counts, which never reveal a hidden entity, ADR-0012). An artist in several credits counts once.
+type Totals struct {
+	Plays      int64
+	DurationMS int64
+	All, Shown Distinct
+}
+
+// Distinct counts entities.
+type Distinct struct {
+	Artists, Releases, Tracks int64
 }
 
 // DayCount is a local day's (timeframe.DayOf) plays and listening time.
