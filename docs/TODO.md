@@ -2067,15 +2067,16 @@ p95 over 20 runs, per year the worst year. Every budget met (ADR-0013 M7 measure
 
 | p95 | 1M all time | 1M per year | export all time | export per year | budget |
 |---|---|---|---|---|---|
-| top artists | 119.8 ms | 50.4 ms | 27.9 ms | 18.5 ms | 250 ms |
-| top releases | 116.8 ms | 56.0 ms | 31.9 ms | 20.9 ms | 250 ms |
-| top tracks (with each entry's credit) | 240.0 ms | 123.9 ms | 35.8 ms | 23.3 ms | 250 ms |
-| heatmap | 192.2 ms | 27.5 ms | 14.6 ms | 7.6 ms | 250 ms |
-| totals, cold | 351.4 ms | 150.6 ms | 46.3 ms | 33.0 ms | 1 s |
+| top artists | 115.9 ms | 49.9 ms | 27.0 ms | 18.1 ms | 250 ms |
+| top releases | 113.3 ms | 54.6 ms | 30.9 ms | 20.2 ms | 250 ms |
+| top tracks (with each entry's credit) | 186.2 ms | 102.5 ms | 22.3 ms | 15.2 ms | 250 ms |
+| heatmap | 180.7 ms | 24.9 ms | 13.8 ms | 7.1 ms | 250 ms |
+| totals, cold | 332.4 ms | 145.8 ms | 44.8 ms | 32.1 ms | 1 s |
 | totals, warm (admin, guest) | < 0.1 ms | | < 0.1 ms | | |
 
-Re-run after slice 27 (each top track's credit, its ties decided without ids). Before the credit, top tracks measured 179.4 ms all time and
-88.3 ms per year, the cold totals per year 133.1 ms.
+Re-run after slice 31 (top tracks ranked first, the credit voted for the page only). Before it, with the credit voted
+in one statement (slice 27), top tracks measured 240.0 ms all time and 123.9 ms per year; before the credit, 179.4 ms
+and 88.3 ms.
 The all-time heatmap first measured 255.6 ms (over); slice 17a fixed it without a schema change.
 
 ### Review (2026-12-10)
@@ -2185,11 +2186,12 @@ rank the tracks first, then vote the credit only for the returned page; keep mig
       track, a hidden artist and excluded listens; every page (limit 1 to n + 1, offset 0 to n + 1) equals its slice
       of a chart computed by hand, ranks, credits and total included (a naive offset + 1 rank for a tie across the
       page edge fails it). Done: green
-- [ ] 32. Migration 00003 kept or dropped by measurement at 1M (the index's column order with the new query); if
-      dropped, the migration is removed (unreleased: nothing deployed runs it) and the README and schema say so.
-      Done: the numbers recorded in ADR-0013
-- [ ] 33. `make bench`: all-time top tracks p95 at 1M with a comfortable margin under 250 ms; ADR-0013's M7
-      measurements, the table above, the handoff and PR #8's description updated. Done: `make check` green
+- [x] 32. Migration 00003 kept or dropped by measurement at 1M with the new queries. Done: kept. With 00002's column
+      order the vote reads each listen's row: all-time top tracks 686 ms, with 00003 192 ms on the same database
+      (ADR-0013)
+- [x] 33. `make bench`: all-time top tracks p95 at 1M with a comfortable margin under 250 ms; ADR-0013's M7
+      measurements, the table above, the handoff and PR #8's description updated. Done: 186.2 ms (64 ms under the
+      budget; was 240.0 ms), per year 102.5 ms; every budget met; `make check` green
 
 ### Handoff (M7, 2026-12-10)
 
@@ -2207,7 +2209,13 @@ rank the tracks first, then vote the credit only for the returned page; keep mig
 - **Review:** `/code-review` of slices 19 to 25 (6 findings: 4 fixed in slices 26 to 29, 2 accepted or asked, see
   above); `/security-review`: no finding. `make bench` after slice 27: every budget met, top tracks 240.0 ms all time
   at 1M (10 ms under the budget).
-- **Open:** question 31 (a title that is only a feat. part). For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
+- **The owner's review (2026-12-10), slices 30 to 33:** the tie rule confirmed (ADR-0012). Question 31 answered: a
+  guest sees a title that is nothing but feat. parts as "Untitled track", and as "Untitled release" for a release
+  title, which passes through the same function. That release wording extends the owner's answer, so the owner
+  should confirm it. Top tracks rank first, then vote the credit for the page only, in one read snapshot: 186.2 ms
+  all time at 1M (was 240.0 ms); migration 00003 kept (686 ms without it). `make check` and `make bench` green; PR #8's
+  description updated. No `/code-review` run on slices 30 to 33 (the owner's instructions end at the push).
+- **Open:** the "Untitled release" wording (above). For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
   released. For M8: a guest's track titles come without feat. parts; the frontend shows the credit list.
 
 ## M8 Frontend, iteration 1
@@ -2280,7 +2288,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2316,4 +2324,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 28 | A full sync keeps the stored listens of a second with more than 1,000 listens, because LB wasn't asked for them all (ADR-0017). One of them whose LB copy *was* fetched, but malformed, is kept too, and its rejection also counts: `local + rejected` is then one above LB's count (a false `lbBehind` of 1, hiding a shortfall of 1; the swap's own count check is unaffected). Keep it and leave its rejection out of the comparison with LB's count, or remove it as in any other second (LB's copy doesn't decode)? | Kept, and its malformed copy not counted as rejected: the same listen, already counted as stored (owner, 2026-12-10; ADR-0017 amendment) | settled |
 | 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Yes, the M7 default confirmed: left out of its chart and of a guest's distinct counts; its listens still count for every other entity and in plays and time. A co-artist of a credit is not "filed under". Added: a guest never sees a hidden artist in a credit list or credit string, so a visible collab doesn't reveal a hidden featured artist; the admin sees both (owner, 2026-12-10; ADR-0012 amendment) | settled |
 | 30 | Top tracks carried no credit, and a track title's feat. part ("Song (feat. Hidden)") names an artist too. (a) Which credit does a track entry show? (b) How are feat. parts in titles handled for guests? | (a) The credit with the most counted plays of the track in the timeframe, a tie to the credit first created (kept as "heard first in the timeframe, then by identity": ids don't survive a rebuild, ADR-0028; slice 27); (b) a guest always sees track titles without their feat. parts (`keys.TrackDisplay`), the admin as stored (owner, 2026-12-10; ADR-0012 amendment) | settled |
-| 31 | `keys.WithoutFeats` keeps a title that would be left blank whole, so a guest sees a track titled only "(feat. Hidden)" as it is, naming the hidden artist (the credit leaves the artist out; such a title's key falls back to the whole title, so its feat. part isn't even credited). Show it as is (a title is never blank), drop the names ("(feat.)"), or show something else? | Default applied: as is (rare: the whole title is one feat. part) | open |
+| 31 | `keys.WithoutFeats` keeps a title that would be left blank whole, so a guest sees a track titled only "(feat. Hidden)" as it is, naming the hidden artist (the credit leaves the artist out; such a title's key falls back to the whole title, so its feat. part isn't even credited). Show it as is (a title is never blank), drop the names ("(feat.)"), or show something else? | "Untitled track" for guests, the raw title for the admin (owner, 2026-12-10; ADR-0012 amendment). A release title, filtered by the same function, shows "Untitled release" (slice 30; to be confirmed by the owner) | settled |
