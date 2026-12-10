@@ -136,9 +136,9 @@ func TestImportProgressMigration(t *testing.T) {
 	}
 }
 
-// TestListensTrackCoversTheCredit: 00003 puts credit_id right after track_id in listens_track, so top tracks group
-// a range's plays per track and credit in one scan of the index, in index order, and vote each track's credit from
-// those groups: no listen's row is read and no listen sorted (ADR-0013). Which index the planner takes depends on
+// TestListensTrackCoversTheCredit: 00003 puts credit_id right after track_id in listens_track, so a top track's
+// credit vote groups the track's plays per credit in index order: no listen's row is read and no listen sorted
+// (ADR-0013). Which index the planner takes depends on
 // ANALYZE's statistics, so the plan and its time are checked at 1M listens by make bench, not here.
 func TestListensTrackCoversTheCredit(t *testing.T) {
 	db := migrated(t)

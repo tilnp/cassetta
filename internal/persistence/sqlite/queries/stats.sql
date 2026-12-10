@@ -33,25 +33,18 @@ JOIN artists a ON a.id = ca.artist_id
 WHERE a.visibility = 0;
 
 -- name: TopTracks :many
--- One scan of listens_track groups the range's plays per track and credit in index order (credit_id follows
--- track_id), then per track: its plays and time, and its credit, the one with the most plays (a tie: the lowest id,
--- the credit first created). The vote is one MAX over plays * 2^32 - credit_id, so more plays win, then the lower id;
--- exact while a track has fewer than 2^31 plays in the range and credit ids stay below 2^32 (one listener's history
--- is orders of magnitude below both). A track is charted unless it or its primary artist is hidden (ADR-0012). Each
--- entry of the page comes with one row per credited artist in credit order, hidden ones included (the service
--- filters for guests).
-WITH per_credit AS (
-  SELECT pl.track_id, pl.credit_id, COUNT(*) AS plays, COALESCE(SUM(pl.duration_ms), 0) AS ms
+-- listens_track covers the grouping. A track is charted unless it or its primary artist is hidden (ADR-0012). Each
+-- entry of the page comes with its credit, one row per credited artist in credit order, hidden ones included (the
+-- service filters for guests): the credit with the most plays of the track in the range, then the one heard first
+-- there, then the credit's identity in byte order, never its id, which a rebuild doesn't keep (ADR-0028). The vote
+-- runs for the page's tracks only; credit_id follows track_id in listens_track, so it groups in index order.
+WITH per_track AS (
+  SELECT pl.track_id, COUNT(*) AS plays, COALESCE(SUM(pl.duration_ms), 0) AS ms
   FROM listens pl
   WHERE pl.account_id = @account_id AND pl.local_ts >= @start AND pl.local_ts < @end AND pl.excluded = 0
-  GROUP BY pl.track_id, pl.credit_id
-), per_track AS (
-  SELECT pc.track_id, SUM(pc.plays) AS plays, SUM(pc.ms) AS ms,
-         MAX(pc.plays) * 4294967296 - MAX(pc.plays * 4294967296 - pc.credit_id) AS credit_id
-  FROM per_credit pc
-  GROUP BY pc.track_id
+  GROUP BY pl.track_id
 ), ranked AS (
-  SELECT t.id, t.title, t.artist_id, a.name AS artist_name, p.credit_id, CAST(p.plays AS INTEGER) AS plays,
+  SELECT t.id, t.title, t.artist_id, a.name AS artist_name, CAST(p.plays AS INTEGER) AS plays,
          CAST(p.ms AS INTEGER) AS ms,
          CAST(RANK() OVER (ORDER BY p.plays DESC) AS INTEGER) AS position, COUNT(*) OVER () AS total
   FROM per_track p
@@ -59,16 +52,28 @@ WITH per_credit AS (
   JOIN artists a ON a.id = t.artist_id
   WHERE t.visibility = 0 AND a.visibility = 0
 ), page AS (
-  SELECT id, title, artist_id, artist_name, credit_id, plays, ms, position, total FROM ranked
+  SELECT id, title, artist_id, artist_name, plays, ms, position, total FROM ranked
   ORDER BY position, title, id
   LIMIT @lim OFFSET @off
+), voted AS (
+  SELECT pg.id, pg.title, pg.artist_id, pg.artist_name, pg.plays, pg.ms, pg.position, pg.total,
+         (SELECT v.credit_id
+          FROM (SELECT l.credit_id, COUNT(*) AS plays, MIN(l.local_ts) AS first_ts
+                FROM listens l
+                WHERE l.account_id = @account_id AND l.track_id = pg.id AND l.local_ts >= @start AND l.local_ts < @end
+                  AND l.excluded = 0
+                GROUP BY l.credit_id) v
+          JOIN credits c ON c.id = v.credit_id
+          ORDER BY v.plays DESC, v.first_ts, c.raw_name, c.artist_names, c.mb_artists, c.title_feats
+          LIMIT 1) AS credit_id
+  FROM page pg
 )
-SELECT pg.id, pg.title, pg.artist_id, pg.artist_name, pg.plays, pg.ms, pg.position, pg.total,
+SELECT vt.id, vt.title, vt.artist_id, vt.artist_name, vt.plays, vt.ms, vt.position, vt.total,
        ca.artist_id AS credit_artist_id, cr.name AS credit_artist_name, cr.visibility AS credit_artist_visibility
-FROM page pg
-LEFT JOIN credit_artists ca ON ca.credit_id = pg.credit_id
+FROM voted vt
+LEFT JOIN credit_artists ca ON ca.credit_id = vt.credit_id
 LEFT JOIN artists cr ON cr.id = ca.artist_id
-ORDER BY pg.position, pg.title, pg.id, ca.position;
+ORDER BY vt.position, vt.title, vt.id, ca.position;
 
 -- name: CountTopTracks :one
 WITH per_track AS (
