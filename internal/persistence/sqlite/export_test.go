@@ -11,3 +11,7 @@ func SetChunkSize(n int64) (restore func()) {
 	chunkSize = n
 	return func() { chunkSize = old }
 }
+
+// SetAfterRank runs fn in TopTracks between its rank query and the next one (the credit vote or the count), so a
+// test can cancel the context or write in between.
+func SetAfterRank(s *Store, fn func(ctx context.Context)) { s.afterRank = fn }
