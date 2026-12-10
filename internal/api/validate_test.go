@@ -420,8 +420,11 @@ func TestValidationRefusesParametersThatArentUTF8(t *testing.T) {
 			t.Errorf("GET %s: the value leaked: %s %s", c.target, rec.Body.String(), buf.String())
 		}
 	}
-	// Valid UTF-8, encoded or not, passes; an undeclared parameter is not this check's business.
-	for _, target := range []string{"/labels/%C3%A9t%C3%A9?q=%E2%82%AC&kind=a&tags=%C3%A9", "/labels/ok?other=%FF"} {
+	// Valid UTF-8, encoded or not, passes; an undeclared parameter is not this check's business, nor is a key that
+	// only looks like a declared form parameter's deepObject key.
+	for _, target := range []string{
+		"/labels/%C3%A9t%C3%A9?q=%E2%82%AC&kind=a&tags=%C3%A9", "/labels/ok?other=%FF", "/labels/ok?q%5Bx%5D=%FF",
+	} {
 		if rec := serve(t, h, newReq(t, http.MethodGet, target, nil)); rec.Code != 200 {
 			t.Errorf("GET %s = %d, want 200: %s", target, rec.Code, rec.Body.String())
 		}
