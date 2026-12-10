@@ -2,10 +2,13 @@ package stats_test
 
 import (
 	"fmt"
+	"maps"
+	"math/rand/v2"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/services/stats"
 )
@@ -91,6 +94,71 @@ func TestHeatmapFloorsNegativeLocalTS(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantHeat(t, h, "1969-12-31 2 360", "1970-01-01 1 180")
+}
+
+// The heatmap walks only the days that have listens: years apart cost nothing, and a day whose every listen is
+// excluded is passed over, not shown empty.
+func TestHeatmapSkipsGapsAndExcludedDays(t *testing.T) {
+	f := newFixture(t)
+	f.add(
+		f.play("1971-05-04 08:00", "A", "Early", ""),
+		f.play("2025-03-01 10:00", "A", "Noise", ""),
+		f.play("2025-03-01 11:00", "A", "Noise", ""),
+		f.play("9998-12-30 23:00", "A", "Late", ""),
+		f.play("9998-12-30 23:30", "A", "Late", ""),
+	)
+	f.exclude("Noise")
+	h, err := f.svc.Heatmap(admin(t), allTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantHeat(t, h, "1971-05-04 1 180", "9998-12-30 2 360")
+}
+
+// The day walk agrees with a reference GROUP BY on the floored day over random listens: clustered so days repeat,
+// some excluded, around 1970 west of UTC, for all time and one year.
+func TestHeatmapMatchesReference(t *testing.T) {
+	f := newFixtureIn(t, "America/New_York", true)
+	rnd := rand.New(rand.NewPCG(7, 13)) //nolint:gosec // a fixed seed: reproducible test data, not secrets
+	var ls []listen.Raw
+	excluded := map[int]bool{}
+	for i := range 400 {
+		day := rnd.Int64N(60) * 9 // a few hundred days over about 1.5 years, several listens on most
+		at := time.Unix(day*86400+rnd.Int64N(86400), 0).UTC()
+		title := "T"
+		if rnd.IntN(5) == 0 {
+			title, excluded[i] = "Noise", true
+		}
+		ls = append(ls, f.playAt(at, "A", title, ""))
+	}
+	f.add(ls...)
+	f.exclude("Noise")
+	reference := func(year int) []string {
+		plays := map[int64]int64{}
+		for i, l := range ls {
+			sec, _ := l.ListenedAt.Int64()
+			_, off := time.Unix(sec, 0).In(f.loc).Zone()
+			local := sec + int64(off)
+			if excluded[i] || (year != 0 && time.Unix(local, 0).UTC().Year() != year) {
+				continue
+			}
+			plays[timeframe.DayOf(local)]++
+		}
+		out := []string{}
+		for _, d := range slices.Sorted(maps.Keys(plays)) {
+			out = append(out, fmt.Sprintf("%s %d %d", timeframe.Date(d), plays[d], plays[d]*180))
+		}
+		return out
+	}
+	for year, query := range map[int]stats.Query{0: allTime, 1970: q(timeframe.Year, "1970")} {
+		h, err := f.svc.Heatmap(admin(t), query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := heatDays(h), reference(year); !slices.Equal(got, want) {
+			t.Errorf("year %d: heatmap = %q, want %q", year, got, want)
+		}
+	}
 }
 
 func TestHeatmapBeforeSetup(t *testing.T) {

@@ -2049,6 +2049,11 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       runs of all-time and per-year (every year) top artists, releases and tracks and the heatmap against 250 ms, cold
       totals against 1 s, warm totals; `CASSETTA_BENCH_EXPORT` (a path to a real export, never committed) runs the
       same on it, reported without budgets. Done: the budgets met; numbers recorded in ADR-0013 (M7 measurements)
+- [x] 17a. Found by 17: the all-time heatmap's `GROUP BY` on the day sorted every listen (p95 255.6 ms at 1M, over
+      250 ms). The query now walks the days that have listens (each step one index seek, so a gap of years costs
+      nothing) and counts each day's slice of `listens_stats` in index order; no schema change. Tests: years apart and
+      an all-excluded day between; a dormant account's listens count nowhere; random listens around 1970 west of UTC
+      match a reference grouping. Done: green, p95 191.9 ms
 - [ ] 18. Docs: README (stats), architecture, ADR-0013 M7 measurements, docs/api/openapi.yaml descriptions, this file
 - [ ] Review: `/code-review`, a fresh `bug-reviewer` pass per area (domain/timeframe + validator; services/stats +
       its persistence; API + wiring + warm hooks); `/security-review` (guest visibility)
