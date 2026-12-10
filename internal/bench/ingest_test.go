@@ -60,12 +60,12 @@ func TestBenchIngest(t *testing.T) {
 	start := time.Now()
 	for l := range cfg.Listen {
 		if batch = append(batch, l); len(batch) == batchSize {
-			inserted += ingestBatch(ctx, t, svc, listen.OriginExport, batch)
+			inserted += ingestBatch(ctx, t, svc, batch)
 			last, batch = batch, nil
 		}
 	}
 	if len(batch) > 0 {
-		inserted += ingestBatch(ctx, t, svc, listen.OriginExport, batch)
+		inserted += ingestBatch(ctx, t, svc, batch)
 	}
 	elapsed := time.Since(start)
 	rate := float64(inserted) / elapsed.Seconds()
@@ -126,9 +126,9 @@ func TestBenchIngest(t *testing.T) {
 	}
 }
 
-func ingestBatch(ctx context.Context, t *testing.T, svc *ingest.Service, origin listen.Origin, batch []listen.Raw) int {
+func ingestBatch(ctx context.Context, t *testing.T, svc *ingest.Service, batch []listen.Raw) int {
 	t.Helper()
-	res, err := svc.IngestBatch(ctx, 1, origin, batch)
+	res, err := svc.IngestBatch(ctx, 1, listen.OriginExport, batch)
 	if err != nil {
 		t.Fatal(err)
 	}
