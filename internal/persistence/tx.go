@@ -25,6 +25,11 @@ type Writer interface {
 	// Write runs fn in one write transaction: committed when fn returns nil, rolled back otherwise. fn must use
 	// only tx: there is one writer connection, so another write through the store would wait for it forever.
 	Write(ctx context.Context, fn func(Tx) error) error
+	GenerationReader
+}
+
+// GenerationReader reads the cache generation.
+type GenerationReader interface {
 	// DBGeneration reads db_generation from the database (ADR-0013), so a bump by another process is seen too.
 	DBGeneration(ctx context.Context) (int64, error)
 }

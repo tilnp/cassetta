@@ -32,7 +32,7 @@ func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 	out := Streaks{Range: sc.rng}
 	var days []int64
 	if sc.found {
-		counts, err := s.store.Heatmap(ctx, sc.read)
+		counts, err := s.heatmap(ctx, sc)
 		if err != nil {
 			return Streaks{}, err
 		}
