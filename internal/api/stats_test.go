@@ -165,6 +165,41 @@ func TestStatsThroughTheAPI(t *testing.T) {
 	}
 }
 
+// A track entry carries its credit: a guest's request for a chart with the duet "Alpha, Hush" (Hush hidden) shows
+// only Alpha, the admin's both (ADR-0012 amendment).
+func TestStatsTrackCreditForGuests(t *testing.T) {
+	h := statsHandler(t)
+	type ref struct {
+		ID   int64
+		Name string
+	}
+	for _, tc := range []struct {
+		asAdmin bool
+		want    []string
+	}{{false, []string{"Alpha"}}, {true, []string{"Alpha", "Hush"}}, {false, []string{"Alpha"}}} {
+		var tracks struct {
+			Tracks []struct {
+				Name   string
+				Credit []ref
+			}
+		}
+		if code := getStats(t, h, "/api/stats/top-tracks?timeframe=all-time", tc.asAdmin, &tracks); code != 200 {
+			t.Fatalf("top tracks: %d", code)
+		}
+		duet := tracks.Tracks[0]
+		names := make([]string, len(duet.Credit))
+		for i, a := range duet.Credit {
+			if a.ID == 0 {
+				t.Fatalf("a credited artist without an id: %+v", duet)
+			}
+			names[i] = a.Name
+		}
+		if duet.Name != "Duet" || !slices.Equal(names, tc.want) {
+			t.Fatalf("admin %v: %s credited %q, want Duet credited %q", tc.asAdmin, duet.Name, names, tc.want)
+		}
+	}
+}
+
 // Every stats operation refuses a guest a kind the setting hides (by default only month, year and all time are
 // shown) with 403; the admin may use it.
 func TestStatsGuestHiddenTimeframeIs403(t *testing.T) {

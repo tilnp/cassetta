@@ -2125,7 +2125,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
       green
 - [x] 22. Service: a guest's track titles without feat. parts (`keys.TrackDisplay`), the admin's as stored. Test:
       "Song (feat. Hidden)" shows a guest "Song", the admin the whole title; the cache unchanged. Done: green
-- [ ] 23. Spec first: `TrackEntry.credit` (an `EntityRef` list, credit order) and the descriptions; `make gen`; the
+- [x] 23. Spec first: `TrackEntry.credit` (an `EntityRef` list, credit order) and the descriptions; `make gen`; the
       handler maps it. Test through the handler with the real service: a guest's top tracks with "Visible, Hidden"
       answer the credit [Visible], the admin's [Visible, Hidden]; the bodies match the schema. Done: green
 - [ ] 24. `make bench`: top tracks still within 250 ms p95 at 1M with the credit; ADR-0013's M7 measurements
