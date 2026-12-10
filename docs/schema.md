@@ -151,7 +151,9 @@ CREATE TABLE listens (
 CREATE INDEX listens_stats   ON listens(account_id, local_ts, excluded, track_id, release_id, credit_id, duration_ms);
 -- ADR-0013: covering per-entity indexes. Long ranges and all-time top lists group in index order (no temp B-tree);
 -- short ranges and the heatmap use listens_stats. The planner chooses, so keep statistics fresh (ANALYZE/optimize).
-CREATE INDEX listens_track   ON listens(account_id, track_id,   local_ts, excluded, duration_ms);
+CREATE INDEX listens_track   ON listens(account_id, track_id,   credit_id, local_ts, excluded, duration_ms);
+-- credit_id after track_id (00003, M7): top tracks group per track and credit in index order, so each track's
+-- credit (the one with the most plays in the range, ADR-0012 amendment) comes from the same scan.
 CREATE INDEX listens_release ON listens(account_id, release_id, local_ts, excluded, duration_ms);
 CREATE INDEX listens_credit  ON listens(account_id, credit_id,  local_ts, excluded, duration_ms);
 

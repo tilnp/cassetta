@@ -2067,13 +2067,15 @@ p95 over 20 runs, per year the worst year. Every budget met (ADR-0013 M7 measure
 
 | p95 | 1M all time | 1M per year | export all time | export per year | budget |
 |---|---|---|---|---|---|
-| top artists | 119.7 ms | 50.4 ms | 28.0 ms | 18.6 ms | 250 ms |
-| top releases | 117.3 ms | 55.7 ms | 32.2 ms | 20.9 ms | 250 ms |
-| top tracks | 179.4 ms | 88.3 ms | 34.9 ms | 22.5 ms | 250 ms |
-| heatmap | 191.9 ms | 26.5 ms | 14.5 ms | 7.7 ms | 250 ms |
-| totals, cold | 351.4 ms | 133.1 ms | 46.1 ms | 32.7 ms | 1 s |
+| top artists | 119.4 ms | 50.2 ms | 27.9 ms | 18.9 ms | 250 ms |
+| top releases | 117.6 ms | 55.8 ms | 32.8 ms | 21.1 ms | 250 ms |
+| top tracks (with each entry's credit) | 212.3 ms | 105.5 ms | 44.1 ms | 28.2 ms | 250 ms |
+| heatmap | 193.4 ms | 26.3 ms | 14.9 ms | 7.7 ms | 250 ms |
+| totals, cold | 351.7 ms | 151.1 ms | 47.6 ms | 32.9 ms | 1 s |
 | totals, warm (admin, guest) | < 0.1 ms | | < 0.1 ms | | |
 
+Re-run after slice 24a (each top track's credit). Before the credit, top tracks measured 179.4 ms all time and
+88.3 ms per year, the cold totals per year 133.1 ms.
 The all-time heatmap first measured 255.6 ms (over); slice 17a fixed it without a schema change.
 
 ### Review (2026-12-10)
@@ -2128,8 +2130,15 @@ returns every credited artist with its hidden flag, the service filters a copy f
 - [x] 23. Spec first: `TrackEntry.credit` (an `EntityRef` list, credit order) and the descriptions; `make gen`; the
       handler maps it. Test through the handler with the real service: a guest's top tracks with "Visible, Hidden"
       answer the credit [Visible], the admin's [Visible, Hidden]; the bodies match the schema. Done: green
-- [ ] 24. `make bench`: top tracks still within 250 ms p95 at 1M with the credit; ADR-0013's M7 measurements
+- [x] 24. `make bench`: top tracks still within 250 ms p95 at 1M with the credit; ADR-0013's M7 measurements
       updated. Done: the budget met
+- [x] 24a. Found by 24: the credit vote read the table row of every play of each page track (`listens_track` doesn't
+      cover `credit_id`): all-time top tracks p95 717.2 ms at 1M (was 179.4 ms), per year 152.6 ms. Appending
+      `credit_id` to the index: 264.6 ms, still over. Migration 00003 rebuilds `listens_track` as `(account_id,
+      track_id, credit_id, local_ts, excluded, duration_ms)`, and top tracks group per track and credit in one scan,
+      in index order, then vote each track's credit with one `MAX` over the groups (more plays, then the lower credit
+      id). Tests: 00003's index columns; 00002's rows survive 00003; slice 19's tests unchanged (the plan depends on
+      ANALYZE's statistics, so `make bench` checks it at 1M). Done: green, 212.3 ms (ADR-0013 M7 measurements)
 - [ ] 25. Docs: ADR-0012 amendment, the CLAUDE.md digest, README, questions 29 and 30 settled, the handoff, the PR
       description. Done: `make check` green
 

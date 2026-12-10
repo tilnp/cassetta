@@ -78,7 +78,9 @@ Other measurements: rebuilding `local_ts` for 1M rows after a timezone change ta
 Accepted by the owner after the benchmark above:
 
 1. **Covering per-entity indexes** replace the narrow ones: `(account_id, track_id, local_ts, excluded, duration_ms)`,
-   and the same for `release_id` and `credit_id`. The `stats` index stays, for short ranges and the heatmap.
+   and the same for `release_id` and `credit_id`. The `stats` index stays, for short ranges and the heatmap. M7
+   (migration 00003) puts `credit_id` right after `track_id` in the track index, for each top track's credit (see
+   the M7 measurements).
 2. **Stay on modernc.org/sqlite** (static build, no cgo). The covering indexes meet the budget without the cgo driver.
 3. `ANALYZE` after an import and `PRAGMA optimize` after a sync or Apply, so the planner keeps choosing the right
    index per range (ADR-0003). Extended in the PR #1 review: `ANALYZE` after every bulk operation (import,
@@ -114,17 +116,18 @@ benchmarks to it (below).
 ## M7 measurements (2026-12-10)
 
 `make bench` (`TestBenchStats`) on the development machine: 1M `synth.M0(1)` listens ingested as an import leaves
-them (ingest 67.6 s, `ANALYZE` 1.1 s), then each query 20 times after one warm-up run; p95 by nearest rank. The
+them (ingest 69.5 s, `ANALYZE` 1.1 s), then each query 20 times after one warm-up run; p95 by nearest rank. The
 charts and the heatmap are timed on the store (the queries themselves), the cold totals too; the warm totals through
-the service, a cache hit. Per year is the worst of every year in the data.
+the service, a cache hit. Per year is the worst of every year in the data. Re-run after each top track gained its
+credit (ADR-0012 amendment, below); ingest 14,436 listens/s.
 
 | p95 at 1M listens | All time | Per year (worst) | Budget |
 |---|---|---|---|
-| top artists | 119.7 ms | 50.4 ms | 250 ms |
-| top releases | 117.3 ms | 55.7 ms | 250 ms |
-| top tracks | 179.4 ms | 88.3 ms | 250 ms |
-| heatmap | 191.9 ms | 26.5 ms | 250 ms |
-| totals, cold | 351.4 ms | 133.1 ms | 1 s |
+| top artists | 119.4 ms | 50.2 ms | 250 ms |
+| top releases | 117.6 ms | 55.8 ms | 250 ms |
+| top tracks (with each entry's credit) | 212.3 ms | 105.5 ms | 250 ms |
+| heatmap | 193.4 ms | 26.3 ms | 250 ms |
+| totals, cold | 351.7 ms | 151.1 ms | 1 s |
 | totals, warm (admin and guest) | < 0.1 ms | | |
 
 All budgets met. The heatmap first missed its budget (255.6 ms all time): its `GROUP BY` on the computed day sorts
@@ -133,16 +136,23 @@ that have listens instead: each step seeks the first listen of a later day in `l
 costs one seek and the walk is bounded by the listens, not the calendar, and each day's slice is counted in index
 order. No index or schema change, no rollup (point 5 stands).
 
+Each top track's credit is the one with the most plays of it in the range. Voted per page entry over the old track
+index, it read the row of every play of the page's tracks (the synthetic data's top 50 hold half of all listens):
+717.2 ms all time. With `credit_id` appended to the index, 264.6 ms. With `credit_id` right after `track_id` (migration
+00003), one scan groups the plays per track and credit in index order and the vote is one `MAX` per track over those
+groups: 212.3 ms (179.4 ms without a credit), per year 105.5 ms (88.3 ms). The other operations are unchanged except
+the cold totals per year (133.1 ms before), which count the distinct tracks over the reordered index.
+
 `TestBenchStatsExport` runs the same on a real ListenBrainz export (`CASSETTA_BENCH_EXPORT`, kept in `local/`) of
 65,848 listens, imported through the import service; reported, not enforced:
 
 | p95, real export | All time | Per year (worst) |
 |---|---|---|
-| top artists | 28.0 ms | 18.6 ms |
-| top releases | 32.2 ms | 20.9 ms |
-| top tracks | 34.9 ms | 22.5 ms |
-| heatmap | 14.5 ms | 7.7 ms |
-| totals, cold | 46.1 ms | 32.7 ms |
+| top artists | 27.9 ms | 18.9 ms |
+| top releases | 32.8 ms | 21.1 ms |
+| top tracks (with each entry's credit) | 44.1 ms | 28.2 ms |
+| heatmap | 14.9 ms | 7.7 ms |
+| totals, cold | 47.6 ms | 32.9 ms |
 | totals, warm (admin and guest) | < 0.1 ms | |
 
 ## Consequences
