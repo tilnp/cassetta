@@ -2160,7 +2160,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
       page's tracks only, over `listens_track` (grouped per credit in index order): 240.0 ms at 1M. 24a's single
       pass (212.3 ms) packed the tie into `MAX(plays × 2^32 − credit_id)`, which needs ids; ADR-0013 records the
       variants measured
-- [ ] 28. `WithoutFeats` takes the raw spelling only when it cleans to the cleaned result (a dash variant such as
+- [x] 28. `WithoutFeats` takes the raw spelling only when it cleans to the cleaned result (a dash variant such as
       U+2010 before a part is left dangling in the raw title). Test: "Song \u2010 (feat. X)" is "Song". Done: green
 - [ ] 29. The migrations README: 00003 puts `credit_id` right after `track_id`. Done: written
 
