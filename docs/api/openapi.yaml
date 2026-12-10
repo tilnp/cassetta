@@ -620,7 +620,8 @@ paths:
       description: |
         The timeframe's releases ranked by plays; listens without a release don't count. A hidden release, or one whose
         album artist is hidden, is left out (ADR-0012). A guest's `name` is the title without its feat. parts, so it
-        never names a hidden artist; the admin sees the title as stored (ADR-0012 amendment).
+        never names a hidden artist ("Untitled release" when nothing else is left); the admin sees the title as stored
+        (ADR-0012 amendment).
       security: [{}, {session: []}]
       parameters:
         - $ref: "#/components/parameters/Timeframe"
@@ -1211,7 +1212,7 @@ components:
                 The credited artists, in credit order (ADR-0008), of the track's credit with the most counted plays in the
                 timeframe (a tie: the one heard first there). A guest's leaves out hidden artists, so a charted
                 collaboration never reveals a hidden co-artist; a guest's `name` is the title without its feat. parts
-                (ADR-0012 amendment). The admin sees every credited artist and the title as stored.
+                ("Untitled track" when nothing else is left; ADR-0012 amendment). The admin sees every credited artist and the title as stored.
               type: array
               items:
                 $ref: "#/components/schemas/EntityRef"

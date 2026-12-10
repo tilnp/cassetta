@@ -28,8 +28,11 @@ func TestWithoutFeats(t *testing.T) {
 		// A dash variant the raw title's dash rule doesn't know is dropped with the part, in the cleaned form.
 		{"Song \u2010 (feat. X)", "Song"},
 		{"Song \u2212 feat. X", "Song"},
-		// A title that is only a feat. part stays whole: a title is never blank.
-		{"(feat. Hidden)", "(feat. Hidden)"},
+		// A title that is only feat. parts is left empty: the caller names it (a guest sees "Untitled track", Q31).
+		{"(feat. Hidden)", ""},
+		{"feat. Hidden", "feat. Hidden"}, // not a feat. part to the key: an unbracketed one follows a word (ADR-0010)
+		{"(feat. A) [ft. B]", ""},
+		{"(feat.\u200b Hidden)", ""},
 		// The key falls back to the whole title here (nothing is left once the tag goes too), the display doesn't.
 		{"(feat. Hidden) (Remastered)", "(Remastered)"},
 		{"", ""},

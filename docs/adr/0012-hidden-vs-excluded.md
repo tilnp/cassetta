@@ -49,14 +49,19 @@ those would name a hidden artist where a guest sees it, against "a count never r
   release, in any response) leaves hidden and excluded artists out, so a visible collaboration never reveals a
   hidden co-artist. The admin sees every credited artist.
 - **Titles for guests:** a title's feat. part is a credit string too, so a guest sees track and release titles
-  without their feat. parts (`keys.WithoutFeats`, the submitted spelling kept; a title that would be left blank
-  stays whole), always, not only when a featured artist is hidden: which titles were shortened would itself point
-  at hidden artists. A track's credit list names the featured artists a guest may see. The admin sees the titles as
-  stored.
+  without their feat. parts (`keys.WithoutFeats`, the submitted spelling kept), always, not only when a featured
+  artist is hidden: which titles were shortened would itself point at hidden artists. A track's credit list names
+  the featured artists a guest may see. The admin sees the titles as stored.
+- **A title that is nothing but feat. parts** (owner, 2026-12-10, open question 31), such as "(feat. Hidden)", would
+  be empty without them: a guest sees it as "Untitled track", never as stored, which would name the featured artist
+  (such a title's key falls back to the whole title, so that artist isn't even credited). A release title is
+  filtered by the same function, so it shows a guest "Untitled release" (the same rule for the other title a guest
+  sees). The admin sees the title as stored.
 - **Which credit a track shows** (M7, top tracks): the credit with the most counted plays of the track in the
   timeframe; a tie goes to the credit heard first there (the owner's "first created", in a form a rebuild keeps:
   ids don't survive one, ADR-0028), then to the credit's identity (raw name, artist names, MusicBrainz artists, title
-  feats) in byte order. Its artists are shown in credit order (ADR-0008).
+  feats) in byte order; the owner confirmed this tie rule on 2026-12-10 (PR #8). Its artists are shown in credit
+  order (ADR-0008).
   A release shows only its album artist, never hidden in a chart a guest sees; a release credit list added later
   follows the rule above.
 - The result cache stays role-free (ADR-0013): the store returns every credited artist with its visibility, and the
