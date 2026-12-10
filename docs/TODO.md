@@ -2145,11 +2145,13 @@ returns every credited artist with its hidden flag, the service filters a copy f
       ANALYZE's statistics, so `make bench` checks it at 1M). Done: green, 212.3 ms (ADR-0013 M7 measurements)
 - [x] 25. Docs: ADR-0012 amendment, the CLAUDE.md digest, README, questions 29 and 30 settled, the handoff, the PR
       description. Done: `make check` green
-- [ ] Review of slices 19 to 25 (`/code-review`, 2026-12-10): 6 findings. Fixed below, each with a failing test
+- [x] Review of slices 19 to 25 (`/code-review`, 2026-12-10): 6 findings. Fixed below, each with a failing test
       first: release titles (26), a tie decided by credit ids, which a rebuild doesn't keep (27, ADR-0028), dash
       variants (28), the migrations README's wording (29). Not fixed: a title that is only a feat. part stays whole
       for guests (question 31, the owner's call); ties among entries a guest sees with shortened titles are ordered by
-      the stored title (shows that a suffix went, never a name: accepted).
+      the stored title (shows that a suffix went, never a name: accepted). `/security-review` of slices 19 to 29: no
+      finding at its bar; checked parameterized SQL, the fail-closed role check (any role but admin is filtered), the
+      role-free cache (the guest copy never writes the cached slices), excluded artists filtered with hidden ones.
 - [x] 26. A guest's release titles without feat. parts too ("Song (feat. Hidden) - Single" names the artist: a credit
       string of a release, ADR-0012 amendment); `keys.TrackDisplay` becomes `keys.WithoutFeats`, for any title.
       Test: a guest's top releases show "Song - Single", the admin's the whole title, the cache unchanged. Done: green
@@ -2176,8 +2178,11 @@ returns every credited artist with its hidden flag, the service filters a copy f
 - **Questions 29 and 30** (owner, 2026-12-10): slices 19 to 25 above. Each top track carries its most-played credit
   in the timeframe; a guest's leaves hidden artists out and a guest's track titles drop their feat. parts; migration
   00003 reorders `listens_track` for it (top tracks 212.3 ms at 1M, budget 250 ms). `make check` and `make bench`
-  green; PR #8's description updated.
-- **Open:** none for M7. For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
+  green; PR #8's description updated. A credit tie goes to the credit heard first, not the lowest id (ADR-0028).
+- **Review:** `/code-review` of slices 19 to 25 (6 findings: 4 fixed in slices 26 to 29, 2 accepted or asked, see
+  above); `/security-review`: no finding. `make bench` after slice 27: every budget met, top tracks 240.0 ms all time
+  at 1M (10 ms under the budget).
+- **Open:** question 31 (a title that is only a feat. part). For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
   released. For M8: a guest's track titles come without feat. parts; the frontend shows the credit list.
 
 ## M8 Frontend, iteration 1
@@ -2250,7 +2255,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2286,3 +2291,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 28 | A full sync keeps the stored listens of a second with more than 1,000 listens, because LB wasn't asked for them all (ADR-0017). One of them whose LB copy *was* fetched, but malformed, is kept too, and its rejection also counts: `local + rejected` is then one above LB's count (a false `lbBehind` of 1, hiding a shortfall of 1; the swap's own count check is unaffected). Keep it and leave its rejection out of the comparison with LB's count, or remove it as in any other second (LB's copy doesn't decode)? | Kept, and its malformed copy not counted as rejected: the same listen, already counted as stored (owner, 2026-12-10; ADR-0017 amendment) | settled |
 | 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Yes, the M7 default confirmed: left out of its chart and of a guest's distinct counts; its listens still count for every other entity and in plays and time. A co-artist of a credit is not "filed under". Added: a guest never sees a hidden artist in a credit list or credit string, so a visible collab doesn't reveal a hidden featured artist; the admin sees both (owner, 2026-12-10; ADR-0012 amendment) | settled |
 | 30 | Top tracks carried no credit, and a track title's feat. part ("Song (feat. Hidden)") names an artist too. (a) Which credit does a track entry show? (b) How are feat. parts in titles handled for guests? | (a) The credit with the most counted plays of the track in the timeframe, a tie to the credit first created (kept as "heard first in the timeframe, then by identity": ids don't survive a rebuild, ADR-0028; slice 27); (b) a guest always sees track titles without their feat. parts (`keys.TrackDisplay`), the admin as stored (owner, 2026-12-10; ADR-0012 amendment) | settled |
+| 31 | `keys.WithoutFeats` keeps a title that would be left blank whole, so a guest sees a track titled only "(feat. Hidden)" as it is, naming the hidden artist (the credit leaves the artist out; such a title's key falls back to the whole title, so its feat. part isn't even credited). Show it as is (a title is never blank), drop the names ("(feat.)"), or show something else? | Default applied: as is (rare: the whole title is one feat. part) | open |
