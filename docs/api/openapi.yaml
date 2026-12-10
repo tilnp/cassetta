@@ -619,7 +619,8 @@ paths:
       summary: Top releases
       description: |
         The timeframe's releases ranked by plays; listens without a release don't count. A hidden release, or one whose
-        album artist is hidden, is left out (ADR-0012).
+        album artist is hidden, is left out (ADR-0012). A guest's `name` is the title without its feat. parts, so it
+        never names a hidden artist; the admin sees the title as stored (ADR-0012 amendment).
       security: [{}, {session: []}]
       parameters:
         - $ref: "#/components/parameters/Timeframe"

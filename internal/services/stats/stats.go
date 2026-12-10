@@ -201,15 +201,15 @@ func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
 	if err != nil || access.RoleOf(ctx) == access.Admin {
 		return c, err
 	}
-	return guestTracks(c), nil
+	return forGuests(c), nil
 }
 
-// guestTracks is a track chart as a guest sees it: a copy, so the cached chart, which serves the admin too, stays
-// as read.
-func guestTracks(c Chart) Chart {
+// forGuests is a track or release chart as a guest sees it: titles without feat. parts, credits without hidden
+// artists. A copy, so the cached chart, which serves the admin too, stays as read.
+func forGuests(c Chart) Chart {
 	entries := make([]Entry, len(c.Entries))
 	for i, e := range c.Entries {
-		e.Name, e.Credit = keys.TrackDisplay(e.Name), shownArtists(e.Credit)
+		e.Name, e.Credit = keys.WithoutFeats(e.Name), shownArtists(e.Credit)
 		entries[i] = e
 	}
 	c.Entries = entries
@@ -228,9 +228,14 @@ func shownArtists(in []persistence.CreditedArtist) []persistence.CreditedArtist 
 }
 
 // TopReleases ranks the timeframe's releases by plays; listens without a release don't count. A hidden release, or
-// one of a hidden album artist, is left out (ADR-0012).
+// one of a hidden album artist, is left out (ADR-0012). A guest's titles leave out their feat. parts, a credit
+// string that could name a hidden artist (ADR-0012 amendment).
 func (s *Service) TopReleases(ctx context.Context, q Query) (Chart, error) {
-	return s.chart(ctx, "top-releases", q, s.store.TopReleases)
+	c, err := s.chart(ctx, "top-releases", q, s.store.TopReleases)
+	if err != nil || access.RoleOf(ctx) == access.Admin {
+		return c, err
+	}
+	return forGuests(c), nil
 }
 
 // Heatmap is a resolved timeframe's local days with plays.

@@ -6,9 +6,9 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/keys"
 )
 
-// TrackDisplay is the title as a guest sees it: without the feat. parts the track key strips, so a title never names
+// WithoutFeats is a title as a guest sees it: without the feat. parts the track key strips, so a title never names
 // an artist the credit leaves out (ADR-0012 amendment). The submitted spelling stays where it can.
-func TestTrackDisplay(t *testing.T) {
+func TestWithoutFeats(t *testing.T) {
 	for _, tc := range []struct{ in, want string }{
 		{"Song", "Song"},
 		{"Song  Title", "Song  Title"}, // no feat. part: the title as is, spaces included
@@ -31,8 +31,8 @@ func TestTrackDisplay(t *testing.T) {
 		{"(feat. Hidden) (Remastered)", "(Remastered)"},
 		{"", ""},
 	} {
-		if got := keys.TrackDisplay(tc.in); got != tc.want {
-			t.Errorf("TrackDisplay(%q) = %q, want %q", tc.in, got, tc.want)
+		if got := keys.WithoutFeats(tc.in); got != tc.want {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }

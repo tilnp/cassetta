@@ -23,7 +23,7 @@ func stripFeats(s string) (rest string, feats []string) {
 }
 
 // blankFeats is stripFeats before the clean: s with its feat. parts and their dangling dashes blanked, and each
-// part's raw text. It works on any string, cleaned or not (TrackDisplay keeps the submitted spelling).
+// part's raw text. It works on any string, cleaned or not (WithoutFeats keeps the submitted spelling).
 func blankFeats(s string) (b []byte, feats []string) {
 	type part struct {
 		from, to int
