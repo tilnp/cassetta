@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
@@ -208,6 +209,38 @@ func (s *Service) Heatmap(ctx context.Context, q Query) (Heatmap, error) {
 	}
 	if out.Days, err = s.store.Heatmap(ctx, sc.read); err != nil {
 		return Heatmap{}, err
+	}
+	return out, nil
+}
+
+// Totals are a resolved timeframe's plays, listening time and distinct artists, releases and tracks, as the caller
+// may see them.
+type Totals struct {
+	Range      timeframe.Range
+	Plays      int64
+	DurationMS int64
+	persistence.Distinct
+}
+
+// Totals sums the timeframe's plays and listening time (hidden entities' listens included, excluded ones not) and
+// counts its distinct artists, releases and tracks: the admin's counts include hidden entities, a guest's leave out
+// what the charts leave out, so a count never reveals a hidden entity (ADR-0012).
+func (s *Service) Totals(ctx context.Context, q Query) (Totals, error) {
+	sc, err := s.resolve(ctx, q)
+	if err != nil {
+		return Totals{}, err
+	}
+	out := Totals{Range: sc.rng}
+	if !sc.found {
+		return out, nil
+	}
+	t, err := s.store.Totals(ctx, sc.read)
+	if err != nil {
+		return Totals{}, err
+	}
+	out.Plays, out.DurationMS, out.Distinct = t.Plays, t.DurationMS, t.Shown
+	if access.RoleOf(ctx) == access.Admin {
+		out.Distinct = t.All
 	}
 	return out, nil
 }
