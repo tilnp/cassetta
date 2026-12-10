@@ -2003,7 +2003,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       after local midnight; New Year; `DayOf(-1)` = −1. Done: green
 - [x] 3. Fuzz `FuzzTimeframe` (ADR-0023): any kind, anchor, from, to and now: no panic; every accepted input gives
       Start < End and first day ≤ last day. Done: `go test -fuzz` runs a minute clean; seeds in the normal run
-- [ ] 4. A string query or path parameter that isn't valid UTF-8 after percent-decoding is a 400 naming it (rule
+- [x] 4. A string query or path parameter that isn't valid UTF-8 after percent-decoding is a 400 naming it (rule
       `utf8`), before kin-openapi, whose pattern and enum checks see replacement characters: the generated binder
       would pass it on altered or as is. Tests per kind on a spec with a string query and a string path parameter:
       `%FF` → 400 `{path: name, rule: utf8}`; valid UTF-8 passes; the log line doesn't quote it. Done: green

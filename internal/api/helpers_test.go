@@ -20,3 +20,14 @@ func serve(t *testing.T, h http.Handler, r *http.Request) *httptest.ResponseReco
 	h.ServeHTTP(rec, r)
 	return rec
 }
+
+// problemFields lists a 400 problem's errors as path:rule.
+func problemFields(t *testing.T, rec *httptest.ResponseRecorder) []string {
+	t.Helper()
+	p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+	got := []string{}
+	for _, e := range p.Errors {
+		got = append(got, e.Path+":"+e.Rule)
+	}
+	return got
+}

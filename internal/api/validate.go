@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -90,6 +91,10 @@ func (v *Validator) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		notePattern(r, route.Method+" "+route.Path) // the generated route's pattern, also when validation rejects
+		if err := checkUTF8Params(r, route, params); err != nil {
+			v.ew.Write(w, r, err)
+			return
+		}
 		stream, vr := streamed(route), r
 		if stream {
 			if err := checkMediaType(r, route); err != nil {
@@ -340,4 +345,40 @@ func property(s *openapi3.Schema, name string) *openapi3.Schema {
 		}
 	}
 	return nil
+}
+
+// checkUTF8Params refuses a declared path or query parameter whose value, or deepObject key, isn't UTF-8 once
+// percent-decoded: a 400 naming the parameter (rule utf8), never the value. It runs before kin-openapi, whose
+// pattern and enum checks would see replacement characters, while the generated binder hands the bytes on as they
+// are. Undeclared query parameters are left alone: nothing reads them.
+func checkUTF8Params(r *http.Request, route *routers.Route, path map[string]string) error {
+	c := &collector{}
+	params := append(slices.Clone(route.PathItem.Parameters), route.Operation.Parameters...)
+	query := r.URL.Query()
+	for _, in := range []string{openapi3.ParameterInPath, openapi3.ParameterInQuery} {
+		for _, ref := range params {
+			if ref == nil || ref.Value == nil || ref.Value.In != in {
+				continue
+			}
+			name := ref.Value.Name
+			if in == openapi3.ParameterInPath {
+				if v, ok := path[name]; ok && !utf8.ValidString(v) {
+					c.add(name, "utf8")
+				}
+				continue
+			}
+			for key, vals := range query {
+				if key != name && !strings.HasPrefix(key, name+"[") {
+					continue
+				}
+				if !utf8.ValidString(key) || slices.ContainsFunc(vals, func(v string) bool { return !utf8.ValidString(v) }) {
+					c.add(name, "utf8")
+				}
+			}
+		}
+	}
+	if c.fields == nil {
+		return nil
+	}
+	return &errs.ValidationError{Fields: c.fields}
 }
