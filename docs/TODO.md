@@ -2103,6 +2103,36 @@ warm hooks in the import and sync jobs. Every coverage manifest is complete. Eac
 - **`bug-reviewer` pass 3** (fresh, on the import and sync warm-up): no critical or major finding, so the review
   ends here. Below 50: test hooks that call `t.Fatal` on the job's goroutine (30, test-only).
 
+### Questions 29 and 30 (owner, 2026-12-10, PR #8)
+
+Q29 confirmed the default (a track or release filed under a hidden artist is hidden from charts and guests' distinct
+counts). New with it: a guest never sees a hidden artist in a credit. A track entry gains its credit; the owner chose
+which one (Q30a) and that a guest's track titles drop their feat. parts (Q30b). The cache stays role-free: the store
+returns every credited artist with its hidden flag, the service filters a copy for guests.
+
+- [ ] 19. Persistence `TopTracks`: each entry's `Credit`, the track's credit with the most counted plays in the
+      range (a tie: the lowest credit id), its artists in position order (id, display name, hidden). Tests (real
+      SQLite, admin): a track played twice as "Visible, Hidden" and once as "Visible" has [Visible, Hidden]; a tie
+      takes the earlier credit; the range decides (a month whose plays are all "Visible" has [Visible]); excluded
+      listens don't vote; a page and offset keep each entry's credit. Done: green
+- [ ] 20. Service: for a guest, a track entry's credit leaves hidden artists out; the admin sees every one; the
+      cached entry is never changed (guest, then admin, then guest). Test: the chart with "Visible, Hidden" shows a
+      guest [Visible], the admin [Visible, Hidden]. Done: green
+- [ ] 21. `keys.TrackDisplay(title)`: the title without its feat. parts, the submitted spelling kept where it can be
+      (the cleaned form only when the raw title hides a part the key finds); no feat. part → the title as is; a
+      title that is only a feat. part stays whole (the key falls back the same way). Tests: a table (bracketed,
+      inline, several parts, kept tags, curly quotes kept, a part behind a format character, only a feat.). Done:
+      green
+- [ ] 22. Service: a guest's track titles without feat. parts (`keys.TrackDisplay`), the admin's as stored. Test:
+      "Song (feat. Hidden)" shows a guest "Song", the admin the whole title; the cache unchanged. Done: green
+- [ ] 23. Spec first: `TrackEntry.credit` (an `EntityRef` list, credit order) and the descriptions; `make gen`; the
+      handler maps it. Test through the handler with the real service: a guest's top tracks with "Visible, Hidden"
+      answer the credit [Visible], the admin's [Visible, Hidden]; the bodies match the schema. Done: green
+- [ ] 24. `make bench`: top tracks still within 250 ms p95 at 1M with the credit; ADR-0013's M7 measurements
+      updated. Done: the budget met
+- [ ] 25. Docs: ADR-0012 amendment, the CLAUDE.md digest, README, questions 29 and 30 settled, the handoff, the PR
+      description. Done: `make check` green
+
 ### Handoff (M7, 2026-12-10)
 
 - **Done:** every slice (1 to 18, 17a) and the review above. The server answers `GET /api/stats/top-artists`,
