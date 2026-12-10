@@ -12,10 +12,14 @@ import (
 )
 
 // Listen is a listen a walk yields: decoded, or Malformed when it isn't a listen object of the expected types
-// (listen.DecodeLB), to be counted as rejected.
+// (listen.DecodeLB), to be counted as rejected. A malformed listen whose time and msid read is Identified: ListenedAt
+// and RecordingMSID are its identity (ADR-0006), else zero.
 type Listen struct {
-	Raw       listen.Raw
-	Malformed bool
+	Raw           listen.Raw
+	Malformed     bool
+	Identified    bool
+	ListenedAt    int64
+	RecordingMSID string
 }
 
 // Window bounds a walk: listens before Before (no bound when 0) back to Since. The walk stops once a page reaches
@@ -122,7 +126,11 @@ func decode(b json.RawMessage) entry {
 	if err != nil { // its time, if it reads, still pages and bounds the walk
 		ts, known := listen.ListenedAtOfLB(b)
 		e := entry{Listen: Listen{Malformed: true}, ts: ts, known: known}
-		e.key = key("malformed", e, listen.RecordingMSIDOfLB(b), b)
+		msid := listen.RecordingMSIDOfLB(b)
+		if known && msid != "" {
+			e.Identified, e.ListenedAt, e.RecordingMSID = true, ts, msid
+		}
+		e.key = key("malformed", e, msid, b)
 		return e
 	}
 	e := entry{Listen: Listen{Raw: raw}}
