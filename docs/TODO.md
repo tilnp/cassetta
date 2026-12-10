@@ -2040,7 +2040,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       Done: green
 - [x] 14. Spec first: the six operations, shared parameters and schemas in `docs/api/openapi.yaml`; the rule list;
       `make gen`; the handlers answer 503 until slice 15. Done: the spec lint tests green
-- [ ] 15. Handlers. Tests through the handler with the real service: each operation as a guest and as the admin;
+- [x] 15. Handlers. Tests through the handler with the real service: each operation as a guest and as the admin;
       a guest's hidden kind → 403; 400 per rule (`anchorOnly`, `customOnly`, `notBeforeFrom`, `required`,
       `format`, `utf8`, `limit` over 500); the bodies match the schemas. Done: green
 - [ ] 16. `serve` wiring: the stats service in the handler; the import and sync services warm through it. Test
