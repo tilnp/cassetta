@@ -103,3 +103,27 @@ func TestTopTracksCreditForGuests(t *testing.T) {
 		}
 	}
 }
+
+// A guest's track titles leave out their feat. parts (keys.TrackDisplay), so a title doesn't name a hidden artist
+// either; the credit names the featured artists a guest may see. The admin sees the title as stored.
+func TestTopTracksTitleForGuests(t *testing.T) {
+	f := newFixture(t)
+	f.add(
+		f.play("2025-03-01 10:00", "Visible", "Song (feat. Hidden)", ""),
+		f.play("2025-03-02 10:00", "Visible", "Duet (feat. Shown)", ""),
+	)
+	f.hide("artists", "Hidden")
+	for i, role := range []string{"guest", "admin", "guest"} {
+		ctx, want := t.Context(), []string{"Duet: Visible, Shown", "Song: Visible"}
+		if role == "admin" {
+			ctx, want = admin(t), []string{"Duet (feat. Shown): Visible, Shown", "Song (feat. Hidden): Visible, Hidden*"}
+		}
+		c, err := f.svc.TopTracks(ctx, allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := credits(c); !slices.Equal(got, want) {
+			t.Fatalf("read %d (%s): credits = %q, want %q", i, role, got, want)
+		}
+	}
+}
