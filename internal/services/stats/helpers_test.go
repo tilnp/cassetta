@@ -87,9 +87,14 @@ func (f *fixture) at(local string) time.Time {
 // play is a listen of artist's title on release ("" for none) at a local time, 3 minutes long.
 func (f *fixture) play(local, artist, title, release string) listen.Raw {
 	f.t.Helper()
+	return f.playAt(f.at(local), artist, title, release)
+}
+
+// playAt is play at an instant.
+func (f *fixture) playAt(at time.Time, artist, title, release string) listen.Raw {
 	f.n++
 	return listen.Raw{
-		ListenedAt:    json.Number(strconv.FormatInt(f.at(local).Unix(), 10)),
+		ListenedAt:    json.Number(strconv.FormatInt(at.Unix(), 10)),
 		RecordingMSID: fmt.Sprintf("00000000-0000-4000-8000-%012d", f.n),
 		ArtistName:    artist, TrackName: title, ReleaseName: release, DurationMS: 180_000,
 	}

@@ -87,3 +87,16 @@ func (s *Store) TopReleases(ctx context.Context, r persistence.StatsRange, p per
 	}
 	return c, nil
 }
+
+// Heatmap counts the range's listens per local day.
+func (s *Store) Heatmap(ctx context.Context, r persistence.StatsRange) ([]persistence.DayCount, error) {
+	rows, err := s.read.Heatmap(ctx, sqlcgen.HeatmapParams{AccountID: r.AccountID, Start: r.Start, End: r.End})
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: heatmap: %w", err)
+	}
+	out := make([]persistence.DayCount, len(rows))
+	for i, row := range rows {
+		out[i] = persistence.DayCount{Day: row.Day, Plays: row.Plays, DurationMS: row.Ms}
+	}
+	return out, nil
+}

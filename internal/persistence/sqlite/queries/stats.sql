@@ -98,3 +98,13 @@ FROM per_release p
 JOIN releases r ON r.id = p.release_id
 JOIN artists a ON a.id = r.artist_id
 WHERE r.visibility = 0 AND a.visibility = 0;
+
+-- name: Heatmap :many
+-- One row per local day with counted listens. The day floors (timeframe.DayOf): local_ts is negative in 1970-01-01's
+-- first hours west of UTC, and SQLite's / truncates toward zero. listens_stats covers the range scan.
+SELECT CAST(CASE WHEN local_ts >= 0 THEN local_ts / 86400 ELSE (local_ts - 86399) / 86400 END AS INTEGER) AS day,
+       COUNT(*) AS plays, CAST(COALESCE(SUM(duration_ms), 0) AS INTEGER) AS ms
+FROM listens
+WHERE account_id = @account_id AND local_ts >= @start AND local_ts < @end AND excluded = 0
+GROUP BY day
+ORDER BY day;
