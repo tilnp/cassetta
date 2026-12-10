@@ -2162,7 +2162,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
       variants measured
 - [x] 28. `WithoutFeats` takes the raw spelling only when it cleans to the cleaned result (a dash variant such as
       U+2010 before a part is left dangling in the raw title). Test: "Song \u2010 (feat. X)" is "Song". Done: green
-- [ ] 29. The migrations README: 00003 puts `credit_id` right after `track_id`. Done: written
+- [x] 29. The migrations README: 00003 puts `credit_id` right after `track_id`. Done: written
 
 ### Handoff (M7, 2026-12-10)
 
