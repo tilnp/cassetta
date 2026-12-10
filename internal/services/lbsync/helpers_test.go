@@ -3,6 +3,7 @@ package lbsync
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -89,6 +90,21 @@ type fixture struct {
 	lock    *joblock.Lock
 	log     *syncBuffer
 	account persistence.Account
+	warmer  *warmer
+}
+
+// warmer counts the warm-ups of the all-time totals; fail makes them fail.
+type warmer struct {
+	calls atomic.Int64
+	fail  atomic.Bool
+}
+
+func (w *warmer) WarmTotals(context.Context) error {
+	w.calls.Add(1)
+	if w.fail.Load() {
+		return errors.New("boom")
+	}
+	return nil
 }
 
 // flaky passes requests to the fake LB, except: from request failFrom on (1-based; 0: never) it answers 400, which
@@ -185,10 +201,11 @@ func newFixturePaged(t *testing.T, size int) fixture {
 	}
 	ing := ingest.NewService(store, logger)
 	lock := joblock.New(dir)
-	opts := Options{Now: func() time.Time { return testNow }, Logger: logger}
+	w := &warmer{}
+	opts := Options{Now: func() time.Time { return testNow }, Logger: logger, Warmer: w}
 	return fixture{
 		svc: NewService(store, ing, lb, lock, opts), store: store, db: db, ingest: ing, fake: fake, flaky: fl,
-		lock: lock, log: log, account: acct,
+		lock: lock, log: log, account: acct, warmer: w,
 	}
 }
 
