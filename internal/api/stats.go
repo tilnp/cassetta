@@ -75,7 +75,10 @@ func (s strictServer) GetTopTracks(ctx context.Context, req gen.GetTopTracksRequ
 		n := counts(e)
 		out.Tracks[i] = gen.TrackEntry{
 			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs,
-			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName},
+			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Credit: make([]gen.EntityRef, len(e.Credit)),
+		}
+		for j, a := range e.Credit { // the service already left out what a guest may not see
+			out.Tracks[i].Credit[j] = gen.EntityRef{Id: a.ID, Name: a.Name}
 		}
 	}
 	return out, nil

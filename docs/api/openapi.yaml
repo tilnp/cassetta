@@ -587,7 +587,8 @@ paths:
       summary: Top tracks
       description: |
         The timeframe's tracks ranked by plays: a song's versions across releases are one track (ADR-0009). A hidden track,
-        or one whose primary artist is hidden, is left out (ADR-0012).
+        or one whose primary artist is hidden, is left out (ADR-0012). Each entry carries its credit; for a guest neither
+        the credit nor the title names a hidden artist (ADR-0012 amendment).
       security: [{}, {session: []}]
       parameters:
         - $ref: "#/components/parameters/Timeframe"
@@ -1199,11 +1200,20 @@ components:
       allOf:
         - $ref: "#/components/schemas/ChartCounts"
         - type: object
-          required: [artist]
+          required: [artist, credit]
           properties:
             artist:
               description: The track's primary artist (ADR-0009).
               $ref: "#/components/schemas/EntityRef"
+            credit:
+              description: |
+                The credited artists, in credit order (ADR-0008), of the track's credit with the most counted plays in the
+                timeframe (a tie: the credit first created). A guest's leaves out hidden artists, so a charted
+                collaboration never reveals a hidden co-artist; a guest's `name` is the title without its feat. parts
+                (ADR-0012 amendment). The admin sees every credited artist and the title as stored.
+              type: array
+              items:
+                $ref: "#/components/schemas/EntityRef"
     ReleaseEntry:
       allOf:
         - $ref: "#/components/schemas/ChartCounts"
