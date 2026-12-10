@@ -33,6 +33,16 @@ paths:
         - {name: limit, in: query, schema: {type: integer, maximum: 500}}
       responses:
         "200": {description: ok}
+  /labels/{name}:
+    get:
+      operationId: getLabel
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string, maxLength: 20}}
+        - {name: q, in: query, schema: {type: string, maxLength: 20}}
+        - {name: kind, in: query, schema: {type: string, enum: [a, b]}}
+        - {name: tags, in: query, explode: true, schema: {type: array, items: {type: string}}}
+      responses:
+        "200": {description: ok}
   /search:
     get:
       operationId: search
@@ -370,6 +380,50 @@ func TestMissingRequiredPropertiesAreNamedOnce(t *testing.T) {
 		slices.Sort(got)
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: errors %v, want %v", body, got, want)
+		}
+	}
+}
+
+// A string parameter that isn't UTF-8 once percent-decoded is a 400 naming it (rule utf8), whatever its schema
+// (kin-openapi's pattern and enum checks would see replacement characters, and the generated binder passes the
+// bytes on): per kind, a path and a query parameter, a list item and a deepObject key. The value is never logged.
+func TestValidationRefusesParametersThatArentUTF8(t *testing.T) {
+	var buf bytes.Buffer
+	ew := api.NewErrorWriter(testLogger(&buf))
+	v, err := api.NewValidator(loadTestSpec(t), ew)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := api.RequestID(v.Middleware(echo))
+	for _, c := range []struct {
+		target string
+		fields []string
+	}{
+		{"/labels/ab%FFsecret", []string{"name:utf8"}},
+		{"/labels/ok?q=ab%FFsecret", []string{"q:utf8"}},
+		{"/labels/ok?kind=%FFsecret", []string{"kind:utf8"}},
+		{"/labels/ok?tags=a&tags=%C3secret", []string{"tags:utf8"}},
+		{"/labels/%FFsecret?q=%FF", []string{"name:utf8", "q:utf8"}},
+		{"/search?filter%5B%FFsecret%5D=x", []string{"filter:utf8"}},
+		{"/search?filter%5Bk%5D=%FFsecret", []string{"filter:utf8"}},
+	} {
+		buf.Reset()
+		rec := serve(t, h, newReq(t, http.MethodGet, c.target, nil))
+		if rec.Code != 400 {
+			t.Errorf("GET %s = %d, want 400", c.target, rec.Code)
+			continue
+		}
+		if got := problemFields(t, rec); !slices.Equal(got, c.fields) {
+			t.Errorf("GET %s: fields %v, want %v", c.target, got, c.fields)
+		}
+		if strings.Contains(rec.Body.String(), "secret") || strings.Contains(buf.String(), "secret") {
+			t.Errorf("GET %s: the value leaked: %s %s", c.target, rec.Body.String(), buf.String())
+		}
+	}
+	// Valid UTF-8, encoded or not, passes; an undeclared parameter is not this check's business.
+	for _, target := range []string{"/labels/%C3%A9t%C3%A9?q=%E2%82%AC&kind=a&tags=%C3%A9", "/labels/ok?other=%FF"} {
+		if rec := serve(t, h, newReq(t, http.MethodGet, target, nil)); rec.Code != 200 {
+			t.Errorf("GET %s = %d, want 200: %s", target, rec.Code, rec.Body.String())
 		}
 	}
 }

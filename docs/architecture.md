@@ -114,7 +114,9 @@ The generated `net/http` strict server (`internal/api/gen`, from `make gen`) reg
 
 Requests for spec operations are validated first (`kin-openapi`, routed by a `ServeMux` built from the embedded
 spec, so it matches the generated routes exactly). A 400 lists field paths and rules, never submitted values; an
-undeclared content type is a 415.
+undeclared content type is a 415. Before `kin-openapi`, a declared path or query parameter that isn't UTF-8 once
+percent-decoded is a 400 naming it (rule `utf8`): the validator's pattern and enum checks would see replacement
+characters, and the generated binder would pass the bytes on.
 
 Outermost first: request id → security headers (CSP, `nosniff`, referrer and opener policies, HSTS when secure
 cookies are on; ADR-0020) → access log → recover → **the gate** → strict body (1 MiB cap → 413; JSON must be exactly
