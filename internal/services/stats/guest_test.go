@@ -38,6 +38,10 @@ var operations = map[string]func(*stats.Service, context.Context, stats.Query) e
 		_, err := s.Totals(ctx, q)
 		return err
 	},
+	"Streaks": func(s *stats.Service, ctx context.Context, q stats.Query) error {
+		_, err := s.Streaks(ctx, q)
+		return err
+	},
 }
 
 // validQuery is a query of kind with the parameters it takes.
