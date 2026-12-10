@@ -24,9 +24,11 @@ type cacheEntry struct {
 	value any
 }
 
-// cache holds results of one db_generation (ADR-0013): a result read under another generation is dropped, so any
-// stats-changing write, also one by another process (a CLI rebuild), invalidates it. At most size entries; the least
-// recently used goes first. Values are shared: callers never modify them.
+// cache holds results of one db_generation (ADR-0013): a newer generation drops them, so any stats-changing write,
+// also one by another process (a CLI rebuild), invalidates them. The generation only grows (a restore continues from
+// the replaced database's), so an older one is a request that read it before a write: it misses and stores nothing,
+// leaving the newer results, such as the totals just warmed, in place. At most size entries; the least recently used
+// goes first. Values are shared: callers never modify them.
 type cache struct {
 	mu    sync.Mutex
 	gen   int64
@@ -39,9 +41,9 @@ func newCache(size int) *cache {
 	return &cache{size: size, order: list.New(), items: map[cacheKey]*list.Element{}}
 }
 
-// at makes gen the cache's generation, dropping everything when it changes. Callers hold mu.
+// at moves the cache to a newer generation gen, dropping everything. Callers hold mu and pass gen >= c.gen.
 func (c *cache) at(gen int64) {
-	if gen != c.gen {
+	if gen > c.gen {
 		c.gen = gen
 		c.order.Init()
 		clear(c.items)
@@ -51,6 +53,9 @@ func (c *cache) at(gen int64) {
 func (c *cache) get(gen int64, k cacheKey) (any, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if gen < c.gen {
+		return nil, false
+	}
 	c.at(gen)
 	e, ok := c.items[k]
 	if !ok {
