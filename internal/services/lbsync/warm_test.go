@@ -3,6 +3,7 @@ package lbsync
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/persistence"
 )
@@ -37,5 +38,56 @@ func TestSyncWarmFailureKeepsTheRunOK(t *testing.T) {
 	}
 	if !strings.Contains(f.log.String(), `"level":"WARN","msg":"warming the all-time totals after the sync failed"`) {
 		t.Fatalf("no warn line: %s", f.log.String())
+	}
+}
+
+// The warm-up runs once the run's outcome is stored and the job lock is free: a cold totals query holds up neither
+// the run's status nor the next job.
+func TestSyncWarmsAfterTheOutcome(t *testing.T) {
+	f := newFixture(t)
+	var status persistence.SyncStatus
+	var free bool
+	f.warmer.at = func() {
+		runs, err := f.store.SyncRuns(t.Context(), f.account.ID, 1)
+		if err != nil || len(runs) != 1 {
+			t.Errorf("runs %+v, %v", runs, err)
+			return
+		}
+		status, free = runs[0].Status, f.lockFree(t)
+	}
+	f.onLB(raw(day, "a", "A", "T"))
+	if _, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncIncremental}); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Wait()
+	if n := f.warmer.calls.Load(); n != 1 {
+		t.Fatalf("%d warm-ups, want 1", n)
+	}
+	if status != persistence.SyncOK || !free {
+		t.Fatalf("at the warm-up: status %q, lock free %v; want ok and free", status, free)
+	}
+}
+
+// An incremental sync that a shutdown stops after a page was stored doesn't warm: the cache ends with the process.
+func TestSyncInterruptedDoesNotWarm(t *testing.T) {
+	f := newFixture(t)
+	f.onLB(raw(day, "b", "B", "U"), raw(2*day, "c", "C", "V"), raw(3*day, "d", "D", "W"), raw(4*day, "e", "E", "X"))
+	f.flaky.blockFrom.Store(2) // the first page is stored, the second request hangs
+	run, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncIncremental})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-f.flaky.blocked:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the sync never reached the second page")
+	}
+	f.svc.Close()
+	stored, err := f.store.SyncRun(t.Context(), run.ID)
+	if err != nil || stored.Error != ClassInterrupted || stored.Inserted == 0 {
+		t.Fatalf("run %+v, %v; want interrupted after a stored page", stored, err)
+	}
+	if n := f.warmer.calls.Load(); n != 0 {
+		t.Fatalf("%d warm-ups after an interrupted sync, want 0", n)
 	}
 }
