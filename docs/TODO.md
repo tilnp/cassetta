@@ -2055,7 +2055,8 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       nothing) and counts each day's slice of `listens_stats` in index order; no schema change. Tests: years apart and
       an all-excluded day between; a dormant account's listens count nowhere; random listens around 1970 west of UTC
       match a reference grouping. Done: green, p95 191.9 ms
-- [ ] 18. Docs: README (stats), architecture, ADR-0013 M7 measurements, docs/api/openapi.yaml descriptions, this file
+- [x] 18. Docs: README (stats), architecture, ADR-0013 M7 measurements, docs/api/openapi.yaml descriptions, this file.
+      Done: written; `make check` green
 - [ ] Review: `/code-review`, a fresh `bug-reviewer` pass per area (domain/timeframe + validator; services/stats +
       its persistence; API + wiring + warm hooks); `/security-review` (guest visibility)
 

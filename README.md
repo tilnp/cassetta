@@ -5,9 +5,10 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M6, sync (done).** The server stores and resolves listens and has the admin sign-in, the
-> first-run setup, the settings, the ListenBrainz export import and the sync with the ListenBrainz API (scheduled
-> and manual) as an API; the web UI for them comes in M8. Progress is tracked in [docs/TODO.md](docs/TODO.md).
+> **Status: M7, stats API (done).** The server stores and resolves listens and has the admin sign-in, the
+> first-run setup, the settings, the ListenBrainz export import, the sync with the ListenBrainz API (scheduled
+> and manual) and the statistics as an API; the web UI for them comes in M8. Progress is tracked in
+> [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -171,6 +172,27 @@ are rate-limited (5, then 1 per 10 minutes); one that finds another job running 
 refused with 409 without counting against the limit. `/readyz` shows the last sync's time and result, and a failed
 sync never makes the server unready. The server only ever connects to `api.listenbrainz.org` over HTTPS
 ([ADR-0017](docs/adr/0017-sync.md), [ADR-0020](docs/adr/0020-security-baseline.md)).
+
+### Statistics
+
+`GET /api/stats/top-artists`, `/top-tracks` and `/top-releases` (ranked by plays, `limit` up to 500 and `offset`),
+`/heatmap` (plays per local day), `/totals` (plays, listening time, distinct artists, releases and tracks) and
+`/streaks` (the longest run of days with listens, and the current one) answer for a timeframe, given in the query:
+`timeframe=all-time`, `last-7-days`, `last-30-days` or `last-365-days`; `timeframe=day&anchor=2025-03-14`,
+`week&anchor=2025-W09` (ISO weeks), `month&anchor=2025-03`, `year&anchor=2025`; or
+`timeframe=custom&from=2025-01-01&to=2025-03-31` (both days included). Days are local days in the configured
+timezone, so a listen at 00:30 counts on the day it was heard there, and a DST day is one day.
+
+```sh
+curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2025&limit=10'
+```
+
+Guests may use the timeframe kinds the admin allows (by default all time, year and month; others answer 403). A
+hidden artist, track or release is left out of the charts, and so are the tracks and releases of a hidden artist;
+their listens still count in plays and listening time. A guest's distinct counts leave them out too, the admin's
+include them. Excluded listens count nowhere ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)). Results are cached
+until the next import, sync or other change to the data; an import or sync re-computes the all-time totals, so the
+dashboard reads them at once ([ADR-0013](docs/adr/0013-stats-without-counters.md)).
 
 ## License
 
