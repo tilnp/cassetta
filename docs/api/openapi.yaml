@@ -33,6 +33,8 @@ tags:
     description: Importing a ListenBrainz export (ADR-0018).
   - name: syncs
     description: Syncing listens from ListenBrainz (ADR-0017).
+  - name: stats
+    description: Statistics of the current account for a timeframe (ADR-0013, ADR-0014), for guests and the admin.
 paths:
   /livez:
     get:
@@ -547,6 +549,189 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/stats/top-artists:
+    get:
+      operationId: getTopArtists
+      tags: [stats]
+      summary: Top artists
+      description: |
+        The timeframe's artists ranked by plays (ADR-0013): a play counts for every credited artist (ADR-0008). Hidden
+        artists are left out; their listens still count for their co-artists (ADR-0012).
+      security: [{}, {session: []}]
+      parameters:
+        - $ref: "#/components/parameters/Timeframe"
+        - $ref: "#/components/parameters/Anchor"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: The statistic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopArtists"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/stats/top-tracks:
+    get:
+      operationId: getTopTracks
+      tags: [stats]
+      summary: Top tracks
+      description: |
+        The timeframe's tracks ranked by plays: a song's versions across releases are one track (ADR-0009). A hidden track,
+        or one whose primary artist is hidden, is left out (ADR-0012).
+      security: [{}, {session: []}]
+      parameters:
+        - $ref: "#/components/parameters/Timeframe"
+        - $ref: "#/components/parameters/Anchor"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: The statistic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopTracks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/stats/top-releases:
+    get:
+      operationId: getTopReleases
+      tags: [stats]
+      summary: Top releases
+      description: |
+        The timeframe's releases ranked by plays; listens without a release don't count. A hidden release, or one whose
+        album artist is hidden, is left out (ADR-0012).
+      security: [{}, {session: []}]
+      parameters:
+        - $ref: "#/components/parameters/Timeframe"
+        - $ref: "#/components/parameters/Anchor"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: The statistic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopReleases"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/stats/heatmap:
+    get:
+      operationId: getHeatmap
+      tags: [stats]
+      summary: Plays per day
+      description: |
+        One entry per local day of the timeframe with plays, in day order (ADR-0014: a DST day is one day). Hidden
+        entities' listens count, excluded ones don't (ADR-0012).
+      security: [{}, {session: []}]
+      parameters:
+        - $ref: "#/components/parameters/Timeframe"
+        - $ref: "#/components/parameters/Anchor"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: The statistic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Heatmap"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/stats/totals:
+    get:
+      operationId: getTotals
+      tags: [stats]
+      summary: Totals
+      description: |
+        The timeframe's plays, listening time and distinct artists, releases and tracks. Hidden entities' listens count in
+        plays and time, excluded ones nowhere. The admin's distinct counts include hidden entities; a guest's leave out what
+        the charts leave out, so a count never reveals a hidden entity (ADR-0012). The all-time totals are warmed into the
+        cache after every import and sync (ADR-0013).
+      security: [{}, {session: []}]
+      parameters:
+        - $ref: "#/components/parameters/Timeframe"
+        - $ref: "#/components/parameters/Anchor"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: The statistic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Totals"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/stats/streaks:
+    get:
+      operationId: getStreaks
+      tags: [stats]
+      summary: Listening streaks
+      description: |
+        A streak is a run of consecutive local days, each with at least one counted listen. `longest` is the timeframe's
+        longest (the earliest on a tie; a run crossing the timeframe's edge is cut there). `current` is null unless the
+        timeframe includes today; then it is the run ending today, or yesterday while today has no listen yet, else 0 days.
+      security: [{}, {session: []}]
+      parameters:
+        - $ref: "#/components/parameters/Timeframe"
+        - $ref: "#/components/parameters/Anchor"
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: The statistic.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Streaks"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     session:
@@ -556,6 +741,66 @@ components:
       description: |
         Admin session (ADR-0015). Guests send no credentials. The cookie is named `cassetta_session` when the server
         runs without secure cookies (CASSETTA_SECURE_COOKIES=false), since the __Host- prefix needs Secure.
+  parameters:
+    Timeframe:
+      name: timeframe
+      in: query
+      required: true
+      description: |
+        The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
+        end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
+        guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+      schema:
+        $ref: "#/components/schemas/TimeframeKind"
+    Anchor:
+      name: anchor
+      in: query
+      required: false
+      description: |
+        Required for day (2025-03-14), week (an ISO week, 2025-W09) and month (2025-03) and year (2025), years 0001 to
+        9999; any other kind refuses it (400 `anchorOnly`). Missing is `required`, malformed or a day or week that
+        doesn't exist (2025-02-29, 2025-W53) is `format`.
+      schema:
+        type: string
+        maxLength: 10
+    From:
+      name: from
+      in: query
+      required: false
+      description: |
+        A custom range's first day (YYYY-MM-DD); with `to`, both included. Only custom takes it (400 `customOnly`).
+      schema:
+        type: string
+        maxLength: 10
+    To:
+      name: to
+      in: query
+      required: false
+      description: |
+        A custom range's last day (YYYY-MM-DD), included; not before `from` (400 `notBeforeFrom`). Only custom takes
+        it (400 `customOnly`).
+      schema:
+        type: string
+        maxLength: 10
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: The chart entries to return.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 500
+        default: 50
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: The chart entries to skip, in rank order.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
   schemas:
     Liveness:
       type: object
@@ -899,6 +1144,200 @@ components:
           description: |
             How far lbCount is below localCount + the rejected listens (ListenBrainz's count is behind, not a
             mismatch); 0 when it isn't.
+    ResolvedTimeframe:
+      type: object
+      additionalProperties: false
+      required: [kind, first, last]
+      description: The timeframe a statistic is for, as the server resolved it.
+      properties:
+        kind:
+          $ref: "#/components/schemas/TimeframeKind"
+        first:
+          type: [string, "null"]
+          format: date
+          description: Its first local day; null for all time.
+        last:
+          type: [string, "null"]
+          format: date
+          description: Its last local day, included; null for all time.
+    EntityRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    ChartCounts:
+      type: object
+      required: [rank, id, name, plays, durationMs]
+      properties:
+        rank:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 1 + the entries with more plays, so ties share a rank (ordered by name, then id).
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: The display name (an artist's name, a track's or release's title).
+        plays:
+          type: integer
+          format: int64
+        durationMs:
+          type: integer
+          format: int64
+          description: The listening time, the sum of the plays' durations (an unknown duration counts 0).
+    ArtistEntry:
+      allOf:
+        - $ref: "#/components/schemas/ChartCounts"
+    TrackEntry:
+      allOf:
+        - $ref: "#/components/schemas/ChartCounts"
+        - type: object
+          required: [artist]
+          properties:
+            artist:
+              description: The track's primary artist (ADR-0009).
+              $ref: "#/components/schemas/EntityRef"
+    ReleaseEntry:
+      allOf:
+        - $ref: "#/components/schemas/ChartCounts"
+        - type: object
+          required: [artist, compilation]
+          properties:
+            artist:
+              description: The release's album artist (ADR-0009).
+              $ref: "#/components/schemas/EntityRef"
+            compilation:
+              type: boolean
+    TopArtists:
+      type: object
+      additionalProperties: false
+      required: [timeframe, total, artists]
+      properties:
+        timeframe:
+          $ref: "#/components/schemas/ResolvedTimeframe"
+        total:
+          type: integer
+          format: int64
+          description: How many entries the whole chart has.
+        artists:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArtistEntry"
+    TopTracks:
+      type: object
+      additionalProperties: false
+      required: [timeframe, total, tracks]
+      properties:
+        timeframe:
+          $ref: "#/components/schemas/ResolvedTimeframe"
+        total:
+          type: integer
+          format: int64
+          description: How many entries the whole chart has.
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrackEntry"
+    TopReleases:
+      type: object
+      additionalProperties: false
+      required: [timeframe, total, releases]
+      properties:
+        timeframe:
+          $ref: "#/components/schemas/ResolvedTimeframe"
+        total:
+          type: integer
+          format: int64
+          description: How many entries the whole chart has.
+        releases:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseEntry"
+    Heatmap:
+      type: object
+      additionalProperties: false
+      required: [timeframe, days]
+      properties:
+        timeframe:
+          $ref: "#/components/schemas/ResolvedTimeframe"
+        days:
+          type: array
+          description: The local days with plays, in day order; a day without plays is absent.
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, plays, durationMs]
+            properties:
+              date:
+                type: string
+                format: date
+              plays:
+                type: integer
+                format: int64
+              durationMs:
+                type: integer
+                format: int64
+    Totals:
+      type: object
+      additionalProperties: false
+      required: [timeframe, plays, durationMs, artists, releases, tracks]
+      properties:
+        timeframe:
+          $ref: "#/components/schemas/ResolvedTimeframe"
+        plays:
+          type: integer
+          format: int64
+        durationMs:
+          type: integer
+          format: int64
+          description: The listening time (an unknown duration counts 0).
+        artists:
+          type: integer
+          format: int64
+        releases:
+          type: integer
+          format: int64
+        tracks:
+          type: integer
+          format: int64
+    Streak:
+      type: object
+      additionalProperties: false
+      required: [days, first, last]
+      properties:
+        days:
+          type: integer
+          format: int64
+          description: The run's length in days; 0 is no streak.
+        first:
+          type: [string, "null"]
+          format: date
+          description: Its first local day; null when days is 0.
+        last:
+          type: [string, "null"]
+          format: date
+          description: Its last local day; null when days is 0.
+    Streaks:
+      type: object
+      additionalProperties: false
+      required: [timeframe, longest, current]
+      properties:
+        timeframe:
+          $ref: "#/components/schemas/ResolvedTimeframe"
+        longest:
+          $ref: "#/components/schemas/Streak"
+        current:
+          description: null when the timeframe doesn't include today.
+          oneOf:
+            - $ref: "#/components/schemas/Streak"
+            - type: "null"
     Problem:
       type: object
       description: RFC 9457 problem details. For 5xx, title and detail are always generic.
@@ -958,7 +1397,10 @@ components:
                       unsupported), "export" (a zip that is no ListenBrainz export: no user.json naming a valid
                       username), "usernameMismatch" (an export of another ListenBrainz user than the account's,
                       uploaded without confirmUsernameMismatch), "rangeOnly" (from or to in a sync that is no
-                      range sync), "afterFrom" (a range sync's to not after its from), "invalid" (any other failure).
+                      range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
+                      timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
+                      "notBeforeFrom" (a custom timeframe's to before its from), "format" (a malformed or nonexistent
+                      day, week, month or year), "invalid" (any other failure).
   responses:
     BadRequest:
       description: The request failed validation.

@@ -21,6 +21,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for ImportError.
@@ -329,9 +330,45 @@ func (e TimezoneRebuildState) Valid() bool {
 	}
 }
 
+// ArtistEntry defines model for ArtistEntry.
+type ArtistEntry = ChartCounts
+
+// ChartCounts defines model for ChartCounts.
+type ChartCounts struct {
+	// DurationMs The listening time, the sum of the plays' durations (an unknown duration counts 0).
+	DurationMs int64 `json:"durationMs"`
+	Id         int64 `json:"id"`
+
+	// Name The display name (an artist's name, a track's or release's title).
+	Name  string `json:"name"`
+	Plays int64  `json:"plays"`
+
+	// Rank 1 + the entries with more plays, so ties share a rank (ordered by name, then id).
+	Rank int64 `json:"rank"`
+}
+
+// EntityRef defines model for EntityRef.
+type EntityRef struct {
+	Id   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 // GuestTimeframes defines model for GuestTimeframes.
 type GuestTimeframes struct {
 	GuestTimeframes []TimeframeKind `json:"guestTimeframes"`
+}
+
+// Heatmap defines model for Heatmap.
+type Heatmap struct {
+	// Days The local days with plays, in day order; a day without plays is absent.
+	Days []struct {
+		Date       openapi_types.Date `json:"date"`
+		DurationMs int64              `json:"durationMs"`
+		Plays      int64              `json:"plays"`
+	} `json:"days"`
+
+	// Timeframe The timeframe a statistic is for, as the server resolved it.
+	Timeframe ResolvedTimeframe `json:"timeframe"`
 }
 
 // ImportError invalidArchive (corrupt, truncated, unsafe or nested), tooLarge (over an uncompressed size limit),
@@ -459,6 +496,37 @@ type Rejections struct {
 	MissingMsid int64 `json:"missingMsid"`
 }
 
+// ReleaseEntry defines model for ReleaseEntry.
+type ReleaseEntry struct {
+	// Artist The release's album artist (ADR-0009).
+	Artist      EntityRef `json:"artist"`
+	Compilation bool      `json:"compilation"`
+
+	// DurationMs The listening time, the sum of the plays' durations (an unknown duration counts 0).
+	DurationMs int64 `json:"durationMs"`
+	Id         int64 `json:"id"`
+
+	// Name The display name (an artist's name, a track's or release's title).
+	Name  string `json:"name"`
+	Plays int64  `json:"plays"`
+
+	// Rank 1 + the entries with more plays, so ties share a rank (ordered by name, then id).
+	Rank int64 `json:"rank"`
+}
+
+// ResolvedTimeframe The timeframe a statistic is for, as the server resolved it.
+type ResolvedTimeframe struct {
+	// First Its first local day; null for all time.
+	First *openapi_types.Date `json:"first"`
+
+	// Kind A kind of timeframe (ADR-0014): rolling presets, calendar anchors (an ISO week for `week`), a custom range of
+	// days, or all time.
+	Kind TimeframeKind `json:"kind"`
+
+	// Last Its last local day, included; null for all time.
+	Last *openapi_types.Date `json:"last"`
+}
+
 // Session defines model for Session.
 type Session struct {
 	Role SessionRole `json:"role"`
@@ -493,6 +561,28 @@ type SetupRequest struct {
 type SetupStatus struct {
 	// Complete A ListenBrainz account is set.
 	Complete bool `json:"complete"`
+}
+
+// Streak defines model for Streak.
+type Streak struct {
+	// Days The run's length in days; 0 is no streak.
+	Days int64 `json:"days"`
+
+	// First Its first local day; null when days is 0.
+	First *openapi_types.Date `json:"first"`
+
+	// Last Its last local day; null when days is 0.
+	Last *openapi_types.Date `json:"last"`
+}
+
+// Streaks defines model for Streaks.
+type Streaks struct {
+	// Current null when the timeframe doesn't include today.
+	Current *Streak `json:"current"`
+	Longest Streak  `json:"longest"`
+
+	// Timeframe The timeframe a statistic is for, as the server resolved it.
+	Timeframe ResolvedTimeframe `json:"timeframe"`
 }
 
 // SyncError unreachable (ListenBrainz could not be reached), rateLimited (it kept answering 429), upstream (it answered
@@ -594,6 +684,69 @@ type TimezoneRequest struct {
 	Timezone string `json:"timezone"`
 }
 
+// TopArtists defines model for TopArtists.
+type TopArtists struct {
+	Artists []ArtistEntry `json:"artists"`
+
+	// Timeframe The timeframe a statistic is for, as the server resolved it.
+	Timeframe ResolvedTimeframe `json:"timeframe"`
+
+	// Total How many entries the whole chart has.
+	Total int64 `json:"total"`
+}
+
+// TopReleases defines model for TopReleases.
+type TopReleases struct {
+	Releases []ReleaseEntry `json:"releases"`
+
+	// Timeframe The timeframe a statistic is for, as the server resolved it.
+	Timeframe ResolvedTimeframe `json:"timeframe"`
+
+	// Total How many entries the whole chart has.
+	Total int64 `json:"total"`
+}
+
+// TopTracks defines model for TopTracks.
+type TopTracks struct {
+	// Timeframe The timeframe a statistic is for, as the server resolved it.
+	Timeframe ResolvedTimeframe `json:"timeframe"`
+
+	// Total How many entries the whole chart has.
+	Total  int64        `json:"total"`
+	Tracks []TrackEntry `json:"tracks"`
+}
+
+// Totals defines model for Totals.
+type Totals struct {
+	Artists int64 `json:"artists"`
+
+	// DurationMs The listening time (an unknown duration counts 0).
+	DurationMs int64 `json:"durationMs"`
+	Plays      int64 `json:"plays"`
+	Releases   int64 `json:"releases"`
+
+	// Timeframe The timeframe a statistic is for, as the server resolved it.
+	Timeframe ResolvedTimeframe `json:"timeframe"`
+	Tracks    int64             `json:"tracks"`
+}
+
+// TrackEntry defines model for TrackEntry.
+type TrackEntry struct {
+	// Artist The track's primary artist (ADR-0009).
+	Artist EntityRef `json:"artist"`
+
+	// DurationMs The listening time, the sum of the plays' durations (an unknown duration counts 0).
+	DurationMs int64 `json:"durationMs"`
+	Id         int64 `json:"id"`
+
+	// Name The display name (an artist's name, a track's or release's title).
+	Name  string `json:"name"`
+	Plays int64  `json:"plays"`
+
+	// Rank 1 + the entries with more plays, so ties share a rank (ordered by name, then id).
+	Rank int64 `json:"rank"`
+}
+
 // ValidationProblem A 400 that lists the failing fields and rules, never the submitted values.
 type ValidationProblem struct {
 	Detail *string `json:"detail,omitempty"`
@@ -612,7 +765,10 @@ type ValidationProblem struct {
 		// unsupported), "export" (a zip that is no ListenBrainz export: no user.json naming a valid
 		// username), "usernameMismatch" (an export of another ListenBrainz user than the account's,
 		// uploaded without confirmUsernameMismatch), "rangeOnly" (from or to in a sync that is no
-		// range sync), "afterFrom" (a range sync's to not after its from), "invalid" (any other failure).
+		// range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
+		// timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
+		// "notBeforeFrom" (a custom timeframe's to before its from), "format" (a malformed or nonexistent
+		// day, week, month or year), "invalid" (any other failure).
 		Rule string `json:"rule"`
 	} `json:"errors"`
 	Instance *string `json:"instance,omitempty"`
@@ -628,6 +784,25 @@ type ValidationProblem struct {
 	// `username-mismatch`).
 	Type string `json:"type"`
 }
+
+// Anchor defines model for Anchor.
+type Anchor = string
+
+// From defines model for From.
+type From = string
+
+// Limit defines model for Limit.
+type Limit = int
+
+// Offset defines model for Offset.
+type Offset = int
+
+// Timeframe A kind of timeframe (ADR-0014): rolling presets, calendar anchors (an ISO week for `week`), a custom range of
+// days, or all time.
+type Timeframe = TimeframeKind
+
+// To defines model for To.
+type To = string
 
 // BadRequest A 400 that lists the failing fields and rules, never the submitted values.
 type BadRequest = ValidationProblem
@@ -663,6 +838,144 @@ type UnsupportedMediaType = Problem
 type StartImportParams struct {
 	// ConfirmUsernameMismatch Import an export of another ListenBrainz user than the account's (ADR-0016).
 	ConfirmUsernameMismatch *bool `form:"confirmUsernameMismatch,omitempty" json:"confirmUsernameMismatch,omitempty"`
+}
+
+// GetHeatmapParams defines parameters for GetHeatmap.
+type GetHeatmapParams struct {
+	// Timeframe The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
+	// end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
+	// guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+	Timeframe Timeframe `form:"timeframe" json:"timeframe"`
+
+	// Anchor Required for day (2025-03-14), week (an ISO week, 2025-W09) and month (2025-03) and year (2025), years 0001 to
+	// 9999; any other kind refuses it (400 `anchorOnly`). Missing is `required`, malformed or a day or week that
+	// doesn't exist (2025-02-29, 2025-W53) is `format`.
+	Anchor *Anchor `form:"anchor,omitempty" json:"anchor,omitempty"`
+
+	// From A custom range's first day (YYYY-MM-DD); with `to`, both included. Only custom takes it (400 `customOnly`).
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To A custom range's last day (YYYY-MM-DD), included; not before `from` (400 `notBeforeFrom`). Only custom takes
+	// it (400 `customOnly`).
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// GetStreaksParams defines parameters for GetStreaks.
+type GetStreaksParams struct {
+	// Timeframe The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
+	// end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
+	// guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+	Timeframe Timeframe `form:"timeframe" json:"timeframe"`
+
+	// Anchor Required for day (2025-03-14), week (an ISO week, 2025-W09) and month (2025-03) and year (2025), years 0001 to
+	// 9999; any other kind refuses it (400 `anchorOnly`). Missing is `required`, malformed or a day or week that
+	// doesn't exist (2025-02-29, 2025-W53) is `format`.
+	Anchor *Anchor `form:"anchor,omitempty" json:"anchor,omitempty"`
+
+	// From A custom range's first day (YYYY-MM-DD); with `to`, both included. Only custom takes it (400 `customOnly`).
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To A custom range's last day (YYYY-MM-DD), included; not before `from` (400 `notBeforeFrom`). Only custom takes
+	// it (400 `customOnly`).
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// GetTopArtistsParams defines parameters for GetTopArtists.
+type GetTopArtistsParams struct {
+	// Timeframe The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
+	// end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
+	// guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+	Timeframe Timeframe `form:"timeframe" json:"timeframe"`
+
+	// Anchor Required for day (2025-03-14), week (an ISO week, 2025-W09) and month (2025-03) and year (2025), years 0001 to
+	// 9999; any other kind refuses it (400 `anchorOnly`). Missing is `required`, malformed or a day or week that
+	// doesn't exist (2025-02-29, 2025-W53) is `format`.
+	Anchor *Anchor `form:"anchor,omitempty" json:"anchor,omitempty"`
+
+	// From A custom range's first day (YYYY-MM-DD); with `to`, both included. Only custom takes it (400 `customOnly`).
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To A custom range's last day (YYYY-MM-DD), included; not before `from` (400 `notBeforeFrom`). Only custom takes
+	// it (400 `customOnly`).
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+
+	// Limit The chart entries to return.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset The chart entries to skip, in rank order.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetTopReleasesParams defines parameters for GetTopReleases.
+type GetTopReleasesParams struct {
+	// Timeframe The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
+	// end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
+	// guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+	Timeframe Timeframe `form:"timeframe" json:"timeframe"`
+
+	// Anchor Required for day (2025-03-14), week (an ISO week, 2025-W09) and month (2025-03) and year (2025), years 0001 to
+	// 9999; any other kind refuses it (400 `anchorOnly`). Missing is `required`, malformed or a day or week that
+	// doesn't exist (2025-02-29, 2025-W53) is `format`.
+	Anchor *Anchor `form:"anchor,omitempty" json:"anchor,omitempty"`
+
+	// From A custom range's first day (YYYY-MM-DD); with `to`, both included. Only custom takes it (400 `customOnly`).
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To A custom range's last day (YYYY-MM-DD), included; not before `from` (400 `notBeforeFrom`). Only custom takes
+	// it (400 `customOnly`).
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+
+	// Limit The chart entries to return.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset The chart entries to skip, in rank order.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetTopTracksParams defines parameters for GetTopTracks.
+type GetTopTracksParams struct {
+	// Timeframe The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
+	// end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
+	// guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+	Timeframe Timeframe `form:"timeframe" json:"timeframe"`
+
+	// Anchor Required for day (2025-03-14), week (an ISO week, 2025-W09) and month (2025-03) and year (2025), years 0001 to
+	// 9999; any other kind refuses it (400 `anchorOnly`). Missing is `required`, malformed or a day or week that
+	// doesn't exist (2025-02-29, 2025-W53) is `format`.
+	Anchor *Anchor `form:"anchor,omitempty" json:"anchor,omitempty"`
+
+	// From A custom range's first day (YYYY-MM-DD); with `to`, both included. Only custom takes it (400 `customOnly`).
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To A custom range's last day (YYYY-MM-DD), included; not before `from` (400 `notBeforeFrom`). Only custom takes
+	// it (400 `customOnly`).
+	To *To `form:"to,omitempty" json:"to,omitempty"`
+
+	// Limit The chart entries to return.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset The chart entries to skip, in rank order.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetTotalsParams defines parameters for GetTotals.
+type GetTotalsParams struct {
+	// Timeframe The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
+	// end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
+	// guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+	Timeframe Timeframe `form:"timeframe" json:"timeframe"`
+
+	// Anchor Required for day (2025-03-14), week (an ISO week, 2025-W09) and month (2025-03) and year (2025), years 0001 to
+	// 9999; any other kind refuses it (400 `anchorOnly`). Missing is `required`, malformed or a day or week that
+	// doesn't exist (2025-02-29, 2025-W53) is `format`.
+	Anchor *Anchor `form:"anchor,omitempty" json:"anchor,omitempty"`
+
+	// From A custom range's first day (YYYY-MM-DD); with `to`, both included. Only custom takes it (400 `customOnly`).
+	From *From `form:"from,omitempty" json:"from,omitempty"`
+
+	// To A custom range's last day (YYYY-MM-DD), included; not before `from` (400 `notBeforeFrom`). Only custom takes
+	// it (400 `customOnly`).
+	To *To `form:"to,omitempty" json:"to,omitempty"`
 }
 
 // ListSyncsParams defines parameters for ListSyncs.
@@ -723,6 +1036,24 @@ type ServerInterface interface {
 	// RunSetup First-run setup
 	// (POST /api/setup)
 	RunSetup(w http.ResponseWriter, r *http.Request)
+	// GetHeatmap Plays per day
+	// (GET /api/stats/heatmap)
+	GetHeatmap(w http.ResponseWriter, r *http.Request, params GetHeatmapParams)
+	// GetStreaks Listening streaks
+	// (GET /api/stats/streaks)
+	GetStreaks(w http.ResponseWriter, r *http.Request, params GetStreaksParams)
+	// GetTopArtists Top artists
+	// (GET /api/stats/top-artists)
+	GetTopArtists(w http.ResponseWriter, r *http.Request, params GetTopArtistsParams)
+	// GetTopReleases Top releases
+	// (GET /api/stats/top-releases)
+	GetTopReleases(w http.ResponseWriter, r *http.Request, params GetTopReleasesParams)
+	// GetTopTracks Top tracks
+	// (GET /api/stats/top-tracks)
+	GetTopTracks(w http.ResponseWriter, r *http.Request, params GetTopTracksParams)
+	// GetTotals Totals
+	// (GET /api/stats/totals)
+	GetTotals(w http.ResponseWriter, r *http.Request, params GetTotalsParams)
 	// ListSyncs The latest syncs
 	// (GET /api/syncs)
 	ListSyncs(w http.ResponseWriter, r *http.Request, params ListSyncsParams)
@@ -925,6 +1256,516 @@ func (siw *ServerInterfaceWrapper) RunSetup(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RunSetup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHeatmap operation middleware
+func (siw *ServerInterfaceWrapper) GetHeatmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetHeatmapParams
+
+	// ------------- Required query parameter "timeframe" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "timeframe", r.URL.Query(), &params.Timeframe, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timeframe"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeframe", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "anchor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "anchor", r.URL.Query(), &params.Anchor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "anchor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "anchor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHeatmap(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStreaks operation middleware
+func (siw *ServerInterfaceWrapper) GetStreaks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStreaksParams
+
+	// ------------- Required query parameter "timeframe" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "timeframe", r.URL.Query(), &params.Timeframe, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timeframe"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeframe", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "anchor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "anchor", r.URL.Query(), &params.Anchor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "anchor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "anchor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStreaks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTopArtists operation middleware
+func (siw *ServerInterfaceWrapper) GetTopArtists(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTopArtistsParams
+
+	// ------------- Required query parameter "timeframe" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "timeframe", r.URL.Query(), &params.Timeframe, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timeframe"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeframe", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "anchor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "anchor", r.URL.Query(), &params.Anchor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "anchor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "anchor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTopArtists(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTopReleases operation middleware
+func (siw *ServerInterfaceWrapper) GetTopReleases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTopReleasesParams
+
+	// ------------- Required query parameter "timeframe" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "timeframe", r.URL.Query(), &params.Timeframe, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timeframe"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeframe", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "anchor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "anchor", r.URL.Query(), &params.Anchor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "anchor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "anchor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTopReleases(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTopTracks operation middleware
+func (siw *ServerInterfaceWrapper) GetTopTracks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTopTracksParams
+
+	// ------------- Required query parameter "timeframe" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "timeframe", r.URL.Query(), &params.Timeframe, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timeframe"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeframe", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "anchor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "anchor", r.URL.Query(), &params.Anchor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "anchor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "anchor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTopTracks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTotals operation middleware
+func (siw *ServerInterfaceWrapper) GetTotals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTotalsParams
+
+	// ------------- Required query parameter "timeframe" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "timeframe", r.URL.Query(), &params.Timeframe, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timeframe"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timeframe", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "anchor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "anchor", r.URL.Query(), &params.Anchor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "anchor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "anchor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTotals(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1171,6 +2012,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/syncs", wrapper.ListSyncs)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/syncs", wrapper.StartSync)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/syncs/{id}", wrapper.GetSync)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats/top-artists", wrapper.GetTopArtists)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats/top-tracks", wrapper.GetTopTracks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats/top-releases", wrapper.GetTopReleases)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats/heatmap", wrapper.GetHeatmap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats/totals", wrapper.GetTotals)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/stats/streaks", wrapper.GetStreaks)
 
 	return m
 }
@@ -2459,6 +3306,522 @@ func (response RunSetup503ApplicationProblemPlusJSONResponse) VisitRunSetupRespo
 	return err
 }
 
+type GetHeatmapRequestObject struct {
+	Params GetHeatmapParams
+}
+
+type GetHeatmapResponseObject interface {
+	VisitGetHeatmapResponse(w http.ResponseWriter) error
+}
+
+type GetHeatmap200JSONResponse Heatmap
+
+func (response GetHeatmap200JSONResponse) VisitGetHeatmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHeatmap400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetHeatmap400ApplicationProblemPlusJSONResponse) VisitGetHeatmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHeatmap403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetHeatmap403ApplicationProblemPlusJSONResponse) VisitGetHeatmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHeatmap500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetHeatmap500ApplicationProblemPlusJSONResponse) VisitGetHeatmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHeatmap503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetHeatmap503ApplicationProblemPlusJSONResponse) VisitGetHeatmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStreaksRequestObject struct {
+	Params GetStreaksParams
+}
+
+type GetStreaksResponseObject interface {
+	VisitGetStreaksResponse(w http.ResponseWriter) error
+}
+
+type GetStreaks200JSONResponse Streaks
+
+func (response GetStreaks200JSONResponse) VisitGetStreaksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStreaks400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetStreaks400ApplicationProblemPlusJSONResponse) VisitGetStreaksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStreaks403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetStreaks403ApplicationProblemPlusJSONResponse) VisitGetStreaksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStreaks500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetStreaks500ApplicationProblemPlusJSONResponse) VisitGetStreaksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStreaks503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetStreaks503ApplicationProblemPlusJSONResponse) VisitGetStreaksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopArtistsRequestObject struct {
+	Params GetTopArtistsParams
+}
+
+type GetTopArtistsResponseObject interface {
+	VisitGetTopArtistsResponse(w http.ResponseWriter) error
+}
+
+type GetTopArtists200JSONResponse TopArtists
+
+func (response GetTopArtists200JSONResponse) VisitGetTopArtistsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopArtists400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopArtists400ApplicationProblemPlusJSONResponse) VisitGetTopArtistsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopArtists403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopArtists403ApplicationProblemPlusJSONResponse) VisitGetTopArtistsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopArtists500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopArtists500ApplicationProblemPlusJSONResponse) VisitGetTopArtistsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopArtists503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopArtists503ApplicationProblemPlusJSONResponse) VisitGetTopArtistsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopReleasesRequestObject struct {
+	Params GetTopReleasesParams
+}
+
+type GetTopReleasesResponseObject interface {
+	VisitGetTopReleasesResponse(w http.ResponseWriter) error
+}
+
+type GetTopReleases200JSONResponse TopReleases
+
+func (response GetTopReleases200JSONResponse) VisitGetTopReleasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopReleases400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopReleases400ApplicationProblemPlusJSONResponse) VisitGetTopReleasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopReleases403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopReleases403ApplicationProblemPlusJSONResponse) VisitGetTopReleasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopReleases500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopReleases500ApplicationProblemPlusJSONResponse) VisitGetTopReleasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopReleases503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopReleases503ApplicationProblemPlusJSONResponse) VisitGetTopReleasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopTracksRequestObject struct {
+	Params GetTopTracksParams
+}
+
+type GetTopTracksResponseObject interface {
+	VisitGetTopTracksResponse(w http.ResponseWriter) error
+}
+
+type GetTopTracks200JSONResponse TopTracks
+
+func (response GetTopTracks200JSONResponse) VisitGetTopTracksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopTracks400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopTracks400ApplicationProblemPlusJSONResponse) VisitGetTopTracksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopTracks403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopTracks403ApplicationProblemPlusJSONResponse) VisitGetTopTracksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopTracks500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopTracks500ApplicationProblemPlusJSONResponse) VisitGetTopTracksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTopTracks503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetTopTracks503ApplicationProblemPlusJSONResponse) VisitGetTopTracksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTotalsRequestObject struct {
+	Params GetTotalsParams
+}
+
+type GetTotalsResponseObject interface {
+	VisitGetTotalsResponse(w http.ResponseWriter) error
+}
+
+type GetTotals200JSONResponse Totals
+
+func (response GetTotals200JSONResponse) VisitGetTotalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTotals400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetTotals400ApplicationProblemPlusJSONResponse) VisitGetTotalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTotals403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTotals403ApplicationProblemPlusJSONResponse) VisitGetTotalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTotals500ApplicationProblemPlusJSONResponse struct {
+	InternalErrorApplicationProblemPlusJSONResponse
+}
+
+func (response GetTotals500ApplicationProblemPlusJSONResponse) VisitGetTotalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InternalErrorApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTotals503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetTotals503ApplicationProblemPlusJSONResponse) VisitGetTotalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSyncsRequestObject struct {
 	Params ListSyncsParams
 }
@@ -2929,6 +4292,24 @@ type StrictServerInterface interface {
 	// RunSetup First-run setup
 	// (POST /api/setup)
 	RunSetup(ctx context.Context, request RunSetupRequestObject) (RunSetupResponseObject, error)
+	// GetHeatmap Plays per day
+	// (GET /api/stats/heatmap)
+	GetHeatmap(ctx context.Context, request GetHeatmapRequestObject) (GetHeatmapResponseObject, error)
+	// GetStreaks Listening streaks
+	// (GET /api/stats/streaks)
+	GetStreaks(ctx context.Context, request GetStreaksRequestObject) (GetStreaksResponseObject, error)
+	// GetTopArtists Top artists
+	// (GET /api/stats/top-artists)
+	GetTopArtists(ctx context.Context, request GetTopArtistsRequestObject) (GetTopArtistsResponseObject, error)
+	// GetTopReleases Top releases
+	// (GET /api/stats/top-releases)
+	GetTopReleases(ctx context.Context, request GetTopReleasesRequestObject) (GetTopReleasesResponseObject, error)
+	// GetTopTracks Top tracks
+	// (GET /api/stats/top-tracks)
+	GetTopTracks(ctx context.Context, request GetTopTracksRequestObject) (GetTopTracksResponseObject, error)
+	// GetTotals Totals
+	// (GET /api/stats/totals)
+	GetTotals(ctx context.Context, request GetTotalsRequestObject) (GetTotalsResponseObject, error)
 	// ListSyncs The latest syncs
 	// (GET /api/syncs)
 	ListSyncs(ctx context.Context, request ListSyncsRequestObject) (ListSyncsResponseObject, error)
@@ -3293,6 +4674,162 @@ func (sh *strictHandler) RunSetup(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetHeatmap operation middleware
+func (sh *strictHandler) GetHeatmap(w http.ResponseWriter, r *http.Request, params GetHeatmapParams) {
+	var request GetHeatmapRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHeatmap(ctx, request.(GetHeatmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHeatmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHeatmapResponseObject); ok {
+		if err := validResponse.VisitGetHeatmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStreaks operation middleware
+func (sh *strictHandler) GetStreaks(w http.ResponseWriter, r *http.Request, params GetStreaksParams) {
+	var request GetStreaksRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStreaks(ctx, request.(GetStreaksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStreaks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStreaksResponseObject); ok {
+		if err := validResponse.VisitGetStreaksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTopArtists operation middleware
+func (sh *strictHandler) GetTopArtists(w http.ResponseWriter, r *http.Request, params GetTopArtistsParams) {
+	var request GetTopArtistsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTopArtists(ctx, request.(GetTopArtistsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTopArtists")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTopArtistsResponseObject); ok {
+		if err := validResponse.VisitGetTopArtistsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTopReleases operation middleware
+func (sh *strictHandler) GetTopReleases(w http.ResponseWriter, r *http.Request, params GetTopReleasesParams) {
+	var request GetTopReleasesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTopReleases(ctx, request.(GetTopReleasesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTopReleases")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTopReleasesResponseObject); ok {
+		if err := validResponse.VisitGetTopReleasesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTopTracks operation middleware
+func (sh *strictHandler) GetTopTracks(w http.ResponseWriter, r *http.Request, params GetTopTracksParams) {
+	var request GetTopTracksRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTopTracks(ctx, request.(GetTopTracksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTopTracks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTopTracksResponseObject); ok {
+		if err := validResponse.VisitGetTopTracksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTotals operation middleware
+func (sh *strictHandler) GetTotals(w http.ResponseWriter, r *http.Request, params GetTotalsParams) {
+	var request GetTotalsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTotals(ctx, request.(GetTotalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTotals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTotalsResponseObject); ok {
+		if err := validResponse.VisitGetTotalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListSyncs operation middleware
 func (sh *strictHandler) ListSyncs(w http.ResponseWriter, r *http.Request, params ListSyncsParams) {
 	var request ListSyncsRequestObject
@@ -3429,140 +4966,173 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"fX/7fwcA",
+	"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",
+	"equrJW8KArnh3r99//8HAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
