@@ -2177,10 +2177,14 @@ rank the tracks first, then vote the credit only for the returned page; keep mig
       Tests: the `WithoutFeats` table ("(feat. Hidden)", "(feat. A) [ft. B]", one behind a format character → "";
       a bare "feat. Hidden" is no feat. part, ADR-0010); the service: guest, admin, guest with the cache unchanged.
       Docs: ADR-0012 (with the tie rule confirmed), the digest, README, OpenAPI descriptions. Done: green
-- [ ] 31. Top tracks in two steps: the page ranked as the other charts are (no credit), then one vote query for the
-      page's track ids only (≤ 500), whose credits the store attaches in page order. Tests: slice 19's and 27's
-      credit tests unchanged; a page of several tracks keeps each entry's own credit; an empty page runs no vote.
-      Done when green and the measured variants (below) pick the shape
+- [x] 31. Top tracks in two steps, in one read snapshot: `TopTracks` ranks the page without the credit and without a
+      window over every track (the page is the top rows by plays, title, id; the rank of a row with the page's top
+      plays is 1 + the tracks with more, any other's the offset + its rank within the page), then `TopTrackCredits`
+      votes the credit for the page's track ids only (≤ 500, `sqlc.slice`). Tests: slice 19's and 27's credit tests
+      unchanged; `TestTopTracksPagesMatchReference`: a random chart with ties of up to 7 tracks, two credits, a hidden
+      track, a hidden artist and excluded listens; every page (limit 1 to n + 1, offset 0 to n + 1) equals its slice
+      of a chart computed by hand, ranks, credits and total included (a naive offset + 1 rank for a tie across the
+      page edge fails it). Done: green
 - [ ] 32. Migration 00003 kept or dropped by measurement at 1M (the index's column order with the new query); if
       dropped, the migration is removed (unreleased: nothing deployed runs it) and the README and schema say so.
       Done: the numbers recorded in ADR-0013
