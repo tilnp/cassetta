@@ -188,3 +188,26 @@ func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
 func (s *Service) TopReleases(ctx context.Context, q Query) (Chart, error) {
 	return s.chart(ctx, q, s.store.TopReleases)
 }
+
+// Heatmap is a resolved timeframe's local days with plays.
+type Heatmap struct {
+	Range timeframe.Range
+	Days  []persistence.DayCount
+}
+
+// Heatmap counts the timeframe's plays and listening time per local day (ADR-0014: a DST day is one day). Hidden
+// entities' listens count, excluded ones don't (ADR-0012).
+func (s *Service) Heatmap(ctx context.Context, q Query) (Heatmap, error) {
+	sc, err := s.resolve(ctx, q)
+	if err != nil {
+		return Heatmap{}, err
+	}
+	out := Heatmap{Range: sc.rng, Days: []persistence.DayCount{}}
+	if !sc.found {
+		return out, nil
+	}
+	if out.Days, err = s.store.Heatmap(ctx, sc.read); err != nil {
+		return Heatmap{}, err
+	}
+	return out, nil
+}

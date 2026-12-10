@@ -89,6 +89,52 @@ func (q *Queries) CountTopTracks(ctx context.Context, arg CountTopTracksParams) 
 	return count, err
 }
 
+const heatmap = `-- name: Heatmap :many
+SELECT CAST(CASE WHEN local_ts >= 0 THEN local_ts / 86400 ELSE (local_ts - 86399) / 86400 END AS INTEGER) AS day,
+       COUNT(*) AS plays, CAST(COALESCE(SUM(duration_ms), 0) AS INTEGER) AS ms
+FROM listens
+WHERE account_id = ?1 AND local_ts >= ?2 AND local_ts < ?3 AND excluded = 0
+GROUP BY day
+ORDER BY day
+`
+
+type HeatmapParams struct {
+	AccountID int64
+	Start     int64
+	End       int64
+}
+
+type HeatmapRow struct {
+	Day   int64
+	Plays int64
+	Ms    int64
+}
+
+// One row per local day with counted listens. The day floors (timeframe.DayOf): local_ts is negative in 1970-01-01's
+// first hours west of UTC, and SQLite's / truncates toward zero. listens_stats covers the range scan.
+func (q *Queries) Heatmap(ctx context.Context, arg HeatmapParams) ([]HeatmapRow, error) {
+	rows, err := q.db.QueryContext(ctx, heatmap, arg.AccountID, arg.Start, arg.End)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HeatmapRow
+	for rows.Next() {
+		var i HeatmapRow
+		if err := rows.Scan(&i.Day, &i.Plays, &i.Ms); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const topArtists = `-- name: TopArtists :many
 WITH per_credit AS (
   SELECT credit_id, COUNT(*) AS plays, COALESCE(SUM(duration_ms), 0) AS ms

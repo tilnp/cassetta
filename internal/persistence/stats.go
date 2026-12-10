@@ -44,4 +44,13 @@ type StatsReader interface {
 	TopTracks(ctx context.Context, r StatsRange, p Page) (Chart, error)
 	// TopReleases ranks releases by plays; listens without a release don't count.
 	TopReleases(ctx context.Context, r StatsRange, p Page) (Chart, error)
+	// Heatmap is one entry per local day with counted listens, in day order. Hidden entities' listens count.
+	Heatmap(ctx context.Context, r StatsRange) ([]DayCount, error)
+}
+
+// DayCount is a local day's (timeframe.DayOf) plays and listening time.
+type DayCount struct {
+	Day        int64
+	Plays      int64
+	DurationMS int64
 }
