@@ -2013,7 +2013,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       fixture): a two-artist credit counts for both; a hidden artist left out, its listens still count for its
       co-artist; ties share a rank; excluded listens count nowhere; limit/offset pages and total; offset past the
       end keeps the total; before setup empty. Done: green
-- [ ] 6. Guest timeframe enforcement, per kind and per operation: a guest's hidden kind is `ErrForbidden` before
+- [x] 6. Guest timeframe enforcement, per kind and per operation: a guest's hidden kind is `ErrForbidden` before
       anything is read (a store that fails every read proves it); the admin's every kind passes. Done: green (grows
       with each operation below; the test iterates over all of them)
 - [ ] 7. Top tracks, same contract. Tests: a song's single and album versions count as one track; a track of a hidden
