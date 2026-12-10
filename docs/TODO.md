@@ -2145,6 +2145,21 @@ returns every credited artist with its hidden flag, the service filters a copy f
       ANALYZE's statistics, so `make bench` checks it at 1M). Done: green, 212.3 ms (ADR-0013 M7 measurements)
 - [x] 25. Docs: ADR-0012 amendment, the CLAUDE.md digest, README, questions 29 and 30 settled, the handoff, the PR
       description. Done: `make check` green
+- [ ] Review of slices 19 to 25 (`/code-review`, 2026-12-10): 6 findings. Fixed below, each with a failing test
+      first: release titles (26), a tie decided by credit ids, which a rebuild doesn't keep (27, ADR-0028), dash
+      variants (28), the migrations README's wording (29). Not fixed: a title that is only a feat. part stays whole
+      for guests (question 31, the owner's call); ties among entries a guest sees with shortened titles are ordered by
+      the stored title (shows that a suffix went, never a name: accepted).
+- [x] 26. A guest's release titles without feat. parts too ("Song (feat. Hidden) - Single" names the artist: a credit
+      string of a release, ADR-0012 amendment); `keys.TrackDisplay` becomes `keys.WithoutFeats`, for any title.
+      Test: a guest's top releases show "Song - Single", the admin's the whole title, the cache unchanged. Done: green
+- [ ] 27. A credit tie is decided without ids (ADR-0028: nothing depends on ids surviving a rebuild): the credit
+      heard first in the timeframe (its earliest `local_ts`), then the credit's identity (raw name, artist names, MB
+      artists, title feats) in byte order. Tests: a tie goes to the credit heard first whatever the ids; a tie on the
+      same local second goes to the identity order; `make bench` within budget. Done: green
+- [ ] 28. `WithoutFeats` takes the raw spelling only when it cleans to the cleaned result (a dash variant such as
+      U+2010 before a part is left dangling in the raw title). Test: "Song \u2010 (feat. X)" is "Song". Done: green
+- [ ] 29. The migrations README: 00003 puts `credit_id` right after `track_id`. Done: written
 
 ### Handoff (M7, 2026-12-10)
 

@@ -48,10 +48,11 @@ those would name a hidden artist where a guest sees it, against "a count never r
 - **Credits for guests:** an artist credit the API shows a guest (a credit list or a credit string, of a track or a
   release, in any response) leaves hidden and excluded artists out, so a visible collaboration never reveals a
   hidden co-artist. The admin sees every credited artist.
-- **Titles for guests:** a title's feat. part is a credit string too, so a guest sees track titles without their
-  feat. parts (`keys.TrackDisplay`, the submitted spelling kept; a title that would be left blank stays whole), always, not only
-  when a featured artist is hidden: which titles were shortened would itself point at hidden artists. The credit
-  list names the featured artists a guest may see. The admin sees the title as stored.
+- **Titles for guests:** a title's feat. part is a credit string too, so a guest sees track and release titles
+  without their feat. parts (`keys.WithoutFeats`, the submitted spelling kept; a title that would be left blank
+  stays whole), always, not only when a featured artist is hidden: which titles were shortened would itself point
+  at hidden artists. A track's credit list names the featured artists a guest may see. The admin sees the titles as
+  stored.
 - **Which credit a track shows** (M7, top tracks): the credit with the most counted plays of the track in the
   timeframe; a tie goes to the credit first created (the lowest id). Its artists are shown in credit order (ADR-0008).
   A release shows only its album artist, never hidden in a chart a guest sees; a release credit list added later
