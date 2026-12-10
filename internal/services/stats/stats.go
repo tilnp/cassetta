@@ -1,0 +1,178 @@
+// Package stats answers the statistics of the current account for a timeframe (ADR-0013, ADR-0014): top artists,
+// tracks and releases, the heatmap, totals and streaks. Every operation authorizes the timeframe for the caller's
+// role (services/period) before it reads a statistic.
+package stats
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// Store is what the statistics read.
+type Store interface {
+	persistence.AccountStore
+	persistence.SettingsStore
+	persistence.StatsReader
+}
+
+// Authorizer decides whether the caller may see a timeframe kind (services/period).
+type Authorizer interface {
+	Authorize(ctx context.Context, kind timeframe.Kind) error
+}
+
+// Options configure the service; zero values take the defaults.
+type Options struct {
+	Now func() time.Time
+}
+
+// Service answers statistics.
+type Service struct {
+	store  Store
+	period Authorizer
+	now    func() time.Time
+}
+
+// NewService returns the stats service.
+func NewService(store Store, period Authorizer, opts Options) *Service {
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	return &Service{store: store, period: period, now: opts.Now}
+}
+
+// Query names a timeframe (timeframe.Parse's parameters) and, for a chart, a page.
+type Query struct {
+	Timeframe        timeframe.Kind
+	Anchor, From, To string
+	Limit, Offset    int // charts only; Limit 0 is DefaultLimit
+}
+
+// Chart limits (the API's).
+const (
+	DefaultLimit = 50
+	MaxLimit     = 500
+)
+
+// Chart is a page of a top list for a resolved timeframe.
+type Chart struct {
+	Range timeframe.Range
+	persistence.Chart
+}
+
+// scope is a query resolved for reading: the range, the account (found is false before setup: no listens), the
+// zone and today.
+type scope struct {
+	rng   timeframe.Range
+	read  persistence.StatsRange
+	found bool
+	loc   *time.Location
+	today int64
+}
+
+// resolve checks the query's timeframe (a 400), authorizes its kind for the caller (a 403 for a guest's hidden
+// kind) and only then reads: the zone, the clock's today in it, and the current account.
+func (s *Service) resolve(ctx context.Context, q Query) (scope, error) {
+	spec, err := timeframe.Parse(q.Timeframe, q.Anchor, q.From, q.To)
+	if err != nil {
+		return scope{}, err
+	}
+	if err := s.period.Authorize(ctx, spec.Kind); err != nil {
+		return scope{}, err
+	}
+	loc, err := s.zone(ctx)
+	if err != nil {
+		return scope{}, err
+	}
+	now := s.now()
+	sc := scope{rng: spec.Range(now, loc), loc: loc, today: timeframe.Today(now, loc)}
+	sc.read = persistence.StatsRange{Start: sc.rng.Start, End: sc.rng.End}
+	acct, err := s.store.CurrentAccount(ctx)
+	switch {
+	case errors.Is(err, errs.ErrNotFound): // before setup: no listens, every statistic is empty
+	case err != nil:
+		return scope{}, fmt.Errorf("stats: the current account: %w", err)
+	default:
+		sc.read.AccountID, sc.found = acct.ID, true
+	}
+	return sc, nil
+}
+
+// zone is the configured zone of local_ts (ADR-0014). Its errors never wrap a typed one: an unset setting is a 500.
+func (s *Service) zone(ctx context.Context) (*time.Location, error) {
+	raw, err := s.store.Setting(ctx, persistence.SettingTimezone)
+	if errors.Is(err, errs.ErrNotFound) {
+		return nil, fmt.Errorf("stats: %s is unset", persistence.SettingTimezone) // not a 404
+	}
+	if err != nil {
+		return nil, fmt.Errorf("stats: read %s: %w", persistence.SettingTimezone, err)
+	}
+	var name string
+	if err := json.Unmarshal(raw, &name); err != nil {
+		return nil, fmt.Errorf("stats: %s is malformed (%T)", persistence.SettingTimezone, err)
+	}
+	loc, err := domaintime.LoadZone(name)
+	if err != nil {
+		return nil, fmt.Errorf("stats: %s is no zone this binary knows", persistence.SettingTimezone)
+	}
+	return loc, nil
+}
+
+// page checks a chart's page (the API validates it first; the service again).
+func page(q Query) (persistence.Page, error) {
+	p := persistence.Page{Limit: q.Limit, Offset: q.Offset}
+	if p.Limit == 0 {
+		p.Limit = DefaultLimit
+	}
+	var bad []errs.FieldError
+	switch {
+	case p.Limit < 1:
+		bad = append(bad, errs.FieldError{Path: "limit", Rule: "minimum"})
+	case p.Limit > MaxLimit:
+		bad = append(bad, errs.FieldError{Path: "limit", Rule: "maximum"})
+	}
+	if p.Offset < 0 {
+		bad = append(bad, errs.FieldError{Path: "offset", Rule: "minimum"})
+	}
+	if bad != nil {
+		return persistence.Page{}, &errs.ValidationError{Fields: bad}
+	}
+	return p, nil
+}
+
+// chart answers a top list through read.
+func (s *Service) chart(ctx context.Context, q Query,
+	read func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error),
+) (Chart, error) {
+	p, err := page(q)
+	if err != nil {
+		return Chart{}, err
+	}
+	sc, err := s.resolve(ctx, q)
+	if err != nil {
+		return Chart{}, err
+	}
+	out := Chart{Range: sc.rng, Chart: persistence.Chart{Entries: []persistence.ChartEntry{}}}
+	if !sc.found {
+		return out, nil
+	}
+	c, err := read(ctx, sc.read, p)
+	if err != nil {
+		return Chart{}, err
+	}
+	out.Chart = c
+	return out, nil
+}
+
+// TopArtists ranks the timeframe's artists by plays; a play counts for every credited artist (ADR-0008). Hidden
+// artists are left out; their listens still count for their co-artists (ADR-0012).
+func (s *Service) TopArtists(ctx context.Context, q Query) (Chart, error) {
+	return s.chart(ctx, q, s.store.TopArtists)
+}

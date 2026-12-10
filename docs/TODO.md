@@ -2007,7 +2007,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       `utf8`), before kin-openapi, whose pattern and enum checks see replacement characters: the generated binder
       would pass it on altered or as is. Tests per kind on a spec with a string query and a string path parameter:
       `%FF` → 400 `{path: name, rule: utf8}`; valid UTF-8 passes; the log line doesn't quote it. Done: green
-- [ ] 5. `services/stats` skeleton: `Service.TopArtists(ctx, Query)`: `period.Authorize` before any read, the
+- [x] 5. `services/stats` skeleton: `Service.TopArtists(ctx, Query)`: `period.Authorize` before any read, the
       current account (none → empty), the zone, the range; persistence `StatsReader.TopArtists` (per `credit_id`
       first, then `credit_artists`, `RANK() OVER`, total, `limit`, `offset`). Tests (real SQLite, ingested
       fixture): a two-artist credit counts for both; a hidden artist left out, its listens still count for its
