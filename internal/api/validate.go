@@ -347,10 +347,11 @@ func property(s *openapi3.Schema, name string) *openapi3.Schema {
 	return nil
 }
 
-// checkUTF8Params refuses a declared path or query parameter whose value, or deepObject key, isn't UTF-8 once
-// percent-decoded: a 400 naming the parameter (rule utf8), never the value. It runs before kin-openapi, whose
-// pattern and enum checks would see replacement characters, while the generated binder hands the bytes on as they
-// are. Undeclared query parameters are left alone: nothing reads them.
+// checkUTF8Params refuses a declared path or query parameter whose value, or a deepObject parameter's key, isn't
+// UTF-8 once percent-decoded: a 400 naming the parameter (rule utf8), never the value. It runs before kin-openapi,
+// whose pattern and enum checks would see replacement characters, while the generated binder hands the bytes on as
+// they are. Undeclared query parameters, and name[…] keys of a parameter that isn't a deepObject, are left alone:
+// nothing reads them.
 func checkUTF8Params(r *http.Request, route *routers.Route, path map[string]string) error {
 	c := &collector{}
 	params := append(slices.Clone(route.PathItem.Parameters), route.Operation.Parameters...)
@@ -367,8 +368,9 @@ func checkUTF8Params(r *http.Request, route *routers.Route, path map[string]stri
 				}
 				continue
 			}
+			deep := ref.Value.Style == openapi3.SerializationDeepObject
 			for key, vals := range query {
-				if key != name && !strings.HasPrefix(key, name+"[") {
+				if key != name && (!deep || !strings.HasPrefix(key, name+"[")) {
 					continue
 				}
 				if !utf8.ValidString(key) || slices.ContainsFunc(vals, func(v string) bool { return !utf8.ValidString(v) }) {
