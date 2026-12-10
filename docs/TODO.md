@@ -1992,15 +1992,15 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
   dropped first. The import and sync services warm the all-time totals of both roles when a job that changed
   listens ends.
 
-- [ ] 1. `timeframe.Parse(kind, anchor, from, to)`: a `Spec`, or a `*errs.ValidationError` naming the parameter and
+- [x] 1. `timeframe.Parse(kind, anchor, from, to)`: a `Spec`, or a `*errs.ValidationError` naming the parameter and
       the rule (`required`, `format`, `anchorOnly`, `customOnly`, `notBeforeFrom`; an unknown kind is `timeframe`
       `enum`). Test: a table per kind, valid and invalid, incl. `2026-W53` valid and `2025-W53` not, `2024-02-29`
       valid and `2025-02-29` not. Done: green
-- [ ] 2. `Spec.Range(now, loc)`: the `local_ts` range `[Start, End)` and the first and last local day; `timeframe.Day`
+- [ ] 2. `Spec.Range(now, loc)`: the `local_ts` range `[Start, End)` and the first and last local day; `timeframe.DayOf`
       floors (`local_ts` < 0 west of UTC in 1970's first hours). Tests: each kind; a DST day each way in
       Europe/Ljubljana is one 86,400 range holding its 23 or 25 hours of listens; ISO week 53 (2026-W53 is
       2026-12-28 to 2027-01-03); week 1 starting in the previous year (2025-W01 starts 2024-12-30); a +5:45 zone just
-      after local midnight; New Year; `Day(-1)` = −1. Done: green
+      after local midnight; New Year; `DayOf(-1)` = −1. Done: green
 - [ ] 3. Fuzz `FuzzTimeframe` (ADR-0023): any kind, anchor, from, to and now: no panic; every accepted input gives
       Start < End and first day ≤ last day. Done: `go test -fuzz` runs a minute clean; seeds in the normal run
 - [ ] 4. A string query or path parameter that isn't valid UTF-8 after percent-decoding is a 400 naming it (rule
