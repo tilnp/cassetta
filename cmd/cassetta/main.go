@@ -24,8 +24,10 @@ import (
 	"github.com/tilnp/cassetta/internal/services/importexport"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/lbsync"
+	"github.com/tilnp/cassetta/internal/services/period"
 	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/services/setup"
+	"github.com/tilnp/cassetta/internal/services/stats"
 	"github.com/tilnp/cassetta/internal/services/timezone"
 	"github.com/tilnp/cassetta/internal/version"
 	"github.com/tilnp/cassetta/web"
@@ -115,14 +117,15 @@ func serve(stderr io.Writer) int {
 	// a crash interrupted are cleaned up (ADR-0017, ADR-0018).
 	lock := joblock.New(cfg.DataDir)
 	ingestSvc := ingest.NewService(store, logger)
+	statsSvc := stats.NewService(store, period.NewService(store), stats.Options{}) // imports and syncs warm its cache
 	importSvc := importexport.NewService(store, ingestSvc, lock,
-		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Logger: logger})
+		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
 		logger.Error("import cleanup failed", "err", err)
 		return 1
 	}
 	syncSvc := lbsync.NewService(store, ingestSvc, newLB(userAgent(cfg.Contact), logger), lock,
-		lbsync.Options{Logger: logger})
+		lbsync.Options{Warmer: statsSvc, Logger: logger})
 	if err := syncSvc.CleanUp(ctx); err != nil {
 		logger.Error("sync cleanup failed", "err", err)
 		return 1
@@ -145,7 +148,7 @@ func serve(stderr io.Writer) int {
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
 	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
-		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc,
+		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
 	}), logger)
 	// Once the shutdown begins, an upload waiting for the job lock is answered (503) at once, and a running import
 	// or sync is interrupted: none holds the shutdown up.
@@ -238,6 +241,7 @@ type services struct {
 	timezone api.TimezoneChanger
 	imports  api.Importer
 	syncs    api.Syncer
+	stats    api.Stats
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
@@ -254,6 +258,7 @@ func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handl
 		Timezone:       svc.timezone,
 		Imports:        svc.imports,
 		Syncs:          svc.syncs,
+		Stats:          svc.stats,
 		SPA:            web.Dist(),
 	})
 }

@@ -2043,7 +2043,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
 - [x] 15. Handlers. Tests through the handler with the real service: each operation as a guest and as the admin;
       a guest's hidden kind → 403; 400 per rule (`anchorOnly`, `customOnly`, `notBeforeFrom`, `required`,
       `format`, `utf8`, `limit` over 500); the bodies match the schemas. Done: green
-- [ ] 16. `serve` wiring: the stats service in the handler; the import and sync services warm through it. Test
+- [x] 16. `serve` wiring: the stats service in the handler; the import and sync services warm through it. Test
       through `serve`: `GET /api/stats/totals?timeframe=all-time` as a guest answers 200. Done: green
 - [ ] 17. Stats benchmarks (`make bench`, `internal/bench`): 1M `synth.M0(1)` listens, `ANALYZE`, then p95 over 20
       runs of all-time and per-year (every year) top artists, releases and tracks and the heatmap against 250 ms, cold

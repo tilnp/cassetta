@@ -159,6 +159,11 @@ func TestServeSyncs(t *testing.T) {
 	if r := call(t, http.MethodGet, base+"/readyz", "", ""); r.status != 200 || !strings.Contains(r.body, `"ok":true`) {
 		t.Fatalf("/readyz: %d %s", r.status, r.body)
 	}
+	// The stats service is wired: a guest's all-time totals count the synced listens (warmed by the sync).
+	if r := call(t, http.MethodGet, base+"/api/stats/totals?timeframe=all-time", "", ""); r.status != 200 ||
+		!strings.Contains(r.body, `"plays":2`) || !strings.Contains(r.body, `"artists":2`) {
+		t.Fatalf("GET /api/stats/totals: %d %s", r.status, r.body)
+	}
 	if strings.Contains(stderr.String(), "rob") {
 		t.Fatalf("the username is logged:\n%s", stderr)
 	}
