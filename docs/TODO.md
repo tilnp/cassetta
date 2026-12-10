@@ -2219,7 +2219,7 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
       "Feat. X - Song" unchanged; the service: a guest sees "feat. Hidden" as "Untitled track", a release
       "Featuring Hidden" as "Untitled release", "Ft. Lauderdale" as is; the admin as stored; the cache unchanged.
       Done: green
-- [ ] 37. Docs: ADR-0012 (both answers), the digest, README, OpenAPI descriptions, questions 32 and 33 settled, the
+- [x] 37. Docs: ADR-0012 (both answers), the digest, README, OpenAPI descriptions, questions 32 and 33 settled, the
       handoff, PR #8's description. Done: `make check` green, pushed
 
 ### Handoff (M7, 2026-12-10)
@@ -2230,7 +2230,7 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
 - **Checks:** `make check` green; `make bench` green (the table above). `make docker-test` not run: the image is
   unchanged.
 - **PR:** https://github.com/tilnp/cassetta/pull/8 (open, waiting for the owner's review).
-- **Next:** the owner reviews PR #8 and answers questions 32 and 33. M8 (frontend) after the merge.
+- **Next:** the owner reviews PR #8. M8 (frontend) after the merge.
 - **Questions 29 and 30** (owner, 2026-12-10): slices 19 to 25 above. Each top track carries its most-played credit
   in the timeframe; a guest's leaves hidden artists out and a guest's track titles drop their feat. parts; migration
   00003 reorders `listens_track` for it (top tracks 212.3 ms at 1M, budget 250 ms). `make check` and `make bench`
@@ -2248,7 +2248,10 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
   `/code-review` on the commits since the last review (5 findings): the four focus points hold (ranks of ties across
   a page edge, an offset past the end, empty timeframes, the guest/admin cache split); fixed in slices 34 and 35; two
   owner questions (32, 33); one dropped (see the review above). `make check` green.
-- **Open:** questions 32 (a bare "feat. Hidden" title for guests) and 33 ("heard first" in a DST fall-back hour). For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
+- **Questions 32 and 33 (owner, 2026-12-10):** a guest's titles also drop a leading unbracketed "feat."/"featuring"
+  part, not "ft." (slice 36, display only, keys unchanged); "heard first" is local time, no code change. Both in
+  ADR-0012 (slice 37). `make check` green; `make bench` not re-run (the stats queries are unchanged).
+- **Open:** none for M7. For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
   released. For M8: a guest's track titles come without feat. parts; the frontend shows the credit list.
 
 ## M8 Frontend, iteration 1
@@ -2321,7 +2324,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2358,5 +2361,5 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Yes, the M7 default confirmed: left out of its chart and of a guest's distinct counts; its listens still count for every other entity and in plays and time. A co-artist of a credit is not "filed under". Added: a guest never sees a hidden artist in a credit list or credit string, so a visible collab doesn't reveal a hidden featured artist; the admin sees both (owner, 2026-12-10; ADR-0012 amendment) | settled |
 | 30 | Top tracks carried no credit, and a track title's feat. part ("Song (feat. Hidden)") names an artist too. (a) Which credit does a track entry show? (b) How are feat. parts in titles handled for guests? | (a) The credit with the most counted plays of the track in the timeframe, a tie to the credit first created (kept as "heard first in the timeframe, then by identity": ids don't survive a rebuild, ADR-0028; slice 27); (b) a guest always sees track titles without their feat. parts (`keys.TrackDisplay`), the admin as stored (owner, 2026-12-10; ADR-0012 amendment) | settled |
 | 31 | `keys.WithoutFeats` keeps a title that would be left blank whole, so a guest sees a track titled only "(feat. Hidden)" as it is, naming the hidden artist (the credit leaves the artist out; such a title's key falls back to the whole title, so its feat. part isn't even credited). Show it as is (a title is never blank), drop the names ("(feat.)"), or show something else? | "Untitled track" for guests, the raw title for the admin (owner, 2026-12-10; ADR-0012 amendment). A release title, filtered by the same function, shows "Untitled release" (slice 30; confirmed by the owner on 2026-12-10) | settled |
-| 32 | A title that starts with an unbracketed "feat. Hidden" or "ft. Hidden" isn't a feat. part to the keys (ADR-0010: an unbracketed one follows a word, so "Ft. Lauderdale" stays a title), so `keys.WithoutFeats` keeps it and a guest sees the title as stored, naming the artist; "(feat. Hidden)" shows "Untitled track". Treat a leading unbracketed "feat."/"ft." part as a feat. part for guests' display only (key unchanged; "Ft. Lauderdale" would then show "Untitled track"), only "feat."/"featuring" (not "ft."), or keep it as is? | Keep as is until the owner decides (`TestWithoutFeats` pins the current behaviour). Suggested: "feat."/"featuring" only, display only | open |
-| 33 | A credit tie goes to the credit "heard first in the timeframe", compared by `local_ts` (the index covers it; ADR-0014's periods are `local_ts` ranges). In a DST fall-back hour `local_ts` runs backwards, so a credit played at 01:50 CEST loses the tie to one played 40 minutes later at 01:10 CET. Define "first" as local time (document it in ADR-0012), or compare `listened_at` (a row read per credit's first listen or a wider index; `make bench` decides)? | Local time, documented (the tie is deterministic and survives a rebuild either way; only ties whose first plays fall in one repeated hour differ) | open |
+| 32 | A title that starts with an unbracketed "feat. Hidden" or "ft. Hidden" isn't a feat. part to the keys (ADR-0010: an unbracketed one follows a word, so "Ft. Lauderdale" stays a title), so `keys.WithoutFeats` keeps it and a guest sees the title as stored, naming the artist; "(feat. Hidden)" shows "Untitled track". Treat a leading unbracketed "feat."/"ft." part as a feat. part for guests' display only (key unchanged; "Ft. Lauderdale" would then show "Untitled track"), only "feat."/"featuring" (not "ft."), or keep it as is? | For guests' display only, a title starting with an unbracketed "feat." or "featuring" part (any case) loses it; "ft." doesn't ("Ft. Lauderdale"); keys and ADR-0010 unchanged (owner, 2026-12-10; ADR-0012; slice 36) | settled |
+| 33 | A credit tie goes to the credit "heard first in the timeframe", compared by `local_ts` (the index covers it; ADR-0014's periods are `local_ts` ranges). In a DST fall-back hour `local_ts` runs backwards, so a credit played at 01:50 CEST loses the tie to one played 40 minutes later at 01:10 CET. Define "first" as local time (document it in ADR-0012), or compare `listened_at` (a row read per credit's first listen or a wider index; `make bench` decides)? | Local time (the earliest `local_ts`), recorded in ADR-0012; no code change (owner, 2026-12-10) | settled |

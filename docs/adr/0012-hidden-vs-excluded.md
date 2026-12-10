@@ -52,6 +52,12 @@ those would name a hidden artist where a guest sees it, against "a count never r
   without their feat. parts (`keys.WithoutFeats`, the submitted spelling kept), always, not only when a featured
   artist is hidden: which titles were shortened would itself point at hidden artists. A track's credit list names
   the featured artists a guest may see. The admin sees the titles as stored.
+- **A title that starts with a feat. part** (owner, 2026-12-10, open question 32), such as "feat. Hidden" or
+  "Featuring Hidden": unbracketed at the start, it isn't a feat. part to the key (ADR-0010: an unbracketed part
+  follows a word), so it isn't credited, yet it names the artist. For a guest's display only, a leading unbracketed
+  "feat." or "featuring" part (any case) is dropped like any other ("feat. Hidden - Song" shows "Song"; nothing left
+  is "Untitled track" or "Untitled release", below). "ft." is not ("Ft. Lauderdale" stays a title). Keys and
+  ADR-0010 are unchanged.
 - **A title that is nothing but feat. parts** (owner, 2026-12-10, open question 31), such as "(feat. Hidden)", would
   be empty without them: a guest sees it as "Untitled track", never as stored, which would name the featured artist
   (such a title's key falls back to the whole title, so that artist isn't even credited). A release title is
@@ -60,8 +66,10 @@ those would name a hidden artist where a guest sees it, against "a count never r
 - **Which credit a track shows** (M7, top tracks): the credit with the most counted plays of the track in the
   timeframe; a tie goes to the credit heard first there (the owner's "first created", in a form a rebuild keeps:
   ids don't survive one, ADR-0028), then to the credit's identity (raw name, artist names, MusicBrainz artists, title
-  feats) in byte order; the owner confirmed this tie rule on 2026-12-10 (PR #8). Its artists are shown in credit
-  order (ADR-0008).
+  feats) in byte order; the owner confirmed this tie rule on 2026-12-10 (PR #8). "Heard first" is local time, the
+  earliest `local_ts` (owner, 2026-12-10, open question 33), like every period (ADR-0014): in a DST fall-back hour,
+  whose local times repeat, a play can count as heard before an earlier one. That only decides between credits tied
+  on plays, and stays deterministic and the same after a rebuild. Its artists are shown in credit order (ADR-0008).
   A release shows only its album artist, never hidden in a chart a guest sees; a release credit list added later
   follows the rule above.
 - The result cache stays role-free (ADR-0013): the store returns every credited artist with its visibility, and the
