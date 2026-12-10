@@ -18,6 +18,13 @@ var (
 // the end, the next dashed tail or the next bracket of the original title. "with" is never a feat. (ADR-0010).
 // Removed parts are blanked in place, so the words around a part stay apart. The work is linear in len(s).
 func stripFeats(s string) (rest string, feats []string) {
+	b, feats := blankFeats(s)
+	return clean(string(b)), feats
+}
+
+// blankFeats is stripFeats before the clean: s with its feat. parts and their dangling dashes blanked, and each
+// part's raw text. It works on any string, cleaned or not (TrackDisplay keeps the submitted spelling).
+func blankFeats(s string) (b []byte, feats []string) {
 	type part struct {
 		from, to int
 		text     string
@@ -41,7 +48,7 @@ func stripFeats(s string) (rest string, feats []string) {
 		}
 	}
 	slices.SortFunc(parts, func(x, y part) int { return x.from - y.from })
-	b := []byte(s)
+	b = []byte(s)
 	for _, p := range parts {
 		for i := p.from; i < p.to; i++ {
 			b[i] = ' '
@@ -53,7 +60,7 @@ func stripFeats(s string) (rest string, feats []string) {
 		spans[i] = [2]int{p.from, p.to}
 	}
 	dropAdjacentDashes(b, spans)
-	return clean(string(b)), feats
+	return b, feats
 }
 
 // dropAdjacentDashes blanks the dash separator a removed part (spans, sorted, already blanked in b) left dangling:
