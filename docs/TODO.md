@@ -2125,6 +2125,10 @@ returns every credited artist with its hidden flag, the service filters a copy f
       title that is only a feat. part stays whole (the key falls back the same way). Tests: a table (bracketed,
       inline, several parts, kept tags, curly quotes kept, a part behind a format character, only a feat.). Done:
       green
+- [x] 21a. Found re-reading 21: `TrackDisplay` followed `Track`, whose key falls back to the whole title when nothing
+      is left once its tags go too, so "(feat. Hidden) (Remastered)" showed a guest the whole title. The parts now
+      come from `stripFeats` itself; only a title that would be left blank stays whole. Test: that title shows
+      "(Remastered)". Done: green
 - [x] 22. Service: a guest's track titles without feat. parts (`keys.TrackDisplay`), the admin's as stored. Test:
       "Song (feat. Hidden)" shows a guest "Song", the admin the whole title; the cache unchanged. Done: green
 - [x] 23. Spec first: `TrackEntry.credit` (an `EntityRef` list, credit order) and the descriptions; `make gen`; the
