@@ -130,15 +130,15 @@ func (s *Service) run(ctx context.Context, j *job) (changed bool) {
 }
 
 // warm fills the result cache with the all-time totals after a sync changed listens (ADR-0013), once its outcome is
-// stored and the job lock is free, so a cold totals query holds up neither. After a shutdown it doesn't: the cache
-// ends with the process. A failure is logged; the dashboard computes them cold instead.
+// stored and the job lock is free, so a cold totals query holds up neither. Close interrupts it, and after a shutdown
+// it doesn't start: the cache ends with the process. A failure is logged; the dashboard computes them cold instead.
 func (s *Service) warm(ctx context.Context, id int64) {
 	if s.opts.Warmer == nil || ctx.Err() != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, warmTimeout)
 	defer cancel()
-	if err := s.opts.Warmer.WarmTotals(ctx); err != nil {
+	if err := s.opts.Warmer.WarmTotals(ctx); err != nil && !errors.Is(err, context.Canceled) { // Close: not a failure
 		s.opts.Logger.WarnContext(ctx, "warming the all-time totals after the sync failed", "run", id, "err", err.Error())
 	}
 }

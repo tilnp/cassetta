@@ -61,8 +61,9 @@ const finishTimeout = 30 * time.Second
 // run imports the archive (ADR-0018): a verify pass reads every line under every limit before anything is written,
 // then the ingest pass stores the listens in batches through IngestBatch as an export, storing the progress after
 // each. Then it refreshes the planner's statistics if anything was inserted, records the outcome, deletes the
-// upload and releases the job lock, whatever happened; last, if listens were stored, it warms the all-time totals.
-func (s *Service) run(ctx context.Context, j job) {
+// upload and releases the job lock, whatever happened. It reports whether listens were stored and the import wasn't
+// interrupted, so the totals are warmed once the next upload is let in.
+func (s *Service) run(ctx context.Context, j job) (stored bool) {
 	start := s.opts.Now()
 	report := persistence.ImportProgress{Rejected: map[listen.Reason]int64{}}
 	err := s.importRecovered(ctx, j, &report)
@@ -88,24 +89,35 @@ func (s *Service) run(ctx context.Context, j job) {
 	}
 	s.endJob(bg, j)
 	s.logOutcome(bg, j.id, status, class, err, report, s.opts.Now().Sub(start))
-	if report.Inserted > 0 {
-		s.warm(ctx, j.id)
-	}
+	return report.Inserted > 0 && ctx.Err() == nil
 }
 
 // warmTimeout bounds the warm-up of the all-time totals after an import.
 const warmTimeout = 30 * time.Second
 
 // warm fills the result cache with the all-time totals after an import stored listens (ADR-0013), once its outcome
-// is stored and the job lock is free, so a cold totals query holds up neither. After a shutdown it doesn't: the
-// cache ends with the process. A failure is logged; the dashboard computes them cold instead.
-func (s *Service) warm(ctx context.Context, id int64) {
-	if s.opts.Warmer == nil || ctx.Err() != nil {
+// is stored, the job lock is free and the next upload is let in, so a cold totals query holds up none of them. Close
+// cancels it, and after a shutdown it doesn't start: the cache ends with the process. A failure is logged; the
+// dashboard computes them cold instead.
+func (s *Service) warm(id int64) {
+	if s.opts.Warmer == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, warmTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), warmTimeout)
 	defer cancel()
-	if err := s.opts.Warmer.WarmTotals(ctx); err != nil {
+	select {
+	case <-s.quit:
+		return
+	default:
+	}
+	go func() { // Close interrupts it; the goroutine ends with the warm-up
+		select {
+		case <-s.quit:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	if err := s.opts.Warmer.WarmTotals(ctx); err != nil && !errors.Is(err, context.Canceled) { // Close: not a failure
 		s.opts.Logger.WarnContext(ctx, "warming the all-time totals after the import failed", "job", id, "err",
 			err.Error())
 	}
