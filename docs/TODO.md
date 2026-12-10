@@ -2207,6 +2207,21 @@ rank the tracks first, then vote the credit only for the returned page; keep mig
       canceled context fails `BeginTx`, the credit vote and the past-the-end count, each wrapped with its step; a
       write between the two steps changes neither the page nor its credit, and the next call sees it. Done: green
 
+### The owner's answers to questions 32 and 33 (2026-12-10, PR #8)
+
+Q32: for guests' display only, a title that starts with an unbracketed "feat." or "featuring" (any case) part loses
+it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard first" is local time; no code change.
+
+- [x] 36. `keys.WithoutFeats` drops a leading unbracketed "feat."/"featuring" part (a display-only flag of
+      `blankFeats`; `stripFeats` and every key unchanged). Tests: the `WithoutFeats` table ("feat. Hidden",
+      "FEATURING Hidden", one behind a format character → ""; "feat. Hidden - Song" → "Song"; "ft. Hidden",
+      "Ft. Lauderdale", "Featuring", "Feature Presentation", "feat Hidden" unchanged); the track key of "feat. X" and
+      "Feat. X - Song" unchanged; the service: a guest sees "feat. Hidden" as "Untitled track", a release
+      "Featuring Hidden" as "Untitled release", "Ft. Lauderdale" as is; the admin as stored; the cache unchanged.
+      Done: green
+- [ ] 37. Docs: ADR-0012 (both answers), the digest, README, OpenAPI descriptions, questions 32 and 33 settled, the
+      handoff, PR #8's description. Done: `make check` green, pushed
+
 ### Handoff (M7, 2026-12-10)
 
 - **Done:** every slice (1 to 18, 17a) and the review above. The server answers `GET /api/stats/top-artists`,
