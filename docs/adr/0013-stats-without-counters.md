@@ -109,7 +109,41 @@ names, MBIDs, excluded bits) in batches of 1,000.
 | database file | 505 MB |
 
 `make bench` fails below the floor; it isn't part of `make check` (minutes, machine-dependent). M7 adds the stats
-benchmarks to it.
+benchmarks to it (below).
+
+## M7 measurements (2026-12-10)
+
+`make bench` (`TestBenchStats`) on the development machine: 1M `synth.M0(1)` listens ingested as an import leaves
+them (ingest 67.6 s, `ANALYZE` 1.1 s), then each query 20 times after one warm-up run; p95 by nearest rank. The
+charts and the heatmap are timed on the store (the queries themselves), the cold totals too; the warm totals through
+the service, a cache hit. Per year is the worst of every year in the data.
+
+| p95 at 1M listens | All time | Per year (worst) | Budget |
+|---|---|---|---|
+| top artists | 119.7 ms | 50.4 ms | 250 ms |
+| top releases | 117.3 ms | 55.7 ms | 250 ms |
+| top tracks | 179.4 ms | 88.3 ms | 250 ms |
+| heatmap | 191.9 ms | 26.5 ms | 250 ms |
+| totals, cold | 351.4 ms | 133.1 ms | 1 s |
+| totals, warm (admin and guest) | < 0.1 ms | | |
+
+All budgets met. The heatmap first missed its budget (255.6 ms all time): its `GROUP BY` on the computed day sorts
+every listen of the range in a temporary B-tree (the range scan alone takes 77 ms). The query now walks the days
+that have listens instead: each step seeks the first listen of a later day in `listens_stats`, so a gap of years
+costs one seek and the walk is bounded by the listens, not the calendar, and each day's slice is counted in index
+order. No index or schema change, no rollup (point 5 stands).
+
+`TestBenchStatsExport` runs the same on a real ListenBrainz export (`CASSETTA_BENCH_EXPORT`, kept in `local/`) of
+65,848 listens, imported through the import service; reported, not enforced:
+
+| p95, real export | All time | Per year (worst) |
+|---|---|---|
+| top artists | 28.0 ms | 18.6 ms |
+| top releases | 32.2 ms | 20.9 ms |
+| top tracks | 34.9 ms | 22.5 ms |
+| heatmap | 14.5 ms | 7.7 ms |
+| totals, cold | 46.1 ms | 32.7 ms |
+| totals, warm (admin and guest) | < 0.1 ms | |
 
 ## Consequences
 

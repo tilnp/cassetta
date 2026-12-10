@@ -3,11 +3,12 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M6 (sync). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
+> Status: M7 (stats API). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
 > `version` (and `fake-lb` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
-> `services/period` (guest timeframes), `services/timezone` (also as a background job), `services/importexport`
+> `services/period` (guest timeframes), `services/stats` (charts, heatmap, totals, streaks and their cache),
+> `services/timezone` (also as a background job), `services/importexport`
 > (the export import, a background job), `services/lbsync` (the sync and its scheduler), `services/check`,
 > `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/joblock`,
 > `internal/ratelimit` and `internal/synth` exist.
@@ -97,10 +98,18 @@ count with LB's `listen-count`, one way only: fewer here is a mismatch, more is 
 fixed error class. The scheduler (`lbsync.Scheduler`) starts incremental syncs at local midnight + k × the
 interval; the settings and timezone services wake it when the schedule or the zone changes.
 
-**Stats**: the period service turns a timeframe into a `local_ts` range (ADR-0014) and checks guest permissions; the
-stats service runs `GROUP BY` queries over covering indexes and caches results by `db_generation` (ADR-0013), which it
-reads from the database, so a CLI rebuild invalidates the cache too. Every ingest, sync and Apply ends by re-warming the
-all-time totals in the cache.
+**Stats** (`services/stats`): `domain/timeframe` parses a timeframe (kind, anchor, custom days) and resolves it to
+a half-open `local_ts` range of whole local days (ADR-0014: a local day is always 86,400 s of `local_ts`; rolling
+presets end with today in the configured zone). The stats service checks the 400s, then `services/period` authorizes
+the kind for the caller's role (403 for a guest's hidden kind) before anything is read. The queries
+(`queries/stats.sql`) are `GROUP BY` over the covering indexes: top artists per credit first, then the credited
+artists; ranks are `RANK() OVER` plays. The heatmap walks the days that have listens, one index seek per day,
+instead of sorting every listen by day. Charts leave hidden entities out, and tracks and releases filed under a
+hidden artist; one totals query counts distinct entities both ways (all, the admin's; charted, a guest's), so a
+count never reveals a hidden entity (ADR-0012). Results are cached in memory (at most 1,024, least recently used
+dropped) under the `db_generation` read from the database on every request, so any stats-changing write, a CLI
+rebuild's too, invalidates them (ADR-0013). An import or sync that changed listens ends by warming the all-time
+totals (`WarmTotals`; Apply joins in M11). Before setup every statistic is empty.
 
 **Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a
 `VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural
