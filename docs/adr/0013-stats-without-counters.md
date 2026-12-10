@@ -118,16 +118,16 @@ benchmarks to it (below).
 `make bench` (`TestBenchStats`) on the development machine: 1M `synth.M0(1)` listens ingested as an import leaves
 them (ingest 67.9 s, `ANALYZE` 1.1 s), then each query 20 times after one warm-up run; p95 by nearest rank. The
 charts and the heatmap are timed on the store (the queries themselves), the cold totals too; the warm totals through
-the service, a cache hit. Per year is the worst of every year in the data. Re-run after each top track gained its
-credit (ADR-0012 amendment, below); ingest 14,682 listens/s.
+the service, a cache hit. Per year is the worst of every year in the data. Re-run after top tracks moved to two
+steps (2026-12-10, below); ingest 15,002 listens/s.
 
 | p95 at 1M listens | All time | Per year (worst) | Budget |
 |---|---|---|---|
-| top artists | 119.8 ms | 50.4 ms | 250 ms |
-| top releases | 116.8 ms | 56.0 ms | 250 ms |
-| top tracks (with each entry's credit) | 240.0 ms | 123.9 ms | 250 ms |
-| heatmap | 192.2 ms | 27.5 ms | 250 ms |
-| totals, cold | 351.4 ms | 150.6 ms | 1 s |
+| top artists | 115.9 ms | 49.9 ms | 250 ms |
+| top releases | 113.3 ms | 54.6 ms | 250 ms |
+| top tracks (with each entry's credit) | 186.2 ms | 102.5 ms | 250 ms |
+| heatmap | 180.7 ms | 24.9 ms | 250 ms |
+| totals, cold | 332.4 ms | 145.8 ms | 1 s |
 | totals, warm (admin and guest) | < 0.1 ms | | |
 
 All budgets met. The heatmap first missed its budget (255.6 ms all time): its `GROUP BY` on the computed day sorts
@@ -137,26 +137,42 @@ costs one seek and the walk is bounded by the listens, not the calendar, and eac
 order. No index or schema change, no rollup (point 5 stands).
 
 Each top track's credit is the one with the most plays of it in the range (ties: heard first, then the credit's
-identity), voted for the page's tracks only. The synthetic data is skewed (the top 50 tracks hold half of all
-listens), so the vote reads about 500,000 index entries at all time. Over the old track index it read each one's row:
-717.2 ms. With `credit_id` appended to the index, 264.6 ms (the grouping per credit sorted every play). With
-`credit_id` right after `track_id` (migration 00003), the grouping runs in index order: 240.0 ms (179.4 ms without a
-credit), per year 123.9 ms (88.3 ms). One scan that groups per track and credit and packs the vote into one `MAX`
-(plays × 2³² − credit id) measured 212.3 ms, but broke ties by credit id, which a rebuild doesn't keep (ADR-0028);
-other single-pass forms (a window over the groups, a lookup into them) measured 247 to 265 ms. The other operations
-are unchanged except the cold totals per year (133.1 ms before), which count the distinct tracks over the reordered
-index. The margin left on all-time top tracks is 10 ms; a later change to that query re-runs the bench.
+identity). The synthetic data is skewed (the top 50 tracks hold half of all listens), so voting the credit for a page
+of 50 reads about 500,000 index entries at all time. Over the old track index it read each one's row: 717.2 ms. With
+`credit_id` appended to the index, 264.6 ms (the grouping per credit sorted every play). With `credit_id` right after
+`track_id` (migration 00003), the grouping runs in index order: 240.0 ms in one statement (179.4 ms without a
+credit), a margin of 10 ms. One scan packing the vote into one `MAX` (plays × 2³² − credit id) measured 212.3 ms,
+but broke ties by credit id, which a rebuild doesn't keep (ADR-0028).
+
+The owner asked for a comfortable margin (PR #8 review, 2026-12-10): rank first, then vote the credit for the
+returned page only. Top tracks now run two queries in one read snapshot. `TopTracks` ranks the page without a window
+over every track: `RANK()` and `COUNT(*) OVER ()` over all 37,175 charted tracks, then the page's `ORDER BY`, sorted
+the whole chart twice. The page is now the top rows by plays, title and id, and each row's rank is derived: a row
+with the page's top plays shares the rank 1 + the tracks with more, any other row's rank is the offset + its rank
+within the page (the first track with its plays is on the page). `TopTrackCredits` then votes the credit for the
+page's track ids. Measured on one 1M database (all time, page of 50): the grouping alone 111 ms, the old ranking
+177 ms, the new one 145 ms; the vote 49 ms (its floor, a filtered count of the page tracks' listens, 36 ms); together
+186.2 ms in the bench above, 64 ms under the budget (per year 102.5 ms, was 123.9 ms). Migration 00003 stays: with
+the old column order the vote reads each listen's row, 686 ms. Two sqlc limits shaped the SQL: its parser refuses
+`AS MATERIALIZED`, and without it SQLite flattened a CTE into each of its three uses (178 ms); a `LIMIT -1` (no limit)
+keeps it materialized. It doesn't rewrite a named parameter inside a subquery of an `ORDER BY`, so the vote uses
+numbered ones (binding them in a CTE cost 9 ms). Measured and not taken: one scan grouped per track and credit
+feeding both steps (185 ms with `MATERIALIZED`, 250 ms in a form sqlc accepts: the planner scanned `credits` per page
+row); the listening time summed in the vote instead of the 1M-listen scan (8 to 13 ms less, but a packed result);
+titles joined only for the rows that can reach the page (no gain). What is left is the design's floor: the grouping
+over every listen of the range and the page tracks' listens for the vote. Going below it needs counters, which point
+5 rules out. A later change to these queries re-runs the bench.
 
 `TestBenchStatsExport` runs the same on a real ListenBrainz export (`CASSETTA_BENCH_EXPORT`, kept in `local/`) of
 65,848 listens, imported through the import service; reported, not enforced:
 
 | p95, real export | All time | Per year (worst) |
 |---|---|---|
-| top artists | 27.9 ms | 18.5 ms |
-| top releases | 31.9 ms | 20.9 ms |
-| top tracks (with each entry's credit) | 35.8 ms | 23.3 ms |
-| heatmap | 14.6 ms | 7.6 ms |
-| totals, cold | 46.3 ms | 33.0 ms |
+| top artists | 27.0 ms | 18.1 ms |
+| top releases | 30.9 ms | 20.2 ms |
+| top tracks (with each entry's credit) | 22.3 ms | 15.2 ms |
+| heatmap | 13.8 ms | 7.1 ms |
+| totals, cold | 44.8 ms | 32.1 ms |
 | totals, warm (admin and guest) | < 0.1 ms | |
 
 ## Consequences
