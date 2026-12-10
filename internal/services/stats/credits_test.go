@@ -148,6 +148,38 @@ func TestTopReleasesTitleForGuests(t *testing.T) {
 	}
 }
 
+// A title that is only feat. parts would be empty for a guest: it shows as "Untitled track" ("Untitled release"),
+// never as stored, which names the featured artist (question 31). The admin sees the title as stored.
+func TestUntitledForGuests(t *testing.T) {
+	f := newFixture(t)
+	f.add(
+		f.play("2025-03-01 10:00", "Visible", "(feat. Hidden)", "(feat. Hidden)"),
+		f.play("2025-03-01 10:05", "Visible", "(feat. Hidden)", "(feat. Hidden)"),
+		f.play("2025-03-02 10:00", "Visible", "Song", "Album"),
+	)
+	f.hide("artists", "Hidden")
+	for i, role := range []string{"guest", "admin", "guest"} {
+		ctx, wantTrack, wantRelease := t.Context(), "Untitled track", "Untitled release"
+		if role == "admin" {
+			ctx, wantTrack, wantRelease = admin(t), "(feat. Hidden)", "(feat. Hidden)"
+		}
+		tracks, err := f.svc.TopTracks(ctx, allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(tracks.Entries) != 2 || tracks.Entries[0].Name != wantTrack || tracks.Entries[1].Name != "Song" {
+			t.Fatalf("read %d (%s): tracks %+v, want %q first", i, role, tracks.Entries, wantTrack)
+		}
+		releases, err := f.svc.TopReleases(ctx, allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(releases.Entries) != 2 || releases.Entries[0].Name != wantRelease || releases.Entries[1].Name != "Album" {
+			t.Fatalf("read %d (%s): releases %+v, want %q first", i, role, releases.Entries, wantRelease)
+		}
+	}
+}
+
 // A credit tie is decided without ids, which a rebuild doesn't keep (ADR-0028): the credit heard first in the
 // timeframe wins, then the credit's identity in byte order (raw name first).
 func TestTopTracksCreditTieWithoutIDs(t *testing.T) {

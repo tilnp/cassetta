@@ -192,7 +192,8 @@ hidden artist, track or release is left out of the charts, and so are the tracks
 their listens still count in plays and listening time. A guest's distinct counts leave them out too, the admin's
 include them. Each top track carries its credit (the one it was played under most in the timeframe); a guest's
 leaves hidden artists out, and a guest's track and release titles drop their feat. parts, so a collaboration never
-reveals a hidden co-artist. Excluded listens count nowhere ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)). Results are cached
+reveals a hidden co-artist (a title that is nothing but feat. parts shows a guest "Untitled track" or "Untitled
+release"). Excluded listens count nowhere ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)). Results are cached
 until the next import, sync or other change to the data; an import or sync re-computes the all-time totals, so the
 dashboard reads them at once ([ADR-0013](docs/adr/0013-stats-without-counters.md)).
 

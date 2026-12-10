@@ -2166,6 +2166,27 @@ returns every credited artist with its hidden flag, the service filters a copy f
       U+2010 before a part is left dangling in the raw title). Test: "Song \u2010 (feat. X)" is "Song". Done: green
 - [x] 29. The migrations README: 00003 puts `credit_id` right after `track_id`. Done: written
 
+### The owner's review of slices 19 to 29 (2026-12-10, PR #8)
+
+The tie rule (heard first in the timeframe, then the credit's identity in byte order) is confirmed and recorded in
+ADR-0012. Question 31 is answered: "Untitled track" for guests. Top tracks at 240.0 ms against 250 ms is too close:
+rank the tracks first, then vote the credit only for the returned page; keep migration 00003 only if it still helps.
+
+- [x] 30. Question 31: `keys.WithoutFeats` is "" for a title that is nothing but feat. parts; a guest's top tracks
+      show it as "Untitled track", top releases (the same function) as "Untitled release"; the admin's as stored.
+      Tests: the `WithoutFeats` table ("(feat. Hidden)", "(feat. A) [ft. B]", one behind a format character → "";
+      a bare "feat. Hidden" is no feat. part, ADR-0010); the service: guest, admin, guest with the cache unchanged.
+      Docs: ADR-0012 (with the tie rule confirmed), the digest, README, OpenAPI descriptions. Done: green
+- [ ] 31. Top tracks in two steps: the page ranked as the other charts are (no credit), then one vote query for the
+      page's track ids only (≤ 500), whose credits the store attaches in page order. Tests: slice 19's and 27's
+      credit tests unchanged; a page of several tracks keeps each entry's own credit; an empty page runs no vote.
+      Done when green and the measured variants (below) pick the shape
+- [ ] 32. Migration 00003 kept or dropped by measurement at 1M (the index's column order with the new query); if
+      dropped, the migration is removed (unreleased: nothing deployed runs it) and the README and schema say so.
+      Done: the numbers recorded in ADR-0013
+- [ ] 33. `make bench`: all-time top tracks p95 at 1M with a comfortable margin under 250 ms; ADR-0013's M7
+      measurements, the table above, the handoff and PR #8's description updated. Done: `make check` green
+
 ### Handoff (M7, 2026-12-10)
 
 - **Done:** every slice (1 to 18, 17a) and the review above. The server answers `GET /api/stats/top-artists`,

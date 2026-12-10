@@ -201,15 +201,25 @@ func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
 	if err != nil || access.RoleOf(ctx) == access.Admin {
 		return c, err
 	}
-	return forGuests(c), nil
+	return forGuests(c, UntitledTrack), nil
 }
 
-// forGuests is a track or release chart as a guest sees it: titles without feat. parts, credits without hidden
-// artists. A copy, so the cached chart, which serves the admin too, stays as read.
-func forGuests(c Chart) Chart {
+// The names a guest sees for a title that is nothing but feat. parts (open question 31, ADR-0012 amendment): the
+// title as stored would name the featured artist, and a title is never blank. The admin sees the title as stored.
+const (
+	UntitledTrack   = "Untitled track"
+	UntitledRelease = "Untitled release"
+)
+
+// forGuests is a track or release chart as a guest sees it: titles without feat. parts (untitled when nothing is
+// left), credits without hidden artists. A copy, so the cached chart, which serves the admin too, stays as read.
+func forGuests(c Chart, untitled string) Chart {
 	entries := make([]Entry, len(c.Entries))
 	for i, e := range c.Entries {
 		e.Name, e.Credit = keys.WithoutFeats(e.Name), shownArtists(e.Credit)
+		if e.Name == "" {
+			e.Name = untitled
+		}
 		entries[i] = e
 	}
 	c.Entries = entries
@@ -235,7 +245,7 @@ func (s *Service) TopReleases(ctx context.Context, q Query) (Chart, error) {
 	if err != nil || access.RoleOf(ctx) == access.Admin {
 		return c, err
 	}
-	return forGuests(c), nil
+	return forGuests(c, UntitledRelease), nil
 }
 
 // Heatmap is a resolved timeframe's local days with plays.
