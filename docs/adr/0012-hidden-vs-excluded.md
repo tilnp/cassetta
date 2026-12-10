@@ -54,7 +54,9 @@ those would name a hidden artist where a guest sees it, against "a count never r
   at hidden artists. A track's credit list names the featured artists a guest may see. The admin sees the titles as
   stored.
 - **Which credit a track shows** (M7, top tracks): the credit with the most counted plays of the track in the
-  timeframe; a tie goes to the credit first created (the lowest id). Its artists are shown in credit order (ADR-0008).
+  timeframe; a tie goes to the credit heard first there (the owner's "first created", in a form a rebuild keeps:
+  ids don't survive one, ADR-0028), then to the credit's identity (raw name, artist names, MusicBrainz artists, title
+  feats) in byte order. Its artists are shown in credit order (ADR-0008).
   A release shows only its album artist, never hidden in a chart a guest sees; a release credit list added later
   follows the rule above.
 - The result cache stays role-free (ADR-0013): the store returns every credited artist with its visibility, and the

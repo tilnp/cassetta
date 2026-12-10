@@ -2067,14 +2067,14 @@ p95 over 20 runs, per year the worst year. Every budget met (ADR-0013 M7 measure
 
 | p95 | 1M all time | 1M per year | export all time | export per year | budget |
 |---|---|---|---|---|---|
-| top artists | 119.4 ms | 50.2 ms | 27.9 ms | 18.9 ms | 250 ms |
-| top releases | 117.6 ms | 55.8 ms | 32.8 ms | 21.1 ms | 250 ms |
-| top tracks (with each entry's credit) | 212.3 ms | 105.5 ms | 44.1 ms | 28.2 ms | 250 ms |
-| heatmap | 193.4 ms | 26.3 ms | 14.9 ms | 7.7 ms | 250 ms |
-| totals, cold | 351.7 ms | 151.1 ms | 47.6 ms | 32.9 ms | 1 s |
+| top artists | 119.8 ms | 50.4 ms | 27.9 ms | 18.5 ms | 250 ms |
+| top releases | 116.8 ms | 56.0 ms | 31.9 ms | 20.9 ms | 250 ms |
+| top tracks (with each entry's credit) | 240.0 ms | 123.9 ms | 35.8 ms | 23.3 ms | 250 ms |
+| heatmap | 192.2 ms | 27.5 ms | 14.6 ms | 7.6 ms | 250 ms |
+| totals, cold | 351.4 ms | 150.6 ms | 46.3 ms | 33.0 ms | 1 s |
 | totals, warm (admin, guest) | < 0.1 ms | | < 0.1 ms | | |
 
-Re-run after slice 24a (each top track's credit). Before the credit, top tracks measured 179.4 ms all time and
+Re-run after slice 27 (each top track's credit, its ties decided without ids). Before the credit, top tracks measured 179.4 ms all time and
 88.3 ms per year, the cold totals per year 133.1 ms.
 The all-time heatmap first measured 255.6 ms (over); slice 17a fixed it without a schema change.
 
@@ -2136,7 +2136,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
       answer the credit [Visible], the admin's [Visible, Hidden]; the bodies match the schema. Done: green
 - [x] 24. `make bench`: top tracks still within 250 ms p95 at 1M with the credit; ADR-0013's M7 measurements
       updated. Done: the budget met
-- [x] 24a. Found by 24: the credit vote read the table row of every play of each page track (`listens_track` doesn't
+- [x] 24a. Found by 24 (the query revised again in 27): the credit vote read the table row of every play of each page track (`listens_track` doesn't
       cover `credit_id`): all-time top tracks p95 717.2 ms at 1M (was 179.4 ms), per year 152.6 ms. Appending
       `credit_id` to the index: 264.6 ms, still over. Migration 00003 rebuilds `listens_track` as `(account_id,
       track_id, credit_id, local_ts, excluded, duration_ms)`, and top tracks group per track and credit in one scan,
@@ -2153,10 +2153,13 @@ returns every credited artist with its hidden flag, the service filters a copy f
 - [x] 26. A guest's release titles without feat. parts too ("Song (feat. Hidden) - Single" names the artist: a credit
       string of a release, ADR-0012 amendment); `keys.TrackDisplay` becomes `keys.WithoutFeats`, for any title.
       Test: a guest's top releases show "Song - Single", the admin's the whole title, the cache unchanged. Done: green
-- [ ] 27. A credit tie is decided without ids (ADR-0028: nothing depends on ids surviving a rebuild): the credit
+- [x] 27. A credit tie is decided without ids (ADR-0028: nothing depends on ids surviving a rebuild): the credit
       heard first in the timeframe (its earliest `local_ts`), then the credit's identity (raw name, artist names, MB
       artists, title feats) in byte order. Tests: a tie goes to the credit heard first whatever the ids; a tie on the
-      same local second goes to the identity order; `make bench` within budget. Done: green
+      same local second goes to the identity order; `make bench` within budget. Done: green; the vote runs for the
+      page's tracks only, over `listens_track` (grouped per credit in index order): 240.0 ms at 1M. 24a's single
+      pass (212.3 ms) packed the tie into `MAX(plays × 2^32 − credit_id)`, which needs ids; ADR-0013 records the
+      variants measured
 - [ ] 28. `WithoutFeats` takes the raw spelling only when it cleans to the cleaned result (a dash variant such as
       U+2010 before a part is left dangling in the raw title). Test: "Song \u2010 (feat. X)" is "Song". Done: green
 - [ ] 29. The migrations README: 00003 puts `credit_id` right after `track_id`. Done: written
@@ -2282,4 +2285,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Two steps (ADR-0006/0017 amendments, 2026-12-09): the swap's count must equal the distinct listens fetched − rejected (+ a skipped second's kept listens), else it rolls back as `count_mismatch`; then LB's count one-sided: fewer here than `lb − max(5, 0.1 %)` is a mismatch, more is `lbBehind` (info), both derived, no new column | settled |
 | 28 | A full sync keeps the stored listens of a second with more than 1,000 listens, because LB wasn't asked for them all (ADR-0017). One of them whose LB copy *was* fetched, but malformed, is kept too, and its rejection also counts: `local + rejected` is then one above LB's count (a false `lbBehind` of 1, hiding a shortfall of 1; the swap's own count check is unaffected). Keep it and leave its rejection out of the comparison with LB's count, or remove it as in any other second (LB's copy doesn't decode)? | Kept, and its malformed copy not counted as rejected: the same listen, already counted as stored (owner, 2026-12-10; ADR-0017 amendment) | settled |
 | 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Yes, the M7 default confirmed: left out of its chart and of a guest's distinct counts; its listens still count for every other entity and in plays and time. A co-artist of a credit is not "filed under". Added: a guest never sees a hidden artist in a credit list or credit string, so a visible collab doesn't reveal a hidden featured artist; the admin sees both (owner, 2026-12-10; ADR-0012 amendment) | settled |
-| 30 | Top tracks carried no credit, and a track title's feat. part ("Song (feat. Hidden)") names an artist too. (a) Which credit does a track entry show? (b) How are feat. parts in titles handled for guests? | (a) The credit with the most counted plays of the track in the timeframe, a tie to the credit first created; (b) a guest always sees track titles without their feat. parts (`keys.TrackDisplay`), the admin as stored (owner, 2026-12-10; ADR-0012 amendment) | settled |
+| 30 | Top tracks carried no credit, and a track title's feat. part ("Song (feat. Hidden)") names an artist too. (a) Which credit does a track entry show? (b) How are feat. parts in titles handled for guests? | (a) The credit with the most counted plays of the track in the timeframe, a tie to the credit first created (kept as "heard first in the timeframe, then by identity": ids don't survive a rebuild, ADR-0028; slice 27); (b) a guest always sees track titles without their feat. parts (`keys.TrackDisplay`), the admin as stored (owner, 2026-12-10; ADR-0012 amendment) | settled |

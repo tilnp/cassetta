@@ -36,17 +36,17 @@ func wantCredits(t *testing.T, c stats.Chart, want ...string) {
 }
 
 // A track entry shows its credit with the most counted plays in the range (ADR-0012 amendment, question 30): a tie
-// takes the credit first created; excluded listens don't vote.
+// takes the credit heard first; excluded listens don't vote.
 func TestTopTracksCredit(t *testing.T) {
 	f := newFixture(t)
 	f.add(
 		f.play("2025-02-01 10:00", "Visible", "Song", ""),
 		with(f.play("2025-03-01 10:00", "Visible", "Song", ""), "Visible", "Hidden"),
 		with(f.play("2025-03-02 10:00", "Visible", "Song", ""), "Visible", "Hidden"),
-		// A tie: "Visible" was created first, so it wins over "Visible, Other".
+		// A tie: "Visible" was heard first, so it wins over "Visible, Other".
 		f.play("2025-03-03 10:00", "Visible", "Tied", ""),
 		with(f.play("2025-03-04 10:00", "Visible", "Tied", ""), "Visible", "Other"),
-		// A tie the other way round: "Gamma, Delta" was created before "Gamma".
+		// A tie the other way round: "Gamma, Delta" was heard before "Gamma".
 		with(f.play("2025-03-05 10:00", "Gamma", "Reversed", ""), "Gamma", "Delta"),
 		f.play("2025-03-06 10:00", "Gamma", "Reversed", ""),
 		// Excluded listens don't vote: two excluded plays as "Visible, Other" lose to one counted "Visible".
@@ -146,4 +146,22 @@ func TestTopReleasesTitleForGuests(t *testing.T) {
 			t.Fatalf("read %d (%s): %+v, want %q", i, role, c.Entries, want)
 		}
 	}
+}
+
+// A credit tie is decided without ids, which a rebuild doesn't keep (ADR-0028): the credit heard first in the
+// timeframe wins, then the credit's identity in byte order (raw name first).
+func TestTopTracksCreditTieWithoutIDs(t *testing.T) {
+	f := newFixture(t)
+	// Ingested in this order, so "Visible & Later" has the lower credit id but was heard after "Visible".
+	f.add(with(f.play("2025-03-02 10:00", "Visible", "Heard", ""), "Visible", "Later"))
+	f.add(f.play("2025-03-01 10:00", "Visible", "Heard", ""))
+	// The same local second: "Gamma & Delta" was created first, but "Gamma" sorts before it.
+	same := f.at("2025-03-03 10:00")
+	f.add(with(f.playAt(same, "Gamma", "Same", ""), "Gamma", "Delta"))
+	f.add(f.playAt(same, "Gamma", "Same", ""))
+	c, err := f.svc.TopTracks(admin(t), allTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCredits(t, c, "Heard: Visible", "Same: Gamma")
 }
