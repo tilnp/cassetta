@@ -56,7 +56,7 @@ those would name a hidden artist where a guest sees it, against "a count never r
   be empty without them: a guest sees it as "Untitled track", never as stored, which would name the featured artist
   (such a title's key falls back to the whole title, so that artist isn't even credited). A release title is
   filtered by the same function, so it shows a guest "Untitled release" (the same rule for the other title a guest
-  sees). The admin sees the title as stored.
+  sees; the owner confirmed this wording on 2026-12-10, PR #8). The admin sees the title as stored.
 - **Which credit a track shows** (M7, top tracks): the credit with the most counted plays of the track in the
   timeframe; a tie goes to the credit heard first there (the owner's "first created", in a form a rebuild keeps:
   ids don't survive one, ADR-0028), then to the credit's identity (raw name, artist names, MusicBrainz artists, title
