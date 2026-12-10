@@ -2057,8 +2057,63 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       match a reference grouping. Done: green, p95 191.9 ms
 - [x] 18. Docs: README (stats), architecture, ADR-0013 M7 measurements, docs/api/openapi.yaml descriptions, this file.
       Done: written; `make check` green
-- [ ] Review: `/code-review`, a fresh `bug-reviewer` pass per area (domain/timeframe + validator; services/stats +
+- [x] Review: `/code-review`, a fresh `bug-reviewer` pass per area (domain/timeframe + validator; services/stats +
       its persistence; API + wiring + warm hooks); `/security-review` (guest visibility)
+
+### Benchmarks (2026-12-10)
+
+`make bench` on 1M `synth.M0(1)` listens and on the owner's real export (`CASSETTA_BENCH_EXPORT`, 65,848 listens);
+p95 over 20 runs, per year the worst year. Every budget met (ADR-0013 M7 measurements):
+
+| p95 | 1M all time | 1M per year | export all time | export per year | budget |
+|---|---|---|---|---|---|
+| top artists | 119.7 ms | 50.4 ms | 28.0 ms | 18.6 ms | 250 ms |
+| top releases | 117.3 ms | 55.7 ms | 32.2 ms | 20.9 ms | 250 ms |
+| top tracks | 179.4 ms | 88.3 ms | 34.9 ms | 22.5 ms | 250 ms |
+| heatmap | 191.9 ms | 26.5 ms | 14.5 ms | 7.7 ms | 250 ms |
+| totals, cold | 351.4 ms | 133.1 ms | 46.1 ms | 32.7 ms | 1 s |
+| totals, warm (admin, guest) | < 0.1 ms | | < 0.1 ms | | |
+
+The all-time heatmap first measured 255.6 ms (over); slice 17a fixed it without a schema change.
+
+### Review (2026-12-10)
+
+Scope `origin/main..HEAD`, the whole milestone, in three areas: A, `domain/timeframe` + the UTF-8 parameter check; B,
+`services/stats` + its persistence (queries, store, cache, streaks); C, the stats API, the `serve` wiring and the
+warm hooks in the import and sync jobs. Every coverage manifest is complete. Each fix had a failing test first.
+
+- **`/security-review`:** no finding at its bar (confidence 0.8). Checked: parameterized SQL (integers only),
+  `period.Authorize` before any read in every operation, hidden and excluded entities in charts, counts and ranks,
+  guests' distinct counts, the role-free cache key (the role applied after the read, cached values never modified),
+  400 bodies and log lines without values, overflow at the range bounds.
+- **`/code-review`** (5 findings) and **`bug-reviewer` pass 1** (A: 1, B: 2, C: 1; they overlapped). Fixed:
+  - a request that read an older `db_generation` cleared the cache's newer entries, the warmed totals among them
+    (da99716; B at 60, and the code review). `db_generation` only grows; M9's restore must keep it so (noted there);
+  - the warm-up's cold totals query ran inside the job, before its outcome was stored and the job lock released,
+    on the bookkeeping deadline, and after a shutdown too (9757c33; the code review, C at 45);
+  - an undeclared `to[x]` key that isn't UTF-8 was refused as `to` (2aff8e1; A at 50).
+- Not fixed (below 50, or a nit): the cache bounded by entries, not bytes, and no singleflight (B at 30, a code
+  review nit: one admin's server, 1,024 pages at most); `9999-W52`, which ends in year 10000, is refused as `format`
+  (deliberate and tested); a timezone rebuild or a restart leaves the all-time totals cold until the next import or
+  sync (ADR-0013 warms after ingest, sync and Apply only).
+- **`bug-reviewer` pass 2** (fresh, on the fixed areas and the heatmap's day walk): one minor at 60, fixed: the
+  import's warm-up still held the upload guard, so a second upload got a 409 until it ended (b408e93: the guard is
+  freed first; the warm-up runs on a context Close cancels, counted by Wait; a warm-up Close interrupts is not logged
+  as a failure, in the sync too).
+- **`bug-reviewer` pass 3** (fresh, on the import and sync warm-up): no critical or major finding, so the review
+  ends here. Below 50: test hooks that call `t.Fatal` on the job's goroutine (30, test-only).
+
+### Handoff (M7, 2026-12-10)
+
+- **Done:** every slice (1 to 18, 17a) and the review above. The server answers `GET /api/stats/top-artists`,
+  `/top-tracks`, `/top-releases`, `/heatmap`, `/totals` and `/streaks` for any timeframe, for guests (their allowed
+  kinds) and the admin, cached by `db_generation`; an import or sync that changed listens warms the all-time totals.
+- **Checks:** `make check` green; `make bench` green (the table above). `make docker-test` not run: the image is
+  unchanged.
+- **PR:** see the milestone row.
+- **Next:** the owner reviews the PR. M8 (frontend) after the merge.
+- **Open:** question 29 (a track or release under a hidden artist is hidden too: default applied). For M11: Apply's
+  warm-up, like the import's and the sync's, runs after the job lock is released.
 
 ## M8 Frontend, iteration 1
 
