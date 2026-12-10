@@ -25,6 +25,9 @@ func TestWithoutFeats(t *testing.T) {
 		// A part the raw title hides (a format character after "feat.") is still removed, in the cleaned form.
 		{"Don’t Stop (feat.\u200b X)", "Don't Stop"},
 		{"Song (feat.\u00a0X)", "Song"},
+		// A dash variant the raw title's dash rule doesn't know is dropped with the part, in the cleaned form.
+		{"Song \u2010 (feat. X)", "Song"},
+		{"Song \u2212 feat. X", "Song"},
 		// A title that is only a feat. part stays whole: a title is never blank.
 		{"(feat. Hidden)", "(feat. Hidden)"},
 		// The key falls back to the whole title here (nothing is left once the tag goes too), the display doesn't.
