@@ -219,6 +219,31 @@ func TestWalkKeepsADecodableCopyOfAMalformedListen(t *testing.T) {
 	}
 }
 
+// A malformed listen carries its identity when its time and msid read (a full sync matches it to a stored listen,
+// question 28), and none when its msid doesn't.
+func TestWalkGivesAMalformedListensIdentity(t *testing.T) {
+	fake := fakeWith(60)
+	fake.Add("rob", []byte(`{"listened_at": 50, "recording_msid": "m", "track_metadata": "not an object"}`),
+		[]byte(`{"listened_at": 40, "recording_msid": 7}`))
+	var got []lbclient.Listen
+	err := serve(t, fake, newClock(), 10).Walk(t.Context(), "rob", lbclient.Window{}, func(page []lbclient.Listen) error {
+		got = append(got, page...)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0].Identified || got[0].Malformed {
+		t.Fatalf("yielded %+v", got)
+	}
+	if m := got[1]; !m.Malformed || !m.Identified || m.ListenedAt != 50 || m.RecordingMSID != "m" {
+		t.Fatalf("malformed listen %+v, want identity 50 m", m)
+	}
+	if m := got[2]; !m.Malformed || m.Identified || m.ListenedAt != 0 || m.RecordingMSID != "" {
+		t.Fatalf("malformed listen %+v, want no identity", m)
+	}
+}
+
 // A malformed listen after a page's last known second is fetched again below that second, when the walk moves past
 // it: it is still yielded once.
 func TestWalkYieldsAMalformedListenOnceBelowASecond(t *testing.T) {
