@@ -77,13 +77,12 @@ type Chart struct {
 	persistence.Chart
 }
 
-// scope is a query resolved for reading: the range, the account (found is false before setup: no listens), the
-// zone and today.
+// scope is a query resolved for reading: the range, the account (found is false before setup: no listens) and
+// today in the configured zone.
 type scope struct {
 	rng   timeframe.Range
 	read  persistence.StatsRange
 	found bool
-	loc   *time.Location
 	today int64
 }
 
@@ -102,7 +101,7 @@ func (s *Service) resolve(ctx context.Context, q Query) (scope, error) {
 		return scope{}, err
 	}
 	now := s.now()
-	sc := scope{rng: spec.Range(now, loc), loc: loc, today: timeframe.Today(now, loc)}
+	sc := scope{rng: spec.Range(now, loc), today: timeframe.Today(now, loc)}
 	sc.read = persistence.StatsRange{Start: sc.rng.Start, End: sc.rng.End}
 	acct, err := s.store.CurrentAccount(ctx)
 	switch {
