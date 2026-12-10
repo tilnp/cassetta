@@ -20,7 +20,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M4 | Auth, first-run setup, settings | 1 | done | #5 |
 | M5 | Export import | 1 | done | #6 |
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
-| M7 | Stats API | 1 | in progress | |
+| M7 | Stats API | 1 | done | #8 |
 | M8 | Frontend, iteration 1 | 1 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
@@ -36,9 +36,9 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | ListenBrainz export import (secure) | P0 | 1 | M5, M8 | in progress (API done in M5, UI in M8) | #6 (API) |
 | Periodic sync + manual trigger + status | P0 | 1 | M6, M8 | in progress (API in M6, UI in M8) | |
 | Entity model, credit splitting, match keys | P0 | 1 | M2, M3 | in progress | |
-| Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | todo | |
-| Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | in progress (setting and enforcement done in M4) | #5 (M4 part) |
-| Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | in progress (the gate and roles done in M4) | #5 (M4 part) |
+| Homepage: heatmap, all-time stats, top tracks/artists/albums (expandable, paginated) | P0 | 1 | M7, M8 | in progress (API in M7, UI in M8) | #8 (API) |
+| Timeframes + admin control of guest-visible timeframes | P0 | 1 | M4, M7, M8 | in progress (setting and enforcement done in M4, timeframes in the stats API in M7) | #5 (M4 part), #8 (M7 part) |
+| Guest read-only access, enforced server-side | P0 | 1 | M4, M7 | done (the gate and roles in M4, the stats operations in M7) | #5, #8 |
 | Health checks (`/livez`, `/readyz`, `cassetta healthcheck`) | P0 | 1 | M1 | done | #2 |
 | Accessibility baseline, view-state model, exact skeletons | P0 | 1 | M8 | todo | |
 | Docker image | P0 | 1 | M1, M8 | in progress (M1 part done) | |
@@ -1965,7 +1965,7 @@ left for the owner to judge.
 - **Next:** the owner reviews PR #7. M7 after the merge.
 - **Open:** none; the note above (a re-mapped listen's malformed copy at a refetched second) is the owner's call.
 
-## M7 Stats API (in progress)
+## M7 Stats API (done, PR #8)
 
 Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 and docs/schema.md at the start
 (2026-12-10). Choices made inside the ADRs (the PR lists them):
@@ -2110,8 +2110,8 @@ warm hooks in the import and sync jobs. Every coverage manifest is complete. Eac
   kinds) and the admin, cached by `db_generation`; an import or sync that changed listens warms the all-time totals.
 - **Checks:** `make check` green; `make bench` green (the table above). `make docker-test` not run: the image is
   unchanged.
-- **PR:** see the milestone row.
-- **Next:** the owner reviews the PR. M8 (frontend) after the merge.
+- **PR:** https://github.com/tilnp/cassetta/pull/8 (open, waiting for the owner's review).
+- **Next:** the owner reviews PR #8. M8 (frontend) after the merge.
 - **Open:** question 29 (a track or release under a hidden artist is hidden too: default applied). For M11: Apply's
   warm-up, like the import's and the sync's, runs after the job lock is released.
 
