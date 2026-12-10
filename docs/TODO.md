@@ -2027,7 +2027,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       tracks. Done when they match a hand-computed fixture: an artist in several credits counts once; hidden
       entities' listens count in plays and time; excluded listens don't; a guest's distinct counts leave hidden
       entities (and tracks and releases filed under a hidden artist) out, the admin's include them (ADR-0012)
-- [ ] 11. Streaks: the longest run of consecutive local days with a counted listen inside the timeframe (first, last,
+- [x] 11. Streaks: the longest run of consecutive local days with a counted listen inside the timeframe (first, last,
       length; the earliest on a tie; cut at the timeframe's edges) and, when the timeframe includes today, the
       current one (ending today, or yesterday when today has none yet; else 0). Done when a fixture covers: a gap day
       breaks a run, a DST day counts once, a run cut at the edge, a day with only excluded listens breaks a run,
