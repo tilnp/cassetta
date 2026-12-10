@@ -225,6 +225,37 @@ func (q *Queries) StagedListens(ctx context.Context, arg StagedListensParams) ([
 	return items, nil
 }
 
+const storedNotStaged = `-- name: StoredNotStaged :one
+SELECT EXISTS (
+  SELECT 1 FROM listens l
+  WHERE l.account_id = ?1 AND l.listened_at = ?2
+    AND l.recording_msid = ?3
+    AND NOT EXISTS (
+      SELECT 1 FROM staging_listens s
+      WHERE s.run_id = ?4 AND s.listened_at = l.listened_at AND s.recording_msid = l.recording_msid
+    )
+) AS found
+`
+
+type StoredNotStagedParams struct {
+	AccountID     int64
+	ListenedAt    int64
+	RecordingMsid string
+	RunID         int64
+}
+
+func (q *Queries) StoredNotStaged(ctx context.Context, arg StoredNotStagedParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, storedNotStaged,
+		arg.AccountID,
+		arg.ListenedAt,
+		arg.RecordingMsid,
+		arg.RunID,
+	)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const vanishedListens = `-- name: VanishedListens :many
 SELECT l.id FROM listens l
 WHERE l.account_id = ?1 AND l.listened_at >= ?2 AND l.listened_at < ?3

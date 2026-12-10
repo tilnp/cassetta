@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -290,4 +291,55 @@ func TestFullSyncKeepsTheStoredListensOfASkippedSecond(t *testing.T) {
 		t.Fatalf("listens %v, want %v", got, before)
 	}
 	noViolations(t, f)
+}
+
+// Question 28: a stored listen of a skipped second whose LB copy was fetched malformed is kept, and that copy isn't
+// counted as rejected: it is the same listen, counted as stored. A malformed copy of a listen not stored still is.
+// LB's count (four listens) then equals the stored and the rejected ones: lbBehind 0, and the count check passes.
+func TestFullSyncDoesNotRejectAKeptListensMalformedCopy(t *testing.T) {
+	f := newFixturePaged(t, 3)
+	second := testNow.Add(-3 * day).Unix()
+	malformed := func(msid string) []byte {
+		return fmt.Appendf(nil, `{"listened_at": %d, "recording_msid": %q, "track_metadata": "not an object"}`, second, msid)
+	}
+	stored := []listen.Raw{raw(3*day, "a", "A", "T a"), raw(3*day, "b", "A", "T b"), raw(3*day, "c", "A", "T c")}
+	f.importListens(t, stored...)
+	before := sqlStrings(t, f.db, "SELECT id || ' ' || recording_msid FROM listens ORDER BY id")
+	// The pages hold a's and x's malformed copies and b: c, the second's fourth listen, isn't fetched.
+	f.fake.Add("rob", malformed("a"), malformed("x"))
+	f.onLB(stored[1], stored[2])
+
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	want := map[listen.Reason]int64{listen.ReasonMalformed: 1}
+	if run.Status != persistence.SyncOK || run.Fetched != 3 || run.Inserted+run.Updated+run.Vanished != 0 ||
+		!maps.Equal(run.Rejected, want) {
+		t.Fatalf("run %+v, want ok, 3 fetched, only x rejected", run)
+	}
+	if !run.Reconciled || run.LBCount != 4 || run.LocalCount != 3 || run.Mismatch || run.LBBehind != 0 {
+		t.Fatalf("run %+v, want 3 here + 1 rejected against LB's 4", run)
+	}
+	if got := sqlStrings(t, f.db, "SELECT id || ' ' || recording_msid FROM listens ORDER BY id"); !slices.Equal(got, before) {
+		t.Fatalf("listens %v, want %v", got, before)
+	}
+	if log := f.log.String(); strings.Contains(log, "listen-count is behind") || strings.Contains(log, "mismatch") {
+		t.Fatalf("log %s", log)
+	}
+	noViolations(t, f)
+}
+
+// copies holds only the malformed listens of the last pages' seconds (bounded memory): a page drops those after
+// its newest second, a page without a readable time drops none, and a skip moves only its second's.
+func TestCopiesStayBounded(t *testing.T) {
+	var c copies
+	c.page(90, []identity{{90, "a"}, {80, "b"}})
+	c.page(math.MinInt64, nil)
+	c.page(80, []identity{{80, "c"}, {70, "d"}})
+	if want := []identity{{80, "b"}, {80, "c"}, {70, "d"}}; !slices.Equal(c.recent, want) {
+		t.Fatalf("recent %v, want %v", c.recent, want)
+	}
+	c.skip(80)
+	c.skip(80)
+	if want := []identity{{80, "b"}, {80, "c"}}; !slices.Equal(c.skipped, want) || !slices.Equal(c.recent, []identity{{70, "d"}}) {
+		t.Fatalf("skipped %v, recent %v", c.skipped, c.recent)
+	}
 }

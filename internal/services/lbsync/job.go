@@ -57,6 +57,7 @@ type job struct {
 	from    int64           // a full or range sync's listened_at range [from, to): what the swap replaces
 	to      int64
 	skipped []int64 // the seconds the walk couldn't fetch whole: their stored listens are kept
+	copies  copies  // the malformed listens of those seconds whose identity reads
 	started time.Time
 	counts  persistence.SyncCounts
 }

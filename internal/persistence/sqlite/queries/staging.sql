@@ -37,6 +37,17 @@ SELECT sqlc.arg(run_id), l.listened_at, l.recording_msid, l.inserted_at, l.artis
 FROM listens l WHERE l.account_id = sqlc.arg(account_id) AND l.listened_at = sqlc.arg(listened_at)
 ON CONFLICT (run_id, listened_at, recording_msid) DO NOTHING;
 
+-- name: StoredNotStaged :one
+SELECT EXISTS (
+  SELECT 1 FROM listens l
+  WHERE l.account_id = sqlc.arg(account_id) AND l.listened_at = sqlc.arg(listened_at)
+    AND l.recording_msid = sqlc.arg(recording_msid)
+    AND NOT EXISTS (
+      SELECT 1 FROM staging_listens s
+      WHERE s.run_id = sqlc.arg(run_id) AND s.listened_at = l.listened_at AND s.recording_msid = l.recording_msid
+    )
+) AS found;
+
 -- name: RangeCounts :one
 SELECT COUNT(*) AS in_range,
   CAST(COALESCE(SUM(NOT EXISTS (
