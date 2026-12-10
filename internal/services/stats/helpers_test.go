@@ -33,6 +33,7 @@ type fixture struct {
 	t     *testing.T
 	store *sqlite.Store
 	db    *sqlite.DB
+	path  string // the database file, for a second connection
 	svc   *stats.Service
 	loc   *time.Location
 	now   time.Time
@@ -44,7 +45,8 @@ func newFixture(t *testing.T) *fixture { return newFixtureIn(t, "Europe/Ljubljan
 
 func newFixtureIn(t *testing.T, zone string, withAccount bool) *fixture {
 	t.Helper()
-	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
+	path := filepath.Join(t.TempDir(), "cassetta.db")
+	db, err := sqlite.Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +62,7 @@ func newFixtureIn(t *testing.T, zone string, withAccount bool) *fixture {
 	if err := settings.Seed(t.Context(), store, loc); err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, store: store, db: db, loc: loc, now: testNow}
+	f := &fixture{t: t, store: store, db: db, path: path, loc: loc, now: testNow}
 	if withAccount {
 		a, err := store.CreateAccount(t.Context(), "tester", true, testNow)
 		if err != nil {

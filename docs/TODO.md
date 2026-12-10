@@ -2032,7 +2032,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       current one (ending today, or yesterday when today has none yet; else 0). Done when a fixture covers: a gap day
       breaks a run, a DST day counts once, a run cut at the edge, a day with only excluded listens breaks a run,
       today without listens keeps yesterday's run, a timeframe without today has no current streak
-- [ ] 12. Result cache keyed by `db_generation`, read from the database per request. Tests: a second read is a hit (a
+- [x] 12. Result cache keyed by `db_generation`, read from the database per request. Tests: a second read is a hit (a
       counting store); a bump from another connection (as a CLI rebuild would) invalidates it; the bound drops the
       least recently used entry; one cached totals entry answers the admin and a guest each with their counts. Done: green
 - [ ] 13. Warm the all-time totals after an import and a sync that changed listens. Tests: a read right

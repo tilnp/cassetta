@@ -19,6 +19,7 @@ import (
 
 // Store is what the statistics read.
 type Store interface {
+	persistence.GenerationReader
 	persistence.AccountStore
 	persistence.SettingsStore
 	persistence.StatsReader
@@ -31,7 +32,8 @@ type Authorizer interface {
 
 // Options configure the service; zero values take the defaults.
 type Options struct {
-	Now func() time.Time
+	Now       func() time.Time
+	CacheSize int // results kept; 0 is DefaultCacheSize
 }
 
 // Service answers statistics.
@@ -39,6 +41,7 @@ type Service struct {
 	store  Store
 	period Authorizer
 	now    func() time.Time
+	cache  *cache
 }
 
 // NewService returns the stats service.
@@ -46,7 +49,10 @@ func NewService(store Store, period Authorizer, opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	return &Service{store: store, period: period, now: opts.Now}
+	if opts.CacheSize <= 0 {
+		opts.CacheSize = DefaultCacheSize
+	}
+	return &Service{store: store, period: period, now: opts.Now, cache: newCache(opts.CacheSize)}
 }
 
 // Query names a timeframe (timeframe.Parse's parameters) and, for a chart, a page.
@@ -148,8 +154,13 @@ func page(q Query) (persistence.Page, error) {
 	return p, nil
 }
 
-// chart answers a top list through read.
-func (s *Service) chart(ctx context.Context, q Query,
+// key is the cache key of op for the scope (and a chart's page).
+func (sc scope) key(op string, p persistence.Page) cacheKey {
+	return cacheKey{op: op, account: sc.read.AccountID, start: sc.read.Start, end: sc.read.End, limit: p.Limit, off: p.Offset}
+}
+
+// chart answers a top list through read, cached as op.
+func (s *Service) chart(ctx context.Context, op string, q Query,
 	read func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error),
 ) (Chart, error) {
 	p, err := page(q)
@@ -164,7 +175,7 @@ func (s *Service) chart(ctx context.Context, q Query,
 	if !sc.found {
 		return out, nil
 	}
-	c, err := read(ctx, sc.read, p)
+	c, err := cached(ctx, s, sc.key(op, p), func() (persistence.Chart, error) { return read(ctx, sc.read, p) })
 	if err != nil {
 		return Chart{}, err
 	}
@@ -175,19 +186,19 @@ func (s *Service) chart(ctx context.Context, q Query,
 // TopArtists ranks the timeframe's artists by plays; a play counts for every credited artist (ADR-0008). Hidden
 // artists are left out; their listens still count for their co-artists (ADR-0012).
 func (s *Service) TopArtists(ctx context.Context, q Query) (Chart, error) {
-	return s.chart(ctx, q, s.store.TopArtists)
+	return s.chart(ctx, "top-artists", q, s.store.TopArtists)
 }
 
 // TopTracks ranks the timeframe's tracks by plays: a song's versions across releases are one track (ADR-0009). A
 // hidden track, or one of a hidden primary artist, is left out (ADR-0012).
 func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
-	return s.chart(ctx, q, s.store.TopTracks)
+	return s.chart(ctx, "top-tracks", q, s.store.TopTracks)
 }
 
 // TopReleases ranks the timeframe's releases by plays; listens without a release don't count. A hidden release, or
 // one of a hidden album artist, is left out (ADR-0012).
 func (s *Service) TopReleases(ctx context.Context, q Query) (Chart, error) {
-	return s.chart(ctx, q, s.store.TopReleases)
+	return s.chart(ctx, "top-releases", q, s.store.TopReleases)
 }
 
 // Heatmap is a resolved timeframe's local days with plays.
@@ -207,7 +218,7 @@ func (s *Service) Heatmap(ctx context.Context, q Query) (Heatmap, error) {
 	if !sc.found {
 		return out, nil
 	}
-	if out.Days, err = s.store.Heatmap(ctx, sc.read); err != nil {
+	if out.Days, err = s.heatmap(ctx, sc); err != nil {
 		return Heatmap{}, err
 	}
 	return out, nil
@@ -234,7 +245,9 @@ func (s *Service) Totals(ctx context.Context, q Query) (Totals, error) {
 	if !sc.found {
 		return out, nil
 	}
-	t, err := s.store.Totals(ctx, sc.read)
+	t, err := cached(ctx, s, sc.key("totals", persistence.Page{}), func() (persistence.Totals, error) {
+		return s.store.Totals(ctx, sc.read)
+	})
 	if err != nil {
 		return Totals{}, err
 	}
@@ -243,4 +256,11 @@ func (s *Service) Totals(ctx context.Context, q Query) (Totals, error) {
 		out.Distinct = t.All
 	}
 	return out, nil
+}
+
+// heatmap is the scope's days with plays, cached; the heatmap and the streaks share it.
+func (s *Service) heatmap(ctx context.Context, sc scope) ([]persistence.DayCount, error) {
+	return cached(ctx, s, sc.key("heatmap", persistence.Page{}), func() ([]persistence.DayCount, error) {
+		return s.store.Heatmap(ctx, sc.read)
+	})
 }
