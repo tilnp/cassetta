@@ -1,0 +1,79 @@
+package stats_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/period"
+	"github.com/tilnp/cassetta/internal/services/settings"
+	"github.com/tilnp/cassetta/internal/services/stats"
+)
+
+// operations are every stats operation, for the tests that hold for all of them.
+var operations = map[string]func(*stats.Service, context.Context, stats.Query) error{
+	"TopArtists": func(s *stats.Service, ctx context.Context, q stats.Query) error {
+		_, err := s.TopArtists(ctx, q)
+		return err
+	},
+}
+
+// validQuery is a query of kind with the parameters it takes.
+func validQuery(kind timeframe.Kind) stats.Query {
+	qq := stats.Query{Timeframe: kind}
+	switch kind {
+	case timeframe.Day:
+		qq.Anchor = "2025-03-14"
+	case timeframe.Week:
+		qq.Anchor = "2025-W11"
+	case timeframe.Month:
+		qq.Anchor = "2025-03"
+	case timeframe.Year:
+		qq.Anchor = "2025"
+	case timeframe.Custom:
+		qq.From, qq.To = "2025-03-01", "2025-03-31"
+	}
+	return qq
+}
+
+var errRead = errors.New("a statistic was read")
+
+// unreadable fails every read the stats service makes; any other method isn't expected (the nil Store panics).
+type unreadable struct{ stats.Store }
+
+func (unreadable) Setting(context.Context, string) (json.RawMessage, error) { return nil, errRead }
+func (unreadable) CurrentAccount(context.Context) (persistence.Account, error) {
+	return persistence.Account{}, errRead
+}
+
+// A guest's hidden kind is refused (403) by every operation before anything is read; a shown kind and the admin's
+// every kind go on to read. Guest kinds come from the setting (ADR-0014).
+func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
+	f := newFixture(t)
+	if _, err := settings.NewService(f.store).SetGuestTimeframes(admin(t), []string{"day", "custom", "all-time"}); err != nil {
+		t.Fatal(err)
+	}
+	shown := []timeframe.Kind{timeframe.Day, timeframe.Custom, timeframe.AllTime}
+	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
+	for name, op := range operations {
+		for _, kind := range timeframe.Kinds() {
+			err := op(svc, t.Context(), validQuery(kind))
+			if slices.Contains(shown, kind) {
+				if !errors.Is(err, errRead) {
+					t.Errorf("%s, a guest, %s shown: %v, want it read", name, kind, err)
+				}
+			} else if !errors.Is(err, errs.ErrForbidden) {
+				t.Errorf("%s, a guest, %s hidden: %v, want ErrForbidden before any read", name, kind, err)
+			}
+			if err := op(svc, admin(t), validQuery(kind)); !errors.Is(err, errRead) {
+				t.Errorf("%s, the admin, %s: %v, want it read", name, kind, err)
+			}
+		}
+	}
+}
