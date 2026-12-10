@@ -2123,7 +2123,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
       title that is only a feat. part stays whole (the key falls back the same way). Tests: a table (bracketed,
       inline, several parts, kept tags, curly quotes kept, a part behind a format character, only a feat.). Done:
       green
-- [ ] 22. Service: a guest's track titles without feat. parts (`keys.TrackDisplay`), the admin's as stored. Test:
+- [x] 22. Service: a guest's track titles without feat. parts (`keys.TrackDisplay`), the admin's as stored. Test:
       "Song (feat. Hidden)" shows a guest "Song", the admin the whole title; the cache unchanged. Done: green
 - [ ] 23. Spec first: `TrackEntry.credit` (an `EntityRef` list, credit order) and the descriptions; `make gen`; the
       handler maps it. Test through the handler with the real service: a guest's top tracks with "Visible, Hidden"

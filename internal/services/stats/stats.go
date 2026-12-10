@@ -12,6 +12,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/keys"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -193,7 +194,8 @@ func (s *Service) TopArtists(ctx context.Context, q Query) (Chart, error) {
 
 // TopTracks ranks the timeframe's tracks by plays: a song's versions across releases are one track (ADR-0009). A
 // hidden track, or one of a hidden primary artist, is left out (ADR-0012). Each entry carries its most-played credit
-// in the timeframe; a guest's leaves hidden artists out (ADR-0012 amendment).
+// in the timeframe; a guest's leaves hidden artists out, and a guest's titles their feat. parts, so neither names a
+// hidden artist (ADR-0012 amendment).
 func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
 	c, err := s.chart(ctx, "top-tracks", q, s.store.TopTracks)
 	if err != nil || access.RoleOf(ctx) == access.Admin {
@@ -207,7 +209,7 @@ func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
 func guestTracks(c Chart) Chart {
 	entries := make([]Entry, len(c.Entries))
 	for i, e := range c.Entries {
-		e.Credit = shownArtists(e.Credit)
+		e.Name, e.Credit = keys.TrackDisplay(e.Name), shownArtists(e.Credit)
 		entries[i] = e
 	}
 	c.Entries = entries
