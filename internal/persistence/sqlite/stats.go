@@ -78,13 +78,26 @@ func (s *Store) TopTracks(ctx context.Context, r persistence.StatsRange, p persi
 	if err != nil {
 		return persistence.Chart{}, fmt.Errorf("sqlite: top track credits: %w", err)
 	}
-	for _, row := range credits { // in credit order per track
-		e := &c.Entries[at[row.TrackID]]
-		e.Credit = append(e.Credit, persistence.CreditedArtist{
+	if err := attachCredits(c.Entries, at, credits); err != nil {
+		return persistence.Chart{}, err
+	}
+	return c, nil
+}
+
+// attachCredits appends each credit row, in credit order per track, to its track's entry (at: a track's entry). A
+// row for a track that isn't on the page is an error: attached anywhere, it would show its artists as another
+// track's credit.
+func attachCredits(entries []persistence.ChartEntry, at map[int64]int, rows []sqlcgen.TopTrackCreditsRow) error {
+	for _, row := range rows {
+		i, ok := at[row.TrackID]
+		if !ok {
+			return fmt.Errorf("sqlite: top track credits: track %d is not on the page", row.TrackID)
+		}
+		entries[i].Credit = append(entries[i].Credit, persistence.CreditedArtist{
 			ID: row.ArtistID, Name: row.ArtistName, Hidden: row.ArtistVisibility != 0,
 		})
 	}
-	return c, nil
+	return nil
 }
 
 // TopReleases ranks the range's releases by plays.
