@@ -1,0 +1,81 @@
+package stats_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/services/stats"
+)
+
+// credits renders each chart entry's credit as "title: A, B", a hidden artist marked "A, B*".
+func credits(c stats.Chart) []string {
+	out := []string{}
+	for _, e := range c.Entries {
+		names := make([]string, len(e.Credit))
+		for i, a := range e.Credit {
+			names[i] = a.Name
+			if a.Hidden {
+				names[i] += "*"
+			}
+			if a.ID == 0 {
+				names[i] += "?" // every credited artist has an id
+			}
+		}
+		out = append(out, e.Name+": "+strings.Join(names, ", "))
+	}
+	return out
+}
+
+func wantCredits(t *testing.T, c stats.Chart, want ...string) {
+	t.Helper()
+	if got := credits(c); !slices.Equal(got, want) {
+		t.Fatalf("credits = %q, want %q", got, want)
+	}
+}
+
+// A track entry shows its credit with the most counted plays in the range (ADR-0012 amendment, question 30): a tie
+// takes the credit first created; excluded listens don't vote.
+func TestTopTracksCredit(t *testing.T) {
+	f := newFixture(t)
+	f.add(
+		f.play("2025-02-01 10:00", "Visible", "Song", ""),
+		with(f.play("2025-03-01 10:00", "Visible", "Song", ""), "Visible", "Hidden"),
+		with(f.play("2025-03-02 10:00", "Visible", "Song", ""), "Visible", "Hidden"),
+		// A tie: "Visible" was created first, so it wins over "Visible, Other".
+		f.play("2025-03-03 10:00", "Visible", "Tied", ""),
+		with(f.play("2025-03-04 10:00", "Visible", "Tied", ""), "Visible", "Other"),
+		// A tie the other way round: "Gamma, Delta" was created before "Gamma".
+		with(f.play("2025-03-05 10:00", "Gamma", "Reversed", ""), "Gamma", "Delta"),
+		f.play("2025-03-06 10:00", "Gamma", "Reversed", ""),
+		// Excluded listens don't vote: two excluded plays as "Visible, Other" lose to one counted "Visible".
+		f.play("2025-03-07 10:00", "Visible", "Voted", ""),
+		with(f.play("2025-03-08 10:00", "Visible", "Voted", ""), "Visible", "Other"),
+		with(f.play("2025-03-09 10:00", "Visible", "Voted", ""), "Visible", "Other"),
+	)
+	f.exec("UPDATE listens SET excluded = 1 WHERE track_name = 'Voted' AND artist_name = 'Visible & Other'")
+	f.hide("artists", "Hidden")
+
+	c, err := f.svc.TopTracks(admin(t), allTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCredits(t, c, "Song: Visible, Hidden*", "Reversed: Gamma, Delta", "Tied: Visible", "Voted: Visible")
+
+	// The range decides: February's plays of Song are all "Visible".
+	feb, err := f.svc.TopTracks(admin(t), q(timeframe.Month, "2025-02"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCredits(t, feb, "Song: Visible")
+
+	// A page keeps each entry's credit.
+	p := allTime
+	p.Limit, p.Offset = 1, 1
+	page, err := f.svc.TopTracks(admin(t), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCredits(t, page, "Reversed: Gamma, Delta")
+}

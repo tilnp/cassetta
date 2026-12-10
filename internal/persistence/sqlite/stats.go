@@ -44,11 +44,20 @@ func (s *Store) TopTracks(ctx context.Context, r persistence.StatsRange, p persi
 	if err != nil {
 		return persistence.Chart{}, fmt.Errorf("sqlite: top tracks: %w", err)
 	}
-	c := persistence.Chart{Entries: make([]persistence.ChartEntry, len(rows))}
-	for i, row := range rows {
-		c.Entries[i] = persistence.ChartEntry{
-			Rank: row.Position, ID: row.ID, Name: row.Title, Plays: row.Plays, DurationMS: row.Ms,
-			ArtistID: row.ArtistID, ArtistName: row.ArtistName,
+	// One row per credited artist of each entry, in page order, then credit order.
+	c := persistence.Chart{Entries: []persistence.ChartEntry{}}
+	for _, row := range rows {
+		if n := len(c.Entries); n == 0 || c.Entries[n-1].ID != row.ID {
+			c.Entries = append(c.Entries, persistence.ChartEntry{
+				Rank: row.Position, ID: row.ID, Name: row.Title, Plays: row.Plays, DurationMS: row.Ms,
+				ArtistID: row.ArtistID, ArtistName: row.ArtistName, Credit: []persistence.CreditedArtist{},
+			})
+		}
+		if row.CreditArtistID.Valid {
+			e := &c.Entries[len(c.Entries)-1]
+			e.Credit = append(e.Credit, persistence.CreditedArtist{
+				ID: row.CreditArtistID.Int64, Name: row.CreditArtistName.String, Hidden: row.CreditArtistVisibility.Int64 != 0,
+			})
 		}
 		c.Total = row.Total
 	}
