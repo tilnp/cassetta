@@ -51,6 +51,9 @@ func (s *Store) TopTracks(ctx context.Context, r persistence.StatsRange, p persi
 	if err != nil {
 		return persistence.Chart{}, fmt.Errorf("sqlite: top tracks: %w", err)
 	}
+	if s.afterRank != nil {
+		s.afterRank(ctx)
+	}
 	c := persistence.Chart{Entries: make([]persistence.ChartEntry, len(rows))}
 	at := make(map[int64]int, len(rows)) // a track's entry
 	ids := make([]int64, len(rows))

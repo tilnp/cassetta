@@ -14,7 +14,8 @@ type Store struct {
 	read       *sqlcgen.Queries // on the read pool
 	writeQ     *sqlcgen.Queries // on the writer, outside a transaction (single statements)
 
-	bulkExec func(ctx context.Context, query string) error // AfterBulkWrite's statement (maintain in production)
+	bulkExec  func(ctx context.Context, query string) error // AfterBulkWrite's statement (maintain in production)
+	afterRank func(ctx context.Context)                     // tests only: runs in TopTracks after its rank query
 }
 
 // NewStore returns a Store over db; migrations is the binary's migration set (EmbeddedMigrations in production).

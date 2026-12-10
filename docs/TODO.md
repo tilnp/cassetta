@@ -2203,7 +2203,7 @@ rank the tracks first, then vote the credit only for the returned page; keep mig
 - [x] 34. `attachCredits`: a credit row for a track that isn't on the page is an error, not attached to the first
       entry (a missing map key is 0). Test: `TestAttachCredits` (rows go to their own entries; an off-page row is an
       error and attaches nowhere). Done: green
-- [ ] 35. The store's top tracks error paths and its one snapshot, through a test hook after the rank query: a
+- [x] 35. The store's top tracks error paths and its one snapshot, through a test hook after the rank query: a
       canceled context fails `BeginTx`, the credit vote and the past-the-end count, each wrapped with its step; a
       write between the two steps changes neither the page nor its credit, and the next call sees it. Done: green
 
