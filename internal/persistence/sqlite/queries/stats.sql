@@ -33,12 +33,14 @@ JOIN artists a ON a.id = ca.artist_id
 WHERE a.visibility = 0;
 
 -- name: TopTracks :many
--- listens_track covers the grouping. A track is charted unless it or its primary artist is hidden (ADR-0012).
+-- listens_track covers the grouping. A track is charted unless it or its primary artist is hidden (ADR-0012). Each
+-- entry of the page comes with its credit, the one with the most counted plays in the range (a tie: the credit first
+-- created), one row per credited artist in credit order, hidden ones included (the service filters for guests).
 WITH per_track AS (
-  SELECT track_id, COUNT(*) AS plays, COALESCE(SUM(duration_ms), 0) AS ms
-  FROM listens
-  WHERE account_id = @account_id AND local_ts >= @start AND local_ts < @end AND excluded = 0
-  GROUP BY track_id
+  SELECT pl.track_id, COUNT(*) AS plays, COALESCE(SUM(pl.duration_ms), 0) AS ms
+  FROM listens pl
+  WHERE pl.account_id = @account_id AND pl.local_ts >= @start AND pl.local_ts < @end AND pl.excluded = 0
+  GROUP BY pl.track_id
 ), ranked AS (
   SELECT t.id, t.title, t.artist_id, a.name AS artist_name, CAST(p.plays AS INTEGER) AS plays,
          CAST(p.ms AS INTEGER) AS ms,
@@ -47,10 +49,26 @@ WITH per_track AS (
   JOIN tracks t ON t.id = p.track_id
   JOIN artists a ON a.id = t.artist_id
   WHERE t.visibility = 0 AND a.visibility = 0
+), page AS (
+  SELECT id, title, artist_id, artist_name, plays, ms, position, total FROM ranked
+  ORDER BY position, title, id
+  LIMIT @lim OFFSET @off
+), credited AS (
+  SELECT page.id, page.title, page.artist_id, page.artist_name, page.plays, page.ms, page.position, page.total,
+         (SELECT l.credit_id FROM listens l
+          WHERE l.account_id = @account_id AND l.track_id = page.id AND l.local_ts >= @start AND l.local_ts < @end
+            AND l.excluded = 0
+          GROUP BY l.credit_id
+          ORDER BY COUNT(*) DESC, l.credit_id
+          LIMIT 1) AS credit_id
+  FROM page
 )
-SELECT id, title, artist_id, artist_name, plays, ms, position, total FROM ranked
-ORDER BY position, title, id
-LIMIT @lim OFFSET @off;
+SELECT c.id, c.title, c.artist_id, c.artist_name, c.plays, c.ms, c.position, c.total,
+       ca.artist_id AS credit_artist_id, cr.name AS credit_artist_name, cr.visibility AS credit_artist_visibility
+FROM credited c
+LEFT JOIN credit_artists ca ON ca.credit_id = c.credit_id
+LEFT JOIN artists cr ON cr.id = ca.artist_id
+ORDER BY c.position, c.title, c.id, ca.position;
 
 -- name: CountTopTracks :one
 WITH per_track AS (

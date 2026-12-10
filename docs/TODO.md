@@ -2110,7 +2110,7 @@ counts). New with it: a guest never sees a hidden artist in a credit. A track en
 which one (Q30a) and that a guest's track titles drop their feat. parts (Q30b). The cache stays role-free: the store
 returns every credited artist with its hidden flag, the service filters a copy for guests.
 
-- [ ] 19. Persistence `TopTracks`: each entry's `Credit`, the track's credit with the most counted plays in the
+- [x] 19. Persistence `TopTracks`: each entry's `Credit`, the track's credit with the most counted plays in the
       range (a tie: the lowest credit id), its artists in position order (id, display name, hidden). Tests (real
       SQLite, admin): a track played twice as "Visible, Hidden" and once as "Visible" has [Visible, Hidden]; a tie
       takes the earlier credit; the range decides (a month whose plays are all "Visible" has [Visible]); excluded

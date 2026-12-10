@@ -16,7 +16,9 @@ type Page struct {
 
 // ChartEntry is one entry of a top list: its rank (RANK() OVER plays, so ties share one), the entity, its plays
 // and listening time. ArtistID and ArtistName are the artist a track or release is filed under (the track's primary
-// artist, the release's album artist), Compilation a release's flag; both unused in top artists.
+// artist, the release's album artist), Compilation a release's flag; both unused in top artists. Credit is a track's
+// credit with the most counted plays in the range (a tie: the credit first created), every credited artist in
+// order, hidden ones included (the caller filters for guests, ADR-0012); nil in top artists and releases.
 type ChartEntry struct {
 	Rank        int64
 	ID          int64
@@ -26,6 +28,15 @@ type ChartEntry struct {
 	ArtistID    int64
 	ArtistName  string
 	Compilation bool
+	Credit      []CreditedArtist
+}
+
+// CreditedArtist is a credited artist as a chart shows it: its id, display name and whether it is anything but
+// shown (hidden or excluded, ADR-0012).
+type CreditedArtist struct {
+	ID     int64
+	Name   string
+	Hidden bool
 }
 
 // Chart is a page of a top list and how many entries the whole list has.
