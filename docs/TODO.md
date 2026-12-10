@@ -2001,7 +2001,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       Europe/Ljubljana is one 86,400 range holding its 23 or 25 hours of listens; ISO week 53 (2026-W53 is
       2026-12-28 to 2027-01-03); week 1 starting in the previous year (2025-W01 starts 2024-12-30); a +5:45 zone just
       after local midnight; New Year; `DayOf(-1)` = −1. Done: green
-- [ ] 3. Fuzz `FuzzTimeframe` (ADR-0023): any kind, anchor, from, to and now: no panic; every accepted input gives
+- [x] 3. Fuzz `FuzzTimeframe` (ADR-0023): any kind, anchor, from, to and now: no panic; every accepted input gives
       Start < End and first day ≤ last day. Done: `go test -fuzz` runs a minute clean; seeds in the normal run
 - [ ] 4. A string query or path parameter that isn't valid UTF-8 after percent-decoding is a 400 naming it (rule
       `utf8`), before kin-openapi, whose pattern and enum checks see replacement characters: the generated binder

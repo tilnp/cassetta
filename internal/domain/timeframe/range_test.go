@@ -9,7 +9,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
 
-func zone(t *testing.T, name string) *time.Location {
+func zone(t testing.TB, name string) *time.Location {
 	t.Helper()
 	loc, err := domaintime.LoadZone(name)
 	if err != nil {
