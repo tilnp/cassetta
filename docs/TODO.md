@@ -2105,7 +2105,8 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
 already known:
 
 - **M9 backup export/import, then the LB user change.** Backup format version 1 and a restore test; restore takes
-  the job lock, runs `ANALYZE` and bumps `db_generation`. From M9 on, every milestone that adds or changes a table
+  the job lock, runs `ANALYZE` and bumps `db_generation` above the replaced database's (it only grows: the stats
+  cache treats an older generation as a stale read, M7). From M9 on, every milestone that adds or changes a table
   bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
   removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
   that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog.
