@@ -36,6 +36,33 @@ func (q *Queries) CountTopArtists(ctx context.Context, arg CountTopArtistsParams
 	return count, err
 }
 
+const countTopReleases = `-- name: CountTopReleases :one
+WITH per_release AS (
+  SELECT DISTINCT release_id
+  FROM listens
+  WHERE account_id = ?1 AND release_id IS NOT NULL AND local_ts >= ?2 AND local_ts < ?3
+    AND excluded = 0
+)
+SELECT COUNT(*)
+FROM per_release p
+JOIN releases r ON r.id = p.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE r.visibility = 0 AND a.visibility = 0
+`
+
+type CountTopReleasesParams struct {
+	AccountID int64
+	Start     int64
+	End       int64
+}
+
+func (q *Queries) CountTopReleases(ctx context.Context, arg CountTopReleasesParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTopReleases, arg.AccountID, arg.Start, arg.End)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countTopTracks = `-- name: CountTopTracks :one
 WITH per_track AS (
   SELECT DISTINCT track_id
@@ -119,6 +146,88 @@ func (q *Queries) TopArtists(ctx context.Context, arg TopArtistsParams) ([]TopAr
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Plays,
+			&i.Ms,
+			&i.Position,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const topReleases = `-- name: TopReleases :many
+WITH per_release AS (
+  SELECT release_id, COUNT(*) AS plays, COALESCE(SUM(duration_ms), 0) AS ms
+  FROM listens
+  WHERE account_id = ?3 AND release_id IS NOT NULL AND local_ts >= ?4 AND local_ts < ?5
+    AND excluded = 0
+  GROUP BY release_id
+), ranked AS (
+  SELECT r.id, r.title, r.artist_id, a.name AS artist_name, r.is_compilation, CAST(p.plays AS INTEGER) AS plays,
+         CAST(p.ms AS INTEGER) AS ms,
+         CAST(RANK() OVER (ORDER BY p.plays DESC) AS INTEGER) AS position, COUNT(*) OVER () AS total
+  FROM per_release p
+  JOIN releases r ON r.id = p.release_id
+  JOIN artists a ON a.id = r.artist_id
+  WHERE r.visibility = 0 AND a.visibility = 0
+)
+SELECT id, title, artist_id, artist_name, is_compilation, plays, ms, position, total FROM ranked
+ORDER BY position, title, id
+LIMIT ?2 OFFSET ?1
+`
+
+type TopReleasesParams struct {
+	Off       int64
+	Lim       int64
+	AccountID int64
+	Start     int64
+	End       int64
+}
+
+type TopReleasesRow struct {
+	ID            int64
+	Title         string
+	ArtistID      int64
+	ArtistName    string
+	IsCompilation int64
+	Plays         int64
+	Ms            int64
+	Position      int64
+	Total         int64
+}
+
+// listens_release covers the grouping; listens without a release don't count. A release is charted unless it or
+// its album artist is hidden (ADR-0012).
+func (q *Queries) TopReleases(ctx context.Context, arg TopReleasesParams) ([]TopReleasesRow, error) {
+	rows, err := q.db.QueryContext(ctx, topReleases,
+		arg.Off,
+		arg.Lim,
+		arg.AccountID,
+		arg.Start,
+		arg.End,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TopReleasesRow
+	for rows.Next() {
+		var i TopReleasesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.ArtistID,
+			&i.ArtistName,
+			&i.IsCompilation,
 			&i.Plays,
 			&i.Ms,
 			&i.Position,

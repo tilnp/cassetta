@@ -63,3 +63,38 @@ FROM per_track p
 JOIN tracks t ON t.id = p.track_id
 JOIN artists a ON a.id = t.artist_id
 WHERE t.visibility = 0 AND a.visibility = 0;
+
+-- name: TopReleases :many
+-- listens_release covers the grouping; listens without a release don't count. A release is charted unless it or
+-- its album artist is hidden (ADR-0012).
+WITH per_release AS (
+  SELECT release_id, COUNT(*) AS plays, COALESCE(SUM(duration_ms), 0) AS ms
+  FROM listens
+  WHERE account_id = @account_id AND release_id IS NOT NULL AND local_ts >= @start AND local_ts < @end
+    AND excluded = 0
+  GROUP BY release_id
+), ranked AS (
+  SELECT r.id, r.title, r.artist_id, a.name AS artist_name, r.is_compilation, CAST(p.plays AS INTEGER) AS plays,
+         CAST(p.ms AS INTEGER) AS ms,
+         CAST(RANK() OVER (ORDER BY p.plays DESC) AS INTEGER) AS position, COUNT(*) OVER () AS total
+  FROM per_release p
+  JOIN releases r ON r.id = p.release_id
+  JOIN artists a ON a.id = r.artist_id
+  WHERE r.visibility = 0 AND a.visibility = 0
+)
+SELECT id, title, artist_id, artist_name, is_compilation, plays, ms, position, total FROM ranked
+ORDER BY position, title, id
+LIMIT @lim OFFSET @off;
+
+-- name: CountTopReleases :one
+WITH per_release AS (
+  SELECT DISTINCT release_id
+  FROM listens
+  WHERE account_id = @account_id AND release_id IS NOT NULL AND local_ts >= @start AND local_ts < @end
+    AND excluded = 0
+)
+SELECT COUNT(*)
+FROM per_release p
+JOIN releases r ON r.id = p.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE r.visibility = 0 AND a.visibility = 0;
