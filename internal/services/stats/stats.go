@@ -176,3 +176,9 @@ func (s *Service) chart(ctx context.Context, q Query,
 func (s *Service) TopArtists(ctx context.Context, q Query) (Chart, error) {
 	return s.chart(ctx, q, s.store.TopArtists)
 }
+
+// TopTracks ranks the timeframe's tracks by plays: a song's versions across releases are one track (ADR-0009). A
+// hidden track, or one of a hidden primary artist, is left out (ADR-0012).
+func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
+	return s.chart(ctx, q, s.store.TopTracks)
+}

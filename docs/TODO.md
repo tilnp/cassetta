@@ -2016,7 +2016,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
 - [x] 6. Guest timeframe enforcement, per kind and per operation: a guest's hidden kind is `ErrForbidden` before
       anything is read (a store that fails every read proves it); the admin's every kind passes. Done: green (grows
       with each operation below; the test iterates over all of them)
-- [ ] 7. Top tracks, same contract. Tests: a song's single and album versions count as one track; a track of a hidden
+- [x] 7. Top tracks, same contract. Tests: a song's single and album versions count as one track; a track of a hidden
       artist and a hidden track left out; ties. Done: green
 - [ ] 8. Top releases, same contract. Tests: listens without a release left out; a compilation (Various Artists)
       counts as one release; a release of a hidden album artist left out. Done: green

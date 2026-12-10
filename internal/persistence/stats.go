@@ -40,4 +40,6 @@ type Chart struct {
 type StatsReader interface {
 	// TopArtists ranks artists by plays, a play counting for every credited artist (ADR-0008).
 	TopArtists(ctx context.Context, r StatsRange, p Page) (Chart, error)
+	// TopTracks ranks tracks (a song across releases, ADR-0009) by plays.
+	TopTracks(ctx context.Context, r StatsRange, p Page) (Chart, error)
 }

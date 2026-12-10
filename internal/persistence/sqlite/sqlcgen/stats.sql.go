@@ -36,6 +36,32 @@ func (q *Queries) CountTopArtists(ctx context.Context, arg CountTopArtistsParams
 	return count, err
 }
 
+const countTopTracks = `-- name: CountTopTracks :one
+WITH per_track AS (
+  SELECT DISTINCT track_id
+  FROM listens
+  WHERE account_id = ?1 AND local_ts >= ?2 AND local_ts < ?3 AND excluded = 0
+)
+SELECT COUNT(*)
+FROM per_track p
+JOIN tracks t ON t.id = p.track_id
+JOIN artists a ON a.id = t.artist_id
+WHERE t.visibility = 0 AND a.visibility = 0
+`
+
+type CountTopTracksParams struct {
+	AccountID int64
+	Start     int64
+	End       int64
+}
+
+func (q *Queries) CountTopTracks(ctx context.Context, arg CountTopTracksParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countTopTracks, arg.AccountID, arg.Start, arg.End)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const topArtists = `-- name: TopArtists :many
 WITH per_credit AS (
   SELECT credit_id, COUNT(*) AS plays, COALESCE(SUM(duration_ms), 0) AS ms
@@ -93,6 +119,84 @@ func (q *Queries) TopArtists(ctx context.Context, arg TopArtistsParams) ([]TopAr
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Plays,
+			&i.Ms,
+			&i.Position,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const topTracks = `-- name: TopTracks :many
+WITH per_track AS (
+  SELECT track_id, COUNT(*) AS plays, COALESCE(SUM(duration_ms), 0) AS ms
+  FROM listens
+  WHERE account_id = ?3 AND local_ts >= ?4 AND local_ts < ?5 AND excluded = 0
+  GROUP BY track_id
+), ranked AS (
+  SELECT t.id, t.title, t.artist_id, a.name AS artist_name, CAST(p.plays AS INTEGER) AS plays,
+         CAST(p.ms AS INTEGER) AS ms,
+         CAST(RANK() OVER (ORDER BY p.plays DESC) AS INTEGER) AS position, COUNT(*) OVER () AS total
+  FROM per_track p
+  JOIN tracks t ON t.id = p.track_id
+  JOIN artists a ON a.id = t.artist_id
+  WHERE t.visibility = 0 AND a.visibility = 0
+)
+SELECT id, title, artist_id, artist_name, plays, ms, position, total FROM ranked
+ORDER BY position, title, id
+LIMIT ?2 OFFSET ?1
+`
+
+type TopTracksParams struct {
+	Off       int64
+	Lim       int64
+	AccountID int64
+	Start     int64
+	End       int64
+}
+
+type TopTracksRow struct {
+	ID         int64
+	Title      string
+	ArtistID   int64
+	ArtistName string
+	Plays      int64
+	Ms         int64
+	Position   int64
+	Total      int64
+}
+
+// listens_track covers the grouping. A track is charted unless it or its primary artist is hidden (ADR-0012).
+func (q *Queries) TopTracks(ctx context.Context, arg TopTracksParams) ([]TopTracksRow, error) {
+	rows, err := q.db.QueryContext(ctx, topTracks,
+		arg.Off,
+		arg.Lim,
+		arg.AccountID,
+		arg.Start,
+		arg.End,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TopTracksRow
+	for rows.Next() {
+		var i TopTracksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.ArtistID,
+			&i.ArtistName,
 			&i.Plays,
 			&i.Ms,
 			&i.Position,
