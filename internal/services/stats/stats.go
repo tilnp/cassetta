@@ -182,3 +182,9 @@ func (s *Service) TopArtists(ctx context.Context, q Query) (Chart, error) {
 func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
 	return s.chart(ctx, q, s.store.TopTracks)
 }
+
+// TopReleases ranks the timeframe's releases by plays; listens without a release don't count. A hidden release, or
+// one of a hidden album artist, is left out (ADR-0012).
+func (s *Service) TopReleases(ctx context.Context, q Query) (Chart, error) {
+	return s.chart(ctx, q, s.store.TopReleases)
+}

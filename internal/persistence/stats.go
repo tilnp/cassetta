@@ -42,4 +42,6 @@ type StatsReader interface {
 	TopArtists(ctx context.Context, r StatsRange, p Page) (Chart, error)
 	// TopTracks ranks tracks (a song across releases, ADR-0009) by plays.
 	TopTracks(ctx context.Context, r StatsRange, p Page) (Chart, error)
+	// TopReleases ranks releases by plays; listens without a release don't count.
+	TopReleases(ctx context.Context, r StatsRange, p Page) (Chart, error)
 }

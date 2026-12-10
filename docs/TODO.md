@@ -2018,7 +2018,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
       with each operation below; the test iterates over all of them)
 - [x] 7. Top tracks, same contract. Tests: a song's single and album versions count as one track; a track of a hidden
       artist and a hidden track left out; ties. Done: green
-- [ ] 8. Top releases, same contract. Tests: listens without a release left out; a compilation (Various Artists)
+- [x] 8. Top releases, same contract. Tests: listens without a release left out; a compilation (Various Artists)
       counts as one release; a release of a hidden album artist left out. Done: green
 - [ ] 9. Heatmap: one entry per local day with plays (count, duration). Tests: a DST day counts once (its 25 hours);
       excluded listens left out, hidden ones counted; a listen before 1970-01-01 local (negative `local_ts`) floors to
