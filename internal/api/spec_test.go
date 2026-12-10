@@ -15,7 +15,10 @@ import (
 // this list in the same diff, where review sees it.
 var (
 	publicOperations = []string{"GET /livez", "GET /readyz", "POST /api/session", "GET /api/setup"} // security: []
-	mixedOperations  = []string{"GET /api/session", "DELETE /api/session"}                          // security: [{}, {session: []}]
+	mixedOperations  = []string{                                                                    // security: [{}, {session: []}]
+		"GET /api/session", "DELETE /api/session", "GET /api/stats/top-artists", "GET /api/stats/top-tracks",
+		"GET /api/stats/top-releases", "GET /api/stats/heatmap", "GET /api/stats/totals", "GET /api/stats/streaks",
+	}
 )
 
 // specOperations lists the spec's operations as "METHOD path" with their operation.

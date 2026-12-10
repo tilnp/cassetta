@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -134,13 +135,34 @@ func operationsOf(t *testing.T, spec *openapi3.T) []operation {
 				sec = *op.Security
 			}
 			ops = append(ops, operation{
-				method: method, path: pathParam.ReplaceAllString(path, "1"), body: op.RequestBody != nil,
-				adminOnly: len(sec) == 1 && isSessionOnly(sec[0]),
+				method: method, path: pathParam.ReplaceAllString(path, "1") + requiredQuery(t, op),
+				body: op.RequestBody != nil, adminOnly: len(sec) == 1 && isSessionOnly(sec[0]),
 			})
 		}
 	}
 	slices.SortFunc(ops, func(a, b operation) int { return strings.Compare(a.method+a.path, b.method+b.path) })
 	return ops
+}
+
+// requiredQuery is a query string with a valid value for each required query parameter of op ("" without one): an
+// enum's first value, so a request reaches the handler.
+func requiredQuery(t *testing.T, op *openapi3.Operation) string {
+	t.Helper()
+	q := url.Values{}
+	for _, ref := range op.Parameters {
+		p := ref.Value
+		if p == nil || p.In != openapi3.ParameterInQuery || !p.Required {
+			continue
+		}
+		if p.Schema == nil || p.Schema.Value == nil || len(p.Schema.Value.Enum) == 0 {
+			t.Fatalf("%s: required query parameter %s has no enum: give requiredQuery a value for it", op.OperationID, p.Name)
+		}
+		q.Set(p.Name, fmt.Sprint(p.Schema.Value.Enum[0]))
+	}
+	if len(q) == 0 {
+		return ""
+	}
+	return "?" + q.Encode()
 }
 
 func (o operation) request(t *testing.T, cookieName, token string, csrf bool) *http.Request {
