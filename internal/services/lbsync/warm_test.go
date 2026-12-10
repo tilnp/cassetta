@@ -1,6 +1,7 @@
 package lbsync
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -89,5 +90,40 @@ func TestSyncInterruptedDoesNotWarm(t *testing.T) {
 	}
 	if n := f.warmer.calls.Load(); n != 0 {
 		t.Fatalf("%d warm-ups after an interrupted sync, want 0", n)
+	}
+}
+
+// blockingWarmer's warm-up waits until its context ends.
+type blockingWarmer struct{ entered chan struct{} }
+
+func (w blockingWarmer) WarmTotals(ctx context.Context) error {
+	close(w.entered)
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// Close interrupts a running warm-up and waits for it; that is not a failure, so nothing is logged at warn.
+func TestCloseInterruptsTheSyncWarmUp(t *testing.T) {
+	f := newFixture(t)
+	w := blockingWarmer{entered: make(chan struct{})}
+	f.svc.opts.Warmer = w
+	f.onLB(raw(day, "a", "A", "T"))
+	if _, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncIncremental}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-w.entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("no warm-up")
+	}
+	closed := make(chan struct{})
+	go func() { f.svc.Close(); close(closed) }()
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close didn't interrupt the warm-up")
+	}
+	if strings.Contains(f.log.String(), "warming the all-time totals") {
+		t.Fatalf("a warn line: %s", f.log.String())
 	}
 }

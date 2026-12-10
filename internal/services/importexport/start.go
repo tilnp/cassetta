@@ -110,10 +110,16 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	started = true
 	s.opts.Logger.InfoContext(ctx, "import started", "job", id, "bytes", size)
 	go func() {
-		defer s.end() // last: the next upload may start once the job has ended
-		defer s.clearRunning(id)
-		defer cancel()
-		s.run(jctx, job{id: id, account: acct.ID, file: file, archive: archive, release: release})
+		defer s.jobs.Done() // last: Wait and Close cover the warm-up too
+		stored := func() bool {
+			defer s.free() // the next upload may start once the job has ended
+			defer s.clearRunning(id)
+			defer cancel()
+			return s.run(jctx, job{id: id, account: acct.ID, file: file, archive: archive, release: release})
+		}()
+		if stored {
+			s.warm(id)
+		}
 	}()
 	return Job{ID: id, AccountID: acct.ID, Status: StatusRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0)}, nil
 }
@@ -198,7 +204,7 @@ func (s *Service) Job(ctx context.Context, id int64) (Job, error) {
 // begin admits an upload and counts it in: errs.ErrUnavailable once Close has begun (the Add would race with
 // Close's Wait), errs.ErrBusy while another upload is received or its import runs. This upload guard, not the job
 // lock, covers the upload (ADR-0018): one at a time keeps one upload in TmpDir and one import's memory, and a slow
-// upload holds no job lock. end lets the next one in.
+// upload holds no job lock. free (or end, for a refused one) lets the next one in.
 func (s *Service) begin() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -213,12 +219,17 @@ func (s *Service) begin() error {
 	return nil
 }
 
-// end releases the upload guard once Start refused an upload or its job has ended.
+// end releases the upload guard and counts the upload out once Start refused it.
 func (s *Service) end() {
+	s.free()
+	s.jobs.Done()
+}
+
+// free releases the upload guard: the next upload may start.
+func (s *Service) free() {
 	s.mu.Lock()
 	s.uploading = false
 	s.mu.Unlock()
-	s.jobs.Done()
 }
 
 // setRunning records the running job and how to interrupt it. Once Close has begun, which may have found no job
