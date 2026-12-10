@@ -1981,7 +1981,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
 - **Ranges:** a local day is `[d × 86400, (d + 1) × 86400)` of `local_ts` (ADR-0014: 23 or 25 real hours on a DST
   day, one entry). Rolling presets end with today (the local day of now in the configured zone), today included:
   last 7 days is today and the 6 days before. All time is the whole `int64` range. Years 0001–9999.
-- **Charts and hidden entities** (ADR-0012, open question 29): a hidden artist is left out of top artists; a track
+- **Charts and hidden entities** (ADR-0012, open question 29, confirmed): a hidden artist is left out of top artists; a track
   or release is left out of its chart when it is hidden **or the artist it is filed under** (the track's primary
   artist, the release's album artist) is; a hidden entity's listens still count for the others (a hidden track's
   plays count for its artist). A guest's distinct counts leave out exactly what the charts leave out. Ranks are
@@ -2139,7 +2139,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
       in index order, then vote each track's credit with one `MAX` over the groups (more plays, then the lower credit
       id). Tests: 00003's index columns; 00002's rows survive 00003; slice 19's tests unchanged (the plan depends on
       ANALYZE's statistics, so `make bench` checks it at 1M). Done: green, 212.3 ms (ADR-0013 M7 measurements)
-- [ ] 25. Docs: ADR-0012 amendment, the CLAUDE.md digest, README, questions 29 and 30 settled, the handoff, the PR
+- [x] 25. Docs: ADR-0012 amendment, the CLAUDE.md digest, README, questions 29 and 30 settled, the handoff, the PR
       description. Done: `make check` green
 
 ### Handoff (M7, 2026-12-10)
@@ -2151,8 +2151,12 @@ returns every credited artist with its hidden flag, the service filters a copy f
   unchanged.
 - **PR:** https://github.com/tilnp/cassetta/pull/8 (open, waiting for the owner's review).
 - **Next:** the owner reviews PR #8. M8 (frontend) after the merge.
-- **Open:** question 29 (a track or release under a hidden artist is hidden too: default applied). For M11: Apply's
-  warm-up, like the import's and the sync's, runs after the job lock is released.
+- **Questions 29 and 30** (owner, 2026-12-10): slices 19 to 25 above. Each top track carries its most-played credit
+  in the timeframe; a guest's leaves hidden artists out and a guest's track titles drop their feat. parts; migration
+  00003 reorders `listens_track` for it (top tracks 212.3 ms at 1M, budget 250 ms). `make check` and `make bench`
+  green; PR #8's description updated.
+- **Open:** none for M7. For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
+  released. For M8: a guest's track titles come without feat. parts; the frontend shows the credit list.
 
 ## M8 Frontend, iteration 1
 
@@ -2224,7 +2228,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2258,4 +2262,5 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | An optional `CASSETTA_CONTACT` (an email address or an http(s) URL), validated at startup and never logged: `cassetta/<version> (<contact>)` when set, else `cassetta/<version>` (ADR-0017 amendment, 2026-12-09) | settled |
 | 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Two steps (ADR-0006/0017 amendments, 2026-12-09): the swap's count must equal the distinct listens fetched − rejected (+ a skipped second's kept listens), else it rolls back as `count_mismatch`; then LB's count one-sided: fewer here than `lb − max(5, 0.1 %)` is a mismatch, more is `lbBehind` (info), both derived, no new column | settled |
 | 28 | A full sync keeps the stored listens of a second with more than 1,000 listens, because LB wasn't asked for them all (ADR-0017). One of them whose LB copy *was* fetched, but malformed, is kept too, and its rejection also counts: `local + rejected` is then one above LB's count (a false `lbBehind` of 1, hiding a shortfall of 1; the swap's own count check is unaffected). Keep it and leave its rejection out of the comparison with LB's count, or remove it as in any other second (LB's copy doesn't decode)? | Kept, and its malformed copy not counted as rejected: the same listen, already counted as stored (owner, 2026-12-10; ADR-0017 amendment) | settled |
-| 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Default applied in M7: yes, it is left out of its chart and of a guest's distinct counts; its listens still count for every other entity (a hidden track's plays count for its artist) and in plays and time. A co-artist of a credit is not "filed under", so a hidden featured artist leaves the track charted | open |
+| 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Yes, the M7 default confirmed: left out of its chart and of a guest's distinct counts; its listens still count for every other entity and in plays and time. A co-artist of a credit is not "filed under". Added: a guest never sees a hidden artist in a credit list or credit string, so a visible collab doesn't reveal a hidden featured artist; the admin sees both (owner, 2026-12-10; ADR-0012 amendment) | settled |
+| 30 | Top tracks carried no credit, and a track title's feat. part ("Song (feat. Hidden)") names an artist too. (a) Which credit does a track entry show? (b) How are feat. parts in titles handled for guests? | (a) The credit with the most counted plays of the track in the timeframe, a tie to the credit first created; (b) a guest always sees track titles without their feat. parts (`keys.TrackDisplay`), the admin as stored (owner, 2026-12-10; ADR-0012 amendment) | settled |

@@ -83,7 +83,7 @@ when "enough" bugs were found.
   parsing) often quote their input, so they are not logged as they are; nor are file system errors, which name a
   path taken from the request.
 - Auth and visibility: every admin path enforced server-side; guests never see hidden or excluded data, counts or
-  totals (ADR-0012/0015/0027).
+  totals, nor a hidden artist in a credit list, credit string or track title (ADR-0012/0015/0027).
 - Time: DST, New Year, ISO week 53, timezone change rebuild (ADR-0014); zone rules only from `domain/time.LoadZone`
   (embedded toolchain tzdata), never `time.LoadLocation` or the host's zoneinfo (lint `zones-only-in-domain-time`).
 - Concurrency: single writer, sync vs. import vs. Apply overlap, cancellation, goroutine leaks, data races.
@@ -177,7 +177,7 @@ Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package
 | 0009 | Track = primary artist + title key (song across releases); release = album artist (first artist of `release_artist_name`, else primary) + submitted release-name key; Various Artists. |
 | 0010 | Key version 1: fold = lower(NFC(trim)), canonically equivalent spellings key alike even past x/text's 30-mark stream-safe limit; track key strips remaster/bonus/feat.; album key strips edition labels, any "… Edition", EP/Single. |
 | 0011 | Edits staged in a tray, previewed in a SAVEPOINT, Apply final after a VACUUM INTO snapshot; every UNIQUE handled. |
-| 0012 | Hidden: out of charts, still in play totals (guests' distinct counts leave it out). Excluded: counts nowhere (display names still count it). `excluded` bits kept by one function. |
+| 0012 | Hidden: out of charts, still in play totals (guests' distinct counts leave it out); so is a track or release filed under a hidden artist. Guests never see a hidden artist in a credit (credit lists filtered, track titles without feat. parts); a top track shows its most-played credit in the timeframe. Excluded: counts nowhere (display names still count it). `excluded` bits kept by one function. |
 | 0013 | No counters: GROUP BY over covering per-entity indexes on modernc; 250 ms p95 at 1M; all-time totals warmed after ingest/sync/Apply, cold ≤ 1 s; cache keyed by `db_generation` (DB row, stats-changing writes). |
 | 0014 | Raw UTC `listened_at` + derived `local_ts` (one writer); periods are integer ranges; never SQLite `'localtime'`; zone rules only from the toolchain's embedded tzdata, their fingerprint stored, a change rebuilds at startup before ready; guests use only the timeframe kinds in `guest_timeframes` (default all-time, year, month), enforced in `services/period`. |
 | 0015 | One admin (argon2id 64 MiB/t3/p4 hash in env, required; the password in NFC, unassigned code points refused, 15–1,024 code points), DB sessions (SHA-256 of 256-bit tokens; idle 7 d, absolute 30 d; a password change ends them), `__Host-` cookie HttpOnly Secure SameSite=Strict, CSRF header + `CrossOriginProtection` on every mutation, login backoff per IP or /64 (no lockout), 2 verification slots shared by all clients (accepted risk: rate-limit at the proxy); spec default security is admin, enforced before validation and again in services; setup is admin-only. |

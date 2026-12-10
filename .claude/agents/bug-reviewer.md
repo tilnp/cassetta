@@ -41,7 +41,7 @@ other files only as far as you need to judge behaviour in your area. Don't revie
    JSON, parsing) often quote their input, so they are not logged as they are; nor are file system errors, which name a
    path taken from the request.
 4. **Auth and visibility:** every admin path enforced server-side; guests never see hidden or excluded data, counts
-   or totals (ADR-0012/0015/0027).
+   or totals, nor a hidden artist in a credit list, credit string or track title (ADR-0012/0015/0027).
 5. **Time:** DST, New Year, ISO week 53, timezone change rebuild (ADR-0014). Zone rules only from
    `domain/time.LoadZone` (the embedded toolchain tzdata), never `time.LoadLocation`, `$ZONEINFO` or the host's
    zoneinfo (lint `zones-only-in-domain-time`, which also forbids `time.Local` and `time.LoadLocationFromTZData`); a rules

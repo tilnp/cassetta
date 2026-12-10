@@ -1,6 +1,7 @@
 # 0012. Hidden vs excluded
 
-- **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-display-names))
+- **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-display-names)) and 2026-12-10
+  (see [Amendment](#amendment-2026-12-10-filed-under-a-hidden-artist-and-credits-for-guests))
 - **Date:** 2026-12-04
 
 ## Context
@@ -33,3 +34,30 @@ question 19): an entity's display name is the spelling its listens submitted mos
 spelling heard first, then byte order; never for a locked name), and every listen of it votes, excluded or not. A
 name is the submitted spelling, not a statistic, and an excluded entity still needs a name in the admin's views.
 Excluding or un-excluding listens therefore never renames anything.
+
+## Amendment (2026-12-10): filed under a hidden artist, and credits for guests
+
+Owner decisions on open questions 29 and 30 (M7, PR #8). Hiding is per entity, but an entity also appears inside
+others: a track and a release are filed under an artist, and a track's credit and title name its artists. Showing
+those would name a hidden artist where a guest sees it, against "a count never reveals that a hidden item exists".
+
+- **Filed under a hidden artist:** a track whose primary artist is hidden, and a release whose album artist is
+  hidden, are hidden too: left out of their chart and of a guest's distinct counts. Their listens still count for
+  every other entity (the track's co-artists, the release's tracks) and in play totals, heatmap and time. A co-artist
+  of a credit is not "filed under": a track whose hidden artist is only featured stays charted.
+- **Credits for guests:** an artist credit the API shows a guest (a credit list or a credit string, of a track or a
+  release, in any response) leaves hidden and excluded artists out, so a visible collaboration never reveals a
+  hidden co-artist. The admin sees every credited artist.
+- **Titles for guests:** a title's feat. part is a credit string too, so a guest sees track titles without their
+  feat. parts (`keys.TrackDisplay`: the parts the track key strips, the submitted spelling kept), always, not only
+  when a featured artist is hidden: which titles were shortened would itself point at hidden artists. The credit
+  list names the featured artists a guest may see. The admin sees the title as stored.
+- **Which credit a track shows** (M7, top tracks): the credit with the most counted plays of the track in the
+  timeframe; a tie goes to the credit first created (the lowest id). Its artists are shown in credit order (ADR-0008).
+  A release shows only its album artist, never hidden in a chart a guest sees; a release credit list added later
+  follows the rule above.
+- The result cache stays role-free (ADR-0013): the store returns every credited artist with its visibility, and the
+  service filters a copy for a guest; the cached entry serves both roles unchanged.
+
+Consequences: every response that shows a credit or a track title to guests (Rewind, search, entity pages) filters
+it in its service, with a test that a guest's answer leaves a hidden co-artist out and the admin's keeps it.
