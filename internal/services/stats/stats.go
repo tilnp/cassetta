@@ -192,9 +192,37 @@ func (s *Service) TopArtists(ctx context.Context, q Query) (Chart, error) {
 }
 
 // TopTracks ranks the timeframe's tracks by plays: a song's versions across releases are one track (ADR-0009). A
-// hidden track, or one of a hidden primary artist, is left out (ADR-0012).
+// hidden track, or one of a hidden primary artist, is left out (ADR-0012). Each entry carries its most-played credit
+// in the timeframe; a guest's leaves hidden artists out (ADR-0012 amendment).
 func (s *Service) TopTracks(ctx context.Context, q Query) (Chart, error) {
-	return s.chart(ctx, "top-tracks", q, s.store.TopTracks)
+	c, err := s.chart(ctx, "top-tracks", q, s.store.TopTracks)
+	if err != nil || access.RoleOf(ctx) == access.Admin {
+		return c, err
+	}
+	return guestTracks(c), nil
+}
+
+// guestTracks is a track chart as a guest sees it: a copy, so the cached chart, which serves the admin too, stays
+// as read.
+func guestTracks(c Chart) Chart {
+	entries := make([]Entry, len(c.Entries))
+	for i, e := range c.Entries {
+		e.Credit = shownArtists(e.Credit)
+		entries[i] = e
+	}
+	c.Entries = entries
+	return c
+}
+
+// shownArtists is a new list of the credited artists a guest may see: none that is hidden or excluded.
+func shownArtists(in []persistence.CreditedArtist) []persistence.CreditedArtist {
+	out := make([]persistence.CreditedArtist, 0, len(in))
+	for _, a := range in {
+		if !a.Hidden {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // TopReleases ranks the timeframe's releases by plays; listens without a release don't count. A hidden release, or

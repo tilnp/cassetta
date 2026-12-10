@@ -2115,7 +2115,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
       SQLite, admin): a track played twice as "Visible, Hidden" and once as "Visible" has [Visible, Hidden]; a tie
       takes the earlier credit; the range decides (a month whose plays are all "Visible" has [Visible]); excluded
       listens don't vote; a page and offset keep each entry's credit. Done: green
-- [ ] 20. Service: for a guest, a track entry's credit leaves hidden artists out; the admin sees every one; the
+- [x] 20. Service: for a guest, a track entry's credit leaves hidden artists out; the admin sees every one; the
       cached entry is never changed (guest, then admin, then guest). Test: the chart with "Visible, Hidden" shows a
       guest [Visible], the admin [Visible, Hidden]. Done: green
 - [ ] 21. `keys.TrackDisplay(title)`: the title without its feat. parts, the submitted spelling kept where it can be

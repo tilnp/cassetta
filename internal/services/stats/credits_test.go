@@ -79,3 +79,27 @@ func TestTopTracksCredit(t *testing.T) {
 	}
 	wantCredits(t, page, "Reversed: Gamma, Delta")
 }
+
+// A guest never sees a hidden artist in a credit, so a charted collaboration doesn't reveal a hidden co-artist; the
+// admin sees every credited artist. The cached entry serves both and is never changed (ADR-0012 amendment).
+func TestTopTracksCreditForGuests(t *testing.T) {
+	f := newFixture(t)
+	f.add(
+		with(f.play("2025-03-01 10:00", "Visible", "Song", ""), "Visible", "Hidden"),
+		with(f.play("2025-03-02 10:00", "Hidden", "Own", ""), "Hidden"),
+	)
+	f.hide("artists", "Hidden")
+	for i, role := range []string{"guest", "admin", "guest"} {
+		ctx, want := t.Context(), []string{"Song: Visible"} // no role is a guest
+		if role == "admin" {
+			ctx, want = admin(t), []string{"Song: Visible, Hidden*"}
+		}
+		c, err := f.svc.TopTracks(ctx, allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := credits(c); !slices.Equal(got, want) {
+			t.Fatalf("read %d (%s): credits = %q, want %q", i, role, got, want)
+		}
+	}
+}
