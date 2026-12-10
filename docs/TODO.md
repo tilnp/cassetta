@@ -2192,6 +2192,20 @@ rank the tracks first, then vote the credit only for the returned page; keep mig
 - [x] 33. `make bench`: all-time top tracks p95 at 1M with a comfortable margin under 250 ms; ADR-0013's M7
       measurements, the table above, the handoff and PR #8's description updated. Done: 186.2 ms (64 ms under the
       budget; was 240.0 ms), per year 102.5 ms; every budget met; `make check` green
+- [x] Review of slices 30 to 33 (`/code-review`, 2026-12-10), focused on ranks of ties across a page edge, an offset
+      past the end, empty timeframes and the guest/admin cache split: those four hold (the page-local rank equals a
+      global `RANK()`, a page past the end counts with `CountTopTracks`, an empty range is total 0, the guest copy is
+      new entries and credit slices). 5 findings. Fixed below, each test first: a credit row of a track off the page
+      went to the first entry (34), the store's error paths and the one snapshot untested (35). Asked: a bare
+      "feat. Hidden" title is shown to guests as is (question 32); "heard first" compares `local_ts`, which a DST
+      fall-back hour runs backwards (question 33, from slice 27). Dropped: ". (feat. Hidden)" shows a guest "." (the
+      submitted title's remainder names nobody, and a title such as "..." is real; "Untitled" is for nothing left).
+- [x] 34. `attachCredits`: a credit row for a track that isn't on the page is an error, not attached to the first
+      entry (a missing map key is 0). Test: `TestAttachCredits` (rows go to their own entries; an off-page row is an
+      error and attaches nowhere). Done: green
+- [ ] 35. The store's top tracks error paths and its one snapshot, through a test hook after the rank query: a
+      canceled context fails `BeginTx`, the credit vote and the past-the-end count, each wrapped with its step; a
+      write between the two steps changes neither the page nor its credit, and the next call sees it. Done: green
 
 ### Handoff (M7, 2026-12-10)
 
