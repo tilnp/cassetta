@@ -2118,7 +2118,7 @@ returns every credited artist with its hidden flag, the service filters a copy f
 - [x] 20. Service: for a guest, a track entry's credit leaves hidden artists out; the admin sees every one; the
       cached entry is never changed (guest, then admin, then guest). Test: the chart with "Visible, Hidden" shows a
       guest [Visible], the admin [Visible, Hidden]. Done: green
-- [ ] 21. `keys.TrackDisplay(title)`: the title without its feat. parts, the submitted spelling kept where it can be
+- [x] 21. `keys.TrackDisplay(title)`: the title without its feat. parts, the submitted spelling kept where it can be
       (the cleaned form only when the raw title hides a part the key finds); no feat. part → the title as is; a
       title that is only a feat. part stays whole (the key falls back the same way). Tests: a table (bracketed,
       inline, several parts, kept tags, curly quotes kept, a part behind a format character, only a feat.). Done:
