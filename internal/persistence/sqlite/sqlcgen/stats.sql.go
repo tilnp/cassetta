@@ -7,7 +7,7 @@ package sqlcgen
 
 import (
 	"context"
-	"database/sql"
+	"strings"
 )
 
 const countTopArtists = `-- name: CountTopArtists :one
@@ -316,78 +316,159 @@ func (q *Queries) TopReleases(ctx context.Context, arg TopReleasesParams) ([]Top
 	return items, nil
 }
 
+const topTrackCredits = `-- name: TopTrackCredits :many
+WITH voted AS (
+  SELECT t.id AS track_id,
+         (SELECT v.credit_id
+          FROM (SELECT l.credit_id, COUNT(*) AS plays
+                FROM listens l
+                WHERE l.account_id = ?1 AND l.track_id = t.id AND l.local_ts >= ?2
+                  AND l.local_ts < ?3 AND l.excluded = 0
+                GROUP BY l.credit_id) v
+          JOIN credits c ON c.id = v.credit_id
+          ORDER BY v.plays DESC,
+                   (SELECT MIN(f.local_ts) FROM listens f
+                    WHERE f.account_id = ?1 AND f.track_id = t.id AND f.credit_id = v.credit_id
+                      AND f.local_ts >= ?2 AND f.local_ts < ?3 AND f.excluded = 0),
+                   c.raw_name, c.artist_names, c.mb_artists, c.title_feats
+          LIMIT 1) AS credit_id
+  FROM tracks t
+  WHERE t.id IN (/*SLICE:ids*/?)
+)
+SELECT vt.track_id, ca.artist_id, ar.name AS artist_name, ar.visibility AS artist_visibility
+FROM voted vt
+JOIN credit_artists ca ON ca.credit_id = vt.credit_id
+JOIN artists ar ON ar.id = ca.artist_id
+ORDER BY vt.track_id, ca.position
+`
+
+type TopTrackCreditsParams struct {
+	AccountID int64
+	LocalTs   int64
+	LocalTs_2 int64
+	Ids       []int64
+}
+
+type TopTrackCreditsRow struct {
+	TrackID          int64
+	ArtistID         int64
+	ArtistName       string
+	ArtistVisibility int64
+}
+
+// The credit of each of a page's tracks, one row per credited artist in credit order, hidden ones included (the
+// service filters for guests): the credit with the most plays of the track in the range, then the one heard first
+// there, then the credit's identity in byte order, never its id, which a rebuild doesn't keep (ADR-0028). credit_id
+// follows track_id in listens_track (migration 00003), so a track's plays group per credit in index order and a
+// credit's first listen in the range is one seek. The parameters are numbered (?1 the account, ?2 the start, ?3 the
+// end): sqlc doesn't rewrite a named one inside a subquery of an ORDER BY, and binding them in a CTE instead cost
+// 9 ms at 1M.
+func (q *Queries) TopTrackCredits(ctx context.Context, arg TopTrackCreditsParams) ([]TopTrackCreditsRow, error) {
+	query := topTrackCredits
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.AccountID)
+	queryParams = append(queryParams, arg.LocalTs)
+	queryParams = append(queryParams, arg.LocalTs_2)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TopTrackCreditsRow
+	for rows.Next() {
+		var i TopTrackCreditsRow
+		if err := rows.Scan(
+			&i.TrackID,
+			&i.ArtistID,
+			&i.ArtistName,
+			&i.ArtistVisibility,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const topTracks = `-- name: TopTracks :many
 WITH per_track AS (
   SELECT pl.track_id, COUNT(*) AS plays, COALESCE(SUM(pl.duration_ms), 0) AS ms
   FROM listens pl
-  WHERE pl.account_id = ?1 AND pl.local_ts >= ?2 AND pl.local_ts < ?3 AND pl.excluded = 0
+  WHERE pl.account_id = ?2 AND pl.local_ts >= ?3 AND pl.local_ts < ?4 AND pl.excluded = 0
   GROUP BY pl.track_id
-), ranked AS (
-  SELECT t.id, t.title, t.artist_id, a.name AS artist_name, CAST(p.plays AS INTEGER) AS plays,
-         CAST(p.ms AS INTEGER) AS ms,
-         CAST(RANK() OVER (ORDER BY p.plays DESC) AS INTEGER) AS position, COUNT(*) OVER () AS total
+), shown AS (
+  SELECT p.track_id AS id, p.plays, p.ms, t.title, t.artist_id
   FROM per_track p
   JOIN tracks t ON t.id = p.track_id
   JOIN artists a ON a.id = t.artist_id
   WHERE t.visibility = 0 AND a.visibility = 0
+  LIMIT -1 -- no limit: keeps SQLite from flattening shown into each of its three uses
 ), page AS (
-  SELECT id, title, artist_id, artist_name, plays, ms, position, total FROM ranked
-  ORDER BY position, title, id
-  LIMIT ?5 OFFSET ?4
-), voted AS (
-  SELECT pg.id, pg.title, pg.artist_id, pg.artist_name, pg.plays, pg.ms, pg.position, pg.total,
-         (SELECT v.credit_id
-          FROM (SELECT l.credit_id, COUNT(*) AS plays, MIN(l.local_ts) AS first_ts
-                FROM listens l
-                WHERE l.account_id = ?1 AND l.track_id = pg.id AND l.local_ts >= ?2 AND l.local_ts < ?3
-                  AND l.excluded = 0
-                GROUP BY l.credit_id) v
-          JOIN credits c ON c.id = v.credit_id
-          ORDER BY v.plays DESC, v.first_ts, c.raw_name, c.artist_names, c.mb_artists, c.title_feats
-          LIMIT 1) AS credit_id
+  SELECT s.id, s.title, s.artist_id, s.plays, s.ms FROM shown s
+  ORDER BY s.plays DESC, s.title, s.id
+  LIMIT ?5 OFFSET ?1
+), bounds AS (
+  SELECT MAX(pg.plays) AS top,
+         (SELECT COUNT(*) FROM shown s WHERE s.plays > (SELECT MAX(p2.plays) FROM page p2)) AS ahead,
+         (SELECT COUNT(*) FROM shown) AS total
   FROM page pg
 )
-SELECT vt.id, vt.title, vt.artist_id, vt.artist_name, vt.plays, vt.ms, vt.position, vt.total,
-       ca.artist_id AS credit_artist_id, cr.name AS credit_artist_name, cr.visibility AS credit_artist_visibility
-FROM voted vt
-LEFT JOIN credit_artists ca ON ca.credit_id = vt.credit_id
-LEFT JOIN artists cr ON cr.id = ca.artist_id
-ORDER BY vt.position, vt.title, vt.id, ca.position
+SELECT pg.id, pg.title, pg.artist_id, a.name AS artist_name, CAST(pg.plays AS INTEGER) AS plays,
+       CAST(pg.ms AS INTEGER) AS ms,
+       CAST(CASE WHEN pg.plays = b.top THEN b.ahead + 1
+                 ELSE CAST(?1 AS INTEGER) + RANK() OVER (ORDER BY pg.plays DESC) END AS INTEGER) AS position,
+       CAST(b.total AS INTEGER) AS total
+FROM page pg
+JOIN artists a ON a.id = pg.artist_id
+CROSS JOIN bounds b
+ORDER BY pg.plays DESC, pg.title, pg.id
 `
 
 type TopTracksParams struct {
+	Off       int64
 	AccountID int64
 	Start     int64
 	End       int64
-	Off       int64
 	Lim       int64
 }
 
 type TopTracksRow struct {
-	ID                     int64
-	Title                  string
-	ArtistID               int64
-	ArtistName             string
-	Plays                  int64
-	Ms                     int64
-	Position               int64
-	Total                  int64
-	CreditArtistID         sql.NullInt64
-	CreditArtistName       sql.NullString
-	CreditArtistVisibility sql.NullInt64
+	ID         int64
+	Title      string
+	ArtistID   int64
+	ArtistName string
+	Plays      int64
+	Ms         int64
+	Position   int64
+	Total      int64
 }
 
-// listens_track covers the grouping. A track is charted unless it or its primary artist is hidden (ADR-0012). Each
-// entry of the page comes with its credit, one row per credited artist in credit order, hidden ones included (the
-// service filters for guests): the credit with the most plays of the track in the range, then the one heard first
-// there, then the credit's identity in byte order, never its id, which a rebuild doesn't keep (ADR-0028). The vote
-// runs for the page's tracks only; credit_id follows track_id in listens_track, so it groups in index order.
+// listens_track covers the grouping. A track is charted unless it or its primary artist is hidden (ADR-0012). No
+// window runs over every track (it sorted the whole chart twice, ADR-0013, M7): the page is the first rows by plays,
+// then title, then id, and each row's rank is derived from it. A page row with the page's top plays
+// shares the rank of every track with those plays: 1 + the tracks with more (ahead). Any other row's rank is the
+// offset + its RANK within the page, because the first track with its plays is on the page. Its credit comes from
+// TopTrackCredits, for this page's tracks only.
 func (q *Queries) TopTracks(ctx context.Context, arg TopTracksParams) ([]TopTracksRow, error) {
 	rows, err := q.db.QueryContext(ctx, topTracks,
+		arg.Off,
 		arg.AccountID,
 		arg.Start,
 		arg.End,
-		arg.Off,
 		arg.Lim,
 	)
 	if err != nil {
@@ -406,9 +487,6 @@ func (q *Queries) TopTracks(ctx context.Context, arg TopTracksParams) ([]TopTrac
 			&i.Ms,
 			&i.Position,
 			&i.Total,
-			&i.CreditArtistID,
-			&i.CreditArtistName,
-			&i.CreditArtistVisibility,
 		); err != nil {
 			return nil, err
 		}

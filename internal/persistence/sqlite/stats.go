@@ -36,37 +36,53 @@ func (s *Store) TopArtists(ctx context.Context, r persistence.StatsRange, p pers
 	return c, nil
 }
 
-// TopTracks ranks the range's tracks by plays.
+// TopTracks ranks the range's tracks by plays, then votes the credit of the page's tracks only (ADR-0012
+// amendment). Both read one snapshot, so a write between them can't give an entry a credit of other data.
 func (s *Store) TopTracks(ctx context.Context, r persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
-	rows, err := s.read.TopTracks(ctx, sqlcgen.TopTracksParams{
+	tx, err := s.db.Read.BeginTx(ctx, nil)
+	if err != nil {
+		return persistence.Chart{}, fmt.Errorf("sqlite: top tracks: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // read-only: nothing to keep
+	q := s.read.WithTx(tx)
+	rows, err := q.TopTracks(ctx, sqlcgen.TopTracksParams{
 		AccountID: r.AccountID, Start: r.Start, End: r.End, Lim: int64(p.Limit), Off: int64(p.Offset),
 	})
 	if err != nil {
 		return persistence.Chart{}, fmt.Errorf("sqlite: top tracks: %w", err)
 	}
-	// One row per credited artist of each entry, in page order, then credit order.
-	c := persistence.Chart{Entries: []persistence.ChartEntry{}}
-	for _, row := range rows {
-		if n := len(c.Entries); n == 0 || c.Entries[n-1].ID != row.ID {
-			c.Entries = append(c.Entries, persistence.ChartEntry{
-				Rank: row.Position, ID: row.ID, Name: row.Title, Plays: row.Plays, DurationMS: row.Ms,
-				ArtistID: row.ArtistID, ArtistName: row.ArtistName, Credit: []persistence.CreditedArtist{},
-			})
+	c := persistence.Chart{Entries: make([]persistence.ChartEntry, len(rows))}
+	at := make(map[int64]int, len(rows)) // a track's entry
+	ids := make([]int64, len(rows))
+	for i, row := range rows {
+		c.Entries[i] = persistence.ChartEntry{
+			Rank: row.Position, ID: row.ID, Name: row.Title, Plays: row.Plays, DurationMS: row.Ms,
+			ArtistID: row.ArtistID, ArtistName: row.ArtistName, Credit: []persistence.CreditedArtist{},
 		}
-		if row.CreditArtistID.Valid {
-			e := &c.Entries[len(c.Entries)-1]
-			e.Credit = append(e.Credit, persistence.CreditedArtist{
-				ID: row.CreditArtistID.Int64, Name: row.CreditArtistName.String, Hidden: row.CreditArtistVisibility.Int64 != 0,
-			})
-		}
+		at[row.ID], ids[i] = i, row.ID
 		c.Total = row.Total
 	}
-	if len(rows) == 0 && p.Offset > 0 {
-		if c.Total, err = s.read.CountTopTracks(ctx, sqlcgen.CountTopTracksParams{
-			AccountID: r.AccountID, Start: r.Start, End: r.End,
-		}); err != nil {
-			return persistence.Chart{}, fmt.Errorf("sqlite: count top tracks: %w", err)
+	if len(rows) == 0 {
+		if p.Offset > 0 { // past the end: the page's count came with no row
+			if c.Total, err = q.CountTopTracks(ctx, sqlcgen.CountTopTracksParams{
+				AccountID: r.AccountID, Start: r.Start, End: r.End,
+			}); err != nil {
+				return persistence.Chart{}, fmt.Errorf("sqlite: count top tracks: %w", err)
+			}
 		}
+		return c, nil
+	}
+	credits, err := q.TopTrackCredits(ctx, sqlcgen.TopTrackCreditsParams{ // numbered parameters: sqlc names them by column
+		AccountID: r.AccountID, LocalTs: r.Start, LocalTs_2: r.End, Ids: ids,
+	})
+	if err != nil {
+		return persistence.Chart{}, fmt.Errorf("sqlite: top track credits: %w", err)
+	}
+	for _, row := range credits { // in credit order per track
+		e := &c.Entries[at[row.TrackID]]
+		e.Credit = append(e.Credit, persistence.CreditedArtist{
+			ID: row.ArtistID, Name: row.ArtistName, Hidden: row.ArtistVisibility != 0,
+		})
 	}
 	return c, nil
 }
