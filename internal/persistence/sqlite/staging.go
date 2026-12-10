@@ -87,6 +87,17 @@ func (t *Tx) StageStoredSecond(ctx context.Context, runID, accountID, second int
 	return n, nil
 }
 
+// StoredNotStaged is whether the account has this listen stored and the run didn't stage it.
+func (t *Tx) StoredNotStaged(ctx context.Context, runID, accountID, listenedAt int64, msid string) (bool, error) {
+	found, err := t.q.StoredNotStaged(ctx, sqlcgen.StoredNotStagedParams{
+		RunID: runID, AccountID: accountID, ListenedAt: listenedAt, RecordingMsid: msid,
+	})
+	if err != nil {
+		return false, fmt.Errorf("sqlite: stored, not staged: %w", err)
+	}
+	return found, nil
+}
+
 // RangeCounts counts the account's listens in [from, to) and those of them the run didn't stage.
 func (t *Tx) RangeCounts(ctx context.Context, runID, accountID, from, to int64) (stored, vanished int64, err error) {
 	r, err := t.q.RangeCounts(ctx, sqlcgen.RangeCountsParams{RunID: runID, AccountID: accountID, FromTs: from, ToTs: to})

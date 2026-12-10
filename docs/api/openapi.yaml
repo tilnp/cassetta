@@ -868,7 +868,7 @@ components:
         what it shouldn't), userNotFound (it doesn't know the account's username), vanishedGuard (a full or range
         sync would have removed too many listens: nothing changed), countMismatch (after a full sync's swap the
         account's listens weren't the distinct listens fetched minus the rejected ones, plus the kept listens of a
-        second it couldn't page through: nothing changed),
+        second it couldn't page through that it didn't fetch: nothing changed),
         interrupted (the server stopped while it ran),
         internal (anything else; the server log has the detail). What an incremental sync stored before it failed
         stays; a full or range sync changes nothing unless it succeeds.

@@ -187,3 +187,33 @@ func TestStageStoredSecond(t *testing.T) {
 		t.Fatalf("staged %q, want %q", got, want)
 	}
 }
+
+// StoredNotStaged tells a full sync that a malformed LB copy is of a listen the account has stored and the run
+// didn't stage (question 28): by identity, for this account and run only.
+func TestStoredNotStaged(t *testing.T) {
+	db := catalogFixture(t) // accounts 1 and 2 with a listen (100, m) each; run 1 (account 1) stages (100, m)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	exec(t, db,
+		`INSERT INTO listens (id, account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+		   track_id, credit_id) VALUES (10, 1, 100, 'x', 'A', 'X', 'api', 100, 1, 1), (12, 2, 100, 'z', 'A', 'Z', 'api', 100, 1, 1)`,
+		`INSERT INTO sync_runs (id, account_id, mode, status, started_at) VALUES (2, 1, 'full', 'running', 0)`,
+	)
+	for _, c := range []struct {
+		run, account, ts int64
+		msid             string
+		want             bool
+	}{
+		{1, 1, 100, "x", true},  // stored, not staged
+		{1, 1, 100, "m", false}, // staged by the run
+		{2, 1, 100, "m", true},  // staged by another run only
+		{1, 1, 101, "x", false}, // another second
+		{1, 1, 100, "z", false}, // another account's
+		{1, 1, 100, "n", false}, // not stored
+	} {
+		inTx(t, s, func(tx persistence.Tx) {
+			if got, err := tx.StoredNotStaged(t.Context(), c.run, c.account, c.ts, c.msid); err != nil || got != c.want {
+				t.Fatalf("%+v: StoredNotStaged = %v, %v", c, got, err)
+			}
+		})
+	}
+}

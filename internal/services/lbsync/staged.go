@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
@@ -41,13 +42,21 @@ func (s *Service) staged(ctx context.Context, j *job) error {
 // here and never staged.
 func (s *Service) stage(ctx context.Context, j *job) error {
 	w := j.window
-	w.Skipped = func(second int64) { j.skipped = append(j.skipped, second) }
+	w.Skipped = func(second int64) {
+		j.skipped = append(j.skipped, second)
+		j.copies.skip(second)
+	}
 	return s.lb.Walk(ctx, j.account.LBUsername, w, func(page []lbclient.Listen) error {
 		batch := make([]persistence.StagedListen, 0, len(page))
+		newest, malformed := int64(math.MinInt64), []identity(nil)
 		for _, l := range page {
 			j.counts.Fetched++
 			if l.Malformed {
 				j.counts.Rejected[listen.ReasonMalformed]++
+				if l.Identified {
+					malformed = append(malformed, identity{l.ListenedAt, l.RecordingMSID})
+					newest = max(newest, l.ListenedAt)
+				}
 				continue
 			}
 			ts, reason := listen.Validate(l.Raw)
@@ -56,7 +65,9 @@ func (s *Service) stage(ctx context.Context, j *job) error {
 				continue
 			}
 			batch = append(batch, stagedOf(l.Raw, ts))
+			newest = max(newest, ts)
 		}
+		j.copies.page(newest, malformed)
 		if err := s.store.StageListens(ctx, j.id, batch); err != nil {
 			return err
 		}
@@ -64,10 +75,46 @@ func (s *Service) stage(ctx context.Context, j *job) error {
 	})
 }
 
-// swapped is what a committed swap did.
+// identity is a listen's identity (ADR-0006).
+type identity struct {
+	listenedAt int64
+	msid       string
+}
+
+// copies follows the identified malformed listens a walk yields for the seconds it skips (question 28): a stored
+// listen of such a second whose LB copy is malformed is kept, and that copy isn't a rejection. A skipped second's
+// listens come on the page that skips it and the one before it, so a page drops the malformed listens of seconds
+// after its newest one: what is held is bounded by two pages.
+type copies struct {
+	recent  []identity
+	skipped []identity // the malformed listens of the skipped seconds
+}
+
+// page records a page's malformed listens, newest its newest listened_at (math.MinInt64 when none reads).
+func (c *copies) page(newest int64, malformed []identity) {
+	if newest != math.MinInt64 {
+		c.recent = slices.DeleteFunc(c.recent, func(id identity) bool { return id.listenedAt > newest })
+	}
+	c.recent = append(c.recent, malformed...)
+}
+
+// skip moves the malformed listens of a skipped second to skipped.
+func (c *copies) skip(second int64) {
+	c.recent = slices.DeleteFunc(c.recent, func(id identity) bool {
+		if id.listenedAt == second {
+			c.skipped = append(c.skipped, id)
+			return true
+		}
+		return false
+	})
+}
+
+// swapped is what a committed swap did. copies counts the malformed listens fetched in a skipped second that are a
+// kept listen's copies: counted as rejected while staging, they aren't (question 28).
 type swapped struct {
 	inserted, updated, vanished int
 	rejected                    map[listen.Reason]int
+	copies                      int64
 }
 
 // swap replaces the range's listens with the staged ones in one transaction, unless the vanished-listens guard
@@ -78,9 +125,19 @@ func (s *Service) swap(ctx context.Context, j *job) error {
 	var done swapped
 	err := s.store.Write(ctx, func(tx persistence.Tx) error {
 		done = swapped{rejected: map[listen.Reason]int{}}
-		// A second the walk skipped: LB wasn't asked for all of it, so what is stored stays. kept counts the stored
+		// A second the walk skipped: LB wasn't asked for all of it, so what is stored stays. A malformed copy of
+		// one of its stored listens is that listen, kept, not a rejection (question 28). kept counts the stored
 		// listens of it that the walk didn't fetch.
-		var kept int64
+		for _, id := range j.copies.skipped {
+			found, err := tx.StoredNotStaged(ctx, j.id, j.account.ID, id.listenedAt, id.msid)
+			if err != nil {
+				return err
+			}
+			if found {
+				done.copies++
+			}
+		}
+		kept := -done.copies // the copies were fetched
 		for _, second := range j.skipped {
 			n, err := tx.StageStoredSecond(ctx, j.id, j.account.ID, second)
 			if err != nil {
@@ -142,18 +199,22 @@ func (s *Service) swap(ctx context.Context, j *job) error {
 	}
 	j.add(done.inserted, done.updated, done.rejected)
 	j.counts.Vanished += int64(done.vanished)
+	if j.counts.Rejected[listen.ReasonMalformed] -= done.copies; j.counts.Rejected[listen.ReasonMalformed] == 0 {
+		delete(j.counts.Rejected, listen.ReasonMalformed)
+	}
 	return nil
 }
 
 // checkCount is a full sync's primary reconciliation (ADR-0017, question 27), inside the swap's transaction: the
 // account's listens (a full sync's range holds every valid listened_at) must be the distinct listens fetched minus
-// the rejected ones, plus the kept listens of a skipped second. A difference rolls the swap back.
+// the rejected ones (a kept listen's malformed copy isn't one), plus the kept listens of a skipped second that the
+// walk didn't fetch. A difference rolls the swap back.
 func checkCount(ctx context.Context, tx persistence.Tx, j *job, done swapped, kept int64) error {
 	local, _, err := tx.RangeCounts(ctx, j.id, j.account.ID, j.from, j.to)
 	if err != nil {
 		return err
 	}
-	rejected := total(j.counts.Rejected)
+	rejected := total(j.counts.Rejected) - done.copies
 	for _, n := range done.rejected {
 		rejected += int64(n)
 	}
