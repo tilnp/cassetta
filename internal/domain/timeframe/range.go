@@ -1,0 +1,49 @@
+package timeframe
+
+import (
+	"math"
+	"time"
+
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+)
+
+// Range is a resolved timeframe: the half-open local_ts range [Start, End) statistics read (ADR-0014), and its first
+// and last local day (DayOf numbers, both included). All time is the whole int64 range, without days.
+type Range struct {
+	Kind        Kind
+	Start, End  int64
+	First, Last int64 // unused when All
+	All         bool
+}
+
+// presetDays is how many days, today included, a rolling preset covers.
+var presetDays = map[Kind]int64{Last7Days: 7, Last30Days: 30, Last365Days: 365}
+
+// Range resolves the timeframe. Rolling presets end with today, the local day of now in loc (ADR-0014: computed
+// from the current wall clock in the configured zone); anchors and custom ranges name local days and don't depend
+// on now or loc. A local day is 86,400 s of local_ts, so no DST arithmetic happens here or in a query.
+func (s Spec) Range(now time.Time, loc *time.Location) Range {
+	r := Range{Kind: s.Kind}
+	switch {
+	case s.Kind == AllTime:
+		r.Start, r.End, r.All = math.MinInt64, math.MaxInt64, true
+		return r
+	case presetDays[s.Kind] > 0:
+		r.Last = Today(now, loc)
+		r.First = r.Last - presetDays[s.Kind] + 1
+	default:
+		r.First, r.Last = s.first, s.last
+	}
+	r.Start, r.End = r.First*SecondsPerDay, (r.Last+1)*SecondsPerDay
+	return r
+}
+
+// Today is the local day of now in loc.
+func Today(now time.Time, loc *time.Location) int64 {
+	return DayOf(domaintime.LocalTS(now.Unix(), loc))
+}
+
+// Contains reports whether the local day is in the range.
+func (r Range) Contains(day int64) bool {
+	return r.All || (r.First <= day && day <= r.Last)
+}
