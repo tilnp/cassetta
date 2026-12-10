@@ -93,14 +93,19 @@ type fixture struct {
 	warmer  *warmer
 }
 
-// warmer counts the warm-ups of the all-time totals; fail makes them fail.
+// warmer counts the warm-ups of the all-time totals; fail makes them fail; at, set before the sync starts, runs at
+// each.
 type warmer struct {
 	calls atomic.Int64
 	fail  atomic.Bool
+	at    func()
 }
 
 func (w *warmer) WarmTotals(context.Context) error {
 	w.calls.Add(1)
+	if w.at != nil {
+		w.at()
+	}
 	if w.fail.Load() {
 		return errors.New("boom")
 	}
@@ -222,7 +227,7 @@ func (f fixture) sync(t *testing.T, req Request) Run {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.svc.run(t.Context(), j)
+	f.svc.runTracked(t.Context(), j, func() error { return nil }) // the lock isn't taken: the test holds the job
 	r, err := f.store.SyncRun(t.Context(), j.id)
 	if err != nil {
 		t.Fatal(err)
@@ -317,3 +322,16 @@ func sqlStrings(t *testing.T, db *sqlite.DB, query string) []string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// lockFree reports whether the job lock can be taken (and releases it again).
+func (f *fixture) lockFree(t *testing.T) bool {
+	t.Helper()
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		return false
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
+	}
+	return true
+}

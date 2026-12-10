@@ -82,16 +82,21 @@ func (s *Service) newJob(ctx context.Context, acct persistence.Account, req Requ
 // finishTimeout bounds the bookkeeping after a sync, which runs even when the sync's context was canceled.
 const finishTimeout = 30 * time.Second
 
+// warmTimeout bounds the warm-up of the all-time totals after a sync.
+const warmTimeout = 30 * time.Second
+
 // run runs a recorded sync and records its outcome: a failed full or range sync's staging cleared, the planner's
-// statistics refreshed if listens changed, a full sync reconciled, the counts, the status and the error class.
-func (s *Service) run(ctx context.Context, j *job) {
+// statistics refreshed if listens changed, a full sync reconciled, the counts, the status and the error class. It
+// reports whether listens changed, so the totals are warmed once the job lock is released.
+func (s *Service) run(ctx context.Context, j *job) (changed bool) {
 	start := s.opts.Now()
 	j.counts.Rejected = map[listen.Reason]int64{}
 	err := s.runRecovered(ctx, j)
 
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
-	kind, changed := persistence.BulkSync, j.counts.Inserted+j.counts.Updated > 0 // each page commits on its own
+	kind := persistence.BulkSync
+	changed = j.counts.Inserted+j.counts.Updated > 0 // each page commits on its own
 	if j.mode != persistence.SyncIncremental {
 		// The swap is all or nothing; a refused swap's Vanished counts what it would have removed.
 		kind, changed = persistence.BulkSwap, err == nil && j.counts.Inserted+j.counts.Updated+j.counts.Vanished > 0
@@ -104,12 +109,6 @@ func (s *Service) run(ctx context.Context, j *job) {
 	if changed {
 		if berr := s.store.AfterBulkWrite(bg, kind); berr != nil { // the listens are stored
 			s.opts.Logger.WarnContext(bg, "statistics refresh after the sync failed", "run", j.id, "err", berr.Error())
-		}
-		if s.opts.Warmer != nil {
-			if werr := s.opts.Warmer.WarmTotals(bg); werr != nil { // the dashboard computes them cold instead
-				s.opts.Logger.WarnContext(bg, "warming the all-time totals after the sync failed", "run", j.id,
-					"err", werr.Error())
-			}
 		}
 	}
 	var rec *persistence.Reconciliation
@@ -127,6 +126,21 @@ func (s *Service) run(ctx context.Context, j *job) {
 		s.opts.Logger.ErrorContext(bg, "the sync's outcome was not stored", "run", j.id, "err", ferr.Error())
 	}
 	s.logOutcome(bg, j, status, class, err, s.opts.Now().Sub(start))
+	return changed
+}
+
+// warm fills the result cache with the all-time totals after a sync changed listens (ADR-0013), once its outcome is
+// stored and the job lock is free, so a cold totals query holds up neither. After a shutdown it doesn't: the cache
+// ends with the process. A failure is logged; the dashboard computes them cold instead.
+func (s *Service) warm(ctx context.Context, id int64) {
+	if s.opts.Warmer == nil || ctx.Err() != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, warmTimeout)
+	defer cancel()
+	if err := s.opts.Warmer.WarmTotals(ctx); err != nil {
+		s.opts.Logger.WarnContext(ctx, "warming the all-time totals after the sync failed", "run", id, "err", err.Error())
+	}
 }
 
 // errPanicked is a sync that panicked: a bug, failed as internal.

@@ -113,7 +113,8 @@ func (s *Service) RunScheduled(ctx context.Context) error {
 	return nil
 }
 
-// runTracked runs a recorded job, interruptible by Close, and releases the job lock after it.
+// runTracked runs a recorded job, interruptible by Close, releases the job lock after it, then warms the totals if
+// it changed listens.
 func (s *Service) runTracked(ctx context.Context, j *job, release func() error) {
 	jctx, cancel := context.WithCancel(ctx)
 	s.mu.Lock()
@@ -128,12 +129,18 @@ func (s *Service) runTracked(ctx context.Context, j *job, release func() error) 
 		s.mu.Unlock()
 		cancel()
 	}()
+	changed := false
+	defer func() { // after the release below
+		if changed {
+			s.warm(jctx, j.id)
+		}
+	}()
 	defer func() {
 		if err := release(); err != nil {
 			s.opts.Logger.WarnContext(jctx, "releasing the job lock failed", "run", j.id, "err", err.Error())
 		}
 	}()
-	s.run(jctx, j)
+	changed = s.run(jctx, j)
 }
 
 // begin counts a start in: errs.ErrUnavailable once Close has begun (the Add would race with Close's Wait).
