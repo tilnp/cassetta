@@ -41,7 +41,7 @@ test("a manual full sync fetches the listens", async ({ request }) => {
     status: "ok",
     error: null,
     fetched: 3,
-    inserted: 3,
+    inserted: 0, // the import project stored the same listens
     reconciliation: { lbCount: 3, localCount: 3, mismatch: false },
   });
 

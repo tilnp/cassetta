@@ -2321,7 +2321,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       409 while another job runs; 400 `ianaZone`). Tests: each outcome
 - [x] 13. Admin settings: guest-visible timeframes (checkboxes in `TimeframeKind` order; none = guests see no
       statistics, said so). Tests: save, the empty-list notice
-- [ ] 14. Export import page: upload with progress (XHR: fetch has no upload progress), the report (inserted,
+- [x] 14. Export import page: upload with progress (XHR: fetch has no upload progress), the report (inserted,
       duplicates, rejections per reason), errors (over 1 GiB refused before upload, 413, 415/400 `zip`, `archive`,
       `export`, 409 busy, 429, the `username-mismatch` problem with a confirm-and-retry). Tests: each outcome.
       Playwright (`import` project, after `first-run`): import an export of the fake LB user's listens → the
