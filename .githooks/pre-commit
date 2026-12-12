@@ -52,6 +52,7 @@ if [ -n "$web" ]; then
   npx prettier --check --ignore-unknown $web
   code=$(echo "$web" | grep -E '\.(ts|tsx|js|jsx)$' || true)
   # shellcheck disable=SC2086
-  [ -n "$code" ] && npx eslint --max-warnings=0 $code
+  # --no-warn-ignored: a staged file eslint.config.js ignores (the generated src/api/schema.d.ts) is no warning
+  [ -n "$code" ] && npx eslint --max-warnings=0 --no-warn-ignored $code
   npm run -s typecheck
 fi

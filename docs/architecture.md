@@ -63,7 +63,8 @@ internal/archtest          the layer rules of ADR-0002, the fold lint (ADR-0010:
                            normalization outside domain/keys and domain/search; domain/password may use NFC) and
                            the tests that run them
 internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
-web/                       React app (Vite): src/api (generated client), src/components, src/features/*, src/state
+web/                       React app (Vite): src/api (openapi-fetch client over types openapi-typescript generates
+                           from the spec; a test fails while they are stale), src/components, src/features/*, src/state
                            embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta
 e2e/                       Playwright + axe tests (own package.json) against bin/cassetta-e2e, beside the fake
                            ListenBrainz (`cassetta-e2e fake-lb`); a fake Cover Art Archive joins in M12

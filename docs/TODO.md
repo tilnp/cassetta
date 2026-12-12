@@ -2285,10 +2285,12 @@ which the CSP allows). Playwright tests share one server and data directory, so 
 
 ### M8a App shell, auth, setup, import, admin settings
 
-- [ ] 1. Generated API client: `openapi-typescript` writes `web/src/api/schema.d.ts` from `docs/api/openapi.yaml`
+- [x] 1. Generated API client: `openapi-typescript` writes `web/src/api/schema.d.ts` from `docs/api/openapi.yaml`
       (`npm run gen:api`, also from `make gen`); `openapi-fetch` client sends `X-Cassetta-CSRF: 1` on every
       mutation. Tests: a typed `GET /api/session` against MSW; a POST carries the CSRF header, a GET doesn't; the
-      checked-in schema equals a fresh generation (so `make check` fails when it is stale)
+      checked-in schema equals a fresh generation (so `make check` fails when it is stale). openapi-typescript
+      7.13 declares a TypeScript 5 peer; `overrides` in `web/package.json` gives it the project's TypeScript 6,
+      which it runs on without error (the staleness test checks every output)
 - [ ] 2. TanStack Query setup and error mapping: `viewStateOf(error)` maps 401 → unauthorized, 404 → not-found, a
       network failure → offline, 409 → busy, 5xx → error with the problem's `requestId`, other 4xx → error; no retry
       on a 4xx. A test per mapping and one for the retry rule
