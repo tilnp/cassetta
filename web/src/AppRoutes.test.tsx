@@ -1,9 +1,14 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { useSession } from "./test/handlers";
 import { renderAt } from "./test/render";
 
 describe("routes", () => {
+  beforeEach(() => {
+    useSession("admin");
+  });
+
   it.each([
     ["/", "Overview"],
     ["/login", "Sign in"],

@@ -4,6 +4,7 @@ import { readBootstrap } from "./bootstrap";
 import { AppShell } from "./components/AppShell";
 import { Nav } from "./components/Nav";
 import { LoginPage } from "./features/auth/LoginPage";
+import { RequireAdmin } from "./features/auth/RequireAdmin";
 import { NotFoundPage } from "./features/errors/NotFoundPage";
 import { HomePage } from "./features/home/HomePage";
 import { ImportPage } from "./features/import/ImportPage";
@@ -24,9 +25,30 @@ export function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="login" element={<LoginPage />} />
-        <Route path="setup" element={<SetupPage />} />
-        <Route path="import" element={<ImportPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="setup"
+          element={
+            <RequireAdmin>
+              <SetupPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="import"
+          element={
+            <RequireAdmin>
+              <ImportPage />
+            </RequireAdmin>
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <RequireAdmin>
+              <SettingsPage />
+            </RequireAdmin>
+          }
+        />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
