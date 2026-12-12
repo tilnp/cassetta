@@ -21,7 +21,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M5 | Export import | 1 | done | #6 |
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | done | #8 |
-| M8 | Frontend, iteration 1 | 1 | todo | |
+| M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | in progress | |
+| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
 | M11 | Changes engine, editing UI, `cassetta rebuild` | 2 | todo | |
@@ -2267,40 +2268,83 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
 
 ## M8 Frontend, iteration 1
 
+Split in two (2026-12-12), each with its own branch and PR, because the whole milestone doesn't fit one session:
+**M8a** app shell, auth, setup, import and the admin settings UI (`feat/m8a-shell-admin`); **M8b** the homepage:
+timeframe picker, heatmap, totals and streaks, top lists (`feat/m8b-homepage`, from main once M8a is merged).
+
 Every slice starts with its tests: component tests for each view state (Vitest + MSW), plus the skeleton geometry
 check for a view and the named Playwright flow, then the implementation until green. README and docs change in the
-same commit.
+same commit. Done for every slice: its named tests pass and `make check` is green.
 
-- [ ] Generated API client (`openapi-typescript` + `openapi-fetch`); `make check` fails when it is stale. Test: a
-      typed call against MSW
-- [ ] TanStack Query setup: API errors → view states (401 unauthorized, 404 not-found, network offline, 409 busy,
-      5xx error with the request id). A test per mapping
-- [ ] Theme tokens and the app shell. Tests: header, nav and main landmarks render; every token resolves to a CSS
-      variable
-- [ ] Router: routes; an unknown route → the not-found page
-- [ ] View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline). A test per
-      state: its text and, where it has one, its retry action
-- [ ] Skeleton geometry harness (Playwright): a view's skeleton bounding boxes equal its loaded layout; every view
-      slice below adds its case
-- [ ] Login page (success, 401, 429) and logout
-- [ ] First-run setup wizard (LB username); Playwright: fresh start → setup → empty homepage
-- [ ] Admin settings: LB user
-- [ ] Admin settings: sync status (last runs incl. `skipped`, a reconciliation mismatch flagged) and manual trigger
-      (incl. 409 and 429)
-- [ ] Admin settings: sync schedule (interval or off; invalid input shows the field error)
-- [ ] Admin settings: timezone (rebuild running → done; 409 while another job runs)
-- [ ] Admin settings: guest-visible timeframes
-- [ ] Export import: upload with progress, report, errors (oversize, wrong type, 409 busy); Playwright: setup →
-      import → homepage
+Re-checked against ADR-0004/0005/0015/0018/0020/0025 and the spec (2026-12-12): there is no API to change the LB
+user before M9, so the settings page shows it read-only; guests can't read `GET /api/settings`, so M8b needs a way
+for a guest to learn the timeframe kinds it may use (spec first, below). The CSP (`style-src 'self'`) forbids inline
+`<style>` and `style="…"` markup: styles come from the bundled CSS only (React's `style` prop sets CSSOM properties,
+which the CSP allows). Playwright tests share one server and data directory, so the flows that change global state
+(setup, import, sync) run in a fixed order as Playwright projects with dependencies.
+
+### M8a App shell, auth, setup, import, admin settings
+
+- [ ] 1. Generated API client: `openapi-typescript` writes `web/src/api/schema.d.ts` from `docs/api/openapi.yaml`
+      (`npm run gen:api`, also from `make gen`); `openapi-fetch` client sends `X-Cassetta-CSRF: 1` on every
+      mutation. Tests: a typed `GET /api/session` against MSW; a POST carries the CSRF header, a GET doesn't; the
+      checked-in schema equals a fresh generation (so `make check` fails when it is stale)
+- [ ] 2. TanStack Query setup and error mapping: `viewStateOf(error)` maps 401 → unauthorized, 404 → not-found, a
+      network failure → offline, 409 → busy, 5xx → error with the problem's `requestId`, other 4xx → error; no retry
+      on a 4xx. A test per mapping and one for the retry rule
+- [ ] 3. Theme tokens and the app shell: Tailwind 4, tokens as CSS variables (light and dark from
+      `prefers-color-scheme`); header, nav, main landmarks and a skip link. Tests: the landmarks render; every
+      Tailwind color token resolves to a `--color-*` variable defined for both schemes
+- [ ] 4. Router (`react-router`): `/`, `/login`, `/setup`, `/import`, `/settings`; an unknown route → the not-found
+      page. Tests: each route renders its page; an unknown one renders not-found with a link home
+- [ ] 5. View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline; busy as an
+      error variant). A test per state: its text and, where it has one, its retry or sign-in action; the error shows
+      the request id
+- [ ] 6. Login page (success, 401, 429 with Retry-After, 503) and logout; the nav shows admin links only to the
+      admin. Tests: each outcome's message; logout returns to the guest view; admin pages send a guest to sign in
+- [ ] 7. First-run setup (LB username): the admin is sent to `/setup` until `GET /api/setup` is complete; 400 shows
+      the field error, 409 (already done) goes home. Tests: each outcome. Playwright (`first-run` project, runs
+      first): fresh start → sign in → setup → the empty homepage. The homepage is a placeholder until M8b: totals
+      for all time, or the empty state with links to import and settings
+- [ ] 8. Admin settings page, LB user (read-only; changing it is M9) and the page's skeleton. Tests: loading
+      (skeleton), success, error, unauthorized
+- [ ] 9. Skeleton geometry harness (Playwright): with the API held back, every `[data-skeleton]` element's bounding
+      box equals the loaded element's of the same name; the settings page is its first case
+- [ ] 10. Admin settings: sync status (the latest runs incl. `skipped` and failed with their error class, a
+      reconciliation mismatch flagged, `lbBehind` shown as info) and manual trigger (incremental or full; 409 and
+      429 with Retry-After shown; a running sync polled until it ends). Tests: each run state, each trigger outcome
+- [ ] 11. Admin settings: sync schedule (off or every 1, 2, 3, 4, 6, 8, 12, 24 h; a 400 shows the field error).
+      Tests: save, the field error
+- [ ] 12. Admin settings: timezone (a zone from the browser's list; 202 → "rebuilding" polled until ok or failed;
+      409 while another job runs; 400 `ianaZone`). Tests: each outcome
+- [ ] 13. Admin settings: guest-visible timeframes (checkboxes in `TimeframeKind` order; none = guests see no
+      statistics, said so). Tests: save, the empty-list notice
+- [ ] 14. Export import page: upload with progress (XHR: fetch has no upload progress), the report (inserted,
+      duplicates, rejections per reason), errors (over 1 GiB refused before upload, 413, 415/400 `zip`, `archive`,
+      `export`, 409 busy, 429, the `username-mismatch` problem with a confirm-and-retry). Tests: each outcome.
+      Playwright (`import` project, after `first-run`): import an export of the fake LB user's listens → the
+      homepage shows them
+- [ ] 15. Playwright (`sync` project, after `import`): the manual sync from the settings page end to end against the
+      fake ListenBrainz server (replaces the API-only sync test)
+- [ ] 16. Playwright: the error, empty and not-found pages (a 5xx shows the request id; offline)
+- [ ] 17. Playwright: keyboard navigation (skip link, tab order, visible focus) and axe on every M8a page, light and
+      dark; reduced motion turns off transitions
+
+### M8b Homepage
+
+Sliced in detail when it starts. Known so far:
+
+- Guests' timeframe kinds: guests can't read `GET /api/settings`; the spec first gains a public way to learn the
+  kinds the caller may use, so the picker's skeleton has the real number of buttons (an owner question if it
+  needs a new endpoint or a bootstrap field).
 - [ ] Timeframe picker (guest-hidden kinds absent); its skeleton has the real number of buttons
 - [ ] Homepage: heatmap
 - [ ] Homepage: all-time stats (totals, streaks)
-- [ ] Homepage: top artists, tracks and albums with "show more" / pagination
+- [ ] Homepage: top artists, tracks and albums with "show more" / pagination; a track shows its credit list (a
+      guest's titles come without feat. parts, M7)
 - [ ] Playwright: guest vs admin (admin controls absent for guests, guest-hidden timeframes refused, hidden entities
       absent from guest counts)
-- [ ] Playwright: sync trigger end to end against the fake ListenBrainz server (`e2e` build)
-- [ ] Playwright: error, empty and not-found pages
-- [ ] Playwright: keyboard navigation and axe on every page; reduced motion
+- [ ] Playwright: keyboard navigation and axe on the homepage; its skeleton geometry case
 - [ ] Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against the
       container started with an empty `/data`
 
