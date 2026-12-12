@@ -1,0 +1,110 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+
+import type { Schemas } from "../../api/client";
+import { ApiError } from "../../api/errors";
+import { genericFailure } from "../../api/messages";
+import { fieldErrors } from "../../api/problems";
+import { useSetTimezone, useSettings } from "../../api/settings";
+import { FormMessage, SelectField } from "../../components/form";
+import { Button, Card } from "../../components/ui";
+
+function zones(current: string | undefined): string[] {
+  const list = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
+  if (current) list.add(current);
+  return [...list].sort();
+}
+
+function RebuildStatus({ rebuild }: { rebuild: Schemas["TimezoneRebuild"] | undefined }) {
+  if (!rebuild || rebuild.state === "idle" || !rebuild.zone) return null;
+  switch (rebuild.state) {
+    case "running":
+      return <span>Rebuilding local times for {rebuild.zone}…</span>;
+    case "ok":
+      return <span className="text-success">Timezone changed to {rebuild.zone}.</span>;
+    case "failed":
+      return (
+        <span className="text-danger">
+          The change to {rebuild.zone} failed; the old zone stays.
+        </span>
+      );
+  }
+}
+
+// TimezoneCard: the zone statistics are computed in (ADR-0014). A change rebuilds every listen's local time in the
+// background under the job lock; the card follows it through GET /api/settings.
+export function TimezoneCard({
+  settings,
+  pollMs = 1000,
+}: {
+  settings?: Schemas["Settings"] | undefined;
+  pollMs?: number;
+}) {
+  const live = useSettings(pollMs);
+  const current = live.data ?? settings;
+  const [zone, setZone] = useState(settings?.timezone ?? "UTC");
+  const options = useMemo(() => zones(settings?.timezone), [settings?.timezone]);
+  const change = useSetTimezone();
+  const client = useQueryClient();
+  const rebuild = current?.timezoneRebuild;
+
+  // A finished rebuild changed every local day: refetch the statistics.
+  const wasRunning = useRef(false);
+  const running = rebuild?.state === "running";
+  useEffect(() => {
+    if (wasRunning.current && !running) void client.invalidateQueries({ queryKey: ["stats"] });
+    wasRunning.current = running;
+  }, [running, client]);
+
+  const zoneError = fieldErrors(change.error).has("/timezone")
+    ? "Cassetta doesn't know this zone."
+    : undefined;
+  const busy = change.error instanceof ApiError && change.error.status === 409;
+
+  function submit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    change.mutate(zone);
+  }
+
+  return (
+    <Card title="Timezone" headingId="settings-timezone" geometry="settings-timezone">
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <p className="text-muted text-sm">
+          Days, weeks and the heatmap follow this zone, for every visitor. Changing it recomputes
+          every listen's local time.
+        </p>
+        <div className="flex flex-wrap items-end gap-3">
+          <SelectField
+            label="Timezone"
+            value={zone}
+            error={zoneError}
+            disabled={!settings}
+            className="min-w-0 flex-1"
+            onChange={(e) => {
+              setZone(e.target.value);
+            }}
+          >
+            {options.map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </SelectField>
+          <Button type="submit" disabled={!settings || change.isPending || running}>
+            Change timezone
+          </Button>
+        </div>
+        <div className="min-h-5 text-sm" role="status">
+          <RebuildStatus rebuild={rebuild} />
+        </div>
+        {change.isError && !zoneError && (
+          <FormMessage>
+            {busy
+              ? "Another job is running (an import, a sync or a timezone change). Try again when it ends."
+              : genericFailure(change.error)}
+          </FormMessage>
+        )}
+      </form>
+    </Card>
+  );
+}

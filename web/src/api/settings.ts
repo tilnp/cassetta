@@ -7,9 +7,15 @@ import { useApi } from "./hooks";
 
 export const settingsKey = ["settings"] as const;
 
-export function useSettings() {
+// useSettings reads the admin's settings; with pollMs, it polls while a timezone rebuild runs.
+export function useSettings(pollMs?: number) {
   const api = useApi();
-  return useQuery({ queryKey: settingsKey, queryFn: () => call(api.GET("/api/settings")) });
+  return useQuery({
+    queryKey: settingsKey,
+    queryFn: () => call(api.GET("/api/settings")),
+    refetchInterval: (q) =>
+      pollMs !== undefined && q.state.data?.timezoneRebuild.state === "running" ? pollMs : false,
+  });
 }
 
 export function useSaveSchedule() {
@@ -23,6 +29,22 @@ export function useSaveSchedule() {
         settingsKey,
         (old) => old && { ...old, syncSchedule },
       );
+    },
+  });
+}
+
+export function useSetTimezone() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (timezone: string) =>
+      call(api.PUT("/api/settings/timezone", { body: { timezone } })),
+    onSuccess: (timezoneRebuild) => {
+      client.setQueryData<Schemas["Settings"]>(
+        settingsKey,
+        (old) => old && { ...old, timezoneRebuild },
+      );
+      void client.invalidateQueries({ queryKey: settingsKey });
     },
   });
 }

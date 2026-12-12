@@ -2317,7 +2317,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       429 with Retry-After shown; a running sync polled until it ends). Tests: each run state, each trigger outcome
 - [x] 11. Admin settings: sync schedule (off or every 1, 2, 3, 4, 6, 8, 12, 24 h; a 400 shows the field error).
       Tests: save, the field error
-- [ ] 12. Admin settings: timezone (a zone from the browser's list; 202 → "rebuilding" polled until ok or failed;
+- [x] 12. Admin settings: timezone (a zone from the browser's list; 202 → "rebuilding" polled until ok or failed;
       409 while another job runs; 400 `ianaZone`). Tests: each outcome
 - [ ] 13. Admin settings: guest-visible timeframes (checkboxes in `TimeframeKind` order; none = guests see no
       statistics, said so). Tests: save, the empty-list notice
