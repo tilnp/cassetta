@@ -21,8 +21,8 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 
 ## Requirements
 
-- Go 1.27 (the `toolchain` line in `go.mod` makes the `go` command fetch 1.27.4, which fixes GO-2026-6859), plus a C
-  compiler (gcc or clang) for the race detector in `make check`
+- Go 1.27 (the `toolchain` line in `go.mod` makes the `go` command fetch 1.27.5, which fixes GO-2026-6859 and
+  GO-2026-7037 to GO-2026-7052), plus a C compiler (gcc or clang) for the race detector in `make check`
 - Node.js 24 and npm
 - Playwright's Chromium for the end-to-end tests: `make` installs it on first use (`npx playwright install chromium`);
   a fresh Linux may also need its system libraries (`cd e2e && npx playwright install-deps chromium`)
