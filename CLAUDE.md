@@ -126,6 +126,10 @@ go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...   # pin
 
 Go 1.27 (`go.mod`; `toolchain go1.27.5` for GO-2026-6859 and GO-2026-7037 to -7052), Node 24 (`web/package.json` engines).
 
+Use graphify queries for codebase questions where they help, instead of reading many files. Refresh the graph at
+the start of each milestone if it's stale. (graphify is a local tool; its output, `graphify-out/`, is gitignored and
+its input exclusions are in `.graphifyignore`.)
+
 ## Rules
 
 - **Workflow** (ADR-0026): branch per milestone (`feat/m1-walking-skeleton`, …), never commit on `main`.

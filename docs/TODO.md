@@ -2261,6 +2261,9 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
       `encoding/json`; found by `govulncheck` in `make check`). Done when `govulncheck` reports no finding,
       `make check` and `make docker-test` pass. `make gen` changes nothing: 1.27.5 ships the same `zoneinfo.zip`
       (tzdata 2026c, byte-identical), so the embedded copy and its fingerprint stay and no `local_ts` rebuild runs
+- [x] graphify (local codebase knowledge graph): `.graphifyignore` keeps `local/`, `.env` and runtime data out of
+      its input, `graphify-out/` is gitignored, and CLAUDE.md says when to query and refresh the graph. Done when a
+      full rebuild has no node from `local/`, `.env` or `/data/` and `make check` passes
 
 ## M8 Frontend, iteration 1
 
