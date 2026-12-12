@@ -2297,7 +2297,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
 - [x] 3. Theme tokens and the app shell: Tailwind 4, tokens as CSS variables (light and dark from
       `prefers-color-scheme`); header, nav, main landmarks and a skip link. Tests: the landmarks render; every
       Tailwind color token resolves to a `--color-*` variable defined for both schemes
-- [ ] 4. Router (`react-router`): `/`, `/login`, `/setup`, `/import`, `/settings`; an unknown route → the not-found
+- [x] 4. Router (`react-router`): `/`, `/login`, `/setup`, `/import`, `/settings`; an unknown route → the not-found
       page. Tests: each route renders its page; an unknown one renders not-found with a link home
 - [ ] 5. View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline; busy as an
       error variant). A test per state: its text and, where it has one, its retry or sign-in action; the error shows
