@@ -2294,7 +2294,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
 - [x] 2. TanStack Query setup and error mapping: `viewStateOf(error)` maps 401 → unauthorized, 404 → not-found, a
       network failure → offline, 409 → busy, 5xx → error with the problem's `requestId`, other 4xx → error; no retry
       on a 4xx. A test per mapping and one for the retry rule
-- [ ] 3. Theme tokens and the app shell: Tailwind 4, tokens as CSS variables (light and dark from
+- [x] 3. Theme tokens and the app shell: Tailwind 4, tokens as CSS variables (light and dark from
       `prefers-color-scheme`); header, nav, main landmarks and a skip link. Tests: the landmarks render; every
       Tailwind color token resolves to a `--color-*` variable defined for both schemes
 - [ ] 4. Router (`react-router`): `/`, `/login`, `/setup`, `/import`, `/settings`; an unknown route → the not-found
