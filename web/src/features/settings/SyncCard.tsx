@@ -5,6 +5,7 @@ import { FormMessage } from "../../components/form";
 import { Button, Card, Skeleton } from "../../components/ui";
 import { ErrorView } from "../../components/ViewState";
 import { formatCount, formatDateTime, formatWait } from "../../format";
+import { ScheduleForm } from "./ScheduleForm";
 
 type Run = Schemas["SyncRun"];
 
@@ -129,6 +130,7 @@ export function SyncCard({ settings, pollMs = 2000 }: Props) {
           {start.isSuccess && <span role="status">Sync started.</span>}
         </div>
         {start.isError && <FormMessage>{startFailure(start.error)}</FormMessage>}
+        <ScheduleForm settings={settings} />
       </div>
       <h3 className="mt-4 text-base font-semibold" id="settings-sync-runs">
         Latest syncs
