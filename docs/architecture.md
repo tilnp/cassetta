@@ -167,7 +167,10 @@ checks every token's WCAG AA pairs in both schemes. No inline `<style>` or `styl
 bundled CSS. `AppShell` is the frame of every page: skip link, header with the main navigation, main, footer with
 the version from the bootstrap element. Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview, `/login`, `/setup`,
 `/import`, `/settings`; any other path is the not-found page (the server serves the shell for every non-API path).
-Each page's `Page` sets its one h1 and the document title.
+Each page's `Page` sets its one h1 and the document title. `src/components/ViewState.tsx` renders the view states
+(ADR-0005): `QueryView` shows a query's skeleton (inside `aria-busy`, with a `role=status` naming what loads), its
+error (`ErrorView`: unauthorized with a sign-in link back, not-found, offline, busy, 429 with Retry-After, or the
+generic error with the request id; a retry where it helps, all as `role=alert`), its empty state or its content.
 
 ## Logs
 
