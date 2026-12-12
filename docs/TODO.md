@@ -2291,7 +2291,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       checked-in schema equals a fresh generation (so `make check` fails when it is stale). openapi-typescript
       7.13 declares a TypeScript 5 peer; `overrides` in `web/package.json` gives it the project's TypeScript 6,
       which it runs on without error (the staleness test checks every output)
-- [ ] 2. TanStack Query setup and error mapping: `viewStateOf(error)` maps 401 → unauthorized, 404 → not-found, a
+- [x] 2. TanStack Query setup and error mapping: `viewStateOf(error)` maps 401 → unauthorized, 404 → not-found, a
       network failure → offline, 409 → busy, 5xx → error with the problem's `requestId`, other 4xx → error; no retry
       on a 4xx. A test per mapping and one for the retry rule
 - [ ] 3. Theme tokens and the app shell: Tailwind 4, tokens as CSS variables (light and dark from
