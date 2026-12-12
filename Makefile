@@ -58,8 +58,9 @@ build: $(WEB_DIST) ## Build the web bundle and a static binary into bin/
 go-build: $(WEB_DIST) ## Compile every Go package; executables go into bin/, never the root
 	CGO_ENABLED=0 go build -o bin/ $(GO_PKGS)
 
-gen: tzdata ## Regenerate code from the OpenAPI spec (internal/api/gen) and the SQL queries (sqlc); copy the tzdata
+gen: tzdata $(WEB_DEPS) ## Regenerate code from the OpenAPI spec (internal/api/gen, web/src/api/schema.d.ts) and the SQL queries (sqlc); copy the tzdata
 	$(GO_TOOL) oapi-codegen -config internal/api/gen/oapi-codegen.yaml docs/api/openapi.yaml
+	cd $(WEB) && npm run gen:api
 	$(GO_TOOL) sqlc -f $(SQLC_CONFIG) generate
 
 # ADR-0014: zone rules come only from the Go toolchain's tzdata. domain/time embeds a copy of its zoneinfo.zip, and
