@@ -22,21 +22,25 @@ export function Button({
   );
 }
 
-// Card is a panel of a page: a section with a heading, so the page's outline lists it.
+// Card is a panel of a page: a section with a heading, so the page's outline lists it. geometry names it for the
+// skeleton geometry test (e2e/tests/skeleton.spec.ts): its box must be the same loading and loaded.
 export function Card({
   title,
   headingId,
   children,
   className = "",
+  geometry,
 }: {
   title: string;
   headingId: string;
   children: ReactNode;
   className?: string;
+  geometry?: string;
 }) {
   return (
     <section
       aria-labelledby={headingId}
+      data-geometry={geometry}
       className={`border-border bg-surface rounded-lg border p-4 sm:p-5 ${className}`}
     >
       <h2 id={headingId} className="mb-3 text-lg font-semibold">
