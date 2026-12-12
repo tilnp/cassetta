@@ -33,3 +33,18 @@ export function totals(over: Partial<Schemas["Totals"]> = {}): Schemas["Totals"]
 export function useTotals(over: Partial<Schemas["Totals"]> = {}) {
   server.use(http.get("/api/stats/totals", () => HttpResponse.json(totals(over))));
 }
+
+export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Settings"] {
+  return {
+    lbUsername: "listener",
+    timezone: "Europe/Ljubljana",
+    timezoneRebuild: { state: "idle", zone: null },
+    guestTimeframes: ["month", "year", "all-time"],
+    syncSchedule: { enabled: true, intervalHours: 6 },
+    ...over,
+  };
+}
+
+export function useSettings(over: Partial<Schemas["Settings"]> = {}) {
+  server.use(http.get("/api/settings", () => HttpResponse.json(settings(over))));
+}

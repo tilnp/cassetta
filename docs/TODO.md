@@ -2308,7 +2308,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       the field error, 409 (already done) goes home. Tests: each outcome. Playwright (`first-run` project, runs
       first): fresh start → sign in → setup → the empty homepage. The homepage is a placeholder until M8b: totals
       for all time, or the empty state with links to import and settings
-- [ ] 8. Admin settings page, LB user (read-only; changing it is M9) and the page's skeleton. Tests: loading
+- [x] 8. Admin settings page, LB user (read-only; changing it is M9) and the page's skeleton. Tests: loading
       (skeleton), success, error, unauthorized
 - [ ] 9. Skeleton geometry harness (Playwright): with the API held back, every `[data-skeleton]` element's bounding
       box equals the loaded element's of the same name; the settings page is its first case
