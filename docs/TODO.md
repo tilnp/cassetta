@@ -2299,7 +2299,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       Tailwind color token resolves to a `--color-*` variable defined for both schemes
 - [x] 4. Router (`react-router`): `/`, `/login`, `/setup`, `/import`, `/settings`; an unknown route → the not-found
       page. Tests: each route renders its page; an unknown one renders not-found with a link home
-- [ ] 5. View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline; busy as an
+- [x] 5. View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline; busy as an
       error variant). A test per state: its text and, where it has one, its retry or sign-in action; the error shows
       the request id
 - [ ] 6. Login page (success, 401, 429 with Retry-After, 503) and logout; the nav shows admin links only to the
