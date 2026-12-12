@@ -2302,7 +2302,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
 - [x] 5. View-state components (idle, loading, success, empty, error, not-found, unauthorized, offline; busy as an
       error variant). A test per state: its text and, where it has one, its retry or sign-in action; the error shows
       the request id
-- [ ] 6. Login page (success, 401, 429 with Retry-After, 503) and logout; the nav shows admin links only to the
+- [x] 6. Login page (success, 401, 429 with Retry-After, 503) and logout; the nav shows admin links only to the
       admin. Tests: each outcome's message; logout returns to the guest view; admin pages send a guest to sign in
 - [ ] 7. First-run setup (LB username): the admin is sent to `/setup` until `GET /api/setup` is complete; 400 shows
       the field error, 409 (already done) goes home. Tests: each outcome. Playwright (`first-run` project, runs
