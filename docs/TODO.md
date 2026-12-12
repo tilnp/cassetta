@@ -2319,7 +2319,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       Tests: save, the field error
 - [x] 12. Admin settings: timezone (a zone from the browser's list; 202 → "rebuilding" polled until ok or failed;
       409 while another job runs; 400 `ianaZone`). Tests: each outcome
-- [ ] 13. Admin settings: guest-visible timeframes (checkboxes in `TimeframeKind` order; none = guests see no
+- [x] 13. Admin settings: guest-visible timeframes (checkboxes in `TimeframeKind` order; none = guests see no
       statistics, said so). Tests: save, the empty-list notice
 - [ ] 14. Export import page: upload with progress (XHR: fetch has no upload progress), the report (inserted,
       duplicates, rejections per reason), errors (over 1 GiB refused before upload, 413, 415/400 `zip`, `archive`,
