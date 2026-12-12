@@ -1,0 +1,18 @@
+# Paths graphify (codebase knowledge graph, a local tool) never reads. Gitignore syntax.
+# graphify also honours .gitignore; these stay out even with --no-gitignore.
+
+# Local-only material and secrets
+/local/
+.env
+*.env.local
+
+# Runtime data
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# graphify's own output
+/graphify-out/
