@@ -1,0 +1,147 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+
+import { problem, settings, syncRun, useSyncs } from "../../test/handlers";
+import { renderAt } from "../../test/render";
+import { server } from "../../test/server";
+import { SyncCard } from "./SyncCard";
+
+function renderCard() {
+  return renderAt("/settings", <SyncCard settings={settings({ timezone: "UTC" })} pollMs={20} />);
+}
+
+async function runs() {
+  return screen.findByRole("list", { name: "Latest syncs" });
+}
+
+describe("SyncCard: the latest runs", () => {
+  it("lists a finished run with its counts and time in the configured zone", async () => {
+    useSyncs(syncRun({ fetched: 1200, inserted: 1000, updated: 3, vanished: 2 }));
+    renderCard();
+    const run = within(await runs()).getByRole("listitem");
+    expect(run).toHaveTextContent("Incremental");
+    expect(run).toHaveTextContent("OK");
+    expect(run).toHaveTextContent("1,200 fetched");
+    expect(run).toHaveTextContent("1,000 new");
+    expect(run).toHaveTextContent("3 updated");
+    expect(run).toHaveTextContent("2 removed");
+    expect(run).toHaveTextContent("Dec 12, 2026, 10:00");
+  });
+
+  it("explains a failed run's error class", async () => {
+    useSyncs(syncRun({ status: "failed", error: "userNotFound" }));
+    renderCard();
+    expect(await runs()).toHaveTextContent(
+      "Failed: ListenBrainz doesn't know the account's username.",
+    );
+  });
+
+  it("explains a skipped run", async () => {
+    useSyncs(syncRun({ status: "skipped", mode: "incremental" }));
+    renderCard();
+    expect(await runs()).toHaveTextContent("Skipped: another job was running.");
+  });
+
+  it("flags a reconciliation mismatch", async () => {
+    useSyncs(
+      syncRun({
+        mode: "full",
+        reconciliation: { lbCount: 1000, localCount: 900, mismatch: true, lbBehind: 0 },
+      }),
+    );
+    renderCard();
+    expect(await runs()).toHaveTextContent(
+      "Fewer listens here (900) than ListenBrainz counts (1,000): check the account.",
+    );
+  });
+
+  it("shows ListenBrainz's count lagging as information, not a mismatch", async () => {
+    useSyncs(
+      syncRun({
+        mode: "full",
+        reconciliation: { lbCount: 65782, localCount: 66162, mismatch: false, lbBehind: 380 },
+      }),
+    );
+    renderCard();
+    const list = await runs();
+    expect(list).toHaveTextContent("ListenBrainz's count is 380 behind; it catches up on its own.");
+    expect(list).not.toHaveTextContent("check the account");
+  });
+
+  it("says when there are no syncs yet", async () => {
+    useSyncs();
+    renderCard();
+    expect(await screen.findByText("No syncs yet.")).toBeInTheDocument();
+  });
+
+  it("polls a running sync until it ends", async () => {
+    let calls = 0;
+    server.use(
+      http.get("/api/syncs", () => {
+        calls++;
+        return HttpResponse.json({
+          syncs: [
+            calls < 3 ? syncRun({ status: "running", finishedAt: null, fetched: 50 }) : syncRun(),
+          ],
+        });
+      }),
+    );
+    renderCard();
+    expect(await runs()).toHaveTextContent("Running");
+    expect(await screen.findByText("OK")).toBeInTheDocument();
+  });
+});
+
+describe("SyncCard: the manual trigger", () => {
+  it("starts an incremental sync", async () => {
+    useSyncs();
+    let body: unknown;
+    server.use(
+      http.post("/api/syncs", async ({ request }) => {
+        body = await request.json();
+        useSyncs(syncRun({ status: "running", finishedAt: null }));
+        return HttpResponse.json(syncRun({ status: "running", finishedAt: null }), { status: 202 });
+      }),
+    );
+    renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Sync new listens" }));
+    expect(await runs()).toHaveTextContent("Running");
+    expect(body).toEqual({ mode: "incremental" });
+  });
+
+  it("starts a full sync", async () => {
+    useSyncs();
+    let body: unknown;
+    server.use(
+      http.post("/api/syncs", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(syncRun({ mode: "full", status: "running" }), { status: 202 });
+      }),
+    );
+    renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Full sync" }));
+    await screen.findByText("Sync started.");
+    expect(body).toEqual({ mode: "full" });
+  });
+
+  it("says another job is running (409)", async () => {
+    useSyncs();
+    server.use(http.post("/api/syncs", () => problem(409)));
+    renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Sync new listens" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Another job is running (an import, a sync or a timezone change). Try again when it ends.",
+    );
+  });
+
+  it("says when manual syncs may start again (429)", async () => {
+    useSyncs();
+    server.use(http.post("/api/syncs", () => problem(429, { "Retry-After": "540" })));
+    renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Sync new listens" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Too many manual syncs. Try again in 9 minutes.",
+    );
+  });
+});

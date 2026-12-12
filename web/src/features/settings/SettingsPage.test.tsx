@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { http } from "msw";
 
-import { problem, useSession, useSettings, useSetup } from "../../test/handlers";
+import { problem, useSession, useSettings, useSetup, useSyncs } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -9,6 +9,7 @@ describe("SettingsPage", () => {
   beforeEach(() => {
     useSession("admin");
     useSetup(true);
+    useSyncs();
   });
 
   it("shows the page's skeleton while the settings load", async () => {

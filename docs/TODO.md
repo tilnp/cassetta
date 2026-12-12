@@ -2312,7 +2312,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       (skeleton), success, error, unauthorized
 - [x] 9. Skeleton geometry harness (Playwright): with the API held back, every `[data-skeleton]` element's bounding
       box equals the loaded element's of the same name; the settings page is its first case
-- [ ] 10. Admin settings: sync status (the latest runs incl. `skipped` and failed with their error class, a
+- [x] 10. Admin settings: sync status (the latest runs incl. `skipped` and failed with their error class, a
       reconciliation mismatch flagged, `lbBehind` shown as info) and manual trigger (incremental or full; 409 and
       429 with Retry-After shown; a running sync polled until it ends). Tests: each run state, each trigger outcome
 - [ ] 11. Admin settings: sync schedule (off or every 1, 2, 3, 4, 6, 8, 12, 24 h; a 400 shows the field error).

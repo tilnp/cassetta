@@ -3,6 +3,7 @@ import { useSettings } from "../../api/settings";
 import { Page } from "../../components/Page";
 import { Card, Skeleton } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
+import { SyncCard } from "./SyncCard";
 
 type Settings = Schemas["Settings"];
 
@@ -26,6 +27,7 @@ function Sections({ settings }: { settings?: Settings }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <AccountSection settings={settings} />
+      <SyncCard settings={settings} />
     </div>
   );
 }
