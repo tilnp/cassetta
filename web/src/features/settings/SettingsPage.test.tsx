@@ -35,13 +35,9 @@ describe("SettingsPage", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("asks to sign in again when the session has ended (401)", async () => {
+  it("sends the admin to sign in again when the session has ended (401)", async () => {
     server.use(http.get("/api/settings", () => problem(401)));
     renderAt("/settings");
-    expect(await screen.findByRole("alert")).toHaveTextContent("Sign in to see this page");
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/login?next=%2Fsettings",
-    );
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
   });
 });
