@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { adminPassword, lbUser } from "../playwright.config";
+import { expectAccessible } from "./helpers";
 
 // Runs first (the first-run project), on the fresh data directory: the admin signs in, is sent to setup, names the
 // ListenBrainz account and lands on the empty overview.
@@ -15,6 +16,7 @@ test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
   await page.getByLabel("Password").fill(adminPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Set up Cassetta" })).toBeVisible();
+  await expectAccessible(page);
 
   // Scheduled syncs off before the account exists: one due during the tests would take the job lock.
   const schedule = await page.request.put("/api/settings/sync-schedule", {
