@@ -1,0 +1,179 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+
+import { importJob, problem, useSession, useSetup } from "../../test/handlers";
+import { renderAt } from "../../test/render";
+import { server } from "../../test/server";
+
+const zip = () =>
+  new File(["PK\u0003\u0004 fake"], "listenbrainz_listener.zip", { type: "application/zip" });
+
+async function choose(file: File = zip()) {
+  await userEvent.upload(await screen.findByLabelText("ListenBrainz export (.zip)"), file);
+}
+
+async function upload(file?: File) {
+  await choose(file);
+  await userEvent.click(screen.getByRole("button", { name: "Import" }));
+}
+
+describe("ImportPage", () => {
+  beforeEach(() => {
+    useSession("admin");
+    useSetup(true);
+  });
+
+  it("waits for a file", async () => {
+    renderAt("/import");
+    expect(await screen.findByRole("button", { name: "Import" })).toBeDisabled();
+    await choose();
+    expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
+  });
+
+  it("refuses a file over 1 GiB before uploading it", async () => {
+    renderAt("/import");
+    const big = zip();
+    Object.defineProperty(big, "size", { value: 2 ** 30 + 1 });
+    await upload(big);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The file is over 1 GiB, the upload limit.",
+    );
+  });
+
+  it("uploads the zip, follows the import and shows its report", async () => {
+    let type: string | null = null;
+    let csrf: string | null = null;
+    let polls = 0;
+    server.use(
+      http.post("/api/imports", ({ request }) => {
+        type = request.headers.get("Content-Type");
+        csrf = request.headers.get("X-Cassetta-CSRF");
+        return HttpResponse.json(importJob(), {
+          status: 202,
+          headers: { Location: "/api/imports/7" },
+        });
+      }),
+      http.get("/api/imports/7", () => {
+        polls++;
+        if (polls < 2)
+          return HttpResponse.json(importJob({ status: "running", total: 3, listens: 1 }));
+        return HttpResponse.json(
+          importJob({
+            status: "ok",
+            total: 3,
+            listens: 3,
+            inserted: 2,
+            duplicates: 0,
+            rejected: { ...importJob().rejected, missingMsid: 1 },
+            finishedAt: "2026-12-12T10:01:00Z",
+          }),
+        );
+      }),
+    );
+    renderAt("/import");
+    await upload();
+    const report = await screen.findByRole(
+      "region",
+      { name: "Import finished" },
+      { timeout: 3000 },
+    );
+    expect(within(report).getByText("2")).toBeInTheDocument();
+    expect(report).toHaveTextContent("New listens2");
+    expect(report).toHaveTextContent("Already stored0");
+    expect(report).toHaveTextContent("No recording MSID1");
+    expect(within(report).getByRole("link", { name: "See the overview" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(type).toBe("application/zip");
+    expect(csrf).toBe("1");
+  });
+
+  it("shows how far a running import is", async () => {
+    server.use(
+      http.get("/api/imports/7", () =>
+        HttpResponse.json(importJob({ status: "running", total: 400, listens: 100 })),
+      ),
+    );
+    renderAt("/import?job=7");
+    const bar = await screen.findByRole("progressbar", { name: "Import progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "25");
+    expect(screen.getByText("100 of 400 listens")).toBeInTheDocument();
+  });
+
+  it("explains a failed import", async () => {
+    server.use(
+      http.get("/api/imports/7", () =>
+        HttpResponse.json(
+          importJob({
+            status: "failed",
+            error: "tooManyMalformed",
+            finishedAt: "2026-12-12T10:01:00Z",
+          }),
+        ),
+      ),
+    );
+    renderAt("/import?job=7");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "More than 1,000 lines are malformed; nothing was imported.",
+    );
+  });
+
+  it("says an import id that doesn't exist is not found", async () => {
+    server.use(http.get("/api/imports/99", () => problem(404)));
+    renderAt("/import?job=99");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Not found");
+  });
+
+  it.each([
+    [problem(400, {}, { errors: [{ path: "", rule: "zip" }] }), "This isn't a zip archive."],
+    [
+      problem(400, {}, { errors: [{ path: "", rule: "archive" }] }),
+      "The zip is damaged, truncated or unsupported.",
+    ],
+    [
+      problem(400, {}, { errors: [{ path: "", rule: "export" }] }),
+      "This zip isn't a ListenBrainz export",
+    ],
+    [problem(400, {}, { errors: [{ path: "", rule: "read" }] }), "The upload broke off."],
+    [problem(413), "The file is over 1 GiB, the upload limit."],
+    [problem(415), "This isn't a zip archive."],
+    [problem(409), "Another upload, import or sync is running. Try again when it ends."],
+    [problem(429, { "Retry-After": "600" }), "Too many uploads. Try again in 10 minutes."],
+    [problem(500), "req-500"],
+  ])("explains a refused upload (%#)", async (response, text) => {
+    server.use(http.post("/api/imports", () => response));
+    renderAt("/import");
+    await upload();
+    expect(await screen.findByRole("alert")).toHaveTextContent(text);
+  });
+
+  it("asks before importing another user's export, then imports it", async () => {
+    const urls: string[] = [];
+    server.use(
+      http.post("/api/imports", ({ request }) => {
+        urls.push(new URL(request.url).search);
+        if (urls.length === 1)
+          return problem(
+            400,
+            {},
+            {
+              type: "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#username-mismatch",
+              errors: [{ path: "confirmUsernameMismatch", rule: "usernameMismatch" }],
+            },
+          );
+        return HttpResponse.json(importJob(), { status: 202 });
+      }),
+      http.get("/api/imports/7", () => HttpResponse.json(importJob({ status: "running" }))),
+    );
+    renderAt("/import");
+    await upload();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This export is of another ListenBrainz user than the account's.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Import it anyway" }));
+    expect(await screen.findByText(/Reading the export/)).toBeInTheDocument();
+    expect(urls).toEqual(["", "?confirmUsernameMismatch=true"]);
+  });
+});

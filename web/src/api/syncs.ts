@@ -7,8 +7,8 @@ import { useApi } from "./hooks";
 
 export const syncsKey = ["syncs"] as const;
 
-// useSyncs lists the latest runs and polls while one runs; when the last running one ends, the statistics are
-// refetched, since the sync may have changed them.
+// useSyncs lists the latest runs and polls while one runs; when a run ends that wasn't ended before (also one that
+// ended between two polls), the statistics are refetched, since the sync may have changed them.
 export function useSyncs(pollMs: number) {
   const api = useApi();
   const client = useQueryClient();
@@ -18,12 +18,14 @@ export function useSyncs(pollMs: number) {
     refetchInterval: (q) =>
       q.state.data?.syncs.some((s) => s.status === "running") ? pollMs : false,
   });
-  const running = query.data?.syncs.some((s) => s.status === "running") ?? false;
-  const wasRunning = useRef(false);
+  const latestEnded = query.data?.syncs.find((s) => s.status === "ok" || s.status === "failed")?.id;
+  const seen = useRef<number | undefined | null>(null); // null: no answer yet
   useEffect(() => {
-    if (wasRunning.current && !running) void client.invalidateQueries({ queryKey: ["stats"] });
-    wasRunning.current = running;
-  }, [running, client]);
+    if (query.data === undefined) return;
+    if (seen.current !== null && seen.current !== latestEnded)
+      void client.invalidateQueries({ queryKey: ["stats"] });
+    seen.current = latestEnded;
+  }, [query.data, latestEnded, client]);
   return query;
 }
 

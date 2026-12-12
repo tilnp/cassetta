@@ -5,9 +5,11 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M7, stats API (done).** The server stores and resolves listens and has the admin sign-in, the
-> first-run setup, the settings, the ListenBrainz export import, the sync with the ListenBrainz API (scheduled
-> and manual) and the statistics as an API; the web UI for them comes in M8. Progress is tracked in
+> **Status: M8a, web UI for sign-in, setup, import and settings (in progress).** The server stores and resolves
+> listens and has the admin sign-in, the first-run setup, the settings, the ListenBrainz export import, the sync
+> with the ListenBrainz API (scheduled and manual) and the statistics as an API. The web UI signs the admin in, runs
+> the setup, imports an export and has the settings (sync, schedule, timezone, guest timeframes); the overview shows
+> the all-time totals until M8b brings the timeframes, heatmap and charts. Progress is tracked in
 > [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
@@ -122,9 +124,10 @@ image's Docker HEALTHCHECK uses it. `cassetta check` verifies the database's inv
 
 ### Importing a ListenBrainz export
 
-Download your export from ListenBrainz (your settings, Export) and upload the zip as it is: `POST /api/imports` with
-`Content-Type: application/zip`, as the admin. The web UI for it arrives in M8; until then, with the session cookie
-from `POST /api/session` in `cookies.txt`:
+Download your export from ListenBrainz (your settings, Export) and upload the zip as it is on the Import page, signed
+in as the admin; it shows the upload's progress, then the import's, then its report. Without the browser it is
+`POST /api/imports` with `Content-Type: application/zip`, with the session cookie from `POST /api/session` in
+`cookies.txt`:
 
 ```bash
 curl -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/zip' \

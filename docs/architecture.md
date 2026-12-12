@@ -175,9 +175,13 @@ and drops every other cached answer, since a guest's differ. `RequireAdmin` send
 `/login?next=…` (a `next` that isn't a path of the app goes home); the server enforces the role anyway (ADR-0015).
 `SetupGate` sends the admin to `/setup` until `GET /api/setup` is complete. The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
-so the projects run in order: `first-run` (sign in, setup) before the rest. `e2e/tests/skeleton.spec.ts` holds a page's
+so the projects run in order: `first-run` (sign in, setup), `import` (an export of the fake ListenBrainz's listens,
+built by `e2e/tests/zip.ts`), then the rest. `e2e/tests/skeleton.spec.ts` holds a page's
 API answers back, records the box of every `[data-geometry]` element of the loading layout, lets them through and
-requires the same boxes loaded, at desktop and phone widths (ADR-0005).
+requires the same boxes loaded, at desktop and phone widths (ADR-0005). The import page uploads with
+`XMLHttpRequest` (`src/api/upload.ts`: fetch reports no upload progress), refuses a file over 1 GiB before sending
+it, and keeps the import's id in the address (`/import?job=…`) while it follows it. A finished import, sync or
+timezone rebuild refetches the statistics.
 
 ## Logs
 

@@ -79,3 +79,20 @@ export function syncRun(over: Partial<Schemas["SyncRun"]> = {}): Schemas["SyncRu
 export function useSyncs(...runs: Schemas["SyncRun"][]) {
   server.use(http.get("/api/syncs", () => HttpResponse.json({ syncs: runs })));
 }
+
+export function importJob(over: Partial<Schemas["ImportJob"]> = {}): Schemas["ImportJob"] {
+  return {
+    id: 7,
+    status: "queued",
+    bytes: 1234,
+    total: null,
+    listens: 0,
+    inserted: 0,
+    duplicates: 0,
+    rejected: noRejections,
+    error: null,
+    createdAt: "2026-12-12T10:00:00Z",
+    finishedAt: null,
+    ...over,
+  };
+}

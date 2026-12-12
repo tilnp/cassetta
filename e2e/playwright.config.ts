@@ -28,13 +28,19 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL, trace: "retain-on-failure" },
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
-  // first-run (sign in, setup) before everything else.
+  // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then everything else.
   projects: [
     { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...devices["Desktop Chrome"] } },
     {
-      name: "chromium",
-      testIgnore: /first-run\.spec\.ts$/,
+      name: "import",
+      testMatch: /import\.spec\.ts$/,
       dependencies: ["first-run"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "chromium",
+      testIgnore: /(first-run|import)\.spec\.ts$/,
+      dependencies: ["import"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],
