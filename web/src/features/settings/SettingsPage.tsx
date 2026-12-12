@@ -3,6 +3,7 @@ import { useSettings } from "../../api/settings";
 import { Page } from "../../components/Page";
 import { Card, Skeleton } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
+import { GuestTimeframesCard } from "./GuestTimeframesCard";
 import { SyncCard } from "./SyncCard";
 import { TimezoneCard } from "./TimezoneCard";
 
@@ -29,6 +30,7 @@ function Sections({ settings }: { settings?: Settings }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <AccountSection settings={settings} />
       <TimezoneCard settings={settings} />
+      <GuestTimeframesCard settings={settings} />
       <SyncCard settings={settings} />
     </div>
   );
