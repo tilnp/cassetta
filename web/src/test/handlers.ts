@@ -48,3 +48,34 @@ export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Sett
 export function useSettings(over: Partial<Schemas["Settings"]> = {}) {
   server.use(http.get("/api/settings", () => HttpResponse.json(settings(over))));
 }
+
+const noRejections: Schemas["Rejections"] = {
+  malformed: 0,
+  missingMsid: 0,
+  fractionalListenedAt: 0,
+  invalidListenedAt: 0,
+  blankArtistName: 0,
+  blankTrackName: 0,
+};
+
+export function syncRun(over: Partial<Schemas["SyncRun"]> = {}): Schemas["SyncRun"] {
+  return {
+    id: 1,
+    mode: "incremental",
+    status: "ok",
+    startedAt: "2026-12-12T10:00:00Z",
+    finishedAt: "2026-12-12T10:00:05Z",
+    fetched: 120,
+    inserted: 100,
+    updated: 3,
+    vanished: 0,
+    rejected: noRejections,
+    error: null,
+    reconciliation: null,
+    ...over,
+  };
+}
+
+export function useSyncs(...runs: Schemas["SyncRun"][]) {
+  server.use(http.get("/api/syncs", () => HttpResponse.json({ syncs: runs })));
+}
