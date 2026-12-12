@@ -165,7 +165,9 @@ Tailwind 4 over design tokens: CSS variables in `src/styles/index.css` with ligh
 `prefers-color-scheme`; Tailwind's palette is switched off, so a color utility can only name a token, and a test
 checks every token's WCAG AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP allows only the
 bundled CSS. `AppShell` is the frame of every page: skip link, header with the main navigation, main, footer with
-the version from the bootstrap element.
+the version from the bootstrap element. Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview, `/login`, `/setup`,
+`/import`, `/settings`; any other path is the not-found page (the server serves the shell for every non-API path).
+Each page's `Page` sets its one h1 and the document title.
 
 ## Logs
 

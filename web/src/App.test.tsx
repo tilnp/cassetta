@@ -3,8 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { App } from "./App";
 
 describe("App", () => {
-  it("shows the app name as the main heading", () => {
+  it("renders the page at the browser's address inside the shell", () => {
+    window.history.replaceState(null, "", "/no/such/page");
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: "Cassetta" })).toBeInTheDocument();
+    expect(screen.getByRole("banner")).toHaveTextContent("Cassetta");
+    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(document.title).toBe("Page not found · Cassetta");
   });
 });
