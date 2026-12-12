@@ -17,3 +17,19 @@ export function useSession(role: Schemas["Session"]["role"]) {
 export function useSetup(complete: boolean) {
   server.use(http.get("/api/setup", () => HttpResponse.json({ complete })));
 }
+
+export function totals(over: Partial<Schemas["Totals"]> = {}): Schemas["Totals"] {
+  return {
+    timeframe: { kind: "all-time", first: null, last: null },
+    plays: 0,
+    durationMs: 0,
+    artists: 0,
+    releases: 0,
+    tracks: 0,
+    ...over,
+  };
+}
+
+export function useTotals(over: Partial<Schemas["Totals"]> = {}) {
+  server.use(http.get("/api/stats/totals", () => HttpResponse.json(totals(over))));
+}

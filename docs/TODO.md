@@ -2304,7 +2304,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       the request id
 - [x] 6. Login page (success, 401, 429 with Retry-After, 503) and logout; the nav shows admin links only to the
       admin. Tests: each outcome's message; logout returns to the guest view; admin pages send a guest to sign in
-- [ ] 7. First-run setup (LB username): the admin is sent to `/setup` until `GET /api/setup` is complete; 400 shows
+- [x] 7. First-run setup (LB username): the admin is sent to `/setup` until `GET /api/setup` is complete; 400 shows
       the field error, 409 (already done) goes home. Tests: each outcome. Playwright (`first-run` project, runs
       first): fresh start → sign in → setup → the empty homepage. The homepage is a placeholder until M8b: totals
       for all time, or the empty state with links to import and settings

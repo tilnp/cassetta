@@ -1,12 +1,14 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { useSession } from "./test/handlers";
+import { useSession, useSetup, useTotals } from "./test/handlers";
 import { renderAt } from "./test/render";
 
 describe("routes", () => {
   beforeEach(() => {
     useSession("admin");
+    useSetup(true);
+    useTotals();
   });
 
   it.each([
