@@ -175,7 +175,9 @@ and drops every other cached answer, since a guest's differ. `RequireAdmin` send
 `/login?next=…` (a `next` that isn't a path of the app goes home); the server enforces the role anyway (ADR-0015).
 `SetupGate` sends the admin to `/setup` until `GET /api/setup` is complete. The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
-so the projects run in order: `first-run` (sign in, setup) before the rest.
+so the projects run in order: `first-run` (sign in, setup) before the rest. `e2e/tests/skeleton.spec.ts` holds a page's
+API answers back, records the box of every `[data-geometry]` element of the loading layout, lets them through and
+requires the same boxes loaded, at desktop and phone widths (ADR-0005).
 
 ## Logs
 

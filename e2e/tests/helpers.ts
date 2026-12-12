@@ -1,0 +1,80 @@
+import { expect, type Page, type Route } from "@playwright/test";
+
+import { adminPassword } from "../playwright.config";
+
+export const csrf = { "X-Cassetta-CSRF": "1" };
+
+// signIn starts an admin session in the page's browser context (page.request shares its cookies).
+export async function signIn(page: Page): Promise<void> {
+  const r = await page.request.post("/api/session", {
+    headers: csrf,
+    data: { password: adminPassword },
+  });
+  expect(r.status()).toBe(200);
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+async function boxes(page: Page): Promise<Record<string, Box>> {
+  return page.$$eval("[data-geometry]", (els) =>
+    Object.fromEntries(
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [
+          el.getAttribute("data-geometry") ?? "",
+          { x: r.x, y: r.y, width: r.width, height: r.height },
+        ];
+      }),
+    ),
+  );
+}
+
+// skeletonGeometry opens path with the API answers matching held back, records every [data-geometry] element's box
+// in the loading layout, lets the answers through, waits for loaded, and returns both (ADR-0005: a skeleton takes the
+// loaded view's space).
+export async function skeletonGeometry(
+  page: Page,
+  path: string,
+  held: RegExp,
+  loaded: () => Promise<void>,
+): Promise<{ loading: Record<string, Box>; ready: Record<string, Box> }> {
+  const waiting: Route[] = [];
+  let release = false;
+  await page.route(held, async (route) => {
+    if (release) await route.continue();
+    else waiting.push(route);
+  });
+  await page.goto(path);
+  await expect.poll(() => waiting.length, { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: /^Loading / })
+      .first(),
+  ).toBeAttached();
+  const loading = await boxes(page);
+  release = true;
+  await Promise.all(waiting.map((r) => r.continue()));
+  await loaded();
+  await expect(page.getByRole("status").filter({ hasText: /^Loading / })).toHaveCount(0);
+  return { loading, ready: await boxes(page) };
+}
+
+export function expectSameGeometry(got: {
+  loading: Record<string, Box>;
+  ready: Record<string, Box>;
+}): void {
+  expect(Object.keys(got.loading).length).toBeGreaterThan(0);
+  expect(Object.keys(got.loading).sort()).toEqual(Object.keys(got.ready).sort());
+  for (const [name, box] of Object.entries(got.loading)) {
+    const ready = got.ready[name];
+    for (const k of ["x", "y", "width", "height"] as const) {
+      expect(Math.abs(box[k] - (ready?.[k] ?? NaN)), `${name}.${k}`).toBeLessThanOrEqual(0.5);
+    }
+  }
+}

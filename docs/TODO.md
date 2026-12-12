@@ -2310,7 +2310,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       for all time, or the empty state with links to import and settings
 - [x] 8. Admin settings page, LB user (read-only; changing it is M9) and the page's skeleton. Tests: loading
       (skeleton), success, error, unauthorized
-- [ ] 9. Skeleton geometry harness (Playwright): with the API held back, every `[data-skeleton]` element's bounding
+- [x] 9. Skeleton geometry harness (Playwright): with the API held back, every `[data-skeleton]` element's bounding
       box equals the loaded element's of the same name; the settings page is its first case
 - [ ] 10. Admin settings: sync status (the latest runs incl. `skipped` and failed with their error class, a
       reconciliation mismatch flagged, `lbBehind` shown as info) and manual trigger (incremental or full; 409 and
