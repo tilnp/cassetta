@@ -78,3 +78,20 @@ export function expectSameGeometry(got: {
     }
   }
 }
+
+// expectAccessible runs axe on the page as it is, in the light and the dark color scheme (ADR-0005: WCAG AA). Reduced
+// motion makes the scheme switch instant: axe would otherwise measure colors halfway through their transition.
+export async function expectAccessible(page: Page): Promise<void> {
+  const { default: AxeBuilder } = await import("@axe-core/playwright");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const result = await new AxeBuilder({ page }).analyze();
+    expect(
+      result.violations.map(
+        (v) =>
+          `${colorScheme}: ${v.id} (${v.nodes.map((n) => `${n.target.join(" ")}: ${n.failureSummary ?? ""}`).join(", ")})`,
+      ),
+    ).toEqual([]);
+  }
+  await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+}

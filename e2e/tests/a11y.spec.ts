@@ -1,0 +1,101 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { adminPassword } from "../playwright.config";
+import { expectAccessible, signIn } from "./helpers";
+
+// Every page of M8a passes axe in both color schemes; the setup page is checked by the first-run project, the only
+// time it shows.
+const guestPages: [string, string][] = [
+  ["/", "Overview"],
+  ["/login", "Sign in"],
+  ["/no/such/page", "Page not found"],
+];
+const adminPages: [string, string][] = [
+  ["/", "Overview"],
+  ["/settings", "Settings"],
+  ["/import", "Import a ListenBrainz export"],
+  ["/import?job=1", "Import a ListenBrainz export"],
+];
+
+async function settled(page: Page, heading: string) {
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Loading |Checking your session/ }),
+  ).toHaveCount(0);
+}
+
+for (const [path, heading] of guestPages) {
+  test(`axe: ${path} as a guest`, async ({ page }) => {
+    await page.goto(path);
+    await settled(page, heading);
+    await expectAccessible(page);
+  });
+}
+
+for (const [path, heading] of adminPages) {
+  test(`axe: ${path} as the admin`, async ({ page }) => {
+    await signIn(page);
+    await page.goto(path);
+    await settled(page, heading);
+    await expectAccessible(page);
+  });
+}
+
+test("the skip link is the first stop and moves focus to the main content", async ({ page }) => {
+  await page.goto("/");
+  await settled(page, "Overview");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+});
+
+test("the tab order follows the page and focus is visible", async ({ page }) => {
+  await page.goto("/");
+  await settled(page, "Overview");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await page.keyboard.press("Tab"); // skip link
+  await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "Overview" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  const signInLink = nav.getByRole("link", { name: "Sign in" });
+  await expect(signInLink).toBeFocused();
+  const outline = await signInLink.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return `${s.outlineStyle} ${s.outlineWidth}`;
+  });
+  expect(outline).toBe("solid 2px");
+});
+
+test("the admin signs in and out with the keyboard alone", async ({ page }) => {
+  await page.goto("/login");
+  await settled(page, "Sign in");
+  await page.getByLabel("Password").focus();
+  await page.keyboard.type(adminPassword);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const signOut = page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { name: "Sign out" });
+  await signOut.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" }),
+  ).toBeVisible();
+});
+
+test("reduced motion stops the skeleton's animation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route(/\/api\/stats\/totals\?/, () => undefined); // never answered: the skeleton stays
+  await page.goto("/");
+  const pulse = page.locator(".animate-pulse").first();
+  await expect(pulse).toBeAttached();
+  const duration = await pulse.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
+  expect(duration).toBeLessThan(0.001);
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const normal = await pulse.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
+  expect(normal).toBeGreaterThan(0.5);
+});

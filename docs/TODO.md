@@ -2330,7 +2330,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       the fake ListenBrainz server (replaces the API-only sync test): the run shows OK, 3 fetched, 0 new (the import
       stored the same listens), reconciled 3 = 3
 - [x] 16. Playwright: the error, empty and not-found pages (a 5xx shows the request id; offline)
-- [ ] 17. Playwright: keyboard navigation (skip link, tab order, visible focus) and axe on every M8a page, light and
+- [x] 17. Playwright: keyboard navigation (skip link, tab order, visible focus) and axe on every M8a page, light and
       dark; reduced motion turns off transitions
 
 ### M8b Homepage
