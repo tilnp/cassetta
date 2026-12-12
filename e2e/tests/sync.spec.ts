@@ -1,52 +1,35 @@
 import { expect, test } from "@playwright/test";
 
-import { adminPassword } from "../playwright.config";
+import { signIn } from "./helpers";
 
-const csrf = { "X-Cassetta-CSRF": "1" };
+// ADR-0017: the admin starts a full sync from the settings page; it fetches the fake ListenBrainz's listens and is
+// reconciled with its listen-count. The import project stored the same listens, so nothing is new. The server never
+// reaches ListenBrainz itself (ADR-0020).
+test("a full sync from the settings page fetches the listens", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  const card = page.getByRole("region", { name: "Sync with ListenBrainz" });
+  await expect(card.getByText("No syncs yet.")).toBeVisible();
 
-// ADR-0017: the admin starts a full sync of the account the first-run project set up; it fetches the fake ListenBrainz's listens, stores
-// them and is reconciled with its listen-count. The server never reaches ListenBrainz itself (ADR-0020).
-test("a manual full sync fetches the listens", async ({ request }) => {
-  const login = await request.post("/api/session", {
-    headers: csrf,
-    data: { password: adminPassword },
-  });
-  expect(login.status()).toBe(200);
-  // Scheduled syncs off first: one due during the test would take the job lock or add a skipped run.
-  const schedule = await request.put("/api/settings/sync-schedule", {
-    headers: csrf,
-    data: { enabled: false, intervalHours: 6 },
-  });
-  expect(schedule.status()).toBe(200);
-  // The first-run project has set the account up.
-  expect(await (await request.get("/api/setup")).json()).toEqual({ complete: true });
+  await card.getByRole("button", { name: "Full sync" }).click();
+  await expect(card.getByRole("status").filter({ hasText: "Sync started." })).toBeVisible();
 
-  const started = await request.post("/api/syncs", { headers: csrf, data: { mode: "full" } });
-  expect(started.status()).toBe(202);
-  const location = started.headers()["location"];
-  expect(location).toMatch(/^\/api\/syncs\/\d+$/);
-  expect(await started.json()).toMatchObject({ mode: "full", status: "running" });
+  const run = card.getByRole("list", { name: "Latest syncs" }).getByRole("listitem").first();
+  await expect(run).toContainText("OK", { timeout: 15_000 });
+  await expect(run).toContainText("Full");
+  await expect(run).toContainText("3 fetched · 0 new · 0 updated · 0 removed");
+  await expect(run).not.toContainText("check the account");
 
-  let run: Record<string, unknown> = {};
-  await expect
-    .poll(
-      async () => {
-        run = await (await request.get(location ?? "")).json();
-        return run["status"];
-      },
-      { timeout: 15_000 },
-    )
-    .not.toBe("running");
-  expect(run).toMatchObject({
+  const list = await (await page.request.get("/api/syncs")).json();
+  expect(list.syncs).toHaveLength(1);
+  expect(list.syncs[0]).toMatchObject({
+    mode: "full",
     status: "ok",
     error: null,
     fetched: 3,
-    inserted: 0, // the import project stored the same listens
-    reconciliation: { lbCount: 3, localCount: 3, mismatch: false },
+    inserted: 0,
+    reconciliation: { lbCount: 3, localCount: 3, mismatch: false, lbBehind: 0 },
   });
-
-  const list = await (await request.get("/api/syncs")).json();
-  expect(list.syncs).toHaveLength(1);
-  const ready = await (await request.get("/readyz")).json();
+  const ready = await (await page.request.get("/readyz")).json();
   expect(ready.lastSync).toMatchObject({ ok: true });
 });
