@@ -2315,7 +2315,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
 - [x] 10. Admin settings: sync status (the latest runs incl. `skipped` and failed with their error class, a
       reconciliation mismatch flagged, `lbBehind` shown as info) and manual trigger (incremental or full; 409 and
       429 with Retry-After shown; a running sync polled until it ends). Tests: each run state, each trigger outcome
-- [ ] 11. Admin settings: sync schedule (off or every 1, 2, 3, 4, 6, 8, 12, 24 h; a 400 shows the field error).
+- [x] 11. Admin settings: sync schedule (off or every 1, 2, 3, 4, 6, 8, 12, 24 h; a 400 shows the field error).
       Tests: save, the field error
 - [ ] 12. Admin settings: timezone (a zone from the browser's list; 202 → "rebuilding" polled until ok or failed;
       409 while another job runs; 400 `ianaZone`). Tests: each outcome
