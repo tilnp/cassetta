@@ -124,7 +124,7 @@ go test ./internal/version -run TestStringDefaultsToDev      # one Go test
 go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...   # pinned Go tools (tools/go.mod); not ./..., which reaches web/node_modules
 ```
 
-Go 1.27 (`go.mod`; `toolchain go1.27.4` for GO-2026-6859), Node 24 (`web/package.json` engines).
+Go 1.27 (`go.mod`; `toolchain go1.27.5` for GO-2026-6859 and GO-2026-7037 to -7052), Node 24 (`web/package.json` engines).
 
 ## Rules
 

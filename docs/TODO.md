@@ -2254,6 +2254,14 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
 - **Open:** none for M7. For M11: Apply's warm-up, like the import's and the sync's, runs after the job lock is
   released. For M8: a guest's track titles come without feat. parts; the frontend shows the credit list.
 
+## Maintenance (outside milestones)
+
+- [x] Go toolchain 1.27.5 (`toolchain` line in `go.mod` and `tools/go.mod`, the Dockerfile's Go stage) for
+      GO-2026-7037, -7038, -7039, -7049, -7051 and -7052 (`net/http`, `net/http/httputil`, `mime/multipart`,
+      `encoding/json`; found by `govulncheck` in `make check`). Done when `govulncheck` reports no finding,
+      `make check` and `make docker-test` pass. `make gen` changes nothing: 1.27.5 ships the same `zoneinfo.zip`
+      (tzdata 2026c, byte-identical), so the embedded copy and its fingerprint stay and no `local_ts` rebuild runs
+
 ## M8 Frontend, iteration 1
 
 Every slice starts with its tests: component tests for each view state (Vitest + MSW), plus the skeleton geometry
