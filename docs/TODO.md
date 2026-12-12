@@ -2326,8 +2326,9 @@ which the CSP allows). Playwright tests share one server and data directory, so 
       `export`, 409 busy, 429, the `username-mismatch` problem with a confirm-and-retry). Tests: each outcome.
       Playwright (`import` project, after `first-run`): import an export of the fake LB user's listens → the
       homepage shows them
-- [ ] 15. Playwright (`sync` project, after `import`): the manual sync from the settings page end to end against the
-      fake ListenBrainz server (replaces the API-only sync test)
+- [x] 15. Playwright (after the `import` project): the manual full sync from the settings page end to end against
+      the fake ListenBrainz server (replaces the API-only sync test): the run shows OK, 3 fetched, 0 new (the import
+      stored the same listens), reconciled 3 = 3
 - [ ] 16. Playwright: the error, empty and not-found pages (a 5xx shows the request id; offline)
 - [ ] 17. Playwright: keyboard navigation (skip link, tab order, visible focus) and axe on every M8a page, light and
       dark; reduced motion turns off transitions
