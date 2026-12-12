@@ -1,5 +1,93 @@
+import { useState, type SubmitEvent } from "react";
+import { Navigate, useNavigate } from "react-router";
+
+import { ApiError } from "../../api/errors";
+import { fieldErrors } from "../../api/problems";
+import { useRunSetup, useSetupStatus } from "../../api/setup";
+import { FormMessage, TextField } from "../../components/form";
 import { Page } from "../../components/Page";
+import { Button } from "../../components/ui";
+import { ErrorView } from "../../components/ViewState";
+
+function usernameError(rule: string | undefined): string | undefined {
+  switch (rule) {
+    case undefined:
+      return undefined;
+    case "required":
+    case "minLength":
+      return "Enter your ListenBrainz username.";
+    case "maxLength":
+      return "At most 64 characters.";
+    default:
+      return "Not a ListenBrainz username: no spaces at either end, no control characters.";
+  }
+}
 
 export function SetupPage() {
-  return <Page title="Set up Cassetta" />;
+  const status = useSetupStatus();
+  const run = useRunSetup();
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+
+  if (status.data?.complete && !run.isPending) return <Navigate to="/" replace />;
+
+  function submit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    run.mutate(name, {
+      onSuccess: () => {
+        void navigate("/", { replace: true });
+      },
+      onError: (err) => {
+        if (err instanceof ApiError && err.status === 409) void navigate("/", { replace: true });
+      },
+    });
+  }
+
+  const fieldError = usernameError(fieldErrors(run.error).get("/lbUsername"));
+  const otherError =
+    run.isError && !fieldError && !(run.error instanceof ApiError && run.error.status === 409);
+
+  return (
+    <Page title="Set up Cassetta">
+      <form
+        onSubmit={submit}
+        className="border-border bg-surface flex max-w-md flex-col gap-4 rounded-lg border p-5"
+      >
+        <p className="text-muted text-sm">
+          Name the ListenBrainz account whose listens Cassetta shows. Then import its export or sync
+          from ListenBrainz.
+        </p>
+        <TextField
+          label="ListenBrainz username"
+          name="lbUsername"
+          autoComplete="off"
+          spellCheck={false}
+          required
+          maxLength={64}
+          value={name}
+          error={fieldError}
+          hint="As on listenbrainz.org, for example in your profile's address."
+          onChange={(e) => {
+            setName(e.target.value);
+          }}
+        />
+        {otherError && (
+          <FormMessage>
+            <ErrorText error={run.error} />
+          </FormMessage>
+        )}
+        <Button type="submit" variant="primary" disabled={run.isPending}>
+          {run.isPending ? "Saving…" : "Save and continue"}
+        </Button>
+      </form>
+      {status.isError && <ErrorView error={status.error} onRetry={() => void status.refetch()} />}
+    </Page>
+  );
+}
+
+function ErrorText({ error }: { error: unknown }) {
+  const id = error instanceof ApiError ? error.problem?.requestId : undefined;
+  return (
+    <>{id ? `Something went wrong (request id ${id}).` : "Something went wrong. Try again."}</>
+  );
 }

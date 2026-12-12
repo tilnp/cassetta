@@ -9,12 +9,15 @@ import { NotFoundPage } from "./features/errors/NotFoundPage";
 import { HomePage } from "./features/home/HomePage";
 import { ImportPage } from "./features/import/ImportPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { SetupGate } from "./features/setup/SetupGate";
 import { SetupPage } from "./features/setup/SetupPage";
 
 function Layout() {
   return (
     <AppShell nav={<Nav />} version={readBootstrap().version}>
-      <Outlet />
+      <SetupGate>
+        <Outlet />
+      </SetupGate>
     </AppShell>
   );
 }

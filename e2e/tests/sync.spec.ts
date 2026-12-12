@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { adminPassword, lbUser } from "../playwright.config";
+import { adminPassword } from "../playwright.config";
 
 const csrf = { "X-Cassetta-CSRF": "1" };
 
-// ADR-0017: the admin sets up the account and starts a full sync; it fetches the fake ListenBrainz's listens, stores
+// ADR-0017: the admin starts a full sync of the account the first-run project set up; it fetches the fake ListenBrainz's listens, stores
 // them and is reconciled with its listen-count. The server never reaches ListenBrainz itself (ADR-0020).
 test("a manual full sync fetches the listens", async ({ request }) => {
   const login = await request.post("/api/session", {
@@ -18,8 +18,8 @@ test("a manual full sync fetches the listens", async ({ request }) => {
     data: { enabled: false, intervalHours: 6 },
   });
   expect(schedule.status()).toBe(200);
-  const setup = await request.post("/api/setup", { headers: csrf, data: { lbUsername: lbUser } });
-  expect(setup.status()).toBe(201);
+  // The first-run project has set the account up.
+  expect(await (await request.get("/api/setup")).json()).toEqual({ complete: true });
 
   const started = await request.post("/api/syncs", { headers: csrf, data: { mode: "full" } });
   expect(started.status()).toBe(202);

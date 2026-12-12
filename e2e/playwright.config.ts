@@ -27,7 +27,17 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   use: { baseURL, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The tests share one server and data directory, so the flows that change global state run in a fixed order:
+  // first-run (sign in, setup) before everything else.
+  projects: [
+    { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "chromium",
+      testIgnore: /first-run\.spec\.ts$/,
+      dependencies: ["first-run"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   webServer: [
     {
       command: "../bin/cassetta-e2e fake-lb",
