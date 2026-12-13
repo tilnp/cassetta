@@ -2407,8 +2407,26 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
       dropzone, the progress bar); Home's stat tiles and its empty states (the admin's import and sync as buttons; a
       guest without statistics gets one empty state). Tests: the back link; the existing page tests
 - [x] R10. Playwright: axe on every page in the phone viewport too, both schemes; every existing flow green
-- [ ] R11. Screenshots in `local/screenshots/restyle/` (not committed): admin and guest, desktop and phone, light
+- [x] R11. Screenshots in `local/screenshots/restyle/` (not committed): admin and guest, desktop and phone, light
       and dark
+
+#### Handoff (restyle, 2026-12-13)
+
+- **Done:** R1 to R11. The design is `docs/design.md`; the app has the new palette (`light-dark()` tokens, the
+  viewer's System/Light/Dark choice kept in the browser), its own icons, the rail (desktop) and bottom bar (phone)
+  with Home and Settings, Settings for everyone (a guest: Appearance and a sign-in link; the admin: every section,
+  Data with the import, Account with sign out, a sticky section index), and the restyled components and pages.
+  Sign in and out left the navigation; `/settings` is no longer admin-only (the server still guards every admin
+  call). The admin's sections now stack in one column with Sync last (its run history has no fixed length).
+- **Checks:** `make check` green on every push (209 web tests, 37 Playwright tests, axe at desktop and phone widths
+  in both schemes).
+- **Screenshots:** 84 PNGs in `local/screenshots/restyle/`, the earlier set (01 to 20) on a fresh install, then the
+  owner's real export (65,848 listens imported), plus 21 the guest's settings, 22 a guest when no timeframe is
+  public and 23 the settings index (desktop).
+- **PR:** #11, the same branch; its description doesn't mention the restyle yet.
+- **Next:** the owner reviews the restyle on PR #11. Not done in this session: `/code-review` of the restyle
+  commits, and updating the PR description.
+- **Open:** none.
 
 ### M8b Homepage
 
