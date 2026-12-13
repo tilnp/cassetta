@@ -1,9 +1,15 @@
 package stats_test
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
 
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/services/stats"
@@ -119,5 +125,48 @@ func TestStreaksNone(t *testing.T) {
 	s, err := f.svc.Streaks(admin(t), allTime)
 	if err != nil || s.Longest.Days != 0 || s.Current == nil || s.Current.Days != 0 {
 		t.Fatalf("%+v, %v", s, err)
+	}
+}
+
+// A guest sees streak lengths always and their dates only with guest_heatmap on: a streak's first and last day name
+// single days (ADR-0014 amendment 2026-12-13, open question 35). The admin always sees them; an unreadable
+// guest_heatmap is an error for a guest, never the dates.
+func TestGuestStreakDatesNeedTheHeatmap(t *testing.T) {
+	f := newFixture(t)
+	f.daily("2025-01-01", "2025-01-02", "2025-06-14", "2025-06-15")
+	got := func(ctx context.Context) stats.Streaks {
+		t.Helper()
+		s, err := f.svc.Streaks(ctx, allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	guest := got(t.Context())
+	if guest.Dated || guest.Longest != (stats.Streak{Days: 2}) || guest.Current == nil ||
+		*guest.Current != (stats.Streak{Days: 2}) {
+		t.Fatalf("a guest, the heatmap off: %+v (current %+v), want lengths without dates", guest, guest.Current)
+	}
+	if admin := got(admin(t)); !admin.Dated || streak(admin.Longest) != "2025-01-01..2025-01-02 2" ||
+		streak(*admin.Current) != "2025-06-14..2025-06-15 2" {
+		t.Fatalf("the admin: %+v, want the dates", admin)
+	}
+	f.setting(persistence.SettingGuestHeatmap, `true`)
+	if guest := got(t.Context()); !guest.Dated || streak(guest.Longest) != "2025-01-01..2025-01-02 2" {
+		t.Fatalf("a guest, the heatmap on: %+v, want the dates", guest)
+	}
+	f.setting(persistence.SettingGuestHeatmap, `null`)
+	if _, err := f.svc.Streaks(t.Context(), allTime); err == nil || errors.Is(err, errs.ErrForbidden) {
+		t.Fatalf("a guest, guest_heatmap unreadable: %v, want an error (a 500)", err)
+	}
+	if admin := got(admin(t)); !admin.Dated {
+		t.Fatalf("the admin, guest_heatmap unreadable: %+v, want the dates", admin)
+	}
+}
+
+func (f *fixture) setting(key, value string) {
+	f.t.Helper()
+	if err := f.store.SetSetting(f.t.Context(), key, json.RawMessage(value)); err != nil {
+		f.t.Fatal(err)
 	}
 }

@@ -151,9 +151,9 @@ func (s strictServer) GetStreaks(ctx context.Context, req gen.GetStreaksRequestO
 	if err != nil {
 		return nil, err
 	}
-	out := gen.GetStreaks200JSONResponse{Timeframe: resolved(st.Range), Longest: streak(st.Longest)}
+	out := gen.GetStreaks200JSONResponse{Timeframe: resolved(st.Range), Longest: streak(st.Longest, st.Dated)}
 	if st.Current != nil {
-		c := streak(*st.Current)
+		c := streak(*st.Current, st.Dated)
 		out.Current = &c
 	}
 	return out, nil
@@ -174,9 +174,10 @@ func resolved(r timeframe.Range) gen.ResolvedTimeframe {
 	return out
 }
 
-func streak(s stats.Streak) gen.Streak {
+// streak is a streak as the API shows it: its days only when dated (ADR-0014 amendment 2026-12-13).
+func streak(s stats.Streak, dated bool) gen.Streak {
 	out := gen.Streak{Days: s.Days}
-	if s.Days > 0 {
+	if s.Days > 0 && dated {
 		first, last := date(s.First), date(s.Last)
 		out.First, out.Last = &first, &last
 	}

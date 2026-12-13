@@ -1380,11 +1380,13 @@ components:
         first:
           type: [string, "null"]
           format: date
-          description: Its first local day; null when days is 0.
+          description: |
+            Its first local day; null when days is 0, and for a guest while the heatmap is hidden from guests (a
+            streak's dates name single days; its length is always shown, ADR-0014).
         last:
           type: [string, "null"]
           format: date
-          description: Its last local day; null when days is 0.
+          description: Its last local day; null when first is.
     Streaks:
       type: object
       additionalProperties: false

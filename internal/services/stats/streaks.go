@@ -2,7 +2,9 @@ package stats
 
 import (
 	"context"
+	"errors"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
 
@@ -13,23 +15,33 @@ type Streak struct {
 	First, Last int64
 }
 
-// Streaks are a resolved timeframe's longest streak and, when the timeframe includes today, the current one.
+// Streaks are a resolved timeframe's longest streak and, when the timeframe includes today, the current one. Dated
+// is whether the caller may see their days: without it First and Last are 0 and unused, only Days counts.
 type Streaks struct {
 	Range   timeframe.Range
 	Longest Streak
 	Current *Streak // nil when the timeframe doesn't include today
+	Dated   bool
 }
 
 // Streaks finds the longest streak inside the timeframe (the earliest on a tie; a run crossing the timeframe's edge
 // is cut there) and, when the timeframe includes today, the current one: the run ending today, or yesterday when
 // today has no listen yet; else 0. A day counts when it has a counted listen (excluded = 0, ADR-0012); a DST day is
-// one day (ADR-0014).
+// one day (ADR-0014). A streak's days name single days, so the caller sees them only where it may see the heatmap
+// (period.AuthorizeHeatmap: a guest only with guest_heatmap on); its length always (ADR-0014 amendment 2026-12-13).
+// Any other error of that check fails closed.
 func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 	sc, err := s.resolve(ctx, q)
 	if err != nil {
 		return Streaks{}, err
 	}
-	out := Streaks{Range: sc.rng}
+	out := Streaks{Range: sc.rng, Dated: true}
+	switch err := s.period.AuthorizeHeatmap(ctx); {
+	case errors.Is(err, errs.ErrForbidden):
+		out.Dated = false
+	case err != nil:
+		return Streaks{}, err
+	}
 	var days []int64
 	if sc.found {
 		counts, err := s.heatmap(ctx, sc)
@@ -41,12 +53,20 @@ func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 			days[i] = c.Day
 		}
 	}
-	out.Longest = longest(days)
+	out.Longest = undated(longest(days), out.Dated)
 	if sc.rng.Contains(sc.today) {
-		c := current(days, sc.today, sc.rng)
+		c := undated(current(days, sc.today, sc.rng), out.Dated)
 		out.Current = &c
 	}
 	return out, nil
+}
+
+// undated is st without its days unless dated.
+func undated(st Streak, dated bool) Streak {
+	if !dated {
+		st.First, st.Last = 0, 0
+	}
+	return st
 }
 
 // longest is the longest run of consecutive days in days (ascending, distinct), the earliest on a tie.

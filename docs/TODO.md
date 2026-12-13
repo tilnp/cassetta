@@ -2535,7 +2535,7 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 - [x] O16. Spec first: `Viewer.customRangeWholeMonths` (true for a guest, false for the admin) replaces
       `customRangeMinimumMonths`; the settings hint "A guest's range covers whole calendar months.". Tests: the
       viewer service and handler; the guest access card
-- [ ] O17. Spec first: a guest's streaks without `guest_heatmap` have their lengths and null `first`/`last`
+- [x] O17. Spec first: a guest's streaks without `guest_heatmap` have their lengths and null `first`/`last`
       (`stats.Streaks` asks `period.AuthorizeHeatmap`; any other error fails closed). Tests (stats, api): a guest
       with the heatmap off gets lengths without dates, with it on the dates; the admin always the dates; an unset
       `guest_heatmap` is an error for a guest

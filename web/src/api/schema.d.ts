@@ -832,12 +832,13 @@ export interface components {
             days: number;
             /**
              * Format: date
-             * @description Its first local day; null when days is 0.
+             * @description Its first local day; null when days is 0, and for a guest while the heatmap is hidden from guests (a
+             *     streak's dates name single days; its length is always shown, ADR-0014).
              */
             first: string | null;
             /**
              * Format: date
-             * @description Its last local day; null when days is 0.
+             * @description Its last local day; null when first is.
              */
             last: string | null;
         };
