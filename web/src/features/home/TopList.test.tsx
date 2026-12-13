@@ -142,6 +142,10 @@ describe("TopList", () => {
     expect(within(region).getAllByRole("listitem")).toHaveLength(10);
     expect(within(region).getByRole("button", { name: "Show more" })).toHaveFocus();
     expect(within(region).getByRole("status")).toHaveTextContent("Showing 10 of 1,204 artists");
+
+    // Again, with the entries already loaded: focus moves to the 11th all the same.
+    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
+    expect(within(region).getAllByRole("listitem")[10]).toHaveFocus();
   });
 
   it("shows only what the chart has beyond ten, with skeleton rows while it loads", async () => {
