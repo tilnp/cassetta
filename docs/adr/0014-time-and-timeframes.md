@@ -103,6 +103,13 @@ heatmap, which shows plays per day whatever the timeframe.
   (1 for a guest, 0 for the admin). It holds no admin setting beyond what the viewer may already use, so the
   frontend never asks a guest to try a statistic it will be refused.
 
-Known limit, accepted for now: two overlapping month-long custom ranges a day apart differ by one day's plays at
-each end, so a guest allowed custom ranges can still work out per-day counts with enough requests. Turning custom
-ranges on is the admin's choice; the hint in the settings says what it reveals (open question 34).
+Known limits, open for the owner:
+
+- Two overlapping month-long custom ranges a day apart differ by one day's plays at each end, so a guest allowed
+  custom ranges can still work out per-day counts with enough requests; and a month-long range in which only one
+  day has plays (one that ends on the first listen's day, or spans a gap) shows that day, as a month kind can.
+  Turning custom ranges on is the admin's choice; the hint in the settings says what it reveals (open question 34).
+- Streaks follow the timeframe kinds only, not `guest_heatmap`: with the heatmap off, a guest still sees the first
+  and last day of a month's longest streak and whether the current one includes today, day-level facts the heatmap
+  setting is meant to keep back. Whether streaks (and M8b's days active) follow the heatmap setting is open
+  question 35 (the code review of PR #11 found it).
