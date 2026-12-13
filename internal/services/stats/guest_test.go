@@ -76,7 +76,7 @@ func (unreadable) CurrentAccount(context.Context) (persistence.Account, error) {
 // every kind go on to read. Guest kinds come from the setting (ADR-0014).
 func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
 	f := newFixture(t)
-	if _, err := settings.NewService(f.store).SetGuestTimeframes(admin(t), []string{"day", "custom", "all-time"}); err != nil {
+	if _, err := settings.NewService(f.store).SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{"day", "custom", "all-time"}, Heatmap: new(bool)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`true`)); err != nil {
@@ -105,7 +105,7 @@ func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
 // with custom ranges shown; the admin's goes on to read (ADR-0014 amendment 2026-12-13).
 func TestGuestCustomRangeSpansAMonth(t *testing.T) {
 	f := newFixture(t)
-	if _, err := settings.NewService(f.store).SetGuestTimeframes(admin(t), []string{"custom"}); err != nil {
+	if _, err := settings.NewService(f.store).SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: new(bool)}); err != nil {
 		t.Fatal(err)
 	}
 	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})

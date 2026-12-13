@@ -49,16 +49,16 @@ export function useSetTimezone() {
   });
 }
 
-export function useSaveGuestTimeframes() {
+export function useSaveGuestAccess() {
   const api = useApi();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (guestTimeframes: Schemas["TimeframeKind"][]) =>
-      call(api.PUT("/api/settings/guest-timeframes", { body: { guestTimeframes } })),
-    onSuccess: ({ guestTimeframes }) => {
+    mutationFn: (body: Schemas["GuestAccess"]) =>
+      call(api.PUT("/api/settings/guest-access", { body })),
+    onSuccess: (guestAccess) => {
       client.setQueryData<Schemas["Settings"]>(
         settingsKey,
-        (old) => old && { ...old, guestTimeframes },
+        (old) => old && { ...old, guestAccess },
       );
     },
   });

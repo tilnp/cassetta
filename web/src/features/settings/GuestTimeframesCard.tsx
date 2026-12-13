@@ -2,7 +2,7 @@ import { useState, type SubmitEvent } from "react";
 
 import type { Schemas } from "../../api/client";
 import { genericFailure } from "../../api/messages";
-import { useSaveGuestTimeframes } from "../../api/settings";
+import { useSaveGuestAccess } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
 import { TIMEFRAME_KINDS, type TimeframeKind } from "../../timeframes";
@@ -10,13 +10,16 @@ import { TIMEFRAME_KINDS, type TimeframeKind } from "../../timeframes";
 // GuestTimeframesCard: the timeframe kinds guests may use; the admin may always use every kind (ADR-0014).
 export function GuestTimeframesCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
   const [chosen, setChosen] = useState<Set<TimeframeKind>>(
-    () => new Set(settings?.guestTimeframes ?? ["month", "year", "all-time"]),
+    () => new Set(settings?.guestAccess.timeframes ?? ["month", "year", "all-time"]),
   );
-  const save = useSaveGuestTimeframes();
+  const save = useSaveGuestAccess();
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    save.mutate(TIMEFRAME_KINDS.map(([k]) => k).filter((k) => chosen.has(k)));
+    save.mutate({
+      timeframes: TIMEFRAME_KINDS.map(([k]) => k).filter((k) => chosen.has(k)),
+      heatmap: settings?.guestAccess.heatmap ?? false,
+    });
   }
 
   function toggle(kind: TimeframeKind, on: boolean) {

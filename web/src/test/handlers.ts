@@ -39,7 +39,7 @@ export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Sett
     lbUsername: "listener",
     timezone: "Europe/Ljubljana",
     timezoneRebuild: { state: "idle", zone: null },
-    guestTimeframes: ["month", "year", "all-time"],
+    guestAccess: { timeframes: ["month", "year", "all-time"], heatmap: false },
     syncSchedule: { enabled: true, intervalHours: 6 },
     ...over,
   };

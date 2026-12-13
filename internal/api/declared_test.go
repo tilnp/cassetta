@@ -13,13 +13,13 @@ import (
 // validBodies holds a body the validator accepts for each operation that takes one. A new operation with a body
 // fails TestEveryAnswerIsDeclared until it is added here.
 var validBodies = map[string]string{
-	"POST /api/session":                  `{"password":"right"}`,
-	"POST /api/setup":                    `{"lbUsername":"rob"}`,
-	"PUT /api/settings/timezone":         `{"timezone":"UTC"}`,
-	"PUT /api/settings/guest-timeframes": `{"guestTimeframes":["year"]}`,
-	"PUT /api/settings/sync-schedule":    `{"enabled":true,"intervalHours":6}`,
-	"POST /api/imports":                  "PK\x03\x04 an upload is not validated",
-	"POST /api/syncs":                    `{"mode":"incremental"}`,
+	"POST /api/session":               `{"password":"right"}`,
+	"POST /api/setup":                 `{"lbUsername":"rob"}`,
+	"PUT /api/settings/timezone":      `{"timezone":"UTC"}`,
+	"PUT /api/settings/guest-access":  `{"timeframes":["year"],"heatmap":false}`,
+	"PUT /api/settings/sync-schedule": `{"enabled":true,"intervalHours":6}`,
+	"POST /api/imports":               "PK\x03\x04 an upload is not validated",
+	"POST /api/syncs":                 `{"mode":"incremental"}`,
 }
 
 // bodyTypes are the media types of the bodies that are not JSON.
