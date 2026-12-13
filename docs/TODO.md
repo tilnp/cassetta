@@ -2550,6 +2550,12 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
   - **Settings hint:** "A guest's range covers whole calendar months."
   - **Streaks:** a guest's have their lengths and null dates while `guest_heatmap` is off.
   - **Average daily plays:** recorded for M8b in ADR-0014 and the M8b notes.
+- **`/security-review`** of these commits (87be253..ac6c4ee): no finding. Checked:
+  - `WholeMonths`' edges (year 9999, `from` after `to`, Parse's bounds);
+  - every stats operation passing `Authorize` before any read;
+  - streak dates zeroed per request after the cache lookup, so a guest never gets an admin's cached dates;
+  - fail-closed settings;
+  - `GET /api/viewer` holding only what the viewer may use.
 - **Checks:** `make check` green on every push.
 - **PR:** https://github.com/tilnp/cassetta/pull/11, with its description updated.
 - **Next:** the owner reviews PR #11; M8b from main after the merge.
