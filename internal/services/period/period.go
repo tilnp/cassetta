@@ -28,10 +28,13 @@ var unknownKind = &errs.ValidationError{Fields: []errs.FieldError{{Path: "timefr
 
 // Authorize allows the admin every timeframe, and a guest only a kind in the guest_timeframes setting (ADR-0014
 // amendment) and only a custom range that spans at least a month (ADR-0014 amendment 2026-12-13); a refusal is
-// errs.ErrForbidden. Every stats operation (M7) calls it with the parsed timeframe before it reads anything. A kind
-// that isn't one is a *errs.ValidationError naming "timeframe". It fails closed: a guest whose setting can't be read
-// gets an error (a 500), never the statistics.
-func (s *Service) Authorize(ctx context.Context, spec timeframe.Spec) error {
+// errs.ErrForbidden. The span counts only up to today, the local day today returns: a range that runs into the
+// future holds today's plays alone (security review). today is asked for only for a guest's custom range that spans
+// a month on its own, so every other refusal comes before anything is read. Every stats operation (M7) calls it
+// with the parsed timeframe before it reads any statistic. A kind that isn't one is a *errs.ValidationError naming
+// "timeframe". It fails closed: a guest whose setting can't be read, or whose today can't be told, gets an error (a
+// 500), never the statistics.
+func (s *Service) Authorize(ctx context.Context, spec timeframe.Spec, today func() (int64, error)) error {
 	if !spec.Kind.Valid() {
 		return unknownKind
 	}
@@ -45,11 +48,23 @@ func (s *Service) Authorize(ctx context.Context, spec timeframe.Spec) error {
 	if !slices.Contains(shown, spec.Kind) {
 		return fmt.Errorf("period: %s is hidden from guests: %w", spec.Kind, errs.ErrForbidden)
 	}
+	if spec.Kind != timeframe.Custom {
+		return nil
+	}
 	if spec.ShorterThanAMonth() {
-		return fmt.Errorf("period: a guest's custom range spans less than a month: %w", errs.ErrForbidden)
+		return errShortRange
+	}
+	day, err := today()
+	if err != nil {
+		return fmt.Errorf("period: today: %w", err)
+	}
+	if spec.UpTo(day).ShorterThanAMonth() {
+		return errShortRange
 	}
 	return nil
 }
+
+var errShortRange = fmt.Errorf("period: a guest's custom range spans less than a month up to today: %w", errs.ErrForbidden)
 
 // guestKinds reads the guest_timeframes setting. Its errors never wrap a typed one: an unset setting is a 500.
 func (s *Service) guestKinds(ctx context.Context) ([]timeframe.Kind, error) {

@@ -2468,6 +2468,10 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
       the upload form and follows `?job=`, the index marks Data for `#data`; `/import` and `/import?job=7`
       redirect; a guest at `/import` goes to sign in; Playwright's import flow from Settings › Data
 - [x] O10. M8b notes (below): listening time, the all-time extras and what M7's API lacks for them
+- [x] O12. Security review finding: a guest's custom range counts only up to today in the configured zone, so one
+      that runs into the future (today alone) is 403 (`timeframe.Spec.UpTo`, `period.Authorize` takes today; test:
+      `TestUpToCapsACustomRangeAtToday`, `TestAuthorizeGuestCustomRangeCountsUpToToday`,
+      `TestGuestCustomRangeCountsUpToToday`)
 - [ ] O11. `/code-review` of the restyle and these commits, each finding fixed test first; the PR description
       updated
 
