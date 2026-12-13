@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
 
-// ADR-0005: design tokens are CSS variables that themes swap. Tailwind's own palette is switched off, so a color
-// utility can only name a token; every token has a value in both schemes, and the text pairs meet WCAG AA.
+// ADR-0005 and docs/design.md: design tokens are CSS variables that themes swap. Tailwind's own palette is switched
+// off, so a color utility can only name a token; every token is a light-dark(light, dark) pair, the root's
+// color-scheme picks one (the system's, or the viewer's choice in data-scheme), and the text pairs meet WCAG AA.
 const css = readFileSync("src/styles/index.css", "utf8");
 
 function block(start: RegExp): string {
@@ -16,16 +17,21 @@ function block(start: RegExp): string {
   throw new Error("unterminated block");
 }
 
-function colors(body: string): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const m of body.matchAll(/--color-([a-z0-9-]+):\s*([^;]+);/g))
-    out.set(m[1] ?? "", (m[2] ?? "").trim());
-  return out;
-}
+const theme = block(/@theme\s*\{/);
+const declared = [...theme.matchAll(/--color-([a-z0-9-]+):\s*([^;]+);/g)]
+  .map((m) => [m[1] ?? "", (m[2] ?? "").trim()] as const)
+  .filter(([name]) => name !== "*");
 
-const light = colors(block(/@theme\s*\{/));
-const dark = colors(block(/@media \(prefers-color-scheme: dark\)\s*\{/));
-light.delete("*");
+const pair = /^light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i;
+const light = new Map<string, string>();
+const dark = new Map<string, string>();
+for (const [name, value] of declared) {
+  const m = pair.exec(value);
+  if (m) {
+    light.set(name, m[1] ?? "");
+    dark.set(name, m[2] ?? "");
+  }
+}
 
 function luminance(hex: string): number {
   const v = /^#([0-9a-f]{6})$/i.exec(hex)?.[1];
@@ -44,12 +50,18 @@ function contrast(a: string, b: string): number {
 
 describe("design tokens", () => {
   it("switch off Tailwind's default palette", () => {
-    expect(block(/@theme\s*\{/)).toMatch(/--color-\*:\s*initial;/);
+    expect(theme).toMatch(/--color-\*:\s*initial;/);
   });
 
-  it("define every color in both schemes", () => {
-    expect(light.size).toBeGreaterThan(5);
-    expect([...dark.keys()].sort()).toEqual([...light.keys()].sort());
+  it("are each a light-dark pair of #rrggbb colors", () => {
+    expect(declared.length).toBeGreaterThan(5);
+    for (const [name, value] of declared) expect(value, name).toMatch(pair);
+  });
+
+  it("follow the system by default and the viewer's choice in data-scheme", () => {
+    expect(block(/:root\s*\{/)).toMatch(/color-scheme:\s*light dark;/);
+    expect(block(/:root\[data-scheme="light"\]\s*\{/)).toMatch(/color-scheme:\s*light;/);
+    expect(block(/:root\[data-scheme="dark"\]\s*\{/)).toMatch(/color-scheme:\s*dark;/);
   });
 
   // Text 4.5:1, large text and UI parts (borders of inputs, focus ring) 3:1.
@@ -57,15 +69,19 @@ describe("design tokens", () => {
     ["fg", "bg", 4.5],
     ["fg", "surface", 4.5],
     ["fg", "surface-2", 4.5],
+    ["fg", "accent-soft", 4.5],
     ["muted", "bg", 4.5],
     ["muted", "surface", 4.5],
+    ["muted", "surface-2", 4.5],
     ["accent", "bg", 4.5],
     ["accent", "surface", 4.5],
+    ["accent", "accent-soft", 4.5],
     ["accent-fg", "accent", 4.5],
     ["danger", "surface", 4.5],
     ["success", "surface", 4.5],
     ["warning", "surface", 4.5],
     ["focus", "bg", 3],
+    ["focus", "surface", 3],
     ["control-border", "surface", 3],
   ];
   for (const [scheme, tokens] of [
