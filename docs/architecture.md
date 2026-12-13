@@ -168,7 +168,7 @@ AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP a
 bundled CSS. `AppShell` is the frame of every page ([design.md](design.md)): skip link, the header (banner) with the brand
 mark, the main navigation (a rail at the left from 768 px up, a bottom bar on phones), main, footer with
 the version from the bootstrap element. Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview, `/login`, `/setup`,
-`/import`, `/settings`; any other path is the not-found page (the server serves the shell for every non-API path).
+`/settings` (its Data section holds the import; `/import` redirects there, keeping `?job=`); any other path is the not-found page (the server serves the shell for every non-API path).
 Each page's `Page` sets its one h1 and the document title. `src/components/ViewState.tsx` renders the view states
 (ADR-0005): `QueryView` shows a query's skeleton (inside `aria-busy`, with a `role=status` naming what loads), its
 error (`ErrorView`: unauthorized with a sign-in link back, not-found, offline, busy, 429 with Retry-After, or the
@@ -183,9 +183,9 @@ or how to get listens, until M8b brings the timeframes, heatmap and charts. The 
 so the projects run in order: `first-run` (sign in, setup), `import` (an export of the fake ListenBrainz's listens,
 built by `e2e/tests/zip.ts`), then the rest. `e2e/tests/skeleton.spec.ts` holds a page's
 API answers back, records the box of every `[data-geometry]` element of the loading layout, lets them through and
-requires the same boxes loaded, at desktop and phone widths (ADR-0005). The import page uploads with
+requires the same boxes loaded, at desktop and phone widths (ADR-0005). The import (Settings › Data) uploads with
 `XMLHttpRequest` (`src/api/upload.ts`: fetch reports no upload progress), refuses a file over 1 GiB before sending
-it, and keeps the import's id in the address (`/import?job=…`) while it follows it. A finished import, sync or
+it, and keeps the import's id in the address (`/settings?job=…#data`) while it follows it. A finished import, sync or
 timezone rebuild refetches the statistics.
 
 ## Logs

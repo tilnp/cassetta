@@ -1,4 +1,5 @@
-import { Link } from "react-router";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router";
 
 import type { Schemas } from "../../api/client";
 import { useSession } from "../../api/session";
@@ -61,9 +62,22 @@ function AdminSections({ settings }: { settings?: Settings }) {
   );
 }
 
+// useScrollToNamed brings the section the address names (/settings#data) into view: the router doesn't, and the
+// browser's own jump happens before the page renders. Again once the settings load, since the loaded sections can be
+// taller than their skeletons.
+function useScrollToNamed(loaded: boolean) {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const el = document.getElementById(hash.slice(1));
+    if (el && "scrollIntoView" in el) el.scrollIntoView();
+  }, [hash, loaded]);
+}
+
 // The admin's sections load the settings; Data and Account don't need them, so they stay usable when that fails.
 function AdminSettings() {
   const settings = useSettings();
+  useScrollToNamed(settings.isSuccess);
   return (
     <>
       <QueryView query={settings} label="the settings" skeleton={<AdminSections />}>

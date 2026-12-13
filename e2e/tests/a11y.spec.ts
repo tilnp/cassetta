@@ -14,8 +14,7 @@ const guestPages: [string, string][] = [
 const adminPages: [string, string][] = [
   ["/", "Overview"],
   ["/settings", "Settings"],
-  ["/import", "Import a ListenBrainz export"],
-  ["/import?job=1", "Import a ListenBrainz export"],
+  ["/settings?job=1#data", "Settings"], // the import's report in Settings › Data
 ];
 
 async function settled(page: Page, heading: string) {

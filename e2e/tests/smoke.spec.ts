@@ -25,7 +25,7 @@ test("a deep link serves the app shell, and an unknown route the not-found page"
   const response = await page.goto("/some/deep/link");
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
-  await page.goto("/import"); // an admin page: a guest is sent to sign in
+  await page.goto("/import"); // an admin alias: a guest is sent to sign in
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
 });
 

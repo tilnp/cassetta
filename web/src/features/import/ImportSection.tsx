@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
 import { ApiError } from "../../api/errors";
@@ -10,8 +10,7 @@ import { fieldErrors } from "../../api/problems";
 import { MAX_UPLOAD_BYTES, uploadExport, type Upload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
 import { TrayInIcon } from "../../components/icons";
-import { Page } from "../../components/Page";
-import { Button, Card } from "../../components/ui";
+import { Button } from "../../components/ui";
 import { ErrorView } from "../../components/ViewState";
 import { formatCount, formatWait } from "../../format";
 
@@ -104,11 +103,23 @@ function Progress({
   );
 }
 
+// Part is a titled part of the Data section (a region of its own, as the cards are).
+function Part({ title, id, children }: { title: string; id: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="border-border flex flex-col gap-2 border-t pt-4">
+      <h3 id={id} className="text-sm font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 function JobView({ job }: { job: Job }) {
   if (job.status === "queued" || job.status === "running") {
     const fraction = job.total ? job.listens / job.total : undefined;
     return (
-      <Card title="Importing" headingId="import-running">
+      <Part title="Importing" id="import-running">
         <div aria-live="polite" className="flex flex-col gap-2">
           <Progress
             label="Import progress"
@@ -120,15 +131,12 @@ function JobView({ job }: { job: Job }) {
             }
           />
         </div>
-      </Card>
+      </Part>
     );
   }
   if (job.status === "failed") {
     return (
-      <div
-        role="alert"
-        className="border-border bg-surface flex flex-col gap-2 rounded-lg border p-4"
-      >
+      <div role="alert" className="border-border flex flex-col gap-2 border-t pt-4">
         <p className="font-semibold">The import failed</p>
         <p className="text-muted">{job.error ? JOB_ERRORS[job.error] : JOB_ERRORS.internal}</p>
         {job.inserted > 0 && (
@@ -141,7 +149,7 @@ function JobView({ job }: { job: Job }) {
   }
   const rejected = REJECTIONS.filter(([k]) => job.rejected[k] > 0);
   return (
-    <Card title="Import finished" headingId="import-finished">
+    <Part title="Import finished" id="import-finished">
       <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1">
         <dt>New listens</dt>
         <dd className="text-right font-semibold tabular-nums">{formatCount(job.inserted)}</dd>
@@ -164,14 +172,15 @@ function JobView({ job }: { job: Job }) {
           See the overview
         </Link>
       </p>
-    </Card>
+    </Part>
   );
 }
 
-// ImportPage: upload a ListenBrainz export (ADR-0018) and follow its import. The job id is in the address, so a
-// reload keeps following it.
-export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
-  const [params, setParams] = useSearchParams();
+// ImportSection: upload a ListenBrainz export (ADR-0018) and follow its import, in Settings › Data (owner, PR #11).
+// The job id is in the address (/settings?job=N#data), so a reload keeps following it.
+export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
   const raw = params.get("job");
   const jobId = raw !== null && /^[1-9]\d{0,17}$/.test(raw) ? Number(raw) : undefined;
   const job = useImportJob(jobId, pollMs);
@@ -203,7 +212,8 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
     upload.current = u;
     try {
       const started = await u.done;
-      if (mounted.current) setParams({ job: String(started.id) }, { replace: true });
+      if (mounted.current)
+        void navigate({ search: `?job=${String(started.id)}`, hash: "#data" }, { replace: true });
     } catch (e) {
       if (mounted.current && !(e instanceof DOMException && e.name === "AbortError")) setError(e);
     } finally {
@@ -219,14 +229,8 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
 
   const uploading = progress !== null;
   return (
-    <Page
-      title="Import a ListenBrainz export"
-      back={{ to: "/settings#data", label: "Settings / Data" }}
-    >
-      <form
-        onSubmit={submit}
-        className="border-border bg-surface flex max-w-2xl flex-col gap-4 rounded-lg border p-5"
-      >
+    <div className="flex flex-col gap-4">
+      <form onSubmit={submit} className="flex flex-col gap-4">
         <p className="text-muted text-sm">
           Download your export from ListenBrainz (Settings, Export data) and upload the zip as it
           is. Importing the same export again adds only what is new.
@@ -286,6 +290,6 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
         ) : (
           <JobView job={job.data} />
         ))}
-    </Page>
+    </div>
   );
 }

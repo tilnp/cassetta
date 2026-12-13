@@ -85,14 +85,13 @@ describe("SettingsPage for the admin", () => {
     expect(within(account).queryByRole("textbox")).toBeNull();
   });
 
-  it("links to the import from Data", async () => {
+  it("holds the import in Data, no page of its own", async () => {
     useSettings();
     renderAt("/settings");
     await loaded();
     const data = screen.getByRole("region", { name: "Data" });
-    expect(
-      within(data).getByRole("link", { name: "Import a ListenBrainz export" }),
-    ).toHaveAttribute("href", "/import");
+    expect(within(data).getByLabelText("ListenBrainz export (.zip)")).toBeInTheDocument();
+    expect(within(data).queryByRole("link", { name: /import/i })).toBeNull();
   });
 
   it("shows an error with the request id and a retry", async () => {
