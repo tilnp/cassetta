@@ -2,6 +2,7 @@ package timeframe_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
@@ -60,5 +61,43 @@ func TestShorterThanAMonthOnlyForCustom(t *testing.T) {
 		if s.ShorterThanAMonth() {
 			t.Errorf("%s: ShorterThanAMonth() = true, want false (only a custom range has a minimum)", c.kind)
 		}
+	}
+}
+
+// A guest's span counts only up to today (security review): a range that runs into the future holds today's plays
+// alone, the day kind by another name.
+func TestUpToCapsACustomRangeAtToday(t *testing.T) {
+	day := func(s string) int64 {
+		d, err := time.Parse(time.DateOnly, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return timeframe.DayOf(d.Unix())
+	}
+	s, err := timeframe.Parse(timeframe.Custom, "", "2025-06-15", "2025-07-20")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		today string
+		short bool
+	}{
+		{"2025-06-15", true},  // today alone
+		{"2025-07-13", true},  // a day short of a month
+		{"2025-07-14", false}, // a month
+		{"2025-07-20", false},
+		{"2025-09-01", false}, // past the range: nothing to cap
+		{"2025-06-14", true},  // the whole range in the future
+	} {
+		if got := s.UpTo(day(c.today)).ShorterThanAMonth(); got != c.short {
+			t.Errorf("today %s: UpTo().ShorterThanAMonth() = %v, want %v", c.today, got, c.short)
+		}
+	}
+	month, err := timeframe.Parse(timeframe.Month, "2025-07", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := month.UpTo(day("2025-07-01")); got != month {
+		t.Errorf("UpTo changed a month: %+v, want %+v", got, month)
 	}
 }

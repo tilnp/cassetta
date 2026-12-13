@@ -19,3 +19,13 @@ func (s Spec) ShorterThanAMonth() bool {
 	}
 	return s.last < civilDay(ny, nm, d)-1
 }
+
+// UpTo is s with a custom range's last day capped at day, so a guest's span counts only the days that can have
+// plays: a range that runs past today (security review) or lies wholly after it is short. Any other kind is
+// returned as it is.
+func (s Spec) UpTo(day int64) Spec {
+	if s.Kind == Custom {
+		s.last = min(s.last, day)
+	}
+	return s
+}

@@ -988,8 +988,9 @@ export interface components {
         /**
          * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
          *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
-         *     access settings, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
-         *     anything is read); the admin every kind and range.
+         *     access settings, and only a custom range that spans at least a month up to today (ADR-0014; a range that
+         *     runs into the future counts only to today; 403 otherwise, before any statistic is read); the admin every
+         *     kind and range.
          */
         Timeframe: components["schemas"]["TimeframeKind"];
         /**
@@ -1494,8 +1495,9 @@ export interface operations {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
                  *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
-                 *     anything is read); the admin every kind and range.
+                 *     access settings, and only a custom range that spans at least a month up to today (ADR-0014; a range that
+                 *     runs into the future counts only to today; 403 otherwise, before any statistic is read); the admin every
+                 *     kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1543,8 +1545,9 @@ export interface operations {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
                  *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
-                 *     anything is read); the admin every kind and range.
+                 *     access settings, and only a custom range that spans at least a month up to today (ADR-0014; a range that
+                 *     runs into the future counts only to today; 403 otherwise, before any statistic is read); the admin every
+                 *     kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1592,8 +1595,9 @@ export interface operations {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
                  *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
-                 *     anything is read); the admin every kind and range.
+                 *     access settings, and only a custom range that spans at least a month up to today (ADR-0014; a range that
+                 *     runs into the future counts only to today; 403 otherwise, before any statistic is read); the admin every
+                 *     kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1641,8 +1645,9 @@ export interface operations {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
                  *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
-                 *     anything is read); the admin every kind and range.
+                 *     access settings, and only a custom range that spans at least a month up to today (ADR-0014; a range that
+                 *     runs into the future counts only to today; 403 otherwise, before any statistic is read); the admin every
+                 *     kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1686,8 +1691,9 @@ export interface operations {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
                  *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
-                 *     anything is read); the admin every kind and range.
+                 *     access settings, and only a custom range that spans at least a month up to today (ADR-0014; a range that
+                 *     runs into the future counts only to today; 403 otherwise, before any statistic is read); the admin every
+                 *     kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1731,8 +1737,9 @@ export interface operations {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
                  *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
-                 *     anything is read); the admin every kind and range.
+                 *     access settings, and only a custom range that spans at least a month up to today (ADR-0014; a range that
+                 *     runs into the future counts only to today; 403 otherwise, before any statistic is read); the admin every
+                 *     kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**

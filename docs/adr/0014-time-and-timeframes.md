@@ -89,9 +89,13 @@ heatmap, which shows plays per day whatever the timeframe.
 - **Custom range for guests:** off by default (it isn't in the default `guest_timeframes`). When the admin turns it
   on, a guest's range must span at least one month: its last day may not come before the day before the same day
   of the next month, or before the day before that month's last day when it has no such day (from 14 March, at
-  least to 13 April; from 31 January, at least to 27 February, 28 in a leap year). A shorter range is 403 for a
-  guest, before anything is read (`services/period.Authorize`, which now takes the parsed timeframe); the admin may
-  use any range.
+  least to 13 April; from 31 January, at least to 27 February, 28 in a leap year). The span counts only up to today
+  in the configured zone: a range that runs into the future holds today's plays alone, so it is measured from its
+  first day to today (from today to a month ahead is today alone, and refused; a range wholly in the future too).
+  The security review of PR #11 found that gap. A shorter range is 403 for a guest
+  (`services/period.Authorize`, which now takes the parsed timeframe and today), before any statistic is read: a
+  range short on its own before anything is read, one short only up to today after the zone is; the admin may use
+  any range.
 - **Heatmap for guests:** a setting of its own, `guest_heatmap` (a JSON boolean), off by default (privacy by
   default, as for the finer kinds). Without it a guest's `GET /api/stats/heatmap` is 403 for every kind; with it, the
   kinds in `guest_timeframes` apply as for every statistic. Unset or malformed, it fails closed (a 500), like
