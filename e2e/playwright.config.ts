@@ -28,7 +28,8 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL, trace: "retain-on-failure" },
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
-  // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then everything else.
+  // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
+  // guest access and puts the default back), then everything else.
   projects: [
     { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...devices["Desktop Chrome"] } },
     {
@@ -38,9 +39,15 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
-      name: "chromium",
-      testIgnore: /(first-run|import)\.spec\.ts$/,
+      name: "guest-access",
+      testMatch: /guest-access\.spec\.ts$/,
       dependencies: ["import"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "chromium",
+      testIgnore: /(first-run|import|guest-access)\.spec\.ts$/,
+      dependencies: ["guest-access"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],
