@@ -26,12 +26,15 @@ test("the picker works with the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`anchor=${String(thisYear - 1)}`));
 
-  // The stepper's middle is a native input: four digits jump to that year.
+  // The stepper's middle is a native input: a typed year is the period once Enter commits it, and focus stays.
   const input = page.getByRole("spinbutton", { name: "Year" });
   await input.focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("2023");
+  await expect(page).toHaveURL(new RegExp(`anchor=${String(thisYear - 1)}`));
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/anchor=2023/);
+  await expect(input).toBeFocused();
   await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
 
   // The custom row: dates typed into the inputs, then Apply.
