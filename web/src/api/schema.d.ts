@@ -950,8 +950,9 @@ export interface components {
     parameters: {
         /**
          * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-         *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
-         *     guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+         *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+         *     access setting, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
+         *     anything is read); the admin every kind and range.
          */
         Timeframe: components["schemas"]["TimeframeKind"];
         /**
@@ -1433,8 +1434,9 @@ export interface operations {
             query: {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
-                 *     guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 *     access setting, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
+                 *     anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1481,8 +1483,9 @@ export interface operations {
             query: {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
-                 *     guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 *     access setting, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
+                 *     anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1529,8 +1532,9 @@ export interface operations {
             query: {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
-                 *     guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 *     access setting, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
+                 *     anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1577,8 +1581,9 @@ export interface operations {
             query: {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
-                 *     guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 *     access setting, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
+                 *     anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1621,8 +1626,9 @@ export interface operations {
             query: {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
-                 *     guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 *     access setting, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
+                 *     anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**
@@ -1665,8 +1671,9 @@ export interface operations {
             query: {
                 /**
                  * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the
-                 *     guestTimeframes setting (403 otherwise, before anything is read); the admin every kind.
+                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 *     access setting, and only a custom range that spans at least a month (ADR-0014; 403 otherwise, before
+                 *     anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
                 /**

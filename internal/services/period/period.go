@@ -26,30 +26,43 @@ func NewService(store persistence.SettingsStore) *Service {
 
 var unknownKind = &errs.ValidationError{Fields: []errs.FieldError{{Path: "timeframe", Rule: "enum"}}}
 
-// Authorize allows the admin every kind and a guest only the kinds in the guest_timeframes setting (ADR-0014
-// amendment); a hidden kind is errs.ErrForbidden. Every stats operation (M7) calls it before it reads anything. A
-// kind that isn't one is a *errs.ValidationError naming "timeframe". It fails closed: a guest whose setting can't be
-// read gets an error (a 500), never the statistics.
-func (s *Service) Authorize(ctx context.Context, kind timeframe.Kind) error {
-	if !kind.Valid() {
+// Authorize allows the admin every timeframe, and a guest only a kind in the guest_timeframes setting (ADR-0014
+// amendment) and only a custom range that spans at least a month (ADR-0014 amendment 2026-12-13); a refusal is
+// errs.ErrForbidden. Every stats operation (M7) calls it with the parsed timeframe before it reads anything. A kind
+// that isn't one is a *errs.ValidationError naming "timeframe". It fails closed: a guest whose setting can't be read
+// gets an error (a 500), never the statistics.
+func (s *Service) Authorize(ctx context.Context, spec timeframe.Spec) error {
+	if !spec.Kind.Valid() {
 		return unknownKind
 	}
 	if access.RoleOf(ctx) == access.Admin {
 		return nil
 	}
+	shown, err := s.guestKinds(ctx)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(shown, spec.Kind) {
+		return fmt.Errorf("period: %s is hidden from guests: %w", spec.Kind, errs.ErrForbidden)
+	}
+	if spec.ShorterThanAMonth() {
+		return fmt.Errorf("period: a guest's custom range spans less than a month: %w", errs.ErrForbidden)
+	}
+	return nil
+}
+
+// guestKinds reads the guest_timeframes setting. Its errors never wrap a typed one: an unset setting is a 500.
+func (s *Service) guestKinds(ctx context.Context) ([]timeframe.Kind, error) {
 	raw, err := s.store.Setting(ctx, persistence.SettingGuestTimeframes)
 	if errors.Is(err, errs.ErrNotFound) {
-		return fmt.Errorf("period: %s is unset", persistence.SettingGuestTimeframes) // not a 404
+		return nil, fmt.Errorf("period: %s is unset", persistence.SettingGuestTimeframes) // not a 404
 	}
 	if err != nil {
-		return fmt.Errorf("period: read %s: %w", persistence.SettingGuestTimeframes, err)
+		return nil, fmt.Errorf("period: read %s: %w", persistence.SettingGuestTimeframes, err)
 	}
 	var shown []timeframe.Kind
 	if err := json.Unmarshal(raw, &shown); err != nil {
-		return fmt.Errorf("period: %s is malformed (%T)", persistence.SettingGuestTimeframes, err)
+		return nil, fmt.Errorf("period: %s is malformed (%T)", persistence.SettingGuestTimeframes, err)
 	}
-	if !slices.Contains(shown, kind) {
-		return fmt.Errorf("period: %s is hidden from guests: %w", kind, errs.ErrForbidden)
-	}
-	return nil
+	return shown, nil
 }

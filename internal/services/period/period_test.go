@@ -37,6 +37,38 @@ func seeded(t *testing.T) *sqlite.Store {
 
 func asAdmin(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }
 
+// spec is a parsed timeframe of kind; a custom range spans March 2025, a month.
+func spec(t *testing.T, kind timeframe.Kind) timeframe.Spec {
+	t.Helper()
+	var anchor, from, to string
+	switch kind {
+	case timeframe.Day:
+		anchor = "2025-03-14"
+	case timeframe.Week:
+		anchor = "2025-W11"
+	case timeframe.Month:
+		anchor = "2025-03"
+	case timeframe.Year:
+		anchor = "2025"
+	case timeframe.Custom:
+		from, to = "2025-03-01", "2025-03-31"
+	}
+	s, err := timeframe.Parse(kind, anchor, from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func custom(t *testing.T, from, to string) timeframe.Spec {
+	t.Helper()
+	s, err := timeframe.Parse(timeframe.Custom, "", from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 func setGuestKinds(t *testing.T, store *sqlite.Store, kinds ...string) {
 	t.Helper()
 	if kinds == nil {
@@ -54,7 +86,7 @@ func TestAuthorizePerKind(t *testing.T) {
 	check := func(shown []timeframe.Kind) {
 		t.Helper()
 		for _, k := range timeframe.Kinds() {
-			err := svc.Authorize(t.Context(), k)
+			err := svc.Authorize(t.Context(), spec(t, k))
 			if slices.Contains(shown, k) {
 				if err != nil {
 					t.Errorf("a guest, %s shown: %v, want allowed", k, err)
@@ -62,7 +94,7 @@ func TestAuthorizePerKind(t *testing.T) {
 			} else if !errors.Is(err, errs.ErrForbidden) {
 				t.Errorf("a guest, %s hidden: %v, want ErrForbidden", k, err)
 			}
-			if err := svc.Authorize(asAdmin(t), k); err != nil {
+			if err := svc.Authorize(asAdmin(t), spec(t, k)); err != nil {
 				t.Errorf("the admin, %s: %v, want allowed", k, err)
 			}
 		}
@@ -85,7 +117,7 @@ func TestAuthorizeRefusesAnUnknownKind(t *testing.T) {
 	for _, ctx := range []context.Context{t.Context(), asAdmin(t)} {
 		for _, k := range []timeframe.Kind{"", "decade", "All-Time"} {
 			var ve *errs.ValidationError
-			if err := svc.Authorize(ctx, k); !errors.As(err, &ve) ||
+			if err := svc.Authorize(ctx, timeframe.Spec{Kind: k}); !errors.As(err, &ve) ||
 				ve.Fields[0] != (errs.FieldError{Path: "timeframe", Rule: "enum"}) {
 				t.Fatalf("kind %q (%s): %v, want a 400 naming timeframe", k, access.RoleOf(ctx), err)
 			}
@@ -112,18 +144,46 @@ func TestAuthorizeFailsClosed(t *testing.T) {
 		"not a list": {value: json.RawMessage(`"all-time"`)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := period.NewService(st).Authorize(t.Context(), timeframe.AllTime)
+			err := period.NewService(st).Authorize(t.Context(), spec(t, timeframe.AllTime))
 			var ve *errs.ValidationError
 			if err == nil || errors.Is(err, errs.ErrNotFound) || errors.As(err, &ve) {
 				t.Fatalf("Authorize = %v, want an internal error", err)
 			}
-			if err := period.NewService(st).Authorize(asAdmin(t), timeframe.Day); err != nil {
+			if err := period.NewService(st).Authorize(asAdmin(t), spec(t, timeframe.Day)); err != nil {
 				t.Fatalf("the admin reads no setting: %v", err)
 			}
 		})
 	}
 	st := brokenStore{value: json.RawMessage(`["decade","year"]`)}
-	if err := period.NewService(st).Authorize(t.Context(), timeframe.Year); err != nil {
+	if err := period.NewService(st).Authorize(t.Context(), spec(t, timeframe.Year)); err != nil {
 		t.Fatalf("a known kind next to an unknown one: %v", err)
+	}
+}
+
+// A guest's custom range spans at least a month (ADR-0014 amendment 2026-12-13); a shorter one is refused even when
+// custom ranges are shown. The admin may use any range.
+func TestAuthorizeGuestCustomRangeSpansAMonth(t *testing.T) {
+	store := seeded(t)
+	setGuestKinds(t, store, "custom")
+	svc := period.NewService(store)
+	for _, c := range []struct {
+		from, to string
+		allowed  bool
+	}{
+		{"2025-03-14", "2025-04-13", true},
+		{"2025-03-01", "2025-12-31", true},
+		{"2025-03-14", "2025-04-12", false},
+		{"2025-03-14", "2025-03-14", false},
+	} {
+		err := svc.Authorize(t.Context(), custom(t, c.from, c.to))
+		if c.allowed && err != nil {
+			t.Errorf("a guest, %s to %s: %v, want allowed", c.from, c.to, err)
+		}
+		if !c.allowed && !errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("a guest, %s to %s: %v, want ErrForbidden", c.from, c.to, err)
+		}
+		if err := svc.Authorize(asAdmin(t), custom(t, c.from, c.to)); err != nil {
+			t.Errorf("the admin, %s to %s: %v, want allowed", c.from, c.to, err)
+		}
 	}
 }
