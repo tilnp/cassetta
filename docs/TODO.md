@@ -2616,7 +2616,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] 7. Web: the all-time stats block: totals and days tiles; the listening-time button (minutes → hours → days,
       starts in minutes, name says what a press does, `aria-live`); streak dates only when given. Tests: every
       tile, the cycle and its announcement, dates present and absent, the skeleton
-- [ ] 8. Web: the heatmap (last 53 weeks to `today`, levels by quartile, month and weekday labels, legend; one tab
+- [x] 8. Web: the heatmap (last 53 weeks to `today`, levels by quartile, month and weekday labels, legend; one tab
       stop, arrows/Home/End move the focused day, tooltip and live announcement). Tests: the grid's first and last
       day, levels, keyboard moves and edges, the announcement, nothing rendered when the viewer may not see it
 - [ ] 9. Web: the top list cards (artists and albums: lead tile + 9 rows; tracks: 10 rows; rank 1 in accent;

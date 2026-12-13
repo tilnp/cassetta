@@ -88,6 +88,14 @@ describe("design tokens", () => {
     ["light", light],
     ["dark", dark],
   ] as const) {
+    // The heatmap's ramp (docs/design.md): each step further from heat-0 than the one before, so more plays always
+    // read as more, and its ends 4.5:1 apart.
+    it(`heat-0 to heat-4 form a ramp in the ${scheme} scheme`, () => {
+      const ramp = [0, 1, 2, 3, 4].map((i) => tokens.get(`heat-${String(i)}`) ?? "");
+      const from0 = ramp.map((c) => contrast(c, ramp[0] ?? ""));
+      for (let i = 1; i < ramp.length; i++) expect(from0[i]).toBeGreaterThan(from0[i - 1] ?? 0);
+      expect(from0[4]).toBeGreaterThanOrEqual(4.5);
+    });
     for (const [fg, bg, min] of pairs) {
       it(`${fg} on ${bg} meets ${String(min)}:1 in the ${scheme} scheme`, () => {
         expect(contrast(tokens.get(fg) ?? "", tokens.get(bg) ?? "")).toBeGreaterThanOrEqual(min);

@@ -1,0 +1,135 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+import { Heatmap, HeatmapSkeleton, levels } from "./Heatmap";
+
+// Sunday 13 December 2026: the last column is the week of Monday 7 December; 53 columns start Monday 8 Dec 2025.
+const TODAY = "2026-12-13";
+
+const days = [
+  { date: "2025-12-01", plays: 99, durationMs: 0 }, // before the window: not shown
+  { date: "2025-12-08", plays: 1, durationMs: 0 },
+  { date: "2026-06-01", plays: 2, durationMs: 0 },
+  { date: "2026-12-07", plays: 3, durationMs: 0 },
+  { date: "2026-12-13", plays: 40, durationMs: 0 },
+];
+
+const grid = () => screen.getByRole("grid", { name: "Plays per day, the last 53 weeks" });
+
+function active(): HTMLElement {
+  const id = grid().getAttribute("aria-activedescendant") ?? "";
+  const cell = document.getElementById(id);
+  if (!cell) throw new Error(`no active cell ${id}`);
+  return cell;
+}
+
+describe("levels", () => {
+  it("are 0 without plays, then the quartiles of the days with plays", () => {
+    const l = levels([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8].map(l)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    expect(levels([])(0)).toBe(0);
+    expect(levels([5])(5)).toBe(4);
+  });
+});
+
+describe("Heatmap", () => {
+  it("shows 53 weeks up to today in weekday rows, each day named with its plays", () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    const rows = within(grid()).getAllByRole("row");
+    expect(rows).toHaveLength(7);
+    const monday = within(rows[0] as HTMLElement).getAllByRole("gridcell");
+    expect(monday).toHaveLength(53);
+    expect(monday[0]).toHaveAccessibleName("Mon, 8 Dec 2025: 1 play");
+    expect(monday[52]).toHaveAccessibleName("Mon, 7 Dec 2026: 3 plays");
+    const sunday = within(rows[6] as HTMLElement).getAllByRole("gridcell");
+    expect(sunday[52]).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
+    expect(sunday[0]).toHaveAccessibleName("Sun, 14 Dec 2025: no plays");
+    expect(screen.queryByRole("gridcell", { name: /^Mon, 1 Dec 2025/ })).toBeNull();
+  });
+
+  it("leaves the days after today out of the last week", () => {
+    render(<Heatmap days={[]} today="2026-12-09" />);
+    const rows = within(grid()).getAllByRole("row");
+    expect(within(rows[2] as HTMLElement).getAllByRole("gridcell")).toHaveLength(53); // Wednesday, today
+    expect(within(rows[3] as HTMLElement).getAllByRole("gridcell")).toHaveLength(52); // Thursday
+  });
+
+  it("colours each day by its level", () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    expect(screen.getByRole("gridcell", { name: "Sun, 13 Dec 2026: 40 plays" })).toHaveAttribute(
+      "data-level",
+      "4",
+    );
+    expect(screen.getByRole("gridcell", { name: "Tue, 9 Dec 2025: no plays" })).toHaveAttribute(
+      "data-level",
+      "0",
+    );
+  });
+
+  it("is one tab stop; the arrows move the focused day, Home and End go to its week's ends", async () => {
+    render(
+      <>
+        <button type="button">before</button>
+        <Heatmap days={days} today={TODAY} />
+        <button type="button">after</button>
+      </>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "before" }));
+    await userEvent.tab();
+    expect(grid()).toHaveFocus();
+    expect(active()).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
+    await userEvent.keyboard("{ArrowRight}"); // the last day stays
+    expect(active()).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(active()).toHaveAccessibleName("Sun, 6 Dec 2026: no plays");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(active()).toHaveAccessibleName("Sat, 5 Dec 2026: no plays");
+    await userEvent.keyboard("{Home}");
+    expect(active()).toHaveAccessibleName("Mon, 30 Nov 2026: no plays");
+    await userEvent.keyboard("{ArrowDown}{End}");
+    expect(active()).toHaveAccessibleName("Sun, 6 Dec 2026: no plays");
+    await userEvent.keyboard("{ArrowRight}{Home}");
+    expect(active()).toHaveAccessibleName("Mon, 7 Dec 2026: 3 plays");
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "after" })).toHaveFocus();
+  });
+
+  it("stops at the first day", async () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    act(() => {
+      grid().focus();
+    });
+    for (let i = 0; i < 60; i++) fireEvent.keyDown(grid(), { key: "ArrowLeft" });
+    await userEvent.keyboard("{Home}");
+    expect(active()).toHaveAccessibleName("Mon, 8 Dec 2025: 1 play");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(active()).toHaveAccessibleName("Mon, 8 Dec 2025: 1 play");
+  });
+
+  it("shows the focused or hovered day in a tooltip", async () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => {
+      grid().focus();
+    });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Sun, 13 Dec 2026 · 40 plays");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Sat, 12 Dec 2026 · no plays");
+    fireEvent.mouseEnter(screen.getByRole("gridcell", { name: "Mon, 7 Dec 2026: 3 plays" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Mon, 7 Dec 2026 · 3 plays");
+  });
+
+  it("has a legend from less to more", () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    expect(screen.getByText("Less")).toBeInTheDocument();
+    expect(screen.getByText("More")).toBeInTheDocument();
+  });
+});
+
+describe("HeatmapSkeleton", () => {
+  it("is the card with a block the grid's size", () => {
+    const { container } = render(<HeatmapSkeleton />);
+    expect(screen.getByRole("heading", { name: "Activity" })).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-skeleton='heatmap-grid']")).toHaveLength(1);
+  });
+});
