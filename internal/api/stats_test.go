@@ -14,6 +14,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/access"
 	domainlisten "github.com/tilnp/cassetta/internal/domain/listen"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/period"
@@ -141,7 +142,7 @@ func TestStatsThroughTheAPI(t *testing.T) {
 			Plays int64
 		}
 	}
-	getStats(t, h, "/api/stats/heatmap?timeframe=month&anchor=2025-01", false, &heat)
+	getStats(t, h, "/api/stats/heatmap?timeframe=month&anchor=2025-01", true, &heat)
 	if len(heat.Days) != 5 || heat.Days[0].Date != "2025-01-01" || heat.Days[4].Date != "2025-01-06" {
 		t.Fatalf("heatmap: %+v", heat)
 	}
@@ -240,6 +241,25 @@ func TestStatsGuestShortCustomRangeIs403(t *testing.T) {
 	}
 	if code := getStats(t, h, short, true, nil); code != http.StatusOK {
 		t.Errorf("the admin's short range: %d, want 200", code)
+	}
+}
+
+// A guest's heatmap is 403 until the admin turns guest_heatmap on (off by default); the admin's is 200
+// (ADR-0014 amendment 2026-12-13).
+func TestStatsGuestHeatmapIs403UntilTurnedOn(t *testing.T) {
+	h, store := statsHandlerStore(t)
+	target := "/api/stats/heatmap?timeframe=all-time"
+	if code := getStats(t, h, target, false, nil); code != http.StatusForbidden {
+		t.Errorf("a guest, heatmap off: %d, want 403", code)
+	}
+	if code := getStats(t, h, target, true, nil); code != http.StatusOK {
+		t.Errorf("the admin: %d, want 200", code)
+	}
+	if err := store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`true`)); err != nil {
+		t.Fatal(err)
+	}
+	if code := getStats(t, h, target, false, nil); code != http.StatusOK {
+		t.Errorf("a guest, heatmap on: %d, want 200", code)
 	}
 }
 

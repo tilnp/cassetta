@@ -2435,17 +2435,17 @@ id only for the admin, and clearer guest access (one control per timeframe kind,
 span for a guest's custom range), enforced server-side and exposed through `GET /api/viewer` for M8b. ADR-0012,
 ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, then the code, then `make check`.
 
-- [ ] O1. `timeframe.Spec.ShorterThanAMonth`: a custom range is shorter than a month when its last day comes before
+- [x] O1. `timeframe.Spec.ShorterThanAMonth`: a custom range is shorter than a month when its last day comes before
       the day before the same day of the next month (that month's last day when it has no such day: from Jan 31
       the range must reach Feb 27, Feb 28 in a leap year). Test: the boundaries (Jan 1–30 short, Jan 1–31 not;
       Mar 14–Apr 12 short, Apr 13 not; Jan 31 in a common and a leap year; December into the next year; a start in
       9999-12 is always short); no other kind is ever short
-- [ ] O2. `SettingsStore.SetSettings`: several settings in one transaction. Tests (sqlite): both stored; a value
+- [x] O2. `SettingsStore.SetSettings`: several settings in one transaction. Tests (sqlite): both stored; a value
       that isn't JSON stores neither
-- [ ] O3. `period.Authorize` takes the parsed `timeframe.Spec`: a guest's custom range shorter than a month is
+- [x] O3. `period.Authorize` takes the parsed `timeframe.Spec`: a guest's custom range shorter than a month is
       `errs.ErrForbidden` (403); the admin's isn't. Tests: period (guest short, guest a month, admin short); stats
       (a guest's short custom range reads nothing); API (403 problem)
-- [ ] O4. The setting `guest_heatmap` (JSON bool, seeded `false`) and `period.AuthorizeHeatmap`: a guest without it
+- [x] O4. The setting `guest_heatmap` (JSON bool, seeded `false`) and `period.AuthorizeHeatmap`: a guest without it
       gets 403 from `GET /api/stats/heatmap`, fail closed when it is unset or malformed; the admin always may.
       Tests: seed (default, kept), period (each case), stats (refused before anything is read), API (403)
 - [ ] O5. Spec first: `Settings.guestAccess {timeframes, heatmap}` replaces `guestTimeframes`, and
