@@ -8,6 +8,7 @@ import { expectAccessible, signIn } from "./helpers";
 const guestPages: [string, string][] = [
   ["/", "Overview"],
   ["/login", "Sign in"],
+  ["/settings", "Settings"],
   ["/no/such/page", "Page not found"],
 ];
 const adminPages: [string, string][] = [
@@ -58,11 +59,11 @@ test("the tab order follows the page and focus is visible", async ({ page }) => 
   const nav = page.getByRole("navigation", { name: "Main" });
   await page.keyboard.press("Tab"); // skip link
   await page.keyboard.press("Tab");
-  await expect(nav.getByRole("link", { name: "Overview" })).toBeFocused();
+  await expect(nav.getByRole("link", { name: "Home" })).toBeFocused();
   await page.keyboard.press("Tab");
-  const signInLink = nav.getByRole("link", { name: "Sign in" });
-  await expect(signInLink).toBeFocused();
-  const outline = await signInLink.evaluate((el) => {
+  const settings = nav.getByRole("link", { name: "Settings" });
+  await expect(settings).toBeFocused();
+  const outline = await settings.evaluate((el) => {
     const s = getComputedStyle(el);
     return `${s.outlineStyle} ${s.outlineWidth}`;
   });
@@ -76,14 +77,17 @@ test("the admin signs in and out with the keyboard alone", async ({ page }) => {
   await page.keyboard.type(adminPassword);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
-  const signOut = page
+  await page
     .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Settings" })
+    .focus();
+  await page.keyboard.press("Enter");
+  const signOut = page
+    .getByRole("region", { name: "Account" })
     .getByRole("button", { name: "Sign out" });
   await signOut.focus();
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Sign in" }),
-  ).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
 test("reduced motion stops the skeleton's animation", async ({ page }) => {

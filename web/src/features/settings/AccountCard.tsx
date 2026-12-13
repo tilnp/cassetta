@@ -1,0 +1,35 @@
+import { genericFailure } from "../../api/messages";
+import { useLogout } from "../../api/session";
+import { Button, Card } from "../../components/ui";
+
+// A failed sign-out must say so: the admin may walk away from a shared computer believing it worked (review finding 3).
+function signOutFailure(error: unknown): string {
+  const text = genericFailure(error);
+  return `Couldn't sign out: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+// AccountCard is where the admin signs out (docs/design.md: signing in and out lives only in Settings). Signing out
+// leaves the viewer on this page, now the guest's.
+export function AccountCard() {
+  const logout = useLogout();
+  return (
+    <Card title="Account" headingId="settings-signout">
+      <p className="text-muted mb-3 text-sm">You're signed in as the admin.</p>
+      <div className="flex flex-col items-start gap-2">
+        <Button
+          disabled={logout.isPending}
+          onClick={() => {
+            logout.mutate();
+          }}
+        >
+          Sign out
+        </Button>
+        {logout.isError && (
+          <p role="alert" className="text-danger text-sm">
+            {signOutFailure(logout.error)}
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}

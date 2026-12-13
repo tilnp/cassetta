@@ -11,8 +11,9 @@ test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Sign in" })
+    .getByRole("link", { name: "Settings" })
     .click();
+  await page.getByRole("main").getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("Password").fill(adminPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Set up Cassetta" })).toBeVisible();

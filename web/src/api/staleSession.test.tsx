@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
@@ -15,11 +15,14 @@ describe("a session that has ended on the server", () => {
     useSyncs();
     server.use(http.get("/api/settings", () => problem(401)));
     renderAt("/settings");
-    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Sign in" })).toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
-    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+        "href",
+        "/login?next=%2Fsettings",
+      );
+    });
+    expect(screen.queryByRole("region", { name: "ListenBrainz account" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
 
   it("does the same on a mutation's 401", async () => {
@@ -30,9 +33,9 @@ describe("a session that has ended on the server", () => {
       http.get("/api/settings", () => new Promise<never>(() => undefined)),
       http.delete("/api/session", () => problem(401)),
     );
-    renderAt("/");
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    await userEvent.click(await within(nav).findByRole("button", { name: "Sign out" }));
-    expect(await within(nav).findByRole("link", { name: "Sign in" })).toBeInTheDocument();
+    renderAt("/settings");
+    const account = await screen.findByRole("region", { name: "Account" });
+    await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
   });
 });
