@@ -2623,7 +2623,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       initials placeholders; a track's credit list, else its artist); "Show more" (entries 11–50, skeleton rows,
       focus to row 11, "Showing 50 of N artists" announced) and "Show less"; "View all" when total > 10. Tests:
       each list, show more/less with focus and announcement, view all's link keeps the timeframe, empty and error
-- [ ] 10. Web: `/top/artists|albums|tracks`: the picker, tabs as links, 50 rows a page (`?page=`), the pager
+- [x] 10. Web: `/top/artists|albums|tracks`: the picker, tabs as links, 50 rows a page (`?page=`), the pager
       (previous, compact page list, next, "N artists"), ranks continuing. Tests: tabs, paging, a page past the end,
       the timeframe kept
 - [ ] 11. Web: the homepage put together: one empty state for a guest without timeframes; the stats block only
