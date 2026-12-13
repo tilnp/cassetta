@@ -2384,7 +2384,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
 - [x] R3. Display preference: `src/theme.ts` reads and stores System/Light/Dark in `localStorage`, an unknown stored
       value is System, applying sets or clears `data-scheme` on the root as the app starts. Tests: read, write,
       apply, the invalid value
-- [ ] R4. Icons (`src/components/icons.tsx`, inline SVG, square caps): cassette, bars, sliders, tray-in, sun, moon,
+- [x] R4. Icons (`src/components/icons.tsx`, inline SVG, square caps): cassette, bars, sliders, tray-in, sun, moon,
       half-disc, alert, chevron-left. Test: every icon is an `aria-hidden` SVG in `currentColor`
 - [ ] R5. Shell: `header` (banner) with the brand mark, `nav "Main"` as the rail (≥ 768 px) and the bottom bar,
       items Home and Settings for everyone with tooltip labels, Settings active under `/import`; sign in and out
