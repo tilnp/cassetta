@@ -2635,8 +2635,13 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       changes the guest access, then puts the default back). A hidden entity can't be hidden in the browser before
       M11's edits: until then `internal/api` TestStatsThroughTheAPI and TestStatsTrackCreditForGuests plus the
       services' Leaves…Hidden…Out tests cover the guest's lists and counts; M11 adds the Playwright case.
-- [ ] 13. Playwright: keyboard (picker, heatmap, show more) and axe on the homepage and the full chart, both
-      schemes, desktop and phone; the skeleton geometry case for the homepage
+- [x] 13. Playwright: keyboard (picker, heatmap, show more) and axe on the homepage and the full chart, both
+      schemes, desktop and phone; the skeleton geometry case for the homepage. Done in `e2e/tests/home.spec.ts`
+      and `a11y.spec.ts`. The geometry case found three jumps, fixed: the streak tiles' dates line (now reserved,
+      empty without dates), a skeleton margin collapsing into it, and the heatmap legend's line height; while the
+      viewer loads, the overview's skeleton now guesses from the role (the admin always has the heatmap) and the
+      address (the stepper), and the full chart's has its tabs and card. A list card keeps its place and width,
+      not its height: that follows its entries.
 - [ ] 14. Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against
       the container started with an empty `/data`
 - [ ] 15. Review: `/code-review` of the branch, `/security-review` (guest visibility), each finding fixed test
