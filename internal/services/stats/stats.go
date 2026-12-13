@@ -89,8 +89,8 @@ type scope struct {
 }
 
 // resolve checks the query's timeframe (a 400), authorizes it for the caller (a 403 for a guest's hidden kind or
-// short custom range) and only then reads: the zone, the clock's today in it, and the current account.
-// Any extra checks (the heatmap's) run after the timeframe's, still before the reads.
+// custom range that isn't whole months) and only then reads: the zone, the clock's today in it, and the current
+// account. Any extra checks (the heatmap's) run after the timeframe's, still before the reads.
 func (s *Service) resolve(ctx context.Context, q Query, checks ...func(context.Context) error) (scope, error) {
 	spec, err := timeframe.Parse(q.Timeframe, q.Anchor, q.From, q.To)
 	if err != nil {

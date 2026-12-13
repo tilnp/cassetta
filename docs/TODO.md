@@ -2593,7 +2593,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] 1. Guest access in two groups, *Periods* (hint: shared by the overview and Rewind) and *Revealing details*
       (the heatmap). Tests: `GuestAccessCard.test.tsx` finds both groups by name, the kinds in the first and the
       heatmap in the second; the saved body is unchanged
-- [ ] 2. Rename `TestStatsGuestShortCustomRangeIs403` to `TestStatsGuestCustomRangeOfPartMonthsIs403` (the
+- [x] 2. Rename `TestStatsGuestShortCustomRangeIs403` to `TestStatsGuestCustomRangeOfPartMonthsIs403` (the
       whole-month rule; its comment too). Done when `go test ./internal/api` passes and the old name is gone
 - [ ] 3. Spec first: `Viewer.today` (the configured zone's local date, for both roles: the current period and the
       stepper's end); the viewer's description says why it has no search field. `period.Service` reads the zone
