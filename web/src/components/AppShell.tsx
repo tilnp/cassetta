@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router";
+
+import { CassetteIcon } from "./icons";
 
 interface Props {
   nav: ReactNode;
@@ -6,33 +9,42 @@ interface Props {
   children?: ReactNode;
 }
 
-// The page frame: skip link, header with the main navigation, the main content and a footer (ADR-0005 landmarks).
+// The page frame (docs/design.md, ADR-0005 landmarks): a skip link; the header (banner) holding the brand mark; the
+// main navigation, a 64 px rail at the left from 768 px up and a bottom bar on phones; the main content; a footer
+// with the version. The header sits at the top of the rail on wide screens and is a top bar on phones.
 export function AppShell({ nav, version, children }: Props) {
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-16">
       <a
         href="#main"
-        className="bg-accent text-accent-fg sr-only rounded px-3 py-2 focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50"
+        className="bg-accent text-accent-fg sr-only rounded-md px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
       >
         Skip to content
       </a>
-      <header className="border-border bg-surface border-b">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <span className="text-lg font-semibold tracking-tight">Cassetta</span>
-          <nav aria-label="Main" className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2">
-            {nav}
-          </nav>
-        </div>
+      <header className="border-border bg-surface flex h-12 items-center border-b px-4 md:fixed md:top-0 md:left-0 md:z-30 md:h-16 md:w-16 md:justify-center md:border-r md:border-b-0 md:px-0">
+        <Link
+          to="/"
+          className="text-fg flex items-center gap-2 rounded-md p-1 font-semibold tracking-tight"
+        >
+          <CassetteIcon size={28} className="text-accent" />
+          <span className="md:sr-only">Cassetta</span>
+        </Link>
       </header>
+      <nav
+        aria-label="Main"
+        className="border-border bg-surface fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:top-16 md:left-0 md:w-16 md:border-t-0 md:border-r md:pb-0"
+      >
+        {nav}
+      </nav>
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none"
+        className="mx-auto w-full max-w-300 flex-1 px-4 py-6 outline-none md:px-6 md:py-8 lg:px-8"
       >
         {children}
       </main>
-      <footer className="border-border text-muted border-t">
-        <div className="mx-auto max-w-6xl px-4 py-3 text-sm">Cassetta {version}</div>
+      <footer className="text-muted mx-auto w-full max-w-300 px-4 pb-6 text-xs md:px-6 lg:px-8">
+        Cassetta {version}
       </footer>
     </div>
   );

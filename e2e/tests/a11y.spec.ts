@@ -59,6 +59,8 @@ test("the tab order follows the page and focus is visible", async ({ page }) => 
   const nav = page.getByRole("navigation", { name: "Main" });
   await page.keyboard.press("Tab"); // skip link
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Cassetta" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(nav.getByRole("link", { name: "Home" })).toBeFocused();
   await page.keyboard.press("Tab");
   const settings = nav.getByRole("link", { name: "Settings" });

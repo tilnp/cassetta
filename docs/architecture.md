@@ -165,7 +165,8 @@ Tailwind 4 over design tokens ([design.md](design.md)): CSS variables in `src/st
 `light-dark()` pair that the root's `color-scheme` picks (the system's, or the viewer's choice in `data-scheme`);
 Tailwind's palette is switched off, so a color utility can only name a token, and a test checks every token's WCAG
 AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP allows only the
-bundled CSS. `AppShell` is the frame of every page: skip link, header with the main navigation, main, footer with
+bundled CSS. `AppShell` is the frame of every page ([design.md](design.md)): skip link, the header (banner) with the brand
+mark, the main navigation (a rail at the left from 768 px up, a bottom bar on phones), main, footer with
 the version from the bootstrap element. Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview, `/login`, `/setup`,
 `/import`, `/settings`; any other path is the not-found page (the server serves the shell for every non-API path).
 Each page's `Page` sets its one h1 and the document title. `src/components/ViewState.tsx` renders the view states

@@ -2394,7 +2394,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
       admin's; the theme choice applies and persists; sign out and its failure; a 401 turns the page into the
       guest's; the navigation's items and active item; Playwright flows moved to Settings (auth, first-run, import,
       tab order, keyboard sign in and out, axe on the guest's settings)
-- [ ] R6. Shell visuals: `header` (banner) with the brand mark, `nav "Main"` as the rail (≥ 768 px) and the bottom
+- [x] R6. Shell visuals: `header` (banner) with the brand mark, `nav "Main"` as the rail (≥ 768 px) and the bottom
       bar on phones, icon tiles with their names as tooltips (captions on phones), the active bar. Tests: the
       landmarks (the banner holds the brand mark link, the navigation is separate); each item has its icon and
       name; Playwright: on a phone viewport the bottom bar is the `Main` navigation and stays in view
