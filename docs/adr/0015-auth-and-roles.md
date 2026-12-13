@@ -1,6 +1,7 @@
 # 0015. Authentication and roles
 
-- **Status:** Accepted; amended 2026-12-07 for M4 (see [Amendment](#amendment-2026-12-07-m4-details))
+- **Status:** Accepted; amended 2026-12-07 for M4 (see [Amendment](#amendment-2026-12-07-m4-details)) and
+  2026-12-13 (see [Amendment](#amendment-2026-12-13-guest-access-enforced-and-exposed))
 - **Date:** 2026-12-04
 
 ## Context
@@ -112,3 +113,18 @@ The decision above left the parameters open. M4 fixes them; each is checked by a
   409s).
 - **Logs:** a failed or rate-limited login is logged without the client address or anything submitted; a success is
   logged without the token.
+
+## Amendment (2026-12-13): guest access, enforced and exposed
+
+Owner decisions on PR #11 (M8a review); the rules themselves are in ADR-0014's and ADR-0012's amendments of the
+same day.
+
+- **Enforced in the services:** `services/period` decides every guest-access rule: the timeframe kinds
+  (`guest_timeframes`), the minimum span of a guest's custom range (one month) and the heatmap (`guest_heatmap`).
+  Each statistic asks it before it reads anything; a refusal is 403; an unset or malformed setting fails closed
+  (500), never shows the statistic.
+- **Exposed to the frontend:** `GET /api/viewer` (security `[{}, {session: []}]`) answers what the current viewer
+  may use: the kinds, the heatmap, and the custom range's minimum span. The frontend builds its controls from it
+  and never reads `GET /api/settings` as a guest; the server's checks stay the authority.
+- **One write:** `PUT /api/settings/guest-access` sets the kinds and the heatmap together in one transaction
+  (admin only, like every settings write).

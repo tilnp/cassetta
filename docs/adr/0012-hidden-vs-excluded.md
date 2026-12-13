@@ -1,7 +1,8 @@
 # 0012. Hidden vs excluded
 
 - **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-display-names)) and 2026-12-10
-  (see [Amendment](#amendment-2026-12-10-filed-under-a-hidden-artist-and-credits-for-guests))
+  (see [Amendment](#amendment-2026-12-10-filed-under-a-hidden-artist-and-credits-for-guests)) and 2026-12-13 (see
+  [Amendment](#amendment-2026-12-13-what-a-guest-sees-besides-entities))
 - **Date:** 2026-12-04
 
 ## Context
@@ -77,3 +78,14 @@ those would name a hidden artist where a guest sees it, against "a count never r
 
 Consequences: every response that shows a credit or a track title to guests (Rewind, search, entity pages) filters
 it in its service, with a test that a guest's answer leaves a hidden co-artist out and the admin's keeps it.
+
+## Amendment (2026-12-13): what a guest sees besides entities
+
+Owner decisions on PR #11 (M8a review). Hiding keeps entities from guests; two more things a guest sees are now
+the admin's choice or left out, so a guest learns no more of the owner's habits than the admin allows:
+
+- **The heatmap** (plays per day) is shown to guests only when the admin turns on `guest_heatmap` (off by
+  default); hidden entities' listens still count in it, excluded ones don't. Which timeframes a guest may use, and
+  the minimum span of a guest's custom range, are in ADR-0014's amendment of the same day.
+- **Error details:** the frontend shows a 5xx's `requestId` only to the admin, who can look it up in the server log;
+  a guest sees the generic message alone. The API still returns the `requestId` to every caller (ADR-0025).
