@@ -2368,6 +2368,46 @@ which the CSP allows). Playwright tests share one server and data directory, so 
   (above).
 - **Open:** none.
 
+### Restyle (owner, 2026-12-13, PR #11)
+
+The owner asked for the UI to be reworked before the merge: the reference app's layout (vertical sidebar, page
+structure) in Cassetta's own style. [docs/design.md](design.md) is the design, approved with the owner's changes
+(navigation of at most five items, the same on the rail and the phone's bottom bar; sign in and out only in
+Settings; Settings for guests with their display preference; Import under Settings → Data; the header holds the
+logo, the navigation is its own landmark). Only iteration-1 parts are built; the rest stays in the design doc.
+
+- [x] R1. `docs/design.md` with the owner's changes, and these slices
+- [ ] R2. Tokens: the new palette as `light-dark()` pairs, the root's `color-scheme` choosing one (`light dark`, or
+      `light`/`dark` from `data-scheme`); `accent-soft` added; radius and float-shadow tokens. Tests: the token test
+      reads each pair and checks every text pair (incl. `fg` and `accent` on `accent-soft`) in both schemes; axe
+      in both schemes stays green
+- [ ] R3. Display preference: `src/theme.ts` reads and stores System/Light/Dark in `localStorage`, an unknown stored
+      value is System, applying sets or clears `data-scheme` on the root as the app starts. Tests: read, write,
+      apply, the invalid value
+- [ ] R4. Icons (`src/components/icons.tsx`, inline SVG, square caps): cassette, bars, sliders, tray-in, sun, moon,
+      half-disc, alert, chevron-left. Test: every icon is an `aria-hidden` SVG in `currentColor`
+- [ ] R5. Shell: `header` (banner) with the brand mark, `nav "Main"` as the rail (≥ 768 px) and the bottom bar,
+      items Home and Settings for everyone with tooltip labels, Settings active under `/import`; sign in and out
+      leave the navigation. Tests: the landmarks; the items for a guest and the admin; the active item on `/`,
+      `/settings` and `/import`; no sign-in or sign-out control in the navigation
+- [ ] R6. Settings for everyone: the route is public; a guest sees Appearance and "Are you the owner? Sign in" and
+      never requests `/api/settings`; the admin sees Appearance, the admin sections, Data (a link to Import) and
+      Account (Sign out, its failure shown there). Tests: the guest's sections and requests; the admin's sections;
+      the theme choice applies and persists; sign out and its failure
+- [ ] R7. Settings section index: sticky anchor links on the left (≥ 1024 px), a row of links on phones; every
+      section has an `id`. Tests: the index lists exactly the viewer's sections and each link targets its section
+- [ ] R8. Components: buttons (primary, secondary, ghost, danger), inputs, cards, page header, view states (empty
+      with icon and buttons, error with the request id chip, offline and busy in `warning` tone). Tests: the existing
+      view-state and form tests stay green; the skeleton geometry check passes
+- [ ] R9. Pages: sign-in and setup as a centred card; Import under Settings (a "Settings / Data" back link, the
+      dropzone, the progress bar); Home's stat tiles and its empty states (the admin's import and sync as buttons; a
+      guest without statistics gets one empty state). Tests: the back link; the existing page tests
+- [ ] R10. Playwright: tab order (skip link, brand mark, Home, Settings), sign in and out with the keyboard through
+      Settings, axe on the guest's settings page, the phone layout (bottom bar is the `Main` navigation, no sign-in
+      control in it); every existing flow green
+- [ ] R11. Screenshots in `local/screenshots/restyle/` (not committed): admin and guest, desktop and phone, light
+      and dark
+
 ### M8b Homepage
 
 Sliced in detail when it starts. Known so far:
@@ -2376,6 +2416,9 @@ Sliced in detail when it starts. Known so far:
   the current viewer (guest or admin) may use: the allowed timeframe kinds now, other viewer capabilities later.
   Spec first; no admin setting in the response; covered by `TestEveryOperationIsGuarded`. The picker reads it, so
   its skeleton has the real number of buttons.
+- From the restyle (docs/design.md): the viewer answer also decides the navigation once Search (public search) and
+  Rewind (guest Rewind periods) exist; a guest with no timeframe kinds gets one empty state in place of the stats,
+  picker and lists; on phones the picker is a native select plus a stepper row, and its skeleton matches that.
 - [ ] Timeframe picker (guest-hidden kinds absent); its skeleton has the real number of buttons
 - [ ] Homepage: heatmap
 - [ ] Homepage: all-time stats (totals, streaks)
