@@ -1,10 +1,17 @@
 import { Link, NavLink, useNavigate } from "react-router";
 
+import { genericFailure } from "../api/messages";
 import { useLogout, useSession } from "../api/session";
 import { Skeleton } from "./ui";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded px-2 py-1 text-sm hover:text-accent ${isActive ? "text-fg font-semibold underline decoration-accent decoration-2 underline-offset-4" : "text-muted"}`;
+
+// A failed sign-out must say so: the admin may walk away from a shared computer believing it worked (review finding 3).
+function signOutFailure(error: unknown): string {
+  const text = genericFailure(error);
+  return `Couldn't sign out: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
 
 export function Nav() {
   const session = useSession();
@@ -34,7 +41,12 @@ export function Nav() {
           </>
         )}
       </ul>
-      <div className="flex items-center">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {logout.isError && (
+          <p role="alert" className="text-danger text-sm">
+            {signOutFailure(logout.error)}
+          </p>
+        )}
         {session.isPending ? (
           <Skeleton className="h-7 w-16" />
         ) : admin ? (
