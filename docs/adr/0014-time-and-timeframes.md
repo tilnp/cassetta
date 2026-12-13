@@ -108,6 +108,7 @@ heatmap, which shows plays per day whatever the timeframe.
   (M8b) the days active. The streaks' first and last days are dates of single days, so a guest gets them only with
   `guest_heatmap` on; without it they are null (`GET /api/stats/streaks`), decided by the same check as the heatmap
   (`services/period.AuthorizeHeatmap`), which fails closed (open question 35).
-- **Average daily plays (M8b):** the timeframe's plays divided by its calendar days, today included where the
-  timeframe reaches it and no day after today counted; for all time, the days from the first listen's local day to
-  today. Days without plays count (open question 36).
+- **Average daily plays (M8b):** the timeframe's plays divided by its calendar days, days without plays included.
+  A past timeframe counts all its days; the current one (it includes today) its days up to and including today, none
+  after; all time the days from the first listen's local day to today, both included (open question 36; the owner
+  confirmed the current-period rule on 2026-12-13).

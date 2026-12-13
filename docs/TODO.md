@@ -2553,8 +2553,8 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 - **Checks:** `make check` green on every push.
 - **PR:** https://github.com/tilnp/cassetta/pull/11, with its description updated.
 - **Next:** the owner reviews PR #11; M8b from main after the merge.
-- **Open:** one reading of question 36 for the owner to confirm in M8b. "Calendar days in the timeframe" is taken
-  as no day after today, so this month or this year is divided by its days so far.
+- **Open:** none. The owner confirmed question 36's reading on 2026-12-13: the current period is divided by its days
+  up to and including today, a past one by all its days.
 
 ### M8b Homepage
 
@@ -2576,8 +2576,8 @@ Sliced in detail when it starts. Known so far:
     says what a press does. `Totals.durationMs` has what it needs.
   - **All time also shows** days active, the longest streak and average daily plays. Average daily plays = total
     plays ÷ calendar days in the timeframe; for all time, from the first listen's local day to today (open question
-    36). Read here as: no day after today counts, so a timeframe that includes today (this month, this year) is
-    divided by its days up to today; a past timeframe by all its days, days without plays included.
+    36, confirmed by the owner on 2026-12-13): a past timeframe is divided by all its days; the current one (this
+    month, this year, a rolling preset) by its days up to and including today; days without plays count.
   - **Guests** (open question 35) always see the counts: days active and the streak lengths (and the average). A
     streak's first and last dates are null for a guest while `guest_heatmap` is off (built in O17); the homepage
     shows a streak's dates only when the API gives them.
@@ -2670,4 +2670,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 33 | A credit tie goes to the credit "heard first in the timeframe", compared by `local_ts` (the index covers it; ADR-0014's periods are `local_ts` ranges). In a DST fall-back hour `local_ts` runs backwards, so a credit played at 01:50 CEST loses the tie to one played 40 minutes later at 01:10 CET. Define "first" as local time (document it in ADR-0012), or compare `listened_at` (a row read per credit's first listen or a wider index; `make bench` decides)? | Local time (the earliest `local_ts`), recorded in ADR-0012; no code change (owner, 2026-12-10) | settled |
 | 34 | A guest's custom range must span at least a month (ADR-0014, 2026-12-13), but two month-long ranges a day apart differ by one day at each end, so a guest allowed custom ranges can still work out per-day plays with enough requests; and a month-long range in which only one day has plays (ending on the first listen's day, or across a gap) shows that day, as a month kind can. Accept it (custom ranges are off by default and the settings hint says what they reveal), or allow guests only ranges of whole calendar months? | A guest's custom range starts and ends on calendar-month boundaries, enforced server-side; a month with a single day of plays revealing that day is accepted (owner, 2026-12-13; ADR-0014 amendment; slices O14 to O16) | settled |
 | 35 | With the heatmap off for guests, should a guest still see per-day derived numbers: streaks (longest, current), days active, average daily plays? They reveal less than the heatmap, but more than the totals. | A guest always sees the counts (days active, streak lengths); streak start and end dates are hidden from guests while the heatmap is off (owner, 2026-12-13; ADR-0012 and ADR-0014 amendments; slice O17) | settled |
-| 36 | M8b's average daily plays: per calendar day (since the first listen, or the timeframe's days) or per active day? | Total plays ÷ calendar days in the timeframe; for all time, from the first listen to today (owner, 2026-12-13; ADR-0014 amendment; M8b) | settled |
+| 36 | M8b's average daily plays: per calendar day (since the first listen, or the timeframe's days) or per active day? | Total plays ÷ calendar days in the timeframe: a past period's full length, the current period's days up to and including today; for all time, from the first listen to today (owner, 2026-12-13, both answers; ADR-0014 amendment; M8b) | settled |
