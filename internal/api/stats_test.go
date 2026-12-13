@@ -231,23 +231,23 @@ func TestStatsGuestHiddenTimeframeIs403(t *testing.T) {
 	}
 }
 
-// A guest's custom range shorter than a month is 403 even when custom ranges are shown; a month is 200; the admin's
-// short range is 200 (ADR-0014 amendment 2026-12-13).
-func TestStatsGuestShortCustomRangeIs403(t *testing.T) {
+// A guest's custom range that isn't whole calendar months is 403 even when custom ranges are shown; a whole month is
+// 200; the admin's part-month range is 200 (ADR-0014 amendment 2026-12-13).
+func TestStatsGuestCustomRangeOfPartMonthsIs403(t *testing.T) {
 	h, store := statsHandlerStore(t)
 	if _, err := settings.NewService(store).SetGuestAccess(access.WithRole(t.Context(), access.Admin), settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: new(bool)}); err != nil {
 		t.Fatal(err)
 	}
-	short := "/api/stats/totals?timeframe=custom&from=2025-01-01&to=2025-01-30"
+	partMonth := "/api/stats/totals?timeframe=custom&from=2025-01-01&to=2025-01-30"
 	month := "/api/stats/totals?timeframe=custom&from=2025-01-01&to=2025-01-31"
-	if code := getStats(t, h, short, false, nil); code != http.StatusForbidden {
-		t.Errorf("a guest's short range: %d, want 403", code)
+	if code := getStats(t, h, partMonth, false, nil); code != http.StatusForbidden {
+		t.Errorf("a guest's part-month range: %d, want 403", code)
 	}
 	if code := getStats(t, h, month, false, nil); code != http.StatusOK {
-		t.Errorf("a guest's month: %d, want 200", code)
+		t.Errorf("a guest's whole month: %d, want 200", code)
 	}
-	if code := getStats(t, h, short, true, nil); code != http.StatusOK {
-		t.Errorf("the admin's short range: %d, want 200", code)
+	if code := getStats(t, h, partMonth, true, nil); code != http.StatusOK {
+		t.Errorf("the admin's part-month range: %d, want 200", code)
 	}
 }
 
