@@ -1,6 +1,5 @@
-import { Link } from "react-router";
-
-import { Card } from "../../components/ui";
+import { TrayInIcon } from "../../components/icons";
+import { ButtonLink, Card } from "../../components/ui";
 
 // DataCard gathers what brings data in and out: the export import now, backup and restore in M9.
 export function DataCard() {
@@ -10,9 +9,10 @@ export function DataCard() {
         Add your listening history from a ListenBrainz export (the zip from ListenBrainz's
         settings).
       </p>
-      <Link to="/import" className="text-accent underline underline-offset-2">
+      <ButtonLink to="/import">
+        <TrayInIcon size={16} />
         Import a ListenBrainz export
-      </Link>
+      </ButtonLink>
     </Card>
   );
 }

@@ -48,10 +48,10 @@ export function SetupPage() {
     run.isError && !fieldError && !(run.error instanceof ApiError && run.error.status === 409);
 
   return (
-    <Page title="Set up Cassetta">
+    <Page title="Set up Cassetta" narrow>
       <form
         onSubmit={submit}
-        className="border-border bg-surface flex max-w-md flex-col gap-4 rounded-lg border p-5"
+        className="border-border bg-surface flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
       >
         <p className="text-muted text-sm">
           Name the ListenBrainz account whose listens Cassetta shows. Then import its export or sync

@@ -43,7 +43,7 @@ describe("HomePage (until M8b)", () => {
     );
     expect(screen.getByRole("link", { name: "Sync from ListenBrainz" })).toHaveAttribute(
       "href",
-      "/settings",
+      "/settings#sync",
     );
   });
 
@@ -59,9 +59,9 @@ describe("HomePage (until M8b)", () => {
     useSession("guest");
     server.use(http.get("/api/stats/totals", () => problem(403)));
     renderAt("/");
-    expect(
-      await screen.findByRole("heading", { name: "No statistics to show" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nothing to show yet" })).toBeInTheDocument();
+    expect(screen.getByText("The owner hasn't made any statistics public.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "All time" })).toBeNull();
   });
 
   it("shows an error with the request id", async () => {
