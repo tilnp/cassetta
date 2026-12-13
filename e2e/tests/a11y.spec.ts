@@ -25,22 +25,51 @@ async function settled(page: Page, heading: string) {
   ).toHaveCount(0);
 }
 
-for (const [path, heading] of guestPages) {
-  test(`axe: ${path} as a guest`, async ({ page }) => {
-    await page.goto(path);
-    await settled(page, heading);
-    await expectAccessible(page);
+// At the desktop default and at a phone's width (the rail becomes the bottom bar, docs/design.md).
+for (const [size, viewport] of [
+  ["desktop", null],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test.describe(size, () => {
+    if (viewport) test.use({ viewport });
+
+    for (const [path, heading] of guestPages) {
+      test(`axe: ${path} as a guest`, async ({ page }) => {
+        await page.goto(path);
+        await settled(page, heading);
+        await expectAccessible(page);
+      });
+    }
+
+    for (const [path, heading] of adminPages) {
+      test(`axe: ${path} as the admin`, async ({ page }) => {
+        await signIn(page);
+        await page.goto(path);
+        await settled(page, heading);
+        await expectAccessible(page);
+      });
+    }
   });
 }
 
-for (const [path, heading] of adminPages) {
-  test(`axe: ${path} as the admin`, async ({ page }) => {
-    await signIn(page);
-    await page.goto(path);
-    await settled(page, heading);
-    await expectAccessible(page);
-  });
-}
+// Settings → Appearance: a chosen scheme wins over the system's, survives a reload, and System hands back.
+test("choosing Dark overrides a light system, and System follows it again", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/settings");
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await expect.poll(background).not.toBe(light);
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect.poll(background).not.toBe(light);
+  await expect(page.locator("html")).toHaveAttribute("data-scheme", "dark");
+
+  await page.getByRole("radio", { name: "System" }).check();
+  await expect.poll(background).toBe(light);
+  await expect(page.locator("html")).not.toHaveAttribute("data-scheme");
+});
 
 test("the skip link is the first stop and moves focus to the main content", async ({ page }) => {
   await page.goto("/");
