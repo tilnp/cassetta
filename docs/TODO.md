@@ -2525,7 +2525,7 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 - [x] O13. Docs: ADR-0014's amendment (a guest's custom range is whole calendar months; streak dates follow the
       heatmap setting, counts always shown; average daily plays), ADR-0012's, the digest, these slices, the M8b
       notes; questions 34 to 36 settled
-- [ ] O14. `timeframe.Spec.WholeMonths`: a custom range whose first day is a month's 1st and whose last day is a
+- [x] O14. `timeframe.Spec.WholeMonths`: a custom range whose first day is a month's 1st and whose last day is a
       month's last day. Test: one month, several, across a year, February in a common and a leap year; a day
       short or over at either end is not; no other kind is
 - [ ] O15. `period.Authorize`: a guest's custom range must be whole months (403 otherwise, before anything is read);
