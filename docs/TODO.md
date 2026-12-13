@@ -2629,9 +2629,12 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] 11. Web: the homepage put together: one empty state for a guest without timeframes; the stats block only
       with all time; the heatmap only when allowed; the empty homepage (no listens) with the admin's import and
       sync buttons; each region's loading, error and offline state. Tests: each viewer case, each state
-- [ ] 12. Playwright: guest vs admin (no admin controls for a guest; a kind the guest may not use absent from the
-      picker and refused by the API; a hidden entity absent from the guest's lists and counts; the heatmap only
-      with the toggle on)
+- [x] 12. Playwright: guest vs admin (no admin controls for a guest; a kind the guest may not use absent from the
+      picker and refused by the API; the heatmap and streak dates only with the toggle on; no periods → one empty
+      state). Done in `e2e/tests/guest-access.spec.ts`, its own project between import and the shared tests (it
+      changes the guest access, then puts the default back). A hidden entity can't be hidden in the browser before
+      M11's edits: until then `internal/api` TestStatsThroughTheAPI and TestStatsTrackCreditForGuests plus the
+      services' Leaves…Hidden…Out tests cover the guest's lists and counts; M11 adds the Playwright case.
 - [ ] 13. Playwright: keyboard (picker, heatmap, show more) and axe on the homepage and the full chart, both
       schemes, desktop and phone; the skeleton geometry case for the homepage
 - [ ] 14. Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against
