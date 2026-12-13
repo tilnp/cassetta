@@ -99,8 +99,8 @@ Iteration 1 therefore renders Home and Settings, for everyone.
   shown on hover and on keyboard focus; it stays in the accessibility tree either way. On phones it's the visible
   caption under the icon.
 - **Active item:** a 3 px `accent` bar on the rail's left edge beside the tile (on the bar's top edge on phones), the
-  tile tinted `accent-soft`, the icon `accent`; `aria-current="page"`. Settings is also active on pages that live
-  under it (`/import`).
+  tile tinted `accent-soft`, the icon `accent`; `aria-current="page"`. Settings is also active under `/import`, its
+  alias of Settings › Data.
 - **Hover:** tile `surface-2`, icon `fg`. Idle icons are `muted`.
 - **Badge** (M11): the Admin tile shows the number of staged edits as a small square-rounded badge at its top-right
   (`edit` on `edit-fg`, 11 px tabular), part of its accessible name ("Admin, 3 staged edits").
@@ -364,8 +364,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   tooltip and the announcement carry the number.
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
-- **Import (`/import`):** part of Settings → Data (the Settings tile is active, a "Settings / Data" back link above
-  the `h1`), on its own route because an upload in progress and its report (`?job=N`) are worth a URL. A dropzone
+- **Import:** the Data section of Settings (owner, PR #11: inside the settings layout like every other section, the
+  section index showing with Data marked); `/import` redirects to `/settings#data`, and the import in progress and
+  its report keep their job in the address (`/settings?job=N#data`). A dropzone
   card (dashed `control-border`, radius `lg`, the tray-in icon, "Drop the export
   zip here or choose a file", the limits in a caption); a chosen file becomes a row (name, size, Remove) and the
   primary "Upload"; the upload is a 6 px progress bar (radius 3, `accent` fill, percentage in tabular figures,
@@ -383,7 +384,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     custom range; week, day and the last 7 days say they reveal daily listening habits, custom range that a guest's
     spans at least a month; then the activity heatmap, which says it shows plays per day; one Save), *Sync* (last of the
     loaded sections: its run history is as long as it is, so nothing loaded below it moves), *Data* (Import: a short
-    description and a link to `/import`; backup and restore join it in M9) and *Account* (Sign out; a failed
+    the import itself, below; backup and restore join it in M9) and *Account* (Sign out; a failed
     sign-out says so in place).
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text
     plus icon, never colour alone).

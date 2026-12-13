@@ -2463,7 +2463,7 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
       7 / 30 / 365 days, custom range, each with its name; a hint on day, week and last 7 days that they reveal
       daily habits, on custom range that a guest's spans at least a month; a separate heatmap checkbox ("shows
       plays per day"); one save. Tests: order and hints, the saved body, the empty-list notice, a failure
-- [ ] O9. Web: the import inside Settings › Data (the settings page with its section index, Data marked when the
+- [x] O9. Web: the import inside Settings › Data (the settings page with its section index, Data marked when the
       address names it); `/import` redirects to `/settings#data`, keeping `?job=`. Tests: the Data section holds
       the upload form and follows `?job=`, the index marks Data for `#data`; `/import` and `/import?job=7`
       redirect; a guest at `/import` goes to sign in; Playwright's import flow from Settings › Data

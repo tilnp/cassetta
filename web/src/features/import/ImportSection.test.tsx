@@ -1,6 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useLocation } from "react-router";
 
 import {
   importJob,
@@ -9,7 +10,9 @@ import {
   useSettings,
   useSetup,
   useSyncs,
+  useTotals,
 } from "../../test/handlers";
+import { AppRoutes } from "../../AppRoutes";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -25,29 +28,47 @@ async function upload(file?: File) {
   await userEvent.click(screen.getByRole("button", { name: "Import" }));
 }
 
-describe("ImportPage", () => {
+// Where shows the router's address, so a test sees where the import put it.
+function Where() {
+  const { pathname, search, hash } = useLocation();
+  return <output aria-label="address">{pathname + search + hash}</output>;
+}
+
+const DATA = "/settings#data";
+
+describe("ImportSection (Settings › Data)", () => {
   beforeEach(() => {
     useSession("admin");
     useSetup(true);
+    useSettings();
+    useSyncs();
   });
 
-  it("lives under Settings → Data, with a way back", async () => {
-    renderAt("/import");
-    expect(await screen.findByRole("link", { name: "Settings / Data" })).toHaveAttribute(
-      "href",
-      "/settings#data",
-    );
+  it("is the Data section of the settings page, its index marking Data", async () => {
+    renderAt(DATA);
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    const data = await screen.findByRole("region", { name: "Data" });
+    expect(within(data).getByLabelText("ListenBrainz export (.zip)")).toBeInTheDocument();
+    expect(within(data).getByRole("button", { name: "Import" })).toBeInTheDocument();
+    const index = screen.getByRole("navigation", { name: "Settings sections" });
+    await waitFor(() => {
+      expect(within(index).getByRole("link", { name: "Data" })).toHaveAttribute(
+        "aria-current",
+        "location",
+      );
+    });
+    expect(within(index).getAllByRole("link", { current: "location" })).toHaveLength(1);
   });
 
   it("waits for a file", async () => {
-    renderAt("/import");
+    renderAt(DATA);
     expect(await screen.findByRole("button", { name: "Import" })).toBeDisabled();
     await choose();
     expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
   });
 
   it("refuses a file over 1 GiB before uploading it", async () => {
-    renderAt("/import");
+    renderAt(DATA);
     const big = zip();
     Object.defineProperty(big, "size", { value: 2 ** 30 + 1 });
     await upload(big);
@@ -86,8 +107,17 @@ describe("ImportPage", () => {
         );
       }),
     );
-    renderAt("/import");
+    renderAt(
+      DATA,
+      <>
+        <AppRoutes />
+        <Where />
+      </>,
+    );
     await upload();
+    expect(await screen.findByRole("status", { name: "address" })).toHaveTextContent(
+      "/settings?job=7#data",
+    );
     const report = await screen.findByRole(
       "region",
       { name: "Import finished" },
@@ -111,7 +141,7 @@ describe("ImportPage", () => {
         HttpResponse.json(importJob({ status: "running", total: 400, listens: 100 })),
       ),
     );
-    renderAt("/import?job=7");
+    renderAt("/settings?job=7#data");
     const bar = await screen.findByRole("progressbar", { name: "Import progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "25");
     expect(screen.getByText("100 of 400 listens")).toBeInTheDocument();
@@ -129,7 +159,7 @@ describe("ImportPage", () => {
         ),
       ),
     );
-    renderAt("/import?job=7");
+    renderAt("/settings?job=7#data");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "More than 1,000 lines are malformed; nothing was imported.",
     );
@@ -137,7 +167,7 @@ describe("ImportPage", () => {
 
   it("says an import id that doesn't exist is not found", async () => {
     server.use(http.get("/api/imports/99", () => problem(404)));
-    renderAt("/import?job=99");
+    renderAt("/settings?job=99#data");
     expect(await screen.findByRole("alert")).toHaveTextContent("Not found");
   });
 
@@ -159,7 +189,7 @@ describe("ImportPage", () => {
     [problem(500), "req-500"],
   ])("explains a refused upload (%#)", async (response, text) => {
     server.use(http.post("/api/imports", () => response));
-    renderAt("/import");
+    renderAt(DATA);
     await upload();
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
   });
@@ -182,7 +212,7 @@ describe("ImportPage", () => {
       }),
       http.get("/api/imports/7", () => HttpResponse.json(importJob({ status: "running" }))),
     );
-    renderAt("/import");
+    renderAt(DATA);
     await upload();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This export is of another ListenBrainz user than the account's.",
@@ -193,12 +223,13 @@ describe("ImportPage", () => {
   });
 });
 
-describe("ImportPage: leaving during an upload (review finding 2)", () => {
+describe("ImportSection: leaving during an upload (review finding 2)", () => {
   it("cancels the upload, so its end doesn't pull the admin back", async () => {
     useSession("admin");
     useSetup(true);
     useSettings();
     useSyncs();
+    useTotals();
     let finish: (() => void) | undefined;
     let aborted = false;
     server.use(
@@ -213,14 +244,14 @@ describe("ImportPage: leaving during an upload (review finding 2)", () => {
         });
       }),
     );
-    renderAt("/import");
+    renderAt(DATA);
     await upload();
     await screen.findByRole("progressbar", { name: "Upload progress" });
-    await userEvent.click(screen.getByRole("link", { name: "Settings" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Home" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     finish?.();
     await new Promise((r) => setTimeout(r, 50));
-    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     expect(aborted).toBe(true);
   });
 });

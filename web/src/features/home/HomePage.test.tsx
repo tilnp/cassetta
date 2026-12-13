@@ -39,7 +39,7 @@ describe("HomePage (until M8b)", () => {
     expect(await screen.findByRole("heading", { name: "No listens yet" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Import an export" })).toHaveAttribute(
       "href",
-      "/import",
+      "/settings#data",
     );
     expect(screen.getByRole("link", { name: "Sync from ListenBrainz" })).toHaveAttribute(
       "href",

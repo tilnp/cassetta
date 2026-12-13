@@ -1,4 +1,4 @@
-import { Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 
 import { readBootstrap } from "./bootstrap";
 import { AppShell } from "./components/AppShell";
@@ -7,10 +7,15 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { RequireAdmin } from "./features/auth/RequireAdmin";
 import { NotFoundPage } from "./features/errors/NotFoundPage";
 import { HomePage } from "./features/home/HomePage";
-import { ImportPage } from "./features/import/ImportPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SetupGate } from "./features/setup/SetupGate";
 import { SetupPage } from "./features/setup/SetupPage";
+
+// The import is Settings › Data (owner, PR #11); /import stays as an alias, keeping its ?job=.
+function ImportRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/settings", search, hash: "#data" }} replace />;
+}
 
 function Layout() {
   return (
@@ -40,7 +45,7 @@ export function AppRoutes() {
           path="import"
           element={
             <RequireAdmin>
-              <ImportPage />
+              <ImportRedirect />
             </RequireAdmin>
           }
         />

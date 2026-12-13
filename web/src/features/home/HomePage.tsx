@@ -76,7 +76,7 @@ export function HomePage() {
               action={
                 admin && (
                   <div className="flex flex-wrap gap-2">
-                    <ButtonLink to="/import" variant="primary">
+                    <ButtonLink to="/settings#data" variant="primary">
                       Import an export
                     </ButtonLink>
                     <ButtonLink to="/settings#sync">Sync from ListenBrainz</ButtonLink>
