@@ -2600,7 +2600,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       and a clock. Tests: period (admin and guest get the zone's date
       at a clock just before and after midnight UTC in a +5:45 zone; an unset zone fails), API (the field), web
       schema regenerated
-- [ ] 4. Spec first: `Streaks.activeDays` and `Streaks.averageDailyPlays`, derived from the cached heatmap read (no
+- [x] 4. Spec first: `Streaks.activeDays` and `Streaks.averageDailyPlays`, derived from the cached heatmap read (no
       new query): days with plays, and plays ÷ calendar days (ADR-0014: a past timeframe all its days, the current
       one up to and including today, all time from the first listen's day to today; 0 without plays). Shown to
       guests too (counts; `firstDay` is never returned). Tests (stats): a past month, the current month, a rolling

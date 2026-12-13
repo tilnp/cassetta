@@ -151,7 +151,10 @@ func (s strictServer) GetStreaks(ctx context.Context, req gen.GetStreaksRequestO
 	if err != nil {
 		return nil, err
 	}
-	out := gen.GetStreaks200JSONResponse{Timeframe: resolved(st.Range), Longest: streak(st.Longest, st.Dated)}
+	out := gen.GetStreaks200JSONResponse{
+		Timeframe: resolved(st.Range), Longest: streak(st.Longest, st.Dated),
+		ActiveDays: st.ActiveDays, AverageDailyPlays: st.AverageDailyPlays,
+	}
 	if st.Current != nil {
 		c := streak(*st.Current, st.Dated)
 		out.Current = &c

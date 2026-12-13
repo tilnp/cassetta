@@ -161,18 +161,23 @@ func TestStatsThroughTheAPI(t *testing.T) {
 		First, Last *string
 	}
 	var streaks struct {
-		Longest streak
-		Current *streak
+		Longest           streak
+		Current           *streak
+		ActiveDays        int64
+		AverageDailyPlays float64
 	}
+	// Five plays on five days of January; all time runs from 2025-01-01 to today, 2025-06-15: 166 days.
 	getStats(t, h, "/api/stats/streaks?timeframe=all-time", true, &streaks)
 	if streaks.Longest.Days != 3 || *streaks.Longest.First != "2025-01-01" || *streaks.Longest.Last != "2025-01-03" ||
-		streaks.Current == nil || streaks.Current.Days != 0 {
+		streaks.Current == nil || streaks.Current.Days != 0 || streaks.ActiveDays != 5 || streaks.AverageDailyPlays != 5.0/166 {
 		t.Fatalf("the admin's streaks: %+v", streaks)
 	}
-	// A guest without the heatmap (the default) gets the lengths, not the dates (ADR-0014 amendment 2026-12-13).
-	streaks.Longest = streak{}
+	// A guest without the heatmap (the default) gets the lengths and the counts over days, not the dates (ADR-0014
+	// amendment 2026-12-13).
+	streaks.Longest, streaks.ActiveDays, streaks.AverageDailyPlays = streak{}, 0, 0
 	getStats(t, h, "/api/stats/streaks?timeframe=all-time", false, &streaks)
-	if streaks.Longest.Days != 3 || streaks.Longest.First != nil || streaks.Longest.Last != nil {
+	if streaks.Longest.Days != 3 || streaks.Longest.First != nil || streaks.Longest.Last != nil ||
+		streaks.ActiveDays != 5 || streaks.AverageDailyPlays != 5.0/166 {
 		t.Fatalf("a guest's streaks: %+v", streaks)
 	}
 	getStats(t, h, "/api/stats/streaks?timeframe=year&anchor=2024", false, &streaks)
