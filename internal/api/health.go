@@ -23,6 +23,7 @@ type strictServer struct {
 	imports       Importer
 	syncs         Syncer
 	stats         Stats
+	viewer        ViewerService
 	secureCookies bool
 }
 

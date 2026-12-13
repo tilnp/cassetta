@@ -2453,7 +2453,7 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
       transaction (O2). Tests: service (admin only, validation paths `/timeframes/N` and `/heatmap`, both stored,
       returned in canonical order), API (200, 400, 401 by the guard test), web schema regenerated and the card
       saving the new body
-- [ ] O6. Spec first: `GET /api/viewer` (security `[{}, {session: []}]`): `{timeframes, heatmap,
+- [x] O6. Spec first: `GET /api/viewer` (security `[{}, {session: []}]`): `{timeframes, heatmap,
       customRangeMinimumMonths}`, the admin every kind, the heatmap and 0, a guest the settings and 1; no admin
       setting in it. Tests: service (each role, fail closed), API (guest, admin, 500 on an unreadable setting),
       the spec lint's mixed-operation list
@@ -2475,10 +2475,10 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
 
 Sliced in detail when it starts. Known so far:
 
-- Guests' timeframe kinds (owner, 2026-12-13): a new public endpoint, e.g. `GET /api/viewer`, returns only what
-  the current viewer (guest or admin) may use: the allowed timeframe kinds now, other viewer capabilities later.
-  Spec first; no admin setting in the response; covered by `TestEveryOperationIsGuarded`. The picker reads it, so
-  its skeleton has the real number of buttons.
+- Guests' timeframe kinds (owner, 2026-12-13): `GET /api/viewer` (built in M8a's owner review, slice O6) returns
+  what the current viewer may use: the timeframe kinds, the heatmap, and the custom range's minimum span in months
+  (1 for a guest). The picker reads it, so its skeleton has the real number of buttons; the homepage leaves the
+  heatmap out when `heatmap` is false, and the custom range's date inputs refuse a shorter span before asking.
 - From the restyle (docs/design.md): the viewer answer also decides the navigation once Search (public search) and
   Rewind (guest Rewind periods) exist; a guest with no timeframe kinds gets one empty state in place of the stats,
   picker and lists; on phones the picker is a native select plus a stepper row, and its skeleton matches that.

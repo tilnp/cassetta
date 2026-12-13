@@ -117,7 +117,8 @@ func serve(stderr io.Writer) int {
 	// a crash interrupted are cleaned up (ADR-0017, ADR-0018).
 	lock := joblock.New(cfg.DataDir)
 	ingestSvc := ingest.NewService(store, logger)
-	statsSvc := stats.NewService(store, period.NewService(store), stats.Options{}) // imports and syncs warm its cache
+	periodSvc := period.NewService(store)
+	statsSvc := stats.NewService(store, periodSvc, stats.Options{}) // imports and syncs warm its cache
 	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
@@ -149,6 +150,7 @@ func serve(stderr io.Writer) int {
 	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
+		viewer: periodSvc,
 	}), logger)
 	// Once the shutdown begins, an upload waiting for the job lock is answered (503) at once, and a running import
 	// or sync is interrupted: none holds the shutdown up.
@@ -242,6 +244,7 @@ type services struct {
 	imports  api.Importer
 	syncs    api.Syncer
 	stats    api.Stats
+	viewer   api.ViewerService
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
@@ -259,6 +262,7 @@ func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handl
 		Imports:        svc.imports,
 		Syncs:          svc.syncs,
 		Stats:          svc.stats,
+		Viewer:         svc.viewer,
 		SPA:            web.Dist(),
 	})
 }
