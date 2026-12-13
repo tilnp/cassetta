@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { problem, useSession, useSetup, useTotals } from "../../test/handlers";
+import { problem, useSession, useSetup } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -73,52 +73,9 @@ describe("LoginPage", () => {
   });
 });
 
-describe("navigation and sign-out", () => {
-  it("shows a guest the overview and a sign-in link only", async () => {
-    useSession("guest");
-    renderAt("/");
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(await within(nav).findByRole("link", { name: "Sign in" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "Overview" })).toBeInTheDocument();
-    expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
-    expect(within(nav).queryByRole("link", { name: "Import" })).toBeNull();
-  });
-
-  it("signs the admin out and shows the guest view", async () => {
-    useSession("admin");
-    useSetup(true);
-    let deleted = false;
-    server.use(
-      http.delete("/api/session", ({ request }) => {
-        deleted = request.headers.get("X-Cassetta-CSRF") === "1";
-        useSession("guest");
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    renderAt("/");
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(await within(nav).findByRole("link", { name: "Settings" })).toBeInTheDocument();
-    await userEvent.click(within(nav).getByRole("button", { name: "Sign out" }));
-    expect(await within(nav).findByRole("link", { name: "Sign in" })).toBeInTheDocument();
-    expect(deleted).toBe(true);
-    expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
-  });
-
-  it("says when signing out failed, and stays signed in (review finding 3)", async () => {
-    useSession("admin");
-    useSetup(true);
-    useTotals();
-    server.use(http.delete("/api/session", () => problem(500)));
-    renderAt("/");
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    await userEvent.click(await within(nav).findByRole("button", { name: "Sign out" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't sign out: something went wrong (request id req-500).",
-    );
-    expect(within(nav).getByRole("button", { name: "Sign out" })).toBeEnabled();
-  });
-
-  it.each(["/settings", "/import", "/setup"])("sends a guest at %s to sign in", async (path) => {
+// Signing out and the navigation are tested with the settings page and the navigation.
+describe("admin pages", () => {
+  it.each(["/import", "/setup"])("sends a guest at %s to sign in", async (path) => {
     useSession("guest");
     renderAt(path);
     expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();

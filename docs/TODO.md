@@ -2386,14 +2386,18 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
       apply, the invalid value
 - [x] R4. Icons (`src/components/icons.tsx`, inline SVG, square caps): cassette, bars, sliders, tray-in, sun, moon,
       half-disc, alert, chevron-left. Test: every icon is an `aria-hidden` SVG in `currentColor`
-- [ ] R5. Shell: `header` (banner) with the brand mark, `nav "Main"` as the rail (≥ 768 px) and the bottom bar,
-      items Home and Settings for everyone with tooltip labels, Settings active under `/import`; sign in and out
-      leave the navigation. Tests: the landmarks; the items for a guest and the admin; the active item on `/`,
-      `/settings` and `/import`; no sign-in or sign-out control in the navigation
-- [ ] R6. Settings for everyone: the route is public; a guest sees Appearance and "Are you the owner? Sign in" and
+- [x] R5. Navigation items and Settings for everyone (one slice: the nav can only drop sign-in once Settings has
+      it): `/settings` is public; a guest sees Appearance (System/Light/Dark) and "Are you the owner? Sign in" and
       never requests `/api/settings`; the admin sees Appearance, the admin sections, Data (a link to Import) and
-      Account (Sign out, its failure shown there). Tests: the guest's sections and requests; the admin's sections;
-      the theme choice applies and persists; sign out and its failure
+      Account (Sign out, its failure shown there). The navigation holds Home and Settings for everyone; Sign in, Sign
+      out and Import leave it; Settings is active under `/import`. Tests: the guest's sections and requests; the
+      admin's; the theme choice applies and persists; sign out and its failure; a 401 turns the page into the
+      guest's; the navigation's items and active item; Playwright flows moved to Settings (auth, first-run, import,
+      tab order, keyboard sign in and out, axe on the guest's settings)
+- [ ] R6. Shell visuals: `header` (banner) with the brand mark, `nav "Main"` as the rail (≥ 768 px) and the bottom
+      bar on phones, icon tiles with their names as tooltips (captions on phones), the active bar. Tests: the
+      landmarks (the banner holds the brand mark link, the navigation is separate); each item has its icon and
+      name; Playwright: on a phone viewport the bottom bar is the `Main` navigation and stays in view
 - [ ] R7. Settings section index: sticky anchor links on the left (≥ 1024 px), a row of links on phones; every
       section has an `id`. Tests: the index lists exactly the viewer's sections and each link targets its section
 - [ ] R8. Components: buttons (primary, secondary, ghost, danger), inputs, cards, page header, view states (empty
@@ -2402,9 +2406,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
 - [ ] R9. Pages: sign-in and setup as a centred card; Import under Settings (a "Settings / Data" back link, the
       dropzone, the progress bar); Home's stat tiles and its empty states (the admin's import and sync as buttons; a
       guest without statistics gets one empty state). Tests: the back link; the existing page tests
-- [ ] R10. Playwright: tab order (skip link, brand mark, Home, Settings), sign in and out with the keyboard through
-      Settings, axe on the guest's settings page, the phone layout (bottom bar is the `Main` navigation, no sign-in
-      control in it); every existing flow green
+- [ ] R10. Playwright: axe on every page in the phone viewport too, both schemes; every existing flow green
 - [ ] R11. Screenshots in `local/screenshots/restyle/` (not committed): admin and guest, desktop and phone, light
       and dark
 

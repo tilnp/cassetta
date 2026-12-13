@@ -11,7 +11,11 @@ test("setup → import → the overview shows the listens", async ({ page }) => 
   await page.goto("/");
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Import" })
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await page
+    .getByRole("region", { name: "Data" })
+    .getByRole("link", { name: "Import a ListenBrainz export" })
     .click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Import a ListenBrainz export" }),

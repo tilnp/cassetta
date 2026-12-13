@@ -44,14 +44,7 @@ export function AppRoutes() {
             </RequireAdmin>
           }
         />
-        <Route
-          path="settings"
-          element={
-            <RequireAdmin>
-              <SettingsPage />
-            </RequireAdmin>
-          }
-        />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
