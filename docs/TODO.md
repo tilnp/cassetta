@@ -2619,7 +2619,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] 8. Web: the heatmap (last 53 weeks to `today`, levels by quartile, month and weekday labels, legend; one tab
       stop, arrows/Home/End move the focused day, tooltip and live announcement). Tests: the grid's first and last
       day, levels, keyboard moves and edges, the announcement, nothing rendered when the viewer may not see it
-- [ ] 9. Web: the top list cards (artists and albums: lead tile + 9 rows; tracks: 10 rows; rank 1 in accent;
+- [x] 9. Web: the top list cards (artists and albums: lead tile + 9 rows; tracks: 10 rows; rank 1 in accent;
       initials placeholders; a track's credit list, else its artist); "Show more" (entries 11–50, skeleton rows,
       focus to row 11, "Showing 50 of N artists" announced) and "Show less"; "View all" when total > 10. Tests:
       each list, show more/less with focus and announcement, view all's link keeps the timeframe, empty and error
