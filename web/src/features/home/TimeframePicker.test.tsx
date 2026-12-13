@@ -88,25 +88,46 @@ describe("TimeframePicker", () => {
     expect(address()).toHaveTextContent("/?timeframe=month&anchor=2026-12");
   });
 
-  it("jumps with the native input: a day, a week, a month, a year", () => {
+  it("jumps with the native input once it is committed: Enter or leaving it", () => {
     renderAt("/?timeframe=day&anchor=2026-12-13", <Picker viewer={admin} />);
-    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2025-03-14" } });
+    const day = screen.getByLabelText("Day");
+    // Typing a date's year segment passes through other whole dates ("0002-12-13"): none is a jump.
+    fireEvent.change(day, { target: { value: "0002-12-13" } });
+    fireEvent.change(day, { target: { value: "2025-03-14" } });
+    expect(address()).toHaveTextContent("/?timeframe=day&anchor=2026-12-13");
+    fireEvent.submit(day.closest("form") as HTMLFormElement); // Enter
     expect(address()).toHaveTextContent("/?timeframe=day&anchor=2025-03-14");
+    // The same input stays, focus with it.
+    expect(screen.getByLabelText("Day")).toBe(day);
   });
 
-  it("jumps to a week and a month", () => {
+  it("jumps to a week when the input is left", () => {
     renderAt("/?timeframe=week&anchor=2026-W50", <Picker viewer={admin} />);
-    fireEvent.change(screen.getByLabelText("Week"), { target: { value: "2025-W09" } });
+    const week = screen.getByLabelText("Week");
+    fireEvent.change(week, { target: { value: "2025-W09" } });
+    expect(address()).toHaveTextContent("/?timeframe=week&anchor=2026-W50");
+    fireEvent.blur(week);
     expect(address()).toHaveTextContent("/?timeframe=week&anchor=2025-W09");
   });
 
-  it("jumps to a year once four digits are typed", () => {
+  it("jumps to a typed year on Enter, and puts back one that isn't whole", async () => {
     renderAt("/?timeframe=year&anchor=2026", <Picker viewer={admin} />);
     const year = screen.getByLabelText("Year");
-    fireEvent.change(year, { target: { value: "202" } });
+    await userEvent.clear(year);
+    await userEvent.type(year, "201");
+    fireEvent.blur(year);
     expect(address()).toHaveTextContent("/?timeframe=year&anchor=2026");
-    fireEvent.change(year, { target: { value: "2019" } });
+    expect(year).toHaveValue(2026);
+    await userEvent.clear(year);
+    await userEvent.type(year, "2019{Enter}");
     expect(address()).toHaveTextContent("/?timeframe=year&anchor=2019");
+    expect(year).toHaveFocus();
+  });
+
+  it("follows the address when the period changes elsewhere", async () => {
+    renderAt("/?timeframe=year&anchor=2026", <Picker viewer={admin} />);
+    await userEvent.click(screen.getByRole("button", { name: "Previous year" }));
+    expect(screen.getByLabelText("Year")).toHaveValue(2025);
   });
 
   it("names the period and shows no stepper for a rolling preset or all time", () => {

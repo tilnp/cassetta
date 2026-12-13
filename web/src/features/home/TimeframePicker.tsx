@@ -94,8 +94,27 @@ function Stepper({ value, today }: { value: Anchored; today: string }) {
   const id = useId();
   const unit = UNITS[value.kind];
   const label = unit.name.charAt(0).toUpperCase() + unit.name.slice(1);
+  // The input holds a draft until it is committed (Enter or leaving it): typing a date's segments passes through other
+  // whole values, which must not each be a jump. A new period from elsewhere (the arrows, back) replaces the draft.
+  const [draft, setDraft] = useState(value.anchor);
+  const [shown, setShown] = useState(value.anchor);
+  if (shown !== value.anchor) {
+    setShown(value.anchor);
+    setDraft(value.anchor);
+  }
+  function commit() {
+    if (draft === value.anchor) return;
+    if (isValidAnchor(value.kind, draft)) go({ kind: value.kind, anchor: draft });
+    else setDraft(value.anchor);
+  }
   return (
-    <div className="flex w-full items-center gap-1 md:w-auto">
+    <form
+      className="flex w-full items-center gap-1 md:w-auto"
+      onSubmit={(e) => {
+        e.preventDefault();
+        commit();
+      }}
+    >
       <button
         type="button"
         className={iconButton}
@@ -110,19 +129,16 @@ function Stepper({ value, today }: { value: Anchored; today: string }) {
         {label}
       </label>
       <input
-        key={value.anchor}
         id={id}
         type={unit.input}
-        defaultValue={value.kind === "year" ? Number(value.anchor) : value.anchor}
+        value={draft}
         min={value.kind === "year" ? 1 : undefined}
         max={value.kind === "year" ? 9999 : undefined}
         className={`${control} min-w-0 flex-1 text-center md:w-44 md:flex-none`}
         onChange={(e) => {
-          // A year jumps once it has four digits (typing "2019" passes "201", year 201); the native date, week and
-          // month inputs change only to whole values.
-          const anchor = e.target.value;
-          if (isValidAnchor(value.kind, anchor)) go({ kind: value.kind, anchor });
+          setDraft(e.target.value);
         }}
+        onBlur={commit}
       />
       <button
         type="button"
@@ -135,7 +151,7 @@ function Stepper({ value, today }: { value: Anchored; today: string }) {
       >
         <ChevronRightIcon />
       </button>
-    </div>
+    </form>
   );
 }
 

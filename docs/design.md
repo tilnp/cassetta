@@ -362,7 +362,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
 - **Timeframe picker (M8b):** a segmented control grouped by kind with 8 px gaps between groups: *7d · 30d · 365d*
   | *Day · Week · Month · Year* | *All* | *Custom*. Anchored kinds show a stepper beside the control:
   `‹ December 2026 ›` (previous and next as icon buttons; the middle is the native date, week or month input, or a
-  number for a year, to jump; next stops at the current period). Custom shows a row under the control with two date
+  number for a year, to jump once Enter or leaving it commits the value, since typing a date's segments passes
+  through other whole dates; next stops at the current period). Custom shows a row under the control with two date
   inputs and Apply (a guest's are month inputs, first and last month, since a guest's range is whole months); a row
   rather than a popover, because anchoring a popover needs CSS that not every browser has, and the phone layout is
   the same row. Kinds a guest may not use are absent, and the skeleton has as many segments as the viewer will get.
