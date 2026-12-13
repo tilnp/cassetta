@@ -71,13 +71,15 @@ within thumb reach.
 
 | Zone | Item | Admin | Guest | Icon (see Icons) | Route | When |
 |---|---|---|---|---|---|---|
-| primary | Search | always | only if the admin enabled public search | magnifier | opens the palette (no route) | iteration 3 |
+| primary | Search | always | never (admin only, ADR-0027) | magnifier | opens the palette (no route) | iteration 3 |
 | primary | Home | always | always | bars | `/` | M8a |
-| primary | Rewind | always | only if the admin allows guests at least one Rewind period | rewind | `/rewind` | M10 |
+| primary | Rewind | always | only if the guest access periods include one Rewind offers | rewind | `/rewind` | M10 |
 | primary | Admin (the admin panel and edit tray) | always | never | stack | `/admin` | M11 |
 | utility | Settings | always | always (display preferences and sign-in only) | sliders | `/settings` | M8a |
 
-Iteration 1 therefore renders Home and Settings, for everyone.
+Iteration 1 therefore renders Home and Settings, for everyone. A guest's navigation is never more than Home,
+Rewind (when allowed) and Settings: a guest sees statistics only on the overview and Rewind, and any other page
+with statistics (search, artist or album pages) is admin-only (ADR-0012 amendment 2026-12-13).
 
 ### Rules
 
@@ -89,10 +91,11 @@ Iteration 1 therefore renders Home and Settings, for everyone.
   ships its route, in the same change.
 - **Hidden items leave no gaps.** An item the viewer may not use isn't in the DOM; the primary group stays centred
   around what's left, and the bottom bar shares its width among what's left.
-- **Visibility comes from the server.** Whether a guest sees Search or Rewind comes from `GET /api/viewer` (what the
-  current viewer may use: timeframe kinds, and later public search and Rewind periods), never from guessing on the
-  client. Admin-only items depend on the session's role. Items that depend on the viewer render once it has
-  answered (it's fetched with the session at startup); until then the rail shows the items every viewer has.
+- **Visibility comes from the server.** Whether a guest sees Rewind comes from `GET /api/viewer` (what the current
+  viewer may use: timeframe kinds, the heatmap, and from M10 Rewind), never from guessing on the client. Admin-only
+  items (Search, Admin) depend on the session's role; the viewer answer has no search field. Items that depend on the
+  viewer render once it has answered (it's fetched with the session at startup); until then the rail shows the items
+  every viewer has.
 - **Sign in and sign out live only in Settings** (the admin session lasts up to 30 days, so signing in is rare). The
   navigation never shows them.
 - **Labels:** every tile has its name as text. On desktop the text is visually a tooltip to the right of the rail,
@@ -268,7 +271,7 @@ phone (a full chart, a settings section) is a page.
   opens it, Esc closes; the field keeps focus throughout. Results come from the search API debounced 150 ms; the
   states are idle (recent searches, admin only), loading (skeleton rows, three per group), results, no results, and
   an inline error.
-- Guests see only what ADR-0027 lets them see; the palette shows nothing the server didn't return.
+- Admin only (ADR-0027): a guest has no Search tile and the shortcuts don't open the palette for a guest.
 - On phones: a full-screen sheet with the field at the top.
 
 ### Edit pattern (M11)
@@ -338,19 +341,35 @@ The eight states (ADR-0005) keep their behaviour; the look:
 
 ## Pages (iteration 1)
 
-- **Home (`/`, the page titled "Overview"):** the `h1` row; then the stats block (left: totals and streaks as stat
-  tiles, label over figure in a 2 × 5 grid; right: the activity heatmap card); then the timeframe picker, centred;
-  then three columns: top artists, top albums, top tracks (one column on phones, two at 768–1279 px with tracks
-  below). Until M8b it shows the all-time totals or the empty state.
+- **Home (`/`, the page titled "Overview"):** the `h1` row; then the all-time stats block; then the activity
+  heatmap card; then the timeframe picker, centred; then three columns: top artists, top albums, top tracks (one
+  column on phones, two at 768–1279 px with tracks below). The picker drives the top lists only; the stats and the
+  heatmap are always all time (M8b).
+  - **Stats block** ("All time", only when the viewer may use all time): stat tiles, label over figure, in two
+    rows: the totals (plays, listening time, artists, albums, tracks: five across, two on phones) and the days
+    (days active, average daily plays, longest streak, current streak: four across, two on phones). A streak tile
+    shows its dates under the figure ("Mar 3 – Mar 20, 2025") only when the API gives them (a guest without the
+    heatmap gets lengths only, ADR-0014). Why not tiles left and heatmap right, as first drawn: 53 weeks at 11 px
+    need about 800 px, so the two fit side by side only above ~1,400 px; stacked, both keep their size.
+  - **Listening time** is a button (the tile's figure), cycling minutes → hours → days on each press and always
+    starting in minutes (not remembered). Its name says what a press does ("Listening time: 1,234 hours. Show in
+    days"), and the new value is announced (`aria-live="polite"`).
+  - **Average daily plays** is plays ÷ calendar days (ADR-0014): for all time from the first listen's day to today.
 - **A guest with no timeframes:** when the admin allows guests no timeframe kind (`GET /api/viewer` lists none), the
   overview is one empty state under the `h1`, in place of the stats, picker and lists (no empty grid, no skeleton
   of them): the bars icon, "Nothing to show yet", "The owner hasn't made any statistics public." Its skeleton is the
   same box, since the viewer answer decides which one shows.
 - **Timeframe picker (M8b):** a segmented control grouped by kind with 8 px gaps between groups: *7d · 30d · 365d*
   | *Day · Week · Month · Year* | *All* | *Custom*. Anchored kinds show a stepper beside the control:
-  `‹ December 2026 ›` (previous and next as icon buttons; the label opens a native month/date input to jump).
-  Custom opens a popover with two date inputs and Apply. Kinds a guest may not use are absent, and the skeleton has
-  as many segments as the viewer will get.
+  `‹ December 2026 ›` (previous and next as icon buttons; the middle is the native date, week or month input, or a
+  number for a year, to jump; next stops at the current period). Custom shows a row under the control with two date
+  inputs and Apply (a guest's are month inputs, first and last month, since a guest's range is whole months); a row
+  rather than a popover, because anchoring a popover needs CSS that not every browser has, and the phone layout is
+  the same row. Kinds a guest may not use are absent, and the skeleton has as many segments as the viewer will get.
+  The timeframe is in the URL (`?timeframe=month&anchor=2026-12`); without one, or with one the viewer may not
+  use or that doesn't parse, it is the current month, else the current year, else all time, else the viewer's
+  first kind. "Current" is the server's today in the configured zone (`GET /api/viewer`'s `today`), not the
+  browser's.
 - **Timeframe picker on phones (< 768 px):** a native `<select>` labelled "Timeframe", full width, 40 px, its
   options in `<optgroup>`s (Rolling, Calendar, Other), followed (for an anchored kind) by the stepper on its own full
   width row: `‹` 40 px · the period label, centred · `›` 40 px; for custom, the two date inputs side by side and
@@ -358,10 +377,13 @@ The eight states (ADR-0005) keep their behaviour; the look:
   scrolled strip hides kinds off-screen with no hint that they exist; the native select lists them all, uses the
   phone's own picker, and is one row. The skeleton is exactly this: a 40 px full-width select block, then a 40 px
   stepper row when the URL's kind is anchored (the kind is known before any data loads), or the custom row.
-- **Heatmap (M8b):** 53 week columns × 7 rows of 11 px square cells (radius 2, 3 px gaps) in `heat-0…4`, month
-  labels above, Mon/Wed/Fri at the left, the legend and the current streak below. One tab stop; arrow keys move a
-  focused day, whose date and plays show in a tooltip and are announced. Cell colour is never the only cue: the
-  tooltip and the announcement carry the number.
+- **Heatmap (M8b):** the last 53 weeks up to today, from the all-time heatmap (only when the viewer may see it and
+  all time): 53 week columns (Monday first) × 7 rows of 11 px square cells (radius 2, 3 px gaps) in `heat-0…4`
+  (no plays, then the quartiles of the shown days with plays), month labels above, Mon/Wed/Fri at the left, the
+  legend ("Less", five cells, "More") below. One tab stop; arrow keys move a focused day (Home/End: the week's first and
+  last), whose date and plays show in a tooltip and are announced. Cell colour is never the only cue: the tooltip
+  and the announcement carry the number. On narrow screens the grid scrolls sideways in its own container, starting
+  at the newest week.
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
 - **Import:** the Data section of Settings (owner, PR #11: inside the settings layout like every other section, the
@@ -379,13 +401,16 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **A guest** sees only *Appearance* (theme: System, Light or Dark as a segmented radio group, stored in this
     browser; theme presets join it in iteration 3) and, at the end, a discreet line "Are you the owner? Sign in" (a
     link to `/login?next=/settings`). No admin section, not even disabled, and no request for the admin settings.
-  - **The admin** sees *Appearance*, *ListenBrainz account*, *Timezone*, *Guest access* (one checkbox per
-    timeframe kind, one under the other: all time, any year, month, week and day, the last 7, 30 and 365 days, a
-    custom range; week, day and the last 7 days say they reveal daily listening habits, custom range that a guest's
-    covers whole calendar months; then the activity heatmap, which says it shows plays per day; one Save), *Sync* (last of the
+  - **The admin** sees *Appearance*, *ListenBrainz account*, *Timezone*, *Guest access* (below), *Sync* (last of the
     loaded sections: its run history is as long as it is, so nothing loaded below it moves), *Data* (Import: a short
     the import itself, below; backup and restore join it in M9) and *Account* (Sign out; a failed
     sign-out says so in place).
+  - **Guest access** has two groups and one Save (owner, 2026-12-13): **Periods**, the timeframes a guest may use,
+    shared by the overview and Rewind (one checkbox per kind, one under the other: all time, any year, month, week
+    and day, the last 7, 30 and 365 days, a custom range; week, day and the last 7 days say they reveal daily
+    listening habits, custom range that a guest's covers whole calendar months); and **Revealing details**, each its
+    own toggle, off by default: the activity heatmap now (it says it shows plays per day), and Rewind's revealing
+    sections in M10.
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text
     plus icon, never colour alone).
 - **Not found:** the centred block, with a link home.

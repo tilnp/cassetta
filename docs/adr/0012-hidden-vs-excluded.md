@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-display-names)) and 2026-12-10
   (see [Amendment](#amendment-2026-12-10-filed-under-a-hidden-artist-and-credits-for-guests)) and 2026-12-13 (see
-  [Amendment](#amendment-2026-12-13-what-a-guest-sees-besides-entities))
+  [Amendment](#amendment-2026-12-13-what-a-guest-sees-besides-entities) and
+  [Amendment](#amendment-2026-12-13-where-a-guest-sees-statistics))
 - **Date:** 2026-12-04
 
 ## Context
@@ -13,9 +14,9 @@ count at all (white-noise tracks, a sleep playlist, test scrobbles).
 ## Decision
 
 - `visibility` on artists, releases and tracks: `0` shown, `1` hidden, `2` excluded.
-  - **Hidden:** not in top lists or guest search; its listens still count in play totals, heatmap and time. For
-    guests, **distinct counts** (artists, releases, tracks) leave hidden entities out, so a count never reveals that
-    a hidden item exists; the admin's distinct counts include them.
+  - **Hidden:** not in top lists (search is admin-only, ADR-0027); its listens still count in play totals, heatmap
+    and time. For guests, **distinct counts** (artists, releases, tracks) leave hidden entities out, so a count
+    never reveals that a hidden item exists; the admin's distinct counts include them.
   - **Excluded:** its listens don't count anywhere, including listens of it that arrive later.
 - Listens carry `excluded INTEGER NOT NULL`: bit 1 = excluded by hand (a single listen), bit 2 = excluded through an
   excluded entity. Stats filter `excluded = 0`.
@@ -76,8 +77,9 @@ those would name a hidden artist where a guest sees it, against "a count never r
 - The result cache stays role-free (ADR-0013): the store returns every credited artist with its visibility, and the
   service filters a copy for a guest; the cached entry serves both roles unchanged.
 
-Consequences: every response that shows a credit or a track title to guests (Rewind, search, entity pages) filters
-it in its service, with a test that a guest's answer leaves a hidden co-artist out and the admin's keeps it.
+Consequences: every response that shows a credit or a track title to guests (the overview's charts, Rewind) filters
+it in its service, with a test that a guest's answer leaves a hidden co-artist out and the admin's keeps it. Search
+and entity pages are admin-only (amendment of 2026-12-13 below), so they show the admin everything.
 
 ## Amendment (2026-12-13): what a guest sees besides entities
 
@@ -92,3 +94,23 @@ the admin's choice or left out, so a guest learns no more of the owner's habits 
   active) are always shown (ADR-0014's amendment).
 - **Error details:** the frontend shows a 5xx's `requestId` only to the admin, who can look it up in the server log;
   a guest sees the generic message alone. The API still returns the `requestId` to every caller (ADR-0025).
+
+## Amendment (2026-12-13): where a guest sees statistics
+
+Owner decisions at the start of M8b.
+
+- **Two places.** A guest sees statistics only on the overview (`/`, with its full charts behind "View all",
+  which page through the same top lists) and on Rewind (M10), within the scope the admin allows: the guest access
+  periods (ADR-0014), shared by both, and the revealing details, each its own toggle (the heatmap now; Rewind's in
+  M10). A guest's only other page is Settings (appearance and "Sign in"). A guest's navigation is therefore Home,
+  Rewind (when the admin allows it) and Settings.
+- **Everything else is admin-only.** Search (ADR-0027 amendment) and any later page with statistics, such as artist
+  or album pages, are admin-only unless a later decision says otherwise: their operations keep the spec's default
+  admin security (ADR-0015), so `TestEveryOperationIsGuarded` covers each one as it lands, and the navigation
+  never shows them to a guest.
+- **Accepted limit: differencing over time.** A guest who checks every day can work out the plays of each day from
+  a period that grows or shifts daily: the current month or year, all time, the rolling presets (the difference of
+  today's and yesterday's totals is yesterday's plays, and the like). The owner accepts this: no extra hints in the
+  guest access settings and no mitigation (such as delayed or rounded figures). Single days are hidden from a
+  single visit (no heatmap, no streak dates, no finer kinds, whole-month custom ranges, unless the admin allows
+  them), not from a visitor who watches the numbers change.
