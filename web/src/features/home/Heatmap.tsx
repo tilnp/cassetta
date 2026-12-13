@@ -105,6 +105,12 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
   const cells = useMemo(() => layout(days, today), [days, today]);
   const months = useMemo(() => monthLabels(cells), [cells]);
   const [active, setActive] = useState(cells.length - 1);
+  // A new today (the viewer refetched past midnight) moves the grid: the active day starts again at today.
+  const [todaySeen, setTodaySeen] = useState(today);
+  if (todaySeen !== today) {
+    setTodaySeen(today);
+    setActive(cells.length - 1);
+  }
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
   const id = useId();

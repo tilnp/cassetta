@@ -106,6 +106,18 @@ describe("Heatmap", () => {
     expect(active()).toHaveAccessibleName("Mon, 8 Dec 2025: 1 play");
   });
 
+  it("starts again at today when today changes", async () => {
+    const { rerender } = render(<Heatmap days={days} today={TODAY} />);
+    act(() => {
+      grid().focus();
+    });
+    // Monday: the last week has one day, so the grid has six cells fewer.
+    rerender(<Heatmap days={days} today="2026-12-14" />);
+    expect(active()).toHaveAccessibleName("Mon, 14 Dec 2026: no plays");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(active()).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
+  });
+
   it("shows the focused or hovered day in a tooltip", async () => {
     render(<Heatmap days={days} today={TODAY} />);
     expect(screen.queryByRole("tooltip")).toBeNull();
