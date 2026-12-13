@@ -178,7 +178,8 @@ and drops every other cached answer, since a guest's differ. `/settings` is for 
 preference (`src/theme.ts`, kept in the browser) and a sign-in link, the admin every section plus Data (the import)
 and Account (sign out); the navigation holds Home and Settings only. `RequireAdmin` sends a guest at an admin page to
 `/login?next=…` (a `next` that isn't a path of the app goes home); the server enforces the role anyway (ADR-0015).
-`SetupGate` sends the admin to `/setup` until `GET /api/setup` is complete. The overview shows the all-time totals,
+`SetupGate` sends the admin to `/setup` until `GET /api/setup` is complete, except from `/login` and `/settings` (signing
+out lives only in Settings, so it stays reachable). The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
 so the projects run in order: `first-run` (sign in, setup), `import` (an export of the fake ListenBrainz's listens,
 built by `e2e/tests/zip.ts`), then the rest. `e2e/tests/skeleton.spec.ts` holds a page's
