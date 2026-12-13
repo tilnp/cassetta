@@ -1,11 +1,18 @@
+import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
+import { useIsAdmin } from "../../api/session";
 import { useViewer } from "../../api/viewer";
 import { BarsIcon, ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
 import { EmptyState, ErrorView, QueryView } from "../../components/ViewState";
 import { formatCount } from "../../format";
-import { parseTimeframe, timeframeSearch, type Timeframe } from "../../timeframes";
+import {
+  anchoredInAddress,
+  parseTimeframe,
+  timeframeSearch,
+  type Timeframe,
+} from "../../timeframes";
 import { NotFoundPage } from "../errors/NotFoundPage";
 import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
 import { CHART_TITLES, ListSkeleton, RankedRow, useChart, type ChartKind } from "./TopList";
@@ -99,15 +106,53 @@ function Pager({
   );
 }
 
-function Chart({ kind, tf, page }: { kind: ChartKind; tf: Timeframe; page: number }) {
-  const chart = useChart(kind, tf, PER_PAGE, (page - 1) * PER_PAGE);
-  const title = CHART_TITLES[kind];
+// Tabs switches between the three charts, keeping the timeframe; without one (the viewer still loading) it is their
+// loading layout, the names without links.
+function Tabs({ current, tf }: { current?: ChartKind; tf?: Timeframe }) {
+  const tab = "-mb-px border-b-2 px-1 pb-2 text-sm font-medium";
+  return (
+    <nav aria-label="Charts" className="border-border flex gap-4 border-b">
+      {KINDS.map((k) =>
+        tf ? (
+          <Link
+            key={k}
+            to={href(k, tf)}
+            aria-current={k === current ? "page" : undefined}
+            className={`${tab} ${
+              k === current
+                ? "border-accent text-fg"
+                : "text-muted hover:text-fg border-transparent"
+            }`}
+          >
+            {TAB_NAMES[k]}
+          </Link>
+        ) : (
+          <span key={k} className={`${tab} text-muted border-transparent`}>
+            {TAB_NAMES[k]}
+          </span>
+        ),
+      )}
+    </nav>
+  );
+}
+
+function ChartCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section
       aria-label={title}
       data-geometry="top-page"
       className="border-border bg-surface flex flex-col gap-4 rounded-lg border p-4 sm:p-5"
     >
+      {children}
+    </section>
+  );
+}
+
+function Chart({ kind, tf, page }: { kind: ChartKind; tf: Timeframe; page: number }) {
+  const chart = useChart(kind, tf, PER_PAGE, (page - 1) * PER_PAGE);
+  const title = CHART_TITLES[kind];
+  return (
+    <ChartCard title={title}>
       <QueryView
         query={chart}
         label={`the ${title.toLowerCase()}`}
@@ -150,7 +195,7 @@ function Chart({ kind, tf, page }: { kind: ChartKind; tf: Timeframe; page: numbe
           </>
         )}
       </QueryView>
-    </section>
+    </ChartCard>
   );
 }
 
@@ -169,6 +214,7 @@ export function TopPage() {
   const { kind } = useParams();
   const [params] = useSearchParams();
   const viewer = useViewer();
+  const admin = useIsAdmin();
   if (!KINDS.includes(kind as ChartKind)) return <NotFoundPage />;
   const chart = kind as ChartKind;
   const title = CHART_TITLES[chart];
@@ -181,7 +227,13 @@ export function TopPage() {
           <span role="status" className="sr-only">
             Loading {title.toLowerCase()}
           </span>
-          <PickerSkeleton segments={9} anchored={false} />
+          <div className="flex flex-col gap-6">
+            <PickerSkeleton segments={admin ? 9 : 3} anchored={anchoredInAddress(params)} />
+            <Tabs />
+            <ChartCard title={title}>
+              <ListSkeleton kind="tracks" rows={PER_PAGE} />
+            </ChartCard>
+          </div>
         </div>
       </Page>
     );
@@ -204,20 +256,7 @@ export function TopPage() {
   return (
     <Page title={title} back={{ to: `/?${timeframeSearch(tf)}`, label: "Overview" }}>
       <TimeframePicker viewer={viewer.data} value={tf} />
-      <nav aria-label="Charts" className="border-border flex gap-4 border-b">
-        {KINDS.map((k) => (
-          <Link
-            key={k}
-            to={href(k, tf)}
-            aria-current={k === chart ? "page" : undefined}
-            className={`-mb-px border-b-2 px-1 pb-2 text-sm font-medium ${
-              k === chart ? "border-accent text-fg" : "text-muted hover:text-fg border-transparent"
-            }`}
-          >
-            {TAB_NAMES[k]}
-          </Link>
-        ))}
-      </nav>
+      <Tabs current={chart} tf={tf} />
       <Chart kind={chart} tf={tf} page={page} />
     </Page>
   );

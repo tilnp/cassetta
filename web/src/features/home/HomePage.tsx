@@ -11,11 +11,11 @@ import { BarsIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
 import { ButtonLink, Card } from "../../components/ui";
 import { EmptyState, ErrorView } from "../../components/ViewState";
-import { parseTimeframe, type Timeframe } from "../../timeframes";
+import { anchoredInAddress, parseTimeframe, type Timeframe } from "../../timeframes";
 import { Heatmap, HeatmapSkeleton } from "./Heatmap";
 import { StatsBlock } from "./StatsBlock";
 import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
-import { ListSkeleton, TopList, type ChartKind } from "./TopList";
+import { ListCard, ListSkeleton, TopList, type ChartKind } from "./TopList";
 import { NoStatistics } from "./TopPage";
 
 const ALL_TIME = { timeframe: "all-time" } as const;
@@ -112,9 +112,9 @@ function Lists({ timeframe }: { timeframe?: Timeframe }) {
           {timeframe ? (
             <TopList kind={kind} timeframe={timeframe} />
           ) : (
-            <section className="border-border bg-surface rounded-lg border p-4 sm:p-5">
+            <ListCard kind={kind}>
               <ListSkeleton kind={kind} />
-            </section>
+            </ListCard>
           )}
         </div>
       ))}
@@ -152,15 +152,19 @@ function NoListens() {
 export function HomePage() {
   const [params] = useSearchParams();
   const viewer = useViewer();
+  const admin = useIsAdmin();
   const stats = useAllTime(viewer.data);
 
+  // Until the viewer answers, the layout is guessed: the admin always has the heatmap and every kind, a guest by
+  // default no heatmap and three kinds; the address says whether the picker has its stepper.
   if (viewer.isPending) {
     return (
       <Page title="Overview">
         <div aria-busy="true" className="flex flex-col gap-6">
           <Loading label="the overview" />
           <StatsBlock />
-          <PickerSkeleton segments={9} anchored />
+          {admin && <HeatmapSkeleton />}
+          <PickerSkeleton segments={admin ? 9 : 3} anchored={anchoredInAddress(params)} />
           <Lists />
         </div>
       </Page>

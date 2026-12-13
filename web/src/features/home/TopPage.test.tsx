@@ -102,6 +102,17 @@ describe("TopPage", () => {
     expect(asked).toEqual(["timeframe=year&anchor=2026&limit=50&offset=0"]);
   });
 
+  it("keeps the loaded layout while the viewer loads: the tabs and the chart's card", () => {
+    server.use(http.get("/api/viewer", () => new Promise<never>(() => undefined)));
+    const { container } = renderAt("/top/albums?timeframe=all-time");
+    expect(screen.getByText("Loading top albums")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("navigation", { name: "Charts" })).getByText("Albums"),
+    ).toBeInTheDocument();
+    expect(container.querySelector('[data-geometry="top-page"]')).not.toBeNull();
+    expect(container.querySelector('[data-skeleton="picker-stepper"]')).toBeNull();
+  });
+
   it("is not found for a chart that doesn't exist", async () => {
     renderAt("/top/genres");
     expect(

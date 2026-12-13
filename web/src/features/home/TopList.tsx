@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Link } from "react-router";
 
 import type { ApiClient } from "../../api/client";
@@ -223,6 +223,35 @@ export function ListSkeleton({ kind, rows = 10 }: { kind: ChartKind; rows?: numb
 const FIRST = 10;
 const MORE = 40;
 
+// ListCard is a top list's card: its heading, an action beside it, and the list. The overview's skeleton uses it too,
+// so the cards keep their place while the viewer loads (ADR-0005).
+export function ListCard({
+  kind,
+  action,
+  children,
+}: {
+  kind: ChartKind;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={`${id}-heading`}
+      data-geometry={`top-${kind}`}
+      className="border-border bg-surface flex min-w-0 flex-col rounded-lg border p-4 sm:p-5"
+    >
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 id={`${id}-heading`} className="text-[15px] leading-5 font-semibold">
+          {CHART_TITLES[kind]}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 // TopList is one of the overview's top lists (docs/design.md): its first ten (artists and albums: a lead tile and
 // nine rows), "Show more" appending entries 11 to 50 in place (focus to the 11th, the count announced) and "Show
 // less"; "View all" opens the full chart for the same timeframe when there are more than ten.
@@ -236,7 +265,6 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
   const more = useChart(kind, timeframe, MORE, FIRST, expanded && total > FIRST);
   const eleventh = useRef<HTMLLIElement>(null);
   const focusPending = useRef(false);
-  const id = useId();
   const title = CHART_TITLES[kind];
   const noun = kind === "albums" ? "albums" : kind;
 
@@ -255,16 +283,10 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
     announce = showing(FIRST + more.data.rows.length);
 
   return (
-    <section
-      aria-labelledby={`${id}-heading`}
-      data-geometry={`top-${kind}`}
-      className="border-border bg-surface flex min-w-0 flex-col rounded-lg border p-4 sm:p-5"
-    >
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 id={`${id}-heading`} className="text-[15px] leading-5 font-semibold">
-          {title}
-        </h2>
-        {total > FIRST && (
+    <ListCard
+      kind={kind}
+      action={
+        total > FIRST && (
           <Link
             to={`/top/${kind}?${search}`}
             aria-label={`View all ${noun}`}
@@ -273,8 +295,9 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
             View all
             <ChevronRightIcon size={16} />
           </Link>
-        )}
-      </div>
+        )
+      }
+    >
       <QueryView
         query={first}
         label={`the ${title.toLowerCase()}`}
@@ -330,6 +353,6 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
           </>
         )}
       </QueryView>
-    </section>
+    </ListCard>
   );
 }
