@@ -79,6 +79,9 @@ func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
 	if _, err := settings.NewService(f.store).SetGuestTimeframes(admin(t), []string{"day", "custom", "all-time"}); err != nil {
 		t.Fatal(err)
 	}
+	if err := f.store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`true`)); err != nil {
+		t.Fatal(err)
+	}
 	shown := []timeframe.Kind{timeframe.Day, timeframe.Custom, timeframe.AllTime}
 	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
 	for name, op := range operations {
@@ -114,5 +117,29 @@ func TestGuestCustomRangeSpansAMonth(t *testing.T) {
 		if err := op(svc, admin(t), short); !errors.Is(err, errRead) {
 			t.Errorf("%s, the admin, a short custom range: %v, want it read", name, err)
 		}
+	}
+}
+
+// Without guest_heatmap (the default) a guest's heatmap is refused (403) for every kind before anything is read; the
+// admin's is read. Turned on, a guest's shown kind is read (ADR-0014 amendment 2026-12-13).
+func TestGuestHeatmapNeedsTheSetting(t *testing.T) {
+	f := newFixture(t)
+	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
+	for _, kind := range timeframe.DefaultGuestKinds() {
+		if _, err := svc.Heatmap(t.Context(), validQuery(kind)); !errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("a guest, %s, heatmap off: %v, want ErrForbidden before any read", kind, err)
+		}
+		if _, err := svc.Heatmap(admin(t), validQuery(kind)); !errors.Is(err, errRead) {
+			t.Errorf("the admin, %s: %v, want it read", kind, err)
+		}
+	}
+	if _, err := svc.Heatmap(t.Context(), stats.Query{Timeframe: "decade"}); errors.Is(err, errs.ErrForbidden) {
+		t.Errorf("an unknown kind: %v, want the 400 first", err)
+	}
+	if err := f.store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`true`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Heatmap(t.Context(), validQuery(timeframe.Year)); !errors.Is(err, errRead) {
+		t.Errorf("a guest, heatmap on: %v, want it read", err)
 	}
 }

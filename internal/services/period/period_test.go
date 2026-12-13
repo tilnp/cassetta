@@ -187,3 +187,53 @@ func TestAuthorizeGuestCustomRangeSpansAMonth(t *testing.T) {
 		}
 	}
 }
+
+func setGuestHeatmap(t *testing.T, store *sqlite.Store, on bool) {
+	t.Helper()
+	v, _ := json.Marshal(on)
+	if err := store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, v); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The heatmap shows plays per day, so a guest sees it only when guest_heatmap is on (off on a new installation);
+// the admin always does (ADR-0014 amendment 2026-12-13).
+func TestAuthorizeHeatmap(t *testing.T) {
+	store := seeded(t)
+	svc := period.NewService(store)
+	if err := svc.AuthorizeHeatmap(t.Context()); !errors.Is(err, errs.ErrForbidden) {
+		t.Fatalf("a guest, by default: %v, want ErrForbidden", err)
+	}
+	if err := svc.AuthorizeHeatmap(asAdmin(t)); err != nil {
+		t.Fatalf("the admin: %v", err)
+	}
+	setGuestHeatmap(t, store, true)
+	if err := svc.AuthorizeHeatmap(t.Context()); err != nil {
+		t.Fatalf("a guest, turned on: %v", err)
+	}
+	setGuestHeatmap(t, store, false)
+	if err := svc.AuthorizeHeatmap(t.Context()); !errors.Is(err, errs.ErrForbidden) {
+		t.Fatalf("a guest, turned off: %v, want ErrForbidden", err)
+	}
+}
+
+// Fail closed: an unreadable guest_heatmap is an error (a 500) for a guest, never the heatmap; the admin reads none.
+func TestAuthorizeHeatmapFailsClosed(t *testing.T) {
+	for name, st := range map[string]brokenStore{
+		"read fails": {err: errors.New("database is locked")},
+		"unset":      {err: errs.ErrNotFound},
+		"not JSON":   {value: json.RawMessage(`tru`)},
+		"not a bool": {value: json.RawMessage(`"true"`)},
+		"a null":     {value: json.RawMessage(`null`)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := period.NewService(st).AuthorizeHeatmap(t.Context())
+			if err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
+				t.Fatalf("AuthorizeHeatmap = %v, want an internal error", err)
+			}
+			if err := period.NewService(st).AuthorizeHeatmap(asAdmin(t)); err != nil {
+				t.Fatalf("the admin reads no setting: %v", err)
+			}
+		})
+	}
+}

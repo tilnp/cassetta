@@ -66,3 +66,39 @@ func (s *Service) guestKinds(ctx context.Context) ([]timeframe.Kind, error) {
 	}
 	return shown, nil
 }
+
+// AuthorizeHeatmap allows the admin the heatmap, and a guest only when the guest_heatmap setting is on (off by
+// default: it shows plays per day; ADR-0014 amendment 2026-12-13); a refusal is errs.ErrForbidden. It fails closed
+// like Authorize: a setting that is unset, malformed or not a boolean is an error (a 500) for a guest.
+func (s *Service) AuthorizeHeatmap(ctx context.Context) error {
+	if access.RoleOf(ctx) == access.Admin {
+		return nil
+	}
+	on, err := s.guestHeatmap(ctx)
+	if err != nil {
+		return err
+	}
+	if !on {
+		return fmt.Errorf("period: the heatmap is hidden from guests: %w", errs.ErrForbidden)
+	}
+	return nil
+}
+
+// guestHeatmap reads the guest_heatmap setting. Its errors never wrap a typed one: an unset setting is a 500.
+func (s *Service) guestHeatmap(ctx context.Context) (bool, error) {
+	raw, err := s.store.Setting(ctx, persistence.SettingGuestHeatmap)
+	if errors.Is(err, errs.ErrNotFound) {
+		return false, fmt.Errorf("period: %s is unset", persistence.SettingGuestHeatmap) // not a 404
+	}
+	if err != nil {
+		return false, fmt.Errorf("period: read %s: %w", persistence.SettingGuestHeatmap, err)
+	}
+	var on *bool
+	if err := json.Unmarshal(raw, &on); err != nil {
+		return false, fmt.Errorf("period: %s is malformed (%T)", persistence.SettingGuestHeatmap, err)
+	}
+	if on == nil {
+		return false, fmt.Errorf("period: %s is null", persistence.SettingGuestHeatmap)
+	}
+	return *on, nil
+}

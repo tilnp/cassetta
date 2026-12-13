@@ -29,6 +29,7 @@ type Store interface {
 // Authorizer decides whether the caller may see a timeframe (services/period).
 type Authorizer interface {
 	Authorize(ctx context.Context, spec timeframe.Spec) error
+	AuthorizeHeatmap(ctx context.Context) error
 }
 
 // Options configure the service; zero values take the defaults.
@@ -89,13 +90,19 @@ type scope struct {
 
 // resolve checks the query's timeframe (a 400), authorizes it for the caller (a 403 for a guest's hidden kind or
 // short custom range) and only then reads: the zone, the clock's today in it, and the current account.
-func (s *Service) resolve(ctx context.Context, q Query) (scope, error) {
+// Any extra checks (the heatmap's) run after the timeframe's, still before the reads.
+func (s *Service) resolve(ctx context.Context, q Query, checks ...func(context.Context) error) (scope, error) {
 	spec, err := timeframe.Parse(q.Timeframe, q.Anchor, q.From, q.To)
 	if err != nil {
 		return scope{}, err
 	}
 	if err := s.period.Authorize(ctx, spec); err != nil {
 		return scope{}, err
+	}
+	for _, check := range checks {
+		if err := check(ctx); err != nil {
+			return scope{}, err
+		}
 	}
 	loc, err := s.zone(ctx)
 	if err != nil {
@@ -255,9 +262,10 @@ type Heatmap struct {
 }
 
 // Heatmap counts the timeframe's plays and listening time per local day (ADR-0014: a DST day is one day). Hidden
-// entities' listens count, excluded ones don't (ADR-0012).
+// entities' listens count, excluded ones don't (ADR-0012). A guest sees it only when the admin allows it
+// (guest_heatmap, ADR-0014 amendment 2026-12-13).
 func (s *Service) Heatmap(ctx context.Context, q Query) (Heatmap, error) {
-	sc, err := s.resolve(ctx, q)
+	sc, err := s.resolve(ctx, q, s.period.AuthorizeHeatmap)
 	if err != nil {
 		return Heatmap{}, err
 	}
