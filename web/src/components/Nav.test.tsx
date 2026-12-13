@@ -31,6 +31,15 @@ describe("the main navigation", () => {
     },
   );
 
+  it("gives every item its icon beside its name", async () => {
+    useSession("guest");
+    renderAt("/");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    await within(nav).findByRole("link", { name: "Settings" });
+    for (const link of within(nav).getAllByRole("link"))
+      expect(link.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+  });
+
   it.each([
     ["/", "Home"],
     ["/settings", "Settings"],

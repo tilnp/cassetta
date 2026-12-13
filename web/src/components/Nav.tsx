@@ -1,30 +1,55 @@
+import type { ComponentType } from "react";
 import { Link, useLocation } from "react-router";
 
-// The main navigation (docs/design.md): at most five items, the same for every viewer in iteration 1. Signing in
-// and out and the import live in Settings, so Settings is also the current item on pages under it.
-const items = [
-  { to: "/", label: "Home", current: (path: string) => path === "/" },
+import { BarsIcon, SlidersIcon } from "./icons";
+
+interface Item {
+  to: string;
+  label: string;
+  Icon: ComponentType<{ size?: number }>;
+  current: (path: string) => boolean;
+  // utility items sit at the bottom of the rail (docs/design.md); the others form the primary group, centred.
+  utility?: boolean;
+}
+
+// The main navigation (docs/design.md): at most five items, the same on the rail and the phone's bottom bar. In
+// iteration 1 every viewer has Home and Settings; signing in and out and the import live in Settings, so Settings is
+// also the current item on pages under it.
+const items: Item[] = [
+  { to: "/", label: "Home", Icon: BarsIcon, current: (path) => path === "/" },
   {
     to: "/settings",
     label: "Settings",
-    current: (path: string) => path.startsWith("/settings") || path.startsWith("/import"),
+    Icon: SlidersIcon,
+    current: (path) => path.startsWith("/settings") || path.startsWith("/import"),
+    utility: true,
   },
-] as const;
+];
 
 export function Nav() {
   const { pathname } = useLocation();
   return (
-    <ul className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {items.map(({ to, label, current }) => {
+    <ul className="flex h-14 md:h-full md:flex-col md:items-center md:gap-2 md:py-3">
+      {items.map(({ to, label, Icon, current, utility }, i) => {
         const active = current(pathname);
+        // On the rail the first primary item and the utility group each take the free space above them: the primary
+        // group ends up centred and the utility group at the bottom.
+        const push = i === 0 || (utility && !items[i - 1]?.utility) ? "md:mt-auto" : "";
         return (
-          <li key={to}>
+          <li key={to} className={`flex flex-1 md:flex-none ${push}`}>
             <Link
               to={to}
               aria-current={active ? "page" : undefined}
-              className={`hover:text-accent rounded px-2 py-1 text-sm ${active ? "text-fg decoration-accent font-semibold underline decoration-2 underline-offset-4" : "text-muted"}`}
+              className="group text-muted hover:text-fg aria-[current=page]:text-accent md:hover:bg-surface-2 md:aria-[current=page]:bg-accent-soft relative flex flex-1 flex-col items-center justify-center gap-1 rounded-md md:size-10 md:flex-none"
             >
-              {label}
+              <span
+                aria-hidden="true"
+                className="bg-accent absolute top-0 left-1/2 hidden h-[3px] w-8 -translate-x-1/2 rounded-b-sm group-aria-[current=page]:block md:top-1/2 md:-left-3 md:h-6 md:w-[3px] md:translate-x-0 md:-translate-y-1/2 md:rounded-l-none md:rounded-r-sm"
+              />
+              <Icon size={20} />
+              <span className="text-[11px] leading-none font-medium md:pointer-events-none md:absolute md:top-1/2 md:left-full md:z-40 md:ml-3 md:-translate-y-1/2 md:rounded-md md:bg-fg md:px-2 md:py-1 md:text-xs md:whitespace-nowrap md:text-bg md:opacity-0 md:shadow-float md:transition-opacity md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+                {label}
+              </span>
             </Link>
           </li>
         );
