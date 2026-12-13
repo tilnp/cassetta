@@ -157,6 +157,16 @@ describe("SettingsPage for a guest", () => {
     );
   });
 
+  // A session that ends while an import is followed (/settings?job=42#data) comes back to it after signing in (code
+  // review of PR #11).
+  it("signs in back to the same address, its job and section kept", async () => {
+    renderAt("/settings?job=42#data");
+    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2Fsettings%3Fjob%3D42%23data",
+    );
+  });
+
   it("shows Appearance and a way to sign in, and nothing of the admin's", async () => {
     renderAt("/settings");
     expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
