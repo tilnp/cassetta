@@ -51,7 +51,6 @@ function ListeningTime({ ms }: { ms: number }) {
     <>
       <button
         type="button"
-        aria-label={`Listening time: ${shown.long}. Show in ${NEXT[unit]}`}
         className="hover:bg-surface-2 -mx-1 rounded-md px-1 text-left underline decoration-dotted decoration-1 underline-offset-4"
         onClick={() => {
           const next = NEXT[unit];
@@ -59,7 +58,16 @@ function ListeningTime({ ms }: { ms: number }) {
           setAnnounce(`Listening time: ${formatListeningTime(ms, next).long}`);
         }}
       >
-        {shown.short}
+        {/* The name is the content, so it always holds the visible text (WCAG 2.5.3, axe
+            label-content-name-mismatch): "Listening time: 2,058 h (2,058 hours). Show in days". */}
+        <span className="sr-only">Listening time:</span> {shown.short}
+        {shown.long !== shown.short && (
+          <>
+            {" "}
+            <span className="sr-only">({shown.long})</span>
+          </>
+        )}
+        <span className="sr-only">. Show in {NEXT[unit]}</span>
       </button>
       <span className="sr-only" aria-live="polite" data-testid="listening-time-live">
         {announce}

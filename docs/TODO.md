@@ -2626,7 +2626,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] 10. Web: `/top/artists|albums|tracks`: the picker, tabs as links, 50 rows a page (`?page=`), the pager
       (previous, compact page list, next, "N artists"), ranks continuing. Tests: tabs, paging, a page past the end,
       the timeframe kept
-- [ ] 11. Web: the homepage put together: one empty state for a guest without timeframes; the stats block only
+- [x] 11. Web: the homepage put together: one empty state for a guest without timeframes; the stats block only
       with all time; the heatmap only when allowed; the empty homepage (no listens) with the admin's import and
       sync buttons; each region's loading, error and offline state. Tests: each viewer case, each state
 - [ ] 12. Playwright: guest vs admin (no admin controls for a guest; a kind the guest may not use absent from the

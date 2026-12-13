@@ -108,14 +108,14 @@ describe("StatsBlock", () => {
   it("cycles listening time minutes → hours → days → minutes, announcing each, starting in minutes", async () => {
     const { unmount } = render(<StatsBlock totals={t} streaks={streaks()} />);
     const button = screen.getByRole("button", {
-      name: "Listening time: 123,456 minutes. Show in hours",
+      name: "Listening time: 123,456 min (123,456 minutes). Show in hours",
     });
     expect(button).toHaveTextContent("123,456 min");
     const live = screen.getByTestId("listening-time-live");
     expect(live).toHaveAttribute("aria-live", "polite");
     expect(live).toBeEmptyDOMElement();
     await userEvent.click(button);
-    expect(button).toHaveAccessibleName("Listening time: 2,058 hours. Show in days");
+    expect(button).toHaveAccessibleName("Listening time: 2,058 h (2,058 hours). Show in days");
     expect(live).toHaveTextContent("Listening time: 2,058 hours");
     await userEvent.click(button);
     expect(button).toHaveAccessibleName("Listening time: 85.7 days. Show in minutes");

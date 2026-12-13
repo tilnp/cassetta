@@ -58,6 +58,74 @@ export function useTotals(over: Partial<Schemas["Totals"]> = {}) {
   server.use(http.get("/api/stats/totals", () => HttpResponse.json(totals(over))));
 }
 
+export function streaks(over: Partial<Schemas["Streaks"]> = {}): Schemas["Streaks"] {
+  return {
+    timeframe: { kind: "all-time", first: null, last: null },
+    longest: { days: 12, first: "2025-03-03", last: "2025-03-14" },
+    current: { days: 3, first: "2026-12-11", last: "2026-12-13" },
+    activeDays: 1204,
+    averageDailyPlays: 37.2849,
+    ...over,
+  };
+}
+
+export function useStreaks(over: Partial<Schemas["Streaks"]> = {}) {
+  server.use(http.get("/api/stats/streaks", () => HttpResponse.json(streaks(over))));
+}
+
+export function useHeatmap(days: Schemas["Heatmap"]["days"] = []) {
+  server.use(
+    http.get("/api/stats/heatmap", () =>
+      HttpResponse.json({ timeframe: { kind: "all-time", first: null, last: null }, days }),
+    ),
+  );
+}
+
+// useCharts answers the three top lists with n entries each ("Artist 1", "Album 1", "Track 1"…), paged.
+export function useCharts(n = 3) {
+  const page = (request: Request) => {
+    const q = new URL(request.url).searchParams;
+    const offset = Number(q.get("offset") ?? 0);
+    const limit = Number(q.get("limit") ?? 50);
+    const ranks = Array.from(
+      { length: Math.max(0, Math.min(limit, n - offset)) },
+      (_, i) => offset + i + 1,
+    );
+    const timeframe = { kind: q.get("timeframe") ?? "all-time", first: null, last: null };
+    return { timeframe, total: n, ranks };
+  };
+  const entry = (name: string, rank: number) => ({
+    rank,
+    id: rank,
+    name: `${name} ${String(rank)}`,
+    plays: 100 - rank,
+    durationMs: 0,
+  });
+  const artist = { id: 1, name: "Artist 1" };
+  server.use(
+    http.get("/api/stats/top-artists", ({ request }) => {
+      const { timeframe, total, ranks } = page(request);
+      return HttpResponse.json({ timeframe, total, artists: ranks.map((r) => entry("Artist", r)) });
+    }),
+    http.get("/api/stats/top-releases", ({ request }) => {
+      const { timeframe, total, ranks } = page(request);
+      return HttpResponse.json({
+        timeframe,
+        total,
+        releases: ranks.map((r) => ({ ...entry("Album", r), artist, compilation: false })),
+      });
+    }),
+    http.get("/api/stats/top-tracks", ({ request }) => {
+      const { timeframe, total, ranks } = page(request);
+      return HttpResponse.json({
+        timeframe,
+        total,
+        tracks: ranks.map((r) => ({ ...entry("Track", r), artist, credit: [artist] })),
+      });
+    }),
+  );
+}
+
 export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Settings"] {
   return {
     lbUsername: "listener",
