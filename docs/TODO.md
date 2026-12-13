@@ -2539,7 +2539,22 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
       (`stats.Streaks` asks `period.AuthorizeHeatmap`; any other error fails closed). Tests (stats, api): a guest
       with the heatmap off gets lengths without dates, with it on the dates; the admin always the dates; an unset
       `guest_heatmap` is an error for a guest
-- [ ] O18. `make check`, the PR description updated, the handoff
+- [x] O18. `make check`, the PR description updated, the handoff
+
+#### Handoff (owner decisions, 2026-12-13)
+
+- **Done:** O13 to O18.
+  - **Custom ranges:** a guest's custom range must be whole calendar months, enforced in `services/period`. This
+    replaces the one-month minimum and its cap at today, which are removed.
+  - **`GET /api/viewer`:** answers `customRangeWholeMonths`, true for a guest.
+  - **Settings hint:** "A guest's range covers whole calendar months."
+  - **Streaks:** a guest's have their lengths and null dates while `guest_heatmap` is off.
+  - **Average daily plays:** recorded for M8b in ADR-0014 and the M8b notes.
+- **Checks:** `make check` green on every push.
+- **PR:** https://github.com/tilnp/cassetta/pull/11, with its description updated.
+- **Next:** the owner reviews PR #11; M8b from main after the merge.
+- **Open:** one reading of question 36 for the owner to confirm in M8b. "Calendar days in the timeframe" is taken
+  as no day after today, so this month or this year is divided by its days so far.
 
 ### M8b Homepage
 
