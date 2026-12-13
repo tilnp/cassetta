@@ -170,3 +170,56 @@ func (f *fixture) setting(key, value string) {
 		f.t.Fatal(err)
 	}
 }
+
+// Days active count the days with plays; average daily plays divide the plays by calendar days (ADR-0014 amendment
+// 2026-12-13): a past timeframe all its days, the current one up to and including today (2025-06-15), all time from
+// the first listen's day to today; a future timeframe all its days; nothing played is 0.
+func TestStreaksActiveDaysAndAverage(t *testing.T) {
+	f := newFixture(t)
+	f.daily("2025-05-01", "2025-05-01", "2025-05-10", "2025-06-01", "2025-06-01", "2025-06-01", "2025-06-15")
+	for _, c := range []struct {
+		name   string
+		q      stats.Query
+		active int64
+		plays  float64
+		days   float64
+	}{
+		{"a past month", q(timeframe.Month, "2025-05"), 2, 3, 31},
+		{"the current month", q(timeframe.Month, "2025-06"), 2, 4, 15},
+		{"the current year", q(timeframe.Year, "2025"), 4, 7, 166},
+		{"the last 7 days", q(timeframe.Last7Days, ""), 1, 1, 7},
+		{"all time", allTime, 4, 7, 46},
+		{"a future month", q(timeframe.Month, "2025-07"), 0, 0, 31},
+		{"a past custom range", stats.Query{Timeframe: timeframe.Custom, From: "2025-05-05", To: "2025-05-14"}, 1, 1, 10},
+	} {
+		s := f.streaks(c.q)
+		if s.ActiveDays != c.active || s.AverageDailyPlays != c.plays/c.days {
+			t.Errorf("%s: %d active, average %v; want %d, %v", c.name, s.ActiveDays, s.AverageDailyPlays, c.active, c.plays/c.days)
+		}
+	}
+}
+
+// Without listens, days active and the average are 0, all time included (no first listen to count from).
+func TestStreaksActiveDaysAndAverageWithoutListens(t *testing.T) {
+	f := newFixture(t)
+	for _, qq := range []stats.Query{allTime, q(timeframe.Month, "2025-06")} {
+		if s := f.streaks(qq); s.ActiveDays != 0 || s.AverageDailyPlays != 0 {
+			t.Errorf("%s: %d active, average %v; want 0, 0", qq.Timeframe, s.ActiveDays, s.AverageDailyPlays)
+		}
+	}
+}
+
+// A guest gets the same counts as the admin, with the heatmap off (ADR-0014 amendment 2026-12-13: counts over days
+// are always shown); only the streaks' dates are withheld.
+func TestStreaksActiveDaysAndAverageForAGuest(t *testing.T) {
+	f := newFixture(t)
+	f.daily("2025-06-01", "2025-06-02", "2025-06-02")
+	g, err := f.svc.Streaks(t.Context(), allTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := f.streaks(allTime)
+	if g.ActiveDays != 2 || g.ActiveDays != a.ActiveDays || g.AverageDailyPlays != a.AverageDailyPlays || g.Dated {
+		t.Fatalf("a guest %+v, the admin %+v", g, a)
+	}
+}

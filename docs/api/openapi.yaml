@@ -738,11 +738,12 @@ paths:
     get:
       operationId: getStreaks
       tags: [stats]
-      summary: Listening streaks
+      summary: Listening streaks and days
       description: |
         A streak is a run of consecutive local days, each with at least one counted listen. `longest` is the timeframe's
         longest (the earliest on a tie; a run crossing the timeframe's edge is cut there). `current` is null unless the
         timeframe includes today; then it is the run ending today, or yesterday while today has no listen yet, else 0 days.
+        `activeDays` and `averageDailyPlays` count over the same days.
       security: [{}, {session: []}]
       parameters:
         - $ref: "#/components/parameters/Timeframe"
@@ -1398,10 +1399,24 @@ components:
     Streaks:
       type: object
       additionalProperties: false
-      required: [timeframe, longest, current]
+      required: [timeframe, longest, current, activeDays, averageDailyPlays]
       properties:
         timeframe:
           $ref: "#/components/schemas/ResolvedTimeframe"
+        activeDays:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The local days of the timeframe with at least one counted listen.
+        averageDailyPlays:
+          type: number
+          format: double
+          minimum: 0
+          description: |
+            The timeframe's plays divided by its calendar days, days without plays included (ADR-0014): a timeframe
+            that includes today counts its days up to and including today, any other all its days; all time counts
+            from the first listen's local day to today. 0 without plays. Shown to guests too, like `activeDays` (both
+            count days, they name none).
         longest:
           $ref: "#/components/schemas/Streak"
         current:

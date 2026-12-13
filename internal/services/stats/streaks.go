@@ -16,12 +16,15 @@ type Streak struct {
 }
 
 // Streaks are a resolved timeframe's longest streak and, when the timeframe includes today, the current one. Dated
-// is whether the caller may see their days: without it First and Last are 0 and unused, only Days counts.
+// is whether the caller may see their days: without it First and Last are 0 and unused, only Days counts. ActiveDays
+// and AverageDailyPlays are counts over days, shown to every caller (ADR-0014 amendment 2026-12-13).
 type Streaks struct {
-	Range   timeframe.Range
-	Longest Streak
-	Current *Streak // nil when the timeframe doesn't include today
-	Dated   bool
+	Range             timeframe.Range
+	Longest           Streak
+	Current           *Streak // nil when the timeframe doesn't include today
+	Dated             bool
+	ActiveDays        int64   // days with a counted listen
+	AverageDailyPlays float64 // plays ÷ calendar days (averageDays)
 }
 
 // Streaks finds the longest streak inside the timeframe (the earliest on a tie; a run crossing the timeframe's edge
@@ -29,7 +32,8 @@ type Streaks struct {
 // today has no listen yet; else 0. A day counts when it has a counted listen (excluded = 0, ADR-0012); a DST day is
 // one day (ADR-0014). A streak's days name single days, so the caller sees them only where it may see the heatmap
 // (period.AuthorizeHeatmap: a guest only with guest_heatmap on); its length always (ADR-0014 amendment 2026-12-13).
-// Any other error of that check fails closed.
+// Any other error of that check fails closed. It also counts the days with plays and the average daily plays
+// (averageDays), for every caller.
 func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 	sc, err := s.resolve(ctx, q)
 	if err != nil {
@@ -43,6 +47,7 @@ func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 		return Streaks{}, err
 	}
 	var days []int64
+	var plays int64
 	if sc.found {
 		counts, err := s.heatmap(ctx, sc)
 		if err != nil {
@@ -51,7 +56,12 @@ func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 		days = make([]int64, len(counts))
 		for i, c := range counts {
 			days[i] = c.Day
+			plays += c.Plays
 		}
+	}
+	out.ActiveDays = int64(len(days))
+	if n := averageDays(sc.rng, sc.today, days); plays > 0 && n > 0 {
+		out.AverageDailyPlays = float64(plays) / float64(n)
 	}
 	out.Longest = undated(longest(days), out.Dated)
 	if sc.rng.Contains(sc.today) {
@@ -59,6 +69,23 @@ func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 		out.Current = &c
 	}
 	return out, nil
+}
+
+// averageDays is how many calendar days the average daily plays divide by (ADR-0014 amendment 2026-12-13): a
+// timeframe that includes today counts its days up to today, any other all its days; all time counts from the first
+// day with plays to today (to the last day with plays, should one lie after today). days are ascending; without
+// them all time has no days.
+func averageDays(r timeframe.Range, today int64, days []int64) int64 {
+	if r.All {
+		if len(days) == 0 {
+			return 0
+		}
+		return max(today, days[len(days)-1]) - days[0] + 1
+	}
+	if r.Contains(today) {
+		return today - r.First + 1
+	}
+	return r.Last - r.First + 1
 }
 
 // undated is st without its days unless dated.
