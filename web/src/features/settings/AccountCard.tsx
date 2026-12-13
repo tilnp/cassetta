@@ -13,7 +13,7 @@ function signOutFailure(error: unknown): string {
 export function AccountCard() {
   const logout = useLogout();
   return (
-    <Card title="Account" headingId="settings-signout">
+    <Card title="Account" headingId="settings-signout" id="account">
       <p className="text-muted mb-3 text-sm">You're signed in as the admin.</p>
       <div className="flex flex-col items-start gap-2">
         <Button

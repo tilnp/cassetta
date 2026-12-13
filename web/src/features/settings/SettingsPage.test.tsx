@@ -51,6 +51,31 @@ describe("SettingsPage for the admin", () => {
       expect(screen.getByRole("region", { name })).toBeInTheDocument();
   });
 
+  it("indexes its sections, each link pointing at its section", async () => {
+    useSettings();
+    renderAt("/settings");
+    await loaded();
+    const index = screen.getByRole("navigation", { name: "Settings sections" });
+    const links = within(index).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual([
+      "Appearance",
+      "ListenBrainz account",
+      "Timezone",
+      "Guest access",
+      "Sync",
+      "Data",
+      "Account",
+    ]);
+    for (const link of links) {
+      const id = link.getAttribute("href")?.replace(/^#/, "") ?? "";
+      const target = document.getElementById(id);
+      expect(target?.tagName, id).toBe("SECTION");
+      expect(target).toHaveAccessibleName(
+        link.textContent === "Sync" ? "Sync with ListenBrainz" : link.textContent,
+      );
+    }
+  });
+
   it("shows the ListenBrainz username, read-only", async () => {
     useSettings({ lbUsername: "some_listener" });
     renderAt("/settings");
@@ -143,6 +168,7 @@ describe("SettingsPage for a guest", () => {
     expect(screen.getByRole("region", { name: "Appearance" })).toBeInTheDocument();
     for (const name of adminSections) expect(screen.queryByRole("region", { name })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
     expect(settingsAsked).toBe(false);
   });
 

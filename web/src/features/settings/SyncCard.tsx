@@ -100,7 +100,7 @@ export function SyncCard({ settings, pollMs = 2000 }: Props) {
   const start = useStartSync();
   const zone = settings?.timezone;
   return (
-    <Card title="Sync with ListenBrainz" headingId="settings-sync" className="lg:col-span-2">
+    <Card title="Sync with ListenBrainz" headingId="settings-sync" id="sync">
       <div data-geometry="settings-sync-controls" className="flex flex-col gap-3">
         <p className="text-muted text-sm">
           A sync fetches the listens submitted since the last one (a week back, to catch late ones).

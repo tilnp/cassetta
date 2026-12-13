@@ -2398,7 +2398,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
       bar on phones, icon tiles with their names as tooltips (captions on phones), the active bar. Tests: the
       landmarks (the banner holds the brand mark link, the navigation is separate); each item has its icon and
       name; Playwright: on a phone viewport the bottom bar is the `Main` navigation and stays in view
-- [ ] R7. Settings section index: sticky anchor links on the left (≥ 1024 px), a row of links on phones; every
+- [x] R7. Settings section index: sticky anchor links on the left (≥ 1024 px), a row of links on phones; every
       section has an `id`. Tests: the index lists exactly the viewer's sections and each link targets its section
 - [ ] R8. Components: buttons (primary, secondary, ghost, danger), inputs, cards, page header, view states (empty
       with icon and buttons, error with the request id chip, offline and busy in `warning` tone). Tests: the existing

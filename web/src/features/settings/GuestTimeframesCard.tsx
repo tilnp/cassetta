@@ -29,7 +29,12 @@ export function GuestTimeframesCard({ settings }: { settings?: Schemas["Settings
   }
 
   return (
-    <Card title="Guest access" headingId="settings-guests" geometry="settings-guests">
+    <Card
+      title="Guest access"
+      headingId="settings-guests"
+      geometry="settings-guests"
+      id="guest-access"
+    >
       <form onSubmit={submit} className="flex flex-col gap-3">
         <fieldset className="flex flex-col gap-2">
           <legend className="text-muted mb-2 text-sm">

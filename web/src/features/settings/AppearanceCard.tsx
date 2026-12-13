@@ -15,7 +15,7 @@ export function AppearanceCard() {
   const name = useId();
   const labelId = `${name}-label`;
   return (
-    <Card title="Appearance" headingId="settings-appearance">
+    <Card title="Appearance" headingId="settings-appearance" id="appearance">
       <p id={labelId} className="mb-2 text-sm font-medium">
         Theme
       </p>
