@@ -46,7 +46,9 @@
 }
 
 body {
-  @apply bg-bg text-fg font-sans antialiased;
+  @apply bg-bg text-fg font-sans text-sm antialiased;
+  /* Every number lines up in columns (docs/design.md). */
+  font-variant-numeric: tabular-nums;
 }
 
 /* Visible focus for keyboard users on every interactive element (ADR-0005). */

@@ -2400,7 +2400,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
       name; Playwright: on a phone viewport the bottom bar is the `Main` navigation and stays in view
 - [x] R7. Settings section index: sticky anchor links on the left (≥ 1024 px), a row of links on phones; every
       section has an `id`. Tests: the index lists exactly the viewer's sections and each link targets its section
-- [ ] R8. Components: buttons (primary, secondary, ghost, danger), inputs, cards, page header, view states (empty
+- [x] R8. Components: buttons (primary, secondary, ghost, danger), inputs, cards, page header, view states (empty
       with icon and buttons, error with the request id chip, offline and busy in `warning` tone). Tests: the existing
       view-state and form tests stay green; the skeleton geometry check passes
 - [ ] R9. Pages: sign-in and setup as a centred card; Import under Settings (a "Settings / Data" back link, the

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 import { viewStateOf } from "../api/errors";
+import { AlertIcon } from "./icons";
 import { Button } from "./ui";
 
 // The eight view states of ADR-0005. Loading renders the view's own skeleton; success its content; the others are
@@ -12,32 +13,63 @@ export function IdleState({ children }: { children: ReactNode }) {
   return <p className="text-muted">{children}</p>;
 }
 
+// EmptyState sits where the view's content would (docs/design.md): a dashed box, a decorative icon, what's missing
+// and the next steps.
 export function EmptyState({
   title,
   children,
   action,
+  icon,
 }: {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  icon?: ReactNode;
 }) {
   return (
-    <div className="border-border flex flex-col items-start gap-2 rounded-lg border border-dashed p-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {children && <div className="text-muted">{children}</div>}
-      {action}
+    <div className="border-control-border/60 flex flex-col items-start gap-2 rounded-lg border border-dashed p-6 sm:p-8">
+      {icon && <span className="text-muted mb-1">{icon}</span>}
+      <h2 className="text-[15px] leading-5 font-semibold">{title}</h2>
+      {children && <div className="text-muted text-sm">{children}</div>}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }
 
-function Alert({ title, children }: { title: string; children?: ReactNode }) {
+type Tone = "neutral" | "danger" | "warning";
+
+const tones: Record<Tone, string> = {
+  neutral: "border-l-control-border",
+  danger: "border-l-danger",
+  warning: "border-l-warning",
+};
+
+const iconTones: Record<Tone, string> = {
+  neutral: "text-muted",
+  danger: "text-danger",
+  warning: "text-warning",
+};
+
+// Alert is a failure where the view would be: a surface box whose left edge and icon carry the tone.
+function Alert({
+  title,
+  tone = "neutral",
+  children,
+}: {
+  title: string;
+  tone?: Tone;
+  children?: ReactNode;
+}) {
   return (
     <div
       role="alert"
-      className="border-border bg-surface flex flex-col items-start gap-2 rounded-lg border p-4"
+      className={`border-border bg-surface flex gap-3 rounded-lg border border-l-4 p-4 ${tones[tone]}`}
     >
-      <p className="font-semibold">{title}</p>
-      {children}
+      <AlertIcon className={`mt-0.5 ${iconTones[tone]}`} />
+      <div className="flex flex-col items-start gap-2">
+        <p className="font-semibold">{title}</p>
+        {children}
+      </div>
     </div>
   );
 }
@@ -70,14 +102,14 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => 
       );
     case "offline":
       return (
-        <Alert title="Can't reach Cassetta">
+        <Alert title="Can't reach Cassetta" tone="warning">
           <p className="text-muted">Check your connection; the server may be restarting.</p>
           {retry}
         </Alert>
       );
     case "busy":
       return (
-        <Alert title="Another job is running">
+        <Alert title="Another job is running" tone="warning">
           <p className="text-muted">
             An import, a sync or a timezone change is running. Try again when it ends.
           </p>
@@ -87,7 +119,7 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => 
     case "error":
       if (state.status === 429) {
         return (
-          <Alert title="Too many requests">
+          <Alert title="Too many requests" tone="warning">
             <p className="text-muted">
               {state.retryAfter === undefined
                 ? "Try again later."
@@ -97,10 +129,13 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => 
         );
       }
       return (
-        <Alert title="Something went wrong">
+        <Alert title="Something went wrong" tone="danger">
           {state.requestId && (
             <p className="text-muted text-sm">
-              Request id: <code className="font-mono">{state.requestId}</code>
+              Request id:{" "}
+              <code className="bg-surface-2 text-fg rounded-sm px-1.5 py-0.5 font-mono text-xs select-all">
+                {state.requestId}
+              </code>
             </p>
           )}
           {retry}

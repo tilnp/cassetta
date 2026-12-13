@@ -1,5 +1,21 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 
+import { AlertIcon } from "./icons";
+
+// Inputs (docs/design.md): 36 px (40 px and 16 px text on phones, so focusing doesn't zoom), the label above, help
+// and error below; an error turns the edge danger and names the problem with an icon, not only a color.
+const control =
+  "border-control-border bg-surface text-fg aria-invalid:border-danger min-h-10 rounded-md border px-3 py-1.5 text-base md:min-h-9 md:text-sm disabled:opacity-60";
+
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="text-danger flex items-center gap-1.5 text-[13px]">
+      <AlertIcon size={16} />
+      {children}
+    </p>
+  );
+}
+
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id"> {
   label: string;
   error?: string | undefined;
@@ -16,33 +32,30 @@ export function TextField({ label, error, hint, className = "", ...input }: Fiel
     [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-[13px] font-medium">
         {label}
       </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className="border-control-border bg-surface text-fg aria-invalid:border-danger min-h-9 rounded-md border px-3 py-1.5"
+        className={control}
         {...input}
       />
       {hint && (
-        <p id={hintId} className="text-muted text-sm">
+        <p id={hintId} className="text-muted text-[13px]">
           {hint}
         </p>
       )}
-      {error && (
-        <p id={errorId} className="text-danger text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 }
 
 export function FormMessage({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="text-danger text-sm">
+    <p role="alert" className="text-danger flex items-center gap-1.5 text-sm">
+      <AlertIcon size={16} />
       {children}
     </p>
   );
@@ -59,23 +72,19 @@ export function SelectField({ label, error, children, className = "", ...select 
   const errorId = `${id}-error`;
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-[13px] font-medium">
         {label}
       </label>
       <select
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="border-control-border bg-surface text-fg aria-invalid:border-danger min-h-9 rounded-md border px-2 py-1.5 disabled:opacity-60"
+        className={control}
         {...select}
       >
         {children}
       </select>
-      {error && (
-        <p id={errorId} className="text-danger text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 }
@@ -87,7 +96,7 @@ export function CheckboxField({
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "id"> & { label: string }) {
   const id = useId();
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
+    <div className={`flex min-h-8 items-center gap-2 ${className}`}>
       <input id={id} type="checkbox" className="accent-accent size-4" {...input} />
       <label htmlFor={id} className="text-sm">
         {label}

@@ -1,11 +1,20 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Link, type LinkProps } from "react-router";
 
-type Variant = "primary" | "secondary";
+// Buttons (docs/design.md): primary (one per region, the accent fill), secondary (the default), ghost (toolbars,
+// "Show more") and danger (destructive). 36 px tall, square-rounded.
+type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg hover:opacity-90 border-accent",
-  secondary: "bg-surface text-fg hover:bg-surface-2 border-control-border",
+  primary: "bg-accent text-accent-fg border-accent font-semibold hover:opacity-90",
+  secondary: "bg-surface text-fg border-control-border hover:bg-surface-2",
+  ghost: "text-muted border-transparent hover:text-fg hover:bg-surface-2",
+  danger: "bg-surface text-danger border-danger hover:bg-surface-2",
 };
+
+function buttonClass(variant: Variant, className: string): string {
+  return `inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]} ${className}`;
+}
 
 export function Button({
   variant = "secondary",
@@ -13,13 +22,16 @@ export function Button({
   type = "button",
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return (
-    <button
-      type={type}
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]} ${className}`}
-      {...rest}
-    />
-  );
+  return <button type={type} className={buttonClass(variant, className)} {...rest} />;
+}
+
+// ButtonLink is a link (it goes somewhere) that looks like a button, for a view's next step.
+export function ButtonLink({
+  variant = "secondary",
+  className = "",
+  ...rest
+}: LinkProps & { variant?: Variant }) {
+  return <Link className={buttonClass(variant, className)} {...rest} />;
 }
 
 // Card is a panel of a page: a section with a heading, so the page's outline lists it. geometry names it for the
@@ -47,7 +59,7 @@ export function Card({
       data-geometry={geometry}
       className={`border-border bg-surface scroll-mt-6 rounded-lg border p-4 sm:p-5 ${className}`}
     >
-      <h2 id={headingId} className="mb-3 text-lg font-semibold">
+      <h2 id={headingId} className="mb-3 text-[15px] leading-5 font-semibold">
         {title}
       </h2>
       {children}
