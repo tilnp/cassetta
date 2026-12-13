@@ -3,16 +3,21 @@ import { expect, test, type Page } from "@playwright/test";
 import { adminPassword } from "../playwright.config";
 import { expectAccessible, signIn } from "./helpers";
 
-// Every page of M8a passes axe in both color schemes; the setup page is checked by the first-run project, the only
+// Every page passes axe in both color schemes (the overview and a full chart also with the export's data in all time); the setup page is checked by the first-run project, the only
 // time it shows.
 const guestPages: [string, string][] = [
   ["/", "Overview"],
+  ["/?timeframe=all-time", "Overview"],
+  ["/top/artists?timeframe=all-time", "Top artists"],
   ["/login", "Sign in"],
   ["/settings", "Settings"],
   ["/no/such/page", "Page not found"],
 ];
 const adminPages: [string, string][] = [
   ["/", "Overview"],
+  ["/?timeframe=all-time", "Overview"],
+  ["/?timeframe=custom&from=2023-11-01&to=2023-11-30", "Overview"],
+  ["/top/tracks?timeframe=all-time", "Top tracks"],
   ["/settings", "Settings"],
   ["/settings?job=1#data", "Settings"], // the import's report in Settings › Data
 ];
