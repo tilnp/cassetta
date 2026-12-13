@@ -15,8 +15,8 @@ export function useSession() {
   });
 }
 
-// useIsAdmin reads the session the app shell already asked for, without asking again: true only once it is known to
-// be the admin's. Request ids (ADR-0025) are shown only to the admin, who can look them up in the server log; a
+// useIsAdmin reads the session without asking for it: SetupGate, around every route (AppRoutes' Layout), does that,
+// so a page shows the same role the gate decided on. True only once the session is known to be the admin's. Request ids (ADR-0025) are shown only to the admin, who can look them up in the server log; a
 // guest, or a session not known yet, sees the generic message alone (ADR-0012 amendment 2026-12-13).
 export function useIsAdmin(): boolean {
   const api = useApi();
