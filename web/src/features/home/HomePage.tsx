@@ -1,98 +1,201 @@
 import { useQuery } from "@tanstack/react-query";
+import { useId } from "react";
+import { useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { ApiError, call } from "../../api/errors";
+import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
-import { useSession } from "../../api/session";
+import { useIsAdmin } from "../../api/session";
+import { useViewer } from "../../api/viewer";
 import { BarsIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
-import { ButtonLink, Skeleton } from "../../components/ui";
-import { EmptyState, QueryView } from "../../components/ViewState";
-import { formatCount, formatDuration } from "../../format";
+import { ButtonLink, Card } from "../../components/ui";
+import { EmptyState, ErrorView } from "../../components/ViewState";
+import { parseTimeframe, type Timeframe } from "../../timeframes";
+import { Heatmap, HeatmapSkeleton } from "./Heatmap";
+import { StatsBlock } from "./StatsBlock";
+import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
+import { ListSkeleton, TopList, type ChartKind } from "./TopList";
+import { NoStatistics } from "./TopPage";
 
-const STATS = [
-  ["Plays", (t: Schemas["Totals"]) => formatCount(t.plays)],
-  ["Listening time", (t: Schemas["Totals"]) => formatDuration(t.durationMs)],
-  ["Artists", (t: Schemas["Totals"]) => formatCount(t.artists)],
-  ["Albums", (t: Schemas["Totals"]) => formatCount(t.releases)],
-  ["Tracks", (t: Schemas["Totals"]) => formatCount(t.tracks)],
-] as const;
+const ALL_TIME = { timeframe: "all-time" } as const;
 
-function Totals({ totals }: { totals?: Schemas["Totals"] }) {
+// useAllTime reads the overview's all-time statistics: the totals, the streaks and days, and (when the viewer may see
+// it) the heatmap. None is asked for unless the viewer may use all time.
+function useAllTime(viewer: Schemas["Viewer"] | undefined) {
+  const api = useApi();
+  const allTime = viewer?.timeframes.includes("all-time") ?? false;
+  const totals = useQuery({
+    queryKey: ["stats", "totals", ALL_TIME],
+    queryFn: () => call(api.GET("/api/stats/totals", { params: { query: ALL_TIME } })),
+    enabled: allTime,
+  });
+  const streaks = useQuery({
+    queryKey: ["stats", "streaks", ALL_TIME],
+    queryFn: () => call(api.GET("/api/stats/streaks", { params: { query: ALL_TIME } })),
+    enabled: allTime,
+  });
+  const heatmap = useQuery({
+    queryKey: ["stats", "heatmap", ALL_TIME],
+    queryFn: () => call(api.GET("/api/stats/heatmap", { params: { query: ALL_TIME } })),
+    enabled: allTime && (viewer?.heatmap ?? false),
+  });
+  return { allTime, totals, streaks, heatmap };
+}
+
+type AllTime = ReturnType<typeof useAllTime>;
+
+function Loading({ label }: { label: string }) {
   return (
-    <section aria-labelledby="totals-heading" className="flex flex-col gap-3">
-      <h2 id="totals-heading" className="text-[15px] leading-5 font-semibold">
-        All time
-      </h2>
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {STATS.map(([label, value]) => (
-          <div
-            key={label}
-            className="border-border bg-surface flex flex-col gap-1 rounded-lg border p-4"
-          >
-            <dt className="text-muted text-[13px] font-medium">{label}</dt>
-            <dd className="text-[28px] leading-8 font-semibold tracking-tight">
-              {totals ? (
-                value(totals)
-              ) : (
-                <Skeleton name={`total-${label}`} className="my-0.5 h-7 w-24" />
-              )}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <span role="status" className="sr-only">
+      Loading {label}
+    </span>
   );
 }
 
-// The overview until M8b brings the timeframe picker, heatmap and charts: the all-time totals, or how to get listens.
-export function HomePage() {
-  const api = useApi();
-  const session = useSession();
-  const totals = useQuery({
-    queryKey: ["stats", "totals", "all-time"],
-    queryFn: () =>
-      call(api.GET("/api/stats/totals", { params: { query: { timeframe: "all-time" } } })),
-  });
-  const admin = session.data?.role === "admin";
-  const forbidden = totals.error instanceof ApiError && totals.error.status === 403;
+function Stats({ totals, streaks }: Pick<AllTime, "totals" | "streaks">) {
+  const failed = totals.error ?? streaks.error;
+  if (failed) {
+    return (
+      <section aria-labelledby="stats-failed" className="flex flex-col gap-3">
+        <h2 id="stats-failed" className="text-[15px] leading-5 font-semibold">
+          All time
+        </h2>
+        <ErrorView
+          error={failed}
+          onRetry={() => {
+            if (totals.isError) void totals.refetch();
+            if (streaks.isError) void streaks.refetch();
+          }}
+        />
+      </section>
+    );
+  }
+  if (!totals.data || !streaks.data) {
+    return (
+      <div aria-busy="true">
+        <Loading label="the all-time stats" />
+        <StatsBlock />
+      </div>
+    );
+  }
+  return <StatsBlock totals={totals.data} streaks={streaks.data} />;
+}
 
+function Activity({ heatmap, today }: { heatmap: AllTime["heatmap"]; today: string }) {
+  const id = useId();
+  if (heatmap.isError) {
+    return (
+      <Card title="Activity" headingId={id}>
+        <ErrorView error={heatmap.error} onRetry={() => void heatmap.refetch()} />
+      </Card>
+    );
+  }
+  if (!heatmap.data) {
+    return (
+      <div aria-busy="true">
+        <Loading label="the activity" />
+        <HeatmapSkeleton />
+      </div>
+    );
+  }
+  return <Heatmap days={heatmap.data.days} today={today} />;
+}
+
+const CHARTS: readonly ChartKind[] = ["artists", "albums", "tracks"];
+
+function Lists({ timeframe }: { timeframe?: Timeframe }) {
+  return (
+    <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      {CHARTS.map((kind) => (
+        <div key={kind} className={kind === "tracks" ? "md:col-span-2 xl:col-span-1" : ""}>
+          {timeframe ? (
+            <TopList kind={kind} timeframe={timeframe} />
+          ) : (
+            <section className="border-border bg-surface rounded-lg border p-4 sm:p-5">
+              <ListSkeleton kind={kind} />
+            </section>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function NoListens() {
+  const admin = useIsAdmin();
+  return (
+    <EmptyState
+      title="No listens yet"
+      icon={<BarsIcon size={24} />}
+      action={
+        admin && (
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink to="/settings#data" variant="primary">
+              Import an export
+            </ButtonLink>
+            <ButtonLink to="/settings#sync">Sync from ListenBrainz</ButtonLink>
+          </div>
+        )
+      }
+    >
+      {admin
+        ? "Import your ListenBrainz export, or sync your listens from ListenBrainz."
+        : "There is nothing to show yet."}
+    </EmptyState>
+  );
+}
+
+// HomePage is the overview (docs/design.md): the all-time stats and the activity heatmap, then the timeframe picker
+// and the top lists it drives. What shows follows the viewer (GET /api/viewer): a guest without timeframes gets one
+// empty state; the stats need all time, the heatmap the viewer's heatmap too; the picker offers the viewer's kinds.
+export function HomePage() {
+  const [params] = useSearchParams();
+  const viewer = useViewer();
+  const stats = useAllTime(viewer.data);
+
+  if (viewer.isPending) {
+    return (
+      <Page title="Overview">
+        <div aria-busy="true" className="flex flex-col gap-6">
+          <Loading label="the overview" />
+          <StatsBlock />
+          <PickerSkeleton segments={9} anchored />
+          <Lists />
+        </div>
+      </Page>
+    );
+  }
+  if (viewer.isError) {
+    return (
+      <Page title="Overview">
+        <ErrorView error={viewer.error} onRetry={() => void viewer.refetch()} />
+      </Page>
+    );
+  }
+  const timeframe = parseTimeframe(params, viewer.data);
+  if (!timeframe) {
+    return (
+      <Page title="Overview">
+        <NoStatistics />
+      </Page>
+    );
+  }
+  if (stats.totals.data?.plays === 0) {
+    return (
+      <Page title="Overview">
+        <NoListens />
+      </Page>
+    );
+  }
   return (
     <Page title="Overview">
-      {forbidden ? (
-        <EmptyState title="Nothing to show yet" icon={<BarsIcon size={24} />}>
-          The owner hasn't made any statistics public.
-        </EmptyState>
-      ) : (
-        <QueryView
-          query={totals}
-          label="the totals"
-          skeleton={<Totals />}
-          isEmpty={(t) => t.plays === 0}
-          empty={
-            <EmptyState
-              title="No listens yet"
-              icon={<BarsIcon size={24} />}
-              action={
-                admin && (
-                  <div className="flex flex-wrap gap-2">
-                    <ButtonLink to="/settings#data" variant="primary">
-                      Import an export
-                    </ButtonLink>
-                    <ButtonLink to="/settings#sync">Sync from ListenBrainz</ButtonLink>
-                  </div>
-                )
-              }
-            >
-              {admin
-                ? "Import your ListenBrainz export, or sync your listens from ListenBrainz."
-                : "There is nothing to show yet."}
-            </EmptyState>
-          }
-        >
-          {(t) => <Totals totals={t} />}
-        </QueryView>
+      {stats.allTime && <Stats totals={stats.totals} streaks={stats.streaks} />}
+      {stats.allTime && viewer.data.heatmap && (
+        <Activity heatmap={stats.heatmap} today={viewer.data.today} />
       )}
+      <TimeframePicker viewer={viewer.data} value={timeframe} />
+      <Lists timeframe={timeframe} />
     </Page>
   );
 }

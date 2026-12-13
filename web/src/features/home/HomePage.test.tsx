@@ -1,36 +1,133 @@
 import { screen, within } from "@testing-library/react";
 import { http } from "msw";
 
-import { problem, useSession, useSetup, useTotals } from "../../test/handlers";
+import {
+  problem,
+  useCharts,
+  useHeatmap,
+  useSession,
+  useSetup,
+  useStreaks,
+  useTotals,
+  useViewer as answerViewer,
+} from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
-describe("HomePage (until M8b)", () => {
+// asked records the stats operations requested, with their query.
+function recordStats() {
+  const asked: string[] = [];
+  server.events.on("request:start", ({ request }) => {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/stats/"))
+      asked.push(`${url.pathname.slice(11)}?${url.searchParams.toString()}`);
+  });
+  return asked;
+}
+
+function guestViewer(timeframes: ("month" | "year" | "all-time" | "day")[], heatmap = false) {
+  answerViewer({ timeframes, heatmap, customRangeWholeMonths: true });
+}
+
+describe("HomePage", () => {
   beforeEach(() => {
     useSession("admin");
     useSetup(true);
-  });
-
-  it("shows a skeleton while the totals load", () => {
-    server.use(http.get("/api/stats/totals", () => new Promise<never>(() => undefined)));
-    renderAt("/");
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the totals");
-  });
-
-  it("shows the all-time totals", async () => {
     useTotals({
       plays: 66162,
-      durationMs: 125 * 3_600_000,
+      durationMs: 123_456 * 60_000,
       artists: 4321,
       releases: 2100,
       tracks: 9876,
     });
+    useStreaks();
+    useHeatmap([{ date: "2026-12-13", plays: 12, durationMs: 0 }]);
+    useCharts();
+  });
+  afterEach(() => {
+    server.events.removeAllListeners();
+  });
+
+  it("shows the admin the all-time stats, the heatmap, the picker and the three lists", async () => {
+    const asked = recordStats();
     renderAt("/");
-    await screen.findByText("66,162");
-    const region = screen.getByRole("region", { name: "All time" });
-    expect(within(region).getByText("66,162")).toBeInTheDocument();
-    expect(within(region).getByText("125 h")).toBeInTheDocument();
-    expect(within(region).getByText("4,321")).toBeInTheDocument();
+    const plays = await screen.findByText("66,162");
+    const stats = screen.getByRole("region", { name: "All time" });
+    expect(stats).toContainElement(plays);
+    expect(
+      within(stats).getByRole("button", { name: /^Listening time: 123,456 min/ }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("grid", { name: "Plays per day, the last 53 weeks" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Timeframe" })).toBeInTheDocument();
+    for (const name of ["Top artists", "Top albums", "Top tracks"])
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    await screen.findAllByText("Artist 1");
+    expect(asked).toEqual(
+      expect.arrayContaining([
+        "totals?timeframe=all-time",
+        "streaks?timeframe=all-time",
+        "heatmap?timeframe=all-time",
+        "top-artists?timeframe=month&anchor=2026-12&limit=10&offset=0",
+        "top-releases?timeframe=month&anchor=2026-12&limit=10&offset=0",
+        "top-tracks?timeframe=month&anchor=2026-12&limit=10&offset=0",
+      ]),
+    );
+  });
+
+  it("lists the address's timeframe", async () => {
+    const asked = recordStats();
+    renderAt("/?timeframe=year&anchor=2025");
+    await screen.findAllByText("Artist 1");
+    expect(asked).toContain("top-artists?timeframe=year&anchor=2025&limit=10&offset=0");
+    expect(screen.getByRole("link", { name: "Year" })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("leaves the heatmap out for a guest who may not see it, and never asks for it", async () => {
+    useSession("guest");
+    guestViewer(["month", "year", "all-time"]);
+    const asked = recordStats();
+    renderAt("/");
+    const plays = await screen.findByText("66,162");
+    expect(screen.getByRole("region", { name: "All time" })).toContainElement(plays);
+    await screen.findAllByText("Artist 1");
+    expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
+    expect(asked.some((a) => a.startsWith("heatmap"))).toBe(false);
+  });
+
+  it("shows a guest the heatmap when the admin allows it", async () => {
+    useSession("guest");
+    guestViewer(["month", "all-time"], true);
+    renderAt("/");
+    expect(
+      await screen.findByRole("grid", { name: "Plays per day, the last 53 weeks" }),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves the all-time stats and heatmap out when the viewer may not use all time", async () => {
+    useSession("guest");
+    guestViewer(["month", "year"], true);
+    const asked = recordStats();
+    renderAt("/");
+    await screen.findAllByText("Artist 1");
+    expect(screen.queryByRole("region", { name: "All time" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
+    expect(asked.some((a) => a.includes("all-time"))).toBe(false);
+    expect(
+      within(screen.getByRole("navigation", { name: "Timeframe" })).getAllByRole("link"),
+    ).toHaveLength(2);
+  });
+
+  it("shows a guest without timeframes one empty state, and asks for no statistic", async () => {
+    useSession("guest");
+    guestViewer([]);
+    const asked = recordStats();
+    renderAt("/");
+    expect(await screen.findByRole("heading", { name: "Nothing to show yet" })).toBeInTheDocument();
+    expect(screen.getByText("The owner hasn't made any statistics public.")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Timeframe" })).toBeNull();
+    expect(asked).toEqual([]);
   });
 
   it("shows the admin how to get listens when there are none", async () => {
@@ -45,37 +142,71 @@ describe("HomePage (until M8b)", () => {
       "href",
       "/settings#sync",
     );
+    expect(screen.queryByRole("navigation", { name: "Timeframe" })).toBeNull();
   });
 
   it("shows a guest the empty state without admin links", async () => {
     useSession("guest");
+    guestViewer(["month", "all-time"]);
     useTotals();
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "No listens yet" })).toBeInTheDocument();
+    expect(screen.getByText("There is nothing to show yet.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Import an export" })).toBeNull();
   });
 
-  it("tells a guest when all time isn't shown to guests (403)", async () => {
-    useSession("guest");
-    server.use(http.get("/api/stats/totals", () => problem(403)));
+  it("shows skeletons while the statistics load", async () => {
+    server.use(
+      http.get("/api/stats/totals", () => new Promise<never>(() => undefined)),
+      http.get("/api/stats/heatmap", () => new Promise<never>(() => undefined)),
+    );
     renderAt("/");
-    expect(await screen.findByRole("heading", { name: "Nothing to show yet" })).toBeInTheDocument();
-    expect(screen.getByText("The owner hasn't made any statistics public.")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "All time" })).toBeNull();
+    expect(await screen.findByText("Loading the all-time stats")).toBeInTheDocument();
+    expect(screen.getByText("Loading the activity")).toBeInTheDocument();
   });
 
-  it("shows the admin an error with the request id", async () => {
+  it("shows the overview's skeleton while the viewer loads", () => {
+    server.use(http.get("/api/viewer", () => new Promise<never>(() => undefined)));
+    renderAt("/");
+    expect(screen.getByText("Loading the overview")).toBeInTheDocument();
+  });
+
+  it("shows the admin a failure with its request id, in the stats block", async () => {
     server.use(http.get("/api/stats/totals", () => problem(500)));
     renderAt("/");
-    expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("req-500");
+    expect(screen.getByRole("region", { name: "All time" })).toContainElement(alert);
   });
 
-  it("shows a guest an error without the request id", async () => {
+  it("shows a guest a failure without the request id", async () => {
     useSession("guest");
+    guestViewer(["month", "all-time"]);
     server.use(http.get("/api/stats/totals", () => problem(500)));
     renderAt("/");
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Something went wrong");
     expect(alert).not.toHaveTextContent("req-500");
+  });
+
+  it("shows a failure of the viewer", async () => {
+    server.use(http.get("/api/viewer", () => problem(500)));
+    renderAt("/");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
+  });
+
+  it("shows a failure of the heatmap in its card", async () => {
+    server.use(http.get("/api/stats/heatmap", () => problem(503)));
+    renderAt("/");
+    const alert = await screen.findByRole("alert");
+    expect(screen.getByRole("region", { name: "Activity" })).toContainElement(alert);
+  });
+
+  it("names the streak dates only when the API gives them", async () => {
+    useStreaks({ longest: { days: 4, first: null, last: null } });
+    renderAt("/");
+    const longest = await screen.findByText("4 days");
+    expect(longest).toHaveTextContent(/^4 days$/); // no dates under it
+    expect(screen.getByRole("region", { name: "All time" })).toContainElement(longest);
   });
 });
