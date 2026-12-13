@@ -160,17 +160,27 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
   const cut = (d: string) => (wholeMonths ? d.slice(0, 7) : d);
   const [from, setFrom] = useState(cut(value.from));
   const [to, setTo] = useState(cut(value.to));
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const fromId = useId();
   const toId = useId();
 
+  // A browser without date or month inputs shows a text box, so the values are checked here, not trusted.
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!from || !to || to < from) {
-      setError(true);
+    const unit = wholeMonths ? "month" : "day";
+    if (!isValidAnchor(unit, from) || !isValidAnchor(unit, to)) {
+      setError(
+        wholeMonths
+          ? "Enter both months as YYYY-MM, e.g. 2025-03."
+          : "Enter both dates as YYYY-MM-DD, e.g. 2025-03-14.",
+      );
       return;
     }
-    setError(false);
+    if (to < from) {
+      setError("The range ends before it starts.");
+      return;
+    }
+    setError(null);
     go({ kind: "custom", ...(wholeMonths ? monthRange(from, to) : { from, to }) });
   }
 
@@ -211,7 +221,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
           Apply
         </Button>
       </div>
-      {error && <FormMessage>The range ends before it starts.</FormMessage>}
+      {error && <FormMessage>{error}</FormMessage>}
     </form>
   );
 }
