@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -235,5 +236,55 @@ func TestAuthorizeHeatmapFailsClosed(t *testing.T) {
 				t.Fatalf("the admin reads no setting: %v", err)
 			}
 		})
+	}
+}
+
+// Viewer answers what the caller may use (ADR-0014 amendment 2026-12-13): the admin every kind, the heatmap and no
+// minimum span; a guest the guest access settings and custom ranges of at least a month.
+func TestViewer(t *testing.T) {
+	store := seeded(t)
+	svc := period.NewService(store)
+	got, err := svc.Viewer(asAdmin(t))
+	if want := (period.Viewer{Timeframes: timeframe.Kinds(), Heatmap: true}); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
+	}
+	got, err = svc.Viewer(t.Context())
+	want := period.Viewer{Timeframes: timeframe.DefaultGuestKinds(), CustomRangeMinimumMonths: 1}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
+	}
+	setGuestKinds(t, store, "custom", "day")
+	setGuestHeatmap(t, store, true)
+	got, err = svc.Viewer(t.Context())
+	want = period.Viewer{Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeMinimumMonths: 1}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("a guest, changed: %+v, %v; want %+v", got, err, want)
+	}
+	setGuestKinds(t, store)
+	if got, err = svc.Viewer(t.Context()); err != nil || got.Timeframes == nil || len(got.Timeframes) != 0 {
+		t.Fatalf("a guest, no kinds: %+v, %v; want an empty list, not nil", got, err)
+	}
+}
+
+// Fail closed: a guest whose settings can't be read gets an error (a 500); an unknown stored kind is left out. The
+// admin reads no setting.
+func TestViewerFailsClosed(t *testing.T) {
+	for name, st := range map[string]brokenStore{
+		"read fails": {err: errors.New("database is locked")},
+		"unset":      {err: errs.ErrNotFound},
+		"not JSON":   {value: json.RawMessage(`[`)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if v, err := period.NewService(st).Viewer(t.Context()); err == nil || errors.Is(err, errs.ErrNotFound) {
+				t.Fatalf("Viewer = %+v, %v; want an internal error", v, err)
+			}
+			if _, err := period.NewService(st).Viewer(asAdmin(t)); err != nil {
+				t.Fatalf("the admin reads no setting: %v", err)
+			}
+		})
+	}
+	// One value for both settings: a list is no boolean, so the heatmap fails.
+	if v, err := period.NewService(brokenStore{value: json.RawMessage(`["year"]`)}).Viewer(t.Context()); err == nil {
+		t.Fatalf("a malformed heatmap: %+v, want an error", v)
 	}
 }

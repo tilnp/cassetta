@@ -104,6 +104,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/viewer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the current viewer may use
+         * @description The timeframe kinds, the heatmap and the custom range's minimum span the caller may use (ADR-0014): the admin
+         *     every kind, the heatmap and no minimum; a guest what the admin's guest access allows, and custom ranges of at
+         *     least a month. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
+         *     holds nothing else of the admin's settings.
+         */
+        get: operations["getViewer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -374,7 +397,7 @@ export interface paths {
          * Plays per day
          * @description One entry per local day of the timeframe with plays, in day order (ADR-0014: a DST day is one day). Hidden
          *     entities' listens count, excluded ones don't (ADR-0012). A guest gets it only when the admin shows guests
-         *     the heatmap (403 otherwise, off on a new installation; ADR-0014).
+         *     the heatmap (403 otherwise, off on a new installation; ADR-0014); `GET /api/viewer` says whether it may.
          */
         get: operations["getHeatmap"];
         put?: never;
@@ -497,6 +520,14 @@ export interface components {
          * @enum {string}
          */
         TimeframeKind: "last-7-days" | "last-30-days" | "last-365-days" | "day" | "week" | "month" | "year" | "custom" | "all-time";
+        Viewer: {
+            /** @description The timeframe kinds the viewer may use, in the order of `TimeframeKind`. */
+            timeframes: components["schemas"]["TimeframeKind"][];
+            /** @description Whether the viewer may see the heatmap. */
+            heatmap: boolean;
+            /** @description The fewest months a custom range must span for this viewer (ADR-0014): 1 for a guest, 0 for the admin. */
+            customRangeMinimumMonths: number;
+        };
         /** @description What guests may see (ADR-0014). */
         GuestAccess: {
             /** @description The timeframe kinds guests may use. */
@@ -1161,6 +1192,28 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["ContentTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getViewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The viewer's access. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Viewer"];
+                };
+            };
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
