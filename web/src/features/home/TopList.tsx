@@ -268,13 +268,13 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
   const title = CHART_TITLES[kind];
   const noun = kind === "albums" ? "albums" : kind;
 
-  // Once entries 11 to 50 arrive, focus moves to the 11th.
+  // Once entries 11 to 50 show (fetched now, or already cached from an earlier "Show more"), focus moves to the 11th.
   useEffect(() => {
-    if (focusPending.current && more.data) {
+    if (focusPending.current && expanded && more.data) {
       focusPending.current = false;
       eleventh.current?.focus();
     }
-  }, [more.data]);
+  }, [expanded, more.data]);
 
   const showing = (n: number) => `Showing ${formatCount(n)} of ${formatCount(total)} ${noun}`;
   let announce = "";
@@ -335,6 +335,7 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
                 aria-expanded={expanded}
                 onClick={() => {
                   if (expanded) {
+                    focusPending.current = false;
                     setExpandedFor(null);
                     setAnnounced("less");
                   } else {
