@@ -2,7 +2,14 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { importJob, problem, useSession, useSetup } from "../../test/handlers";
+import {
+  importJob,
+  problem,
+  useSession,
+  useSettings,
+  useSetup,
+  useSyncs,
+} from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -175,5 +182,37 @@ describe("ImportPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Import it anyway" }));
     expect(await screen.findByText(/Reading the export/)).toBeInTheDocument();
     expect(urls).toEqual(["", "?confirmUsernameMismatch=true"]);
+  });
+});
+
+describe("ImportPage: leaving during an upload (review finding 2)", () => {
+  it("cancels the upload, so its end doesn't pull the admin back", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    useSyncs();
+    let finish: (() => void) | undefined;
+    let aborted = false;
+    server.use(
+      http.post("/api/imports", ({ request }) => {
+        request.signal.addEventListener("abort", () => {
+          aborted = true;
+        });
+        return new Promise<Response>((resolve) => {
+          finish = () => {
+            resolve(HttpResponse.json(importJob(), { status: 202 }));
+          };
+        });
+      }),
+    );
+    renderAt("/import");
+    await upload();
+    await screen.findByRole("progressbar", { name: "Upload progress" });
+    await userEvent.click(screen.getByRole("link", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    finish?.();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    expect(aborted).toBe(true);
   });
 });
