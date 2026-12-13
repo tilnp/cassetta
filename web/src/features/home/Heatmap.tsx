@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 
 import type { Schemas } from "../../api/client";
 import { Card, Skeleton } from "../../components/ui";
@@ -96,6 +104,17 @@ const KEYS: Record<string, (i: number, d: Day) => number> = {
   Home: (i, d) => i - d.weekday,
   End: (i, d) => i + (6 - d.weekday),
 };
+
+// tipPlace puts the tooltip inside the grid's box, which clips it (the scroller): above its day, below one in the top
+// two rows; centred on it, but starting at its left edge in the first weeks and ending at its right edge in the last.
+// The grid starts 32 px in (the weekday labels) and 20 px down (the month labels).
+function tipPlace(day: Day, lastWeek: number): CSSProperties {
+  const x = 32 + day.week * CELL;
+  const top = day.weekday < 2 ? 20 + (day.weekday + 1) * CELL + 2 : 20 + day.weekday * CELL - 30;
+  if (day.week < 3) return { left: x, top, transform: "none" };
+  if (day.week > lastWeek - 3) return { left: x + 11, top, transform: "translateX(-100%)" };
+  return { left: x + 5, top, transform: "translateX(-50%)" };
+}
 
 // Heatmap is the activity card (docs/design.md): plays per day of the last 53 weeks in weekday rows, a heat level
 // per day. One tab stop: the grid keeps focus and points at the active day (aria-activedescendant), which the
@@ -209,11 +228,7 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
             <div
               role="tooltip"
               className="bg-fg text-bg shadow-float pointer-events-none absolute z-10 rounded-md px-2 py-1 text-[12px] whitespace-nowrap"
-              style={{
-                left: 32 + tip.week * CELL + 5,
-                top: 20 + tip.weekday * CELL - 30,
-                transform: "translateX(-50%)",
-              }}
+              style={tipPlace(tip, cells.at(-1)?.week ?? 0)}
             >
               {formatDay(tip.date, true)} · {playsText(tip.plays)}
             </div>
