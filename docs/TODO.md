@@ -2472,8 +2472,50 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
       that runs into the future (today alone) is 403 (`timeframe.Spec.UpTo`, `period.Authorize` takes today; test:
       `TestUpToCapsACustomRangeAtToday`, `TestAuthorizeGuestCustomRangeCountsUpToToday`,
       `TestGuestCustomRangeCountsUpToToday`)
-- [ ] O11. `/code-review` of the restyle and these commits, each finding fixed test first; the PR description
+- [x] O11. `/code-review` of the restyle and these commits, each finding fixed test first; the PR description
       updated
+
+#### Review (owner review and restyle, 2026-12-13)
+
+- **`/code-review`** of every commit since M8a was marked done (the restyle and O1–O10): 4 findings.
+  1. An admin who signed in before setup couldn't sign out: sign-out lives only in Settings, which the setup gate
+     sent to `/setup`. Settings now stays open before setup; signing in goes to setup while it isn't done (the
+     first-run Playwright flow caught that follow-up).
+  2. The guest's Sign in link on Settings dropped `?job=N#data`, so a followed import was lost after signing in.
+     It keeps the query and hash now. Where else: the unauthorized view's link had the same bug and is fixed too;
+     `RequireAdmin`'s routes (`/setup`, `/import`) carry no hash.
+  3. A comment on `useIsAdmin` named the wrong caller (fixed).
+  4. Streaks reveal day-level facts with the guest heatmap off. That is the owner's decision: open question 35,
+     named in ADR-0014's known limits.
+- **`/security-review`:** 1 finding, fixed test first (O12). A guest's custom range from today to a month ahead
+  passed the one-month minimum but held only today's plays. The span now counts only up to today. The related
+  case, a month-long range with only one day of plays (before the first listen, or across a gap), works like a
+  month kind does; it is named under open question 34. Found sound: `Authorize`/`AuthorizeHeatmap` fail closed and
+  run before any statistic is read; `PUT /api/settings/guest-access` is admin-only and checked again in the
+  service; `GET /api/viewer` holds only what the viewer may use; `safeNext`; the `/import` redirect; no unsafe
+  HTML.
+- **`make check`:** green on every push (219 web tests, 36 Playwright tests).
+
+#### Handoff (owner review, 2026-12-13)
+
+- **Done:** O1 to O12.
+  - **Guest access:** one checkbox per timeframe kind, with hints on day, week and the last 7 days, plus a separate
+    activity-heatmap toggle (off by default). Both are stored in one write (`PUT /api/settings/guest-access`, which
+    replaces `guest-timeframes`).
+  - **Custom range for guests:** off by default. When on, it must span a month up to today, enforced in
+    `services/period`.
+  - **`GET /api/viewer`:** tells the frontend what the viewer may use.
+  - **Request id:** shown only to the admin.
+  - **Import:** now Settings › Data, with the section index and Data marked; `/import` redirects there.
+  - **Docs:** ADR-0012, 0014 and 0015 amended. The M8b notes record listening time and the all-time extras.
+- **Checks:** `make check` green (219 web tests, 36 Playwright tests).
+- **PR:** https://github.com/tilnp/cassetta/pull/11, with its description updated.
+- **Next:** the owner reviews PR #11; M8b from main after the merge.
+- **Open:**
+  - Questions 34 (custom-range differencing and sparse ranges), 35 (streaks and days active vs the heatmap
+    setting) and 36 (average daily plays per calendar day or per active day).
+  - The owner's note on what looked wrong in the old guest access settings came as an empty placeholder, so
+    only the listed changes were made.
 
 ### M8b Homepage
 
