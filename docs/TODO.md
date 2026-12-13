@@ -2517,6 +2517,30 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
   - The owner's note on what looked wrong in the old guest access settings came as an empty placeholder, so
     only the listed changes were made.
 
+### Owner decisions on questions 34 to 36 (2026-12-13, PR #11)
+
+The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0012, ADR-0014 and the M8b notes
+(first commit), then built test first.
+
+- [x] O13. Docs: ADR-0014's amendment (a guest's custom range is whole calendar months; streak dates follow the
+      heatmap setting, counts always shown; average daily plays), ADR-0012's, the digest, these slices, the M8b
+      notes; questions 34 to 36 settled
+- [ ] O14. `timeframe.Spec.WholeMonths`: a custom range whose first day is a month's 1st and whose last day is a
+      month's last day. Test: one month, several, across a year, February in a common and a leap year; a day
+      short or over at either end is not; no other kind is
+- [ ] O15. `period.Authorize`: a guest's custom range must be whole months (403 otherwise, before anything is read);
+      it replaces the one-month minimum and the cap at today (`ShorterThanAMonth`, `UpTo` and `Authorize`'s today
+      removed). Tests (period, stats): whole months read, a mid-month start or end refused, the admin any range;
+      a range into the future from the 1st is read like the month kind
+- [ ] O16. Spec first: `Viewer.customRangeWholeMonths` (true for a guest, false for the admin) replaces
+      `customRangeMinimumMonths`; the settings hint "A guest's range covers whole calendar months.". Tests: the
+      viewer service and handler; the guest access card
+- [ ] O17. Spec first: a guest's streaks without `guest_heatmap` have their lengths and null `first`/`last`
+      (`stats.Streaks` asks `period.AuthorizeHeatmap`; any other error fails closed). Tests (stats, api): a guest
+      with the heatmap off gets lengths without dates, with it on the dates; the admin always the dates; an unset
+      `guest_heatmap` is an error for a guest
+- [ ] O18. `make check`, the PR description updated, the handoff
+
 ### M8b Homepage
 
 Sliced in detail when it starts. Known so far:
@@ -2534,14 +2558,22 @@ Sliced in detail when it starts. Known so far:
   - **Listening time** is a button that cycles minutes → hours → days on each press, always starting in minutes
     (never remembered); the new value is announced to screen readers (`aria-live="polite"`), and the button's name
     says what a press does. `Totals.durationMs` has what it needs.
-  - **All time also shows** days active, the longest streak and average daily plays (per calendar day or per active
-    day: open question 36, the owner decides before this slice).
+  - **All time also shows** days active, the longest streak and average daily plays. Average daily plays = total
+    plays ÷ calendar days in the timeframe; for all time, from the first listen's local day to today (open question
+    36). Read here as: no day after today counts, so a timeframe that includes today (this month, this year) is
+    divided by its days up to today; a past timeframe by all its days, days without plays included.
+  - **Guests** (open question 35) always see the counts: days active and the streak lengths (and the average). A
+    streak's first and last dates are null for a guest while `guest_heatmap` is off (built in O17); the homepage
+    shows a streak's dates only when the API gives them.
   - **What M7's API has** (checked 2026-12-13): plays and listening time (`GET /api/stats/totals`), the longest and
     current streak (`GET /api/stats/streaks`). **Missing:** the number of days active (only countable from the
     heatmap, which a guest may not see, ADR-0014) and, for an average per calendar day, the first listen's day (the
     all-time timeframe resolves to `first: null`). Spec first in this slice: `activeDays` in `Streaks`, and
-    `firstDay` (the first counted listen's local day, null without listens) if the owner picks per calendar day;
-    both derived from the cached heatmap read (no new query), with the guest rules of open question 35.
+    `firstDay` (the first counted listen's local day, null without listens; the average's all-time start); both
+    derived from the cached heatmap read (no new query). Both are counts or a start for a divisor, shown to guests
+    (open question 35); `firstDay` is a single day's date, so for a guest without the heatmap it may only feed the
+    average server-side: return the average itself (`averageDailyPlays`) rather than `firstDay` to guests, decided
+    spec first in that slice.
 - [ ] Homepage: top artists, tracks and albums with "show more" / pagination; a track shows its credit list (a
       guest's titles come without feat. parts, M7)
 - [ ] Playwright: guest vs admin (admin controls absent for guests, guest-hidden timeframes refused, hidden entities
@@ -2581,7 +2613,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13); the owner answered them on 2026-12-13.
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2620,6 +2652,6 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 31 | `keys.WithoutFeats` keeps a title that would be left blank whole, so a guest sees a track titled only "(feat. Hidden)" as it is, naming the hidden artist (the credit leaves the artist out; such a title's key falls back to the whole title, so its feat. part isn't even credited). Show it as is (a title is never blank), drop the names ("(feat.)"), or show something else? | "Untitled track" for guests, the raw title for the admin (owner, 2026-12-10; ADR-0012 amendment). A release title, filtered by the same function, shows "Untitled release" (slice 30; confirmed by the owner on 2026-12-10) | settled |
 | 32 | A title that starts with an unbracketed "feat. Hidden" or "ft. Hidden" isn't a feat. part to the keys (ADR-0010: an unbracketed one follows a word, so "Ft. Lauderdale" stays a title), so `keys.WithoutFeats` keeps it and a guest sees the title as stored, naming the artist; "(feat. Hidden)" shows "Untitled track". Treat a leading unbracketed "feat."/"ft." part as a feat. part for guests' display only (key unchanged; "Ft. Lauderdale" would then show "Untitled track"), only "feat."/"featuring" (not "ft."), or keep it as is? | For guests' display only, a title starting with an unbracketed "feat." or "featuring" part (any case) loses it; "ft." doesn't ("Ft. Lauderdale"); keys and ADR-0010 unchanged (owner, 2026-12-10; ADR-0012; slice 36) | settled |
 | 33 | A credit tie goes to the credit "heard first in the timeframe", compared by `local_ts` (the index covers it; ADR-0014's periods are `local_ts` ranges). In a DST fall-back hour `local_ts` runs backwards, so a credit played at 01:50 CEST loses the tie to one played 40 minutes later at 01:10 CET. Define "first" as local time (document it in ADR-0012), or compare `listened_at` (a row read per credit's first listen or a wider index; `make bench` decides)? | Local time (the earliest `local_ts`), recorded in ADR-0012; no code change (owner, 2026-12-10) | settled |
-| 34 | A guest's custom range must span at least a month (ADR-0014, 2026-12-13), but two month-long ranges a day apart differ by one day at each end, so a guest allowed custom ranges can still work out per-day plays with enough requests; and a month-long range in which only one day has plays (ending on the first listen's day, or across a gap) shows that day, as a month kind can. Accept it (custom ranges are off by default and the settings hint says what they reveal), or allow guests only ranges of whole calendar months? | Accepted for now as built (ADR-0014 amendment names the limit); the owner decides | open |
-| 35 | With the heatmap off for guests, should a guest still see per-day derived numbers: streaks (longest, current), days active, average daily plays? They reveal less than the heatmap, but more than the totals. | Shown as today (streaks follow the timeframe kinds only); the owner decides before M8b's all-time stats | open |
-| 36 | M8b's average daily plays: per calendar day (since the first listen, or the timeframe's days) or per active day? | The owner's prompt left the choice open; needed before M8b's all-time stats slice | open |
+| 34 | A guest's custom range must span at least a month (ADR-0014, 2026-12-13), but two month-long ranges a day apart differ by one day at each end, so a guest allowed custom ranges can still work out per-day plays with enough requests; and a month-long range in which only one day has plays (ending on the first listen's day, or across a gap) shows that day, as a month kind can. Accept it (custom ranges are off by default and the settings hint says what they reveal), or allow guests only ranges of whole calendar months? | A guest's custom range starts and ends on calendar-month boundaries, enforced server-side; a month with a single day of plays revealing that day is accepted (owner, 2026-12-13; ADR-0014 amendment; slices O14 to O16) | settled |
+| 35 | With the heatmap off for guests, should a guest still see per-day derived numbers: streaks (longest, current), days active, average daily plays? They reveal less than the heatmap, but more than the totals. | A guest always sees the counts (days active, streak lengths); streak start and end dates are hidden from guests while the heatmap is off (owner, 2026-12-13; ADR-0012 and ADR-0014 amendments; slice O17) | settled |
+| 36 | M8b's average daily plays: per calendar day (since the first listen, or the timeframe's days) or per active day? | Total plays ÷ calendar days in the timeframe; for all time, from the first listen to today (owner, 2026-12-13; ADR-0014 amendment; M8b) | settled |

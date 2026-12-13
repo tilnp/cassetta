@@ -87,15 +87,13 @@ Owner decisions on PR #11 (M8a review). Day, week and the last 7 days show the o
 heatmap, which shows plays per day whatever the timeframe.
 
 - **Custom range for guests:** off by default (it isn't in the default `guest_timeframes`). When the admin turns it
-  on, a guest's range must span at least one month: its last day may not come before the day before the same day
-  of the next month, or before the day before that month's last day when it has no such day (from 14 March, at
-  least to 13 April; from 31 January, at least to 27 February, 28 in a leap year). The span counts only up to today
-  in the configured zone: a range that runs into the future holds today's plays alone, so it is measured from its
-  first day to today (from today to a month ahead is today alone, and refused; a range wholly in the future too).
-  The security review of PR #11 found that gap. A shorter range is 403 for a guest
-  (`services/period.Authorize`, which now takes the parsed timeframe and today), before any statistic is read: a
-  range short on its own before anything is read, one short only up to today after the zone is; the admin may use
-  any range.
+  on, a guest's range must start on the first day of a month and end on the last day of a month (whole calendar
+  months: 2025-03-01 to 2025-05-31, or one month, 2025-02-01 to 2025-02-28); anything else is 403 for a guest, before
+  anything is read (`services/period.Authorize`, which takes the parsed timeframe). A guest's custom range is then
+  never finer than the month kind: two ranges differ by whole months, so differencing them shows no single day.
+  Like the month kind, a range that includes the current month covers it up to today, and a month in which only one
+  day has plays shows that day; the owner accepts both. The admin may use any range. (This replaces a one-month
+  minimum span, built first, which a guest could still difference to a day; open question 34.)
 - **Heatmap for guests:** a setting of its own, `guest_heatmap` (a JSON boolean), off by default (privacy by
   default, as for the finer kinds). Without it a guest's `GET /api/stats/heatmap` is 403 for every kind; with it, the
   kinds in `guest_timeframes` apply as for every statistic. Unset or malformed, it fails closed (a 500), like
@@ -103,17 +101,13 @@ heatmap, which shows plays per day whatever the timeframe.
 - **One write:** the admin sets both with `PUT /api/settings/guest-access` (`{timeframes, heatmap}`), stored in one
   transaction; it replaces `PUT /api/settings/guest-timeframes`.
 - **What a viewer may use:** `GET /api/viewer` (public, served to guests and the admin alike) answers the current
-  viewer's timeframe kinds, whether it may see the heatmap, and the minimum span of its custom ranges in months
-  (1 for a guest, 0 for the admin). It holds no admin setting beyond what the viewer may already use, so the
-  frontend never asks a guest to try a statistic it will be refused.
-
-Known limits, open for the owner:
-
-- Two overlapping month-long custom ranges a day apart differ by one day's plays at each end, so a guest allowed
-  custom ranges can still work out per-day counts with enough requests; and a month-long range in which only one
-  day has plays (one that ends on the first listen's day, or spans a gap) shows that day, as a month kind can.
-  Turning custom ranges on is the admin's choice; the hint in the settings says what it reveals (open question 34).
-- Streaks follow the timeframe kinds only, not `guest_heatmap`: with the heatmap off, a guest still sees the first
-  and last day of a month's longest streak and whether the current one includes today, day-level facts the heatmap
-  setting is meant to keep back. Whether streaks (and M8b's days active) follow the heatmap setting is open
-  question 35 (the code review of PR #11 found it).
+  viewer's timeframe kinds, whether it may see the heatmap, and whether its custom ranges must be whole calendar
+  months (true for a guest, false for the admin). It holds no admin setting beyond what the viewer may already use,
+  so the frontend never asks a guest to try a statistic it will be refused.
+- **Streaks for guests:** a guest always sees the counts: the longest and the current streak's length in days, and
+  (M8b) the days active. The streaks' first and last days are dates of single days, so a guest gets them only with
+  `guest_heatmap` on; without it they are null (`GET /api/stats/streaks`), decided by the same check as the heatmap
+  (`services/period.AuthorizeHeatmap`), which fails closed (open question 35).
+- **Average daily plays (M8b):** the timeframe's plays divided by its calendar days, today included where the
+  timeframe reaches it and no day after today counted; for all time, the days from the first listen's local day to
+  today. Days without plays count (open question 36).

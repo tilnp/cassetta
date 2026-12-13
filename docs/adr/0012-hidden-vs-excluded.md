@@ -86,6 +86,9 @@ the admin's choice or left out, so a guest learns no more of the owner's habits 
 
 - **The heatmap** (plays per day) is shown to guests only when the admin turns on `guest_heatmap` (off by
   default); hidden entities' listens still count in it, excluded ones don't. Which timeframes a guest may use, and
-  the minimum span of a guest's custom range, are in ADR-0014's amendment of the same day.
+  that a guest's custom range is whole calendar months, are in ADR-0014's amendment of the same day.
+- **Streak dates** (the first and last day of a streak) name single days, so they follow the heatmap setting: a
+  guest without `guest_heatmap` sees each streak's length but not its dates. Counts over days (streak lengths, days
+  active) are always shown (ADR-0014's amendment).
 - **Error details:** the frontend shows a 5xx's `requestId` only to the admin, who can look it up in the server log;
   a guest sees the generic message alone. The API still returns the `requestId` to every caller (ADR-0025).
