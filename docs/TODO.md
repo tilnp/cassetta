@@ -2381,7 +2381,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
       `light`/`dark` from `data-scheme`); `accent-soft` added; radius and float-shadow tokens. Tests: the token test
       reads each pair and checks every text pair (incl. `fg` and `accent` on `accent-soft`) in both schemes; axe
       in both schemes stays green
-- [ ] R3. Display preference: `src/theme.ts` reads and stores System/Light/Dark in `localStorage`, an unknown stored
+- [x] R3. Display preference: `src/theme.ts` reads and stores System/Light/Dark in `localStorage`, an unknown stored
       value is System, applying sets or clears `data-scheme` on the root as the app starts. Tests: read, write,
       apply, the invalid value
 - [ ] R4. Icons (`src/components/icons.tsx`, inline SVG, square caps): cassette, bars, sliders, tray-in, sun, moon,
