@@ -102,6 +102,16 @@ describe("TopPage", () => {
     expect(asked).toEqual(["timeframe=year&anchor=2026&limit=50&offset=0"]);
   });
 
+  it("reads a page beyond any chart as past the end, not as a request the API refuses", async () => {
+    const asked = serveArtists(60);
+    renderAt("/top/artists?timeframe=year&anchor=2026&page=1e20");
+    expect(await screen.findByText(/This page is past the end of the chart/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to page 2" })).toBeInTheDocument();
+    const offset = Number(new URLSearchParams(asked[0]).get("offset"));
+    expect(Number.isSafeInteger(offset)).toBe(true);
+    expect(offset).toBeGreaterThan(60);
+  });
+
   it("keeps the loaded layout while the viewer loads: the tabs and the chart's card", () => {
     server.use(http.get("/api/viewer", () => new Promise<never>(() => undefined)));
     const { container } = renderAt("/top/albums?timeframe=all-time");

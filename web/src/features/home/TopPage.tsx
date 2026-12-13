@@ -41,9 +41,13 @@ export function pageList(current: number, last: number): (number | "…")[] {
   return out;
 }
 
+// The last page whose offset is still an exact integer: a larger one is past the end of any chart all the same.
+const MAX_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / PER_PAGE);
+
+// pageOf reads the address's page: a malformed one is the first, one beyond any chart is MAX_PAGE (past the end).
 function pageOf(params: URLSearchParams): number {
   const n = Number(params.get("page") ?? "1");
-  return Number.isInteger(n) && n >= 1 ? n : 1;
+  return Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_PAGE) : 1;
 }
 
 function href(kind: ChartKind, tf: Timeframe, page?: number): string {
