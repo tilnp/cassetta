@@ -2642,8 +2642,10 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       viewer loads, the overview's skeleton now guesses from the role (the admin always has the heatmap) and the
       address (the stepper), and the full chart's has its tabs and card. A list card keeps its place and width,
       not its height: that follows its entries.
-- [ ] 14. Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against
-      the container started with an empty `/data`
+- [x] 14. Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against
+      the container started with an empty `/data`. Done: `e2e/docker/smoke.spec.ts` with its own config
+      (`playwright.docker.config.ts`, the container's loopback port in `CASSETTA_DOCKER_URL`), secure cookies on;
+      it turns the sync schedule off first (no real ListenBrainz). Green (22 s for the whole target).
 - [ ] 15. Review: `/code-review` of the branch, `/security-review` (guest visibility), each finding fixed test
       first; screenshots on the owner's real data in `local/screenshots/m8b/` (not committed); the PR
 

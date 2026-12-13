@@ -114,7 +114,8 @@ docker run -d --name cassetta -p 8080:8080 -v cassetta-data:/data cassetta
 
 A named volume starts out writable by the image's user; a bind-mounted host directory must be writable by UID 65532.
 `make docker-test` builds the image and checks it (non-root, static binary, HEALTHCHECK, healthy on an empty
-`/data`). At startup the server creates the
+`/data`, and a Playwright smoke against that container: setup → import → overview, in `e2e/docker`). At startup the
+server creates the
 data directory if needed, opens `cassetta.db` and applies its migrations; when the binary's rules for the configured
 timezone differ from the ones the stored local times were computed with (a newer tzdata), it rebuilds them first.
 Health endpoints: `/livez` (the process is up) and `/readyz` (the database answers, its migrations match the binary
