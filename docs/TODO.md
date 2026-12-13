@@ -2467,7 +2467,7 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
       address names it); `/import` redirects to `/settings#data`, keeping `?job=`. Tests: the Data section holds
       the upload form and follows `?job=`, the index marks Data for `#data`; `/import` and `/import?job=7`
       redirect; a guest at `/import` goes to sign in; Playwright's import flow from Settings › Data
-- [ ] O10. M8b notes (below): listening time, the all-time extras and what M7's API lacks for them
+- [x] O10. M8b notes (below): listening time, the all-time extras and what M7's API lacks for them
 - [ ] O11. `/code-review` of the restyle and these commits, each finding fixed test first; the PR description
       updated
 
@@ -2484,7 +2484,18 @@ Sliced in detail when it starts. Known so far:
   picker and lists; on phones the picker is a native select plus a stepper row, and its skeleton matches that.
 - [ ] Timeframe picker (guest-hidden kinds absent); its skeleton has the real number of buttons
 - [ ] Homepage: heatmap
-- [ ] Homepage: all-time stats (totals, streaks)
+- [ ] Homepage: all-time stats (totals, streaks). From the owner's review of PR #11 (2026-12-13):
+  - **Listening time** is a button that cycles minutes → hours → days on each press, always starting in minutes
+    (never remembered); the new value is announced to screen readers (`aria-live="polite"`), and the button's name
+    says what a press does. `Totals.durationMs` has what it needs.
+  - **All time also shows** days active, the longest streak and average daily plays (per calendar day or per active
+    day: open question 36, the owner decides before this slice).
+  - **What M7's API has** (checked 2026-12-13): plays and listening time (`GET /api/stats/totals`), the longest and
+    current streak (`GET /api/stats/streaks`). **Missing:** the number of days active (only countable from the
+    heatmap, which a guest may not see, ADR-0014) and, for an average per calendar day, the first listen's day (the
+    all-time timeframe resolves to `first: null`). Spec first in this slice: `activeDays` in `Streaks`, and
+    `firstDay` (the first counted listen's local day, null without listens) if the owner picks per calendar day;
+    both derived from the cached heatmap read (no new query), with the guest rules of open question 35.
 - [ ] Homepage: top artists, tracks and albums with "show more" / pagination; a track shows its credit list (a
       guest's titles come without feat. parts, M7)
 - [ ] Playwright: guest vs admin (admin controls absent for guests, guest-hidden timeframes refused, hidden entities
