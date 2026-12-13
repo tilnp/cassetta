@@ -78,3 +78,27 @@ func TestSeedSettingsKeepsSetValues(t *testing.T) {
 		}
 	}
 }
+
+// SetSettings stores several settings in one transaction (the guest access write, ADR-0014 amendment 2026-12-13):
+// all of them, or none when one value isn't JSON.
+func TestSetSettingsStoresAllOrNone(t *testing.T) {
+	s := migratedStore(t)
+	if err := s.SetSettings(t.Context(), map[string]json.RawMessage{
+		"a": json.RawMessage(`[ 1 ]`), "b": json.RawMessage(`true`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for k, want := range map[string]string{"a": `[1]`, "b": `true`} {
+		if got, err := s.Setting(t.Context(), k); err != nil || string(got) != want {
+			t.Fatalf("Setting(%s) = %s, %v; want %s", k, got, err, want)
+		}
+	}
+	if err := s.SetSettings(t.Context(), map[string]json.RawMessage{
+		"a": json.RawMessage(`2`), "b": json.RawMessage(`{`),
+	}); err == nil {
+		t.Fatal("SetSettings accepted invalid JSON")
+	}
+	if got, _ := s.Setting(t.Context(), "a"); string(got) != `[1]` {
+		t.Fatalf("a failed SetSettings wrote part of its values: a = %s", got)
+	}
+}
