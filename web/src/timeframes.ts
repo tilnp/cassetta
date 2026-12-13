@@ -25,6 +25,9 @@ export type Timeframe =
   | { kind: AnchoredKind; anchor: string }
   | { kind: "custom"; from: string; to: string };
 
+export type Anchored = Extract<Timeframe, { anchor: string }>;
+export type CustomRange = Extract<Timeframe, { kind: "custom" }>;
+
 export function isAnchored(kind: TimeframeKind): kind is AnchoredKind {
   return kind === "day" || kind === "week" || kind === "month" || kind === "year";
 }
@@ -101,6 +104,11 @@ const validAnchor: Record<AnchoredKind, (s: string) => boolean> = {
   year: validYear,
 };
 
+// isValidAnchor: the anchor names a period of the kind (the API's format, ADR-0014; years 0001 to 9999).
+export function isValidAnchor(kind: AnchoredKind, anchor: string): boolean {
+  return validAnchor[kind](anchor);
+}
+
 // currentAnchor is the anchored period that holds today.
 export function currentAnchor(kind: AnchoredKind, today: string): string {
   switch (kind) {
@@ -139,7 +147,8 @@ export function defaultTimeframe(viewer: Viewer): Timeframe | null {
 }
 
 // parseTimeframe reads the address's timeframe; one the viewer may not use, or that doesn't parse, is the default
-// (the server would refuse it anyway). An anchored kind without an anchor is its current period.
+// (the server would refuse it anyway). An anchored kind without an anchor is its current period, a custom range
+// without its days this month.
 export function parseTimeframe(params: URLSearchParams, viewer: Viewer): Timeframe | null {
   const kind = params.get("timeframe") as TimeframeKind | null;
   const fallback = defaultTimeframe(viewer);
@@ -150,6 +159,7 @@ export function parseTimeframe(params: URLSearchParams, viewer: Viewer): Timefra
     return validAnchor[kind](anchor) ? { kind, anchor } : fallback;
   }
   if (kind === "custom") {
+    if (!params.has("from") && !params.has("to")) return make(kind, viewer.today);
     const from = params.get("from") ?? "";
     const to = params.get("to") ?? "";
     if (!validDate(from) || !validDate(to) || to < from) return fallback;

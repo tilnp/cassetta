@@ -77,6 +77,14 @@ describe("parseTimeframe", () => {
     });
   });
 
+  it("takes this month for a custom range without its days", () => {
+    expect(parse("timeframe=custom")).toEqual({
+      kind: "custom",
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+  });
+
   it("takes the current period for an anchored kind without an anchor", () => {
     expect(parse("timeframe=week")).toEqual({ kind: "week", anchor: "2026-W50" });
     expect(parse("timeframe=year")).toEqual({ kind: "year", anchor: "2026" });
