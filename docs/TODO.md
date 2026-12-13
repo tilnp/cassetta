@@ -2528,7 +2528,7 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 - [x] O14. `timeframe.Spec.WholeMonths`: a custom range whose first day is a month's 1st and whose last day is a
       month's last day. Test: one month, several, across a year, February in a common and a leap year; a day
       short or over at either end is not; no other kind is
-- [ ] O15. `period.Authorize`: a guest's custom range must be whole months (403 otherwise, before anything is read);
+- [x] O15. `period.Authorize`: a guest's custom range must be whole months (403 otherwise, before anything is read);
       it replaces the one-month minimum and the cap at today (`ShorterThanAMonth`, `UpTo` and `Authorize`'s today
       removed). Tests (period, stats): whole months read, a mid-month start or end refused, the admin any range;
       a range into the future from the 1st is read like the month kind
