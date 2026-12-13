@@ -9,7 +9,7 @@ import { ErrorView, QueryView } from "../../components/ViewState";
 import { AccountCard } from "./AccountCard";
 import { AppearanceCard } from "./AppearanceCard";
 import { DataCard } from "./DataCard";
-import { GuestTimeframesCard } from "./GuestTimeframesCard";
+import { GuestAccessCard } from "./GuestAccessCard";
 import { SectionIndex, type Section } from "./SectionIndex";
 import { SyncCard } from "./SyncCard";
 import { TimezoneCard } from "./TimezoneCard";
@@ -54,7 +54,7 @@ function AdminSections({ settings }: { settings?: Settings }) {
     <div className="flex flex-col gap-4">
       <LbAccountSection settings={settings} />
       <TimezoneCard settings={settings} />
-      <GuestTimeframesCard settings={settings} />
+      <GuestAccessCard settings={settings} />
       {/* Last: its list of runs is as long as the history, known only once loaded. */}
       <SyncCard settings={settings} />
     </div>

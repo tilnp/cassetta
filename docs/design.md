@@ -378,7 +378,10 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **A guest** sees only *Appearance* (theme: System, Light or Dark as a segmented radio group, stored in this
     browser; theme presets join it in iteration 3) and, at the end, a discreet line "Are you the owner? Sign in" (a
     link to `/login?next=/settings`). No admin section, not even disabled, and no request for the admin settings.
-  - **The admin** sees *Appearance*, *ListenBrainz account*, *Timezone*, *Guest access*, *Sync* (last of the
+  - **The admin** sees *Appearance*, *ListenBrainz account*, *Timezone*, *Guest access* (one checkbox per
+    timeframe kind, one under the other: all time, any year, month, week and day, the last 7, 30 and 365 days, a
+    custom range; week, day and the last 7 days say they reveal daily listening habits, custom range that a guest's
+    spans at least a month; then the activity heatmap, which says it shows plays per day; one Save), *Sync* (last of the
     loaded sections: its run history is as long as it is, so nothing loaded below it moves), *Data* (Import: a short
     description and a link to `/import`; backup and restore join it in M9) and *Account* (Sign out; a failed
     sign-out says so in place).

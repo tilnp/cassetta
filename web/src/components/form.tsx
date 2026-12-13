@@ -89,18 +89,37 @@ export function SelectField({ label, error, children, className = "", ...select 
   );
 }
 
+// CheckboxField is a labelled checkbox; a hint sits under its label and is tied to it with aria-describedby.
 export function CheckboxField({
   label,
+  hint,
   className = "",
   ...input
-}: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "id"> & { label: string }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "id"> & {
+  label: string;
+  hint?: ReactNode;
+}) {
   const id = useId();
+  const hintId = `${id}-hint`;
   return (
-    <div className={`flex min-h-8 items-center gap-2 ${className}`}>
-      <input id={id} type="checkbox" className="accent-accent size-4" {...input} />
-      <label htmlFor={id} className="text-sm">
-        {label}
-      </label>
+    <div className={`flex min-h-8 gap-2 ${hint ? "items-start" : "items-center"} ${className}`}>
+      <input
+        id={id}
+        type="checkbox"
+        aria-describedby={hint ? hintId : undefined}
+        className={`accent-accent size-4 shrink-0 ${hint ? "mt-0.5" : ""}`}
+        {...input}
+      />
+      <div className="flex flex-col gap-0.5">
+        <label htmlFor={id} className="text-sm">
+          {label}
+        </label>
+        {hint && (
+          <p id={hintId} className="text-muted text-[13px]">
+            {hint}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
