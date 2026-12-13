@@ -1,4 +1,4 @@
-import { useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
@@ -177,6 +177,16 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
   const upload = useRef<Upload | null>(null);
+  const mounted = useRef(true);
+
+  // Leaving the page cancels a running upload: its answer would otherwise navigate back here (review finding 2).
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      upload.current?.abort();
+    };
+  }, []);
 
   async function start(confirm: boolean) {
     if (!file) return;
@@ -190,12 +200,12 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
     upload.current = u;
     try {
       const started = await u.done;
-      setParams({ job: String(started.id) }, { replace: true });
+      if (mounted.current) setParams({ job: String(started.id) }, { replace: true });
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setError(e);
+      if (mounted.current && !(e instanceof DOMException && e.name === "AbortError")) setError(e);
     } finally {
       upload.current = null;
-      setProgress(null);
+      if (mounted.current) setProgress(null);
     }
   }
 
