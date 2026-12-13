@@ -115,9 +115,11 @@ describe("ImportSection (Settings › Data)", () => {
       </>,
     );
     await upload();
-    expect(await screen.findByRole("status", { name: "address" })).toHaveTextContent(
-      "/settings?job=7#data",
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("status", { name: "address" })).toHaveTextContent(
+        "/settings?job=7#data",
+      );
+    });
     const report = await screen.findByRole(
       "region",
       { name: "Import finished" },

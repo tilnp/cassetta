@@ -1,8 +1,15 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { problem, useSession, useSetup, useTotals } from "../../test/handlers";
+import {
+  problem,
+  useSession,
+  useSettings,
+  useSetup,
+  useSyncs,
+  useTotals,
+} from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -19,10 +26,31 @@ describe("first-run setup", () => {
   });
 
   it("sends the admin to setup until it is done", async () => {
-    renderAt("/settings");
+    renderAt("/");
     expect(
       await screen.findByRole("heading", { level: 1, name: "Set up Cassetta" }),
     ).toBeInTheDocument();
+  });
+
+  // Signing out lives only in Settings › Account (docs/design.md), so Settings stays open before setup is done: an
+  // admin on a shared computer can always sign out (code review of PR #11).
+  it("lets the admin reach Settings to sign out before setup is done", async () => {
+    useSettings({ lbUsername: null });
+    useSyncs();
+    let signedOut = false;
+    server.use(
+      http.delete("/api/session", () => {
+        signedOut = true;
+        useSession("guest");
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderAt("/settings");
+    const account = await screen.findByRole("region", { name: "Account" });
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
+    expect(signedOut).toBe(true);
   });
 
   it("saves the username and shows the empty overview", async () => {
