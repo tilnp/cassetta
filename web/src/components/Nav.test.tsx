@@ -42,6 +42,7 @@ describe("the main navigation", () => {
 
   it.each([
     ["/", "Home"],
+    ["/top/artists", "Home"],
     ["/settings", "Settings"],
     ["/import", "Settings"],
   ])("marks the current item on %s", async (path, current) => {
