@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { problem, useSession, useSetup } from "../../test/handlers";
+import { problem, useSession, useSetup, useTotals } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -102,6 +102,20 @@ describe("navigation and sign-out", () => {
     expect(await within(nav).findByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(deleted).toBe(true);
     expect(within(nav).queryByRole("link", { name: "Settings" })).toBeNull();
+  });
+
+  it("says when signing out failed, and stays signed in (review finding 3)", async () => {
+    useSession("admin");
+    useSetup(true);
+    useTotals();
+    server.use(http.delete("/api/session", () => problem(500)));
+    renderAt("/");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    await userEvent.click(await within(nav).findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't sign out: something went wrong (request id req-500).",
+    );
+    expect(within(nav).getByRole("button", { name: "Sign out" })).toBeEnabled();
   });
 
   it.each(["/settings", "/import", "/setup"])("sends a guest at %s to sign in", async (path) => {
