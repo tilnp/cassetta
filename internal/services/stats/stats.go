@@ -28,7 +28,7 @@ type Store interface {
 
 // Authorizer decides whether the caller may see a timeframe (services/period).
 type Authorizer interface {
-	Authorize(ctx context.Context, spec timeframe.Spec, today func() (int64, error)) error
+	Authorize(ctx context.Context, spec timeframe.Spec) error
 	AuthorizeHeatmap(ctx context.Context) error
 }
 
@@ -96,17 +96,7 @@ func (s *Service) resolve(ctx context.Context, q Query, checks ...func(context.C
 	if err != nil {
 		return scope{}, err
 	}
-	now := s.now()
-	var loc *time.Location // read once, by the first that needs it: Authorize for a guest's custom range, or below
-	today := func() (int64, error) {
-		l, err := s.zone(ctx)
-		if err != nil {
-			return 0, err
-		}
-		loc = l
-		return timeframe.Today(now, l), nil
-	}
-	if err := s.period.Authorize(ctx, spec, today); err != nil {
+	if err := s.period.Authorize(ctx, spec); err != nil {
 		return scope{}, err
 	}
 	for _, check := range checks {
@@ -114,11 +104,11 @@ func (s *Service) resolve(ctx context.Context, q Query, checks ...func(context.C
 			return scope{}, err
 		}
 	}
-	if loc == nil {
-		if loc, err = s.zone(ctx); err != nil {
-			return scope{}, err
-		}
+	loc, err := s.zone(ctx)
+	if err != nil {
+		return scope{}, err
 	}
+	now := s.now()
 	sc := scope{rng: spec.Range(now, loc), today: timeframe.Today(now, loc)}
 	sc.read = persistence.StatsRange{Start: sc.rng.Start, End: sc.rng.End}
 	acct, err := s.store.CurrentAccount(ctx)

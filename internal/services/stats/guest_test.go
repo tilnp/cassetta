@@ -101,56 +101,22 @@ func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
 	}
 }
 
-// A guest's custom range shorter than a month is refused (403) by every operation before anything is read, even
-// with custom ranges shown; the admin's goes on to read (ADR-0014 amendment 2026-12-13).
-func TestGuestCustomRangeSpansAMonth(t *testing.T) {
+// A guest's custom range that isn't whole calendar months is refused (403) by every operation before anything is
+// read, even with custom ranges shown, a month-long one included; the admin's goes on to read (ADR-0014 amendment
+// 2026-12-13).
+func TestGuestCustomRangeIsWholeMonths(t *testing.T) {
 	f := newFixture(t)
 	if _, err := settings.NewService(f.store).SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: new(bool)}); err != nil {
 		t.Fatal(err)
 	}
 	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
-	short := stats.Query{Timeframe: timeframe.Custom, From: "2025-03-14", To: "2025-04-12"}
+	split := stats.Query{Timeframe: timeframe.Custom, From: "2025-03-14", To: "2025-04-13"}
 	for name, op := range operations {
-		if err := op(svc, t.Context(), short); !errors.Is(err, errs.ErrForbidden) {
-			t.Errorf("%s, a guest, a short custom range: %v, want ErrForbidden before any read", name, err)
+		if err := op(svc, t.Context(), split); !errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("%s, a guest, a range split across months: %v, want ErrForbidden before any read", name, err)
 		}
-		if err := op(svc, admin(t), short); !errors.Is(err, errRead) {
-			t.Errorf("%s, the admin, a short custom range: %v, want it read", name, err)
-		}
-	}
-}
-
-// zoneOnly answers the timezone, UTC, and fails every other read.
-type zoneOnly struct{ unreadable }
-
-func (zoneOnly) Setting(_ context.Context, key string) (json.RawMessage, error) {
-	if key == persistence.SettingTimezone {
-		return json.RawMessage(`"UTC"`), nil
-	}
-	return nil, errRead
-}
-
-// A guest's custom range spans a month up to today, the local day of now (security review): one that starts today
-// and runs a month into the future holds today's plays alone and is refused (403) by every operation; one that
-// spans a month up to today is read. The admin's is read either way.
-func TestGuestCustomRangeCountsUpToToday(t *testing.T) {
-	f := newFixture(t)
-	on := true
-	if _, err := settings.NewService(f.store).SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: &on}); err != nil {
-		t.Fatal(err)
-	}
-	svc := stats.NewService(zoneOnly{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
-	ahead := stats.Query{Timeframe: timeframe.Custom, From: "2025-06-15", To: "2025-07-31"} // testNow's day onwards
-	spans := stats.Query{Timeframe: timeframe.Custom, From: "2025-05-16", To: "2025-07-31"}
-	for name, op := range operations {
-		if err := op(svc, t.Context(), ahead); !errors.Is(err, errs.ErrForbidden) {
-			t.Errorf("%s, a guest, a range from today on: %v, want ErrForbidden", name, err)
-		}
-		if err := op(svc, t.Context(), spans); !errors.Is(err, errRead) {
-			t.Errorf("%s, a guest, a month up to today: %v, want it read", name, err)
-		}
-		if err := op(svc, admin(t), ahead); !errors.Is(err, errRead) {
-			t.Errorf("%s, the admin, a range from today on: %v, want it read", name, err)
+		if err := op(svc, admin(t), split); !errors.Is(err, errRead) {
+			t.Errorf("%s, the admin, a range split across months: %v, want it read", name, err)
 		}
 	}
 }
