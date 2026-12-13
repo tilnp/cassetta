@@ -59,11 +59,13 @@ describe("LoginPage", () => {
     );
   });
 
-  it("shows the request id of another failure", async () => {
+  it("shows another failure without its request id: the visitor is a guest", async () => {
     server.use(http.post("/api/session", () => problem(500)));
     renderAt("/login");
     await signIn();
-    expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong.");
+    expect(alert).not.toHaveTextContent("req-500");
   });
 
   it("sends a signed-in admin home", async () => {

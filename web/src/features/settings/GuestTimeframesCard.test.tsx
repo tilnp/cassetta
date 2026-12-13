@@ -79,7 +79,7 @@ describe("GuestTimeframesCard", () => {
 
   it("shows a failure with its request id", async () => {
     server.use(http.put("/api/settings/guest-access", () => problem(500)));
-    renderAt("/settings", <GuestTimeframesCard settings={settings()} />);
+    renderAt("/settings", <GuestTimeframesCard settings={settings()} />, "admin");
     await userEvent.click(screen.getByRole("button", { name: "Save guest timeframes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
   });

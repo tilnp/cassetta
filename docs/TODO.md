@@ -2457,7 +2457,7 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
       customRangeMinimumMonths}`, the admin every kind, the heatmap and 0, a guest the settings and 1; no admin
       setting in it. Tests: service (each role, fail closed), API (guest, admin, 500 on an unreadable setting),
       the spec lint's mixed-operation list
-- [ ] O7. Web: the error view shows the request id only to the admin; a guest (or a session not known yet) sees
+- [x] O7. Web: the error view shows the request id only to the admin; a guest (or a session not known yet) sees
       the generic message alone. Tests: ViewState (guest, admin), Playwright's 5xx case as the admin and a guest
 - [ ] O8. Web: the guest access section: one checkbox per kind in the order all time, year, month, week, day, last
       7 / 30 / 365 days, custom range, each with its name; a hint on day, week and last 7 days that they reveal

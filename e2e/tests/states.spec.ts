@@ -1,30 +1,40 @@
 import { expect, test } from "@playwright/test";
 
+import { signIn } from "./helpers";
+
 const totals = /\/api\/stats\/totals\?/;
 
-test("a server error shows the request id, and Try again recovers", async ({ page }) => {
-  let fail = true;
-  await page.route(totals, async (route) => {
-    if (!fail) return route.continue();
-    return route.fulfill({
-      status: 500,
-      contentType: "application/problem+json",
-      body: JSON.stringify({
-        type: "about:blank",
-        title: "Internal Server Error",
+// A 5xx shows the admin its request id (to find the server's log line) and a guest the generic message alone
+// (ADR-0012 amendment 2026-12-13); Try again recovers for both.
+for (const admin of [true, false]) {
+  test(`a server error ${admin ? "shows the admin" : "hides from a guest"} the request id, and Try again recovers`, async ({
+    page,
+  }) => {
+    if (admin) await signIn(page);
+    let fail = true;
+    await page.route(totals, async (route) => {
+      if (!fail) return route.continue();
+      return route.fulfill({
         status: 500,
-        requestId: "e2e-req-1",
-      }),
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "about:blank",
+          title: "Internal Server Error",
+          status: 500,
+          requestId: "e2e-req-1",
+        }),
+      });
     });
+    await page.goto("/");
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Something went wrong", { timeout: 15_000 }); // after two retries
+    if (admin) await expect(alert).toContainText("e2e-req-1");
+    else await expect(alert).not.toContainText("e2e-req-1");
+    fail = false;
+    await alert.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("region", { name: "All time" })).toContainText("Plays3");
   });
-  await page.goto("/");
-  const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Something went wrong", { timeout: 15_000 }); // after two retries
-  await expect(alert).toContainText("e2e-req-1");
-  fail = false;
-  await alert.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("region", { name: "All time" })).toContainText("Plays3");
-});
+}
 
 test("an unreachable server shows offline", async ({ page }) => {
   await page.route(totals, (route) => route.abort("internetdisconnected"));

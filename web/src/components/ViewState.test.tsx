@@ -14,13 +14,29 @@ const problem = (status: number) => ({
 });
 
 describe("ErrorView", () => {
-  it("shows an error with the request id and a retry action", async () => {
+  it("shows the admin an error with the request id and a retry action", async () => {
     const retry = vi.fn();
-    renderAt("/", <ErrorView error={new ApiError(500, problem(500), undefined)} onRetry={retry} />);
+    renderAt(
+      "/",
+      <ErrorView error={new ApiError(500, problem(500), undefined)} onRetry={retry} />,
+      "admin",
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
-    expect(screen.getByRole("alert")).toHaveTextContent("req-42");
+    expect(screen.getByRole("alert")).toHaveTextContent("Request id: req-42");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it("shows a guest the generic message alone, without the request id", () => {
+    renderAt("/", <ErrorView error={new ApiError(500, problem(500), undefined)} />, "guest");
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("req-42");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("Request id");
+  });
+
+  it("leaves the request id out while the session isn't known", () => {
+    renderAt("/", <ErrorView error={new ApiError(500, problem(500), undefined)} />);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("req-42");
   });
 
   it("shows when to try again after a 429", () => {
@@ -121,7 +137,7 @@ describe("QueryView", () => {
       .fn<() => Promise<string[]>>()
       .mockRejectedValueOnce(new ApiError(503, problem(503), undefined))
       .mockResolvedValueOnce(["ok"]);
-    renderAt("/", <Harness fn={fn} />);
+    renderAt("/", <Harness fn={fn} />, "admin");
     expect(await screen.findByRole("alert")).toHaveTextContent("req-42");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("items: ok")).toBeInTheDocument();

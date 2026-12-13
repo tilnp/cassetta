@@ -1,5 +1,6 @@
 import type { Schemas } from "../../api/client";
 import { ApiError, NetworkError } from "../../api/errors";
+import { useIsAdmin } from "../../api/session";
 import { useStartSync, useSyncs } from "../../api/syncs";
 import { FormMessage } from "../../components/form";
 import { Button, Card, Skeleton } from "../../components/ui";
@@ -72,7 +73,7 @@ function RunItem({ run, zone }: { run: Run; zone: string | undefined }) {
   );
 }
 
-function startFailure(error: unknown): string {
+function startFailure(error: unknown, admin: boolean): string {
   if (error instanceof NetworkError)
     return "Can't reach Cassetta. Check your connection and try again.";
   if (error instanceof ApiError) {
@@ -82,7 +83,7 @@ function startFailure(error: unknown): string {
       return error.retryAfter === undefined
         ? "Too many manual syncs. Try again later."
         : `Too many manual syncs. Try again in ${formatWait(error.retryAfter)}.`;
-    if (error.problem?.requestId)
+    if (admin && error.problem?.requestId)
       return `Something went wrong (request id ${error.problem.requestId}).`;
   }
   return "Something went wrong.";
@@ -97,6 +98,7 @@ interface Props {
 // list's length is unknown while it loads, so the card is the page's last.
 export function SyncCard({ settings, pollMs = 2000 }: Props) {
   const syncs = useSyncs(pollMs);
+  const admin = useIsAdmin();
   const start = useStartSync();
   const zone = settings?.timezone;
   return (
@@ -129,7 +131,7 @@ export function SyncCard({ settings, pollMs = 2000 }: Props) {
         <div className="min-h-5 text-sm" aria-live="polite">
           {start.isSuccess && <span role="status">Sync started.</span>}
         </div>
-        {start.isError && <FormMessage>{startFailure(start.error)}</FormMessage>}
+        {start.isError && <FormMessage>{startFailure(start.error, admin)}</FormMessage>}
         <ScheduleForm settings={settings} />
       </div>
       <h3 className="mt-4 text-base font-semibold" id="settings-sync-runs">

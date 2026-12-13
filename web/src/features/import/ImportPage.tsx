@@ -5,6 +5,7 @@ import type { Schemas } from "../../api/client";
 import { ApiError } from "../../api/errors";
 import { useImportJob } from "../../api/imports";
 import { genericFailure } from "../../api/messages";
+import { useIsAdmin } from "../../api/session";
 import { fieldErrors } from "../../api/problems";
 import { MAX_UPLOAD_BYTES, uploadExport, type Upload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
@@ -46,8 +47,8 @@ function isMismatch(error: unknown): boolean {
   );
 }
 
-function uploadFailure(error: unknown): string {
-  if (!(error instanceof ApiError)) return genericFailure(error);
+function uploadFailure(error: unknown, admin: boolean): string {
+  if (!(error instanceof ApiError)) return genericFailure(error, admin);
   switch (error.status) {
     case 400: {
       const rule = fieldErrors(error).get("");
@@ -70,7 +71,7 @@ function uploadFailure(error: unknown): string {
         ? "Too many uploads. Try again later."
         : `Too many uploads. Try again in ${formatWait(error.retryAfter)}.`;
   }
-  return genericFailure(error);
+  return genericFailure(error, admin);
 }
 
 function Progress({
@@ -174,6 +175,7 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
   const raw = params.get("job");
   const jobId = raw !== null && /^[1-9]\d{0,17}$/.test(raw) ? Number(raw) : undefined;
   const job = useImportJob(jobId, pollMs);
+  const admin = useIsAdmin();
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -256,7 +258,9 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
             />
           </div>
         )}
-        {error !== null && !isMismatch(error) && <FormMessage>{uploadFailure(error)}</FormMessage>}
+        {error !== null && !isMismatch(error) && (
+          <FormMessage>{uploadFailure(error, admin)}</FormMessage>
+        )}
         {isMismatch(error) && (
           <div role="alert" className="flex flex-col items-start gap-2">
             <p className="text-warning text-sm">
