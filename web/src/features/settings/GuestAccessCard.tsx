@@ -26,8 +26,9 @@ const CHOICES: readonly (readonly [TimeframeKind, string, string?])[] = [
 
 const DEFAULT_KINDS: readonly TimeframeKind[] = ["month", "year", "all-time"];
 
-// GuestAccessCard: what guests may see, the timeframe kinds and the heatmap (ADR-0014 amendment 2026-12-13), saved
-// together; the admin always sees everything. The server enforces it; this only chooses.
+// GuestAccessCard: what guests may see (ADR-0014 amendment 2026-12-13), saved together, in two groups (owner,
+// 2026-12-13): the periods, shared by the overview and Rewind, and the revealing details, each its own toggle (the
+// heatmap; Rewind's in M10). The admin always sees everything. The server enforces it; this only chooses.
 export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
   const [chosen, setChosen] = useState<Set<TimeframeKind>>(
     () => new Set(settings?.guestAccess.timeframes ?? DEFAULT_KINDS),
@@ -64,8 +65,11 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
         <p className="text-muted text-sm">
           What visitors who aren't signed in may see. You always see everything.
         </p>
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-2 text-sm font-medium">Timeframes guests may use</legend>
+        <fieldset className="flex flex-col gap-1" aria-describedby="guest-periods-hint">
+          <legend className="text-sm font-medium">Periods</legend>
+          <p id="guest-periods-hint" className="text-muted mb-2 text-[13px]">
+            Shared by the overview and Rewind.
+          </p>
           {CHOICES.map(([kind, label, hint]) => (
             <CheckboxField
               key={kind}
@@ -82,8 +86,11 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
             {chosen.size === 0 && "Guests see no statistics."}
           </p>
         </fieldset>
-        <fieldset className="flex flex-col gap-1">
-          <legend className="mb-2 text-sm font-medium">Heatmap</legend>
+        <fieldset className="flex flex-col gap-1" aria-describedby="guest-details-hint">
+          <legend className="text-sm font-medium">Revealing details</legend>
+          <p id="guest-details-hint" className="text-muted mb-2 text-[13px]">
+            Each is off until you turn it on.
+          </p>
           <CheckboxField
             label="Activity heatmap"
             hint="Shows plays per day, so it reveals daily listening habits."
