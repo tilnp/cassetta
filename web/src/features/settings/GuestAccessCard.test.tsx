@@ -38,9 +38,16 @@ function captureSave() {
 describe("GuestAccessCard", () => {
   it("has one checkbox per timeframe kind in order, then the heatmap, the stored ones checked", () => {
     renderAt("/settings", <GuestAccessCard settings={access(["year", "all-time"], true)} />);
-    const timeframes = screen.getByRole("group", { name: "Timeframes guests may use" });
-    const boxes = Array.from(timeframes.querySelectorAll("input[type=checkbox]"));
-    expect(boxes.map((b) => (b as HTMLInputElement).labels?.[0]?.textContent)).toEqual(KINDS);
+    const labels = (group: HTMLElement) =>
+      Array.from(group.querySelectorAll("input[type=checkbox]")).map(
+        (b) => (b as HTMLInputElement).labels?.[0]?.textContent,
+      );
+    const periods = screen.getByRole("group", { name: "Periods" });
+    expect(periods).toHaveAccessibleDescription("Shared by the overview and Rewind.");
+    expect(labels(periods)).toEqual(KINDS);
+    const details = screen.getByRole("group", { name: "Revealing details" });
+    expect(details).toHaveAccessibleDescription("Each is off until you turn it on.");
+    expect(labels(details)).toEqual(["Activity heatmap"]);
     expect(screen.getByRole("checkbox", { name: "Any year" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "All time" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Any month" })).not.toBeChecked();

@@ -2590,7 +2590,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 
 - [x] 0. Docs: the owner decisions above in ADR-0012, ADR-0027, docs/design.md, the digest and these slices; the
       M10 and iteration-3 notes
-- [ ] 1. Guest access in two groups, *Periods* (hint: shared by the overview and Rewind) and *Revealing details*
+- [x] 1. Guest access in two groups, *Periods* (hint: shared by the overview and Rewind) and *Revealing details*
       (the heatmap). Tests: `GuestAccessCard.test.tsx` finds both groups by name, the kinds in the first and the
       heatmap in the second; the saved body is unchanged
 - [ ] 2. Rename `TestStatsGuestShortCustomRangeIs403` to `TestStatsGuestCustomRangeOfPartMonthsIs403` (the
