@@ -190,7 +190,9 @@ timezone, so a listen at 00:30 counts on the day it was heard there, and a DST d
 curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2025&limit=10'
 ```
 
-Guests may use the timeframe kinds the admin allows (by default all time, year and month; others answer 403). A
+Guests may use the timeframe kinds the admin allows (by default all time, year and month; others answer 403); a
+guest's custom range must be whole calendar months. The heatmap, and the dates of a streak (not its length), are
+shown to guests only when the admin turns on the guest heatmap (off by default). A
 hidden artist, track or release is left out of the charts, and so are the tracks and releases of a hidden artist;
 their listens still count in plays and listening time. A guest's distinct counts leave them out too, the admin's
 include them. Each top track carries its credit (the one it was played under most in the timeframe); a guest's
