@@ -22,8 +22,8 @@ function failureText(error: unknown): string {
     case 503:
       return "Too many sign-ins are being checked. Try again in a moment.";
   }
-  const id = error.problem?.requestId;
-  return id ? `Something went wrong (request id ${id}).` : "Something went wrong.";
+  // The visitor isn't signed in yet, so a guest: no request id (ADR-0012 amendment 2026-12-13).
+  return "Something went wrong.";
 }
 
 export function LoginPage() {

@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { ApiError } from "../api/errors";
+import { renderAt } from "../test/render";
 import { BarsIcon } from "./icons";
 import { Button, ButtonLink } from "./ui";
 import { EmptyState, ErrorView } from "./ViewState";
@@ -39,7 +40,7 @@ describe("components (docs/design.md)", () => {
       { type: "about:blank", title: "Internal Server Error", status: 500, requestId: "req-7" },
       undefined,
     );
-    render(<ErrorView error={error} />);
+    renderAt("/", <ErrorView error={error} />, "admin");
     const code = screen.getByText("req-7");
     expect(code.tagName).toBe("CODE");
   });

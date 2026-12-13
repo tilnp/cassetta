@@ -62,7 +62,7 @@ describe("ScheduleForm", () => {
 
   it("shows another failure with its request id", async () => {
     server.use(http.put("/api/settings/sync-schedule", () => problem(500)));
-    renderAt("/settings", <ScheduleForm settings={settings()} />);
+    renderAt("/settings", <ScheduleForm settings={settings()} />, "admin");
     await userEvent.click(screen.getByRole("button", { name: "Save schedule" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
   });

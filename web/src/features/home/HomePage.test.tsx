@@ -64,9 +64,18 @@ describe("HomePage (until M8b)", () => {
     expect(screen.queryByRole("region", { name: "All time" })).toBeNull();
   });
 
-  it("shows an error with the request id", async () => {
+  it("shows the admin an error with the request id", async () => {
     server.use(http.get("/api/stats/totals", () => problem(500)));
     renderAt("/");
     expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
+  });
+
+  it("shows a guest an error without the request id", async () => {
+    useSession("guest");
+    server.use(http.get("/api/stats/totals", () => problem(500)));
+    renderAt("/");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Something went wrong");
+    expect(alert).not.toHaveTextContent("req-500");
   });
 });

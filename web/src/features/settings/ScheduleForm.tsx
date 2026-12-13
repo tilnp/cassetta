@@ -3,6 +3,7 @@ import { useState, type SubmitEvent } from "react";
 import type { Schemas } from "../../api/client";
 import { genericFailure } from "../../api/messages";
 import { fieldErrors } from "../../api/problems";
+import { useIsAdmin } from "../../api/session";
 import { useSaveSchedule } from "../../api/settings";
 import { CheckboxField, FormMessage, SelectField } from "../../components/form";
 import { Button } from "../../components/ui";
@@ -16,6 +17,7 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
   const [enabled, setEnabled] = useState(stored.enabled);
   const [interval, setIntervalHours] = useState<Interval>(stored.intervalHours);
   const save = useSaveSchedule();
+  const admin = useIsAdmin();
   const errors = fieldErrors(save.error);
   const intervalError = errors.has("/intervalHours")
     ? "Choose one of the listed intervals."
@@ -61,7 +63,7 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
       <div className="min-h-5 text-sm" aria-live="polite">
         {save.isSuccess && <span role="status">Schedule saved.</span>}
       </div>
-      {other && <FormMessage>{genericFailure(save.error)}</FormMessage>}
+      {other && <FormMessage>{genericFailure(save.error, admin)}</FormMessage>}
     </form>
   );
 }

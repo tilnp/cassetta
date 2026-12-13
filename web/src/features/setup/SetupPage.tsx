@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router";
 
 import { ApiError } from "../../api/errors";
 import { fieldErrors } from "../../api/problems";
+import { useIsAdmin } from "../../api/session";
 import { useRunSetup, useSetupStatus } from "../../api/setup";
 import { FormMessage, TextField } from "../../components/form";
 import { Page } from "../../components/Page";
@@ -86,7 +87,8 @@ export function SetupPage() {
 }
 
 function ErrorText({ error }: { error: unknown }) {
-  const id = error instanceof ApiError ? error.problem?.requestId : undefined;
+  const admin = useIsAdmin();
+  const id = admin && error instanceof ApiError ? error.problem?.requestId : undefined;
   return (
     <>{id ? `Something went wrong (request id ${id}).` : "Something went wrong. Try again."}</>
   );

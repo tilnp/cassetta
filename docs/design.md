@@ -327,8 +327,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
 - **Empty:** inside the card or page it belongs to: a 1 px dashed `border` box, a muted icon, a 15 px 600 title, a
   line of text, the next actions as buttons (the import and sync links of today become a primary and a secondary
   button).
-- **Error:** a `danger` left border on a `surface` box, the generic message, the request id in a monospace chip
-  (selectable, so it can be copied into a report), a Retry button.
+- **Error:** a `danger` left border on a `surface` box, the generic message, for the admin only the request id in a
+  monospace chip (selectable, so it can be copied; a guest sees the generic message alone, ADR-0012 amendment
+  2026-12-13), a Retry button.
 - **Offline:** the same box in `warning` tone where the region would be, saying the server can't be reached, with
   Retry.
 - **Not found / unauthorized:** a centred block in the content: a large `muted` glyph, the title, one action (home;

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 import { viewStateOf } from "../api/errors";
+import { useIsAdmin } from "../api/session";
 import { AlertIcon } from "./icons";
 import { Button } from "./ui";
 
@@ -86,6 +87,7 @@ function SignInLink() {
 
 export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const state = viewStateOf(error);
+  const admin = useIsAdmin(); // only the admin sees the request id
   const retry = onRetry && <Button onClick={onRetry}>Try again</Button>;
   switch (state.kind) {
     case "unauthorized":
@@ -130,7 +132,7 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => 
       }
       return (
         <Alert title="Something went wrong" tone="danger">
-          {state.requestId && (
+          {admin && state.requestId && (
             <p className="text-muted text-sm">
               Request id:{" "}
               <code className="bg-surface-2 text-fg rounded-sm px-1.5 py-0.5 font-mono text-xs select-all">

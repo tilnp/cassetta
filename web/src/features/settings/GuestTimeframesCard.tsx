@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react";
 
 import type { Schemas } from "../../api/client";
 import { genericFailure } from "../../api/messages";
+import { useIsAdmin } from "../../api/session";
 import { useSaveGuestAccess } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
@@ -13,6 +14,7 @@ export function GuestTimeframesCard({ settings }: { settings?: Schemas["Settings
     () => new Set(settings?.guestAccess.timeframes ?? ["month", "year", "all-time"]),
   );
   const save = useSaveGuestAccess();
+  const admin = useIsAdmin();
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -68,7 +70,7 @@ export function GuestTimeframesCard({ settings }: { settings?: Schemas["Settings
             {save.isSuccess && <span role="status">Guest timeframes saved.</span>}
           </span>
         </div>
-        {save.isError && <FormMessage>{genericFailure(save.error)}</FormMessage>}
+        {save.isError && <FormMessage>{genericFailure(save.error, admin)}</FormMessage>}
       </form>
     </Card>
   );

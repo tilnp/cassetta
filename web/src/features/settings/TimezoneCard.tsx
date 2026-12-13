@@ -5,6 +5,7 @@ import type { Schemas } from "../../api/client";
 import { ApiError } from "../../api/errors";
 import { genericFailure } from "../../api/messages";
 import { fieldErrors } from "../../api/problems";
+import { useIsAdmin } from "../../api/session";
 import { useSetTimezone, useSettings } from "../../api/settings";
 import { FormMessage, SelectField } from "../../components/form";
 import { Button, Card } from "../../components/ui";
@@ -45,6 +46,7 @@ export function TimezoneCard({
   const [zone, setZone] = useState(settings?.timezone ?? "UTC");
   const options = useMemo(() => zones(settings?.timezone), [settings?.timezone]);
   const change = useSetTimezone();
+  const admin = useIsAdmin();
   const client = useQueryClient();
   const rebuild = current?.timezoneRebuild;
 
@@ -101,7 +103,7 @@ export function TimezoneCard({
           <FormMessage>
             {busy
               ? "Another job is running (an import, a sync or a timezone change). Try again when it ends."
-              : genericFailure(change.error)}
+              : genericFailure(change.error, admin)}
           </FormMessage>
         )}
       </form>

@@ -15,6 +15,20 @@ export function useSession() {
   });
 }
 
+// useIsAdmin reads the session the app shell already asked for, without asking again: true only once it is known to
+// be the admin's. Request ids (ADR-0025) are shown only to the admin, who can look them up in the server log; a
+// guest, or a session not known yet, sees the generic message alone (ADR-0012 amendment 2026-12-13).
+export function useIsAdmin(): boolean {
+  const api = useApi();
+  const session = useQuery({
+    queryKey: sessionKey,
+    queryFn: () => call(api.GET("/api/session")),
+    staleTime: Infinity,
+    enabled: false,
+  });
+  return session.data?.role === "admin";
+}
+
 // After the role changes, every cached answer may differ (a guest's charts leave hidden artists out): drop them all
 // but the session itself, which is set to the new role.
 function switchRole(client: QueryClient, session: Schemas["Session"]) {
