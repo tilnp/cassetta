@@ -2333,13 +2333,49 @@ which the CSP allows). Playwright tests share one server and data directory, so 
 - [x] 17. Playwright: keyboard navigation (skip link, tab order, visible focus) and axe on every M8a page, light and
       dark; reduced motion turns off transitions
 
+### Review (M8a, 2026-12-13)
+
+- **`/code-review`** of the branch diff: 5 findings, each fixed test first in its own commit:
+  1. a stale admin session (ended by the server) couldn't sign in again: a 401 on any query or mutation now sets the
+     cached session to guest (`staleSession.test.tsx`);
+  2. leaving the import page during an upload kept it running and its answer dragged the admin back to
+     `/import?job=N`: the page aborts the upload on unmount;
+  3. a failed sign-out said nothing: the nav shows "Couldn't sign out: …";
+  4. a tab or newline in `?next=` passed the prefix check (`/\t/evil.example` parses as `//evil.example`):
+     `safeNext` parses the target and keeps it only if it is same-origin;
+  5. a 200 whose body isn't JSON (a proxy's HTML page) showed as offline and was retried: only a request without
+     an answer is a `NetworkError`.
+
+  Where else: the other mutations use per-call `mutate` callbacks, which TanStack doesn't run after unmount, and
+  every other form shows its errors.
+- **`/security-review`:** no finding. One hardening applied anyway (test first): a next path that starts with two
+  slashes after dot segments (`/.//evil.example`) goes home; react-router already normalised it, so not exploitable.
+- **`make docker-test`:** passed (the image now carries the web bundle). **`make check`:** green on every push.
+- **Screenshots** on the owner's real export (65,848 plays) with the release binary: 74 PNGs in
+  `local/screenshots/` (not committed): every M8a page in light and dark, desktop and mobile, plus loading, empty,
+  error, offline and the import's upload states.
+
+### Handoff (M8a, 2026-12-13)
+
+- **Done:** slices 1 to 17 and the review above. The web app has the shell, sign-in and sign-out, first-run setup,
+  the import page (upload progress, report, every error), and the settings page (LB user read-only, sync status and
+  trigger, schedule, timezone with its rebuild, guest timeframes); the homepage shows the all-time totals until M8b.
+  Every view state is handled; skeletons are the real layout (Playwright geometry check); axe passes on every page
+  in both schemes.
+- **Checks:** `make check` green (166 web tests, 24 Playwright tests); `make docker-test` passed.
+- **PR:** see the milestone table.
+- **Next:** the owner reviews the PR. M8b (homepage) from main after the merge, starting with `GET /api/viewer`
+  (above).
+- **Open:** none.
+
 ### M8b Homepage
 
 Sliced in detail when it starts. Known so far:
 
-- Guests' timeframe kinds: guests can't read `GET /api/settings`; the spec first gains a public way to learn the
-  kinds the caller may use, so the picker's skeleton has the real number of buttons (an owner question if it
-  needs a new endpoint or a bootstrap field).
+- Guests' timeframe kinds (owner, 2026-12-13): a new public endpoint, e.g. `GET /api/viewer`, returns only what
+  the current viewer (guest or admin) may use: the allowed timeframe kinds now, other viewer capabilities later.
+  Spec first; no admin setting in the response; covered by `TestEveryOperationIsGuarded`. The picker reads it, so
+  its skeleton has the real number of buttons.
 - [ ] Timeframe picker (guest-hidden kinds absent); its skeleton has the real number of buttons
 - [ ] Homepage: heatmap
 - [ ] Homepage: all-time stats (totals, streaks)
