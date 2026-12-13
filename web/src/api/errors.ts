@@ -45,8 +45,11 @@ export async function call<T>(request: Promise<Result<T>>): Promise<T> {
   let result: Result<T>;
   try {
     result = await request;
-  } catch {
-    throw new NetworkError();
+  } catch (e) {
+    // fetch rejects with a TypeError when no answer came; anything else (a success whose body isn't JSON, an abort)
+    // is no network failure and stays what it is (review finding 5).
+    if (e instanceof TypeError) throw new NetworkError();
+    throw e;
   }
   if (!result.response.ok) {
     throw new ApiError(
@@ -83,8 +86,10 @@ export function viewStateOf(error: unknown): ErrorState {
   return state;
 }
 
-// A 4xx won't change by asking again; a 5xx or a lost connection may, so they are retried twice.
+// A 5xx or a lost connection may pass, so they are retried twice; a 4xx or an answer that can't be read won't change
+// by asking again.
 export function shouldRetry(failureCount: number, error: unknown): boolean {
-  if (error instanceof ApiError && error.status < 500) return false;
-  return failureCount < 2;
+  const transient =
+    error instanceof NetworkError || (error instanceof ApiError && error.status >= 500);
+  return transient && failureCount < 2;
 }

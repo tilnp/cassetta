@@ -42,6 +42,20 @@ describe("call", () => {
     await expect(call(createApiClient().GET("/api/session"))).rejects.toBeInstanceOf(NetworkError);
   });
 
+  // Review finding 5: a proxy answering an API path with a 200 HTML page is no network failure.
+  it("throws a plain error, not offline, for a success whose body isn't JSON", async () => {
+    server.use(
+      http.get(
+        "/api/session",
+        () => new HttpResponse("<!doctype html>", { headers: { "Content-Type": "text/html" } }),
+      ),
+    );
+    const err = await call(createApiClient().GET("/api/session")).catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(NetworkError);
+    expect(viewStateOf(err)).toEqual({ kind: "error" });
+    expect(shouldRetry(0, err)).toBe(false);
+  });
+
   it("keeps no problem from a body that isn't one", async () => {
     server.use(http.get("/api/settings", () => new HttpResponse("oops", { status: 502 })));
     const err = await call(createApiClient().GET("/api/settings")).catch((e: unknown) => e);
