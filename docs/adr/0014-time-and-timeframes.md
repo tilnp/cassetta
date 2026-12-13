@@ -1,8 +1,9 @@
 # 0014. Time and timeframes
 
 - **Status:** Accepted; amended 2026-12-07 after the M3 review (see
-  [Amendment](#amendment-2026-12-07-zone-rules)) and for M4 (see
-  [Amendment](#amendment-2026-12-07-timeframe-kinds-for-guests))
+  [Amendment](#amendment-2026-12-07-zone-rules)), for M4 (see
+  [Amendment](#amendment-2026-12-07-timeframe-kinds-for-guests)) and on 2026-12-13 (see
+  [Amendment](#amendment-2026-12-13-guest-access-custom-ranges-and-the-heatmap))
 - **Date:** 2026-12-04
 
 ## Context
@@ -79,3 +80,29 @@ M4 names the kinds and stores which of them guests may use:
   listened, so a guest gets them only after the admin turns them on (privacy by default).
 - **Enforcement:** `services/period.Authorize(ctx, kind)` refuses a guest a kind that isn't in the setting with 403
   (`errs.ErrForbidden`); every stats operation (M7) calls it before it reads anything.
+
+## Amendment (2026-12-13): guest access, custom ranges and the heatmap
+
+Owner decisions on PR #11 (M8a review). Day, week and the last 7 days show the owner's daily habits; so does the
+heatmap, which shows plays per day whatever the timeframe.
+
+- **Custom range for guests:** off by default (it isn't in the default `guest_timeframes`). When the admin turns it
+  on, a guest's range must span at least one month: its last day may not come before the day before the same day
+  of the next month, or before the day before that month's last day when it has no such day (from 14 March, at
+  least to 13 April; from 31 January, at least to 27 February, 28 in a leap year). A shorter range is 403 for a
+  guest, before anything is read (`services/period.Authorize`, which now takes the parsed timeframe); the admin may
+  use any range.
+- **Heatmap for guests:** a setting of its own, `guest_heatmap` (a JSON boolean), off by default (privacy by
+  default, as for the finer kinds). Without it a guest's `GET /api/stats/heatmap` is 403 for every kind; with it, the
+  kinds in `guest_timeframes` apply as for every statistic. Unset or malformed, it fails closed (a 500), like
+  `guest_timeframes`.
+- **One write:** the admin sets both with `PUT /api/settings/guest-access` (`{timeframes, heatmap}`), stored in one
+  transaction; it replaces `PUT /api/settings/guest-timeframes`.
+- **What a viewer may use:** `GET /api/viewer` (public, served to guests and the admin alike) answers the current
+  viewer's timeframe kinds, whether it may see the heatmap, and the minimum span of its custom ranges in months
+  (1 for a guest, 0 for the admin). It holds no admin setting beyond what the viewer may already use, so the
+  frontend never asks a guest to try a statistic it will be refused.
+
+Known limit, accepted for now: two overlapping month-long custom ranges a day apart differ by one day's plays at
+each end, so a guest allowed custom ranges can still work out per-day counts with enough requests. Turning custom
+ranges on is the admin's choice; the hint in the settings says what it reveals (open question 34).

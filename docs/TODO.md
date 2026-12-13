@@ -2428,6 +2428,49 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
   commits, and updating the PR description.
 - **Open:** none.
 
+### Owner review (2026-12-13, PR #11)
+
+The owner asked for three changes on the branch before the merge: the import inside Settings › Data, the request
+id only for the admin, and clearer guest access (one control per timeframe kind, a guest heatmap toggle, a minimum
+span for a guest's custom range), enforced server-side and exposed through `GET /api/viewer` for M8b. ADR-0012,
+ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, then the code, then `make check`.
+
+- [ ] O1. `timeframe.Spec.ShorterThanAMonth`: a custom range is shorter than a month when its last day comes before
+      the day before the same day of the next month (that month's last day when it has no such day: from Jan 31
+      the range must reach Feb 27, Feb 28 in a leap year). Test: the boundaries (Jan 1–30 short, Jan 1–31 not;
+      Mar 14–Apr 12 short, Apr 13 not; Jan 31 in a common and a leap year; December into the next year; a start in
+      9999-12 is always short); no other kind is ever short
+- [ ] O2. `SettingsStore.SetSettings`: several settings in one transaction. Tests (sqlite): both stored; a value
+      that isn't JSON stores neither
+- [ ] O3. `period.Authorize` takes the parsed `timeframe.Spec`: a guest's custom range shorter than a month is
+      `errs.ErrForbidden` (403); the admin's isn't. Tests: period (guest short, guest a month, admin short); stats
+      (a guest's short custom range reads nothing); API (403 problem)
+- [ ] O4. The setting `guest_heatmap` (JSON bool, seeded `false`) and `period.AuthorizeHeatmap`: a guest without it
+      gets 403 from `GET /api/stats/heatmap`, fail closed when it is unset or malformed; the admin always may.
+      Tests: seed (default, kept), period (each case), stats (refused before anything is read), API (403)
+- [ ] O5. Spec first: `Settings.guestAccess {timeframes, heatmap}` replaces `guestTimeframes`, and
+      `PUT /api/settings/guest-access` replaces `PUT /api/settings/guest-timeframes`, both settings stored in one
+      transaction (O2). Tests: service (admin only, validation paths `/timeframes/N` and `/heatmap`, both stored,
+      returned in canonical order), API (200, 400, 401 by the guard test), web schema regenerated and the card
+      saving the new body
+- [ ] O6. Spec first: `GET /api/viewer` (security `[{}, {session: []}]`): `{timeframes, heatmap,
+      customRangeMinimumMonths}`, the admin every kind, the heatmap and 0, a guest the settings and 1; no admin
+      setting in it. Tests: service (each role, fail closed), API (guest, admin, 500 on an unreadable setting),
+      the spec lint's mixed-operation list
+- [ ] O7. Web: the error view shows the request id only to the admin; a guest (or a session not known yet) sees
+      the generic message alone. Tests: ViewState (guest, admin), Playwright's 5xx case as the admin and a guest
+- [ ] O8. Web: the guest access section: one checkbox per kind in the order all time, year, month, week, day, last
+      7 / 30 / 365 days, custom range, each with its name; a hint on day, week and last 7 days that they reveal
+      daily habits, on custom range that a guest's spans at least a month; a separate heatmap checkbox ("shows
+      plays per day"); one save. Tests: order and hints, the saved body, the empty-list notice, a failure
+- [ ] O9. Web: the import inside Settings › Data (the settings page with its section index, Data marked when the
+      address names it); `/import` redirects to `/settings#data`, keeping `?job=`. Tests: the Data section holds
+      the upload form and follows `?job=`, the index marks Data for `#data`; `/import` and `/import?job=7`
+      redirect; a guest at `/import` goes to sign in; Playwright's import flow from Settings › Data
+- [ ] O10. M8b notes (below): listening time, the all-time extras and what M7's API lacks for them
+- [ ] O11. `/code-review` of the restyle and these commits, each finding fixed test first; the PR description
+      updated
+
 ### M8b Homepage
 
 Sliced in detail when it starts. Known so far:
@@ -2481,7 +2524,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10.
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -2520,3 +2563,6 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 31 | `keys.WithoutFeats` keeps a title that would be left blank whole, so a guest sees a track titled only "(feat. Hidden)" as it is, naming the hidden artist (the credit leaves the artist out; such a title's key falls back to the whole title, so its feat. part isn't even credited). Show it as is (a title is never blank), drop the names ("(feat.)"), or show something else? | "Untitled track" for guests, the raw title for the admin (owner, 2026-12-10; ADR-0012 amendment). A release title, filtered by the same function, shows "Untitled release" (slice 30; confirmed by the owner on 2026-12-10) | settled |
 | 32 | A title that starts with an unbracketed "feat. Hidden" or "ft. Hidden" isn't a feat. part to the keys (ADR-0010: an unbracketed one follows a word, so "Ft. Lauderdale" stays a title), so `keys.WithoutFeats` keeps it and a guest sees the title as stored, naming the artist; "(feat. Hidden)" shows "Untitled track". Treat a leading unbracketed "feat."/"ft." part as a feat. part for guests' display only (key unchanged; "Ft. Lauderdale" would then show "Untitled track"), only "feat."/"featuring" (not "ft."), or keep it as is? | For guests' display only, a title starting with an unbracketed "feat." or "featuring" part (any case) loses it; "ft." doesn't ("Ft. Lauderdale"); keys and ADR-0010 unchanged (owner, 2026-12-10; ADR-0012; slice 36) | settled |
 | 33 | A credit tie goes to the credit "heard first in the timeframe", compared by `local_ts` (the index covers it; ADR-0014's periods are `local_ts` ranges). In a DST fall-back hour `local_ts` runs backwards, so a credit played at 01:50 CEST loses the tie to one played 40 minutes later at 01:10 CET. Define "first" as local time (document it in ADR-0012), or compare `listened_at` (a row read per credit's first listen or a wider index; `make bench` decides)? | Local time (the earliest `local_ts`), recorded in ADR-0012; no code change (owner, 2026-12-10) | settled |
+| 34 | A guest's custom range must span at least a month (ADR-0014, 2026-12-13), but two month-long ranges a day apart differ by one day at each end, so a guest allowed custom ranges can still work out per-day plays with enough requests. Accept it (custom ranges are off by default and the settings hint says what they reveal), or allow guests only ranges of whole calendar months? | Accepted for now as built (ADR-0014 amendment names the limit); the owner decides | open |
+| 35 | With the heatmap off for guests, should a guest still see per-day derived numbers: streaks (longest, current), days active, average daily plays? They reveal less than the heatmap, but more than the totals. | Shown as today (streaks follow the timeframe kinds only); the owner decides before M8b's all-time stats | open |
+| 36 | M8b's average daily plays: per calendar day (since the first listen, or the timeframe's days) or per active day? | The owner's prompt left the choice open; needed before M8b's all-time stats slice | open |
