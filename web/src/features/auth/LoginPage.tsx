@@ -49,10 +49,10 @@ export function LoginPage() {
   }
 
   return (
-    <Page title="Sign in">
+    <Page title="Sign in" narrow>
       <form
         onSubmit={submit}
-        className="border-border bg-surface flex max-w-sm flex-col gap-4 rounded-lg border p-5"
+        className="border-border bg-surface flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
       >
         <p className="text-muted text-sm">
           Sign in as the admin to import, sync and change settings.

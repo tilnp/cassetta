@@ -31,6 +31,14 @@ describe("ImportPage", () => {
     useSetup(true);
   });
 
+  it("lives under Settings → Data, with a way back", async () => {
+    renderAt("/import");
+    expect(await screen.findByRole("link", { name: "Settings / Data" })).toHaveAttribute(
+      "href",
+      "/settings#data",
+    );
+  });
+
   it("waits for a file", async () => {
     renderAt("/import");
     expect(await screen.findByRole("button", { name: "Import" })).toBeDisabled();

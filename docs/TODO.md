@@ -2403,7 +2403,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
 - [x] R8. Components: buttons (primary, secondary, ghost, danger), inputs, cards, page header, view states (empty
       with icon and buttons, error with the request id chip, offline and busy in `warning` tone). Tests: the existing
       view-state and form tests stay green; the skeleton geometry check passes
-- [ ] R9. Pages: sign-in and setup as a centred card; Import under Settings (a "Settings / Data" back link, the
+- [x] R9. Pages: sign-in and setup as a centred card; Import under Settings (a "Settings / Data" back link, the
       dropzone, the progress bar); Home's stat tiles and its empty states (the admin's import and sync as buttons; a
       guest without statistics gets one empty state). Tests: the back link; the existing page tests
 - [ ] R10. Playwright: axe on every page in the phone viewport too, both schemes; every existing flow green

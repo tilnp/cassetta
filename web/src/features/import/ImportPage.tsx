@@ -8,6 +8,7 @@ import { genericFailure } from "../../api/messages";
 import { fieldErrors } from "../../api/problems";
 import { MAX_UPLOAD_BYTES, uploadExport, type Upload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
+import { TrayInIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
 import { Button, Card } from "../../components/ui";
 import { ErrorView } from "../../components/ViewState";
@@ -90,7 +91,7 @@ function Progress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="bg-surface-2 h-2 overflow-hidden rounded-full"
+        className="bg-surface-2 h-1.5 overflow-hidden rounded-[3px]"
       >
         <div
           className={`bg-accent h-full ${pct === undefined ? "w-1/3 animate-pulse" : ""}`}
@@ -216,16 +217,20 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
 
   const uploading = progress !== null;
   return (
-    <Page title="Import a ListenBrainz export">
+    <Page
+      title="Import a ListenBrainz export"
+      back={{ to: "/settings#data", label: "Settings / Data" }}
+    >
       <form
         onSubmit={submit}
-        className="border-border bg-surface flex max-w-xl flex-col gap-4 rounded-lg border p-5"
+        className="border-border bg-surface flex max-w-2xl flex-col gap-4 rounded-lg border p-5"
       >
         <p className="text-muted text-sm">
           Download your export from ListenBrainz (Settings, Export data) and upload the zip as it
           is. Importing the same export again adds only what is new.
         </p>
-        <div className="flex flex-col gap-1">
+        <div className="border-control-border bg-bg flex flex-col items-start gap-2 rounded-lg border border-dashed p-5">
+          <TrayInIcon size={24} className="text-muted" />
           <label htmlFor="import-file" className="text-sm font-medium">
             ListenBrainz export (.zip)
           </label>
@@ -234,13 +239,13 @@ export function ImportPage({ pollMs = 1000 }: { pollMs?: number }) {
             type="file"
             accept=".zip,application/zip"
             disabled={uploading}
-            className="file:border-control-border file:bg-surface-2 file:text-fg text-sm file:mr-3 file:rounded-md file:border file:px-3 file:py-1.5"
+            className="file:border-control-border file:bg-surface file:text-fg max-w-full text-sm file:mr-3 file:min-h-9 file:rounded-md file:border file:px-3 file:py-1.5 file:font-medium"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setError(null);
             }}
           />
-          <p className="text-muted text-sm">At most 1 GiB.</p>
+          <p className="text-muted text-[13px]">A zip of at most 1 GiB.</p>
         </div>
         {uploading && (
           <div aria-live="polite">

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
 
 import type { Schemas } from "../../api/client";
 import { ApiError, call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
 import { useSession } from "../../api/session";
+import { BarsIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
-import { Skeleton } from "../../components/ui";
+import { ButtonLink, Skeleton } from "../../components/ui";
 import { EmptyState, QueryView } from "../../components/ViewState";
 import { formatCount, formatDuration } from "../../format";
 
@@ -21,7 +21,7 @@ const STATS = [
 function Totals({ totals }: { totals?: Schemas["Totals"] }) {
   return (
     <section aria-labelledby="totals-heading" className="flex flex-col gap-3">
-      <h2 id="totals-heading" className="text-lg font-semibold">
+      <h2 id="totals-heading" className="text-[15px] leading-5 font-semibold">
         All time
       </h2>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -30,12 +30,12 @@ function Totals({ totals }: { totals?: Schemas["Totals"] }) {
             key={label}
             className="border-border bg-surface flex flex-col gap-1 rounded-lg border p-4"
           >
-            <dt className="text-muted text-sm">{label}</dt>
-            <dd className="text-2xl font-semibold tabular-nums">
+            <dt className="text-muted text-[13px] font-medium">{label}</dt>
+            <dd className="text-[28px] leading-8 font-semibold tracking-tight">
               {totals ? (
                 value(totals)
               ) : (
-                <Skeleton name={`total-${label}`} className="my-1 h-6 w-20" />
+                <Skeleton name={`total-${label}`} className="my-0.5 h-7 w-24" />
               )}
             </dd>
           </div>
@@ -60,8 +60,8 @@ export function HomePage() {
   return (
     <Page title="Overview">
       {forbidden ? (
-        <EmptyState title="No statistics to show">
-          The admin hasn't made these statistics public.
+        <EmptyState title="Nothing to show yet" icon={<BarsIcon size={24} />}>
+          The owner hasn't made any statistics public.
         </EmptyState>
       ) : (
         <QueryView
@@ -72,15 +72,14 @@ export function HomePage() {
           empty={
             <EmptyState
               title="No listens yet"
+              icon={<BarsIcon size={24} />}
               action={
                 admin && (
-                  <div className="flex flex-wrap gap-4">
-                    <Link to="/import" className="text-accent underline underline-offset-2">
+                  <div className="flex flex-wrap gap-2">
+                    <ButtonLink to="/import" variant="primary">
                       Import an export
-                    </Link>
-                    <Link to="/settings" className="text-accent underline underline-offset-2">
-                      Sync from ListenBrainz
-                    </Link>
+                    </ButtonLink>
+                    <ButtonLink to="/settings#sync">Sync from ListenBrainz</ButtonLink>
                   </div>
                 )
               }
