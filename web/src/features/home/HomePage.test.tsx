@@ -169,6 +169,24 @@ describe("HomePage", () => {
     server.use(http.get("/api/viewer", () => new Promise<never>(() => undefined)));
     renderAt("/");
     expect(screen.getByText("Loading the overview")).toBeInTheDocument();
+    // The lists' cards already carry their headings, as loaded (ADR-0005).
+    for (const name of ["Top artists", "Top albums", "Top tracks"])
+      expect(screen.getByRole("region", { name })).toBeInTheDocument();
+  });
+
+  it("guesses the loaded layout from the address and the role while the viewer loads", async () => {
+    server.use(http.get("/api/viewer", () => new Promise<never>(() => undefined)));
+    const { container, unmount } = renderAt("/?timeframe=all-time");
+    // The admin always has the heatmap; all time has no stepper.
+    expect(await screen.findByRole("region", { name: "Activity" })).toBeInTheDocument();
+    expect(container.querySelector('[data-skeleton="picker-stepper"]')).toBeNull();
+    unmount();
+
+    useSession("guest"); // a guest's heatmap is off by default
+    const guest = renderAt("/?timeframe=year&anchor=2025");
+    await screen.findByText("Loading the overview");
+    expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
+    expect(guest.container.querySelector('[data-skeleton="picker-stepper"]')).not.toBeNull();
   });
 
   it("shows the admin a failure with its request id, in the stats block", async () => {

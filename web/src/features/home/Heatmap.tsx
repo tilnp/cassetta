@@ -216,7 +216,7 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
       </div>
       <div
         aria-hidden="true"
-        className="text-muted mt-3 flex items-center justify-end gap-1 text-[12px]"
+        className="text-muted mt-3 flex h-4 items-center justify-end gap-1 text-[12px] leading-4"
       >
         <span className="mr-1">Less</span>
         {LEVEL_CLASS.map((c) => (

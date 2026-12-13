@@ -89,6 +89,9 @@ describe("StatsBlock", () => {
     );
     expect(tile("Longest streak")).toHaveTextContent(/^12 days$/);
     expect(tile("Current streak")).toHaveTextContent(/^1 day$/);
+    // The dates' line keeps its place, empty, so the tiles are as tall with dates, without, and loading.
+    for (const name of ["Longest streak", "Current streak"])
+      expect(tile(name).querySelector("[data-streak-dates]")).toBeEmptyDOMElement();
   });
 
   it("shows a one-day streak with one date, and no current streak as 0 days", () => {
@@ -133,6 +136,7 @@ describe("StatsBlock", () => {
     const { container } = render(<StatsBlock />);
     expect(screen.getByRole("region", { name: "All time" })).toBeInTheDocument();
     expect(container.querySelectorAll("[data-skeleton^='stat-']")).toHaveLength(9);
+    expect(container.querySelectorAll("[data-streak-dates]")).toHaveLength(2);
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

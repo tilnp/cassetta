@@ -169,6 +169,14 @@ export function parseTimeframe(params: URLSearchParams, viewer: Viewer): Timefra
   return { kind };
 }
 
+// anchoredInAddress guesses, before the viewer loads, whether the picker will show its stepper: the address's kind is
+// anchored, or it names no kind it may keep (the default, the current month, is anchored for whoever may use it).
+export function anchoredInAddress(params: URLSearchParams): boolean {
+  const kind = params.get("timeframe");
+  const known = TIMEFRAME_KINDS.some(([k]) => k === kind);
+  return !known || isAnchored(kind as TimeframeKind);
+}
+
 // step moves an anchored timeframe by one period (never before year 1); other kinds stay.
 export function step(tf: Timeframe, delta: 1 | -1): Timeframe {
   if (!("anchor" in tf)) return tf;

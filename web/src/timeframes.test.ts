@@ -1,5 +1,6 @@
 import type { Schemas } from "./api/client";
 import {
+  anchoredInAddress,
   apiQuery,
   canStepNext,
   defaultTimeframe,
@@ -131,6 +132,18 @@ describe("parseTimeframe", () => {
 
   it("knows ISO week 53 exists in some years", () => {
     expect(parse("timeframe=week&anchor=2026-W53")).toEqual({ kind: "week", anchor: "2026-W53" });
+  });
+});
+
+describe("anchoredInAddress", () => {
+  it("guesses from the address alone whether the picker will show its stepper", () => {
+    const at = (q: string) => anchoredInAddress(new URLSearchParams(q));
+    expect(at("")).toBe(true); // the default is the current month for whoever may use it
+    expect(at("timeframe=year&anchor=2023")).toBe(true);
+    expect(at("timeframe=nonsense")).toBe(true);
+    expect(at("timeframe=all-time")).toBe(false);
+    expect(at("timeframe=last-7-days")).toBe(false);
+    expect(at("timeframe=custom")).toBe(false);
   });
 });
 

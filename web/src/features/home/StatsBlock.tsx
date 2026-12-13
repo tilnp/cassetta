@@ -51,7 +51,7 @@ function ListeningTime({ ms }: { ms: number }) {
     <>
       <button
         type="button"
-        className="hover:bg-surface-2 -mx-1 rounded-md px-1 text-left underline decoration-dotted decoration-1 underline-offset-4"
+        className="hover:bg-surface-2 -mx-1 block rounded-md px-1 text-left underline decoration-dotted decoration-1 underline-offset-4"
         onClick={() => {
           const next = NEXT[unit];
           setUnit(next);
@@ -76,16 +76,23 @@ function ListeningTime({ ms }: { ms: number }) {
   );
 }
 
+// A streak's dates line keeps its place when empty (no dates for this viewer, or still loading), so the tiles are
+// as tall either way (ADR-0005).
+const DATES =
+  "text-muted mt-1 block h-[18px] text-[13px] leading-[18px] font-normal tracking-normal";
+
 function StreakFigure({ streak }: { streak: Schemas["Streak"] }) {
   const { first, last } = streak;
   return (
     <>
       {days(streak.days)}
-      {first && last && (
-        <span className="text-muted mt-1 block text-[13px] leading-[18px] font-normal tracking-normal">
-          {first === last ? formatDay(first) : `${formatDay(first)} – ${formatDay(last)}`}
-        </span>
-      )}
+      <span data-streak-dates className={DATES}>
+        {first && last
+          ? first === last
+            ? formatDay(first)
+            : `${formatDay(first)} – ${formatDay(last)}`
+          : null}
+      </span>
     </>
   );
 }
@@ -93,6 +100,7 @@ function StreakFigure({ streak }: { streak: Schemas["Streak"] }) {
 interface Tile {
   label: string;
   value: (t: Schemas["Totals"], s: Schemas["Streaks"]) => ReactNode;
+  dated?: boolean;
 }
 
 const TOTALS: Tile[] = [
@@ -106,9 +114,10 @@ const TOTALS: Tile[] = [
 const DAYS: Tile[] = [
   { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
   { label: "Average daily plays", value: (_, s) => oneDecimal.format(s.averageDailyPlays) },
-  { label: "Longest streak", value: (_, s) => <StreakFigure streak={s.longest} /> },
+  { label: "Longest streak", value: (_, s) => <StreakFigure streak={s.longest} />, dated: true },
   {
     label: "Current streak",
+    dated: true,
     value: (_, s) => <StreakFigure streak={s.current ?? { days: 0, first: null, last: null }} />,
   },
 ];
@@ -126,7 +135,7 @@ function Tiles({
 }) {
   return (
     <dl className={`grid grid-cols-2 gap-3 ${columns}`}>
-      {tiles.map(({ label, value }) => (
+      {tiles.map(({ label, value, dated }) => (
         <div
           key={label}
           className="border-border bg-surface flex flex-col gap-1 rounded-lg border p-4"
@@ -136,7 +145,13 @@ function Tiles({
             {totals && streaks ? (
               value(totals, streaks)
             ) : (
-              <Skeleton name={`stat-${label}`} className="my-0.5 h-7 w-24" />
+              <>
+                {/* Padding, not margins: a margin would collapse into the dates line's. */}
+                <span className="block py-0.5">
+                  <Skeleton name={`stat-${label}`} className="h-7 w-24" />
+                </span>
+                {dated && <span data-streak-dates className={DATES} />}
+              </>
             )}
           </dd>
         </div>
