@@ -32,7 +32,7 @@ func TestServeAnswersTheViewer(t *testing.T) {
 	addr, stderr, _ := startServe(t)
 	waitForReady(t, addr, stderr)
 	r := call(t, http.MethodGet, "http://"+addr+"/api/viewer", "", "")
-	want := `{"customRangeMinimumMonths":1,"heatmap":false,"timeframes":["month","year","all-time"]}`
+	want := `{"customRangeWholeMonths":true,"heatmap":false,"timeframes":["month","year","all-time"]}`
 	if r.status != 200 || strings.TrimSpace(r.body) != want {
 		t.Fatalf("GET /api/viewer: %d %s, want %s", r.status, r.body, want)
 	}

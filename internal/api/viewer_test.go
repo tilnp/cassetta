@@ -28,12 +28,12 @@ func TestViewerThroughTheAPI(t *testing.T) {
 	_, store := statsHandlerStore(t)
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Viewer: period.NewService(store)})
 	if code, body := getViewer(t, h, false); code != 200 ||
-		body != `{"customRangeMinimumMonths":1,"heatmap":false,"timeframes":["month","year","all-time"]}` {
+		body != `{"customRangeWholeMonths":true,"heatmap":false,"timeframes":["month","year","all-time"]}` {
 		t.Fatalf("a guest: %d %s", code, body)
 	}
 	all := `["last-7-days","last-30-days","last-365-days","day","week","month","year","custom","all-time"]`
 	if code, body := getViewer(t, h, true); code != 200 ||
-		body != `{"customRangeMinimumMonths":0,"heatmap":true,"timeframes":`+all+`}` {
+		body != `{"customRangeWholeMonths":false,"heatmap":true,"timeframes":`+all+`}` {
 		t.Fatalf("the admin: %d %s", code, body)
 	}
 }

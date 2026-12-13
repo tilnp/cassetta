@@ -21,7 +21,7 @@ const CHOICES: readonly (readonly [TimeframeKind, string, string?])[] = [
   ["last-7-days", "Last 7 days", DAILY],
   ["last-30-days", "Last 30 days"],
   ["last-365-days", "Last 365 days"],
-  ["custom", "Custom range", "A guest's range spans at least a month."],
+  ["custom", "Custom range", "A guest's range covers whole calendar months."],
 ];
 
 const DEFAULT_KINDS: readonly TimeframeKind[] = ["month", "year", "all-time"];

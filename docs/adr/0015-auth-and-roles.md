@@ -120,11 +120,11 @@ Owner decisions on PR #11 (M8a review); the rules themselves are in ADR-0014's a
 same day.
 
 - **Enforced in the services:** `services/period` decides every guest-access rule: the timeframe kinds
-  (`guest_timeframes`), the minimum span of a guest's custom range (one month) and the heatmap (`guest_heatmap`).
+  (`guest_timeframes`), that a guest's custom range is whole calendar months, and the heatmap and streak dates (`guest_heatmap`).
   Each statistic asks it before it reads anything; a refusal is 403; an unset or malformed setting fails closed
   (500), never shows the statistic.
 - **Exposed to the frontend:** `GET /api/viewer` (security `[{}, {session: []}]`) answers what the current viewer
-  may use: the kinds, the heatmap, and the custom range's minimum span. The frontend builds its controls from it
+  may use: the kinds, the heatmap, and whether a custom range must be whole calendar months. The frontend builds its controls from it
   and never reads `GET /api/settings` as a guest; the server's checks stay the authority.
 - **One write:** `PUT /api/settings/guest-access` sets the kinds and the heatmap together in one transaction
   (admin only, like every settings write).

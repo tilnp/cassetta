@@ -382,7 +382,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **The admin** sees *Appearance*, *ListenBrainz account*, *Timezone*, *Guest access* (one checkbox per
     timeframe kind, one under the other: all time, any year, month, week and day, the last 7, 30 and 365 days, a
     custom range; week, day and the last 7 days say they reveal daily listening habits, custom range that a guest's
-    spans at least a month; then the activity heatmap, which says it shows plays per day; one Save), *Sync* (last of the
+    covers whole calendar months; then the activity heatmap, which says it shows plays per day; one Save), *Sync* (last of the
     loaded sections: its run history is as long as it is, so nothing loaded below it moves), *Data* (Import: a short
     the import itself, below; backup and restore join it in M9) and *Account* (Sign out; a failed
     sign-out says so in place).

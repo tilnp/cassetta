@@ -56,7 +56,7 @@ describe("GuestAccessCard", () => {
     for (const name of ["All time", "Any year", "Any month", "Last 30 days", "Last 365 days"])
       expect(screen.getByRole("checkbox", { name })).not.toHaveAccessibleDescription();
     expect(screen.getByRole("checkbox", { name: "Custom range" })).toHaveAccessibleDescription(
-      "A guest's range spans at least a month.",
+      "A guest's range covers whole calendar months.",
     );
     expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toHaveAccessibleDescription(
       "Shows plays per day, so it reveals daily listening habits.",
