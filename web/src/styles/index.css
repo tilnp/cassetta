@@ -21,6 +21,12 @@
   --color-success: light-dark(#17723a, #5fd394);
   --color-warning: light-dark(#8a5300, #f2c14e);
   --color-skeleton: light-dark(#e7e2db, #2a2724);
+  /* The heatmap's ramp (M8b): no plays, then the quartiles of the shown days with plays. */
+  --color-heat-0: light-dark(#e9e4dc, #26231f);
+  --color-heat-1: light-dark(#f2c7a8, #53301c);
+  --color-heat-2: light-dark(#e3925f, #8a4523);
+  --color-heat-3: light-dark(#c9632b, #c7663a);
+  --color-heat-4: light-dark(#a8400c, #ff8f57);
 
   --radius-sm: 4px;
   --radius-md: 6px;
