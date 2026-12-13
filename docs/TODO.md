@@ -22,7 +22,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | done | #8 |
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
-| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | todo | |
+| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | in progress | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
 | M11 | Changes engine, editing UI, `cassetta rebuild` | 2 | todo | |
@@ -51,7 +51,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | Cover art proxy | P2 | 2 | M12 | todo | |
 | Themes (built-in presets, custom editor, contrast check) | P2 | 3 | M13+ | todo | |
 | Keyboard shortcuts (central registry, help overlay) | P2 | 3 | M13+ | todo | |
-| Search (+ guest toggle) | P2 | 3 | M13+ | todo | |
+| Search (admin only, ADR-0027) | P2 | 3 | M13+ | todo | |
 | Merge suggestions (same-MBID tier, fuzzy; `credits.mb_match`) and never-split suggestions (`resolve.Resolved.NeverSplitSuggestions`, ADR-0008) | P3 | 3 | M13+ | todo | |
 | Other importers (Spotify, Last.fm, Maloja) | P4 | later | | deferred | |
 
@@ -2564,45 +2564,106 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 
 ### M8b Homepage
 
-Sliced in detail when it starts. Known so far:
+Branch `feat/m8b-homepage`, from main after PR #11's merge. Re-checked against ADR-0005/0012/0013/0014/0015/0027,
+docs/design.md and the spec (2026-12-13): the client can't know "today" in the configured zone (a guest can't read
+`GET /api/settings`), yet the current month, week or day and the stepper's end depend on it, so the viewer answer
+gains `today` (slice 3, spec first); `Streaks` lacks the days active and the average (slice 4, spec first). The
+stats block and the heatmap are all time; the picker drives the top lists (docs/design.md, Home).
+
+#### Owner decisions (2026-12-13, at the start of M8b)
+
+- **Search is admin-only:** no Search item for guests, no guest search API, no public-search setting (ADR-0027
+  amendment). `GET /api/viewer` has no search field (dropped rather than "always false for guests": search follows
+  the session's role, which the client already has). When the search API lands it keeps the spec's default admin
+  security, so `TestEveryOperationIsGuarded` covers it.
+- **Where a guest sees statistics:** only the overview (with its "View all" charts) and Rewind, within the scope the
+  admin allows; otherwise only Settings (appearance, sign in). Any later page with statistics is admin-only unless a
+  later decision says otherwise (ADR-0012 amendment). A guest's navigation: Home, Rewind (if allowed), Settings.
+- **Accepted limit:** a guest who checks daily can infer daily plays from periods that grow or shift daily (current
+  month or year, all time, rolling windows); no extra hints or mitigations (ADR-0012 amendment).
+- **Guest access layout:** *Periods* (the timeframe checkboxes, shared by the overview and Rewind) and *Revealing
+  details* (the heatmap; M10 adds its own revealing sections, each its own toggle, off by default).
+
+#### Slices
+
+Each slice: its tests first, then the code, the whole suite and `make check` green, commit, push.
+
+- [x] 0. Docs: the owner decisions above in ADR-0012, ADR-0027, docs/design.md, the digest and these slices; the
+      M10 and iteration-3 notes
+- [ ] 1. Guest access in two groups, *Periods* (hint: shared by the overview and Rewind) and *Revealing details*
+      (the heatmap). Tests: `GuestAccessCard.test.tsx` finds both groups by name, the kinds in the first and the
+      heatmap in the second; the saved body is unchanged
+- [ ] 2. Rename `TestStatsGuestShortCustomRangeIs403` to `TestStatsGuestCustomRangeOfPartMonthsIs403` (the
+      whole-month rule; its comment too). Done when `go test ./internal/api` passes and the old name is gone
+- [ ] 3. Spec first: `Viewer.today` (the configured zone's local date, for both roles: the current period and the
+      stepper's end); the viewer's description says why it has no search field. `period.Service` reads the zone
+      and a clock. Tests: period (admin and guest get the zone's date
+      at a clock just before and after midnight UTC in a +5:45 zone; an unset zone fails), API (the field), web
+      schema regenerated
+- [ ] 4. Spec first: `Streaks.activeDays` and `Streaks.averageDailyPlays`, derived from the cached heatmap read (no
+      new query): days with plays, and plays ÷ calendar days (ADR-0014: a past timeframe all its days, the current
+      one up to and including today, all time from the first listen's day to today; 0 without plays). Shown to
+      guests too (counts; `firstDay` is never returned). Tests (stats): a past month, the current month, a rolling
+      preset, all time, no listens, a guest's equal to the admin's; API: the fields
+- [ ] 5. Web: `useViewer()` (fetched with the session at startup) and the timeframe model in `src/timeframes.ts`:
+      parse the URL (`timeframe`, `anchor`, `from`, `to`), the default kind (month, year, all time, then the
+      viewer's first), a disallowed or malformed one → the default; anchors from `today`; previous/next and the
+      stepper's end; the period's label; a guest's custom range from whole months. Tests: unit tests for each rule
+- [ ] 6. Web: the timeframe picker: desktop segmented groups as links with `aria-current`, the stepper (native
+      input to jump, next stops at the current period), the custom row (a guest's as months); on phones the native
+      select with optgroups and the stepper row; the skeleton with the viewer's number of segments. Tests: the
+      guest's kinds only, links, stepping, jumping, custom (admin days, guest months), the select, the skeleton
+- [ ] 7. Web: the all-time stats block: totals and days tiles; the listening-time button (minutes → hours → days,
+      starts in minutes, name says what a press does, `aria-live`); streak dates only when given. Tests: every
+      tile, the cycle and its announcement, dates present and absent, the skeleton
+- [ ] 8. Web: the heatmap (last 53 weeks to `today`, levels by quartile, month and weekday labels, legend; one tab
+      stop, arrows/Home/End move the focused day, tooltip and live announcement). Tests: the grid's first and last
+      day, levels, keyboard moves and edges, the announcement, nothing rendered when the viewer may not see it
+- [ ] 9. Web: the top list cards (artists and albums: lead tile + 9 rows; tracks: 10 rows; rank 1 in accent;
+      initials placeholders; a track's credit list, else its artist); "Show more" (entries 11–50, skeleton rows,
+      focus to row 11, "Showing 50 of N artists" announced) and "Show less"; "View all" when total > 10. Tests:
+      each list, show more/less with focus and announcement, view all's link keeps the timeframe, empty and error
+- [ ] 10. Web: `/top/artists|albums|tracks`: the picker, tabs as links, 50 rows a page (`?page=`), the pager
+      (previous, compact page list, next, "N artists"), ranks continuing. Tests: tabs, paging, a page past the end,
+      the timeframe kept
+- [ ] 11. Web: the homepage put together: one empty state for a guest without timeframes; the stats block only
+      with all time; the heatmap only when allowed; the empty homepage (no listens) with the admin's import and
+      sync buttons; each region's loading, error and offline state. Tests: each viewer case, each state
+- [ ] 12. Playwright: guest vs admin (no admin controls for a guest; a kind the guest may not use absent from the
+      picker and refused by the API; a hidden entity absent from the guest's lists and counts; the heatmap only
+      with the toggle on)
+- [ ] 13. Playwright: keyboard (picker, heatmap, show more) and axe on the homepage and the full chart, both
+      schemes, desktop and phone; the skeleton geometry case for the homepage
+- [ ] 14. Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against
+      the container started with an empty `/data`
+- [ ] 15. Review: `/code-review` of the branch, `/security-review` (guest visibility), each finding fixed test
+      first; screenshots on the owner's real data in `local/screenshots/m8b/` (not committed); the PR
+
+The notes recorded before the milestone started (kept for their reasons):
 
 - Guests' timeframe kinds (owner, 2026-12-13): `GET /api/viewer` (built in M8a's owner review, slice O6) returns
   what the current viewer may use: the timeframe kinds, the heatmap, and whether a custom range must be whole
   calendar months (`customRangeWholeMonths`, true for a guest). The picker reads it, so its skeleton has the real
   number of buttons; the homepage leaves the heatmap out when `heatmap` is false, a guest's custom range picks
   months (first and last month) rather than days, and streak dates are shown only when the API gives them.
-- From the restyle (docs/design.md): the viewer answer also decides the navigation once Search (public search) and
-  Rewind (guest Rewind periods) exist; a guest with no timeframe kinds gets one empty state in place of the stats,
-  picker and lists; on phones the picker is a native select plus a stepper row, and its skeleton matches that.
-- [ ] Timeframe picker (guest-hidden kinds absent); its skeleton has the real number of buttons
-- [ ] Homepage: heatmap
-- [ ] Homepage: all-time stats (totals, streaks). From the owner's review of PR #11 (2026-12-13):
-  - **Listening time** is a button that cycles minutes → hours → days on each press, always starting in minutes
-    (never remembered); the new value is announced to screen readers (`aria-live="polite"`), and the button's name
-    says what a press does. `Totals.durationMs` has what it needs.
-  - **All time also shows** days active, the longest streak and average daily plays. Average daily plays = total
-    plays ÷ calendar days in the timeframe; for all time, from the first listen's local day to today (open question
-    36, confirmed by the owner on 2026-12-13): a past timeframe is divided by all its days; the current one (this
-    month, this year, a rolling preset) by its days up to and including today; days without plays count.
-  - **Guests** (open question 35) always see the counts: days active and the streak lengths (and the average). A
-    streak's first and last dates are null for a guest while `guest_heatmap` is off (built in O17); the homepage
-    shows a streak's dates only when the API gives them.
-  - **What M7's API has** (checked 2026-12-13): plays and listening time (`GET /api/stats/totals`), the longest and
-    current streak (`GET /api/stats/streaks`). **Missing:** the number of days active (only countable from the
-    heatmap, which a guest may not see, ADR-0014) and, for an average per calendar day, the first listen's day (the
-    all-time timeframe resolves to `first: null`). Spec first in this slice: `activeDays` in `Streaks`, and
-    `firstDay` (the first counted listen's local day, null without listens; the average's all-time start); both
-    derived from the cached heatmap read (no new query). Both are counts or a start for a divisor, shown to guests
-    (open question 35); `firstDay` is a single day's date, so for a guest without the heatmap it may only feed the
-    average server-side: return the average itself (`averageDailyPlays`) rather than `firstDay` to guests, decided
-    spec first in that slice.
-- [ ] Homepage: top artists, tracks and albums with "show more" / pagination; a track shows its credit list (a
-      guest's titles come without feat. parts, M7)
-- [ ] Playwright: guest vs admin (admin controls absent for guests, guest-hidden timeframes refused, hidden entities
-      absent from guest counts)
-- [ ] Playwright: keyboard navigation and axe on the homepage; its skeleton geometry case
-- [ ] Iteration-1 wrap-up: `make docker-test` also runs the Playwright smoke (setup → import → homepage) against the
-      container started with an empty `/data`
+- From the restyle (docs/design.md): the viewer answer also decides whether a guest sees Rewind once it exists
+  (M10; search is admin-only, decided at the start of M8b); a guest with no timeframe kinds gets one empty state in
+  place of the stats, picker and lists; on phones the picker is a native select plus a stepper row, and its
+  skeleton matches that.
+- **Listening time** (owner's review of PR #11, 2026-12-13) is a button that cycles minutes → hours → days on each
+  press, always starting in minutes (never remembered); the new value is announced to screen readers
+  (`aria-live="polite"`), and the button's name says what a press does. `Totals.durationMs` has what it needs.
+- **All time also shows** days active, the longest streak and average daily plays. Average daily plays = total
+  plays ÷ calendar days in the timeframe; for all time, from the first listen's local day to today (open question
+  36, confirmed by the owner on 2026-12-13): a past timeframe is divided by all its days; the current one (this
+  month, this year, a rolling preset) by its days up to and including today; days without plays count.
+- **Guests** (open question 35) always see the counts: days active and the streak lengths (and the average). A
+  streak's first and last dates are null for a guest while `guest_heatmap` is off (built in O17); the homepage
+  shows a streak's dates only when the API gives them.
+- **What M7's API has** (checked 2026-12-13): plays and listening time (`GET /api/stats/totals`), the longest and
+  current streak (`GET /api/stats/streaks`). **Missing:** the number of days active and, for an average per
+  calendar day, the first listen's day (the all-time timeframe resolves to `first: null`): slice 4 returns
+  `activeDays` and the average itself (`averageDailyPlays`), never `firstDay`, which would name a single day.
 
 ## Iterations 2 and 3
 
@@ -2615,7 +2676,13 @@ already known:
   bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
   removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
   that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog.
-- **M10 Rewind.**
+- **M10 Rewind.** Guests (owner, 2026-12-13): a guest's Rewind uses the guest access *Periods*, the same
+  checkboxes as the overview (no separate Rewind periods); a guest sees the Rewind item when those include a period
+  Rewind offers (year or month), and `GET /api/viewer` gains a `rewind` field then, spec first with the Rewind
+  endpoint (not before: nothing dead). Every Rewind section that reveals daily habits (listening clock, weekdays,
+  top days, streak dates) is its own toggle under *Revealing details*, off by default, enforced in the service like
+  `guest_heatmap`. Its credits and titles follow ADR-0012. What goes into Rewind: the owner's choice from
+  `local/rewind-ideas.md` (2026-12-13).
 - **M11 changes engine, editing UI, `cassetta rebuild`.** Its migration adds `changesets`, `changes` and
   `track_release_rules`. Apply takes the job lock and re-warms the all-time totals. Slices op by op, including move
   track to release, each op's constraint collisions first, then the random-merge property test. Collision tests for
@@ -2625,8 +2692,9 @@ already known:
   rebuilt test includes re-mapped listens and the orphan cleanup. Split-off of a track must separate listens of one primary
   artist and title by co-artist (ADR-0009's known limitation: David Guetta's two "Together" songs); a test pins it.
 - **M12 cover art** (the `e2e` build adds `CASSETTA_E2E_CAA_BASE_URL`).
-- **Then** themes, keyboard shortcuts, search with the guest toggle (incl. `search_keys` for short queries), merge
-  suggestions.
+- **Then** themes, keyboard shortcuts, search (admin only, ADR-0027 amendment 2026-12-13: no guest toggle, every
+  operation admin-only and in `TestEveryOperationIsGuarded`'s admin set; incl. `search_keys` for short queries),
+  merge suggestions.
 
 ## Open questions
 
