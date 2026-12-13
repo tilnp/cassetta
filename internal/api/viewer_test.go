@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/services/period"
@@ -22,18 +23,20 @@ func getViewer(t *testing.T, h http.Handler, asAdmin bool) (int, string) {
 	return rec.Code, strings.TrimSpace(rec.Body.String())
 }
 
-// GET /api/viewer answers a guest the guest access and the admin everything, over the real period service; it is
-// served to both, so a guest is no 401 (ADR-0015 amendment 2026-12-13).
+// GET /api/viewer answers a guest the guest access and the admin everything, both today in the configured zone, over
+// the real period service; it is served to both, so a guest is no 401 (ADR-0015 amendment 2026-12-13).
 func TestViewerThroughTheAPI(t *testing.T) {
 	_, store := statsHandlerStore(t)
-	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Viewer: period.NewService(store)})
+	now := time.Date(2025, 3, 14, 23, 30, 0, 0, time.UTC) // already the 15th in Ljubljana, the configured zone
+	svc := period.NewService(store, period.Options{Now: func() time.Time { return now }})
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Viewer: svc})
 	if code, body := getViewer(t, h, false); code != 200 ||
-		body != `{"customRangeWholeMonths":true,"heatmap":false,"timeframes":["month","year","all-time"]}` {
+		body != `{"customRangeWholeMonths":true,"heatmap":false,"timeframes":["month","year","all-time"],"today":"2025-03-15"}` {
 		t.Fatalf("a guest: %d %s", code, body)
 	}
 	all := `["last-7-days","last-30-days","last-365-days","day","week","month","year","custom","all-time"]`
 	if code, body := getViewer(t, h, true); code != 200 ||
-		body != `{"customRangeWholeMonths":false,"heatmap":true,"timeframes":`+all+`}` {
+		body != `{"customRangeWholeMonths":false,"heatmap":true,"timeframes":`+all+`,"today":"2025-03-15"}` {
 		t.Fatalf("the admin: %d %s", code, body)
 	}
 }

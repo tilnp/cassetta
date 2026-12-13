@@ -70,7 +70,7 @@ func newFixtureIn(t *testing.T, zone string, withAccount bool) *fixture {
 		}
 		f.acct = a.ID
 	}
-	f.svc = stats.NewService(store, period.NewService(store), stats.Options{Now: func() time.Time { return f.now }})
+	f.svc = stats.NewService(store, period.NewService(store, period.Options{}), stats.Options{Now: func() time.Time { return f.now }})
 	return f
 }
 

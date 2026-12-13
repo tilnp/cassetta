@@ -116,7 +116,9 @@ export interface paths {
          * @description The timeframe kinds, the heatmap and the kind of custom range the caller may use (ADR-0014): the admin every
          *     kind, the heatmap and any range; a guest what the admin's guest access allows, and custom ranges of whole
          *     calendar months. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
-         *     holds nothing else of the admin's settings.
+         *     also gives today's date in the configured zone, so the frontend names the current day, week, month and year
+         *     as the statistics do. It holds nothing else of the admin's settings, and nothing about search: search is
+         *     admin-only (ADR-0027), which the session's role already says.
          */
         get: operations["getViewer"];
         put?: never;
@@ -530,6 +532,12 @@ export interface components {
              *     last (ADR-0014): true for a guest, false for the admin.
              */
             customRangeWholeMonths: boolean;
+            /**
+             * Format: date
+             * @description Today in the configured zone (ADR-0014), the last day of the current periods: rolling presets end with it,
+             *     and the current day, week, month and year contain it.
+             */
+            today: string;
         };
         /** @description What guests may see (ADR-0014). */
         GuestAccess: {

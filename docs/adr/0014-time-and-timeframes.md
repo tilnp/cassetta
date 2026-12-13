@@ -103,7 +103,9 @@ heatmap, which shows plays per day whatever the timeframe.
 - **What a viewer may use:** `GET /api/viewer` (public, served to guests and the admin alike) answers the current
   viewer's timeframe kinds, whether it may see the heatmap, and whether its custom ranges must be whole calendar
   months (true for a guest, false for the admin). It holds no admin setting beyond what the viewer may already use,
-  so the frontend never asks a guest to try a statistic it will be refused.
+  so the frontend never asks a guest to try a statistic it will be refused. From M8b it also answers today's date
+  in the configured zone (`today`), so the frontend names the current day, week, month and year as the server
+  resolves them, whatever the browser's zone (the date reveals nothing: the zone itself isn't sent).
 - **Streaks for guests:** a guest always sees the counts: the longest and the current streak's length in days, and
   (M8b) the days active. The streaks' first and last days are dates of single days, so a guest gets them only with
   `guest_heatmap` on; without it they are null (`GET /api/stats/streaks`), decided by the same check as the heatmap

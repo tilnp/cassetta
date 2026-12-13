@@ -117,7 +117,7 @@ func serve(stderr io.Writer) int {
 	// a crash interrupted are cleaned up (ADR-0017, ADR-0018).
 	lock := joblock.New(cfg.DataDir)
 	ingestSvc := ingest.NewService(store, logger)
-	periodSvc := period.NewService(store)
+	periodSvc := period.NewService(store, period.Options{})
 	statsSvc := stats.NewService(store, periodSvc, stats.Options{}) // imports and syncs warm its cache
 	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Warmer: statsSvc, Logger: logger})

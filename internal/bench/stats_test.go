@@ -249,7 +249,7 @@ func benchStats(t *testing.T, store *sqlite.Store, account int64, enforce bool) 
 		report(t, "totals cold, "+p.label, tm, coldTotalsBudget, enforce)
 	}
 
-	svc := stats.NewService(store, period.NewService(store), stats.Options{})
+	svc := stats.NewService(store, period.NewService(store, period.Options{}), stats.Options{})
 	if err := svc.WarmTotals(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,6 @@ package stats
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -13,9 +12,9 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/keys"
-	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/period"
 )
 
 // Store is what the statistics read.
@@ -122,24 +121,9 @@ func (s *Service) resolve(ctx context.Context, q Query, checks ...func(context.C
 	return sc, nil
 }
 
-// zone is the configured zone of local_ts (ADR-0014). Its errors never wrap a typed one: an unset setting is a 500.
+// zone is the configured zone of local_ts (ADR-0014); unset, malformed or unknown is a 500.
 func (s *Service) zone(ctx context.Context) (*time.Location, error) {
-	raw, err := s.store.Setting(ctx, persistence.SettingTimezone)
-	if errors.Is(err, errs.ErrNotFound) {
-		return nil, fmt.Errorf("stats: %s is unset", persistence.SettingTimezone) // not a 404
-	}
-	if err != nil {
-		return nil, fmt.Errorf("stats: read %s: %w", persistence.SettingTimezone, err)
-	}
-	var name string
-	if err := json.Unmarshal(raw, &name); err != nil {
-		return nil, fmt.Errorf("stats: %s is malformed (%T)", persistence.SettingTimezone, err)
-	}
-	loc, err := domaintime.LoadZone(name)
-	if err != nil {
-		return nil, fmt.Errorf("stats: %s is no zone this binary knows", persistence.SettingTimezone)
-	}
-	return loc, nil
+	return period.Zone(ctx, s.store)
 }
 
 // page checks a chart's page (the API validates it first; the service again).

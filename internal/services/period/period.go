@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
@@ -17,11 +19,41 @@ import (
 // Service authorizes timeframes.
 type Service struct {
 	store persistence.SettingsStore
+	now   func() time.Time
+}
+
+// Options configure the service; zero values take the defaults.
+type Options struct {
+	Now func() time.Time // the clock of the viewer's today; time.Now by default
 }
 
 // NewService returns the period service.
-func NewService(store persistence.SettingsStore) *Service {
-	return &Service{store: store}
+func NewService(store persistence.SettingsStore, opts Options) *Service {
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	return &Service{store: store, now: opts.Now}
+}
+
+// Zone reads the configured zone of local_ts (ADR-0014), loaded from the embedded tzdata. Its errors never wrap a
+// typed one: an unset, malformed or unknown zone is a 500.
+func Zone(ctx context.Context, store persistence.SettingsStore) (*time.Location, error) {
+	raw, err := store.Setting(ctx, persistence.SettingTimezone)
+	if errors.Is(err, errs.ErrNotFound) {
+		return nil, fmt.Errorf("period: %s is unset", persistence.SettingTimezone) // not a 404
+	}
+	if err != nil {
+		return nil, fmt.Errorf("period: read %s: %w", persistence.SettingTimezone, err)
+	}
+	var name string
+	if err := json.Unmarshal(raw, &name); err != nil {
+		return nil, fmt.Errorf("period: %s is malformed (%T)", persistence.SettingTimezone, err)
+	}
+	loc, err := domaintime.LoadZone(name)
+	if err != nil {
+		return nil, fmt.Errorf("period: %s is no zone this binary knows", persistence.SettingTimezone)
+	}
+	return loc, nil
 }
 
 var unknownKind = &errs.ValidationError{Fields: []errs.FieldError{{Path: "timeframe", Rule: "enum"}}}
@@ -108,23 +140,31 @@ func (s *Service) guestHeatmap(ctx context.Context) (bool, error) {
 type Viewer struct {
 	Timeframes             []timeframe.Kind // in canonical order; never nil
 	Heatmap                bool
-	CustomRangeWholeMonths bool // true for a guest, false for the admin
+	CustomRangeWholeMonths bool  // true for a guest, false for the admin
+	Today                  int64 // the local day (timeframe.DayOf) of now in the configured zone
 }
 
 // Viewer answers what the caller may use, by the rules Authorize and AuthorizeHeatmap enforce: the admin every kind,
 // the heatmap and any custom range; a guest the guest access settings (a kind this binary doesn't know left out) and
-// custom ranges of whole calendar months. It fails closed like them.
+// custom ranges of whole calendar months. Both get today in the configured zone, the day the statistics' current
+// periods end with. It fails closed like them, and on a zone it can't read.
 func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
-	if access.RoleOf(ctx) == access.Admin {
-		return Viewer{Timeframes: timeframe.Kinds(), Heatmap: true}, nil
+	v := Viewer{Timeframes: timeframe.Kinds(), Heatmap: true}
+	if access.RoleOf(ctx) != access.Admin {
+		kinds, err := s.guestKinds(ctx)
+		if err != nil {
+			return Viewer{}, err
+		}
+		heatmap, err := s.guestHeatmap(ctx)
+		if err != nil {
+			return Viewer{}, err
+		}
+		v = Viewer{Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeWholeMonths: true}
 	}
-	kinds, err := s.guestKinds(ctx)
+	loc, err := Zone(ctx, s.store)
 	if err != nil {
 		return Viewer{}, err
 	}
-	heatmap, err := s.guestHeatmap(ctx)
-	if err != nil {
-		return Viewer{}, err
-	}
-	return Viewer{Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeWholeMonths: true}, nil
+	v.Today = timeframe.Today(s.now(), loc)
+	return v, nil
 }
