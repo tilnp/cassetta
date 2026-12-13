@@ -2459,7 +2459,7 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
       the spec lint's mixed-operation list
 - [x] O7. Web: the error view shows the request id only to the admin; a guest (or a session not known yet) sees
       the generic message alone. Tests: ViewState (guest, admin), Playwright's 5xx case as the admin and a guest
-- [ ] O8. Web: the guest access section: one checkbox per kind in the order all time, year, month, week, day, last
+- [x] O8. Web: the guest access section: one checkbox per kind in the order all time, year, month, week, day, last
       7 / 30 / 365 days, custom range, each with its name; a hint on day, week and last 7 days that they reveal
       daily habits, on custom range that a guest's spans at least a month; a separate heatmap checkbox ("shows
       plays per day"); one save. Tests: order and hints, the saved body, the empty-list notice, a failure
