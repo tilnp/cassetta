@@ -2406,7 +2406,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
 - [x] R9. Pages: sign-in and setup as a centred card; Import under Settings (a "Settings / Data" back link, the
       dropzone, the progress bar); Home's stat tiles and its empty states (the admin's import and sync as buttons; a
       guest without statistics gets one empty state). Tests: the back link; the existing page tests
-- [ ] R10. Playwright: axe on every page in the phone viewport too, both schemes; every existing flow green
+- [x] R10. Playwright: axe on every page in the phone viewport too, both schemes; every existing flow green
 - [ ] R11. Screenshots in `local/screenshots/restyle/` (not committed): admin and guest, desktop and phone, light
       and dark
 
