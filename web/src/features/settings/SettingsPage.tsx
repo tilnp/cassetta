@@ -10,16 +10,33 @@ import { AccountCard } from "./AccountCard";
 import { AppearanceCard } from "./AppearanceCard";
 import { DataCard } from "./DataCard";
 import { GuestTimeframesCard } from "./GuestTimeframesCard";
+import { SectionIndex, type Section } from "./SectionIndex";
 import { SyncCard } from "./SyncCard";
 import { TimezoneCard } from "./TimezoneCard";
 
 type Settings = Schemas["Settings"];
 
+// The admin's sections in page order; a guest has Appearance alone, so no index.
+const adminSections: readonly Section[] = [
+  { id: "appearance", label: "Appearance" },
+  { id: "listenbrainz", label: "ListenBrainz account" },
+  { id: "timezone", label: "Timezone" },
+  { id: "guest-access", label: "Guest access" },
+  { id: "sync", label: "Sync" },
+  { id: "data", label: "Data" },
+  { id: "account", label: "Account" },
+];
+
 // Each section renders in a loading mode (no settings yet) with the same layout, so the skeleton is the page itself
 // (ADR-0005).
 function LbAccountSection({ settings }: { settings?: Settings | undefined }) {
   return (
-    <Card title="ListenBrainz account" headingId="settings-account" geometry="settings-account">
+    <Card
+      title="ListenBrainz account"
+      headingId="settings-account"
+      geometry="settings-account"
+      id="listenbrainz"
+    >
       <dl className="flex flex-col gap-1">
         <dt className="text-muted text-sm">Username</dt>
         <dd className="h-6 font-medium">
@@ -62,26 +79,33 @@ function AdminSettings() {
 // never asks for the admin's settings; the admin gets every section.
 export function SettingsPage() {
   const session = useSession();
+  const admin = session.data?.role === "admin";
   return (
     <Page title="Settings">
-      <div className="flex max-w-3xl flex-col gap-4">
-        <AppearanceCard />
-        {session.isPending ? (
-          <p role="status" className="text-muted">
-            Checking your session…
-          </p>
-        ) : session.isError ? (
-          <ErrorView error={session.error} onRetry={() => void session.refetch()} />
-        ) : session.data.role === "admin" ? (
-          <AdminSettings />
-        ) : (
-          <p className="text-muted text-sm">
-            Are you the owner?{" "}
-            <Link to="/login?next=%2Fsettings" className="text-accent underline underline-offset-2">
-              Sign in
-            </Link>
-          </p>
-        )}
+      <div className="lg:grid lg:grid-cols-[11rem_minmax(0,48rem)] lg:gap-10">
+        {admin && <SectionIndex sections={adminSections} />}
+        <div className={`flex flex-col gap-4 ${admin ? "" : "max-w-3xl lg:col-span-2"}`}>
+          <AppearanceCard />
+          {session.isPending ? (
+            <p role="status" className="text-muted">
+              Checking your session…
+            </p>
+          ) : session.isError ? (
+            <ErrorView error={session.error} onRetry={() => void session.refetch()} />
+          ) : session.data.role === "admin" ? (
+            <AdminSettings />
+          ) : (
+            <p className="text-muted text-sm">
+              Are you the owner?{" "}
+              <Link
+                to="/login?next=%2Fsettings"
+                className="text-accent underline underline-offset-2"
+              >
+                Sign in
+              </Link>
+            </p>
+          )}
+        </div>
       </div>
     </Page>
   );

@@ -67,7 +67,7 @@ export function TimezoneCard({
   }
 
   return (
-    <Card title="Timezone" headingId="settings-timezone" geometry="settings-timezone">
+    <Card title="Timezone" headingId="settings-timezone" geometry="settings-timezone" id="timezone">
       <form onSubmit={submit} className="flex flex-col gap-3">
         <p className="text-muted text-sm">
           Days, weeks and the heatmap follow this zone, for every visitor. Changing it recomputes

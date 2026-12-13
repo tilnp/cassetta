@@ -371,7 +371,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
   `role=progressbar`); the running job and the report reuse stat tiles (inserted, duplicates, rejected) and a table
   of rejections per reason.
 - **Settings (`/settings`), for everyone:** one page, two columns at ≥ 1024 px: a sticky section index on the left
-  (anchor links, the section in view marked), the sections stacked on the right, max 45 rem. Each section is an
+  (anchor links, the section in view marked; only when there's more than one section, so not for a guest), the
+  sections stacked on the right, max 48 rem. Each section is an
   `id`, so `/settings#sync` links to it. On phones the index is a horizontal row of links under the title.
   - **A guest** sees only *Appearance* (theme: System, Light or Dark as a segmented radio group, stored in this
     browser; theme presets join it in iteration 3) and, at the end, a discreet line "Are you the owner? Sign in" (a
