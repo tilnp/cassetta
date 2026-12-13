@@ -55,11 +55,14 @@ describe("ErrorView", () => {
   });
 
   it("shows unauthorized with a sign-in link back to the page", () => {
-    renderAt("/settings", <ErrorView error={new ApiError(401, problem(401), undefined)} />);
+    renderAt(
+      "/settings?job=3#data",
+      <ErrorView error={new ApiError(401, problem(401), undefined)} />,
+    );
     expect(screen.getByRole("alert")).toHaveTextContent("Sign in to see this page");
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
-      "/login?next=%2Fsettings",
+      "/login?next=%2Fsettings%3Fjob%3D3%23data",
     );
   });
 

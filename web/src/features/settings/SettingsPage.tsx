@@ -93,6 +93,8 @@ function AdminSettings() {
 // never asks for the admin's settings; the admin gets every section.
 export function SettingsPage() {
   const session = useSession();
+  const { pathname, search, hash } = useLocation();
+  const here = pathname + search + hash; // signing in comes back here, an import's job and the section kept
   const admin = session.data?.role === "admin";
   return (
     <Page title="Settings">
@@ -112,7 +114,7 @@ export function SettingsPage() {
             <p className="text-muted text-sm">
               Are you the owner?{" "}
               <Link
-                to="/login?next=%2Fsettings"
+                to={`/login?next=${encodeURIComponent(here)}`}
                 className="text-accent underline underline-offset-2"
               >
                 Sign in

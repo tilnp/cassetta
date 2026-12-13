@@ -76,8 +76,8 @@ function Alert({
 }
 
 function SignInLink() {
-  const { pathname, search } = useLocation();
-  const next = encodeURIComponent(pathname + search);
+  const { pathname, search, hash } = useLocation();
+  const next = encodeURIComponent(pathname + search + hash);
   return (
     <Link to={`/login?next=${next}`} className="text-accent underline underline-offset-2">
       Sign in
