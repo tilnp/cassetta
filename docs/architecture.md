@@ -161,9 +161,10 @@ the declared parameter or field and the rule.
 mutation) and `call`, which turns every failure into an `ApiError` (status, problem, Retry-After) or a `NetworkError`
 for TanStack Query; `viewStateOf` maps them to a view's failure states (401 unauthorized, 404 not-found, network
 offline, 409 busy, anything else error with the problem's `requestId`), and a 4xx is never retried. Styles are
-Tailwind 4 over design tokens: CSS variables in `src/styles/index.css` with light and dark values from
-`prefers-color-scheme`; Tailwind's palette is switched off, so a color utility can only name a token, and a test
-checks every token's WCAG AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP allows only the
+Tailwind 4 over design tokens ([design.md](design.md)): CSS variables in `src/styles/index.css`, each a
+`light-dark()` pair that the root's `color-scheme` picks (the system's, or the viewer's choice in `data-scheme`);
+Tailwind's palette is switched off, so a color utility can only name a token, and a test checks every token's WCAG
+AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP allows only the
 bundled CSS. `AppShell` is the frame of every page: skip link, header with the main navigation, main, footer with
 the version from the bootstrap element. Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview, `/login`, `/setup`,
 `/import`, `/settings`; any other path is the not-found page (the server serves the shell for every non-API path).

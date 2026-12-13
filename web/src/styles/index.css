@@ -1,50 +1,48 @@
 @import "tailwindcss";
 
-/* Design tokens (ADR-0005): CSS variables that themes swap. Tailwind's own palette is off, so a color utility can
-   only name one of these (bg-surface, text-muted, border-control-border…). src/styles/tokens.test.ts checks that
-   every token has a dark value and that the text pairs meet WCAG AA. */
+/* Design tokens (ADR-0005, docs/design.md): CSS variables that themes swap. Tailwind's own palette is off, so a color
+   utility can only name one of these (bg-surface, text-muted, border-control-border…). Each is a light-dark(light,
+   dark) pair; the root's color-scheme picks one: the system's, or the viewer's choice (Settings → Appearance) in
+   data-scheme. src/styles/tokens.test.ts checks the pairs and that the text pairs meet WCAG AA. */
 @theme {
   --color-*: initial;
-  --color-bg: #f7f5f2;
-  --color-surface: #ffffff;
-  --color-surface-2: #efebe5;
-  --color-fg: #1c1917;
-  --color-muted: #57534e;
-  --color-border: #e2dcd3;
-  --color-control-border: #8a827a;
-  --color-accent: #b4410f;
-  --color-accent-fg: #ffffff;
-  --color-focus: #b4410f;
-  --color-danger: #b42318;
-  --color-success: #17723a;
-  --color-warning: #8a5300;
-  --color-skeleton: #e7e2db;
+  --color-bg: light-dark(#f6f4f0, #121110);
+  --color-surface: light-dark(#ffffff, #1a1917);
+  --color-surface-2: light-dark(#eeebe5, #24221f);
+  --color-fg: light-dark(#1b1916, #f3efe9);
+  --color-muted: light-dark(#5b554e, #a39c93);
+  --color-border: light-dark(#e1dcd4, #2f2c28);
+  --color-control-border: light-dark(#8a837a, #746c63);
+  --color-accent: light-dark(#b3410e, #ff8f57);
+  --color-accent-fg: light-dark(#ffffff, #1b1208);
+  --color-accent-soft: light-dark(#fbe6d9, #3a2518);
+  --color-focus: light-dark(#b3410e, #ff8f57);
+  --color-danger: light-dark(#b42318, #ff7f73);
+  --color-success: light-dark(#17723a, #5fd394);
+  --color-warning: light-dark(#8a5300, #f2c14e);
+  --color-skeleton: light-dark(#e7e2db, #2a2724);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.24), 0 2px 6px rgb(0 0 0 / 0.12);
 
   --font-sans:
     system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #12110f;
-    --color-surface: #1b1a17;
-    --color-surface-2: #26241f;
-    --color-fg: #f4f1ec;
-    --color-muted: #aaa39b;
-    --color-border: #34312b;
-    --color-control-border: #807870;
-    --color-accent: #f59b5f;
-    --color-accent-fg: #1c1917;
-    --color-focus: #f59b5f;
-    --color-danger: #f6857a;
-    --color-success: #5cd08a;
-    --color-warning: #f0c04a;
-    --color-skeleton: #2c2a25;
-  }
-}
-
 :root {
   color-scheme: light dark;
+}
+
+:root[data-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-scheme="dark"] {
+  color-scheme: dark;
 }
 
 body {

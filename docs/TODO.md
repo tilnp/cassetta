@@ -2377,7 +2377,7 @@ Settings; Settings for guests with their display preference; Import under Settin
 logo, the navigation is its own landmark). Only iteration-1 parts are built; the rest stays in the design doc.
 
 - [x] R1. `docs/design.md` with the owner's changes, and these slices
-- [ ] R2. Tokens: the new palette as `light-dark()` pairs, the root's `color-scheme` choosing one (`light dark`, or
+- [x] R2. Tokens: the new palette as `light-dark()` pairs, the root's `color-scheme` choosing one (`light dark`, or
       `light`/`dark` from `data-scheme`); `accent-soft` added; radius and float-shadow tokens. Tests: the token test
       reads each pair and checks every text pair (incl. `fg` and `accent` on `accent-soft`) in both schemes; axe
       in both schemes stays green
