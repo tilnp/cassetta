@@ -4,7 +4,9 @@ describe("safeNext", () => {
   it("keeps a path of this app", () => {
     expect(safeNext("/settings")).toBe("/settings");
     expect(safeNext("/import?x=1")).toBe("/import?x=1");
+    expect(safeNext("/settings#sync")).toBe("/settings#sync");
   });
+
   it("goes home for anything that could leave the app", () => {
     for (const v of [
       null,
@@ -13,6 +15,19 @@ describe("safeNext", () => {
       "//evil.example",
       "/\\evil.example",
       "https://evil.example",
+    ]) {
+      expect(safeNext(v)).toBe("/");
+    }
+  });
+
+  // Review finding 4: browsers drop tabs and newlines when they parse a URL, so "/\t/evil.example" is
+  // "//evil.example", another origin.
+  it("goes home for a path that only parses as another origin", () => {
+    for (const v of [
+      "/\t/evil.example",
+      "/\n/evil.example",
+      "/\r\n/evil.example",
+      "\t//evil.example",
     ]) {
       expect(safeNext(v)).toBe("/");
     }
