@@ -9,6 +9,7 @@ export function safeNext(raw: string | null): string {
   } catch {
     return "/";
   }
-  if (url.origin !== window.location.origin) return "/";
+  // A path that starts with two slashes (dot segments can leave one: "/.//evil.example") reads as another origin.
+  if (url.origin !== window.location.origin || url.pathname.startsWith("//")) return "/";
   return url.pathname + url.search + url.hash;
 }

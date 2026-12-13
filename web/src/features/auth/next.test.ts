@@ -32,4 +32,17 @@ describe("safeNext", () => {
       expect(safeNext(v)).toBe("/");
     }
   });
+
+  // Security review: dot segments can leave a protocol-relative path ("/.//evil.example" parses to the path
+  // "//evil.example"); safeNext refuses it itself rather than rely on the router's normalisation.
+  it("goes home for a path that resolves to a protocol-relative one", () => {
+    for (const v of [
+      "/.//evil.example",
+      "/..//evil.example",
+      "/%2e//evil.example",
+      "/./\\evil.example",
+    ]) {
+      expect(safeNext(v)).toBe("/");
+    }
+  });
 });
