@@ -131,6 +131,25 @@ describe("Heatmap", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("Mon, 7 Dec 2026 · 3 plays");
   });
 
+  it("keeps the tooltip inside the grid: below a top row's day, inward at either end", () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    const tip = (name: string) => {
+      fireEvent.mouseEnter(screen.getByRole("gridcell", { name }));
+      return screen.getByRole("tooltip").style;
+    };
+    // Monday 8 Dec 2025: the first week's top row.
+    let style = tip("Mon, 8 Dec 2025: 1 play");
+    expect(parseFloat(style.top)).toBeGreaterThanOrEqual(0);
+    expect(style.transform).toBe("none");
+    // Sunday 13 Dec 2026: the last week, bottom row: above it, ending at its right edge.
+    style = tip("Sun, 13 Dec 2026: 40 plays");
+    expect(parseFloat(style.top)).toBeGreaterThanOrEqual(0);
+    expect(style.transform).toBe("translateX(-100%)");
+    // A middle week: centred above.
+    style = tip("Mon, 1 Jun 2026: 2 plays");
+    expect(style.transform).toBe("translateX(-50%)");
+  });
+
   it("has a legend from less to more", () => {
     render(<Heatmap days={days} today={TODAY} />);
     expect(screen.getByText("Less")).toBeInTheDocument();
