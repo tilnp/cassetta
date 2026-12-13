@@ -2613,7 +2613,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       input to jump, next stops at the current period), the custom row (a guest's as months); on phones the native
       select with optgroups and the stepper row; the skeleton with the viewer's number of segments. Tests: the
       guest's kinds only, links, stepping, jumping, custom (admin days, guest months), the select, the skeleton
-- [ ] 7. Web: the all-time stats block: totals and days tiles; the listening-time button (minutes → hours → days,
+- [x] 7. Web: the all-time stats block: totals and days tiles; the listening-time button (minutes → hours → days,
       starts in minutes, name says what a press does, `aria-live`); streak dates only when given. Tests: every
       tile, the cycle and its announcement, dates present and absent, the skeleton
 - [ ] 8. Web: the heatmap (last 53 weeks to `today`, levels by quartile, month and weekday labels, legend; one tab

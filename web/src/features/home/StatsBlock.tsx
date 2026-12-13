@@ -1,0 +1,164 @@
+import { useState, type ReactNode } from "react";
+
+import type { Schemas } from "../../api/client";
+import { Skeleton } from "../../components/ui";
+import { formatCount } from "../../format";
+import { formatDay } from "../../timeframes";
+
+export type TimeUnit = "minutes" | "hours" | "days";
+
+const NEXT: Record<TimeUnit, TimeUnit> = { minutes: "hours", hours: "days", days: "minutes" };
+
+const oneDecimal = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+
+// figure is a count: one decimal below 100 (1.5 h), whole above (2,058 h).
+function figure(n: number): string {
+  return n < 100 ? oneDecimal.format(n) : formatCount(Math.round(n));
+}
+
+// formatListeningTime is listening time in a unit, short for the tile and long for screen readers. Minutes are
+// whole (rounded down, like a clock); hours and days carry one decimal below 100.
+export function formatListeningTime(ms: number, unit: TimeUnit): { short: string; long: string } {
+  const minutes = Math.floor(ms / 60_000);
+  switch (unit) {
+    case "minutes": {
+      const n = formatCount(minutes);
+      return { short: `${n} min`, long: `${n} ${minutes === 1 ? "minute" : "minutes"}` };
+    }
+    case "hours": {
+      const n = figure(ms / 3_600_000);
+      return { short: `${n} h`, long: `${n} ${n === "1" ? "hour" : "hours"}` };
+    }
+    case "days": {
+      const n = figure(ms / 86_400_000);
+      const text = `${n} ${n === "1" ? "day" : "days"}`;
+      return { short: text, long: text };
+    }
+  }
+}
+
+function days(n: number): string {
+  return `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
+}
+
+// ListeningTime is the tile's figure as a button (owner, PR #11): each press shows the next unit, minutes → hours →
+// days, always starting in minutes. Its name says what a press does; the new value is announced politely.
+function ListeningTime({ ms }: { ms: number }) {
+  const [unit, setUnit] = useState<TimeUnit>("minutes");
+  const [announce, setAnnounce] = useState("");
+  const shown = formatListeningTime(ms, unit);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Listening time: ${shown.long}. Show in ${NEXT[unit]}`}
+        className="hover:bg-surface-2 -mx-1 rounded-md px-1 text-left underline decoration-dotted decoration-1 underline-offset-4"
+        onClick={() => {
+          const next = NEXT[unit];
+          setUnit(next);
+          setAnnounce(`Listening time: ${formatListeningTime(ms, next).long}`);
+        }}
+      >
+        {shown.short}
+      </button>
+      <span className="sr-only" aria-live="polite" data-testid="listening-time-live">
+        {announce}
+      </span>
+    </>
+  );
+}
+
+function StreakFigure({ streak }: { streak: Schemas["Streak"] }) {
+  const { first, last } = streak;
+  return (
+    <>
+      {days(streak.days)}
+      {first && last && (
+        <span className="text-muted mt-1 block text-[13px] leading-[18px] font-normal tracking-normal">
+          {first === last ? formatDay(first) : `${formatDay(first)} – ${formatDay(last)}`}
+        </span>
+      )}
+    </>
+  );
+}
+
+interface Tile {
+  label: string;
+  value: (t: Schemas["Totals"], s: Schemas["Streaks"]) => ReactNode;
+}
+
+const TOTALS: Tile[] = [
+  { label: "Plays", value: (t) => formatCount(t.plays) },
+  { label: "Listening time", value: (t) => <ListeningTime ms={t.durationMs} /> },
+  { label: "Artists", value: (t) => formatCount(t.artists) },
+  { label: "Albums", value: (t) => formatCount(t.releases) },
+  { label: "Tracks", value: (t) => formatCount(t.tracks) },
+];
+
+const DAYS: Tile[] = [
+  { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
+  { label: "Average daily plays", value: (_, s) => oneDecimal.format(s.averageDailyPlays) },
+  { label: "Longest streak", value: (_, s) => <StreakFigure streak={s.longest} /> },
+  {
+    label: "Current streak",
+    value: (_, s) => <StreakFigure streak={s.current ?? { days: 0, first: null, last: null }} />,
+  },
+];
+
+function Tiles({
+  tiles,
+  columns,
+  totals,
+  streaks,
+}: {
+  tiles: Tile[];
+  columns: string;
+  totals?: Schemas["Totals"] | undefined;
+  streaks?: Schemas["Streaks"] | undefined;
+}) {
+  return (
+    <dl className={`grid grid-cols-2 gap-3 ${columns}`}>
+      {tiles.map(({ label, value }) => (
+        <div
+          key={label}
+          className="border-border bg-surface flex flex-col gap-1 rounded-lg border p-4"
+        >
+          <dt className="text-muted text-[13px] font-medium">{label}</dt>
+          <dd className="text-[28px] leading-8 font-semibold tracking-tight">
+            {totals && streaks ? (
+              value(totals, streaks)
+            ) : (
+              <Skeleton name={`stat-${label}`} className="my-0.5 h-7 w-24" />
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// StatsBlock is the overview's all-time stats (docs/design.md): the totals in one row, the days in another (streak
+// dates only when the API gives them: a guest without the heatmap gets lengths, ADR-0014). Without data it is the
+// same tiles as skeletons.
+export function StatsBlock({
+  totals,
+  streaks,
+}: {
+  totals?: Schemas["Totals"] | undefined;
+  streaks?: Schemas["Streaks"] | undefined;
+}) {
+  return (
+    <section aria-labelledby="totals-heading" className="flex flex-col gap-3" data-geometry="stats">
+      <h2 id="totals-heading" className="text-[15px] leading-5 font-semibold">
+        All time
+      </h2>
+      <Tiles
+        tiles={TOTALS}
+        columns="sm:grid-cols-3 lg:grid-cols-5"
+        totals={totals}
+        streaks={streaks}
+      />
+      <Tiles tiles={DAYS} columns="lg:grid-cols-4" totals={totals} streaks={streaks} />
+    </section>
+  );
+}
