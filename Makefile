@@ -150,5 +150,5 @@ e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests
 docker: ## Build the Docker image cassetta:dev
 	docker build --build-arg VERSION=dev -t cassetta:dev .
 
-docker-test: ## Build the image and check it: non-root, static, HEALTHCHECK, healthy on an empty /data (needs Docker)
+docker-test: $(E2E_DEPS) ## Build the image and check it: non-root, static, HEALTHCHECK, healthy on an empty /data, the Playwright smoke (needs Docker)
 	scripts/docker-test.sh

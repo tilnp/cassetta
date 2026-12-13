@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+
+import { adminPassword, lbUser } from "../playwright.config";
+import { csrf, expectAccessible } from "../tests/helpers";
+import { lbExport } from "../tests/zip";
+
+// The image's smoke (make docker-test): on a container's empty /data, the admin signs in, sets up, imports an export,
+// and the overview shows it, to the admin and to a guest. Secure cookies stay on, as in production (Chromium treats
+// 127.0.0.1 as a secure origin).
+test("setup → import → the overview, in the container", async ({ page, browser }) => {
+  expect(await (await page.request.get("/api/setup")).json()).toEqual({ complete: false });
+
+  await page.goto("/login");
+  await page.getByLabel("Password").fill(adminPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Set up Cassetta" })).toBeVisible();
+
+  // No scheduled sync: the container would ask the real ListenBrainz.
+  const schedule = await page.request.put("/api/settings/sync-schedule", {
+    headers: csrf,
+    data: { enabled: false, intervalHours: 6 },
+  });
+  expect(schedule.status()).toBe(200);
+  await page.getByLabel("ListenBrainz username").fill(lbUser);
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await expect(page.getByRole("heading", { name: "No listens yet" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Import an export" }).click();
+  const data = page.getByRole("region", { name: "Data" });
+  await data.getByLabel("ListenBrainz export (.zip)").setInputFiles({
+    name: `listenbrainz_${lbUser}.zip`,
+    mimeType: "application/zip",
+    buffer: lbExport(lbUser),
+  });
+  await data.getByRole("button", { name: "Import" }).click();
+  const report = data.getByRole("region", { name: "Import finished" });
+  await expect(report).toContainText("New listens3", { timeout: 15_000 });
+
+  await report.getByRole("link", { name: "See the overview" }).click();
+  await expect(page.getByRole("region", { name: "All time" })).toContainText("Plays3");
+  await page.goto("/?timeframe=all-time");
+  await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
+  await expect(page.getByRole("grid", { name: "Plays per day, the last 53 weeks" })).toBeVisible();
+  await expectAccessible(page);
+
+  // A guest (a fresh context: no session) sees the all-time stats, not the heatmap (off by default).
+  const guest = await browser.newPage();
+  await guest.goto("/?timeframe=all-time");
+  await expect(guest.getByRole("region", { name: "All time" })).toContainText("Plays3");
+  await expect(guest.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
+  await expect(guest.getByRole("region", { name: "Activity" })).toHaveCount(0);
+  await guest.close();
+});
