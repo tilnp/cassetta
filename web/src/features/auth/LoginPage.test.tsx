@@ -33,6 +33,23 @@ describe("LoginPage", () => {
     expect(body).toEqual({ password: "correct horse battery staple" });
   });
 
+  // First-run setup comes first: Settings stays open before setup (so the admin can sign out), but signing in still
+  // leads to setup while it isn't done, whatever page asked for it.
+  it("goes to setup instead while setup isn't done", async () => {
+    useSetup(false);
+    server.use(
+      http.post("/api/session", () => {
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    renderAt("/login?next=%2Fsettings");
+    await signIn();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Set up Cassetta" }),
+    ).toBeInTheDocument();
+  });
+
   it("says a wrong password is wrong", async () => {
     server.use(http.post("/api/session", () => problem(401)));
     renderAt("/login");

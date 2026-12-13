@@ -1,7 +1,11 @@
 import { useState, type SubmitEvent } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 
-import { ApiError, NetworkError } from "../../api/errors";
+import { useQueryClient } from "@tanstack/react-query";
+
+import { ApiError, NetworkError, call } from "../../api/errors";
+import { useApi } from "../../api/hooks";
+import { setupKey } from "../../api/setup";
 import { useLogin, useSession } from "../../api/session";
 import { FormMessage, TextField } from "../../components/form";
 import { Page } from "../../components/Page";
@@ -29,6 +33,8 @@ function failureText(error: unknown): string {
 export function LoginPage() {
   const session = useSession();
   const login = useLogin();
+  const api = useApi();
+  const client = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [password, setPassword] = useState("");
@@ -40,7 +46,15 @@ export function LoginPage() {
     e.preventDefault();
     login.mutate(password, {
       onSuccess: () => {
-        void navigate(next, { replace: true });
+        // Setup comes first: Settings stays open before it (to sign out), so the gate alone wouldn't lead there. If
+        // the status can't be read, the page that asked for the sign-in shows, and the gate decides from there.
+        void client
+          .query({ queryKey: setupKey, queryFn: () => call(api.GET("/api/setup")) })
+          .then(
+            (status) => (status.complete ? next : "/setup"),
+            () => next,
+          )
+          .then((to) => navigate(to, { replace: true }));
       },
       onError: () => {
         setPassword("");
