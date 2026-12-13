@@ -21,7 +21,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M5 | Export import | 1 | done | #6 |
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | done | #8 |
-| M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | in progress | |
+| M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
@@ -2363,8 +2363,8 @@ which the CSP allows). Playwright tests share one server and data directory, so 
   Every view state is handled; skeletons are the real layout (Playwright geometry check); axe passes on every page
   in both schemes.
 - **Checks:** `make check` green (166 web tests, 24 Playwright tests); `make docker-test` passed.
-- **PR:** see the milestone table.
-- **Next:** the owner reviews the PR. M8b (homepage) from main after the merge, starting with `GET /api/viewer`
+- **PR:** https://github.com/tilnp/cassetta/pull/11 (open, waiting for the owner's review).
+- **Next:** the owner reviews PR #11. M8b (homepage) from main after the merge, starting with `GET /api/viewer`
   (above).
 - **Open:** none.
 
