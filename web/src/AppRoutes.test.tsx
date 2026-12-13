@@ -26,6 +26,7 @@ describe("routes", () => {
     ["/setup", "Set up Cassetta"],
     ["/settings", "Settings"],
   ])("%s renders its page", async (path, heading) => {
+    if (path === "/setup") useSetup(false); // once setup is done, /setup goes home
     renderAt(path);
     expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
   });

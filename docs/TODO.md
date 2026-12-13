@@ -2605,7 +2605,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       one up to and including today, all time from the first listen's day to today; 0 without plays). Shown to
       guests too (counts; `firstDay` is never returned). Tests (stats): a past month, the current month, a rolling
       preset, all time, no listens, a guest's equal to the admin's; API: the fields
-- [ ] 5. Web: `useViewer()` (fetched with the session at startup) and the timeframe model in `src/timeframes.ts`:
+- [x] 5. Web: `useViewer()` (fetched with the session at startup) and the timeframe model in `src/timeframes.ts`:
       parse the URL (`timeframe`, `anchor`, `from`, `to`), the default kind (month, year, all time, then the
       viewer's first), a disallowed or malformed one → the default; anchors from `today`; previous/next and the
       stepper's end; the period's label; a guest's custom range from whole months. Tests: unit tests for each rule

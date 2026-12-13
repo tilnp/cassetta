@@ -1,5 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 
+import { useViewer } from "./api/viewer";
 import { readBootstrap } from "./bootstrap";
 import { AppShell } from "./components/AppShell";
 import { Nav } from "./components/Nav";
@@ -18,6 +19,7 @@ function ImportRedirect() {
 }
 
 function Layout() {
+  useViewer(); // asked with the session at startup, so the pages that need it rarely wait (docs/design.md)
   return (
     <AppShell nav={<Nav />} version={readBootstrap().version}>
       <SetupGate>

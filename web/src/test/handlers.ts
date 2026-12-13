@@ -30,6 +30,30 @@ export function totals(over: Partial<Schemas["Totals"]> = {}): Schemas["Totals"]
   };
 }
 
+export function viewer(over: Partial<Schemas["Viewer"]> = {}): Schemas["Viewer"] {
+  return {
+    timeframes: [
+      "last-7-days",
+      "last-30-days",
+      "last-365-days",
+      "day",
+      "week",
+      "month",
+      "year",
+      "custom",
+      "all-time",
+    ],
+    heatmap: true,
+    customRangeWholeMonths: false,
+    today: "2026-12-13",
+    ...over,
+  };
+}
+
+export function useViewer(over: Partial<Schemas["Viewer"]> = {}) {
+  server.use(http.get("/api/viewer", () => HttpResponse.json(viewer(over))));
+}
+
 export function useTotals(over: Partial<Schemas["Totals"]> = {}) {
   server.use(http.get("/api/stats/totals", () => HttpResponse.json(totals(over))));
 }
