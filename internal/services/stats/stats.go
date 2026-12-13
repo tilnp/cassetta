@@ -26,9 +26,9 @@ type Store interface {
 	persistence.StatsReader
 }
 
-// Authorizer decides whether the caller may see a timeframe kind (services/period).
+// Authorizer decides whether the caller may see a timeframe (services/period).
 type Authorizer interface {
-	Authorize(ctx context.Context, kind timeframe.Kind) error
+	Authorize(ctx context.Context, spec timeframe.Spec) error
 }
 
 // Options configure the service; zero values take the defaults.
@@ -87,14 +87,14 @@ type scope struct {
 	today int64
 }
 
-// resolve checks the query's timeframe (a 400), authorizes its kind for the caller (a 403 for a guest's hidden
-// kind) and only then reads: the zone, the clock's today in it, and the current account.
+// resolve checks the query's timeframe (a 400), authorizes it for the caller (a 403 for a guest's hidden kind or
+// short custom range) and only then reads: the zone, the clock's today in it, and the current account.
 func (s *Service) resolve(ctx context.Context, q Query) (scope, error) {
 	spec, err := timeframe.Parse(q.Timeframe, q.Anchor, q.From, q.To)
 	if err != nil {
 		return scope{}, err
 	}
-	if err := s.period.Authorize(ctx, spec.Kind); err != nil {
+	if err := s.period.Authorize(ctx, spec); err != nil {
 		return scope{}, err
 	}
 	loc, err := s.zone(ctx)

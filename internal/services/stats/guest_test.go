@@ -97,3 +97,22 @@ func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
 		}
 	}
 }
+
+// A guest's custom range shorter than a month is refused (403) by every operation before anything is read, even
+// with custom ranges shown; the admin's goes on to read (ADR-0014 amendment 2026-12-13).
+func TestGuestCustomRangeSpansAMonth(t *testing.T) {
+	f := newFixture(t)
+	if _, err := settings.NewService(f.store).SetGuestTimeframes(admin(t), []string{"custom"}); err != nil {
+		t.Fatal(err)
+	}
+	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
+	short := stats.Query{Timeframe: timeframe.Custom, From: "2025-03-14", To: "2025-04-12"}
+	for name, op := range operations {
+		if err := op(svc, t.Context(), short); !errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("%s, a guest, a short custom range: %v, want ErrForbidden before any read", name, err)
+		}
+		if err := op(svc, admin(t), short); !errors.Is(err, errRead) {
+			t.Errorf("%s, the admin, a short custom range: %v, want it read", name, err)
+		}
+	}
+}

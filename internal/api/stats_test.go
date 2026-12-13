@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/domain/access"
 	domainlisten "github.com/tilnp/cassetta/internal/domain/listen"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -23,6 +24,13 @@ import (
 // statsHandler is the API over the real stats service: the account "rob" in Europe/Ljubljana with five listens in
 // 2025 (two of a duet with a hidden artist), the clock at 2025-06-15 14:00 there.
 func statsHandler(t *testing.T) http.Handler {
+	t.Helper()
+	h, _ := statsHandlerStore(t)
+	return h
+}
+
+// statsHandlerStore is statsHandler with its store, for a test that changes a setting.
+func statsHandlerStore(t *testing.T) (http.Handler, *sqlite.Store) {
 	t.Helper()
 	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
 	if err != nil {
@@ -66,7 +74,7 @@ func statsHandler(t *testing.T) http.Handler {
 	}
 	now := time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)
 	svc := stats.NewService(store, period.NewService(store), stats.Options{Now: func() time.Time { return now }})
-	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Stats: svc})
+	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Stats: svc}), store
 }
 
 // getStats sends a GET as the admin or a guest, checks the answer against the spec and decodes a 200's body.
@@ -212,6 +220,26 @@ func TestStatsGuestHiddenTimeframeIs403(t *testing.T) {
 		if code := getStats(t, h, target, true, nil); code != http.StatusOK {
 			t.Errorf("%s as the admin: %d, want 200", target, code)
 		}
+	}
+}
+
+// A guest's custom range shorter than a month is 403 even when custom ranges are shown; a month is 200; the admin's
+// short range is 200 (ADR-0014 amendment 2026-12-13).
+func TestStatsGuestShortCustomRangeIs403(t *testing.T) {
+	h, store := statsHandlerStore(t)
+	if _, err := settings.NewService(store).SetGuestTimeframes(access.WithRole(t.Context(), access.Admin), []string{"custom"}); err != nil {
+		t.Fatal(err)
+	}
+	short := "/api/stats/totals?timeframe=custom&from=2025-01-01&to=2025-01-30"
+	month := "/api/stats/totals?timeframe=custom&from=2025-01-01&to=2025-01-31"
+	if code := getStats(t, h, short, false, nil); code != http.StatusForbidden {
+		t.Errorf("a guest's short range: %d, want 403", code)
+	}
+	if code := getStats(t, h, month, false, nil); code != http.StatusOK {
+		t.Errorf("a guest's month: %d, want 200", code)
+	}
+	if code := getStats(t, h, short, true, nil); code != http.StatusOK {
+		t.Errorf("the admin's short range: %d, want 200", code)
 	}
 }
 
