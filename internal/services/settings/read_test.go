@@ -49,7 +49,7 @@ func TestReadOnAFreshDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := settings.Settings{
-		Timezone: "Europe/Ljubljana", GuestTimeframes: timeframe.DefaultGuestKinds(),
+		Timezone: "Europe/Ljubljana", GuestAccess: settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds()},
 		SyncSchedule: settings.SyncSchedule{Enabled: true, IntervalHours: 6},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -81,6 +81,7 @@ type brokenStore struct {
 	timezone               json.RawMessage
 	guestTimeframes        json.RawMessage
 	guestTimeframesUnset   bool
+	guestHeatmap           json.RawMessage
 	syncSchedule           json.RawMessage
 }
 
@@ -101,6 +102,9 @@ func (b brokenStore) Setting(ctx context.Context, key string) (json.RawMessage, 
 	if key == persistence.SettingGuestTimeframes && b.guestTimeframes != nil {
 		return b.guestTimeframes, nil
 	}
+	if key == persistence.SettingGuestHeatmap && b.guestHeatmap != nil {
+		return b.guestHeatmap, nil
+	}
 	if key == persistence.SettingSyncSchedule && b.syncSchedule != nil {
 		return b.syncSchedule, nil
 	}
@@ -120,6 +124,8 @@ func TestReadFailures(t *testing.T) {
 		"timezone not a string":       {timezone: json.RawMessage(`1`)},
 		"guest timeframes not a list": {guestTimeframes: json.RawMessage(`"all-time"`)},
 		"guest timeframes unset":      {guestTimeframesUnset: true},
+		"guest heatmap not a bool":    {guestHeatmap: json.RawMessage(`"yes"`)},
+		"guest heatmap null":          {guestHeatmap: json.RawMessage(`null`)},
 		"sync schedule not an object": {syncSchedule: json.RawMessage(`[]`)},
 		"sync schedule interval 5":    {syncSchedule: json.RawMessage(`{"enabled":true,"intervalHours":5}`)},
 	} {

@@ -13,7 +13,7 @@ import (
 // SettingsService reads and changes the admin's settings; services/settings implements it.
 type SettingsService interface {
 	Read(ctx context.Context) (settings.Settings, error)
-	SetGuestTimeframes(ctx context.Context, kinds []string) ([]timeframe.Kind, error)
+	SetGuestAccess(ctx context.Context, in settings.GuestAccessInput) (settings.GuestAccess, error)
 	SetSyncSchedule(ctx context.Context, s settings.SyncSchedule) (settings.SyncSchedule, error)
 }
 
@@ -30,7 +30,7 @@ func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestO
 		rebuild = s.timezone.Status()
 	}
 	out := gen.GetSettings200JSONResponse{
-		Timezone: st.Timezone, TimezoneRebuild: rebuildStatus(rebuild), GuestTimeframes: kindsOut(st.GuestTimeframes),
+		Timezone: st.Timezone, TimezoneRebuild: rebuildStatus(rebuild), GuestAccess: guestAccessOut(st.GuestAccess),
 		SyncSchedule: scheduleOut(st.SyncSchedule),
 	}
 	if st.LBUsername != "" {
@@ -39,25 +39,29 @@ func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestO
 	return out, nil
 }
 
-func (s strictServer) SetGuestTimeframes(ctx context.Context, req gen.SetGuestTimeframesRequestObject) (gen.SetGuestTimeframesResponseObject, error) {
+func (s strictServer) SetGuestAccess(ctx context.Context, req gen.SetGuestAccessRequestObject) (gen.SetGuestAccessResponseObject, error) {
 	if s.settings == nil {
 		return nil, errs.ErrUnavailable
 	}
 	if req.Body == nil { // the validator requires the body; never reached
 		return nil, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "required"}}}
 	}
-	in := make([]string, len(req.Body.GuestTimeframes))
-	for i, k := range req.Body.GuestTimeframes {
-		in[i] = string(k)
+	in := settings.GuestAccessInput{Heatmap: &req.Body.Heatmap}
+	if req.Body.Timeframes != nil {
+		in.Timeframes = make([]string, len(req.Body.Timeframes))
+		for i, k := range req.Body.Timeframes {
+			in.Timeframes[i] = string(k)
+		}
 	}
-	if req.Body.GuestTimeframes == nil {
-		in = nil
-	}
-	kinds, err := s.settings.SetGuestTimeframes(ctx, in)
+	ga, err := s.settings.SetGuestAccess(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	return gen.SetGuestTimeframes200JSONResponse{GuestTimeframes: kindsOut(kinds)}, nil
+	return gen.SetGuestAccess200JSONResponse(guestAccessOut(ga)), nil
+}
+
+func guestAccessOut(ga settings.GuestAccess) gen.GuestAccess {
+	return gen.GuestAccess{Timeframes: kindsOut(ga.Timeframes), Heatmap: ga.Heatmap}
 }
 
 // kindsOut is a list of timeframe kinds in the API's form; never nil (an empty list is [], not null).

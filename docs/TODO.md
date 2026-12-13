@@ -2448,7 +2448,7 @@ ADR-0014 and ADR-0015 are amended (2026-12-13). Each slice: its tests first, the
 - [x] O4. The setting `guest_heatmap` (JSON bool, seeded `false`) and `period.AuthorizeHeatmap`: a guest without it
       gets 403 from `GET /api/stats/heatmap`, fail closed when it is unset or malformed; the admin always may.
       Tests: seed (default, kept), period (each case), stats (refused before anything is read), API (403)
-- [ ] O5. Spec first: `Settings.guestAccess {timeframes, heatmap}` replaces `guestTimeframes`, and
+- [x] O5. Spec first: `Settings.guestAccess {timeframes, heatmap}` replaces `guestTimeframes`, and
       `PUT /api/settings/guest-access` replaces `PUT /api/settings/guest-timeframes`, both settings stored in one
       transaction (O2). Tests: service (admin only, validation paths `/timeframes/N` and `/heatmap`, both stored,
       returned in canonical order), API (200, 400, 401 by the guard test), web schema regenerated and the card

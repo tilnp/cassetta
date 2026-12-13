@@ -8,7 +8,7 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 > **Status: M8a, web UI for sign-in, setup, import and settings (in progress).** The server stores and resolves
 > listens and has the admin sign-in, the first-run setup, the settings, the ListenBrainz export import, the sync
 > with the ListenBrainz API (scheduled and manual) and the statistics as an API. The web UI signs the admin in, runs
-> the setup, imports an export and has the settings (sync, schedule, timezone, guest timeframes); the overview shows
+> the setup, imports an export and has the settings (sync, schedule, timezone, guest access); the overview shows
 > the all-time totals until M8b brings the timeframes, heatmap and charts. Progress is tracked in
 > [docs/TODO.md](docs/TODO.md).
 

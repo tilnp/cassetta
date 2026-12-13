@@ -32,10 +32,22 @@ func NewService(store Store) *Service {
 
 // Settings are what the admin sees on the settings page.
 type Settings struct {
-	LBUsername      string           // the current account's; "" before setup
-	Timezone        string           // the IANA zone of local_ts
-	GuestTimeframes []timeframe.Kind // the kinds guests may use, in canonical order
-	SyncSchedule    SyncSchedule
+	LBUsername   string // the current account's; "" before setup
+	Timezone     string // the IANA zone of local_ts
+	GuestAccess  GuestAccess
+	SyncSchedule SyncSchedule
+}
+
+// GuestAccess is what guests may see (ADR-0014 amendment 2026-12-13).
+type GuestAccess struct {
+	Timeframes []timeframe.Kind // the kinds guests may use, in canonical order
+	Heatmap    bool             // whether guests see the heatmap (plays per day)
+}
+
+// GuestAccessInput is a change of the guest access as sent: a nil field is missing.
+type GuestAccessInput struct {
+	Timeframes []string
+	Heatmap    *bool
 }
 
 // Read returns the settings; admin only (errs.ErrUnauthorized). A setting that is missing or malformed is an
@@ -55,10 +67,18 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	if err := s.read(ctx, persistence.SettingTimezone, &out.Timezone); err != nil {
 		return Settings{}, err
 	}
-	if err := s.read(ctx, persistence.SettingGuestTimeframes, &out.GuestTimeframes); err != nil {
+	if err := s.read(ctx, persistence.SettingGuestTimeframes, &out.GuestAccess.Timeframes); err != nil {
 		return Settings{}, err
 	}
-	out.GuestTimeframes = timeframe.Canonical(out.GuestTimeframes) // a kind this binary doesn't know shows nothing
+	out.GuestAccess.Timeframes = timeframe.Canonical(out.GuestAccess.Timeframes) // an unknown kind shows nothing
+	var heatmap *bool
+	if err := s.read(ctx, persistence.SettingGuestHeatmap, &heatmap); err != nil {
+		return Settings{}, err
+	}
+	if heatmap == nil {
+		return Settings{}, fmt.Errorf("settings: %s is null", persistence.SettingGuestHeatmap)
+	}
+	out.GuestAccess.Heatmap = *heatmap
 	if err := s.read(ctx, persistence.SettingSyncSchedule, &out.SyncSchedule); err != nil {
 		return Settings{}, err
 	}
@@ -68,23 +88,26 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	return out, nil
 }
 
-// SetGuestTimeframes stores the timeframe kinds guests may use (ADR-0014) and returns them in canonical order;
-// admin only. An unknown kind is a *errs.ValidationError naming the item ("enum"), a repeated one "uniqueItems";
-// an empty list is allowed (guests see no statistics), a nil one is "required". Access isn't statistics: the
-// change bumps no db_generation.
-func (s *Service) SetGuestTimeframes(ctx context.Context, kinds []string) ([]timeframe.Kind, error) {
+// SetGuestAccess stores what guests may see (ADR-0014 amendment 2026-12-13), both settings in one transaction, and
+// returns it with the kinds in canonical order; admin only. A missing field is a *errs.ValidationError naming it
+// ("required"), an unknown kind names its item ("enum"), a repeated one "uniqueItems"; an empty list of kinds is
+// allowed (guests see no statistics). Access isn't statistics: the change bumps no db_generation.
+func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (GuestAccess, error) {
 	if err := access.RequireAdmin(ctx); err != nil {
-		return nil, fmt.Errorf("settings: %w", err)
-	}
-	if kinds == nil {
-		return nil, &errs.ValidationError{Fields: []errs.FieldError{{Path: "/guestTimeframes", Rule: "required"}}}
+		return GuestAccess{}, fmt.Errorf("settings: %w", err)
 	}
 	var fields []errs.FieldError
-	seen := make(map[timeframe.Kind]bool, len(kinds))
-	list := make([]timeframe.Kind, 0, len(kinds))
-	for i, k := range kinds {
+	if in.Timeframes == nil {
+		fields = append(fields, errs.FieldError{Path: "/timeframes", Rule: "required"})
+	}
+	if in.Heatmap == nil {
+		fields = append(fields, errs.FieldError{Path: "/heatmap", Rule: "required"})
+	}
+	seen := make(map[timeframe.Kind]bool, len(in.Timeframes))
+	list := make([]timeframe.Kind, 0, len(in.Timeframes))
+	for i, k := range in.Timeframes {
 		kind := timeframe.Kind(k)
-		path := "/guestTimeframes/" + strconv.Itoa(i)
+		path := "/timeframes/" + strconv.Itoa(i)
 		switch {
 		case !kind.Valid():
 			fields = append(fields, errs.FieldError{Path: path, Rule: "enum"})
@@ -95,17 +118,23 @@ func (s *Service) SetGuestTimeframes(ctx context.Context, kinds []string) ([]tim
 		list = append(list, kind)
 	}
 	if len(fields) > 0 {
-		return nil, &errs.ValidationError{Fields: fields}
+		return GuestAccess{}, &errs.ValidationError{Fields: fields}
 	}
-	list = timeframe.Canonical(list)
-	value, err := json.Marshal(list)
+	out := GuestAccess{Timeframes: timeframe.Canonical(list), Heatmap: *in.Heatmap}
+	kinds, err := json.Marshal(out.Timeframes)
 	if err != nil {
-		return nil, fmt.Errorf("settings: %w", err)
+		return GuestAccess{}, fmt.Errorf("settings: %w", err)
 	}
-	if err := s.store.SetSetting(ctx, persistence.SettingGuestTimeframes, value); err != nil {
-		return nil, fmt.Errorf("settings: store %s: %w", persistence.SettingGuestTimeframes, err)
+	heatmap, err := json.Marshal(out.Heatmap)
+	if err != nil {
+		return GuestAccess{}, fmt.Errorf("settings: %w", err)
 	}
-	return list, nil
+	if err := s.store.SetSettings(ctx, map[string]json.RawMessage{
+		persistence.SettingGuestTimeframes: kinds, persistence.SettingGuestHeatmap: heatmap,
+	}); err != nil {
+		return GuestAccess{}, fmt.Errorf("settings: store the guest access: %w", err)
+	}
+	return out, nil
 }
 
 // read decodes key's value into v. Its errors never wrap the typed ones (an unset setting is no 404).

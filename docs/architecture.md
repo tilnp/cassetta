@@ -7,7 +7,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
 > `version` (and `fake-lb` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
-> `services/period` (guest timeframes), `services/stats` (charts, heatmap, totals, streaks and their cache),
+> `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache),
 > `services/timezone` (also as a background job), `services/importexport`
 > (the export import, a background job), `services/lbsync` (the sync and its scheduler), `services/check`,
 > `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/joblock`,
