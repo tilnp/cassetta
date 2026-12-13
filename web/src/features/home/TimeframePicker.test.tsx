@@ -156,6 +156,33 @@ describe("TimeframePicker", () => {
     expect(address()).not.toHaveTextContent("2025");
   });
 
+  it("refuses months it can't read, where the browser has no month input (a plain text box)", async () => {
+    renderAt("/?timeframe=custom", <Picker viewer={guest(["custom"])} />);
+    const from = screen.getByLabelText("From month");
+    const to = screen.getByLabelText("To month");
+    from.setAttribute("type", "text");
+    to.setAttribute("type", "text");
+    fireEvent.change(from, { target: { value: "March 2025" } });
+    fireEvent.change(to, { target: { value: "May 2025" } });
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter both months as YYYY-MM, e.g. 2025-03.",
+    );
+    expect(address()).toHaveTextContent(/^\/\?timeframe=custom$/);
+  });
+
+  it("refuses dates it can't read, or a missing end", async () => {
+    renderAt("/?timeframe=custom", <Picker viewer={admin} />);
+    const from = screen.getByLabelText("From");
+    from.setAttribute("type", "text");
+    fireEvent.change(from, { target: { value: "2025-02-30" } });
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter both dates as YYYY-MM-DD, e.g. 2025-03-14.",
+    );
+    expect(address()).toHaveTextContent(/^\/\?timeframe=custom$/);
+  });
+
   it("takes a guest's custom range as whole months", async () => {
     renderAt("/?timeframe=custom", <Picker viewer={guest(["custom"])} />);
     const from = screen.getByLabelText("From month");
