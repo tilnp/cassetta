@@ -2418,7 +2418,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
   Data with the import, Account with sign out, a sticky section index), and the restyled components and pages.
   Sign in and out left the navigation; `/settings` is no longer admin-only (the server still guards every admin
   call). The admin's sections now stack in one column with Sync last (its run history has no fixed length).
-- **Checks:** `make check` green on every push (209 web tests, 37 Playwright tests, axe at desktop and phone widths
+- **Checks:** `make check` green on every push (207 web tests, 37 Playwright tests, axe at desktop and phone widths
   in both schemes).
 - **Screenshots:** 84 PNGs in `local/screenshots/restyle/`, the earlier set (01 to 20) on a fresh install, then the
   owner's real export (65,848 listens imported), plus 21 the guest's settings, 22 a guest when no timeframe is
