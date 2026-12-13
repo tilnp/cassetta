@@ -2595,7 +2595,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       heatmap in the second; the saved body is unchanged
 - [x] 2. Rename `TestStatsGuestShortCustomRangeIs403` to `TestStatsGuestCustomRangeOfPartMonthsIs403` (the
       whole-month rule; its comment too). Done when `go test ./internal/api` passes and the old name is gone
-- [ ] 3. Spec first: `Viewer.today` (the configured zone's local date, for both roles: the current period and the
+- [x] 3. Spec first: `Viewer.today` (the configured zone's local date, for both roles: the current period and the
       stepper's end); the viewer's description says why it has no search field. `period.Service` reads the zone
       and a clock. Tests: period (admin and guest get the zone's date
       at a clock just before and after midnight UTC in a +5:45 zone; an unset zone fails), API (the field), web

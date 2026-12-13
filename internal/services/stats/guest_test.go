@@ -83,7 +83,7 @@ func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	shown := []timeframe.Kind{timeframe.Day, timeframe.Custom, timeframe.AllTime}
-	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
+	svc := stats.NewService(unreadable{}, period.NewService(f.store, period.Options{}), stats.Options{Now: func() time.Time { return testNow }})
 	for name, op := range operations {
 		for _, kind := range timeframe.Kinds() {
 			err := op(svc, t.Context(), validQuery(kind))
@@ -109,7 +109,7 @@ func TestGuestCustomRangeIsWholeMonths(t *testing.T) {
 	if _, err := settings.NewService(f.store).SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: new(bool)}); err != nil {
 		t.Fatal(err)
 	}
-	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
+	svc := stats.NewService(unreadable{}, period.NewService(f.store, period.Options{}), stats.Options{Now: func() time.Time { return testNow }})
 	split := stats.Query{Timeframe: timeframe.Custom, From: "2025-03-14", To: "2025-04-13"}
 	for name, op := range operations {
 		if err := op(svc, t.Context(), split); !errors.Is(err, errs.ErrForbidden) {
@@ -125,7 +125,7 @@ func TestGuestCustomRangeIsWholeMonths(t *testing.T) {
 // admin's is read. Turned on, a guest's shown kind is read (ADR-0014 amendment 2026-12-13).
 func TestGuestHeatmapNeedsTheSetting(t *testing.T) {
 	f := newFixture(t)
-	svc := stats.NewService(unreadable{}, period.NewService(f.store), stats.Options{Now: func() time.Time { return testNow }})
+	svc := stats.NewService(unreadable{}, period.NewService(f.store, period.Options{}), stats.Options{Now: func() time.Time { return testNow }})
 	for _, kind := range timeframe.DefaultGuestKinds() {
 		if _, err := svc.Heatmap(t.Context(), validQuery(kind)); !errors.Is(err, errs.ErrForbidden) {
 			t.Errorf("a guest, %s, heatmap off: %v, want ErrForbidden before any read", kind, err)

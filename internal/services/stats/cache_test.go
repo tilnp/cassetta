@@ -46,7 +46,7 @@ func (c *counting) Totals(ctx context.Context, r persistence.StatsRange) (persis
 // countingService is the fixture's service over a counting store.
 func (f *fixture) countingService(size int) (*stats.Service, *counting) {
 	c := &counting{Store: f.store}
-	return stats.NewService(c, period.NewService(f.store), stats.Options{
+	return stats.NewService(c, period.NewService(f.store, period.Options{}), stats.Options{
 		Now: func() time.Time { return f.now }, CacheSize: size,
 	}), c
 }

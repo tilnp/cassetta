@@ -23,5 +23,6 @@ func (s strictServer) GetViewer(ctx context.Context, _ gen.GetViewerRequestObjec
 	}
 	return gen.GetViewer200JSONResponse{
 		Timeframes: kindsOut(v.Timeframes), Heatmap: v.Heatmap, CustomRangeWholeMonths: v.CustomRangeWholeMonths,
+		Today: date(v.Today),
 	}, nil
 }

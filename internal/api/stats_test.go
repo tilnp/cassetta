@@ -74,7 +74,7 @@ func statsHandlerStore(t *testing.T) (http.Handler, *sqlite.Store) {
 		t.Fatal(err)
 	}
 	now := time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)
-	svc := stats.NewService(store, period.NewService(store), stats.Options{Now: func() time.Time { return now }})
+	svc := stats.NewService(store, period.NewService(store, period.Options{}), stats.Options{Now: func() time.Time { return now }})
 	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Stats: svc}), store
 }
 

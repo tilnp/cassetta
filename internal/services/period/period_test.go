@@ -83,7 +83,7 @@ func setGuestKinds(t *testing.T, store *sqlite.Store, kinds ...string) {
 // Per kind: a guest may use it only when the setting shows it; the admin always may.
 func TestAuthorizePerKind(t *testing.T) {
 	store := seeded(t)
-	svc := period.NewService(store)
+	svc := period.NewService(store, period.Options{})
 	check := func(shown []timeframe.Kind) {
 		t.Helper()
 		for _, k := range timeframe.Kinds() {
@@ -114,7 +114,7 @@ func TestAuthorizePerKind(t *testing.T) {
 }
 
 func TestAuthorizeRefusesAnUnknownKind(t *testing.T) {
-	svc := period.NewService(seeded(t))
+	svc := period.NewService(seeded(t), period.Options{})
 	for _, ctx := range []context.Context{t.Context(), asAdmin(t)} {
 		for _, k := range []timeframe.Kind{"", "decade", "All-Time"} {
 			var ve *errs.ValidationError
@@ -145,18 +145,18 @@ func TestAuthorizeFailsClosed(t *testing.T) {
 		"not a list": {value: json.RawMessage(`"all-time"`)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := period.NewService(st).Authorize(t.Context(), spec(t, timeframe.AllTime))
+			err := period.NewService(st, period.Options{}).Authorize(t.Context(), spec(t, timeframe.AllTime))
 			var ve *errs.ValidationError
 			if err == nil || errors.Is(err, errs.ErrNotFound) || errors.As(err, &ve) {
 				t.Fatalf("Authorize = %v, want an internal error", err)
 			}
-			if err := period.NewService(st).Authorize(asAdmin(t), spec(t, timeframe.Day)); err != nil {
+			if err := period.NewService(st, period.Options{}).Authorize(asAdmin(t), spec(t, timeframe.Day)); err != nil {
 				t.Fatalf("the admin reads no setting: %v", err)
 			}
 		})
 	}
 	st := brokenStore{value: json.RawMessage(`["decade","year"]`)}
-	if err := period.NewService(st).Authorize(t.Context(), spec(t, timeframe.Year)); err != nil {
+	if err := period.NewService(st, period.Options{}).Authorize(t.Context(), spec(t, timeframe.Year)); err != nil {
 		t.Fatalf("a known kind next to an unknown one: %v", err)
 	}
 }
@@ -167,7 +167,7 @@ func TestAuthorizeFailsClosed(t *testing.T) {
 func TestAuthorizeGuestCustomRangeIsWholeMonths(t *testing.T) {
 	store := seeded(t)
 	setGuestKinds(t, store, "custom")
-	svc := period.NewService(store)
+	svc := period.NewService(store, period.Options{})
 	for _, c := range []struct {
 		from, to string
 		allowed  bool
@@ -205,7 +205,7 @@ func setGuestHeatmap(t *testing.T, store *sqlite.Store, on bool) {
 // the admin always does (ADR-0014 amendment 2026-12-13).
 func TestAuthorizeHeatmap(t *testing.T) {
 	store := seeded(t)
-	svc := period.NewService(store)
+	svc := period.NewService(store, period.Options{})
 	if err := svc.AuthorizeHeatmap(t.Context()); !errors.Is(err, errs.ErrForbidden) {
 		t.Fatalf("a guest, by default: %v, want ErrForbidden", err)
 	}
@@ -232,35 +232,45 @@ func TestAuthorizeHeatmapFailsClosed(t *testing.T) {
 		"a null":     {value: json.RawMessage(`null`)},
 	} {
 		t.Run(name, func(t *testing.T) {
-			err := period.NewService(st).AuthorizeHeatmap(t.Context())
+			err := period.NewService(st, period.Options{}).AuthorizeHeatmap(t.Context())
 			if err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
 				t.Fatalf("AuthorizeHeatmap = %v, want an internal error", err)
 			}
-			if err := period.NewService(st).AuthorizeHeatmap(asAdmin(t)); err != nil {
+			if err := period.NewService(st, period.Options{}).AuthorizeHeatmap(asAdmin(t)); err != nil {
 				t.Fatalf("the admin reads no setting: %v", err)
 			}
 		})
 	}
 }
 
+// at is a clock stopped at the instant.
+func at(instant string) period.Options {
+	now, err := time.Parse(time.RFC3339, instant)
+	if err != nil {
+		panic(err)
+	}
+	return period.Options{Now: func() time.Time { return now }}
+}
+
 // Viewer answers what the caller may use (ADR-0014 amendment 2026-12-13): the admin every kind, the heatmap and any
-// custom range; a guest the guest access settings and custom ranges of whole calendar months.
+// custom range; a guest the guest access settings and custom ranges of whole calendar months; both today's date in
+// the configured zone.
 func TestViewer(t *testing.T) {
 	store := seeded(t)
-	svc := period.NewService(store)
+	svc := period.NewService(store, at("2025-03-14T12:00:00Z"))
 	got, err := svc.Viewer(asAdmin(t))
-	if want := (period.Viewer{Timeframes: timeframe.Kinds(), Heatmap: true}); err != nil || !reflect.DeepEqual(got, want) {
+	if want := (period.Viewer{Timeframes: timeframe.Kinds(), Heatmap: true, Today: day(t, "2025-03-14")}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
 	}
 	got, err = svc.Viewer(t.Context())
-	want := period.Viewer{Timeframes: timeframe.DefaultGuestKinds(), CustomRangeWholeMonths: true}
+	want := period.Viewer{Timeframes: timeframe.DefaultGuestKinds(), CustomRangeWholeMonths: true, Today: day(t, "2025-03-14")}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
 	}
 	setGuestKinds(t, store, "custom", "day")
 	setGuestHeatmap(t, store, true)
 	got, err = svc.Viewer(t.Context())
-	want = period.Viewer{Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true}
+	want = period.Viewer{Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true, Today: day(t, "2025-03-14")}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, changed: %+v, %v; want %+v", got, err, want)
 	}
@@ -270,25 +280,79 @@ func TestViewer(t *testing.T) {
 	}
 }
 
-// Fail closed: a guest whose settings can't be read gets an error (a 500); an unknown stored kind is left out. The
-// admin reads no setting.
-func TestViewerFailsClosed(t *testing.T) {
-	for name, st := range map[string]brokenStore{
-		"read fails": {err: errors.New("database is locked")},
-		"unset":      {err: errs.ErrNotFound},
-		"not JSON":   {value: json.RawMessage(`[`)},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if v, err := period.NewService(st).Viewer(t.Context()); err == nil || errors.Is(err, errs.ErrNotFound) {
-				t.Fatalf("Viewer = %+v, %v; want an internal error", v, err)
-			}
-			if _, err := period.NewService(st).Viewer(asAdmin(t)); err != nil {
-				t.Fatalf("the admin reads no setting: %v", err)
-			}
-		})
+func day(t *testing.T, date string) int64 {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		t.Fatal(err)
 	}
-	// One value for both settings: a list is no boolean, so the heatmap fails.
-	if v, err := period.NewService(brokenStore{value: json.RawMessage(`["year"]`)}).Viewer(t.Context()); err == nil {
-		t.Fatalf("a malformed heatmap: %+v, want an error", v)
+	return d.Unix() / 86400
+}
+
+// Today is the configured zone's date, not UTC's: in Kathmandu (+5:45) the day turns at 18:15 UTC, for both roles.
+func TestViewerTodayIsTheZonesDate(t *testing.T) {
+	store := seeded(t)
+	if err := store.SetSetting(t.Context(), persistence.SettingTimezone, json.RawMessage(`"Asia/Kathmandu"`)); err != nil {
+		t.Fatal(err)
+	}
+	for instant, want := range map[string]string{
+		"2025-03-14T18:14:59Z": "2025-03-14",
+		"2025-03-14T18:15:00Z": "2025-03-15",
+		"2025-12-31T18:15:00Z": "2026-01-01",
+	} {
+		svc := period.NewService(store, at(instant))
+		for role, ctx := range map[string]context.Context{"a guest": t.Context(), "the admin": asAdmin(t)} {
+			if v, err := svc.Viewer(ctx); err != nil || v.Today != day(t, want) {
+				t.Errorf("%s at %s: today %d, %v; want %s", role, instant, v.Today, err, want)
+			}
+		}
+	}
+}
+
+// oneBroken is a seeded store whose one setting fails or is corrupt.
+type oneBroken struct {
+	persistence.SettingsStore
+	key   string
+	value json.RawMessage
+	err   error
+}
+
+func (b oneBroken) Setting(ctx context.Context, key string) (json.RawMessage, error) {
+	if key == b.key {
+		return b.value, b.err
+	}
+	return b.SettingsStore.Setting(ctx, key)
+}
+
+// Fail closed: a viewer whose settings can't be read gets an error (a 500): a guest for any of the guest access
+// settings and the zone, the admin for the zone (the only one it reads). An unknown stored kind is left out.
+func TestViewerFailsClosed(t *testing.T) {
+	store := seeded(t)
+	for _, key := range []string{persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingTimezone} {
+		for name, b := range map[string]oneBroken{
+			"read fails": {err: errors.New("database is locked")},
+			"unset":      {err: errs.ErrNotFound},
+			"not JSON":   {value: json.RawMessage(`[`)},
+			"wrong type": {value: json.RawMessage(`{}`)},
+		} {
+			t.Run(key+" "+name, func(t *testing.T) {
+				b.SettingsStore, b.key = store, key
+				svc := period.NewService(b, period.Options{})
+				if v, err := svc.Viewer(t.Context()); err == nil || errors.Is(err, errs.ErrNotFound) {
+					t.Fatalf("a guest: %+v, %v; want an internal error", v, err)
+				}
+				_, err := svc.Viewer(asAdmin(t))
+				if key == persistence.SettingTimezone && (err == nil || errors.Is(err, errs.ErrNotFound)) {
+					t.Fatalf("the admin, a broken zone: %v; want an internal error", err)
+				}
+				if key != persistence.SettingTimezone && err != nil {
+					t.Fatalf("the admin reads no guest setting: %v", err)
+				}
+			})
+		}
+	}
+	bad := oneBroken{SettingsStore: store, key: persistence.SettingTimezone, value: json.RawMessage(`"Mars/Olympus"`)}
+	if v, err := period.NewService(bad, period.Options{}).Viewer(asAdmin(t)); err == nil {
+		t.Fatalf("a zone this binary doesn't know: %+v, want an error", v)
 	}
 }
