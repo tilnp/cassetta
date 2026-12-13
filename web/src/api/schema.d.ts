@@ -113,9 +113,9 @@ export interface paths {
         };
         /**
          * What the current viewer may use
-         * @description The timeframe kinds, the heatmap and the custom range's minimum span the caller may use (ADR-0014): the admin
-         *     every kind, the heatmap and no minimum; a guest what the admin's guest access allows, and custom ranges of at
-         *     least a month. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
+         * @description The timeframe kinds, the heatmap and the kind of custom range the caller may use (ADR-0014): the admin every
+         *     kind, the heatmap and any range; a guest what the admin's guest access allows, and custom ranges of whole
+         *     calendar months. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
          *     holds nothing else of the admin's settings.
          */
         get: operations["getViewer"];
@@ -525,8 +525,11 @@ export interface components {
             timeframes: components["schemas"]["TimeframeKind"][];
             /** @description Whether the viewer may see the heatmap. */
             heatmap: boolean;
-            /** @description The fewest months a custom range must span for this viewer (ADR-0014): 1 for a guest, 0 for the admin. */
-            customRangeMinimumMonths: number;
+            /**
+             * @description Whether this viewer's custom range must be whole calendar months, from a month's first day to a month's
+             *     last (ADR-0014): true for a guest, false for the admin.
+             */
+            customRangeWholeMonths: boolean;
         };
         /** @description What guests may see (ADR-0014). */
         GuestAccess: {

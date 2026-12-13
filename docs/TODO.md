@@ -2532,7 +2532,7 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
       it replaces the one-month minimum and the cap at today (`ShorterThanAMonth`, `UpTo` and `Authorize`'s today
       removed). Tests (period, stats): whole months read, a mid-month start or end refused, the admin any range;
       a range into the future from the 1st is read like the month kind
-- [ ] O16. Spec first: `Viewer.customRangeWholeMonths` (true for a guest, false for the admin) replaces
+- [x] O16. Spec first: `Viewer.customRangeWholeMonths` (true for a guest, false for the admin) replaces
       `customRangeMinimumMonths`; the settings hint "A guest's range covers whole calendar months.". Tests: the
       viewer service and handler; the guest access card
 - [ ] O17. Spec first: a guest's streaks without `guest_heatmap` have their lengths and null `first`/`last`
@@ -2546,9 +2546,10 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 Sliced in detail when it starts. Known so far:
 
 - Guests' timeframe kinds (owner, 2026-12-13): `GET /api/viewer` (built in M8a's owner review, slice O6) returns
-  what the current viewer may use: the timeframe kinds, the heatmap, and the custom range's minimum span in months
-  (1 for a guest). The picker reads it, so its skeleton has the real number of buttons; the homepage leaves the
-  heatmap out when `heatmap` is false, and the custom range's date inputs refuse a shorter span before asking.
+  what the current viewer may use: the timeframe kinds, the heatmap, and whether a custom range must be whole
+  calendar months (`customRangeWholeMonths`, true for a guest). The picker reads it, so its skeleton has the real
+  number of buttons; the homepage leaves the heatmap out when `heatmap` is false, a guest's custom range picks
+  months (first and last month) rather than days, and streak dates are shown only when the API gives them.
 - From the restyle (docs/design.md): the viewer answer also decides the navigation once Search (public search) and
   Rewind (guest Rewind periods) exist; a guest with no timeframe kinds gets one empty state in place of the stats,
   picker and lists; on phones the picker is a native select plus a stepper row, and its skeleton matches that.

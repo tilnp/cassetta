@@ -106,14 +106,14 @@ func (s *Service) guestHeatmap(ctx context.Context) (bool, error) {
 
 // Viewer is what a caller may use (ADR-0014 amendment 2026-12-13): the frontend offers only these.
 type Viewer struct {
-	Timeframes               []timeframe.Kind // in canonical order; never nil
-	Heatmap                  bool
-	CustomRangeMinimumMonths int // 1 for a guest, 0 for the admin
+	Timeframes             []timeframe.Kind // in canonical order; never nil
+	Heatmap                bool
+	CustomRangeWholeMonths bool // true for a guest, false for the admin
 }
 
 // Viewer answers what the caller may use, by the rules Authorize and AuthorizeHeatmap enforce: the admin every kind,
 // the heatmap and any custom range; a guest the guest access settings (a kind this binary doesn't know left out) and
-// custom ranges of at least a month. It fails closed like them.
+// custom ranges of whole calendar months. It fails closed like them.
 func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
 	if access.RoleOf(ctx) == access.Admin {
 		return Viewer{Timeframes: timeframe.Kinds(), Heatmap: true}, nil
@@ -126,5 +126,5 @@ func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
 	if err != nil {
 		return Viewer{}, err
 	}
-	return Viewer{Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeMinimumMonths: 1}, nil
+	return Viewer{Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeWholeMonths: true}, nil
 }

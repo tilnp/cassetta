@@ -243,8 +243,8 @@ func TestAuthorizeHeatmapFailsClosed(t *testing.T) {
 	}
 }
 
-// Viewer answers what the caller may use (ADR-0014 amendment 2026-12-13): the admin every kind, the heatmap and no
-// minimum span; a guest the guest access settings and custom ranges of at least a month.
+// Viewer answers what the caller may use (ADR-0014 amendment 2026-12-13): the admin every kind, the heatmap and any
+// custom range; a guest the guest access settings and custom ranges of whole calendar months.
 func TestViewer(t *testing.T) {
 	store := seeded(t)
 	svc := period.NewService(store)
@@ -253,14 +253,14 @@ func TestViewer(t *testing.T) {
 		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
 	}
 	got, err = svc.Viewer(t.Context())
-	want := period.Viewer{Timeframes: timeframe.DefaultGuestKinds(), CustomRangeMinimumMonths: 1}
+	want := period.Viewer{Timeframes: timeframe.DefaultGuestKinds(), CustomRangeWholeMonths: true}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
 	}
 	setGuestKinds(t, store, "custom", "day")
 	setGuestHeatmap(t, store, true)
 	got, err = svc.Viewer(t.Context())
-	want = period.Viewer{Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeMinimumMonths: 1}
+	want = period.Viewer{Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, changed: %+v, %v; want %+v", got, err, want)
 	}
