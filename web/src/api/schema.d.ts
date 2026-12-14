@@ -519,10 +519,11 @@ export interface components {
         };
         /**
          * @description A kind of timeframe (ADR-0014): rolling presets, calendar anchors (an ISO week for `week`), a custom range of
-         *     days, or all time.
+         *     days, or all time. The overview uses the rolling presets, all time and custom ranges; Rewind the calendar
+         *     anchors (ADR-0014 amendment 2026-12-14).
          * @enum {string}
          */
-        TimeframeKind: "last-7-days" | "last-30-days" | "last-365-days" | "day" | "week" | "month" | "year" | "custom" | "all-time";
+        TimeframeKind: "last-24-hours" | "last-7-days" | "last-30-days" | "last-365-days" | "day" | "week" | "month" | "year" | "custom" | "all-time";
         Viewer: {
             /** @description The timeframe kinds the viewer may use, in the order of `TimeframeKind`. */
             timeframes: components["schemas"]["TimeframeKind"][];
@@ -1012,8 +1013,10 @@ export interface components {
     };
     parameters: {
         /**
-         * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-         *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+         * @description The timeframe's kind (ADR-0014). The server resolves it in the configured zone: the last 24 hours are the
+         *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
+         *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
+         *     ranges name local days. A guest may use only the kinds in the guest
          *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
          *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
          */
@@ -1518,8 +1521,10 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 * @description The timeframe's kind (ADR-0014). The server resolves it in the configured zone: the last 24 hours are the
+                 *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
+                 *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
+                 *     ranges name local days. A guest may use only the kinds in the guest
                  *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
@@ -1567,8 +1572,10 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 * @description The timeframe's kind (ADR-0014). The server resolves it in the configured zone: the last 24 hours are the
+                 *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
+                 *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
+                 *     ranges name local days. A guest may use only the kinds in the guest
                  *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
@@ -1616,8 +1623,10 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 * @description The timeframe's kind (ADR-0014). The server resolves it in the configured zone: the last 24 hours are the
+                 *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
+                 *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
+                 *     ranges name local days. A guest may use only the kinds in the guest
                  *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
@@ -1665,8 +1674,10 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 * @description The timeframe's kind (ADR-0014). The server resolves it in the configured zone: the last 24 hours are the
+                 *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
+                 *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
+                 *     ranges name local days. A guest may use only the kinds in the guest
                  *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
@@ -1710,8 +1721,10 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 * @description The timeframe's kind (ADR-0014). The server resolves it in the configured zone: the last 24 hours are the
+                 *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
+                 *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
+                 *     ranges name local days. A guest may use only the kinds in the guest
                  *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
@@ -1755,8 +1768,10 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The timeframe's kind (ADR-0014). The server resolves it to local days in the configured zone: rolling presets
-                 *     end with today; anchors and custom ranges name local days. A guest may use only the kinds in the guest
+                 * @description The timeframe's kind (ADR-0014). The server resolves it in the configured zone: the last 24 hours are the
+                 *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
+                 *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
+                 *     ranges name local days. A guest may use only the kinds in the guest
                  *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */

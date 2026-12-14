@@ -2731,7 +2731,7 @@ amendments of 2026-12-14 come first, in the first commit.
 
 Each slice: its tests first, then the code, the whole suite and `make check` green, commit, push.
 
-- [ ] R1 `last-24-hours`: spec enum; `timeframe.Last24Hours` resolves to `[local_ts(now) − 86400, local_ts(now) + 1)`,
+- [x] R1 `last-24-hours`: spec enum; `timeframe.Last24Hours` resolves to `[local_ts(now) − 86400, local_ts(now) + 1)`,
   first day = its start's, last = today. Test: `TestRangeLast24Hours` (DST spring and fall nights, a +5:45 zone),
   the stats handler accepts the kind. Done: `go test ./internal/...` green.
 - [ ] R2 new guest defaults: `DefaultGuestKinds` = all-time, last 365 and 30 days, year, month; `guest_heatmap`
