@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
@@ -116,6 +116,22 @@ function Activity({
   );
 }
 
+// TopRow is the all-time stats and the heatmap (docs/design.md, Home): 2 : 3 with a 32 px gap from 1280 px, stacked
+// below; the stats take the row alone when there is no heatmap. 32 px down to the picker (the page's 24 and 8).
+// minmax(0, …): the heatmap's grid before it is measured never widens its track.
+function TopRow({ heatmap, children }: { heatmap: boolean; children: ReactNode }) {
+  return (
+    <div
+      data-top-row
+      className={`mb-2 grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:gap-8 ${
+        heatmap ? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
 const CHARTS: readonly ChartKind[] = ["artists", "albums", "tracks"];
 
 function Lists({ timeframe }: { timeframe?: Timeframe }) {
@@ -191,8 +207,10 @@ export function HomePage() {
       <Page title="Overview" wide>
         <div aria-busy="true" className="flex flex-col gap-6">
           <Loading label="the overview" />
-          <StatsBlock />
-          <HeatmapSkeleton />
+          <TopRow heatmap>
+            <StatsBlock />
+            <HeatmapSkeleton />
+          </TopRow>
           <PickerSkeleton
             segments={admin ? 6 : 3}
             custom={params.get("timeframe") === "custom"}
@@ -228,9 +246,13 @@ export function HomePage() {
   }
   return (
     <Page title="Overview" wide>
-      {stats.allTime && <Stats totals={stats.totals} streaks={stats.streaks} />}
-      {stats.allTime && viewer.data.heatmap && (
-        <Activity heatmap={stats.heatmap} streaks={stats.streaks} today={viewer.data.today} />
+      {stats.allTime && (
+        <TopRow heatmap={viewer.data.heatmap}>
+          <Stats totals={stats.totals} streaks={stats.streaks} />
+          {viewer.data.heatmap && (
+            <Activity heatmap={stats.heatmap} streaks={stats.streaks} today={viewer.data.today} />
+          )}
+        </TopRow>
       )}
       <TimeframePicker viewer={viewer.data} value={timeframe} />
       <Lists timeframe={timeframe} />
