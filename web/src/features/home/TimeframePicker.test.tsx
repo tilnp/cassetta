@@ -217,9 +217,19 @@ describe("TimeframePicker", () => {
 
 describe("PickerSkeleton", () => {
   it("has a block per segment the viewer will get, and the phone's select", () => {
-    const { container } = renderAt("/", <PickerSkeleton segments={3} anchored />);
+    const { container } = renderAt("/", <PickerSkeleton segments={3} row="stepper" />);
     expect(container.querySelectorAll("[data-skeleton='picker-segment']")).toHaveLength(3);
     expect(container.querySelectorAll("[data-skeleton='picker-select']")).toHaveLength(1);
     expect(container.querySelectorAll("[data-skeleton='picker-stepper']")).toHaveLength(1);
+  });
+
+  it("has the custom row's layout, hidden and inert, for a custom range", () => {
+    const { container } = renderAt("/", <PickerSkeleton segments={9} row="custom" />);
+    expect(container.querySelector("[data-skeleton='picker-stepper']")).toBeNull();
+    const row = container.querySelector("[data-skeleton='picker-custom']");
+    expect(row).toHaveAttribute("aria-hidden", "true");
+    expect(row).toHaveAttribute("inert");
+    expect(row?.querySelectorAll("input")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Apply" })).toBeNull(); // hidden from assistive technology
   });
 });

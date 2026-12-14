@@ -184,13 +184,18 @@ for (const viewport of [
     test.use({ viewport });
     const stacked = viewport.width < 768;
 
-    for (const [what, held] of [
-      ["the statistics", /\/api\/stats\//],
-      ["the viewer and the statistics", /\/api\/(viewer|stats\/)/],
+    for (const [what, held, path] of [
+      ["the statistics", /\/api\/stats\//, "/?timeframe=all-time"],
+      ["the viewer and the statistics", /\/api\/(viewer|stats\/)/, "/?timeframe=all-time"],
+      [
+        "the viewer and the statistics of a custom range",
+        /\/api\/(viewer|stats\/)/,
+        "/?timeframe=custom&from=2023-11-01&to=2023-11-30",
+      ],
     ] as const) {
       test(`the overview's skeleton has the loaded layout while ${what} load`, async ({ page }) => {
         await signIn(page);
-        const got = await skeletonGeometry(page, "/?timeframe=all-time", held, async () => {
+        const got = await skeletonGeometry(page, path, held, async () => {
           await expect(page.getByRole("region", { name: "Top artists" })).toContainText(
             "E2E Artist",
           );

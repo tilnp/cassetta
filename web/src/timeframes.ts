@@ -169,12 +169,16 @@ export function parseTimeframe(params: URLSearchParams, viewer: Viewer): Timefra
   return { kind };
 }
 
-// anchoredInAddress guesses, before the viewer loads, whether the picker will show its stepper: the address's kind is
-// anchored, or it names no kind it may keep (the default, the current month, is anchored for whoever may use it).
-export function anchoredInAddress(params: URLSearchParams): boolean {
+// PickerRow is the row the picker shows under its kinds: the stepper for an anchored kind, the custom row, or none.
+export type PickerRow = "stepper" | "custom" | null;
+
+// pickerRowInAddress guesses, before the viewer loads, which row the picker will show: from the address's kind, or for
+// a kind it can't keep, the default's (the current month for whoever may use it, which is anchored).
+export function pickerRowInAddress(params: URLSearchParams): PickerRow {
   const kind = params.get("timeframe");
-  const known = TIMEFRAME_KINDS.some(([k]) => k === kind);
-  return !known || isAnchored(kind as TimeframeKind);
+  const known = TIMEFRAME_KINDS.find(([k]) => k === kind)?.[0];
+  if (!known || isAnchored(known)) return "stepper";
+  return known === "custom" ? "custom" : null;
 }
 
 // step moves an anchored timeframe by one period (never before year 1); other kinds stay.

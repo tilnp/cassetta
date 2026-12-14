@@ -8,7 +8,7 @@ import { Page } from "../../components/Page";
 import { EmptyState, ErrorView, QueryView } from "../../components/ViewState";
 import { formatCount } from "../../format";
 import {
-  anchoredInAddress,
+  pickerRowInAddress,
   parseTimeframe,
   timeframeSearch,
   type Timeframe,
@@ -241,7 +241,11 @@ export function TopPage() {
             Loading {title.toLowerCase()}
           </span>
           <div className="flex flex-col gap-6">
-            <PickerSkeleton segments={admin ? 9 : 3} anchored={anchoredInAddress(params)} />
+            <PickerSkeleton
+              segments={admin ? 9 : 3}
+              row={pickerRowInAddress(params)}
+              wholeMonths={!admin}
+            />
             <Tabs />
             <ChartCard title={title}>
               <ListSkeleton kind="tracks" rows={PER_PAGE} />

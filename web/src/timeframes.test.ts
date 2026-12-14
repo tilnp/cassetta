@@ -1,12 +1,12 @@
 import type { Schemas } from "./api/client";
 import {
-  anchoredInAddress,
   apiQuery,
   canStepNext,
   defaultTimeframe,
   isoWeek,
   monthRange,
   parseTimeframe,
+  pickerRowInAddress,
   step,
   timeframeLabel,
   timeframeSearch,
@@ -135,15 +135,16 @@ describe("parseTimeframe", () => {
   });
 });
 
-describe("anchoredInAddress", () => {
-  it("guesses from the address alone whether the picker will show its stepper", () => {
-    const at = (q: string) => anchoredInAddress(new URLSearchParams(q));
-    expect(at("")).toBe(true); // the default is the current month for whoever may use it
-    expect(at("timeframe=year&anchor=2023")).toBe(true);
-    expect(at("timeframe=nonsense")).toBe(true);
-    expect(at("timeframe=all-time")).toBe(false);
-    expect(at("timeframe=last-7-days")).toBe(false);
-    expect(at("timeframe=custom")).toBe(false);
+describe("pickerRowInAddress", () => {
+  it("guesses from the address alone which row the picker will show under its kinds", () => {
+    const at = (q: string) => pickerRowInAddress(new URLSearchParams(q));
+    expect(at("")).toBe("stepper"); // the default is the current month for whoever may use it
+    expect(at("timeframe=year&anchor=2023")).toBe("stepper");
+    expect(at("timeframe=nonsense")).toBe("stepper");
+    expect(at("timeframe=all-time")).toBeNull();
+    expect(at("timeframe=last-7-days")).toBeNull();
+    expect(at("timeframe=custom")).toBe("custom");
+    expect(at("timeframe=custom&from=2025-03-01&to=2025-03-31")).toBe("custom");
   });
 });
 
