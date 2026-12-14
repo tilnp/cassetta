@@ -173,7 +173,7 @@ export function HomePage() {
   // row.
   if (viewer.isPending) {
     return (
-      <Page title="Overview">
+      <Page title="Overview" wide>
         <div aria-busy="true" className="flex flex-col gap-6">
           <Loading label="the overview" />
           <StatsBlock />
@@ -191,7 +191,7 @@ export function HomePage() {
   // Only without an answer yet: a failed background check (every minute, ADR-0014) keeps the page as it is.
   if (!viewer.data) {
     return (
-      <Page title="Overview">
+      <Page title="Overview" wide>
         <ErrorView error={viewer.error} onRetry={() => void viewer.refetch()} />
       </Page>
     );
@@ -199,20 +199,20 @@ export function HomePage() {
   const timeframe = parseTimeframe(params, viewer.data);
   if (!timeframe) {
     return (
-      <Page title="Overview">
+      <Page title="Overview" wide>
         <NoStatistics />
       </Page>
     );
   }
   if (stats.totals.data?.plays === 0) {
     return (
-      <Page title="Overview">
+      <Page title="Overview" wide>
         <NoListens />
       </Page>
     );
   }
   return (
-    <Page title="Overview">
+    <Page title="Overview" wide>
       {stats.allTime && <Stats totals={stats.totals} streaks={stats.streaks} />}
       {stats.allTime && viewer.data.heatmap && (
         <Activity heatmap={stats.heatmap} today={viewer.data.today} />

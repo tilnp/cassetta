@@ -2747,8 +2747,8 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
   Year → All → first; a calendar kind in the address falls back. Tests: `timeframes.test.ts`.
 - [x] F2 picker: six segments, no stepper, no select; each segment's `title` names its window; custom row kept.
   Tests: `TimeframePicker.test.tsx` (segments per viewer, custom row, skeleton segment count).
-- [ ] F3 container: `main` 87.5 rem; every page but the overview within 75 rem; the overview's `h1` sr-only. Tests:
-  `AppShell.test.tsx`, `Page` test.
+- [x] F3 container: `main` 87.5 rem; every page but the overview within 75 rem; the overview's `h1` sr-only. Tests:
+  `Page.test.tsx` (wide and narrow bodies, the hidden h1, main 87.5 rem).
 - [ ] F4 all-time stats: two inline columns (minutes button, plays, tracks, albums, artists | days active, longest
   streak + dates, average daily plays); skeleton the same columns. Tests: `StatsBlock.test.tsx`.
 - [ ] F5 heatmap: weeks fitting the measured width, ending today, Mon/Wed/Fri/Sun labels, centred block, footer
