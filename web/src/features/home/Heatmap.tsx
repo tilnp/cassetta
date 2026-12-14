@@ -106,13 +106,15 @@ const KEYS: Record<string, (i: number, d: Day) => number> = {
 };
 
 // tipPlace puts the tooltip inside the grid's box, which clips it (the scroller): above its day, below one in the top
-// two rows; centred on it, but starting at its left edge in the first weeks and ending at its right edge in the last.
+// two rows; centred on it, but starting at its left edge in the first eight weeks and ending at its right edge in the
+// last eight.
 // The grid starts 32 px in (the weekday labels) and 20 px down (the month labels).
 function tipPlace(day: Day, lastWeek: number): CSSProperties {
   const x = 32 + day.week * CELL;
   const top = day.weekday < 2 ? 20 + (day.weekday + 1) * CELL + 2 : 20 + day.weekday * CELL - 30;
-  if (day.week < 3) return { left: x, top, transform: "none" };
-  if (day.week > lastWeek - 3) return { left: x + 11, top, transform: "translateX(-100%)" };
+  // Up to about 210 px wide: centred, it would overflow the first five weeks' and the last eight's sides.
+  if (day.week < 8) return { left: x, top, transform: "none" };
+  if (day.week > lastWeek - 8) return { left: x + 11, top, transform: "translateX(-100%)" };
   return { left: x + 5, top, transform: "translateX(-50%)" };
 }
 
