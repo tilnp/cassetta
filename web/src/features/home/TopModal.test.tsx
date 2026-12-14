@@ -70,6 +70,9 @@ describe("TopModal", () => {
     expect(first?.[0]).toHaveAttribute("data-lead", "true");
     expect(second).toHaveLength(10);
     expect(second?.[0]).toHaveTextContent("06");
+    // docs/design.md ("Show more"): the dialog keeps the rank numbers, the artists' and albums' too.
+    expect(shownText(first?.[1])).toMatch(/^02/);
+    expect(first?.[0]?.querySelector("[data-rank]")).toHaveTextContent(/^01$/);
     expect(third).toHaveLength(10);
     expect(third?.at(-1)).toHaveTextContent("Artist 25");
     // docs/design.md (ranked rows): plays with their unit on every entry, the lead's too.
@@ -165,6 +168,7 @@ describe("TopModal", () => {
     expect(within(dialog()).getByRole("status")).toHaveTextContent("Loading the top artists");
     expect(dialog().querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
     expect(dialog().querySelectorAll("[data-skeleton='top-row']")).toHaveLength(24);
+    expect(dialog().querySelectorAll("[data-rank]")).toHaveLength(24); // the rows keep their rank's place
   });
 
   it("shows a failure inside the dialog with a retry", async () => {

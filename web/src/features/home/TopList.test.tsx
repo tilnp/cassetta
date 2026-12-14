@@ -58,8 +58,10 @@ describe("TopList", () => {
     // docs/design.md (ranked rows): the unit is shown on every entry, not only announced.
     expect(shownText(items[0])).toMatch(/999 plays$/);
     expect(shownText(items[4])).toMatch(/995 plays$/);
-    expect(items[1]).toHaveTextContent("02");
     expect(items[1]).toHaveTextContent("Artist 2");
+    // docs/design.md (ranked rows): on the overview only the top tracks show rank numbers, not even to screen readers.
+    expect(region.querySelectorAll("[data-rank]")).toHaveLength(0);
+    expect(shownText(items[1])).toBe("A2Artist 2998 plays"); // the initials, the name, the plays
     expect(within(region).queryByRole("link", { name: /View all/ })).toBeNull();
   });
 
@@ -103,6 +105,8 @@ describe("TopList", () => {
     expect(asked).toEqual(["timeframe=last-30-days&limit=10&offset=0"]);
     expect(items[0]).not.toHaveAttribute("data-lead");
     expect(items[0]).toHaveTextContent("Good Life");
+    expect(items[0]?.querySelector("[data-rank]")).toHaveTextContent(/^01$/);
+    expect(shownText(items[1])).toMatch(/^02/);
     expect(items[0]).toHaveTextContent("OneRepublic, Guest");
     expect(items[1]).toHaveTextContent("Solo");
     expect(shownText(items[0])).toMatch(/124 plays$/);
@@ -135,6 +139,7 @@ describe("TopList", () => {
     expect(lead).toHaveTextContent("Waking Up");
     expect(lead).toHaveTextContent("OneRepublic");
     expect(shownText(lead)).toMatch(/50 plays$/);
+    expect(lead?.querySelector("[data-rank]")).toBeNull();
   });
 
   // docs/design.md ("Show more"): a header button, when the list has more than it shows and the viewer may load the
@@ -204,9 +209,11 @@ describe("TopList", () => {
     expect(within(artists).getByRole("status")).toHaveTextContent("Loading the top artists");
     expect(artists.querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
     expect(artists.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(4);
+    expect(artists.querySelectorAll("[data-rank]")).toHaveLength(0);
     const tracks = card("Top tracks");
     expect(tracks.querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(0);
     expect(tracks.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(10);
+    expect(tracks.querySelectorAll("[data-rank]")).toHaveLength(10);
   });
 });
 

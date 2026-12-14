@@ -2838,7 +2838,7 @@ option A (owner, 2026-12-15): the text over the art on a dark bottom gradient.
 - [x] H1 plays with their unit on every entry ("1,234 plays", "1 play"), rows and lead tiles, overview and dialog.
   Tests: `TopList.test.tsx` and `TopModal.test.tsx` (the unit is visible text, not `sr-only`; "1 play"). Done: web
   suite green.
-- [ ] H2 no rank numbers on the overview's top artists and top albums (rows and the lead tile's hidden rank); the
+- [x] H2 no rank numbers on the overview's top artists and top albums (rows and the lead tile's hidden rank); the
   top tracks keep them; the dialog keeps them on all three. Tests: `TopList.test.tsx` (no "02" in the artists' and
   albums' rows, "01" … in the tracks'), `TopModal.test.tsx` (ranks on artists' rows). Done: web suite green.
 - [ ] H3 square lead art, layout A: the tile is the largest square that fits (beside ten rows: min(the width, the
