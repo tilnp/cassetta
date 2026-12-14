@@ -134,6 +134,7 @@ func TestStreaksNone(t *testing.T) {
 func TestGuestStreakDatesNeedTheHeatmap(t *testing.T) {
 	f := newFixture(t)
 	f.daily("2025-01-01", "2025-01-02", "2025-06-14", "2025-06-15")
+	f.guestHeatmap(`false`) // on by default since 2026-12-14
 	got := func(ctx context.Context) stats.Streaks {
 		t.Helper()
 		s, err := f.svc.Streaks(ctx, allTime)
@@ -151,11 +152,11 @@ func TestGuestStreakDatesNeedTheHeatmap(t *testing.T) {
 		streak(*admin.Current) != "2025-06-14..2025-06-15 2" {
 		t.Fatalf("the admin: %+v, want the dates", admin)
 	}
-	f.setting(persistence.SettingGuestHeatmap, `true`)
+	f.guestHeatmap(`true`)
 	if guest := got(t.Context()); !guest.Dated || streak(guest.Longest) != "2025-01-01..2025-01-02 2" {
 		t.Fatalf("a guest, the heatmap on: %+v, want the dates", guest)
 	}
-	f.setting(persistence.SettingGuestHeatmap, `null`)
+	f.guestHeatmap(`null`)
 	if _, err := f.svc.Streaks(t.Context(), allTime); err == nil || errors.Is(err, errs.ErrForbidden) {
 		t.Fatalf("a guest, guest_heatmap unreadable: %v, want an error (a 500)", err)
 	}
@@ -164,9 +165,10 @@ func TestGuestStreakDatesNeedTheHeatmap(t *testing.T) {
 	}
 }
 
-func (f *fixture) setting(key, value string) {
+// guestHeatmap stores guest_heatmap as the JSON value given.
+func (f *fixture) guestHeatmap(value string) {
 	f.t.Helper()
-	if err := f.store.SetSetting(f.t.Context(), key, json.RawMessage(value)); err != nil {
+	if err := f.store.SetSetting(f.t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(value)); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -214,6 +216,7 @@ func TestStreaksActiveDaysAndAverageWithoutListens(t *testing.T) {
 func TestStreaksActiveDaysAndAverageForAGuest(t *testing.T) {
 	f := newFixture(t)
 	f.daily("2025-06-01", "2025-06-02", "2025-06-02")
+	f.guestHeatmap(`false`) // on by default since 2026-12-14
 	g, err := f.svc.Streaks(t.Context(), allTime)
 	if err != nil {
 		t.Fatal(err)

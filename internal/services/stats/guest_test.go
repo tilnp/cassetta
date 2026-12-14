@@ -121,10 +121,14 @@ func TestGuestCustomRangeIsWholeMonths(t *testing.T) {
 	}
 }
 
-// Without guest_heatmap (the default) a guest's heatmap is refused (403) for every kind before anything is read; the
-// admin's is read. Turned on, a guest's shown kind is read (ADR-0014 amendment 2026-12-13).
+// Without guest_heatmap (turned off here; on by default since 2026-12-14) a guest's heatmap is refused (403) for
+// every kind before anything is read; the admin's is read. Turned on, a guest's shown kind is read (ADR-0014
+// amendment 2026-12-13).
 func TestGuestHeatmapNeedsTheSetting(t *testing.T) {
 	f := newFixture(t)
+	if err := f.store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`false`)); err != nil {
+		t.Fatal(err)
+	}
 	svc := stats.NewService(unreadable{}, period.NewService(f.store, period.Options{}), stats.Options{Now: func() time.Time { return testNow }})
 	for _, kind := range timeframe.DefaultGuestKinds() {
 		if _, err := svc.Heatmap(t.Context(), validQuery(kind)); !errors.Is(err, errs.ErrForbidden) {

@@ -66,13 +66,13 @@ func getSettings(t *testing.T, h http.Handler, r *http.Request) (int, string) {
 func TestGetSettings(t *testing.T) {
 	h, store := settingsHandler(t)
 	req := func() *http.Request { return asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)) }
-	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":false,"timeframes":["month","year","all-time"]},"lbUsername":null,"timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("a fresh database: %d %s", code, body)
 	}
 	if _, err := store.CreateAccount(t.Context(), "rob", true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":false,"timeframes":["month","year","all-time"]},"lbUsername":"rob","timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":"rob","timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("after setup: %d %s", code, body)
 	}
 	if code, _ := getSettings(t, h, newReq(t, http.MethodGet, "/api/settings", nil)); code != 401 {
@@ -104,7 +104,7 @@ func TestSetTimezoneThroughTheAPI(t *testing.T) {
 	}
 	tz.Wait()
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !sameJSON(t, body, `{"guestAccess":{"heatmap":false,"timeframes":["month","year","all-time"]},"lbUsername":null,"timezone":"America/New_York","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"ok","zone":"America/New_York"}}`) {
+	if !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"America/New_York","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"ok","zone":"America/New_York"}}`) {
 		t.Fatalf("settings after the change: %s", body)
 	}
 }
@@ -201,7 +201,7 @@ func TestSetGuestAccessValidatesThroughTheAPI(t *testing.T) {
 		}
 	}
 	_, body := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !strings.HasPrefix(body, `{"guestAccess":{"heatmap":false,"timeframes":["month","year","all-time"]},`) {
+	if !strings.HasPrefix(body, `{"guestAccess":{"heatmap":true,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},`) {
 		t.Fatalf("an invalid change was stored: %s", body)
 	}
 }
