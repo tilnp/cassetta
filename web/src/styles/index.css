@@ -21,6 +21,9 @@
   --color-success: light-dark(#17723a, #5fd394);
   --color-warning: light-dark(#8a5300, #f2c14e);
   --color-skeleton: light-dark(#e7e2db, #2a2724);
+  /* Text over cover art and the shade under it (the lead tiles): the same in both schemes, as the art is. */
+  --color-on-art: light-dark(#ffffff, #ffffff);
+  --color-art-shade: light-dark(#000000, #000000);
   /* The heatmap's ramp (M8b): no plays, then the quartiles of the shown days with plays. */
   --color-heat-0: light-dark(#e9e4dc, #26231f);
   --color-heat-1: light-dark(#f2c7a8, #53301c);

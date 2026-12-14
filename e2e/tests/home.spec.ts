@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 
 import { expectSameGeometry, signIn, skeletonGeometry, type Box } from "./helpers";
+import { contrast, decodePng, luminance } from "./png";
 
 // The overview with the keyboard alone (docs/design.md): the picker, the heatmap, "Show more". The imported export
 // has 3 listens of "E2E Artist" on 2023-11-14; a chart of 60 artists is faked for "Show more".
@@ -276,14 +277,89 @@ test.describe("on a 1920 × 930 desktop", () => {
     expectLargestSquare(alone);
     expect(alone.art.height).toBeGreaterThan(200);
   });
+
+  // docs/design.md (Lead entry, layout A): the text over the art keeps 4.5 : 1, measured over a white cover, on the
+  // overview (artists, albums with their artist) and in the dialog (the tracks' credit), in both themes.
+  for (const scheme of ["light", "dark"] as const) {
+    test(`the lead's text keeps 4.5 : 1 over a white cover: ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await signIn(page);
+      await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+      await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+      await page.route(/\/api\/stats\/top-releases\?/, (route) =>
+        route.fulfill({
+          json: {
+            timeframe: { kind: "all-time" },
+            total: 1,
+            releases: [
+              {
+                rank: 1,
+                id: 1,
+                name: "Album 1",
+                plays: 1,
+                durationMs: 0,
+                artist: { id: 1, name: "Album Artist" },
+                compilation: false,
+              },
+            ],
+          },
+        }),
+      );
+      await page.goto("/?timeframe=all-time");
+      // Every list loaded and nothing still to come, so no cover is drawn anew after it is painted white.
+      await expect(page.locator("main [data-lead]")).toHaveCount(2);
+      await expect(
+        page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
+      ).toHaveCount(10);
+      await page.waitForLoadState("networkidle");
+      const overview = await leadContrasts(page, page.locator("main"));
+      expect(Object.keys(overview)).toEqual(
+        expect.arrayContaining(["Artist 1", "99 plays", "Album 1", "Album Artist", "1 play"]),
+      );
+      for (const [name, ratio] of Object.entries(overview)) {
+        expect(ratio, name).toBeGreaterThanOrEqual(4.5);
+      }
+
+      await page.goto("/?timeframe=all-time&top=tracks");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      await page.waitForLoadState("networkidle");
+      const inDialog = await leadContrasts(page, dialog);
+      expect(Object.keys(inDialog)).toEqual(
+        expect.arrayContaining(["Track 1", "Artist 1, Artist 2", "100 plays"]),
+      );
+      for (const [name, ratio] of Object.entries(inDialog)) {
+        expect(ratio, name).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
 });
 
 // leadArt is a lead tile's art and its space (the tile), as boxes.
+// settle waits for the page's finite animations (the dialog's entrance) to end; a skeleton's pulse never does.
+async function settle(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
+}
+
+// Both are read in one frame, once the page's animations are done.
 async function leadArt(scope: Locator): Promise<{ art: Box; tile: Box }> {
-  const tile = await scope.locator("[data-lead]").boundingBox();
-  const art = await scope.locator("[data-lead] [data-lead-art]").boundingBox();
-  if (!tile || !art) throw new Error("no lead art");
-  return { art, tile };
+  await settle(scope.page());
+  return scope.locator("[data-lead]").evaluate((tile) => {
+    const art = tile.querySelector("[data-lead-art]");
+    if (!art) throw new Error("no lead art");
+    const box = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    return { art: box(art), tile: box(tile) };
+  });
 }
 
 // expectLargestSquare: the art is square, within its tile, and as tall or as wide as the tile (docs/design.md, Lead
@@ -297,6 +373,70 @@ function expectLargestSquare({ art, tile }: { art: Box; tile: Box }) {
   expect(
     Math.min(Math.abs(art.height - tile.height), Math.abs(art.width - tile.width)),
   ).toBeLessThanOrEqual(0.5);
+}
+
+// leadContrasts measures the lowest contrast of each lead tile's text in scope over a white cover (docs/design.md,
+// Lead entry): it paints every cover white, notes each text's colour and hides the text, screenshots the gradient
+// behind each text box, and composites the colour on that box's brightest pixel. It first checks a corner of the bare
+// cover reads white, so the screenshot is read right. Returns one ratio per text, named by its text.
+async function leadContrasts(page: Page, scope: Locator): Promise<Record<string, number>> {
+  await settle(page);
+  const texts = await scope.locator("[data-lead]").evaluateAll((tiles) => {
+    const rgba = (color: string): number[] => {
+      const ctx = document.createElement("canvas").getContext("2d");
+      if (!ctx) throw new Error("no canvas");
+      ctx.canvas.width = 1;
+      ctx.canvas.height = 1;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return [...ctx.getImageData(0, 0, 1, 1).data];
+    };
+    const found: { name: string; color: number[]; box: number[]; corner: number[] }[] = [];
+    for (const tile of tiles) {
+      const cover = tile.querySelector<HTMLElement>("[data-lead-art] > [aria-hidden]");
+      const text = tile.querySelector("[data-lead-text]");
+      if (!cover || !text) throw new Error("no lead art");
+      cover.style.background = "#fff";
+      cover.style.color = "transparent";
+      const c = cover.getBoundingClientRect();
+      for (const el of text.querySelectorAll<HTMLElement>("span")) {
+        if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()))
+          continue;
+        if (el.closest(".sr-only")) continue;
+        const r = el.getBoundingClientRect();
+        found.push({
+          name: el.textContent?.trim() ?? "",
+          color: rgba(getComputedStyle(el).color),
+          box: [r.x, r.y, r.width, r.height],
+          corner: [c.x + 2, c.y + 2, 8, 8],
+        });
+        el.style.color = "transparent";
+      }
+    }
+    return found;
+  });
+  expect(texts.length).toBeGreaterThan(0);
+  const brightest = async ([x, y, width, height]: number[]) => {
+    const png = await page.screenshot({
+      clip: { x: x ?? 0, y: y ?? 0, width: width ?? 0, height: height ?? 0 },
+    });
+    const { data } = decodePng(png);
+    let best = [0, 0, 0];
+    for (let i = 0; i < data.length; i += 4) {
+      const px = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
+      if (luminance(px) > luminance(best)) best = px;
+    }
+    return best;
+  };
+  const ratios: Record<string, number> = {};
+  for (const { name, color, box, corner } of texts) {
+    expect(await brightest(corner)).toEqual([255, 255, 255]);
+    const bg = await brightest(box);
+    const [r = 0, g = 0, b = 0, a = 255] = color;
+    const over = [r, g, b].map((v, i) => (v * a + (bg[i] ?? 0) * (255 - a)) / 255);
+    ratios[name] = contrast(luminance(over), luminance(bg));
+  }
+  return ratios;
 }
 
 // The all-time stats' tiles in DOM order, grouped into rows by their top edge (docs/design.md, Home).

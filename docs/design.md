@@ -154,6 +154,7 @@ token test checks every pair below for each theme.
 | `edit` / `edit-fg` | edit mode only (M11) | `#6a48d7` / `#ffffff` | `#b39dff` / `#160f2e` |
 | `danger`, `success`, `warning` | status text and borders | `#b42318`, `#17723a`, `#8a5300` | `#ff7f73`, `#5fd394`, `#f2c14e` |
 | `skeleton` | loading blocks | `#e7e2db` | `#2a2724` |
+| `on-art` / `art-shade` | text over cover art / the gradient under it (lead tiles; the same in both schemes, as the art is) | `#ffffff` / `#000000` | `#ffffff` / `#000000` |
 | `scrim` | behind modals and the palette (with the first modal) | `#1b1916` at 50 % | `#000000` at 60 % |
 | `heat-0` … `heat-4` | heatmap ramp, empty to most (M8b) | `#e9e4dc` → `#a8400c` | `#26231f` → `#ff8f57` |
 
@@ -256,8 +257,8 @@ labelled), its first column sticky.
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
   feature tile at the top of the card: a **square** cover (a big picture: the placeholder until M12) with the name
-  (20 px 600, white), the sub-line and the plays (13 px, white at 85 %) over its bottom, on a dark gradient (owner,
-  2026-12-15, layout A): black at 72 % under the text, fading to transparent over the 40 px above it, so the text
+  (20 px 600, `on-art`), the sub-line and the plays (13 px, `on-art` at 85 %) over its bottom, on a dark gradient
+  (owner, 2026-12-15, layout A): `art-shade` at 72 % under the text, fading to transparent over the 40 px above it, so the text
   keeps a contrast of at least 4.5 : 1 over any art, a white cover included (measured, e2e `home.spec.ts`). The
   placeholder's initials sit in the square's middle. The tile is the largest square that fits its space: beside a
   column of ten rows (the overview's top tracks from 1280 px, the "Show more" dialog's other columns from 1024 px)

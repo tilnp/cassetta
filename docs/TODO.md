@@ -2850,9 +2850,15 @@ option A (owner, 2026-12-15): the text over the art on a dark bottom gradient.
   dialog's grid row is now at least 480 px (ten rows), a row rather than the column's `min-height`, since Chrome
   resolves the lead's container units to 0 in a column sized only by its `min-height`. Measured at 1920 × 930: the
   overview's lead 285 px square (the cards' widths 356 px), the dialog's 285 px, a three-artist dialog's 371 px.
-- [ ] H4 contrast measured: e2e `home.spec.ts` paints the cover white, screenshots the gradient behind the lead's
+- [x] H4 contrast measured: e2e `home.spec.ts` paints the cover white, screenshots the gradient behind the lead's
   text, and every text colour composited on its brightest pixel is ≥ 4.5 : 1 (overview and dialog, light and dark).
-  Done: `make check` green.
+  Done: `make check` green. It bit twice: with the shade at 20 % (a trial) it measured 1.4 : 1, and with the real
+  shade it found the text dark in the light theme: Tailwind's palette is off (ADR-0005), so `text-white` was no
+  class at all and the text kept `fg`. New tokens `on-art` (white) and `art-shade` (black), the same in both
+  schemes (token test). Measured: the backdrop under the text 72 / 255 over a white cover, the name 9.2 : 1, the
+  sub-line and plays (85 %) 7.2 : 1. The PNG reader for the screenshots is `e2e/tests/png.ts`; it first checks the
+  bare white cover reads (255, 255, 255). The lead's boxes are read once the dialog's entrance has ended (it was
+  flaky mid-animation).
 - [ ] H5 `make docker-test`, screenshots at 1920 × 930 (`local/screenshots/m8b-redesign/27-…` on), the PR
   description, handoff.
 
