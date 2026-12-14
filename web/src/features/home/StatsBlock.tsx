@@ -77,9 +77,9 @@ function ListeningTime({ ms }: { ms: number }) {
 }
 
 // A streak's dates line keeps its place when empty (no dates for this viewer, or still loading), so the tiles are
-// as tall either way (ADR-0005).
+// as tall either way (ADR-0005); on a narrow tile a range wraps to a second line rather than spilling out.
 const DATES =
-  "text-muted mt-1 block h-[18px] text-[13px] leading-[18px] font-normal tracking-normal";
+  "text-muted mt-1 block min-h-[18px] text-[13px] leading-[18px] font-normal tracking-normal";
 
 function StreakFigure({ streak }: { streak: Schemas["Streak"] }) {
   const { first, last } = streak;

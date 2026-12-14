@@ -68,6 +68,32 @@ test.describe("on a phone", () => {
 test.describe("on a phone, with long names", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test("a streak's dates wrap inside their tile", async ({ page }) => {
+    await signIn(page);
+    await page.route(/\/api\/stats\/streaks\?/, (route) =>
+      route.fulfill({
+        json: {
+          timeframe: { kind: "all-time", first: null, last: null },
+          longest: { days: 156, first: "2026-07-02", last: "2026-12-04" },
+          current: { days: 0, first: null, last: null },
+          activeDays: 853,
+          averageDailyPlays: 47.8,
+        },
+      }),
+    );
+    await page.goto("/?timeframe=all-time");
+    const dates = page.locator("[data-streak-dates]").filter({ hasText: "2 Jul 2026" });
+    await expect(dates).toBeVisible();
+    const fits = await dates.evaluate((el) => {
+      const tile = el.closest("dl > div");
+      if (!tile) return false;
+      const t = tile.getBoundingClientRect();
+      const d = el.getBoundingClientRect();
+      return el.scrollHeight <= el.clientHeight && d.bottom <= t.bottom - 8;
+    });
+    expect(fits).toBe(true);
+  });
+
   test("a long name is cut short, the page never scrolls sideways", async ({ page }) => {
     await signIn(page);
     const long = "Hard To Imagine The Neighbourhood Ever Changing, The Deluxe Anniversary Edition";
