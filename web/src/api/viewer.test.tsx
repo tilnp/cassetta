@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useViewer as answerViewer } from "../test/handlers";
 import { testQueryClient } from "../test/render";
 import { useLogin } from "./session";
+import { useSetTimezone } from "./settings";
 import { useViewer } from "./viewer";
 import { http, HttpResponse } from "msw";
 import { server } from "../test/server";
@@ -25,6 +26,53 @@ describe("useViewer", () => {
     result.current.login.mutate("a password long enough");
     await waitFor(() => {
       expect(result.current.viewer.data?.heatmap).toBe(true);
+    });
+  });
+
+  it("asks again every minute, so today and a guest's kinds follow the server", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      answerViewer({ today: "2026-12-31" });
+      const client = testQueryClient();
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      const { result } = renderHook(() => useViewer(), { wrapper });
+      await waitFor(() => {
+        expect(result.current.data?.today).toBe("2026-12-31");
+      });
+      answerViewer({ today: "2027-01-01", timeframes: ["year"] }); // past midnight; month taken from guests
+      await vi.advanceTimersByTimeAsync(60_000);
+      await waitFor(() => {
+        expect(result.current.data?.today).toBe("2027-01-01");
+      });
+      expect(result.current.data?.timeframes).toEqual(["year"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks again once the admin changes the timezone", async () => {
+    answerViewer({ today: "2026-12-13" });
+    server.use(
+      http.put("/api/settings/timezone", () =>
+        HttpResponse.json({ status: "rebuilding" }, { status: 202 }),
+      ),
+    );
+    const client = testQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => ({ viewer: useViewer(), zone: useSetTimezone() }), {
+      wrapper,
+    });
+    await waitFor(() => {
+      expect(result.current.viewer.data?.today).toBe("2026-12-13");
+    });
+    answerViewer({ today: "2026-12-14" }); // the new zone is already past midnight
+    result.current.zone.mutate("Pacific/Kiritimati");
+    await waitFor(() => {
+      expect(result.current.viewer.data?.today).toBe("2026-12-14");
     });
   });
 });
