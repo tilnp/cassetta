@@ -22,7 +22,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | done | #8 |
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
-| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | in progress | |
+| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #12 |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
 | M11 | Changes engine, editing UI, `cassetta rebuild` | 2 | todo | |
@@ -2562,7 +2562,7 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 - **Open:** none. The owner confirmed question 36's reading on 2026-12-13: the current period is divided by its days
   up to and including today, a past one by all its days.
 
-### M8b Homepage
+### M8b Homepage (done, PR #12)
 
 Branch `feat/m8b-homepage`, from main after PR #11's merge. Re-checked against ADR-0005/0012/0013/0014/0015/0027,
 docs/design.md and the spec (2026-12-13): the client can't know "today" in the configured zone (a guest can't read
@@ -2686,7 +2686,7 @@ cards widening a phone's page with a long name, and a streak's dates spilling ou
   five later full runs green). For bisecting: between "fix(web): a clicked heatmap day is the active one, kept in
   view" and "test(web): a no-op scrollIntoView for jsdom" the web tests pass but report unhandled errors (jsdom
   has no `scrollIntoView`), so `make check` fails on those commits.
-- **PR:** this milestone's PR (link in the milestone table).
+- **PR:** https://github.com/tilnp/cassetta/pull/12 (open, waiting for the owner's review).
 - **Next:** the owner reviews the PR. Iteration 1 ends with M8b: a full-area review of the code outside M8b (the
   review procedure's end-of-iteration pass) could be its own unit before M9. Then M9 (backup, LB user change) from
   main after the merge.
