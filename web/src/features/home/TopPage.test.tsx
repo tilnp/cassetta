@@ -1,9 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import type { Schemas } from "../../api/client";
-import { useSession, useSetup, useViewer } from "../../test/handlers";
+import { problem, useSession, useSetup, useViewer } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { pageList } from "./TopPage";
@@ -100,6 +100,17 @@ describe("TopPage", () => {
     expect(next).toBeInTheDocument();
     expect(next).toHaveFocus();
     release();
+  });
+
+  it("keeps the chart when a background check of the viewer fails", async () => {
+    serveArtists(60);
+    const { client } = renderAt("/top/artists?timeframe=year&anchor=2026");
+    await screen.findByText("Artist 1");
+    server.use(http.get("/api/viewer", () => problem(503)));
+    await act(() => client.refetchQueries({ queryKey: ["viewer"] }).catch(() => undefined));
+    expect(client.getQueryState(["viewer"])?.status).toBe("error");
+    expect(screen.getByText("Artist 1")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says one entry in the singular", async () => {
