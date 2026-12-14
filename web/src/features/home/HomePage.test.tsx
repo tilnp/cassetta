@@ -239,8 +239,13 @@ describe("HomePage", () => {
   it("names the streak dates only when the API gives them", async () => {
     useStreaks({ longest: { days: 4, first: null, last: null } });
     renderAt("/");
-    const longest = await screen.findByText("4 days");
-    expect(longest).toHaveTextContent(/^4 days$/); // no dates under it
-    expect(screen.getByRole("region", { name: "All time" })).toContainElement(longest);
+    await screen.findByRole("button", { name: /^Listening time/ });
+    const region = screen.getByRole("region", { name: "All time" });
+    await waitFor(() => {
+      expect(
+        within(region).getByText("Longest streak", { selector: "dt" }).nextElementSibling,
+      ).toHaveTextContent(/^4 days$/);
+    });
+    expect(region.querySelector("[data-streak-dates]")).toBeEmptyDOMElement(); // no dates under it
   });
 });

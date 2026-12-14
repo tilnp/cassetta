@@ -16,33 +16,22 @@ function figure(n: number): string {
   return n < 100 ? oneDecimal.format(n) : formatCount(Math.round(n));
 }
 
-// formatListeningTime is listening time in a unit, short for the tile and long for screen readers. Minutes are
-// whole (rounded down, like a clock); hours and days carry one decimal below 100.
-export function formatListeningTime(ms: number, unit: TimeUnit): { short: string; long: string } {
-  const minutes = Math.floor(ms / 60_000);
-  switch (unit) {
-    case "minutes": {
-      const n = formatCount(minutes);
-      return { short: `${n} min`, long: `${n} ${minutes === 1 ? "minute" : "minutes"}` };
-    }
-    case "hours": {
-      const n = figure(ms / 3_600_000);
-      return { short: `${n} h`, long: `${n} ${n === "1" ? "hour" : "hours"}` };
-    }
-    case "days": {
-      const n = figure(ms / 86_400_000);
-      const text = `${n} ${n === "1" ? "day" : "days"}`;
-      return { short: text, long: text };
-    }
-  }
+// formatListeningTime is listening time in a unit: the figure and the unit's word, singular for exactly one.
+// Minutes are whole (rounded down, like a clock); hours and days carry one decimal below 100.
+export function formatListeningTime(ms: number, unit: TimeUnit): { figure: string; unit: string } {
+  const n =
+    unit === "minutes"
+      ? formatCount(Math.floor(ms / 60_000))
+      : figure(ms / (unit === "hours" ? 3_600_000 : 86_400_000));
+  return { figure: n, unit: n === "1" ? unit.slice(0, -1) : unit };
 }
 
-function days(n: number): string {
-  return `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
-}
+// The figure (20/28 600, tabular) and its label after it on the baseline (docs/design.md, Stat figure, inline).
+const FIGURE = "text-xl leading-7 font-semibold tracking-tight tabular-nums";
+const LABEL = "text-muted text-sm";
 
-// ListeningTime is the tile's figure as a button (owner, PR #11): each press shows the next unit, minutes → hours →
-// days, always starting in minutes. Its name says what a press does; the new value is announced politely.
+// ListeningTime is the first stat as a button, figure and label (owner, PR #11): each press shows the next unit,
+// minutes → hours → days, always starting in minutes. Its name says what a press does; the new value is announced.
 function ListeningTime({ ms }: { ms: number }) {
   const [unit, setUnit] = useState<TimeUnit>("minutes");
   const [announce, setAnnounce] = useState("");
@@ -51,22 +40,23 @@ function ListeningTime({ ms }: { ms: number }) {
     <>
       <button
         type="button"
-        className="hover:bg-surface-2 -mx-1 block rounded-md px-1 text-left underline decoration-dotted decoration-1 underline-offset-4"
+        className="hover:bg-surface-2 -mx-1 flex items-baseline gap-2 rounded-md px-1 text-left"
         onClick={() => {
           const next = NEXT[unit];
           setUnit(next);
-          setAnnounce(`Listening time: ${formatListeningTime(ms, next).long}`);
+          const value = formatListeningTime(ms, next);
+          setAnnounce(`Listening time: ${value.figure} ${value.unit}`);
         }}
       >
-        {/* The name is the content, so it always holds the visible text (WCAG 2.5.3, axe
-            label-content-name-mismatch): "Listening time: 2,058 h (2,058 hours). Show in days". */}
-        <span className="sr-only">Listening time:</span> {shown.short}
-        {shown.long !== shown.short && (
-          <>
-            {" "}
-            <span className="sr-only">({shown.long})</span>
-          </>
-        )}
+        {/* The name holds the visible text (WCAG 2.5.3, axe label-content-name-mismatch): "Listening time:
+            2,058 hours. Show in days". */}
+        <span className="sr-only">Listening time:</span>{" "}
+        <span className={`${FIGURE} underline decoration-dotted decoration-1 underline-offset-4`}>
+          {shown.figure}
+        </span>{" "}
+        <span data-unit className={`${LABEL} capitalize`}>
+          {shown.unit}
+        </span>
         <span className="sr-only">. Show in {NEXT[unit]}</span>
       </button>
       <span className="sr-only" aria-live="polite" data-testid="listening-time-live">
@@ -76,93 +66,95 @@ function ListeningTime({ ms }: { ms: number }) {
   );
 }
 
-// A streak's dates line keeps its place when empty (no dates for this viewer, or still loading), so the tiles are
-// as tall either way (ADR-0005); on a narrow tile a range wraps to a second line rather than spilling out.
-const DATES =
-  "text-muted mt-1 block min-h-[18px] text-[13px] leading-[18px] font-normal tracking-normal";
-
-function StreakFigure({ streak }: { streak: Schemas["Streak"] }) {
-  const { first, last } = streak;
-  return (
-    <>
-      {days(streak.days)}
-      <span data-streak-dates className={DATES}>
-        {first && last
-          ? first === last
-            ? formatDay(first)
-            : `${formatDay(first)} – ${formatDay(last)}`
-          : null}
-      </span>
-    </>
-  );
+function streakDates(s: Schemas["Streak"]): string | null {
+  const { first, last } = s;
+  if (!first || !last) return null;
+  return first === last ? formatDay(first) : `${formatDay(first)} – ${formatDay(last)}`;
 }
 
-interface Tile {
+interface Stat {
   label: string;
   value: (t: Schemas["Totals"], s: Schemas["Streaks"]) => ReactNode;
-  dated?: boolean;
+  // dates is a line under the stat: the longest streak's, kept in place when empty so the column is as tall with
+  // dates, without and loading (ADR-0005).
+  dates?: (s: Schemas["Streaks"]) => string | null;
+  // button: the stat is a button holding its own label (listening time).
+  button?: boolean;
 }
 
-const TOTALS: Tile[] = [
-  { label: "Plays", value: (t) => formatCount(t.plays) },
-  { label: "Listening time", value: (t) => <ListeningTime ms={t.durationMs} /> },
-  { label: "Artists", value: (t) => formatCount(t.artists) },
-  { label: "Albums", value: (t) => formatCount(t.releases) },
-  { label: "Tracks", value: (t) => formatCount(t.tracks) },
-];
-
-const DAYS: Tile[] = [
-  { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
-  { label: "Average daily plays", value: (_, s) => oneDecimal.format(s.averageDailyPlays) },
-  { label: "Longest streak", value: (_, s) => <StreakFigure streak={s.longest} />, dated: true },
+const LEFT: Stat[] = [
   {
-    label: "Current streak",
-    dated: true,
-    value: (_, s) => <StreakFigure streak={s.current ?? { days: 0, first: null, last: null }} />,
+    label: "Listening time",
+    value: (t) => <ListeningTime ms={t.durationMs} />,
+    button: true,
   },
+  { label: "Plays", value: (t) => formatCount(t.plays) },
+  { label: "Tracks", value: (t) => formatCount(t.tracks) },
+  { label: "Albums", value: (t) => formatCount(t.releases) },
+  { label: "Artists", value: (t) => formatCount(t.artists) },
 ];
 
-function Tiles({
-  tiles,
-  columns,
+const RIGHT: Stat[] = [
+  { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
+  {
+    label: "Longest streak",
+    value: (_, s) => (
+      <>
+        {formatCount(s.longest.days)}
+        <span className="sr-only"> {s.longest.days === 1 ? "day" : "days"}</span>
+      </>
+    ),
+    dates: (s) => streakDates(s.longest),
+  },
+  { label: "Average daily plays", value: (_, s) => oneDecimal.format(s.averageDailyPlays) },
+];
+
+function Column({
+  stats,
   totals,
   streaks,
 }: {
-  tiles: Tile[];
-  columns: string;
+  stats: Stat[];
   totals?: Schemas["Totals"] | undefined;
   streaks?: Schemas["Streaks"] | undefined;
 }) {
+  const data = totals && streaks ? { totals, streaks } : null;
   return (
-    <dl className={`grid grid-cols-2 gap-3 ${columns}`}>
-      {tiles.map(({ label, value, dated }) => (
-        <div
-          key={label}
-          className="border-border bg-surface flex flex-col gap-1 rounded-lg border p-4"
-        >
-          <dt className="text-muted text-[13px] font-medium">{label}</dt>
-          <dd className="text-[28px] leading-8 font-semibold tracking-tight">
-            {totals && streaks ? (
-              value(totals, streaks)
+    <dl className="flex min-w-0 flex-col gap-2">
+      {stats.map(({ label, value, dates, button }) => (
+        // The label is first in the DOM ("Plays 66,162" to a screen reader) and shows after the figure.
+        <div key={label} className="flex flex-wrap items-baseline gap-x-2">
+          <dt className={button && data ? "sr-only" : LABEL}>
+            {button && !data ? "Minutes" : label}
+            {button && !data && <span className="sr-only"> listened</span>}
+          </dt>
+          <dd className={`order-first ${button && data ? "" : FIGURE}`}>
+            {data ? (
+              value(data.totals, data.streaks)
             ) : (
-              <>
-                {/* Padding, not margins: a margin would collapse into the dates line's. */}
-                <span className="block py-0.5">
-                  <Skeleton name={`stat-${label}`} className="h-7 w-24" />
-                </span>
-                {dated && <span data-streak-dates className={DATES} />}
-              </>
+              // Inline in the figure's line, so the row keeps the figure's baseline and height.
+              <span className="inline-block align-middle">
+                <Skeleton name={`stat-${label}`} className="h-5 w-16" />
+              </span>
             )}
           </dd>
+          {dates && (
+            <dd
+              data-streak-dates
+              className="text-muted order-last min-h-[18px] basis-full text-[13px] leading-[18px]"
+            >
+              {data ? dates(data.streaks) : null}
+            </dd>
+          )}
         </div>
       ))}
     </dl>
   );
 }
 
-// StatsBlock is the overview's all-time stats (docs/design.md): the totals in one row, the days in another (streak
-// dates only when the API gives them: a guest without the heatmap gets lengths, ADR-0014). Without data it is the
-// same tiles as skeletons.
+// StatsBlock is the overview's all-time stats (docs/design.md, Home): no card, the heading then two columns of
+// inline stats, the figure before its label. The longest streak's dates show only when the API gives them (a guest
+// without the heatmap gets the length, ADR-0014). Without data it is the same columns with a block per figure.
 export function StatsBlock({
   totals,
   streaks,
@@ -175,13 +167,10 @@ export function StatsBlock({
       <h2 id="totals-heading" className="text-[15px] leading-5 font-semibold">
         All time
       </h2>
-      <Tiles
-        tiles={TOTALS}
-        columns="sm:grid-cols-3 lg:grid-cols-5"
-        totals={totals}
-        streaks={streaks}
-      />
-      <Tiles tiles={DAYS} columns="lg:grid-cols-4" totals={totals} streaks={streaks} />
+      <div className="grid grid-cols-2 gap-x-8">
+        <Column stats={LEFT} totals={totals} streaks={streaks} />
+        <Column stats={RIGHT} totals={totals} streaks={streaks} />
+      </div>
     </section>
   );
 }

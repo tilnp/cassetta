@@ -60,7 +60,7 @@ test.describe("on a phone", () => {
 test.describe("on a phone, with long names", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("a streak's dates wrap inside their tile", async ({ page }) => {
+  test("a streak's dates wrap inside their column", async ({ page }) => {
     await signIn(page);
     await page.route(/\/api\/stats\/streaks\?/, (route) =>
       route.fulfill({
@@ -77,11 +77,11 @@ test.describe("on a phone, with long names", () => {
     const dates = page.locator("[data-streak-dates]").filter({ hasText: "2 Jul 2026" });
     await expect(dates).toBeVisible();
     const fits = await dates.evaluate((el) => {
-      const tile = el.closest("dl > div");
-      if (!tile) return false;
-      const t = tile.getBoundingClientRect();
+      const column = el.closest("dl");
+      if (!column) return false;
+      const c = column.getBoundingClientRect();
       const d = el.getBoundingClientRect();
-      return el.scrollHeight <= el.clientHeight && d.bottom <= t.bottom - 8;
+      return el.scrollWidth <= el.clientWidth && d.left >= c.left && d.right <= c.right;
     });
     expect(fits).toBe(true);
   });
