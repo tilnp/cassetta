@@ -2646,8 +2646,51 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
       the container started with an empty `/data`. Done: `e2e/docker/smoke.spec.ts` with its own config
       (`playwright.docker.config.ts`, the container's loopback port in `CASSETTA_DOCKER_URL`), secure cookies on;
       it turns the sync schedule off first (no real ListenBrainz). Green (22 s for the whole target).
-- [ ] 15. Review: `/code-review` of the branch, `/security-review` (guest visibility), each finding fixed test
-      first; screenshots on the owner's real data in `local/screenshots/m8b/` (not committed); the PR
+- [x] 15. Review: `/code-review` of the branch, `/security-review` (guest visibility), each finding fixed test
+      first; screenshots on the owner's real data in `local/screenshots/m8b/` (not committed); the PR. Done, below.
+
+Review (2026-12-14). `/code-review` (high): 7 findings, 6 fixed test first (the stepper's input jumping on every
+keystroke, "Show more" focus on a second press, the heatmap's active day after a new today and its tooltip
+clipping, a huge page number refused by the API, custom range text not checked); the seventh (plays ÷ the all-time
+average names the first listen's day) went to the owner as open question 37: accepted (ADR-0012 amendment).
+`/security-review`: no finding. Full-area `bug-reviewer` (M8b closes iteration 1; M8b's own areas, fresh
+contexts): pass 1, areas A (timeframes, picker, overview, stats block, viewer), B (top lists, full charts, heatmap,
+guest access card), C (Go: viewer today, streaks' days and average). No critical or major finding; 10 minor
+findings at confidence ≥ 50, all fixed test first (custom-range skeleton row, the viewer refreshing after midnight,
+a zone change and on focus, a 401 dropping the admin's cached answers, top list state per timeframe, paging keeping
+focus, the singular count, the tooltip's edge weeks, clicking a heatmap day, scrolling the active day into view,
+"saved" after a change); 4 below 50 left (a listen after today in the current period's average, 40; rank digits
+past 9,999, 40; top-ten and 11–50 from different data versions, 35; the Next button disabled while focused, 40).
+Pass 2 (the fixes): one major (a failed background viewer refetch replaced the whole page), fixed test first, and a
+minor regression of an earlier fix (Save re-enabled during a save), fixed. Pass 3: no critical or major; one minor
+(85: "saved" after a change during the save), fixed. The screenshots then showed two more, fixed test first: list
+cards widening a phone's page with a long name, and a streak's dates spilling out of a narrow tile.
+
+### Handoff (M8b, 2026-12-14)
+
+- **Done:** slices 0 to 15. The overview shows the all-time stats (plays, listening time cycling minutes → hours →
+  days, artists, albums, tracks; days active, average daily plays, longest and current streak), the activity
+  heatmap (last 53 weeks, keyboard and tooltip), the timeframe picker (segments, a phone's select, the stepper, the
+  custom row; guests get only their kinds and whole months) driving the top lists (show more, view all), and the
+  full charts with tabs and a pager. `GET /api/viewer` tells the page what the viewer may use and today's date in
+  the configured zone; `Streaks` gained `activeDays` and `averageDailyPlays`. Search is admin-only (ADR-0027
+  amendment); guest access is Periods and Revealing details.
+- **Choices made here:** the viewer has no search field (the role decides, which is cleaner than an always-false
+  field); its Rewind field comes with M10's Rewind endpoint (spec first), not before; the full charts behind "View
+  all" are part of the overview for guests (ADR-0012 amendment). A hidden entity can't be hidden in the browser
+  before M11, so its Playwright case waits for M11 (Go tests cover it now).
+- **Checks:** `make check` green (310 web tests, 64 Playwright tests); `make docker-test` green, with the new
+  Playwright smoke against the container. Screenshots on the owner's data: `local/screenshots/m8b/` (104, not
+  committed).
+- **Notes:** one unidentified Playwright failure under a full `make check` (pushed after an immediate green rerun;
+  five later full runs green). For bisecting: between "fix(web): a clicked heatmap day is the active one, kept in
+  view" and "test(web): a no-op scrollIntoView for jsdom" the web tests pass but report unhandled errors (jsdom
+  has no `scrollIntoView`), so `make check` fails on those commits.
+- **PR:** this milestone's PR (link in the milestone table).
+- **Next:** the owner reviews the PR. Iteration 1 ends with M8b: a full-area review of the code outside M8b (the
+  review procedure's end-of-iteration pass) could be its own unit before M9. Then M9 (backup, LB user change) from
+  main after the merge.
+- **Open:** none (question 37 settled).
 
 The notes recorded before the milestone started (kept for their reasons):
 
