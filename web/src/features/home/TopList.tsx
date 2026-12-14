@@ -99,11 +99,12 @@ const FILL_ART: Record<Fill, string> = {
 // LEAD_ART is the lead tile's square art box; the cover and the text over it sit inside.
 const LEAD_ART = "relative aspect-square w-full max-w-96 overflow-hidden rounded-md";
 
-// LEAD_SHADE is the dark gradient under the lead's text (docs/design.md, Lead entry, layout A): black at 72 % behind
+// LEAD_SHADE is the dark gradient under the lead's text (docs/design.md, Lead entry, layout A): `art-shade` (black)
+// at 72 % behind
 // the text (the box below its 40 px top padding), fading to transparent over that padding, so white text keeps
 // 4.5 : 1 over any art, a white cover included (measured in e2e home.spec.ts).
 const LEAD_SHADE =
-  "bg-[linear-gradient(to_top,rgb(0_0_0/0.72)_calc(100%-2.5rem),rgb(0_0_0/0))] pt-10";
+  "bg-[linear-gradient(to_top,color-mix(in_srgb,var(--color-art-shade)_72%,transparent)_calc(100%-2.5rem),transparent)] pt-10";
 
 // initials are a cover placeholder's letters (docs/design.md): the first character of the first two words.
 export function initials(name: string): string {
@@ -197,7 +198,7 @@ export function LeadTile({
         <Cover name={row.name} lead />
         <span
           data-lead-text
-          className={`absolute inset-x-0 bottom-0 flex items-end gap-3 px-3 pb-3 text-white ${LEAD_SHADE}`}
+          className={`absolute inset-x-0 bottom-0 flex items-end gap-3 px-3 pb-3 text-on-art ${LEAD_SHADE}`}
         >
           <span className="flex min-w-0 flex-1 flex-col">
             {ranked && (
@@ -209,12 +210,14 @@ export function LeadTile({
               {row.name}
             </span>
             {row.sub && (
-              <span className="truncate text-[13px] text-white/85" title={row.sub}>
+              <span className="text-on-art/85 truncate text-[13px]" title={row.sub}>
                 {row.sub}
               </span>
             )}
           </span>
-          <span className="shrink-0 text-[13px] font-medium text-white/85">{plays(row.plays)}</span>
+          <span className="text-on-art/85 shrink-0 text-[13px] font-medium">
+            {plays(row.plays)}
+          </span>
         </span>
       </span>
     </li>

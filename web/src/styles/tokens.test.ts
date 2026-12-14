@@ -88,6 +88,12 @@ describe("design tokens", () => {
     ["light", light],
     ["dark", dark],
   ] as const) {
+    // Text over cover art (docs/design.md, Lead entry): the art is the same in both schemes, so its text and shade
+    // are too: white on black, whatever the scheme.
+    it(`on-art is white and art-shade black in the ${scheme} scheme`, () => {
+      expect(tokens.get("on-art")).toBe("#ffffff");
+      expect(tokens.get("art-shade")).toBe("#000000");
+    });
     // The heatmap's ramp (docs/design.md): each step further from heat-0 than the one before, so more plays always
     // read as more, and its ends 4.5:1 apart.
     it(`heat-0 to heat-4 form a ramp in the ${scheme} scheme`, () => {
