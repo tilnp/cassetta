@@ -386,10 +386,12 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - Vertical rhythm: 32 px from the top row to the picker, 24 px from the picker to the lists.
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then two columns
     of inline stats, 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it
-    on the baseline (14 px `muted`), as in the reference. The left column: minutes listened, plays, tracks, albums,
-    artists; the right: days active, longest streak, average daily plays. The longest streak's dates ("2 Jul – 4 Dec
-    2026", 13 px `muted`) are a line under it only when the API gives them (a guest without the heatmap gets the
-    length only, ADR-0014). Its skeleton is the same columns with a block for each figure.
+    on the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
+    tracks, albums, artists, days active, average daily plays, longest streak, so the longest streak, which has a
+    date line under it, is always the bottom-right tile. The left column: the first five; the right: the last three.
+    The longest streak's dates ("2 Jul – 4 Dec 2026", 13 px `muted`) are a line under it only when the API gives
+    them (a guest without the heatmap gets the length only, ADR-0014). Its skeleton is the same columns with a block
+    for each figure.
   - **Minutes listened** is a button (figure and label): each press shows the next unit, minutes → hours → days,
     always starting in minutes (not remembered). Its name says what a press does ("Listening time: 1,234 hours.
     Show in days"), and the new value is announced (`aria-live="polite"`).

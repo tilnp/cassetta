@@ -46,8 +46,9 @@ describe("formatListeningTime", () => {
   });
 });
 
-// docs/design.md (Home): two columns of inline stats, the figure then its label; the left column minutes, plays,
-// tracks, albums, artists; the right days active, longest streak (dates under it), average daily plays.
+// docs/design.md (Home): inline stats, the figure then its label, in the order minutes, plays, tracks, albums,
+// artists, days active, average daily plays, longest streak (dates under it), so the longest streak is the last
+// tile; on a phone two columns, the first five on the left.
 describe("StatsBlock", () => {
   it("shows the all-time stats in two columns, the figure before its label", () => {
     render(<StatsBlock totals={t} streaks={streaks()} />);
@@ -59,7 +60,7 @@ describe("StatsBlock", () => {
     );
     expect(columns).toEqual([
       ["Listening time", "Plays", "Tracks", "Albums", "Artists"],
-      ["Days active", "Longest streak", "Average daily plays"],
+      ["Days active", "Average daily plays", "Longest streak"],
     ]);
     expect(tile("Plays")).toHaveTextContent(/^66,162$/);
     expect(tile("Tracks")).toHaveTextContent(/^9,876$/);
