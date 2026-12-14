@@ -136,6 +136,7 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
   const [hovered, setHovered] = useState<number | null>(null);
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
 
   // On a narrow screen the grid scrolls sideways; it starts at the newest week.
   useEffect(() => {
@@ -150,8 +151,11 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
     e.preventDefault();
     const to = move(active, current);
     // An arrow past either end stays put; End in this week stops at today.
-    if (e.key === "End") setActive(Math.min(to, cells.length - 1));
-    else if (to >= 0 && to < cells.length) setActive(to);
+    const next = e.key === "End" ? Math.min(to, cells.length - 1) : to;
+    if (next < 0 || next >= cells.length) return;
+    setActive(next);
+    // Focus stays on the grid, so the browser doesn't scroll to the day: on a narrow screen, this does.
+    document.getElementById(cellId(next))?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   const rows = WEEKDAYS.map((_, wd) =>
@@ -187,6 +191,7 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
               ))}
             </div>
             <div
+              ref={gridRef}
               role="grid"
               aria-label="Plays per day, the last 53 weeks"
               aria-activedescendant={cellId(active)}
@@ -214,6 +219,12 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
                       aria-label={`${formatDay(d.date, true)}: ${playsText(d.plays)}`}
                       aria-selected={focused && i === active ? true : undefined}
                       data-level={d.level}
+                      onMouseDown={(e) => {
+                        // A click picks the day and keeps focus on the grid (one tab stop).
+                        e.preventDefault();
+                        setActive(i);
+                        gridRef.current?.focus();
+                      }}
                       onMouseEnter={() => {
                         setHovered(i);
                       }}
