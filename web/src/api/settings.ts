@@ -4,6 +4,7 @@ import type { Schemas } from "./client";
 
 import { call } from "./errors";
 import { useApi } from "./hooks";
+import { viewerKey } from "./viewer";
 
 export const settingsKey = ["settings"] as const;
 
@@ -45,6 +46,7 @@ export function useSetTimezone() {
         (old) => old && { ...old, timezoneRebuild },
       );
       void client.invalidateQueries({ queryKey: settingsKey });
+      void client.invalidateQueries({ queryKey: viewerKey }); // today in the new zone
     },
   });
 }

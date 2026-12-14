@@ -9,6 +9,7 @@ import { useIsAdmin } from "../../api/session";
 import { useSetTimezone, useSettings } from "../../api/settings";
 import { FormMessage, SelectField } from "../../components/form";
 import { Button, Card } from "../../components/ui";
+import { viewerKey } from "../../api/viewer";
 
 function zones(current: string | undefined): string[] {
   const list = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
@@ -54,7 +55,10 @@ export function TimezoneCard({
   const wasRunning = useRef(false);
   const running = rebuild?.state === "running";
   useEffect(() => {
-    if (wasRunning.current && !running) void client.invalidateQueries({ queryKey: ["stats"] });
+    if (wasRunning.current && !running) {
+      void client.invalidateQueries({ queryKey: ["stats"] });
+      void client.invalidateQueries({ queryKey: viewerKey });
+    }
     wasRunning.current = running;
   }, [running, client]);
 
