@@ -28,9 +28,10 @@ func Kinds() []Kind { return slices.Clone(kinds) }
 // Valid reports whether k is a kind.
 func (k Kind) Valid() bool { return slices.Contains(kinds, k) }
 
-// DefaultGuestKinds are the kinds guests may use on a new installation: month, year and all time. Finer kinds show
-// when and how often the owner listened, so guests get them only once the admin turns them on.
-func DefaultGuestKinds() []Kind { return []Kind{Month, Year, AllTime} }
+// DefaultGuestKinds are the kinds guests may use on a new installation (ADR-0014 amendment 2026-12-14): the
+// overview's last 30 and 365 days and all time, Rewind's month and year. Finer kinds show when and how often the
+// owner listened, so guests get them only once the admin turns them on.
+func DefaultGuestKinds() []Kind { return []Kind{Last30Days, Last365Days, Month, Year, AllTime} }
 
 // Canonical returns the valid kinds of ks in the order of Kinds, each once; never nil.
 func Canonical(ks []Kind) []Kind {

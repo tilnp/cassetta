@@ -36,8 +36,8 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingDBGeneration:    `0`,
 		persistence.SettingSeparators:      `[", ","•"," feat. "," ft. "," featuring "]`,
 		persistence.SettingNeverSplit:      `["Tyler, The Creator","Earth, Wind & Fire","Crosby, Stills, Nash & Young"]`,
-		persistence.SettingGuestTimeframes: `["month","year","all-time"]`,
-		persistence.SettingGuestHeatmap:    `false`,
+		persistence.SettingGuestTimeframes: `["last-30-days","last-365-days","month","year","all-time"]`,
+		persistence.SettingGuestHeatmap:    `true`,
 		persistence.SettingSyncSchedule:    `{"enabled":true,"intervalHours":6}`,
 	}
 	if len(got) != len(want) {

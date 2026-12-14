@@ -8,13 +8,13 @@ import (
 	"time"
 )
 
-// serve answers a guest's statistics before setup: empty, not an error. The heatmap is refused: a new installation
-// doesn't show it to guests (guest_heatmap off, ADR-0014 amendment 2026-12-13).
+// serve answers a guest's statistics before setup: empty, not an error, the heatmap included: a new installation
+// shows it to guests (guest_heatmap on, ADR-0014 amendment 2026-12-14).
 func TestServeAnswersStatsBeforeSetup(t *testing.T) {
 	setServeEnv(t)
 	addr, stderr, _ := startServe(t)
 	waitForReady(t, addr, stderr)
-	if r := call(t, http.MethodGet, "http://"+addr+"/api/stats/heatmap?timeframe=all-time", "", ""); r.status != 403 {
+	if r := call(t, http.MethodGet, "http://"+addr+"/api/stats/heatmap?timeframe=all-time", "", ""); r.status != 200 {
 		t.Fatalf("a guest's heatmap on a new installation: %d %s", r.status, r.body)
 	}
 	for _, op := range []string{"totals", "top-artists", "streaks"} {
@@ -28,7 +28,7 @@ func TestServeAnswersStatsBeforeSetup(t *testing.T) {
 	}
 }
 
-// serve tells a guest what it may use: a new installation's guest access (ADR-0014 amendment 2026-12-13), and today
+// serve tells a guest what it may use: a new installation's guest access (ADR-0014 amendment 2026-12-14), and today
 // in the configured zone (UTC by default; the date before or after the call, should midnight pass during it).
 func TestServeAnswersTheViewer(t *testing.T) {
 	setServeEnv(t)
@@ -37,7 +37,8 @@ func TestServeAnswersTheViewer(t *testing.T) {
 	before := time.Now().UTC().Format(time.DateOnly)
 	r := call(t, http.MethodGet, "http://"+addr+"/api/viewer", "", "")
 	after := time.Now().UTC().Format(time.DateOnly)
-	want := `{"customRangeWholeMonths":true,"heatmap":false,"timeframes":["month","year","all-time"],"today":"%s"}`
+	want := `{"customRangeWholeMonths":true,"heatmap":true,` +
+		`"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"%s"}`
 	body := strings.TrimSpace(r.body)
 	if r.status != 200 || (body != fmt.Sprintf(want, before) && body != fmt.Sprintf(want, after)) {
 		t.Fatalf("GET /api/viewer: %d %s, want %s", r.status, r.body, fmt.Sprintf(want, before))

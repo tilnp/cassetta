@@ -32,8 +32,11 @@ func TestKinds(t *testing.T) {
 	}
 }
 
+// The defaults are the overview's month, year and all time (rolling) and Rewind's month and year (ADR-0014 amendment
+// 2026-12-14), in canonical order.
 func TestDefaultGuestKinds(t *testing.T) {
-	if got := timeframe.DefaultGuestKinds(); !slices.Equal(got, []timeframe.Kind{"month", "year", "all-time"}) {
+	want := []timeframe.Kind{"last-30-days", "last-365-days", "month", "year", "all-time"}
+	if got := timeframe.DefaultGuestKinds(); !slices.Equal(got, want) {
 		t.Fatalf("DefaultGuestKinds = %v", got)
 	}
 }

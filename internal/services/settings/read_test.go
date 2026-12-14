@@ -49,7 +49,7 @@ func TestReadOnAFreshDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := settings.Settings{
-		Timezone: "Europe/Ljubljana", GuestAccess: settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds()},
+		Timezone: "Europe/Ljubljana", GuestAccess: settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true},
 		SyncSchedule: settings.SyncSchedule{Enabled: true, IntervalHours: 6},
 	}
 	if !reflect.DeepEqual(got, want) {

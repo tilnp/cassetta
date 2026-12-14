@@ -87,7 +87,7 @@ func TestSetGuestAccessValidates(t *testing.T) {
 		}
 	}
 	read, err := svc.Read(admin(t))
-	want := settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds()}
+	want := settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true}
 	if err != nil || !reflect.DeepEqual(read.GuestAccess, want) {
 		t.Fatalf("an invalid change was stored: %+v, %v", read.GuestAccess, err)
 	}

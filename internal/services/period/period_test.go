@@ -201,13 +201,17 @@ func setGuestHeatmap(t *testing.T, store *sqlite.Store, on bool) {
 	}
 }
 
-// The heatmap shows plays per day, so a guest sees it only when guest_heatmap is on (off on a new installation);
-// the admin always does (ADR-0014 amendment 2026-12-13).
+// The heatmap shows plays per day, so a guest sees it only when guest_heatmap is on (on on a new installation since
+// 2026-12-14); the admin always does (ADR-0014 amendments 2026-12-13 and 2026-12-14).
 func TestAuthorizeHeatmap(t *testing.T) {
 	store := seeded(t)
 	svc := period.NewService(store, period.Options{})
+	if err := svc.AuthorizeHeatmap(t.Context()); err != nil {
+		t.Fatalf("a guest, by default: %v, want it allowed", err)
+	}
+	setGuestHeatmap(t, store, false)
 	if err := svc.AuthorizeHeatmap(t.Context()); !errors.Is(err, errs.ErrForbidden) {
-		t.Fatalf("a guest, by default: %v, want ErrForbidden", err)
+		t.Fatalf("a guest, heatmap off: %v, want ErrForbidden", err)
 	}
 	if err := svc.AuthorizeHeatmap(asAdmin(t)); err != nil {
 		t.Fatalf("the admin: %v", err)
@@ -263,7 +267,9 @@ func TestViewer(t *testing.T) {
 		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
 	}
 	got, err = svc.Viewer(t.Context())
-	want := period.Viewer{Timeframes: timeframe.DefaultGuestKinds(), CustomRangeWholeMonths: true, Today: day(t, "2025-03-14")}
+	want := period.Viewer{
+		Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, CustomRangeWholeMonths: true, Today: day(t, "2025-03-14"),
+	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
 	}

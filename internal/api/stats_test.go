@@ -96,7 +96,7 @@ func getStats(t *testing.T, h http.Handler, target string, asAdmin bool, out any
 }
 
 func TestStatsThroughTheAPI(t *testing.T) {
-	h := statsHandler(t)
+	h, store := statsHandlerStore(t)
 	var artists struct {
 		Timeframe struct{ Kind, First, Last *string }
 		Total     int64
@@ -172,8 +172,11 @@ func TestStatsThroughTheAPI(t *testing.T) {
 		streaks.Current == nil || streaks.Current.Days != 0 || streaks.ActiveDays != 5 || streaks.AverageDailyPlays != 5.0/166 {
 		t.Fatalf("the admin's streaks: %+v", streaks)
 	}
-	// A guest without the heatmap (the default) gets the lengths and the counts over days, not the dates (ADR-0014
-	// amendment 2026-12-13).
+	// A guest without the heatmap (on by default, turned off here) gets the lengths and the counts over days, not the
+	// dates (ADR-0014 amendment 2026-12-13).
+	if err := store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`false`)); err != nil {
+		t.Fatal(err)
+	}
 	streaks.Longest, streaks.ActiveDays, streaks.AverageDailyPlays = streak{}, 0, 0
 	getStats(t, h, "/api/stats/streaks?timeframe=all-time", false, &streaks)
 	if streaks.Longest.Days != 3 || streaks.Longest.First != nil || streaks.Longest.Last != nil ||
@@ -273,11 +276,17 @@ func TestStatsGuestCustomRangeOfPartMonthsIs403(t *testing.T) {
 	}
 }
 
-// A guest's heatmap is 403 until the admin turns guest_heatmap on (off by default); the admin's is 200
-// (ADR-0014 amendment 2026-12-13).
+// A guest's heatmap is 403 while the admin has guest_heatmap off (on by default since 2026-12-14); the admin's is
+// 200 (ADR-0014 amendments 2026-12-13 and 2026-12-14).
 func TestStatsGuestHeatmapIs403UntilTurnedOn(t *testing.T) {
 	h, store := statsHandlerStore(t)
 	target := "/api/stats/heatmap?timeframe=all-time"
+	if code := getStats(t, h, target, false, nil); code != http.StatusOK {
+		t.Errorf("a guest, by default: %d, want 200", code)
+	}
+	if err := store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`false`)); err != nil {
+		t.Fatal(err)
+	}
 	if code := getStats(t, h, target, false, nil); code != http.StatusForbidden {
 		t.Errorf("a guest, heatmap off: %d, want 403", code)
 	}
