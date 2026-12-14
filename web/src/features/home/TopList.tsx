@@ -264,9 +264,15 @@ export function ListCard({
 // less"; "View all" opens the full chart for the same timeframe when there are more than ten.
 export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timeframe }) {
   const search = timeframeSearch(timeframe);
-  const [expandedFor, setExpandedFor] = useState<string | null>(null);
-  const expanded = expandedFor === search;
+  const [expanded, setExpanded] = useState(false);
   const [announced, setAnnounced] = useState<"more" | "less" | null>(null);
+  // Another timeframe starts collapsed and says nothing, even one shown expanded before.
+  const [shownFor, setShownFor] = useState(search);
+  if (shownFor !== search) {
+    setShownFor(search);
+    setExpanded(false);
+    setAnnounced(null);
+  }
   const first = useChart(kind, timeframe, FIRST, 0);
   const total = first.data?.total ?? 0;
   const more = useChart(kind, timeframe, MORE, FIRST, { enabled: expanded && total > FIRST });
@@ -343,11 +349,11 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
                 onClick={() => {
                   if (expanded) {
                     focusPending.current = false;
-                    setExpandedFor(null);
+                    setExpanded(false);
                     setAnnounced("less");
                   } else {
                     focusPending.current = true;
-                    setExpandedFor(search);
+                    setExpanded(true);
                     setAnnounced("more");
                   }
                 }}
