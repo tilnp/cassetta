@@ -64,19 +64,26 @@ async function fetchChart(
   }
 }
 
-// useChart is one page of a chart for a timeframe.
+// useChart is one page of a chart for a timeframe. With keepPage, another page of the same chart and timeframe keeps
+// showing until this one arrives (a pager's links, and the focus on one, stay put).
 export function useChart(
   kind: ChartKind,
   tf: Timeframe,
   limit: number,
   offset: number,
-  enabled = true,
+  { enabled = true, keepPage = false }: { enabled?: boolean; keepPage?: boolean } = {},
 ) {
   const api = useApi();
+  const query = apiQuery(tf);
   return useQuery({
-    queryKey: ["stats", kind, apiQuery(tf), limit, offset],
+    queryKey: ["stats", kind, query, limit, offset],
     queryFn: () => fetchChart(api, kind, tf, limit, offset),
     enabled,
+    placeholderData: (previous, previousQuery) => {
+      if (!keepPage || !previousQuery) return undefined;
+      const [, k, q] = previousQuery.queryKey;
+      return k === kind && JSON.stringify(q) === JSON.stringify(query) ? previous : undefined;
+    },
   });
 }
 
@@ -262,7 +269,7 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
   const [announced, setAnnounced] = useState<"more" | "less" | null>(null);
   const first = useChart(kind, timeframe, FIRST, 0);
   const total = first.data?.total ?? 0;
-  const more = useChart(kind, timeframe, MORE, FIRST, expanded && total > FIRST);
+  const more = useChart(kind, timeframe, MORE, FIRST, { enabled: expanded && total > FIRST });
   const eleventh = useRef<HTMLLIElement>(null);
   const focusPending = useRef(false);
   const title = CHART_TITLES[kind];

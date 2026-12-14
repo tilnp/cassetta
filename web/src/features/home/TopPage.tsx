@@ -140,10 +140,19 @@ function Tabs({ current, tf }: { current?: ChartKind; tf?: Timeframe }) {
   );
 }
 
-function ChartCard({ title, children }: { title: string; children: ReactNode }) {
+function ChartCard({
+  title,
+  busy = false,
+  children,
+}: {
+  title: string;
+  busy?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section
       aria-label={title}
+      aria-busy={busy || undefined}
       data-geometry="top-page"
       className="border-border bg-surface flex flex-col gap-4 rounded-lg border p-4 sm:p-5"
     >
@@ -153,10 +162,10 @@ function ChartCard({ title, children }: { title: string; children: ReactNode }) 
 }
 
 function Chart({ kind, tf, page }: { kind: ChartKind; tf: Timeframe; page: number }) {
-  const chart = useChart(kind, tf, PER_PAGE, (page - 1) * PER_PAGE);
+  const chart = useChart(kind, tf, PER_PAGE, (page - 1) * PER_PAGE, { keepPage: true });
   const title = CHART_TITLES[kind];
   return (
-    <ChartCard title={title}>
+    <ChartCard title={title} busy={chart.isPlaceholderData}>
       <QueryView
         query={chart}
         label={`the ${title.toLowerCase()}`}
