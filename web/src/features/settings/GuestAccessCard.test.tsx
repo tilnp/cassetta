@@ -20,8 +20,8 @@ const KINDS = [
   "Custom range",
 ];
 
-const access = (timeframes: string[], heatmap = false) =>
-  settings({ guestAccess: { timeframes: timeframes as never, heatmap } });
+const access = (timeframes: string[], heatmap = false, showMore = false) =>
+  settings({ guestAccess: { timeframes: timeframes as never, heatmap, showMore } });
 
 function captureSave() {
   const sent: unknown[] = [];
@@ -78,7 +78,9 @@ describe("GuestAccessCard", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     expect(await screen.findByText("Guest access saved.")).toBeInTheDocument();
-    expect(sent).toEqual([{ timeframes: ["last-7-days", "week", "all-time"], heatmap: true }]);
+    expect(sent).toEqual([
+      { timeframes: ["last-7-days", "week", "all-time"], heatmap: true, showMore: false },
+    ]);
   });
 
   it("stops saying saved once a choice changes again", async () => {
@@ -133,7 +135,16 @@ describe("GuestAccessCard", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    expect(sent).toEqual([{ timeframes: ["year"], heatmap: false }]);
+    expect(sent).toEqual([{ timeframes: ["year"], heatmap: false, showMore: false }]);
+  });
+
+  it("keeps the stored show more when it saves", async () => {
+    const sent = captureSave();
+    renderAt("/settings", <GuestAccessCard settings={access(["year"], true, true)} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
+    await screen.findByText("Guest access saved.");
+    expect(sent).toEqual([{ timeframes: ["year"], heatmap: false, showMore: true }]);
   });
 
   it("says guests see no statistics when no timeframe is chosen", async () => {
@@ -144,7 +155,7 @@ describe("GuestAccessCard", () => {
     expect(screen.getByText("Guests see no statistics.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    expect(sent).toEqual([{ timeframes: [], heatmap: false }]);
+    expect(sent).toEqual([{ timeframes: [], heatmap: false, showMore: false }]);
   });
 
   it("shows the admin a failure with its request id", async () => {

@@ -2736,7 +2736,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
   the stats handler accepts the kind. Done: `go test ./internal/...` green.
 - [x] R2 new guest defaults: `DefaultGuestKinds` = all-time, last 365 and 30 days, year, month; `guest_heatmap`
   seeded true. Test: the seed test reads them back. Done: suite green.
-- [ ] R3 `guest_show_more` (default false): seeded; `GuestAccess.showMore` in the spec, read and written in the same
+- [x] R3 `guest_show_more` (default false): seeded; `GuestAccess.showMore` in the spec, read and written in the same
   transaction; malformed fails closed. Tests: settings service and handler round trip, 400 on a missing field.
 - [ ] R4 `services/period.TopListLimit` (admin: the spec's max; guest: 10, or 25 with show more) and
   `Viewer.topListLimit` (spec first). Tests: period unit tests for each role and setting, viewer handler.
