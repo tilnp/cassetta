@@ -173,6 +173,33 @@ test.describe("on a 1920 × 1080 desktop", () => {
     expect(heatmap.y).toBeCloseTo(stats.y, 0);
   });
 
+  // docs/design.md (Home): with full lists (ten tracks with credits), the whole overview, footer included, fits
+  // a 1920 × 1080 screen without scrolling.
+  test("the overview fits the screen without scrolling", async ({ page }) => {
+    await signIn(page);
+    await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+    await page.goto("/?timeframe=all-time");
+    await expect(
+      page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
+    ).toHaveCount(10);
+    await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
+    // The shell is at least the screen's height (its footer at the bottom), so the content's own height is the
+    // lists' bottom, main's bottom padding and the footer.
+    const height = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      const lists = document.querySelector("[data-geometry='top-tracks']");
+      const footer = document.querySelector("footer");
+      if (!main || !lists || !footer) throw new Error("no overview");
+      return (
+        lists.getBoundingClientRect().bottom +
+        parseFloat(getComputedStyle(main).paddingBottom) +
+        footer.getBoundingClientRect().height
+      );
+    });
+    expect(height).toBeLessThanOrEqual(1080);
+  });
+
   // docs/design.md (Home): the lists 1 : 1 : 1.3 with 24 px gaps, all three as tall as the row.
   test("the top lists are 1 : 1 : 1.3 and of equal height", async ({ page }) => {
     await signIn(page);
@@ -234,6 +261,25 @@ test("the heatmap is one tab stop and the arrows move its day", async ({ page })
   await expect(grid).not.toBeFocused();
   await expect(tooltip).toHaveCount(0);
 });
+
+// fakeTracks is a chart of 60 tracks, each with a two-artist credit (the sub-line every row has).
+async function fakeTracks(route: Route) {
+  const url = new URL(route.request().url());
+  const limit = Number(url.searchParams.get("limit") ?? "10");
+  const tracks = Array.from({ length: limit }, (_, i) => ({
+    rank: i + 1,
+    id: i + 1,
+    name: `Track ${String(i + 1)}`,
+    plays: 100 - i,
+    durationMs: 0,
+    artist: { id: 1, name: "Artist 1" },
+    credit: [
+      { id: 1, name: "Artist 1" },
+      { id: 2, name: "Artist 2" },
+    ],
+  }));
+  await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, tracks } });
+}
 
 async function fakeArtists(route: Route) {
   const url = new URL(route.request().url());

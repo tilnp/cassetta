@@ -2765,8 +2765,9 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
   at once.
 - [x] F10 guest access card: Overview periods, Rewind periods, Revealing details (heatmap, Show more), hints.
   Tests: `GuestAccessCard.test.tsx`.
-- [ ] F11 e2e: home, guest access, skeleton geometry, axe, keyboard, the modal (URL, back, Esc, focus), the overview
+- [x] F11 e2e: home, guest access, skeleton geometry, axe, keyboard, the modal (URL, back, Esc, focus), the overview
   fits 1920 × 1080 without scrolling, no sideways scroll on a phone. Done: `make check` green.
+  Most landed with their slices (F4–F10); this adds the fit: with full lists the content is 1,049 px of 1,080.
 - [ ] F12 screenshots on the owner's data (`local/screenshots/m8b-redesign/`, next to the reference), README and
   handoff; then stop for the owner before the flake check and the history rewrite.
 
