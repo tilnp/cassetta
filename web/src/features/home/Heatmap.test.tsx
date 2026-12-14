@@ -145,6 +145,9 @@ describe("Heatmap", () => {
     style = tip("Sun, 13 Dec 2026: 40 plays");
     expect(parseFloat(style.top)).toBeGreaterThanOrEqual(0);
     expect(style.transform).toBe("translateX(-100%)");
+    // A tooltip is up to about 210 px wide: centring it overflows the first five weeks and the last eight.
+    expect(tip("Mon, 12 Jan 2026: no plays").transform).toBe("none"); // week 5
+    expect(tip("Mon, 2 Nov 2026: no plays").transform).toBe("translateX(-100%)"); // week 47
     // A middle week: centred above.
     style = tip("Mon, 1 Jun 2026: 2 plays");
     expect(style.transform).toBe("translateX(-50%)");
