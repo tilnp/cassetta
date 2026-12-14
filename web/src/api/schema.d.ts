@@ -179,8 +179,8 @@ export interface paths {
         get?: never;
         /**
          * Choose what guests may see
-         * @description The timeframe kinds guests may use and whether they see the heatmap (plays per day), stored together in one
-         *     transaction (ADR-0014). The admin may always use every kind and the heatmap. An empty list of kinds shows
+         * @description The timeframe kinds guests may use, whether they see the heatmap (plays per day) and whether they may load a
+         *     top list's top 25, stored together in one transaction (ADR-0014, ADR-0015 amendment 2026-12-14). The admin may always use every kind and the heatmap. An empty list of kinds shows
          *     guests no statistics. A guest's custom range is whole calendar months, whatever this says. Kinds are stored
          *     and returned in the order of `TimeframeKind`.
          */
@@ -547,6 +547,11 @@ export interface components {
             timeframes: components["schemas"]["TimeframeKind"][];
             /** @description Whether guests see the heatmap, plays per day. */
             heatmap: boolean;
+            /**
+             * @description Whether guests may load a top list's top 25 ("Show more"); without it a guest gets at most a top list's
+             *     top 10 (ADR-0012 amendment 2026-12-14).
+             */
+            showMore: boolean;
         };
         TimezoneRequest: {
             /** @description An IANA zone name, such as Europe/Ljubljana (400 `ianaZone` otherwise). */

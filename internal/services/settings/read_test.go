@@ -82,6 +82,7 @@ type brokenStore struct {
 	guestTimeframes        json.RawMessage
 	guestTimeframesUnset   bool
 	guestHeatmap           json.RawMessage
+	guestShowMore          json.RawMessage
 	syncSchedule           json.RawMessage
 }
 
@@ -105,6 +106,9 @@ func (b brokenStore) Setting(ctx context.Context, key string) (json.RawMessage, 
 	if key == persistence.SettingGuestHeatmap && b.guestHeatmap != nil {
 		return b.guestHeatmap, nil
 	}
+	if key == persistence.SettingGuestShowMore && b.guestShowMore != nil {
+		return b.guestShowMore, nil
+	}
 	if key == persistence.SettingSyncSchedule && b.syncSchedule != nil {
 		return b.syncSchedule, nil
 	}
@@ -126,6 +130,8 @@ func TestReadFailures(t *testing.T) {
 		"guest timeframes unset":      {guestTimeframesUnset: true},
 		"guest heatmap not a bool":    {guestHeatmap: json.RawMessage(`"yes"`)},
 		"guest heatmap null":          {guestHeatmap: json.RawMessage(`null`)},
+		"guest show more not a bool":  {guestShowMore: json.RawMessage(`1`)},
+		"guest show more null":        {guestShowMore: json.RawMessage(`null`)},
 		"sync schedule not an object": {syncSchedule: json.RawMessage(`[]`)},
 		"sync schedule interval 5":    {syncSchedule: json.RawMessage(`{"enabled":true,"intervalHours":5}`)},
 	} {

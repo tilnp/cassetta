@@ -38,16 +38,18 @@ type Settings struct {
 	SyncSchedule SyncSchedule
 }
 
-// GuestAccess is what guests may see (ADR-0014 amendment 2026-12-13).
+// GuestAccess is what guests may see (ADR-0014 amendments 2026-12-13 and 2026-12-14).
 type GuestAccess struct {
 	Timeframes []timeframe.Kind // the kinds guests may use, in canonical order
 	Heatmap    bool             // whether guests see the heatmap (plays per day)
+	ShowMore   bool             // whether guests may load a top list's top 25 (else its top 10)
 }
 
 // GuestAccessInput is a change of the guest access as sent: a nil field is missing.
 type GuestAccessInput struct {
 	Timeframes []string
 	Heatmap    *bool
+	ShowMore   *bool
 }
 
 // Read returns the settings; admin only (errs.ErrUnauthorized). A setting that is missing or malformed is an
@@ -71,14 +73,12 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 		return Settings{}, err
 	}
 	out.GuestAccess.Timeframes = timeframe.Canonical(out.GuestAccess.Timeframes) // an unknown kind shows nothing
-	var heatmap *bool
-	if err := s.read(ctx, persistence.SettingGuestHeatmap, &heatmap); err != nil {
+	if out.GuestAccess.Heatmap, err = s.readBool(ctx, persistence.SettingGuestHeatmap); err != nil {
 		return Settings{}, err
 	}
-	if heatmap == nil {
-		return Settings{}, fmt.Errorf("settings: %s is null", persistence.SettingGuestHeatmap)
+	if out.GuestAccess.ShowMore, err = s.readBool(ctx, persistence.SettingGuestShowMore); err != nil {
+		return Settings{}, err
 	}
-	out.GuestAccess.Heatmap = *heatmap
 	if err := s.read(ctx, persistence.SettingSyncSchedule, &out.SyncSchedule); err != nil {
 		return Settings{}, err
 	}
@@ -88,7 +88,8 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	return out, nil
 }
 
-// SetGuestAccess stores what guests may see (ADR-0014 amendment 2026-12-13), both settings in one transaction, and
+// SetGuestAccess stores what guests may see (ADR-0014 amendments 2026-12-13 and 2026-12-14), its three settings in one
+// transaction, and
 // returns it with the kinds in canonical order; admin only. A missing field is a *errs.ValidationError naming it
 // ("required"), an unknown kind names its item ("enum"), a repeated one "uniqueItems"; an empty list of kinds is
 // allowed (guests see no statistics). Access isn't statistics: the change bumps no db_generation.
@@ -102,6 +103,9 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 	}
 	if in.Heatmap == nil {
 		fields = append(fields, errs.FieldError{Path: "/heatmap", Rule: "required"})
+	}
+	if in.ShowMore == nil {
+		fields = append(fields, errs.FieldError{Path: "/showMore", Rule: "required"})
 	}
 	seen := make(map[timeframe.Kind]bool, len(in.Timeframes))
 	list := make([]timeframe.Kind, 0, len(in.Timeframes))
@@ -120,17 +124,15 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 	if len(fields) > 0 {
 		return GuestAccess{}, &errs.ValidationError{Fields: fields}
 	}
-	out := GuestAccess{Timeframes: timeframe.Canonical(list), Heatmap: *in.Heatmap}
+	out := GuestAccess{Timeframes: timeframe.Canonical(list), Heatmap: *in.Heatmap, ShowMore: *in.ShowMore}
 	kinds, err := json.Marshal(out.Timeframes)
 	if err != nil {
 		return GuestAccess{}, fmt.Errorf("settings: %w", err)
 	}
-	heatmap, err := json.Marshal(out.Heatmap)
-	if err != nil {
-		return GuestAccess{}, fmt.Errorf("settings: %w", err)
-	}
 	if err := s.store.SetSettings(ctx, map[string]json.RawMessage{
-		persistence.SettingGuestTimeframes: kinds, persistence.SettingGuestHeatmap: heatmap,
+		persistence.SettingGuestTimeframes: kinds,
+		persistence.SettingGuestHeatmap:    mustJSON(out.Heatmap),
+		persistence.SettingGuestShowMore:   mustJSON(out.ShowMore),
 	}); err != nil {
 		return GuestAccess{}, fmt.Errorf("settings: store the guest access: %w", err)
 	}
@@ -150,4 +152,16 @@ func (s *Service) read(ctx context.Context, key string, v any) error {
 		return fmt.Errorf("settings: %s is malformed (%T)", key, err) // the error text may quote the value
 	}
 	return nil
+}
+
+// readBool reads a JSON boolean setting; null is an internal error like a malformed one.
+func (s *Service) readBool(ctx context.Context, key string) (bool, error) {
+	var v *bool
+	if err := s.read(ctx, key, &v); err != nil {
+		return false, err
+	}
+	if v == nil {
+		return false, fmt.Errorf("settings: %s is null", key)
+	}
+	return *v, nil
 }

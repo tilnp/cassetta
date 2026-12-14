@@ -20,6 +20,9 @@ const (
 	// SettingGuestHeatmap is whether guests may see the heatmap, plays per day (a JSON boolean; ADR-0014 amendment
 	// 2026-12-13).
 	SettingGuestHeatmap = "guest_heatmap"
+	// SettingGuestShowMore is whether guests may load a top list's top 25, not only its top 10 (a JSON boolean;
+	// ADR-0012 amendment 2026-12-14).
+	SettingGuestShowMore = "guest_show_more"
 	// SettingSyncSchedule is whether and how often the ListenBrainz sync runs (ADR-0017): {enabled, intervalHours}.
 	SettingSyncSchedule = "sync_schedule"
 	// SettingAdminCredential is the SHA-256 of the admin's configured hash (ADR-0015): another one at startup ends

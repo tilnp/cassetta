@@ -75,7 +75,7 @@ func setGuestKinds(t *testing.T, store *sqlite.Store, kinds ...string) {
 	if kinds == nil {
 		kinds = []string{} // none shown
 	}
-	if _, err := settings.NewService(store).SetGuestAccess(asAdmin(t), settings.GuestAccessInput{Timeframes: kinds, Heatmap: new(bool)}); err != nil {
+	if _, err := settings.NewService(store).SetGuestAccess(asAdmin(t), settings.GuestAccessInput{Timeframes: kinds, Heatmap: new(bool), ShowMore: new(bool)}); err != nil {
 		t.Fatal(err)
 	}
 }

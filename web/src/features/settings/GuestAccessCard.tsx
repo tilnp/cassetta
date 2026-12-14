@@ -34,6 +34,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
     () => new Set(settings?.guestAccess.timeframes ?? DEFAULT_KINDS),
   );
   const [heatmap, setHeatmap] = useState(settings?.guestAccess.heatmap ?? false);
+  const showMore = settings?.guestAccess.showMore ?? false;
   const save = useSaveGuestAccess();
   const admin = useIsAdmin();
 
@@ -43,6 +44,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
     save.mutate({
       timeframes: TIMEFRAME_KINDS.map(([k]) => k).filter((k) => chosen.has(k)),
       heatmap,
+      showMore,
     });
   }
 

@@ -46,7 +46,7 @@ func (s strictServer) SetGuestAccess(ctx context.Context, req gen.SetGuestAccess
 	if req.Body == nil { // the validator requires the body; never reached
 		return nil, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "required"}}}
 	}
-	in := settings.GuestAccessInput{Heatmap: &req.Body.Heatmap}
+	in := settings.GuestAccessInput{Heatmap: &req.Body.Heatmap, ShowMore: &req.Body.ShowMore}
 	if req.Body.Timeframes != nil {
 		in.Timeframes = make([]string, len(req.Body.Timeframes))
 		for i, k := range req.Body.Timeframes {
@@ -61,7 +61,7 @@ func (s strictServer) SetGuestAccess(ctx context.Context, req gen.SetGuestAccess
 }
 
 func guestAccessOut(ga settings.GuestAccess) gen.GuestAccess {
-	return gen.GuestAccess{Timeframes: kindsOut(ga.Timeframes), Heatmap: ga.Heatmap}
+	return gen.GuestAccess{Timeframes: kindsOut(ga.Timeframes), Heatmap: ga.Heatmap, ShowMore: ga.ShowMore}
 }
 
 // kindsOut is a list of timeframe kinds in the API's form; never nil (an empty list is [], not null).

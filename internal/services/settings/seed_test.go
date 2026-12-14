@@ -38,6 +38,7 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingNeverSplit:      `["Tyler, The Creator","Earth, Wind & Fire","Crosby, Stills, Nash & Young"]`,
 		persistence.SettingGuestTimeframes: `["last-30-days","last-365-days","month","year","all-time"]`,
 		persistence.SettingGuestHeatmap:    `true`,
+		persistence.SettingGuestShowMore:   `false`,
 		persistence.SettingSyncSchedule:    `{"enabled":true,"intervalHours":6}`,
 	}
 	if len(got) != len(want) {
