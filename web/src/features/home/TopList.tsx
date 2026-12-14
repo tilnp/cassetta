@@ -298,11 +298,15 @@ function ShowMore({ kind }: { kind: ChartKind }) {
       data-show-more={kind}
       className="text-muted hover:text-fg -mr-1.5 h-6 rounded-md px-1.5 text-[13px] font-medium"
       onClick={() => {
-        setParams((p) => {
-          const next = new URLSearchParams(p);
-          next.set("top", kind);
-          return next;
-        });
+        // The state says the page opened the dialog, so closing it goes back (docs/design.md, URL state).
+        setParams(
+          (p) => {
+            const next = new URLSearchParams(p);
+            next.set("top", kind);
+            return next;
+          },
+          { state: { top: kind } },
+        );
       }}
     >
       Show more <span className="sr-only">{title.toLowerCase()}</span>

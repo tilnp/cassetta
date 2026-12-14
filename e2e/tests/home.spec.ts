@@ -263,6 +263,85 @@ test("Show more is in the list's header and opens the top 25 by the address", as
   await expect(list.getByRole("link", { name: /View all/ })).toHaveCount(0);
 });
 
+test("the top 25 opens from Show more; Esc, back and the close button close it", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+  await page.goto("/?timeframe=all-time");
+  const more = page
+    .getByRole("region", { name: "Top artists" })
+    .getByRole("button", { name: "Show more top artists" });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Top artists All time" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\?timeframe=all-time&top=artists$/);
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await expect(dialog.getByRole("listitem")).toHaveCount(25);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\?timeframe=all-time$/);
+  await expect(more).toBeFocused();
+
+  // Back closes it; forward or a reload opens it again.
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await page.goForward();
+  await expect(dialog).toBeVisible();
+  await page.reload();
+  await expect(dialog).toBeVisible();
+  // Opened by the address, closing removes the parameter in place.
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\?timeframe=all-time$/);
+});
+
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`the top 25 at ${String(viewport.width)} px`, () => {
+    test.use({ viewport });
+
+    // docs/design.md ("Show more"): three columns of equal height and width (5 | 10 | 10) on a desktop; full screen
+    // and one column on a phone.
+    test("its columns follow the screen", async ({ page }) => {
+      await signIn(page);
+      await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+      await page.goto("/?timeframe=all-time&top=artists");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      const columns = await dialog
+        .locator("ol")
+        .evaluateAll((ols) => ols.map((ol) => ol.getBoundingClientRect().toJSON() as Box));
+      expect(columns).toHaveLength(3);
+      const [first, second, third] = columns as [Box, Box, Box];
+      const box = await dialog.boundingBox();
+      if (!box) throw new Error("no dialog");
+      if (viewport.width >= 1024) {
+        expect(second.width).toBeCloseTo(first.width, 0);
+        expect(third.width).toBeCloseTo(first.width, 0);
+        expect(first.height).toBeCloseTo(second.height, 0);
+        expect(third.height).toBeCloseTo(second.height, 0);
+        expect(second.y).toBeCloseTo(first.y, 0);
+        // As tall as its content (the header and the columns), not stretched to the screen.
+        expect(box.height).toBeLessThan(viewport.height - 64 - 100);
+      } else {
+        expect(box.width).toBeCloseTo(viewport.width, 0);
+        expect(box.height).toBeCloseTo(viewport.height, 0);
+        expect(second.x).toBeCloseTo(first.x, 0);
+        expect(second.y).toBeGreaterThan(first.y + first.height - 1);
+        const width = await page.evaluate(() => document.documentElement.scrollWidth);
+        expect(width).toBeLessThanOrEqual(viewport.width);
+      }
+    });
+  });
+}
+
 // ADR-0005: the overview's skeleton is its loaded layout. A list's length follows its data
 // (the export has 1 artist, the skeleton 10 rows), so a list card keeps its place and width, not its height; on a
 // phone the cards stack, so only the first card's top is fixed.

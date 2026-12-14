@@ -16,6 +16,7 @@ const adminPages: [string, string][] = [
   ["/", "Overview"],
   ["/?timeframe=all-time", "Overview"],
   ["/?timeframe=custom&from=2023-11-01&to=2023-11-30", "Overview"],
+  ["/?timeframe=all-time&top=artists", "Overview"], // the top 25 dialog
   ["/settings", "Settings"],
   ["/settings?job=1#data", "Settings"], // the import's report in Settings › Data
 ];
