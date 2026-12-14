@@ -31,12 +31,12 @@ func TestViewerThroughTheAPI(t *testing.T) {
 	svc := period.NewService(store, period.Options{Now: func() time.Time { return now }})
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Viewer: svc})
 	if code, body := getViewer(t, h, false); code != 200 ||
-		body != `{"customRangeWholeMonths":true,"heatmap":true,"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"2025-03-15"}` {
+		body != `{"customRangeWholeMonths":true,"heatmap":true,"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"2025-03-15","topListLimit":10}` {
 		t.Fatalf("a guest: %d %s", code, body)
 	}
 	all := `["last-24-hours","last-7-days","last-30-days","last-365-days","day","week","month","year","custom","all-time"]`
 	if code, body := getViewer(t, h, true); code != 200 ||
-		body != `{"customRangeWholeMonths":false,"heatmap":true,"timeframes":`+all+`,"today":"2025-03-15"}` {
+		body != `{"customRangeWholeMonths":false,"heatmap":true,"timeframes":`+all+`,"today":"2025-03-15","topListLimit":500}` {
 		t.Fatalf("the admin: %d %s", code, body)
 	}
 }

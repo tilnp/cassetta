@@ -33,6 +33,7 @@ export function totals(over: Partial<Schemas["Totals"]> = {}): Schemas["Totals"]
 export function viewer(over: Partial<Schemas["Viewer"]> = {}): Schemas["Viewer"] {
   return {
     timeframes: [
+      "last-24-hours",
       "last-7-days",
       "last-30-days",
       "last-365-days",
@@ -45,6 +46,7 @@ export function viewer(over: Partial<Schemas["Viewer"]> = {}): Schemas["Viewer"]
     ],
     heatmap: true,
     customRangeWholeMonths: false,
+    topListLimit: 500,
     today: "2026-12-13",
     ...over,
   };

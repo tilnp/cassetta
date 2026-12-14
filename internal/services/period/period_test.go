@@ -263,20 +263,27 @@ func TestViewer(t *testing.T) {
 	store := seeded(t)
 	svc := period.NewService(store, at("2025-03-14T12:00:00Z"))
 	got, err := svc.Viewer(asAdmin(t))
-	if want := (period.Viewer{Timeframes: timeframe.Kinds(), Heatmap: true, Today: day(t, "2025-03-14")}); err != nil || !reflect.DeepEqual(got, want) {
+	if want := (period.Viewer{
+		Timeframes: timeframe.Kinds(), Heatmap: true, TopListLimit: period.MaxTopListLimit, Today: day(t, "2025-03-14"),
+	}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
 	}
 	got, err = svc.Viewer(t.Context())
 	want := period.Viewer{
-		Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, CustomRangeWholeMonths: true, Today: day(t, "2025-03-14"),
+		Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, CustomRangeWholeMonths: true, TopListLimit: 10,
+		Today: day(t, "2025-03-14"),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
 	}
 	setGuestKinds(t, store, "custom", "day")
 	setGuestHeatmap(t, store, true)
+	setGuestShowMore(t, store, `true`)
 	got, err = svc.Viewer(t.Context())
-	want = period.Viewer{Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true, Today: day(t, "2025-03-14")}
+	want = period.Viewer{
+		Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true,
+		TopListLimit: 25, Today: day(t, "2025-03-14"),
+	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, changed: %+v, %v; want %+v", got, err, want)
 	}
@@ -360,5 +367,50 @@ func TestViewerFailsClosed(t *testing.T) {
 	bad := oneBroken{SettingsStore: store, key: persistence.SettingTimezone, value: json.RawMessage(`"Mars/Olympus"`)}
 	if v, err := period.NewService(bad, period.Options{}).Viewer(asAdmin(t)); err == nil {
 		t.Fatalf("a zone this binary doesn't know: %+v, want an error", v)
+	}
+}
+
+func setGuestShowMore(t *testing.T, store *sqlite.Store, value string) {
+	t.Helper()
+	if err := store.SetSetting(t.Context(), persistence.SettingGuestShowMore, json.RawMessage(value)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A top list's cap (ADR-0012 amendment 2026-12-14): the admin's is the API's maximum, a guest's 10, or 25 with
+// guest_show_more. An unreadable setting fails closed for a guest (an error, never a cap), and isn't read for the
+// admin.
+func TestTopListLimit(t *testing.T) {
+	store := seeded(t)
+	svc := period.NewService(store, period.Options{})
+	limit := func(ctx context.Context) int {
+		t.Helper()
+		n, err := svc.TopListLimit(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := limit(asAdmin(t)); n != 500 {
+		t.Fatalf("the admin: %d", n)
+	}
+	if n := limit(t.Context()); n != 10 {
+		t.Fatalf("a guest, by default: %d, want 10", n)
+	}
+	setGuestShowMore(t, store, `true`)
+	if n := limit(t.Context()); n != 25 {
+		t.Fatalf("a guest with show more: %d, want 25", n)
+	}
+	for _, bad := range []string{`null`, `"yes"`, `1`} {
+		setGuestShowMore(t, store, bad)
+		if n, err := svc.TopListLimit(t.Context()); err == nil || errors.Is(err, errs.ErrForbidden) {
+			t.Fatalf("a guest, guest_show_more %s: %d, %v; want an error (a 500)", bad, n, err)
+		}
+		if v, err := svc.Viewer(t.Context()); err == nil {
+			t.Fatalf("a guest's viewer, guest_show_more %s: %+v, want an error", bad, v)
+		}
+		if n := limit(asAdmin(t)); n != period.MaxTopListLimit {
+			t.Fatalf("the admin, guest_show_more %s: %d", bad, n)
+		}
 	}
 }
