@@ -7,6 +7,7 @@ import type { Schemas } from "../../api/client";
 import { problem, useViewer } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
+import { shownText } from "../../test/text";
 import type { Timeframe } from "../../timeframes";
 import { initials, TopList } from "./TopList";
 
@@ -54,6 +55,9 @@ describe("TopList", () => {
     expect(items[0]).toHaveAttribute("data-lead", "true");
     expect(items[0]).toHaveTextContent("Artist 1");
     expect(items[0]).toHaveTextContent("999 plays");
+    // docs/design.md (ranked rows): the unit is shown on every entry, not only announced.
+    expect(shownText(items[0])).toMatch(/999 plays$/);
+    expect(shownText(items[4])).toMatch(/995 plays$/);
     expect(items[1]).toHaveTextContent("02");
     expect(items[1]).toHaveTextContent("Artist 2");
     expect(within(region).queryByRole("link", { name: /View all/ })).toBeNull();
@@ -84,7 +88,7 @@ describe("TopList", () => {
               rank: 2,
               id: 2,
               name: "Untitled track",
-              plays: 3,
+              plays: 1,
               durationMs: 0,
               artist: { id: 11, name: "Solo" },
               credit: [],
@@ -101,6 +105,8 @@ describe("TopList", () => {
     expect(items[0]).toHaveTextContent("Good Life");
     expect(items[0]).toHaveTextContent("OneRepublic, Guest");
     expect(items[1]).toHaveTextContent("Solo");
+    expect(shownText(items[0])).toMatch(/124 plays$/);
+    expect(shownText(items[1])).toMatch(/Solo1 play$/);
     expect(within(region).queryByRole("button", { name: /^Show more/ })).toBeNull();
   });
 
@@ -128,6 +134,7 @@ describe("TopList", () => {
     const lead = (await within(card("Top albums")).findAllByRole("listitem"))[0];
     expect(lead).toHaveTextContent("Waking Up");
     expect(lead).toHaveTextContent("OneRepublic");
+    expect(shownText(lead)).toMatch(/50 plays$/);
   });
 
   // docs/design.md ("Show more"): a header button, when the list has more than it shows and the viewer may load the

@@ -2835,7 +2835,7 @@ Three small changes to the top lists, test first. Re-checked against ADR-0005 (s
 ADR-0012 (no change to what a guest sees) and docs/design.md (updated first); no API change. The art layout is
 option A (owner, 2026-12-15): the text over the art on a dark bottom gradient.
 
-- [ ] H1 plays with their unit on every entry ("1,234 plays", "1 play"), rows and lead tiles, overview and dialog.
+- [x] H1 plays with their unit on every entry ("1,234 plays", "1 play"), rows and lead tiles, overview and dialog.
   Tests: `TopList.test.tsx` and `TopModal.test.tsx` (the unit is visible text, not `sr-only`; "1 play"). Done: web
   suite green.
 - [ ] H2 no rank numbers on the overview's top artists and top albums (rows and the lead tile's hidden rank); the

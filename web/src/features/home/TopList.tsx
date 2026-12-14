@@ -122,13 +122,9 @@ function rank(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-function plays(n: number) {
-  return (
-    <>
-      {formatCount(n)}
-      <span className="sr-only"> {n === 1 ? "play" : "plays"}</span>
-    </>
-  );
+// plays is an entry's count with its unit, shown on every entry (docs/design.md, ranked rows): "1,234 plays".
+function plays(n: number): string {
+  return `${formatCount(n)} ${n === 1 ? "play" : "plays"}`;
 }
 
 // RankedRow is a chart entry (docs/design.md): rank, cover placeholder, name over its sub-line, plays.
