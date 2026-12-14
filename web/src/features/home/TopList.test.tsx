@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -146,6 +147,46 @@ describe("TopList", () => {
     // Again, with the entries already loaded: focus moves to the 11th all the same.
     await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
     expect(within(region).getAllByRole("listitem")[10]).toHaveFocus();
+  });
+
+  it("starts collapsed and silent in each timeframe it moves to, even one it showed more of", async () => {
+    serveArtists(1204);
+    function Switcher() {
+      const [tf, setTf] = useState<Timeframe>(month);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setTf({
+                kind: "month",
+                anchor: tf.kind === "month" && tf.anchor === "2026-12" ? "2026-11" : "2026-12",
+              });
+            }}
+          >
+            Switch
+          </button>
+          <TopList kind="artists" timeframe={tf} />
+        </>
+      );
+    }
+    renderAt("/", <Switcher />);
+    const region = card("Top artists");
+    await within(region).findByText("Artist 1");
+    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
+    expect(await within(region).findByText("Artist 50")).toBeInTheDocument();
+    await userEvent.click(within(region).getByRole("button", { name: "Show less" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Switch" })); // November
+    await within(region).findByText("Artist 1");
+    expect(within(region).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(region).getByRole("status")).toBeEmptyDOMElement();
+
+    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
+    expect(await within(region).findByText("Artist 50")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Switch" })); // December again
+    expect(within(region).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(region).getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("shows only what the chart has beyond ten, with skeleton rows while it loads", async () => {
