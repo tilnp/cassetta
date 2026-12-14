@@ -114,13 +114,27 @@ describe("TopModal", () => {
     });
   });
 
-  it("shows the tracks five rows in the first column, no lead tile", async () => {
+  // docs/design.md ("Show more"): every list's #1 is the lead tile with its big picture, the tracks' too; on the
+  // overview the tracks' #1 stays a row like the others.
+  it("shows the tracks' #1 as the lead tile in the first column, unlike the overview's row", async () => {
     renderOverview("/?timeframe=last-30-days&top=tracks");
     expect(await screen.findByRole("dialog", { name: /^Top tracks/ })).toBeVisible();
     await waitFor(() => {
       expect(dialog().querySelectorAll("li").length).toBeGreaterThan(0);
     });
-    expect(dialog().querySelector("[data-lead]")).toBeNull();
+    const first = within(columns()[0] as HTMLElement).getAllByRole("listitem");
+    expect(first[0]).toHaveAttribute("data-lead", "true");
+    expect(dialog().querySelectorAll("[data-lead]")).toHaveLength(1);
+    const card = screen.getByRole("region", { name: "Top tracks", hidden: true });
+    expect(card.querySelector("[data-lead]")).toBeNull();
+  });
+
+  it("holds the tracks' lead skeleton in the dialog while they load", async () => {
+    server.use(http.get("/api/stats/top-tracks", () => new Promise<never>(() => undefined)));
+    renderOverview("/?timeframe=last-30-days&top=tracks");
+    await screen.findByRole("dialog");
+    expect(dialog().querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
+    expect(dialog().querySelectorAll("[data-skeleton='top-row']")).toHaveLength(24);
   });
 
   it("removes a list the viewer may not open from the address", async () => {
