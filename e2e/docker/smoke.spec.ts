@@ -40,14 +40,20 @@ test("setup → import → the overview, in the container", async ({ page, brows
   await expect(page.getByRole("region", { name: "All time" })).toContainText("Plays3");
   await page.goto("/?timeframe=all-time");
   await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
-  await expect(page.getByRole("grid", { name: "Plays per day, the last 53 weeks" })).toBeVisible();
+  // As many weeks as fit the card (docs/design.md, Heatmap).
+  await expect(
+    page.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ }),
+  ).toBeVisible();
   await expectAccessible(page);
 
-  // A guest (a fresh context: no session) sees the all-time stats, not the heatmap (off by default).
+  // A guest (a fresh context: no session) sees the all-time stats and the heatmap (on by default for a new
+  // installation, ADR-0014 amendment 2026-12-14).
   const guest = await browser.newPage();
   await guest.goto("/?timeframe=all-time");
   await expect(guest.getByRole("region", { name: "All time" })).toContainText("Plays3");
   await expect(guest.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
-  await expect(guest.getByRole("region", { name: "Activity" })).toHaveCount(0);
+  await expect(
+    guest.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ }),
+  ).toBeVisible();
   await guest.close();
 });
