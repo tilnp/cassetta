@@ -16,6 +16,7 @@ import { Heatmap, HeatmapSkeleton } from "./Heatmap";
 import { StatsBlock } from "./StatsBlock";
 import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
 import { ListCard, ListSkeleton, TopList, type ChartKind } from "./TopList";
+import { TopModal } from "./TopModal";
 
 const ALL_TIME = { timeframe: "all-time" } as const;
 
@@ -257,6 +258,7 @@ export function HomePage() {
       )}
       <TimeframePicker viewer={viewer.data} value={timeframe} />
       <Lists timeframe={timeframe} />
+      <TopModal viewer={viewer.data} timeframe={timeframe} />
     </Page>
   );
 }

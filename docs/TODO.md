@@ -2758,7 +2758,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] F6 top row: stats 2 : heatmap 3 from 1280 px, stats full width without the heatmap. Tests: `HomePage.test.tsx`.
 - [x] F7 top lists: 5 / 5 / 10 equal-height columns 1 : 1 : 1.3, the lead cover filling, "Show more" in the header
   when `topListLimit` ≥ 25 and more exist. Tests: `TopList.test.tsx`.
-- [ ] F8 the top-25 modal: `?top=kind`, columns 5 | 10 | 10, phone one column, Esc/close/back, focus to the close
+- [x] F8 the top-25 modal: `?top=kind`, columns 5 | 10 | 10, phone one column, Esc/close/back, focus to the close
   button and back to Show more, loading/error/empty. Tests: `TopModal.test.tsx`.
 - [x] F9 remove the "View all" pages and the `/top/:kind` route. Tests: route test (`/top/artists` is not found).
   F1, F2 and F9 landed in one commit: the overview's kinds broke the picker's and the full chart's calendar tests
