@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import type { Schemas } from "../../api/client";
@@ -75,6 +76,30 @@ describe("TopPage", () => {
     expect(pager.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
     expect(pager.getByRole("link", { name: "Page 25" })).toBeInTheDocument();
     expect(screen.getByText("1,204 artists")).toBeInTheDocument();
+  });
+
+  it("keeps the page and focus on the pager while the next page loads", async () => {
+    serveArtists(120);
+    renderAt("/top/artists?timeframe=year&anchor=2026");
+    const pager = within(await screen.findByRole("navigation", { name: "Pages" }));
+    expect(screen.getByText("Artist 1")).toBeInTheDocument();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    server.use(
+      http.get("/api/stats/top-artists", async () => {
+        await held;
+        return HttpResponse.json({ timeframe: tf, total: 120, artists: [] });
+      }),
+    );
+    const next = pager.getByRole("link", { name: "Next page" });
+    await userEvent.click(next);
+    // Page 1 stays (busy) until page 2 arrives: the pager, and the focused link with it, stay put.
+    expect(screen.getByText("Artist 1")).toBeInTheDocument();
+    expect(next).toBeInTheDocument();
+    expect(next).toHaveFocus();
+    release();
   });
 
   it("says one entry in the singular", async () => {
