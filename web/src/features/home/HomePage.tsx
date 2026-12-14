@@ -98,7 +98,7 @@ function Activity({
   const id = useId();
   if (heatmap.isError) {
     return (
-      <Card title="Activity" headingId={id}>
+      <Card title="Activity" headingId={id} dense>
         <ErrorView error={heatmap.error} onRetry={() => void heatmap.refetch()} />
       </Card>
     );
@@ -122,7 +122,8 @@ function Activity({
 }
 
 // TopRow is the all-time stats and the heatmap (docs/design.md, Home): 2 : 3 with a 32 px gap from 1280 px, stacked
-// below; the stats take the row alone when there is no heatmap. 32 px down to the picker (the page's 24 and 8).
+// below; the stats take the row alone when there is no heatmap. 24 px down to the picker (the page's 16 and 8), 16
+// from the picker to the lists, so the overview fits a maximized browser on a 1920 × 1080 screen.
 // minmax(0, …): the heatmap's grid before it is measured never widens its track.
 function TopRow({ heatmap, children }: { heatmap: boolean; children: ReactNode }) {
   return (
@@ -211,7 +212,7 @@ export function HomePage() {
   if (viewer.isPending) {
     return (
       <Page title="Overview" wide>
-        <div aria-busy="true" className="flex flex-col gap-6">
+        <div aria-busy="true" className="flex flex-col gap-4">
           <Loading label="the overview" />
           <TopRow heatmap>
             <StatsBlock />
