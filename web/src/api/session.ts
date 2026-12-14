@@ -31,7 +31,7 @@ export function useIsAdmin(): boolean {
 
 // After the role changes, every cached answer may differ (a guest's charts leave hidden artists out): drop them all
 // but the session itself, which is set to the new role.
-function switchRole(client: QueryClient, session: Schemas["Session"]) {
+export function switchRole(client: QueryClient, session: Schemas["Session"]) {
   client.setQueryData(sessionKey, session);
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
 }

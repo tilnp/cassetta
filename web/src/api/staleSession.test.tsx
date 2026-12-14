@@ -4,6 +4,7 @@ import { http } from "msw";
 
 import { problem, useSession, useSetup, useSyncs } from "../test/handlers";
 import { renderAt } from "../test/render";
+import { viewerKey } from "./viewer";
 import { server } from "../test/server";
 
 // Review finding 1: a session that ended on the server (idle timeout, a password change, another tab's sign-out)
@@ -23,6 +24,24 @@ describe("a session that has ended on the server", () => {
     });
     expect(screen.queryByRole("region", { name: "ListenBrainz account" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  });
+
+  it("drops the admin's cached answers with the role, the viewer's kinds among them", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSyncs();
+    server.use(http.get("/api/settings", () => problem(401)));
+    const { client } = renderAt("/settings");
+    client.setQueryData(viewerKey, { timeframes: ["day"], heatmap: true });
+    client.setQueryData(["stats", "artists", { timeframe: "all-time" }, 10, 0], {
+      total: 1,
+      rows: [],
+    });
+    await screen.findByRole("link", { name: "Sign in" });
+    expect(client.getQueryData(viewerKey)).toBeUndefined();
+    expect(
+      client.getQueryData(["stats", "artists", { timeframe: "all-time" }, 10, 0]),
+    ).toBeUndefined();
   });
 
   it("does the same on a mutation's 401", async () => {
