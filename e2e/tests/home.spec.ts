@@ -19,23 +19,11 @@ test("the picker works with the keyboard", async ({ page }) => {
   await year.focus();
   await page.keyboard.press("Enter");
   await expect(year).toHaveAttribute("aria-current", "true");
-  await expect(page).toHaveURL(/timeframe=year/);
-
-  const thisYear = new Date().getFullYear();
-  await page.getByRole("button", { name: "Previous year" }).focus();
+  await expect(page).toHaveURL(/timeframe=last-365-days/);
+  await expect(page.getByRole("button", { name: /^Previous|^Next/ })).toHaveCount(0);
+  await press(page, "Day", "Shift+Tab", "Shift+Tab", "Shift+Tab");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`anchor=${String(thisYear - 1)}`));
-
-  // The stepper's middle is a native input: a typed year is the period once Enter commits it, and focus stays.
-  const input = page.getByRole("spinbutton", { name: "Year" });
-  await input.focus();
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type("2023");
-  await expect(page).toHaveURL(new RegExp(`anchor=${String(thisYear - 1)}`));
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/anchor=2023/);
-  await expect(input).toBeFocused();
-  await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
+  await expect(page).toHaveURL(/timeframe=last-24-hours/);
 
   // The custom row: dates typed into the inputs, then Apply.
   const custom = picker(page).getByRole("link", { name: "Custom" });
@@ -52,16 +40,20 @@ test("the picker works with the keyboard", async ({ page }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("the picker is a dropdown", async ({ page }) => {
+  test("the picker's six segments share the width, all visible", async ({ page }) => {
     await signIn(page);
     await page.goto("/?timeframe=all-time");
-    const select = page.getByRole("combobox", { name: "Timeframe" });
-    await expect(select).toBeVisible();
-    await expect(picker(page)).toBeHidden();
-    await select.focus();
-    await select.selectOption({ label: "Any year" });
-    await expect(page).toHaveURL(/timeframe=year/);
-    await expect(page.getByRole("button", { name: "Previous year" })).toBeVisible();
+    const links = picker(page).getByRole("link");
+    await expect(links).toHaveCount(6);
+    for (const link of await links.all()) {
+      const box = await link.boundingBox();
+      expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+    }
+    await expect(page.getByRole("combobox", { name: "Timeframe" })).toHaveCount(0);
+    await picker(page).getByRole("link", { name: "Year" }).click();
+    await expect(page).toHaveURL(/timeframe=last-365-days/);
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(390);
   });
 });
 
@@ -112,12 +104,10 @@ test.describe("on a phone, with long names", () => {
         },
       }),
     );
-    for (const path of ["/?timeframe=all-time", "/top/artists?timeframe=all-time"]) {
-      await page.goto(path);
-      await expect(page.getByText(long).first()).toBeVisible();
-      const width = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(width, path).toBeLessThanOrEqual(390);
-    }
+    await page.goto("/?timeframe=all-time");
+    await expect(page.getByText(long).first()).toBeVisible();
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width).toBeLessThanOrEqual(390);
   });
 });
 
@@ -182,21 +172,17 @@ test("Show more and Show less with the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(list.getByRole("listitem")).toHaveCount(10);
   await expect(list.getByRole("status")).toHaveText("Showing 10 of 60 artists");
-
-  await list.getByRole("link", { name: "View all artists" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { level: 1, name: "Top artists" })).toBeVisible();
-  await expect(page).toHaveURL(/\/top\/artists\?timeframe=all-time/);
+  await expect(list.getByRole("link", { name: /View all/ })).toHaveCount(0);
 });
 
-// ADR-0005: the overview's and the full chart's skeletons are their loaded layouts. A list's length follows its data
+// ADR-0005: the overview's skeleton is its loaded layout. A list's length follows its data
 // (the export has 1 artist, the skeleton 10 rows), so a list card keeps its place and width, not its height; on a
 // phone the cards stack, so only the first card's top is fixed.
 function fixedParts(boxes: Record<string, Box>, stacked: boolean): Record<string, Box> {
   return Object.fromEntries(
     Object.entries(boxes).map(([name, b]) => {
       if (!name.startsWith("top-")) return [name, b];
-      const keepY = !stacked || name === "top-artists" || name === "top-page";
+      const keepY = !stacked || name === "top-artists";
       return [name, { ...b, height: 0, y: keepY ? b.y : 0 }];
     }),
   );
@@ -232,21 +218,5 @@ for (const viewport of [
         });
       });
     }
-
-    test("the full chart's skeleton has the loaded layout", async ({ page }) => {
-      await signIn(page);
-      const got = await skeletonGeometry(
-        page,
-        "/top/tracks?timeframe=all-time",
-        /\/api\/stats\//,
-        async () => {
-          await expect(page.getByRole("region", { name: "Top tracks" })).toContainText("Song 1");
-        },
-      );
-      expectSameGeometry({
-        loading: fixedParts(got.loading, stacked),
-        ready: fixedParts(got.ready, stacked),
-      });
-    });
   });
 }

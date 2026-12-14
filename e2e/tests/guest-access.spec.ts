@@ -29,7 +29,12 @@ test.describe.configure({ mode: "serial" });
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
   await signIn(page);
-  await setGuestAccess(page.request, ["month", "year", "all-time"], false); // the default
+  // the defaults (ADR-0014 amendment 2026-12-14)
+  await setGuestAccess(
+    page.request,
+    ["last-30-days", "last-365-days", "month", "year", "all-time"],
+    true,
+  );
   await page.close();
 });
 
@@ -39,9 +44,9 @@ test("a guest sees only the allowed periods, no heatmap and no streak dates", as
 }) => {
   const admin = await browser.newPage();
   await signIn(admin);
-  await setGuestAccess(admin.request, ["year", "all-time"], false);
+  await setGuestAccess(admin.request, ["last-365-days", "year", "all-time"], false);
 
-  await page.goto("/?timeframe=year&anchor=2023");
+  await page.goto("/?timeframe=all-time");
   await expect(picker(page).getByRole("link")).toHaveText(["Year", "All"]);
   const stats = page.getByRole("region", { name: "All time" });
   await expect(stats).toContainText("Plays3");
@@ -50,15 +55,16 @@ test("a guest sees only the allowed periods, no heatmap and no streak dates", as
   await expect(page.getByRole("region", { name: "Activity" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
 
-  // A kind the guest may not use falls back to the default in the page, and the server refuses it anyway.
-  await page.goto("/?timeframe=day&anchor=2023-11-14");
-  await expect(picker(page).getByRole("link", { name: "Year" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  expect(
-    (await page.request.get("/api/stats/totals?timeframe=day&anchor=2023-11-14")).status(),
-  ).toBe(403);
+  // A kind the guest may not use, or a calendar kind (Rewind's), falls back to the default in the page, and the
+  // server refuses one the guest may not use anyway.
+  for (const search of ["?timeframe=last-7-days", "?timeframe=year&anchor=2023"]) {
+    await page.goto(`/${search}`);
+    await expect(picker(page).getByRole("link", { name: "Year" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  }
+  expect((await page.request.get("/api/stats/totals?timeframe=last-7-days")).status()).toBe(403);
   expect((await page.request.get("/api/stats/heatmap?timeframe=all-time")).status()).toBe(403);
 
   // No admin control on the guest's pages: Settings is appearance and "Sign in" only.
@@ -74,7 +80,7 @@ test("a guest sees only the allowed periods, no heatmap and no streak dates", as
 test("with the heatmap on, a guest sees it and the streak dates", async ({ browser, page }) => {
   const admin = await browser.newPage();
   await signIn(admin);
-  await setGuestAccess(admin.request, ["year", "all-time"], true);
+  await setGuestAccess(admin.request, ["last-365-days", "all-time"], true);
 
   await page.goto("/?timeframe=all-time");
   await expect(page.getByRole("grid", { name: "Plays per day, the last 53 weeks" })).toBeVisible();
@@ -87,9 +93,6 @@ test("the admin sees every period and the heatmap whatever guests may", async ({
   await setGuestAccess(page.request, [], false);
   await page.goto("/?timeframe=all-time");
   await expect(picker(page).getByRole("link")).toHaveText([
-    "7 days",
-    "30 days",
-    "365 days",
     "Day",
     "Week",
     "Month",

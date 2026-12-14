@@ -1,6 +1,7 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { http } from "msw";
 
+import type { Schemas } from "../../api/client";
 import {
   problem,
   useCharts,
@@ -25,7 +26,7 @@ function recordStats() {
   return asked;
 }
 
-function guestViewer(timeframes: ("month" | "year" | "all-time" | "day")[], heatmap = false) {
+function guestViewer(timeframes: Schemas["TimeframeKind"][], heatmap = false) {
   answerViewer({ timeframes, heatmap, customRangeWholeMonths: true });
 }
 
@@ -69,24 +70,24 @@ describe("HomePage", () => {
         "totals?timeframe=all-time",
         "streaks?timeframe=all-time",
         "heatmap?timeframe=all-time",
-        "top-artists?timeframe=month&anchor=2026-12&limit=10&offset=0",
-        "top-releases?timeframe=month&anchor=2026-12&limit=10&offset=0",
-        "top-tracks?timeframe=month&anchor=2026-12&limit=10&offset=0",
+        "top-artists?timeframe=last-30-days&limit=10&offset=0",
+        "top-releases?timeframe=last-30-days&limit=10&offset=0",
+        "top-tracks?timeframe=last-30-days&limit=10&offset=0",
       ]),
     );
   });
 
   it("lists the address's timeframe", async () => {
     const asked = recordStats();
-    renderAt("/?timeframe=year&anchor=2025");
+    renderAt("/?timeframe=last-365-days");
     await screen.findAllByText("Artist 1");
-    expect(asked).toContain("top-artists?timeframe=year&anchor=2025&limit=10&offset=0");
+    expect(asked).toContain("top-artists?timeframe=last-365-days&limit=10&offset=0");
     expect(screen.getByRole("link", { name: "Year" })).toHaveAttribute("aria-current", "true");
   });
 
   it("leaves the heatmap out for a guest who may not see it, and never asks for it", async () => {
     useSession("guest");
-    guestViewer(["month", "year", "all-time"]);
+    guestViewer(["last-30-days", "last-365-days", "all-time"]);
     const asked = recordStats();
     renderAt("/");
     const plays = await screen.findByText("66,162");
@@ -98,7 +99,7 @@ describe("HomePage", () => {
 
   it("shows a guest the heatmap when the admin allows it", async () => {
     useSession("guest");
-    guestViewer(["month", "all-time"], true);
+    guestViewer(["last-30-days", "all-time"], true);
     renderAt("/");
     expect(
       await screen.findByRole("grid", { name: "Plays per day, the last 53 weeks" }),
@@ -107,7 +108,7 @@ describe("HomePage", () => {
 
   it("leaves the all-time stats and heatmap out when the viewer may not use all time", async () => {
     useSession("guest");
-    guestViewer(["month", "year"], true);
+    guestViewer(["last-30-days", "last-365-days", "month", "year"], true);
     const asked = recordStats();
     renderAt("/");
     await screen.findAllByText("Artist 1");
@@ -147,7 +148,7 @@ describe("HomePage", () => {
 
   it("shows a guest the empty state without admin links", async () => {
     useSession("guest");
-    guestViewer(["month", "all-time"]);
+    guestViewer(["last-30-days", "all-time"]);
     useTotals();
     renderAt("/");
     expect(await screen.findByRole("heading", { name: "No listens yet" })).toBeInTheDocument();
@@ -177,16 +178,20 @@ describe("HomePage", () => {
   it("guesses the loaded layout from the address and the role while the viewer loads", async () => {
     server.use(http.get("/api/viewer", () => new Promise<never>(() => undefined)));
     const { container, unmount } = renderAt("/?timeframe=all-time");
-    // The admin always has the heatmap; all time has no stepper.
+    // The admin always has the heatmap and six kinds; all time has no custom row.
     expect(await screen.findByRole("region", { name: "Activity" })).toBeInTheDocument();
-    expect(container.querySelector('[data-skeleton="picker-stepper"]')).toBeNull();
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-skeleton="picker-segment"]')).toHaveLength(6);
+    });
+    expect(container.querySelector('[data-skeleton="picker-custom"]')).toBeNull();
     unmount();
 
-    useSession("guest"); // a guest's heatmap is off by default
-    const guest = renderAt("/?timeframe=year&anchor=2025");
+    useSession("guest"); // a guest's heatmap is on by default, with three kinds
+    const guest = renderAt("/?timeframe=custom");
     await screen.findByText("Loading the overview");
-    expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
-    expect(guest.container.querySelector('[data-skeleton="picker-stepper"]')).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Activity" })).toBeInTheDocument();
+    expect(guest.container.querySelectorAll('[data-skeleton="picker-segment"]')).toHaveLength(3);
+    expect(guest.container.querySelector('[data-skeleton="picker-custom"]')).not.toBeNull();
   });
 
   it("keeps the overview when a background check of the viewer fails", async () => {
@@ -210,7 +215,7 @@ describe("HomePage", () => {
 
   it("shows a guest a failure without the request id", async () => {
     useSession("guest");
-    guestViewer(["month", "all-time"]);
+    guestViewer(["last-30-days", "all-time"]);
     server.use(http.get("/api/stats/totals", () => problem(500)));
     renderAt("/");
     const alert = await screen.findByRole("alert");

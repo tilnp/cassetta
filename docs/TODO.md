@@ -2743,9 +2743,9 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] R5 top lists clipped for guests: window `[offset, offset+limit)` clipped to the cap, `total` ≤ cap, for
   artists, releases and tracks. Tests: a guest asking 50 from 0 gets 10; offset 10 gets none; 25 with show more;
   the admin uncapped.
-- [ ] F1 `timeframes.ts`: the overview's kinds (Day … Year rolling, All, Custom), `last-24-hours`, default Month →
+- [x] F1 `timeframes.ts`: the overview's kinds (Day … Year rolling, All, Custom), `last-24-hours`, default Month →
   Year → All → first; a calendar kind in the address falls back. Tests: `timeframes.test.ts`.
-- [ ] F2 picker: six segments, no stepper, no select; each segment's `title` names its window; custom row kept.
+- [x] F2 picker: six segments, no stepper, no select; each segment's `title` names its window; custom row kept.
   Tests: `TimeframePicker.test.tsx` (segments per viewer, custom row, skeleton segment count).
 - [ ] F3 container: `main` 87.5 rem; every page but the overview within 75 rem; the overview's `h1` sr-only. Tests:
   `AppShell.test.tsx`, `Page` test.
@@ -2759,7 +2759,9 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
   when `topListLimit` ≥ 25 and more exist. Tests: `TopList.test.tsx`.
 - [ ] F8 the top-25 modal: `?top=kind`, columns 5 | 10 | 10, phone one column, Esc/close/back, focus to the close
   button and back to Show more, loading/error/empty. Tests: `TopModal.test.tsx`.
-- [ ] F9 remove the "View all" pages and the `/top/:kind` route. Tests: route test (`/top/artists` is not found).
+- [x] F9 remove the "View all" pages and the `/top/:kind` route. Tests: route test (`/top/artists` is not found).
+  F1, F2 and F9 landed in one commit: the overview's kinds broke the picker's and the full chart's calendar tests
+  at once.
 - [ ] F10 guest access card: Overview periods, Rewind periods, Revealing details (heatmap, Show more), hints.
   Tests: `GuestAccessCard.test.tsx`.
 - [ ] F11 e2e: home, guest access, skeleton geometry, axe, keyboard, the modal (URL, back, Esc, focus), the overview

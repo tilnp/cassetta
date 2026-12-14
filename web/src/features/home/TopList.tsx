@@ -1,11 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
-import { Link } from "react-router";
 
 import type { ApiClient } from "../../api/client";
 import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
-import { ChevronRightIcon } from "../../components/icons";
 import { Button, Skeleton } from "../../components/ui";
 import { ErrorView, QueryView } from "../../components/ViewState";
 import { formatCount } from "../../format";
@@ -261,7 +259,7 @@ export function ListCard({
 
 // TopList is one of the overview's top lists (docs/design.md): its first ten (artists and albums: a lead tile and
 // nine rows), "Show more" appending entries 11 to 50 in place (focus to the 11th, the count announced) and "Show
-// less"; "View all" opens the full chart for the same timeframe when there are more than ten.
+// less".
 export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timeframe }) {
   const search = timeframeSearch(timeframe);
   const [expanded, setExpanded] = useState(false);
@@ -296,21 +294,7 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
     announce = showing(FIRST + more.data.rows.length);
 
   return (
-    <ListCard
-      kind={kind}
-      action={
-        total > FIRST && (
-          <Link
-            to={`/top/${kind}?${search}`}
-            aria-label={`View all ${noun}`}
-            className="text-muted hover:text-fg flex items-center gap-0.5 text-[13px] font-medium"
-          >
-            View all
-            <ChevronRightIcon size={16} />
-          </Link>
-        )
-      }
-    >
+    <ListCard kind={kind}>
       <QueryView
         query={first}
         label={`the ${title.toLowerCase()}`}

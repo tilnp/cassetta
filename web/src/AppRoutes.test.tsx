@@ -57,6 +57,11 @@ describe("routes", () => {
     ).toBeInTheDocument();
   });
 
+  it("has no full-chart pages: the top 25 is the overview's dialog", () => {
+    renderAt("/top/artists?timeframe=all-time");
+    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  });
+
   it("renders the not-found page for an unknown route, with a link home", async () => {
     renderAt("/no/such/page");
     expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();

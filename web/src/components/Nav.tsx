@@ -16,13 +16,7 @@ interface Item {
 // iteration 1 every viewer has Home and Settings; signing in and out and the import live in Settings, so Settings is
 // also the current item on pages under it.
 const items: Item[] = [
-  // The full charts (/top/…) are the overview's lists paged, so Home stays current there.
-  {
-    to: "/",
-    label: "Home",
-    Icon: BarsIcon,
-    current: (path) => path === "/" || path.startsWith("/top/"),
-  },
+  { to: "/", label: "Home", Icon: BarsIcon, current: (path) => path === "/" },
   {
     to: "/settings",
     label: "Settings",
