@@ -11,7 +11,7 @@ import { BarsIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
 import { ButtonLink, Card } from "../../components/ui";
 import { EmptyState, ErrorView } from "../../components/ViewState";
-import { anchoredInAddress, parseTimeframe, type Timeframe } from "../../timeframes";
+import { pickerRowInAddress, parseTimeframe, type Timeframe } from "../../timeframes";
 import { Heatmap, HeatmapSkeleton } from "./Heatmap";
 import { StatsBlock } from "./StatsBlock";
 import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
@@ -169,7 +169,11 @@ export function HomePage() {
           <Loading label="the overview" />
           <StatsBlock />
           {admin && <HeatmapSkeleton />}
-          <PickerSkeleton segments={admin ? 9 : 3} anchored={anchoredInAddress(params)} />
+          <PickerSkeleton
+            segments={admin ? 9 : 3}
+            row={pickerRowInAddress(params)}
+            wholeMonths={!admin}
+          />
           <Lists />
         </div>
       </Page>

@@ -8,6 +8,7 @@ import { Button, Skeleton } from "../../components/ui";
 import {
   canStepNext,
   isValidAnchor,
+  type PickerRow,
   monthRange,
   step,
   timeframeSearch,
@@ -304,9 +305,17 @@ export function TimeframePicker({
   );
 }
 
-// PickerSkeleton is the picker's loading layout: as many segments as the viewer will get, the phone's select, and
-// the stepper row when the address's kind is anchored (known before anything loads).
-export function PickerSkeleton({ segments, anchored }: { segments: number; anchored: boolean }) {
+// PickerSkeleton is the picker's loading layout: as many segments as the viewer will get, the phone's select, and the
+// row the address's kind shows (known before anything loads): the stepper, or the custom row itself, hidden and inert.
+export function PickerSkeleton({
+  segments,
+  row,
+  wholeMonths = false,
+}: {
+  segments: number;
+  row: PickerRow;
+  wholeMonths?: boolean;
+}) {
   return (
     <div className="flex flex-col items-center gap-3" data-geometry="picker">
       <div className="hidden flex-wrap justify-center gap-0.5 md:flex">
@@ -315,8 +324,13 @@ export function PickerSkeleton({ segments, anchored }: { segments: number; ancho
         ))}
       </div>
       <Skeleton name="picker-select" className="h-10 w-full rounded-md md:hidden" />
-      {anchored && (
+      {row === "stepper" && (
         <Skeleton name="picker-stepper" className="h-10 w-full rounded-md md:h-9 md:w-60" />
+      )}
+      {row === "custom" && (
+        <div aria-hidden="true" inert data-skeleton="picker-custom" className="w-full md:w-auto">
+          <CustomRow value={{ kind: "custom", from: "", to: "" }} wholeMonths={wholeMonths} />
+        </div>
       )}
     </div>
   );
