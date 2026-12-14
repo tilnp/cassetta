@@ -97,6 +97,21 @@ describe("HomePage", () => {
     expect(asked.some((a) => a.startsWith("heatmap"))).toBe(false);
   });
 
+  // docs/design.md (Home): stats 2 : heatmap 3 side by side from 1280 px; the stats take the row alone without it.
+  it("splits the top row 2 : 3 with the heatmap, and gives it to the stats without", async () => {
+    const { unmount } = renderAt("/");
+    await screen.findByRole("grid", { name: /^Plays per day/ });
+    const row = () => screen.getByRole("region", { name: "All time" }).closest("[data-top-row]");
+    expect(row()).toHaveClass("xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]");
+    expect(row()).toContainElement(screen.getByRole("region", { name: "Activity" }));
+    unmount();
+    useSession("guest");
+    guestViewer(["last-30-days", "all-time"]);
+    renderAt("/");
+    await screen.findByText("66,162");
+    expect(row()).not.toHaveClass("xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]");
+  });
+
   it("shows a guest the heatmap when the admin allows it", async () => {
     useSession("guest");
     guestViewer(["last-30-days", "all-time"], true);

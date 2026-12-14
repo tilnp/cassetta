@@ -156,6 +156,24 @@ for (const viewport of [
   });
 }
 
+test.describe("on a 1920 × 1080 desktop", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  // docs/design.md (Home): content 1,336 px; the top row's stats 2 : heatmap 3 with a 32 px gap.
+  test("the top row is stats 2 : heatmap 3", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/?timeframe=all-time");
+    await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
+    const stats = await page.getByRole("region", { name: "All time" }).boundingBox();
+    const heatmap = await page.getByRole("region", { name: "Activity" }).boundingBox();
+    if (!stats || !heatmap) throw new Error("no top row");
+    expect(heatmap.x - (stats.x + stats.width)).toBeCloseTo(32, 0);
+    expect(stats.width + 32 + heatmap.width).toBeCloseTo(1336, 0);
+    expect(heatmap.width / stats.width).toBeCloseTo(1.5, 2);
+    expect(heatmap.y).toBeCloseTo(stats.y, 0);
+  });
+});
+
 test("the heatmap is one tab stop and the arrows move its day", async ({ page }) => {
   await signIn(page);
   await page.goto("/?timeframe=all-time");
