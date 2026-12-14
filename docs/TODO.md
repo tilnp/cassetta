@@ -2763,7 +2763,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] F9 remove the "View all" pages and the `/top/:kind` route. Tests: route test (`/top/artists` is not found).
   F1, F2 and F9 landed in one commit: the overview's kinds broke the picker's and the full chart's calendar tests
   at once.
-- [ ] F10 guest access card: Overview periods, Rewind periods, Revealing details (heatmap, Show more), hints.
+- [x] F10 guest access card: Overview periods, Rewind periods, Revealing details (heatmap, Show more), hints.
   Tests: `GuestAccessCard.test.tsx`.
 - [ ] F11 e2e: home, guest access, skeleton geometry, axe, keyboard, the modal (URL, back, Esc, focus), the overview
   fits 1920 × 1080 without scrolling, no sideways scroll on a phone. Done: `make check` green.
