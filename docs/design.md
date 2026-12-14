@@ -239,23 +239,30 @@ labelled), its first column sticky.
 ### Ranked list rows (top lists)
 
 ```
- 01  ▢  Good Life                                     124
+ 01  ▢  Good Life                                     124 plays
         OneRepublic
 ```
 
 - Rank (2 digits, 12 px tabular, `muted`; rank 1 in `accent`), a 40 px cover thumbnail (radius `sm`), the name
   (14 px 500) over the sub-line (13 px `muted`: the credit list or the artist), plays right-aligned (13 px tabular).
-  The unit "plays" is the card's column caption, not repeated on every row; screen readers get it in the row text.
+- **Ranks** (owner, 2026-12-15): on the overview only the top tracks show them; the top artists and top albums
+  start with the thumbnail (the list's order is still announced: an ordered list). The "Show more" dialog shows
+  them on all three lists.
+- **Plays with their unit** on every entry, rows and lead tiles, on the overview and in the dialog (owner,
+  2026-12-15): "1,234 plays", "1 play".
 - Row height 48 px (4 px above and below the 40 px cover; owner, 2026-12-14, for the overview's fit), a `border`
   line between rows; hover `surface-2`. A long name truncates with an ellipsis and its full text in `title`.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
-  feature tile at the top of the card: the cover (a big picture: the placeholder until M12) with the name (20 px
-  600), sub-line and plays on a solid `surface` band below the image, not over it, so the text keeps its contrast
-  whatever the art. Beside a column of ten rows (the overview's top tracks, the "Show more" dialog's other columns)
-  the cover takes the height the rows leave, so the columns end at the same line; on its own (one column on phones)
-  it is 4:3.
+  feature tile at the top of the card: a **square** cover (a big picture: the placeholder until M12) with the name
+  (20 px 600, white), the sub-line and the plays (13 px, white at 85 %) over its bottom, on a dark gradient (owner,
+  2026-12-15, layout A): black at 72 % under the text, fading to transparent over the 40 px above it, so the text
+  keeps a contrast of at least 4.5 : 1 over any art, a white cover included (measured, e2e `home.spec.ts`). The
+  placeholder's initials sit in the square's middle. The tile is the largest square that fits its space: beside a
+  column of ten rows (the overview's top tracks from 1280 px, the "Show more" dialog's other columns from 1024 px)
+  the height the four rows leave or the column's width, whichever is less, left-aligned, so the columns still end
+  at the same line; on its own (one column) the column's width, at most 24 rem.
 
 ### Modals
 
@@ -317,7 +324,8 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
 
 - **On the overview** the top artists and top albums show their top 5 (the lead tile and four rows), the top tracks
   their top 10 (ten equal rows, no lead tile), so the three columns end at the same line. Side by side (from
-  1280 px) the top tracks keep ten rows' height when fewer show, so the lead covers keep theirs.
+  1280 px) the top tracks keep ten rows' height when fewer show, so the lead covers keep theirs. Only the top
+  tracks show rank numbers here (owner, 2026-12-15).
 - **Show more** is a ghost button in each card's header, right (`muted`, 13 px 500), shown when the list has more
   entries than it shows and the viewer may load the top 25 (`GET /api/viewer`'s `topListLimit` ≥ 25: always for the
   admin; for a guest only with the guest access toggle "Show more (top 25)", off by default). Its name says which list
@@ -325,8 +333,8 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
 - **It opens the large modal** titled like the card ("Top artists", the timeframe's label after it in `muted`) with
   the top 25 of that kind for the same timeframe, in three columns of equal height and width: ranks 1–5 in the first
   (the lead tile with its big picture and four rows, for every list: the tracks' #1 gets the big picture here too,
-  while on the overview it stays a row the size of the others), 6–15 in the second, 16–25 in the third. Fewer than 25
-  fill the columns in the same order.
+  while on the overview it stays a row the size of the others), 6–15 in the second, 16–25 in the third, every row
+  with its rank. Fewer than 25 fill the columns in the same order.
 - **URL state:** opening adds `top=artists` (`albums`, `tracks`) to the address, keeping the timeframe; back closes
   it, a reload or a shared link opens it. Closing (Esc, the close button, a click on the scrim) goes back when the
   page opened it, else removes the parameter in place. A `top` the viewer may not use (a guest without show more, a
@@ -334,7 +342,8 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
 - **Focus:** `showModal()` traps it; it starts on the close button and returns to the list's Show more button.
 - **States:** while the 25 load, the columns hold skeleton rows (and the lead skeleton) in the same places; an error
   is the error box inside the body with Retry; no entries is the list's empty line.
-- **Phones (< 768 px):** full screen, the entries in one scrollable column in rank order (the lead tile at 4:3).
+- **Phones (< 768 px):** full screen, the entries in one scrollable column in rank order (the lead tile square, at
+  most 24 rem).
   At 768–1023 px it is the large modal with one scrollable column.
 - Why a modal now: the overview fits one screen, and the top 25 is a closer look at the same lists, not a place of
   its own; its URL state keeps deep links and the back button working, the reasons a modal was ruled out before.
@@ -374,8 +383,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
   └────────────────────────────────────┘    └──────────────────────────────────────────────┘
                        [ Day | Week | Month | Year | All | Custom ]
   ┌── Top artists (1) ──┐ 24 ┌── Top albums (1) ───┐ 24 ┌──── Top tracks (1.3) ────┐
-  │ ▢ lead tile          │    │ ▢ lead tile          │    │ 01 … 10, ten equal rows   │
-  │ 02 … 05              │    │ 02 … 05              │    │                           │
+  │ ▢ square lead tile   │    │ ▢ square lead tile   │    │ 01 … 10, ten equal rows   │
+  │ ▢ #2 … #5, no ranks  │    │ ▢ #2 … #5, no ranks  │    │                           │
   └──────────────────────┘    └──────────────────────┘    └───────────────────────────┘
   ```
 

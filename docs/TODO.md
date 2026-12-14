@@ -2829,6 +2829,29 @@ needed spacing only (919 px of 930 with the heatmap, 11 px to spare). The flake 
 heatmap, so the heatmap-off shots are a guest's; `25` also at 900 px, the three-column case); script
 `local/screens-m8b-review2.cjs`. PR #12's description is updated. Next: the owner's review of PR #12. Open: none.
 
+#### Owner review 3 (2026-12-15)
+
+Three small changes to the top lists, test first. Re-checked against ADR-0005 (skeletons keep the loaded layout),
+ADR-0012 (no change to what a guest sees) and docs/design.md (updated first); no API change. The art layout is
+option A (owner, 2026-12-15): the text over the art on a dark bottom gradient.
+
+- [ ] H1 plays with their unit on every entry ("1,234 plays", "1 play"), rows and lead tiles, overview and dialog.
+  Tests: `TopList.test.tsx` and `TopModal.test.tsx` (the unit is visible text, not `sr-only`; "1 play"). Done: web
+  suite green.
+- [ ] H2 no rank numbers on the overview's top artists and top albums (rows and the lead tile's hidden rank); the
+  top tracks keep them; the dialog keeps them on all three. Tests: `TopList.test.tsx` (no "02" in the artists' and
+  albums' rows, "01" … in the tracks'), `TopModal.test.tsx` (ranks on artists' rows). Done: web suite green.
+- [ ] H3 square lead art, layout A: the tile is the largest square that fits (beside ten rows: min(the width, the
+  height the rows leave); alone: the width, at most 24 rem), the name, sub-line and plays over a dark bottom
+  gradient; the skeleton the same square. Tests: `TopList.test.tsx` (the text is inside the art's box), e2e
+  `home.spec.ts` (the lead is square and the list still ends at the card's padding at 1920 × 930 on the overview;
+  square in the dialog for artists and tracks; the fit tests unchanged and green). Done: `make check` green.
+- [ ] H4 contrast measured: e2e `home.spec.ts` paints the cover white, screenshots the gradient behind the lead's
+  text, and every text colour composited on its brightest pixel is ≥ 4.5 : 1 (overview and dialog, light and dark).
+  Done: `make check` green.
+- [ ] H5 `make docker-test`, screenshots at 1920 × 930 (`local/screenshots/m8b-redesign/27-…` on), the PR
+  description, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
