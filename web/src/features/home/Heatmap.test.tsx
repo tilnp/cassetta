@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { Heatmap, HeatmapSkeleton, levels } from "./Heatmap";
+import { Heatmap, HeatmapSkeleton, levels, weeksFor } from "./Heatmap";
 
 // Sunday 13 December 2026: the last column is the week of Monday 7 December; 53 columns start Monday 8 Dec 2025.
 const TODAY = "2026-12-13";
@@ -14,7 +14,21 @@ const days = [
   { date: "2026-12-13", plays: 40, durationMs: 0 },
 ];
 
-const grid = () => screen.getByRole("grid", { name: "Plays per day, the last 53 weeks" });
+const grid = () => screen.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ });
+
+// width gives every element a client width (jsdom lays nothing out), as the card's content would have.
+function width(px: number) {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get: () => px,
+  });
+  return () => {
+    // jsdom defines clientWidth on Element.prototype: deleting the override restores it.
+    if (original) Object.defineProperty(HTMLElement.prototype, "clientWidth", original);
+    else Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+  };
+}
 
 function active(): HTMLElement {
   const id = grid().getAttribute("aria-activedescendant") ?? "";
@@ -32,7 +46,66 @@ describe("levels", () => {
   });
 });
 
+describe("weeksFor", () => {
+  // The weekday labels and their gap take 32 px; each week 14 px (an 11 px cell and a 3 px gap), the last no gap.
+  it("fits as many weeks as the width holds, at least one", () => {
+    expect(weeksFor(32 + 53 * 14 - 3)).toBe(53);
+    expect(weeksFor(32 + 53 * 14 - 4)).toBe(52);
+    expect(weeksFor(741)).toBe(50);
+    expect(weeksFor(326)).toBe(21);
+    expect(weeksFor(10)).toBe(1);
+  });
+});
+
 describe("Heatmap", () => {
+  it("fits its weeks to the measured width, ending with today", () => {
+    const restore = width(32 + 22 * 14 - 3);
+    try {
+      render(<Heatmap days={days} today={TODAY} />);
+      expect(
+        screen.getByRole("grid", { name: "Plays per day, the last 22 weeks" }),
+      ).toBeInTheDocument();
+      const rows = within(grid()).getAllByRole("row");
+      const sunday = within(rows[6] as HTMLElement).getAllByRole("gridcell");
+      expect(sunday).toHaveLength(22);
+      expect(sunday.at(-1)).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
+      expect(within(rows[0] as HTMLElement).getAllByRole("gridcell")[0]).toHaveAccessibleName(
+        "Mon, 13 Jul 2026: no plays",
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it("labels every second weekday: Mon, Wed, Fri, Sun, and no months", () => {
+    const { container } = render(<Heatmap days={days} today={TODAY} />);
+    const labels = container.querySelector("[data-weekdays]");
+    expect([...(labels?.children ?? [])].map((l) => l.textContent)).toEqual([
+      "Mon",
+      "",
+      "Wed",
+      "",
+      "Fri",
+      "",
+      "Sun",
+    ]);
+    expect(screen.queryByText("Dec")).toBeNull();
+  });
+
+  it("shows the current streak bottom left and the legend bottom right", () => {
+    const { rerender } = render(
+      <Heatmap days={days} today={TODAY} current={{ days: 3, first: null, last: null }} />,
+    );
+    expect(screen.getByText("Current streak · 3 days")).toBeInTheDocument();
+    rerender(<Heatmap days={days} today={TODAY} current={{ days: 1, first: null, last: null }} />);
+    expect(screen.getByText("Current streak · 1 day")).toBeInTheDocument();
+    rerender(<Heatmap days={days} today={TODAY} current={null} />);
+    expect(screen.getByText("Current streak · 0 days")).toBeInTheDocument();
+    // Unknown (the streaks still loading): the line keeps its place, empty.
+    rerender(<Heatmap days={days} today={TODAY} />);
+    expect(screen.queryByText(/^Current streak/)).toBeNull();
+  });
+
   it("shows 53 weeks up to today in weekday rows, each day named with its plays", () => {
     render(<Heatmap days={days} today={TODAY} />);
     const rows = within(grid()).getAllByRole("row");
@@ -115,29 +188,6 @@ describe("Heatmap", () => {
     expect(active()).toHaveAccessibleName("Tue, 2 Jun 2026: no plays");
   });
 
-  it("scrolls the active day into view as the arrows move it", async () => {
-    const scrolled: string[] = [];
-    const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
-    Object.defineProperty(Element.prototype, "scrollIntoView", {
-      configurable: true,
-      writable: true,
-      value(this: Element) {
-        scrolled.push(this.getAttribute("aria-label") ?? "");
-      },
-    });
-    try {
-      render(<Heatmap days={days} today={TODAY} />);
-      act(() => {
-        grid().focus();
-      });
-      await userEvent.keyboard("{ArrowLeft}");
-      expect(scrolled.at(-1)).toBe("Sun, 6 Dec 2026: no plays");
-    } finally {
-      if (original) Object.defineProperty(Element.prototype, "scrollIntoView", original);
-      else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
-    }
-  });
-
   it("starts again at today when today changes", async () => {
     const { rerender } = render(<Heatmap days={days} today={TODAY} />);
     act(() => {
@@ -193,9 +243,15 @@ describe("Heatmap", () => {
 });
 
 describe("HeatmapSkeleton", () => {
-  it("is the card with a block the grid's size", () => {
-    const { container } = render(<HeatmapSkeleton />);
-    expect(screen.getByRole("heading", { name: "Activity" })).toBeInTheDocument();
-    expect(container.querySelectorAll("[data-skeleton='heatmap-grid']")).toHaveLength(1);
+  it("is the card with a block the grid's size, by the same measure", () => {
+    const restore = width(32 + 22 * 14 - 3);
+    try {
+      const { container } = render(<HeatmapSkeleton />);
+      expect(screen.getByRole("heading", { name: "Activity" })).toBeInTheDocument();
+      const block = container.querySelector<HTMLElement>("[data-skeleton='heatmap-grid']");
+      expect(block?.style.width).toBe(`${String(22 * 14 - 3)}px`);
+    } finally {
+      restore();
+    }
   });
 });

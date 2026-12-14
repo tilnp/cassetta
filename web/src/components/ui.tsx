@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
 
 // Buttons (docs/design.md): primary (one per region, the accent fill), secondary (the default), ghost (toolbars,
@@ -69,11 +69,20 @@ export function Card({
 
 // Skeleton is a placeholder block of the loading layout (ADR-0005). It is decorative: the region around it is
 // aria-busy and a status names what loads.
-export function Skeleton({ className = "", name }: { className?: string; name?: string }) {
+export function Skeleton({
+  className = "",
+  name,
+  style,
+}: {
+  className?: string;
+  name?: string;
+  style?: CSSProperties;
+}) {
   return (
     <span
       aria-hidden="true"
       data-skeleton={name}
+      style={style}
       className={`bg-skeleton block animate-pulse rounded ${className}`}
     />
   );

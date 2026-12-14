@@ -2752,7 +2752,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
 - [x] F4 all-time stats: two inline columns (minutes button, plays, tracks, albums, artists | days active, longest
   streak + dates, average daily plays); skeleton the same columns. Tests: `StatsBlock.test.tsx`.
   The current streak moves to the heatmap's footer (F5).
-- [ ] F5 heatmap: weeks fitting the measured width, ending today, Mon/Wed/Fri/Sun labels, centred block, footer
+- [x] F5 heatmap: weeks fitting the measured width, ending today, Mon/Wed/Fri/Sun labels, centred block, footer
   current streak + legend, skeleton sized by the same measure. Tests: `Heatmap.test.tsx` (week count for widths, no
   cell after today, labels, keyboard).
 - [ ] F6 top row: stats 2 : heatmap 3 from 1280 px, stats full width without the heatmap. Tests: `HomePage.test.tsx`.

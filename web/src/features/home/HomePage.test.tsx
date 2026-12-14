@@ -236,6 +236,16 @@ describe("HomePage", () => {
     expect(screen.getByRole("region", { name: "Activity" })).toContainElement(alert);
   });
 
+  it("shows the current streak under the heatmap", async () => {
+    renderAt("/");
+    await screen.findByRole("grid", { name: /^Plays per day/ });
+    const activity = screen.getByRole("region", { name: "Activity" });
+    expect(await within(activity).findByText("Current streak · 3 days")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "All time" })).not.toHaveTextContent(
+      "Current streak",
+    );
+  });
+
   it("names the streak dates only when the API gives them", async () => {
     useStreaks({ longest: { days: 4, first: null, last: null } });
     renderAt("/");

@@ -81,7 +81,15 @@ function Stats({ totals, streaks }: Pick<AllTime, "totals" | "streaks">) {
   return <StatsBlock totals={totals.data} streaks={streaks.data} />;
 }
 
-function Activity({ heatmap, today }: { heatmap: AllTime["heatmap"]; today: string }) {
+function Activity({
+  heatmap,
+  streaks,
+  today,
+}: {
+  heatmap: AllTime["heatmap"];
+  streaks: AllTime["streaks"];
+  today: string;
+}) {
   const id = useId();
   if (heatmap.isError) {
     return (
@@ -98,7 +106,14 @@ function Activity({ heatmap, today }: { heatmap: AllTime["heatmap"]; today: stri
       </div>
     );
   }
-  return <Heatmap days={heatmap.data.days} today={today} />;
+  // The current streak shows under the grid once the streaks answer (null: no streak today).
+  return (
+    <Heatmap
+      days={heatmap.data.days}
+      today={today}
+      current={streaks.data ? (streaks.data.current ?? null) : undefined}
+    />
+  );
 }
 
 const CHARTS: readonly ChartKind[] = ["artists", "albums", "tracks"];
@@ -215,7 +230,7 @@ export function HomePage() {
     <Page title="Overview" wide>
       {stats.allTime && <Stats totals={stats.totals} streaks={stats.streaks} />}
       {stats.allTime && viewer.data.heatmap && (
-        <Activity heatmap={stats.heatmap} today={viewer.data.today} />
+        <Activity heatmap={stats.heatmap} streaks={stats.streaks} today={viewer.data.today} />
       )}
       <TimeframePicker viewer={viewer.data} value={timeframe} />
       <Lists timeframe={timeframe} />

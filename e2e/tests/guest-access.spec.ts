@@ -83,7 +83,9 @@ test("with the heatmap on, a guest sees it and the streak dates", async ({ brows
   await setGuestAccess(admin.request, ["last-365-days", "all-time"], true);
 
   await page.goto("/?timeframe=all-time");
-  await expect(page.getByRole("grid", { name: "Plays per day, the last 53 weeks" })).toBeVisible();
+  await expect(
+    page.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ }),
+  ).toBeVisible();
   await expect(page.getByRole("region", { name: "All time" })).toContainText("14 Nov 2023");
   await admin.close();
 });
@@ -100,7 +102,9 @@ test("the admin sees every period and the heatmap whatever guests may", async ({
     "All",
     "Custom",
   ]);
-  await expect(page.getByRole("grid", { name: "Plays per day, the last 53 weeks" })).toBeVisible();
+  await expect(
+    page.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ }),
+  ).toBeVisible();
   await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
 });
 
