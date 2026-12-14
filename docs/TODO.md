@@ -2803,9 +2803,12 @@ skeletons keep the loaded layout) and docs/design.md; no API change.
   keep the two columns 5 | 3. Tests: `StatsBlock.test.tsx` (the layout per prop), e2e `home.spec.ts` (rows and
   columns at 1920 px with and without the heatmap, at 900 px without it; the phone's 5 | 3 either way). Measured: at
   1024 px the block is 896 px (56 rem), four 200 px columns, the widest tile 157 px, so four from 1024 px.
-- [ ] G4 the fit: the overview with full lists fits a 1920 × 930 viewport (a maximized browser on a 1920 × 1080
-  screen), 5 / 5 / 10 rows kept, by tighter gaps, paddings and lead covers. Test: e2e `home.spec.ts` (page height ≤
-  930 at 1920 × 930, admin and guest, heatmap on). Done: `make check` green.
+- [x] G4 the fit: the overview with full lists fits a 1920 × 930 viewport (a maximized browser on a 1920 × 1080
+  screen), 5 / 5 / 10 rows kept, by tighter spacing. Test: e2e `home.spec.ts` (content height ≤ 930 and no scroll at
+  1920 × 930: admin and guest, heatmap on and off). Done: `make check` green. Spacing alone was enough: ranked rows
+  56 → 48 px, the overview's cards 16 px padding and 8 px under the title, top row → picker 32 → 24 px, picker →
+  lists 24 → 16 px, the stats' heading 12 → 8 px. Measured: 1,042 → 919 px with the heatmap, 959 → 847 without.
+  The lead covers fill what the rows leave, so they shrank with the tracks' column (no size of their own).
 - [ ] G5 flake check: the one-off Playwright failure under `make check` (facbc0c's push, 2026-12-13), repeated with
   `--repeat-each=30`; fixed test-first if it fails, else recorded as a suspected flake.
 - [ ] G6 screenshots at 1920 × 930 (admin and guest, heatmap on and off; the dialog), the PR description, handoff.

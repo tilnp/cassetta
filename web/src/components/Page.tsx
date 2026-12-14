@@ -10,8 +10,8 @@ interface Props {
   back?: { to: string; label: string };
   // narrow centres a single short task (sign-in, setup) under the brand mark.
   narrow?: boolean;
-  // wide is the overview: the whole content width (87.5 rem) and a visually hidden h1; every other page keeps its
-  // body within 75 rem, centred (docs/design.md, Content).
+  // wide is the overview: the whole content width (87.5 rem), a visually hidden h1 and 16 px between its parts;
+  // every other page keeps its body within 75 rem, centred (docs/design.md, Content).
   wide?: boolean;
   children?: ReactNode;
 }
@@ -34,7 +34,7 @@ export function Page({ title, actions, back, narrow = false, wide = false, child
   }
   if (wide) {
     return (
-      <div data-page className="flex flex-col gap-6">
+      <div data-page className="flex flex-col gap-4">
         <h1 className="sr-only">{title}</h1>
         {children}
       </div>

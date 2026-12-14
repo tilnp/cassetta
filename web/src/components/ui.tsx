@@ -44,6 +44,7 @@ export function Card({
   className = "",
   geometry,
   id,
+  dense = false,
 }: {
   title: string;
   headingId: string;
@@ -51,15 +52,20 @@ export function Card({
   className?: string;
   geometry?: string;
   id?: string;
+  // dense: 16 px padding and 8 px under the title at every width (the overview's cards, so it fits one screen).
+  dense?: boolean;
 }) {
   return (
     <section
       id={id}
       aria-labelledby={headingId}
       data-geometry={geometry}
-      className={`border-border bg-surface scroll-mt-6 rounded-lg border p-4 sm:p-5 ${className}`}
+      className={`border-border bg-surface scroll-mt-6 rounded-lg border ${dense ? "p-4" : "p-4 sm:p-5"} ${className}`}
     >
-      <h2 id={headingId} className="mb-3 text-[15px] leading-5 font-semibold">
+      <h2
+        id={headingId}
+        className={`${dense ? "mb-2" : "mb-3"} text-[15px] leading-5 font-semibold`}
+      >
         {title}
       </h2>
       {children}

@@ -137,7 +137,7 @@ function daysText(n: number): string {
 // keeps its place), the legend right. w-0 min-w-full: as wide as the block, never widening it.
 function Footer({ current }: { current?: Schemas["Streak"] | null | undefined }) {
   return (
-    <div className="text-muted mt-3 flex h-4 w-0 min-w-full items-center justify-between gap-4 text-[12px] leading-4">
+    <div className="text-muted mt-2 flex h-4 w-0 min-w-full items-center justify-between gap-4 text-[12px] leading-4">
       <span data-current-streak>
         {current !== undefined && `Current streak · ${daysText(current?.days ?? 0)}`}
       </span>
@@ -203,7 +203,7 @@ export function Heatmap({
   const cellId = (i: number) => `${id}-day-${String(i)}`;
 
   return (
-    <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap">
+    <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap" dense>
       <div ref={measured}>
         {/* The block of labels and grid, centred: equal margins left and right of it. */}
         <div className="relative mx-auto w-max">
@@ -289,7 +289,7 @@ export function HeatmapSkeleton() {
   const measured = useRef<HTMLDivElement>(null);
   const weeks = useWeeks(measured);
   return (
-    <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap">
+    <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap" dense>
       <div ref={measured}>
         <div className="mx-auto flex w-max gap-2">
           <div className="w-6" />
@@ -299,7 +299,7 @@ export function HeatmapSkeleton() {
             style={{ width: weeks * CELL - 3 }}
           />
         </div>
-        <div className="mt-3 h-4" />
+        <div className="mt-2 h-4" />
       </div>
     </Card>
   );

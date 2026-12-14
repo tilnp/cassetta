@@ -217,8 +217,9 @@ Other tokens:
 
 ### Cards
 
-`surface`, 1 px `border`, radius `lg`, padding 20 px. A header row: the `h2` left, a `muted` meta (a count, a date)
-after it, actions right. Cards never nest; a sub-section inside a card is separated by a `border` line and 16 px.
+`surface`, 1 px `border`, radius `lg`, padding 20 px (16 px on phones, and on the overview's cards at every width,
+8 px under the title there, so the overview fits one screen). A header row: the `h2` left, a `muted` meta (a count,
+a date) after it, actions right. Cards never nest; a sub-section inside a card is separated by a `border` line and 16 px.
 Every card has its title inside it (the section's heading), never floating above it.
 
 ### Segmented control and tabs
@@ -245,8 +246,8 @@ labelled), its first column sticky.
 - Rank (2 digits, 12 px tabular, `muted`; rank 1 in `accent`), a 40 px cover thumbnail (radius `sm`), the name
   (14 px 500) over the sub-line (13 px `muted`: the credit list or the artist), plays right-aligned (13 px tabular).
   The unit "plays" is the card's column caption, not repeated on every row; screen readers get it in the row text.
-- Row height 56 px, a `border` line between rows; hover `surface-2`. A long name truncates with an ellipsis and its
-  full text in `title`.
+- Row height 48 px (4 px above and below the 40 px cover; owner, 2026-12-14, for the overview's fit), a `border`
+  line between rows; hover `surface-2`. A long name truncates with an ellipsis and its full text in `title`.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
@@ -359,7 +360,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
 
 - **Home (`/`, the page titled "Overview"):** laid out like the reference screenshots (owner, review of PR #12):
   a centred container 87.5 rem wide (1,400 px with its 32 px padding: 1,336 px of content), its `h1` visually hidden
-  (the sections' headings carry the page), and on a 1920 × 1080 desktop the whole page fits without scrolling:
+  (the sections' headings carry the page), and in a maximized browser window on a 1920 × 1080 screen (a 1920 × 930
+  viewport, owner, 2026-12-14) the whole page fits without scrolling, the admin's and a guest's, with the heatmap or
+  without (measured with full lists: 919 px with the heatmap, 847 px without):
 
   ```
   ┌──────── all-time stats (2) ────────┐ 32 ┌──────────────── Activity (3) ────────────────┐
@@ -383,7 +386,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **Top lists ratio 1 : 1 : 1.3**, 24 px gaps (the reference's columns, measured 392 : 392 : 509 px), all three
     cards as tall as the top tracks' (the grid stretches them; the lead tile's cover takes what the four rows leave).
     At 768–1279 px artists and albums side by side and the tracks below at full width; one column on phones.
-  - Vertical rhythm: 32 px from the top row to the picker, 24 px from the picker to the lists.
+  - Vertical rhythm: 24 px from the top row to the picker, 16 px from the picker to the lists; the cards' padding
+    16 px, 8 px under their titles (Cards); the ranked rows 48 px. Tighter spacing, not fewer rows, makes the fit:
+    the lists keep 5 / 5 / 10.
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
     stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
     the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,

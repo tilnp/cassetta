@@ -194,7 +194,7 @@ export function StatsBlock({
   return (
     <section
       aria-labelledby="totals-heading"
-      className="@container flex flex-col gap-3"
+      className="@container flex flex-col gap-2"
       data-geometry="stats"
     >
       <h2 id="totals-heading" className="text-[15px] leading-5 font-semibold">

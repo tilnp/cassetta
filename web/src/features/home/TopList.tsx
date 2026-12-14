@@ -143,7 +143,7 @@ export function RankedRow({
     <li
       ref={focusRef}
       tabIndex={focusRef ? -1 : undefined}
-      className="border-border hover:bg-surface-2 flex min-h-14 items-center gap-3 border-t px-1 py-2 first:border-t-0"
+      className="border-border hover:bg-surface-2 flex min-h-12 items-center gap-3 border-t px-1 py-1 first:border-t-0"
     >
       <span
         className={`w-5 shrink-0 text-right text-[12px] font-medium ${row.rank === 1 ? "text-accent" : "text-muted"}`}
@@ -197,7 +197,7 @@ export function RowSkeleton() {
   return (
     <li
       aria-hidden="true"
-      className="border-border flex min-h-14 items-center gap-3 border-t px-1 py-2 first:border-t-0"
+      className="border-border flex min-h-12 items-center gap-3 border-t px-1 py-1 first:border-t-0"
     >
       <span className="w-5 shrink-0" />
       <Skeleton name="top-row" className="size-10 rounded-sm" />
@@ -239,10 +239,10 @@ export const TOP = 25;
 
 const LIST = "flex flex-1 flex-col";
 
-// listClass: from 1280 px the tracks keep ten rows' height (56 px each) when fewer show, so the lead covers beside
+// listClass: from 1280 px the tracks keep ten rows' height (48 px each) when fewer show, so the lead covers beside
 // them keep theirs.
 function listClass(kind: ChartKind): string {
-  return kind === "tracks" ? `${LIST} xl:min-h-[560px]` : LIST;
+  return kind === "tracks" ? `${LIST} xl:min-h-[480px]` : LIST;
 }
 
 export function ListSkeleton({ kind }: { kind: ChartKind }) {
@@ -274,9 +274,9 @@ export function ListCard({
     <section
       aria-labelledby={`${id}-heading`}
       data-geometry={`top-${kind}`}
-      className="border-border bg-surface flex h-full min-w-0 flex-col rounded-lg border p-4 sm:p-5"
+      className="border-border bg-surface flex h-full min-w-0 flex-col rounded-lg border p-4"
     >
-      <div className="mb-3 flex h-6 items-center justify-between gap-3">
+      <div className="mb-2 flex h-6 items-center justify-between gap-3">
         <h2 id={`${id}-heading`} className="text-[15px] leading-5 font-semibold">
           {CHART_TITLES[kind]}
         </h2>
