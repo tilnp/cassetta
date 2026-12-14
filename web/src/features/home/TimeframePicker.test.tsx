@@ -36,14 +36,11 @@ function segments() {
 }
 
 describe("TimeframePicker", () => {
-  it("offers every kind to the admin as links, grouped, the current one marked", () => {
-    renderAt("/?timeframe=month&anchor=2026-12", <Picker viewer={admin} />);
+  it("offers the admin the overview's kinds as links, each window named, the current one marked", () => {
+    renderAt("/?timeframe=last-30-days", <Picker viewer={admin} />);
     const nav = segments();
-    const names = nav.getAllByRole("link").map((l) => l.textContent);
-    expect(names).toEqual([
-      "7 days",
-      "30 days",
-      "365 days",
+    const links = nav.getAllByRole("link");
+    expect(links.map((l) => l.textContent)).toEqual([
       "Day",
       "Week",
       "Month",
@@ -51,88 +48,51 @@ describe("TimeframePicker", () => {
       "All",
       "Custom",
     ]);
+    expect(links.map((l) => l.getAttribute("title"))).toEqual([
+      "Last 24 hours",
+      "Last 7 days",
+      "Last 30 days",
+      "Last 365 days",
+      "All time",
+      "Custom range",
+    ]);
     expect(nav.getByRole("link", { name: "Month" })).toHaveAttribute("aria-current", "true");
     expect(nav.getByRole("link", { name: "Year" })).not.toHaveAttribute("aria-current");
-    expect(nav.getByRole("link", { name: "Year" })).toHaveAttribute("href", "/?timeframe=year");
-    expect(nav.getByRole("link", { name: "7 days" })).toHaveAttribute(
+    expect(nav.getByRole("link", { name: "Year" })).toHaveAttribute(
       "href",
-      "/?timeframe=last-7-days",
+      "/?timeframe=last-365-days",
+    );
+    expect(nav.getByRole("link", { name: "Day" })).toHaveAttribute(
+      "href",
+      "/?timeframe=last-24-hours",
     );
   });
 
-  it("offers a guest only the kinds the admin allows", () => {
+  it("has no stepper, no select and no calendar kinds", () => {
+    renderAt("/?timeframe=last-7-days", <Picker viewer={admin} />);
+    expect(screen.queryByRole("button", { name: /Previous|Next/ })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(segments().getAllByRole("link")).toHaveLength(6);
+  });
+
+  it("offers a guest only the overview kinds the admin allows", () => {
     renderAt(
-      "/?timeframe=year&anchor=2025",
-      <Picker viewer={guest(["month", "year", "all-time"])} />,
+      "/?timeframe=all-time",
+      <Picker viewer={guest(["last-30-days", "last-365-days", "month", "year", "all-time"])} />,
     );
     expect(
       segments()
         .getAllByRole("link")
         .map((l) => l.textContent),
     ).toEqual(["Month", "Year", "All"]);
-    const select = screen.getByRole("combobox", { name: "Timeframe" });
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Any month", "Any year", "All time"]);
+    expect(segments().getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
   });
 
-  it("steps an anchored period back and forth, next stopping at the current one", async () => {
-    renderAt("/?timeframe=month&anchor=2026-12", <Picker viewer={admin} />);
-    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Previous month" }));
-    expect(address()).toHaveTextContent("/?timeframe=month&anchor=2026-11");
-    expect(screen.getByRole("button", { name: "Next month" })).toBeEnabled();
-    await userEvent.click(screen.getByRole("button", { name: "Next month" }));
-    expect(address()).toHaveTextContent("/?timeframe=month&anchor=2026-12");
-  });
-
-  it("jumps with the native input once it is committed: Enter or leaving it", () => {
-    renderAt("/?timeframe=day&anchor=2026-12-13", <Picker viewer={admin} />);
-    const day = screen.getByLabelText("Day");
-    // Typing a date's year segment passes through other whole dates ("0002-12-13"): none is a jump.
-    fireEvent.change(day, { target: { value: "0002-12-13" } });
-    fireEvent.change(day, { target: { value: "2025-03-14" } });
-    expect(address()).toHaveTextContent("/?timeframe=day&anchor=2026-12-13");
-    fireEvent.submit(day.closest("form") as HTMLFormElement); // Enter
-    expect(address()).toHaveTextContent("/?timeframe=day&anchor=2025-03-14");
-    // The same input stays, focus with it.
-    expect(screen.getByLabelText("Day")).toBe(day);
-  });
-
-  it("jumps to a week when the input is left", () => {
-    renderAt("/?timeframe=week&anchor=2026-W50", <Picker viewer={admin} />);
-    const week = screen.getByLabelText("Week");
-    fireEvent.change(week, { target: { value: "2025-W09" } });
-    expect(address()).toHaveTextContent("/?timeframe=week&anchor=2026-W50");
-    fireEvent.blur(week);
-    expect(address()).toHaveTextContent("/?timeframe=week&anchor=2025-W09");
-  });
-
-  it("jumps to a typed year on Enter, and puts back one that isn't whole", async () => {
-    renderAt("/?timeframe=year&anchor=2026", <Picker viewer={admin} />);
-    const year = screen.getByLabelText("Year");
-    await userEvent.clear(year);
-    await userEvent.type(year, "201");
-    fireEvent.blur(year);
-    expect(address()).toHaveTextContent("/?timeframe=year&anchor=2026");
-    expect(year).toHaveValue(2026);
-    await userEvent.clear(year);
-    await userEvent.type(year, "2019{Enter}");
-    expect(address()).toHaveTextContent("/?timeframe=year&anchor=2019");
-    expect(year).toHaveFocus();
-  });
-
-  it("follows the address when the period changes elsewhere", async () => {
-    renderAt("/?timeframe=year&anchor=2026", <Picker viewer={admin} />);
-    await userEvent.click(screen.getByRole("button", { name: "Previous year" }));
-    expect(screen.getByLabelText("Year")).toHaveValue(2025);
-  });
-
-  it("names the period and shows no stepper for a rolling preset or all time", () => {
+  it("goes to a kind's address when a segment is chosen", async () => {
     renderAt("/?timeframe=last-30-days", <Picker viewer={admin} />);
-    expect(screen.queryByRole("button", { name: /Previous/ })).toBeNull();
+    await userEvent.click(segments().getByRole("link", { name: "Week" }));
+    expect(address()).toHaveTextContent("/?timeframe=last-7-days");
+    expect(segments().getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "true");
   });
 
   it("takes the admin's custom range as days", async () => {
@@ -193,39 +153,24 @@ describe("TimeframePicker", () => {
     expect(address()).toHaveTextContent("/?timeframe=custom&from=2024-02-01&to=2024-04-30");
   });
 
-  it("changes the kind from the phone's select, grouped", async () => {
-    renderAt("/?timeframe=month&anchor=2026-12", <Picker viewer={admin} />);
-    const select = screen.getByRole("combobox", { name: "Timeframe" });
-    expect(
-      within(select)
-        .getAllByRole("group")
-        .map((g) => g.getAttribute("label")),
-    ).toEqual(["Rolling", "Calendar", "Other"]);
-    expect(select).toHaveValue("month");
-    await userEvent.selectOptions(select, "last-7-days");
-    expect(address()).toHaveTextContent("/?timeframe=last-7-days");
-  });
-
   it("keeps the page's path", () => {
-    renderAt("/top/artists?timeframe=year&anchor=2026", <Picker viewer={admin} />);
+    renderAt("/elsewhere?timeframe=last-365-days", <Picker viewer={admin} />);
     expect(segments().getByRole("link", { name: "All" })).toHaveAttribute(
       "href",
-      "/top/artists?timeframe=all-time",
+      "/elsewhere?timeframe=all-time",
     );
   });
 });
 
 describe("PickerSkeleton", () => {
-  it("has a block per segment the viewer will get, and the phone's select", () => {
-    const { container } = renderAt("/", <PickerSkeleton segments={3} row="stepper" />);
+  it("has a block per segment the viewer will get, and no custom row for another kind", () => {
+    const { container } = renderAt("/", <PickerSkeleton segments={3} custom={false} />);
     expect(container.querySelectorAll("[data-skeleton='picker-segment']")).toHaveLength(3);
-    expect(container.querySelectorAll("[data-skeleton='picker-select']")).toHaveLength(1);
-    expect(container.querySelectorAll("[data-skeleton='picker-stepper']")).toHaveLength(1);
+    expect(container.querySelector("[data-skeleton='picker-custom']")).toBeNull();
   });
 
   it("has the custom row's layout, hidden and inert, for a custom range", () => {
-    const { container } = renderAt("/", <PickerSkeleton segments={9} row="custom" />);
-    expect(container.querySelector("[data-skeleton='picker-stepper']")).toBeNull();
+    const { container } = renderAt("/", <PickerSkeleton segments={6} custom />);
     const row = container.querySelector("[data-skeleton='picker-custom']");
     expect(row).toHaveAttribute("aria-hidden", "true");
     expect(row).toHaveAttribute("inert");

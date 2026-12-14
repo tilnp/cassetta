@@ -8,7 +8,6 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { RequireAdmin } from "./features/auth/RequireAdmin";
 import { NotFoundPage } from "./features/errors/NotFoundPage";
 import { HomePage } from "./features/home/HomePage";
-import { TopPage } from "./features/home/TopPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SetupGate } from "./features/setup/SetupGate";
 import { SetupPage } from "./features/setup/SetupPage";
@@ -52,7 +51,6 @@ export function AppRoutes() {
             </RequireAdmin>
           }
         />
-        <Route path="top/:kind" element={<TopPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

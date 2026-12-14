@@ -11,12 +11,11 @@ import { BarsIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
 import { ButtonLink, Card } from "../../components/ui";
 import { EmptyState, ErrorView } from "../../components/ViewState";
-import { pickerRowInAddress, parseTimeframe, type Timeframe } from "../../timeframes";
+import { parseTimeframe, type Timeframe } from "../../timeframes";
 import { Heatmap, HeatmapSkeleton } from "./Heatmap";
 import { StatsBlock } from "./StatsBlock";
 import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
 import { ListCard, ListSkeleton, TopList, type ChartKind } from "./TopList";
-import { NoStatistics } from "./TopPage";
 
 const ALL_TIME = { timeframe: "all-time" } as const;
 
@@ -127,6 +126,15 @@ function Lists({ timeframe }: { timeframe?: Timeframe }) {
   );
 }
 
+// NoStatistics is a guest's overview when the admin shows guests no overview period (docs/design.md).
+function NoStatistics() {
+  return (
+    <EmptyState title="Nothing to show yet" icon={<BarsIcon size={24} />}>
+      The owner hasn't made any statistics public.
+    </EmptyState>
+  );
+}
+
 function NoListens() {
   const admin = useIsAdmin();
   return (
@@ -160,18 +168,19 @@ export function HomePage() {
   const admin = useIsAdmin();
   const stats = useAllTime(viewer.data);
 
-  // Until the viewer answers, the layout is guessed: the admin always has the heatmap and every kind, a guest by
-  // default no heatmap and three kinds; the address says whether the picker has its stepper.
+  // Until the viewer answers, the layout is guessed: the admin always has the heatmap and the six overview kinds, a
+  // guest by default the heatmap and three (Month, Year, All); the address says whether the picker has its custom
+  // row.
   if (viewer.isPending) {
     return (
       <Page title="Overview">
         <div aria-busy="true" className="flex flex-col gap-6">
           <Loading label="the overview" />
           <StatsBlock />
-          {admin && <HeatmapSkeleton />}
+          <HeatmapSkeleton />
           <PickerSkeleton
-            segments={admin ? 9 : 3}
-            row={pickerRowInAddress(params)}
+            segments={admin ? 6 : 3}
+            custom={params.get("timeframe") === "custom"}
             wholeMonths={!admin}
           />
           <Lists />

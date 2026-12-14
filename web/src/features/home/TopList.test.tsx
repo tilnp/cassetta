@@ -10,8 +10,8 @@ import { server } from "../../test/server";
 import type { Timeframe } from "../../timeframes";
 import { initials, TopList } from "./TopList";
 
-const month: Timeframe = { kind: "month", anchor: "2026-12" };
-const tf = { kind: "month", first: "2026-12-01", last: "2026-12-31" } as const;
+const month: Timeframe = { kind: "last-30-days" };
+const tf = { kind: "last-30-days", first: "2026-11-14", last: "2026-12-13" } as const;
 
 function artist(rank: number): Schemas["ArtistEntry"] {
   return { rank, id: rank, name: `Artist ${String(rank)}`, plays: 1000 - rank, durationMs: 0 };
@@ -38,12 +38,12 @@ function serveArtists(total: number) {
 const card = (name: string) => screen.getByRole("region", { name });
 
 describe("TopList", () => {
-  it("shows the artists' lead tile and nine rows, and a link to the full chart", async () => {
+  it("shows the artists' lead tile and nine rows, and no link to a full chart", async () => {
     const asked = serveArtists(1204);
     renderAt("/", <TopList kind="artists" timeframe={month} />);
     const region = card("Top artists");
     expect(await within(region).findByText("Artist 1")).toBeInTheDocument();
-    expect(asked).toEqual(["timeframe=month&anchor=2026-12&limit=10&offset=0"]);
+    expect(asked).toEqual(["timeframe=last-30-days&limit=10&offset=0"]);
     const items = within(region).getAllByRole("listitem");
     expect(items).toHaveLength(10);
     expect(items[0]).toHaveAttribute("data-lead", "true");
@@ -51,10 +51,7 @@ describe("TopList", () => {
     expect(items[0]).toHaveTextContent("999 plays");
     expect(items[1]).toHaveTextContent("02");
     expect(items[1]).toHaveTextContent("Artist 2");
-    expect(within(region).getByRole("link", { name: "View all artists" })).toHaveAttribute(
-      "href",
-      "/top/artists?timeframe=month&anchor=2026-12",
-    );
+    expect(within(region).queryByRole("link", { name: /View all/ })).toBeNull();
   });
 
   it("shows ten track rows with their credits, else the artist", async () => {
@@ -133,7 +130,7 @@ describe("TopList", () => {
     await within(region).findByText("Artist 1");
     await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
     expect(await within(region).findByText("Artist 50")).toBeInTheDocument();
-    expect(asked).toContain("timeframe=month&anchor=2026-12&limit=40&offset=10");
+    expect(asked).toContain("timeframe=last-30-days&limit=40&offset=10");
     const items = within(region).getAllByRole("listitem");
     expect(items).toHaveLength(50);
     expect(items[10]).toHaveFocus();
@@ -158,10 +155,7 @@ describe("TopList", () => {
           <button
             type="button"
             onClick={() => {
-              setTf({
-                kind: "month",
-                anchor: tf.kind === "month" && tf.anchor === "2026-12" ? "2026-11" : "2026-12",
-              });
+              setTf({ kind: tf.kind === "last-30-days" ? "last-7-days" : "last-30-days" });
             }}
           >
             Switch
