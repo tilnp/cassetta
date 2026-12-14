@@ -5,12 +5,12 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M8a, web UI for sign-in, setup, import and settings (in progress).** The server stores and resolves
-> listens and has the admin sign-in, the first-run setup, the settings, the ListenBrainz export import, the sync
-> with the ListenBrainz API (scheduled and manual) and the statistics as an API. The web UI signs the admin in, runs
-> the setup, imports an export and has the settings (sync, schedule, timezone, guest access); the overview shows
-> the all-time totals until M8b brings the timeframes, heatmap and charts. Progress is tracked in
-> [docs/TODO.md](docs/TODO.md).
+> **Status: M8b, the overview (in review).** The server stores and resolves listens and has the admin sign-in, the
+> first-run setup, the settings, the ListenBrainz export import, the sync with the ListenBrainz API (scheduled and
+> manual) and the statistics as an API. The web UI signs the admin in, runs the setup, imports an export and has the
+> settings (sync, schedule, timezone, guest access); the overview shows the all-time stats and the activity heatmap,
+> a timeframe picker (Day, Week, Month, Year, All, Custom) and the top artists, albums and tracks, each with its top
+> 25 in a dialog. Progress is tracked in [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -183,18 +183,22 @@ sync never makes the server unready. The server only ever connects to `api.liste
 `/heatmap` (plays per local day), `/totals` (plays, listening time, distinct artists, releases and tracks) and
 `/streaks` (the longest run of days with listens and the current one, the days with listens, and the average daily
 plays over the timeframe's calendar days up to today) answer for a timeframe, given in the query:
-`timeframe=all-time`, `last-7-days`, `last-30-days` or `last-365-days`; `timeframe=day&anchor=2025-03-14`,
+`timeframe=all-time`, `last-24-hours`, `last-7-days`, `last-30-days` or `last-365-days` (the overview's Day,
+Week, Month and Year); `timeframe=day&anchor=2025-03-14`,
 `week&anchor=2025-W09` (ISO weeks), `month&anchor=2025-03`, `year&anchor=2025`; or
-`timeframe=custom&from=2025-01-01&to=2025-03-31` (both days included). Days are local days in the configured
-timezone, so a listen at 00:30 counts on the day it was heard there, and a DST day is one day.
+`timeframe=custom&from=2025-01-01&to=2025-03-31` (both days included). The calendar kinds are Rewind's (M10).
+Days are local days in the configured timezone, so a listen at 00:30 counts on the day it was heard there, and a
+DST day is one day; the last 24 hours are 24 local wall-clock hours, so a DST night makes them 23 or 25 real hours.
 
 ```sh
 curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2025&limit=10'
 ```
 
-Guests may use the timeframe kinds the admin allows (by default all time, year and month; others answer 403); a
-guest's custom range must be whole calendar months. The heatmap, and the dates of a streak (not its length), are
-shown to guests only when the admin turns on the guest heatmap (off by default). A
+Guests may use the timeframe kinds the admin allows (by default all time and the last 365 and 30 days on the
+overview, the calendar year and month for Rewind; others answer 403); a guest's custom range must be whole calendar
+months. The heatmap, and the dates of a streak (not its length), are shown to guests only with the guest heatmap
+(on by default). A guest's top lists stop at 10 entries, or 25 when the admin turns on "Show more (top 25)" (off by
+default); `GET /api/viewer` tells the viewer its kinds, heatmap and `topListLimit`. A
 hidden artist, track or release is left out of the charts, and so are the tracks and releases of a hidden artist;
 their listens still count in plays and listening time. A guest's distinct counts leave them out too, the admin's
 include them. Each top track carries its credit (the one it was played under most in the timeframe); a guest's
