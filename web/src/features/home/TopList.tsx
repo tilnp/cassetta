@@ -127,12 +127,15 @@ function plays(n: number): string {
   return `${formatCount(n)} ${n === 1 ? "play" : "plays"}`;
 }
 
-// RankedRow is a chart entry (docs/design.md): rank, cover placeholder, name over its sub-line, plays.
+// RankedRow is a chart entry (docs/design.md): rank (unless `ranked` is false: the overview's artists and albums),
+// cover placeholder, name over its sub-line, plays.
 export function RankedRow({
   row,
+  ranked = true,
   focusRef,
 }: {
   row: Row;
+  ranked?: boolean;
   focusRef?: Ref<HTMLLIElement> | undefined;
 }) {
   return (
@@ -141,11 +144,14 @@ export function RankedRow({
       tabIndex={focusRef ? -1 : undefined}
       className="border-border hover:bg-surface-2 flex min-h-12 items-center gap-3 border-t px-1 py-1 first:border-t-0"
     >
-      <span
-        className={`w-5 shrink-0 text-right text-[12px] font-medium ${row.rank === 1 ? "text-accent" : "text-muted"}`}
-      >
-        {rank(row.rank)}
-      </span>
+      {ranked && (
+        <span
+          data-rank
+          className={`w-5 shrink-0 text-right text-[12px] font-medium ${row.rank === 1 ? "text-accent" : "text-muted"}`}
+        >
+          {rank(row.rank)}
+        </span>
+      )}
       <Cover name={row.name} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium" title={row.name}>
@@ -164,7 +170,15 @@ export function RankedRow({
 
 // LeadTile is rank 1 of the artists and albums (docs/design.md): the cover (4:3, or the height left beside a longer
 // column), the name, sub-line and plays on a band below it.
-export function LeadTile({ row, fill }: { row: Row; fill?: Fill | undefined }) {
+export function LeadTile({
+  row,
+  ranked = true,
+  fill,
+}: {
+  row: Row;
+  ranked?: boolean;
+  fill?: Fill | undefined;
+}) {
   return (
     <li
       data-lead="true"
@@ -173,7 +187,11 @@ export function LeadTile({ row, fill }: { row: Row; fill?: Fill | undefined }) {
       <Cover name={row.name} lead fill={fill} />
       <span className="bg-surface flex items-end gap-3 rounded-b-md p-3">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="sr-only">{rank(row.rank)} </span>
+          {ranked && (
+            <span data-rank className="sr-only">
+              {rank(row.rank)}{" "}
+            </span>
+          )}
           <span className="truncate text-xl font-semibold" title={row.name}>
             {row.name}
           </span>
@@ -189,13 +207,13 @@ export function LeadTile({ row, fill }: { row: Row; fill?: Fill | undefined }) {
   );
 }
 
-export function RowSkeleton() {
+export function RowSkeleton({ ranked = true }: { ranked?: boolean }) {
   return (
     <li
       aria-hidden="true"
       className="border-border flex min-h-12 items-center gap-3 border-t px-1 py-1 first:border-t-0"
     >
-      <span className="w-5 shrink-0" />
+      {ranked && <span data-rank className="w-5 shrink-0" />}
       <Skeleton name="top-row" className="size-10 rounded-sm" />
       <span className="flex flex-1 flex-col gap-1.5">
         <Skeleton className="h-3.5 w-3/5" />
@@ -226,6 +244,9 @@ export function LeadSkeleton({ fill }: { fill?: Fill | undefined }) {
 
 export const hasLead = (kind: ChartKind) => kind !== "tracks";
 
+// ranked: on the overview only the top tracks show rank numbers (docs/design.md, ranked rows); the dialog shows all.
+const ranked = (kind: ChartKind) => kind === "tracks";
+
 // SHOWN is how many entries each list shows on the overview (docs/design.md): the artists' and albums' lead tile and
 // four rows beside the tracks' ten rows, so the three columns end at the same line.
 export const SHOWN: Record<ChartKind, number> = { artists: 5, albums: 5, tracks: 10 };
@@ -247,7 +268,7 @@ export function ListSkeleton({ kind }: { kind: ChartKind }) {
     <ol className={listClass(kind)}>
       {lead && <LeadSkeleton fill="xl" />}
       {Array.from({ length: lead ? SHOWN[kind] - 1 : SHOWN[kind] }, (_, i) => (
-        <RowSkeleton key={i} />
+        <RowSkeleton key={i} ranked={ranked(kind)} />
       ))}
     </ol>
   );
@@ -334,9 +355,9 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
           <ol className={listClass(kind)}>
             {page.rows.map((row, i) =>
               i === 0 && hasLead(kind) ? (
-                <LeadTile key={row.id} row={row} fill="xl" />
+                <LeadTile key={row.id} row={row} ranked={ranked(kind)} fill="xl" />
               ) : (
-                <RankedRow key={row.id} row={row} />
+                <RankedRow key={row.id} row={row} ranked={ranked(kind)} />
               ),
             )}
           </ol>
