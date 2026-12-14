@@ -25,10 +25,11 @@ type Store interface {
 	persistence.StatsReader
 }
 
-// Authorizer decides whether the caller may see a timeframe (services/period).
+// Authorizer decides whether the caller may see a timeframe, and how much of a top list (services/period).
 type Authorizer interface {
 	Authorize(ctx context.Context, spec timeframe.Spec) error
 	AuthorizeHeatmap(ctx context.Context) error
+	TopListLimit(ctx context.Context) (int, error)
 }
 
 // Options configure the service; zero values take the defaults.
@@ -153,15 +154,25 @@ func (sc scope) key(op string, p persistence.Page) cacheKey {
 	return cacheKey{op: op, account: sc.read.AccountID, start: sc.read.Start, end: sc.read.End, limit: p.Limit, off: p.Offset}
 }
 
-// chart answers a top list through read, cached as op.
+// chart answers a top list through read, cached as op. The page is clipped to the caller's top-list cap first
+// (services/period.TopListLimit: a guest's 10 or 25, ADR-0012 amendment 2026-12-14): no entry past the cap's
+// position is read for it, and its total is at most the cap.
 func (s *Service) chart(ctx context.Context, op string, q Query,
 	read func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error),
 ) (Chart, error) {
-	p, err := page(q)
+	asked, err := page(q)
 	if err != nil {
 		return Chart{}, err
 	}
-	sc, err := s.resolve(ctx, q)
+	var p clipped
+	sc, err := s.resolve(ctx, q, func(ctx context.Context) error {
+		limit, err := s.period.TopListLimit(ctx)
+		if err != nil {
+			return err
+		}
+		p = capped(asked, limit)
+		return nil
+	})
 	if err != nil {
 		return Chart{}, err
 	}
@@ -169,12 +180,33 @@ func (s *Service) chart(ctx context.Context, op string, q Query,
 	if !sc.found {
 		return out, nil
 	}
-	c, err := cached(ctx, s, sc.key(op, p), func() (persistence.Chart, error) { return read(ctx, sc.read, p) })
+	c, err := cached(ctx, s, sc.key(op, p.Page), func() (persistence.Chart, error) { return read(ctx, sc.read, p.Page) })
 	if err != nil {
 		return Chart{}, err
 	}
 	out.Chart = c
+	if p.none {
+		out.Entries = []persistence.ChartEntry{}
+	}
+	out.Total = min(out.Total, int64(p.cap))
 	return out, nil
+}
+
+// clipped is a chart's page within a top-list cap: none when it starts at or past the cap (read as the first entry
+// only, for the total).
+type clipped struct {
+	persistence.Page
+	cap  int
+	none bool
+}
+
+// capped clips p to the first limit entries.
+func capped(p persistence.Page, limit int) clipped {
+	if p.Offset >= limit {
+		return clipped{Page: persistence.Page{Limit: 1}, cap: limit, none: true}
+	}
+	p.Limit = min(p.Limit, limit-p.Offset)
+	return clipped{Page: p, cap: limit}
 }
 
 // TopArtists ranks the timeframe's artists by plays; a play counts for every credited artist (ADR-0008). Hidden

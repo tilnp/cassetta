@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/period"
@@ -146,5 +148,63 @@ func TestGuestHeatmapNeedsTheSetting(t *testing.T) {
 	}
 	if _, err := svc.Heatmap(t.Context(), validQuery(timeframe.Year)); !errors.Is(err, errRead) {
 		t.Errorf("a guest, heatmap on: %v, want it read", err)
+	}
+}
+
+// A guest's top lists stop at the cap (ADR-0012 amendment 2026-12-14): the first 10 entries, or 25 with
+// guest_show_more, whatever limit and offset ask; a guest's total is at most the cap. The admin's are uncapped.
+// An unreadable guest_show_more fails closed for a guest.
+func TestGuestTopListsAreCapped(t *testing.T) {
+	f := newFixture(t)
+	var ls []listen.Raw
+	for i := range 30 {
+		ls = append(ls, f.play("2025-03-01 12:00", fmt.Sprintf("A%02d", i), fmt.Sprintf("T%02d", i), fmt.Sprintf("R%02d", i)))
+	}
+	f.add(ls...)
+	charts := map[string]func(context.Context, stats.Query) (stats.Chart, error){
+		"artists": f.svc.TopArtists, "tracks": f.svc.TopTracks, "releases": f.svc.TopReleases,
+	}
+	for name, chart := range charts {
+		page := func(ctx context.Context, limit, offset int) (int, int64) {
+			t.Helper()
+			c, err := chart(ctx, stats.Query{Timeframe: timeframe.AllTime, Limit: limit, Offset: offset})
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			return len(c.Entries), c.Total
+		}
+		f.guestShowMore(`false`)
+		for _, tc := range []struct {
+			limit, offset, want int
+		}{{50, 0, 10}, {5, 0, 5}, {10, 5, 5}, {50, 9, 1}, {50, 10, 0}, {1, 400, 0}} {
+			if n, total := page(t.Context(), tc.limit, tc.offset); n != tc.want || total != 10 {
+				t.Errorf("%s, a guest, limit %d offset %d: %d entries of %d, want %d of 10", name, tc.limit, tc.offset, n, total, tc.want)
+			}
+		}
+		f.guestShowMore(`true`)
+		if n, total := page(t.Context(), 50, 0); n != 25 || total != 25 {
+			t.Errorf("%s, a guest with show more: %d of %d, want 25 of 25", name, n, total)
+		}
+		if n, total := page(t.Context(), 25, 20); n != 5 || total != 25 {
+			t.Errorf("%s, a guest with show more, offset 20: %d of %d, want 5 of 25", name, n, total)
+		}
+		if n, total := page(admin(t), 50, 0); n != 30 || total != 30 {
+			t.Errorf("%s, the admin: %d of %d, want 30 of 30", name, n, total)
+		}
+		f.guestShowMore(`null`)
+		if _, err := chart(t.Context(), allTime); err == nil || errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("%s, a guest, guest_show_more null: %v, want an error (a 500)", name, err)
+		}
+		if n, _ := page(admin(t), 50, 0); n != 30 {
+			t.Errorf("%s, the admin, guest_show_more null: %d entries", name, n)
+		}
+	}
+}
+
+// guestShowMore stores guest_show_more as the JSON value given.
+func (f *fixture) guestShowMore(value string) {
+	f.t.Helper()
+	if err := f.store.SetSetting(f.t.Context(), persistence.SettingGuestShowMore, json.RawMessage(value)); err != nil {
+		f.t.Fatal(err)
 	}
 }

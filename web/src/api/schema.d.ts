@@ -535,9 +535,9 @@ export interface components {
              */
             customRangeWholeMonths: boolean;
             /**
-             * @description The most entries of a top list this viewer gets, by rank (ADR-0012 amendment 2026-12-14): the admin the
-             *     `limit` maximum (500); a guest 10, or 25 when the admin allows guests "Show more". The top lists return
-             *     no entry ranked below it, and a guest's `total` is at most it.
+             * @description The most entries of a top list this viewer gets, from the top (ADR-0012 amendment 2026-12-14): the admin
+             *     the `limit` maximum (500); a guest 10, or 25 when the admin allows guests "Show more". A guest's top
+             *     lists return no entry past this position, and its `total` is at most it.
              */
             topListLimit: number;
             /**
@@ -1045,7 +1045,11 @@ export interface components {
          *     it (400 `customOnly`).
          */
         To: string;
-        /** @description The chart entries to return. */
+        /**
+         * @description The chart entries to return. A guest's chart stops at its top-list cap (`GET /api/viewer`'s
+         *     `topListLimit`: 10, or 25 with "Show more"): entries past the cap's position are never returned, whatever
+         *     `limit` and `offset` ask, and its `total` is at most the cap (ADR-0012 amendment 2026-12-14).
+         */
         Limit: number;
         /** @description The chart entries to skip, in rank order. */
         Offset: number;
@@ -1553,7 +1557,11 @@ export interface operations {
                  *     it (400 `customOnly`).
                  */
                 to?: components["parameters"]["To"];
-                /** @description The chart entries to return. */
+                /**
+                 * @description The chart entries to return. A guest's chart stops at its top-list cap (`GET /api/viewer`'s
+                 *     `topListLimit`: 10, or 25 with "Show more"): entries past the cap's position are never returned, whatever
+                 *     `limit` and `offset` ask, and its `total` is at most the cap (ADR-0012 amendment 2026-12-14).
+                 */
                 limit?: components["parameters"]["Limit"];
                 /** @description The chart entries to skip, in rank order. */
                 offset?: components["parameters"]["Offset"];
@@ -1604,7 +1612,11 @@ export interface operations {
                  *     it (400 `customOnly`).
                  */
                 to?: components["parameters"]["To"];
-                /** @description The chart entries to return. */
+                /**
+                 * @description The chart entries to return. A guest's chart stops at its top-list cap (`GET /api/viewer`'s
+                 *     `topListLimit`: 10, or 25 with "Show more"): entries past the cap's position are never returned, whatever
+                 *     `limit` and `offset` ask, and its `total` is at most the cap (ADR-0012 amendment 2026-12-14).
+                 */
                 limit?: components["parameters"]["Limit"];
                 /** @description The chart entries to skip, in rank order. */
                 offset?: components["parameters"]["Offset"];
@@ -1655,7 +1667,11 @@ export interface operations {
                  *     it (400 `customOnly`).
                  */
                 to?: components["parameters"]["To"];
-                /** @description The chart entries to return. */
+                /**
+                 * @description The chart entries to return. A guest's chart stops at its top-list cap (`GET /api/viewer`'s
+                 *     `topListLimit`: 10, or 25 with "Show more"): entries past the cap's position are never returned, whatever
+                 *     `limit` and `offset` ask, and its `total` is at most the cap (ADR-0012 amendment 2026-12-14).
+                 */
                 limit?: components["parameters"]["Limit"];
                 /** @description The chart entries to skip, in rank order. */
                 offset?: components["parameters"]["Offset"];
