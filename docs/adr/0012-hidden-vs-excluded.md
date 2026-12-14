@@ -114,3 +114,7 @@ Owner decisions at the start of M8b.
   guest access settings and no mitigation (such as delayed or rounded figures). Single days are hidden from a
   single visit (no heatmap, no streak dates, no finer kinds, whole-month custom ranges, unless the admin allows
   them), not from a visitor who watches the numbers change.
+- **Accepted limit: the first listen's day.** The all-time average daily plays divides the plays by the days from
+  the first listen's local day to today (ADR-0014), and a guest sees both the plays and the average, so plays ÷
+  average gives that day, even with `guest_heatmap` off. The owner accepts this (open question 37, 2026-12-14): the
+  first listen's date isn't sensitive. No mitigation (the average isn't left out or rounded for guests).
