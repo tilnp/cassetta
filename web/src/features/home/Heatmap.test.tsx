@@ -106,6 +106,38 @@ describe("Heatmap", () => {
     expect(active()).toHaveAccessibleName("Mon, 8 Dec 2025: 1 play");
   });
 
+  it("makes a clicked day the active one, the grid keeping focus, and the arrows move from it", async () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    await userEvent.click(screen.getByRole("gridcell", { name: "Mon, 1 Jun 2026: 2 plays" }));
+    expect(grid()).toHaveFocus();
+    expect(active()).toHaveAccessibleName("Mon, 1 Jun 2026: 2 plays");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(active()).toHaveAccessibleName("Tue, 2 Jun 2026: no plays");
+  });
+
+  it("scrolls the active day into view as the arrows move it", async () => {
+    const scrolled: string[] = [];
+    const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      writable: true,
+      value(this: Element) {
+        scrolled.push(this.getAttribute("aria-label") ?? "");
+      },
+    });
+    try {
+      render(<Heatmap days={days} today={TODAY} />);
+      act(() => {
+        grid().focus();
+      });
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(scrolled.at(-1)).toBe("Sun, 6 Dec 2026: no plays");
+    } finally {
+      if (original) Object.defineProperty(Element.prototype, "scrollIntoView", original);
+      else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
   it("starts again at today when today changes", async () => {
     const { rerender } = render(<Heatmap days={days} today={TODAY} />);
     act(() => {
