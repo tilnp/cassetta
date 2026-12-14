@@ -81,15 +81,29 @@ export function useChart(
   });
 }
 
-// Fill is where a lead tile's cover takes the height the rows beside it leave (docs/design.md, Lead entry): from
-// 1280 px on the overview, 1024 px in the top-25 dialog; below, on its own, it is 4:3. Literal classes, for Tailwind.
+// Fill is where a lead tile takes the height the rows beside it leave (docs/design.md, Lead entry): from 1280 px on
+// the overview, 1024 px in the top-25 dialog. There the tile is a size container and its art the largest square in
+// it (the lesser of its width and height); below, on its own, the art is the column's width, at most 24 rem. Literal
+// classes, for Tailwind.
 export type Fill = "xl" | "lg";
 
-const FILL_TILE: Record<Fill, string> = { xl: "xl:min-h-0 xl:flex-1", lg: "lg:min-h-0 lg:flex-1" };
-const FILL_COVER: Record<Fill, string> = {
-  xl: "xl:aspect-auto xl:min-h-0 xl:flex-1",
-  lg: "lg:aspect-auto lg:min-h-0 lg:flex-1",
+const FILL_TILE: Record<Fill, string> = {
+  xl: "xl:min-h-0 xl:flex-1 xl:[container-type:size]",
+  lg: "lg:min-h-0 lg:flex-1 lg:[container-type:size]",
 };
+const FILL_ART: Record<Fill, string> = {
+  xl: "xl:size-[min(100cqw,100cqh)] xl:max-w-none",
+  lg: "lg:size-[min(100cqw,100cqh)] lg:max-w-none",
+};
+
+// LEAD_ART is the lead tile's square art box; the cover and the text over it sit inside.
+const LEAD_ART = "relative aspect-square w-full max-w-96 overflow-hidden rounded-md";
+
+// LEAD_SHADE is the dark gradient under the lead's text (docs/design.md, Lead entry, layout A): black at 72 % behind
+// the text (the box below its 40 px top padding), fading to transparent over that padding, so white text keeps
+// 4.5 : 1 over any art, a white cover included (measured in e2e home.spec.ts).
+const LEAD_SHADE =
+  "bg-[linear-gradient(to_top,rgb(0_0_0/0.72)_calc(100%-2.5rem),rgb(0_0_0/0))] pt-10";
 
 // initials are a cover placeholder's letters (docs/design.md): the first character of the first two words.
 export function initials(name: string): string {
@@ -103,14 +117,12 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
-function Cover({ name, lead, fill }: { name: string; lead?: boolean; fill?: Fill | undefined }) {
+function Cover({ name, lead }: { name: string; lead?: boolean }) {
   return (
     <span
       aria-hidden="true"
       className={`bg-surface-2 text-muted grid shrink-0 place-items-center font-semibold ${
-        lead
-          ? `aspect-[4/3] w-full rounded-t-md text-3xl ${fill ? FILL_COVER[fill] : ""}`
-          : "size-10 rounded-sm text-[13px]"
+        lead ? "absolute inset-0 text-3xl" : "size-10 rounded-sm text-[13px]"
       }`}
     >
       {initials(name)}
@@ -168,8 +180,8 @@ export function RankedRow({
   );
 }
 
-// LeadTile is rank 1 of the artists and albums (docs/design.md): the cover (4:3, or the height left beside a longer
-// column), the name, sub-line and plays on a band below it.
+// LeadTile is rank 1 of the artists and albums, in the dialog of every list (docs/design.md, Lead entry): the
+// largest square cover that fits, the name, sub-line and plays over its bottom on a dark gradient.
 export function LeadTile({
   row,
   ranked = true,
@@ -180,28 +192,30 @@ export function LeadTile({
   fill?: Fill | undefined;
 }) {
   return (
-    <li
-      data-lead="true"
-      className={`border-border mb-2 flex flex-col rounded-md border ${fill ? FILL_TILE[fill] : ""}`}
-    >
-      <Cover name={row.name} lead fill={fill} />
-      <span className="bg-surface flex items-end gap-3 rounded-b-md p-3">
-        <span className="flex min-w-0 flex-1 flex-col">
-          {ranked && (
-            <span data-rank className="sr-only">
-              {rank(row.rank)}{" "}
+    <li data-lead="true" className={`mb-2 ${fill ? FILL_TILE[fill] : ""}`}>
+      <span data-lead-art className={`block ${LEAD_ART} ${fill ? FILL_ART[fill] : ""}`}>
+        <Cover name={row.name} lead />
+        <span
+          data-lead-text
+          className={`absolute inset-x-0 bottom-0 flex items-end gap-3 px-3 pb-3 text-white ${LEAD_SHADE}`}
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            {ranked && (
+              <span data-rank className="sr-only">
+                {rank(row.rank)}{" "}
+              </span>
+            )}
+            <span className="truncate text-xl font-semibold" title={row.name}>
+              {row.name}
             </span>
-          )}
-          <span className="truncate text-xl font-semibold" title={row.name}>
-            {row.name}
+            {row.sub && (
+              <span className="truncate text-[13px] text-white/85" title={row.sub}>
+                {row.sub}
+              </span>
+            )}
           </span>
-          {row.sub && (
-            <span className="text-muted truncate text-[13px]" title={row.sub}>
-              {row.sub}
-            </span>
-          )}
+          <span className="shrink-0 text-[13px] font-medium text-white/85">{plays(row.plays)}</span>
         </span>
-        <span className="text-accent shrink-0 text-[13px] font-medium">{plays(row.plays)}</span>
       </span>
     </li>
   );
@@ -226,17 +240,9 @@ export function RowSkeleton({ ranked = true }: { ranked?: boolean }) {
 
 export function LeadSkeleton({ fill }: { fill?: Fill | undefined }) {
   return (
-    <li
-      aria-hidden="true"
-      className={`border-border mb-2 flex flex-col rounded-md border ${fill ? FILL_TILE[fill] : ""}`}
-    >
-      <Skeleton
-        name="top-lead"
-        className={`aspect-[4/3] w-full rounded-none rounded-t-md ${fill ? FILL_COVER[fill] : ""}`}
-      />
-      <span className="flex flex-col gap-1.5 p-3">
-        <Skeleton className="h-5 w-3/5" />
-        <Skeleton className="h-3 w-2/5" />
+    <li aria-hidden="true" className={`mb-2 ${fill ? FILL_TILE[fill] : ""}`}>
+      <span data-lead-art className={`block ${LEAD_ART} ${fill ? FILL_ART[fill] : ""}`}>
+        <Skeleton name="top-lead" className="absolute inset-0 rounded-none" />
       </span>
     </li>
   );

@@ -32,8 +32,11 @@ const COLUMNS = [
 
 // Every list's #1 is the lead tile here, the tracks' too (on the overview the tracks' #1 is a row like the others).
 // From 1024 px the columns sit side by side, as tall as the longest (the first column's lead cover takes what its
-// four rows leave); below, one scrollable column in rank order.
-const BODY = "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-3";
+// four rows leave); the row at least ten rows' height (480 px), so a short list's lead keeps its square (a grid row,
+// not the column's min-height: the lead's container units need the column's height definite); below, one
+// scrollable column in rank order.
+const BODY =
+  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:auto-rows-[minmax(480px,auto)] lg:grid-cols-3";
 const COLUMN = "flex flex-col";
 
 function Column({ start, children }: { start: number; children: ReactNode }) {
