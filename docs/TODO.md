@@ -22,7 +22,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | done | #8 |
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
-| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #12 |
+| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | in review: redesign | #12 |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
 | M11 | Changes engine, editing UI, `cassetta rebuild` | 2 | todo | |
@@ -2562,7 +2562,7 @@ The owner answered open questions 34 to 36 on PR #11. They are recorded in ADR-0
 - **Open:** none. The owner confirmed question 36's reading on 2026-12-13: the current period is divided by its days
   up to and including today, a past one by all its days.
 
-### M8b Homepage (done, PR #12)
+### M8b Homepage (PR #12; redesign in progress, see below)
 
 Branch `feat/m8b-homepage`, from main after PR #11's merge. Re-checked against ADR-0005/0012/0013/0014/0015/0027,
 docs/design.md and the spec (2026-12-13): the client can't know "today" in the configured zone (a guest can't read
@@ -2718,6 +2718,55 @@ The notes recorded before the milestone started (kept for their reasons):
   calendar day, the first listen's day (the all-time timeframe resolves to `first: null`): slice 4 returns
   `activeDays` and the average itself (`averageDailyPlays`), never `firstDay`, which would name a single day.
 
+### M8b redesign (owner review of PR #12, 2026-12-14)
+
+The owner asked for the overview's layout to follow the reference screenshots (`local/design-reference/`) in
+Cassetta's own style, before PR #12 merges. Re-checked against ADR-0005/0012/0014/0015 and the spec (2026-12-14):
+the rolling 24 hours is a new timeframe kind (spec first); the guest top-list cap and its toggle are a new setting
+and a viewer field (spec first); `guest_timeframes` stays one list, grouped in the UI (the overview's and Rewind's
+kinds don't overlap). docs/design.md (Home, picker, heatmap, "Show more", guest access) and the ADR-0012/0014/0015
+amendments of 2026-12-14 come first, in the first commit.
+
+#### Slices
+
+Each slice: its tests first, then the code, the whole suite and `make check` green, commit, push.
+
+- [ ] R1 `last-24-hours`: spec enum; `timeframe.Last24Hours` resolves to `[local_ts(now) − 86400, local_ts(now) + 1)`,
+  first day = its start's, last = today. Test: `TestRangeLast24Hours` (DST spring and fall nights, a +5:45 zone),
+  the stats handler accepts the kind. Done: `go test ./internal/...` green.
+- [ ] R2 new guest defaults: `DefaultGuestKinds` = all-time, last 365 and 30 days, year, month; `guest_heatmap`
+  seeded true. Test: the seed test reads them back. Done: suite green.
+- [ ] R3 `guest_show_more` (default false): seeded; `GuestAccess.showMore` in the spec, read and written in the same
+  transaction; malformed fails closed. Tests: settings service and handler round trip, 400 on a missing field.
+- [ ] R4 `services/period.TopListLimit` (admin: the spec's max; guest: 10, or 25 with show more) and
+  `Viewer.topListLimit` (spec first). Tests: period unit tests for each role and setting, viewer handler.
+- [ ] R5 top lists clipped for guests: window `[offset, offset+limit)` clipped to the cap, `total` ≤ cap, for
+  artists, releases and tracks. Tests: a guest asking 50 from 0 gets 10; offset 10 gets none; 25 with show more;
+  the admin uncapped.
+- [ ] F1 `timeframes.ts`: the overview's kinds (Day … Year rolling, All, Custom), `last-24-hours`, default Month →
+  Year → All → first; a calendar kind in the address falls back. Tests: `timeframes.test.ts`.
+- [ ] F2 picker: six segments, no stepper, no select; each segment's `title` names its window; custom row kept.
+  Tests: `TimeframePicker.test.tsx` (segments per viewer, custom row, skeleton segment count).
+- [ ] F3 container: `main` 87.5 rem; every page but the overview within 75 rem; the overview's `h1` sr-only. Tests:
+  `AppShell.test.tsx`, `Page` test.
+- [ ] F4 all-time stats: two inline columns (minutes button, plays, tracks, albums, artists | days active, longest
+  streak + dates, average daily plays); skeleton the same columns. Tests: `StatsBlock.test.tsx`.
+- [ ] F5 heatmap: weeks fitting the measured width, ending today, Mon/Wed/Fri/Sun labels, centred block, footer
+  current streak + legend, skeleton sized by the same measure. Tests: `Heatmap.test.tsx` (week count for widths, no
+  cell after today, labels, keyboard).
+- [ ] F6 top row: stats 2 : heatmap 3 from 1280 px, stats full width without the heatmap. Tests: `HomePage.test.tsx`.
+- [ ] F7 top lists: 5 / 5 / 10 equal-height columns 1 : 1 : 1.3, the lead cover filling, "Show more" in the header
+  when `topListLimit` ≥ 25 and more exist. Tests: `TopList.test.tsx`.
+- [ ] F8 the top-25 modal: `?top=kind`, columns 5 | 10 | 10, phone one column, Esc/close/back, focus to the close
+  button and back to Show more, loading/error/empty. Tests: `TopModal.test.tsx`.
+- [ ] F9 remove the "View all" pages and the `/top/:kind` route. Tests: route test (`/top/artists` is not found).
+- [ ] F10 guest access card: Overview periods, Rewind periods, Revealing details (heatmap, Show more), hints.
+  Tests: `GuestAccessCard.test.tsx`.
+- [ ] F11 e2e: home, guest access, skeleton geometry, axe, keyboard, the modal (URL, back, Esc, focus), the overview
+  fits 1920 × 1080 without scrolling, no sideways scroll on a phone. Done: `make check` green.
+- [ ] F12 screenshots on the owner's data (`local/screenshots/m8b-redesign/`, next to the reference), README and
+  handoff; then stop for the owner before the flake check and the history rewrite.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
@@ -2729,10 +2778,11 @@ already known:
   bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
   removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
   that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog.
-- **M10 Rewind.** Guests (owner, 2026-12-13): a guest's Rewind uses the guest access *Periods*, the same
-  checkboxes as the overview (no separate Rewind periods); a guest sees the Rewind item when those include a period
-  Rewind offers (year or month), and `GET /api/viewer` gains a `rewind` field then, spec first with the Rewind
-  endpoint (not before: nothing dead). Every Rewind section that reveals daily habits (listening clock, weekdays,
+- **M10 Rewind.** Guests (owner, 2026-12-14, replacing 2026-12-13's shared periods): a guest's Rewind uses the
+  guest access *Rewind periods* (calendar year, month, week, day; defaults year and month), separate from the
+  overview's rolling periods (ADR-0014 amendment 2026-12-14); a guest sees the Rewind item when those include one,
+  and `GET /api/viewer` gains a `rewind` field then, spec first with the Rewind endpoint (not before: nothing
+  dead). Every Rewind section that reveals daily habits (listening clock, weekdays,
   top days, streak dates) is its own toggle under *Revealing details*, off by default, enforced in the service like
   `guest_heatmap`. Its credits and titles follow ADR-0012. What goes into Rewind: the owner's choice from
   `local/rewind-ideas.md` (2026-12-13).

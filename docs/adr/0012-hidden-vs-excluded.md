@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-display-names)) and 2026-12-10
   (see [Amendment](#amendment-2026-12-10-filed-under-a-hidden-artist-and-credits-for-guests)) and 2026-12-13 (see
   [Amendment](#amendment-2026-12-13-what-a-guest-sees-besides-entities) and
-  [Amendment](#amendment-2026-12-13-where-a-guest-sees-statistics))
+  [Amendment](#amendment-2026-12-13-where-a-guest-sees-statistics)) and 2026-12-14 (see
+  [Amendment](#amendment-2026-12-14-the-overview-redesign))
 - **Date:** 2026-12-04
 
 ## Context
@@ -118,3 +119,20 @@ Owner decisions at the start of M8b.
   the first listen's local day to today (ADR-0014), and a guest sees both the plays and the average, so plays ÷
   average gives that day, even with `guest_heatmap` off. The owner accepts this (open question 37, 2026-12-14): the
   first listen's date isn't sensitive. No mitigation (the average isn't left out or rounded for guests).
+
+## Amendment (2026-12-14): the overview redesign
+
+Owner decisions in the review of PR #12; they change the amendments of 2026-12-13 where they say otherwise.
+
+- **No full charts.** The "View all" pages are gone: a guest's statistics are the overview (its all-time stats, the
+  heatmap, and the top lists with their "Show more" dialog) and Rewind (M10).
+- **Top lists are capped for guests:** at most 10 entries per list (the overview shows 5 artists, 5 albums and 10
+  tracks), or at most 25 when the admin turns on "Show more (top 25)" (`guest_show_more`, off by default). The
+  services enforce it: a guest never gets an entry ranked below the cap, whatever `limit` and `offset` ask, and a
+  guest's `total` is at most the cap, so the response doesn't say how far a chart goes beyond it. The admin's
+  charts are uncapped (the spec's `limit` maximum applies).
+- **The heatmap is on for guests by default** (ADR-0014 amendment of the same day): a new installation shows guests
+  plays per day and the streak dates until the admin turns it off. The rule that streak dates follow the heatmap is
+  unchanged.
+- **Periods:** the guest access periods are now two groups, the overview's and Rewind's (ADR-0014 amendment of the
+  same day); everything else about where a guest sees statistics, and the accepted limits, stays.
