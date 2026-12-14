@@ -153,6 +153,8 @@ interface QueryViewProps<T> {
   children: (data: T) => ReactNode;
   isEmpty?: ((data: T) => boolean) | undefined;
   empty?: ReactNode;
+  // busyClassName lays out the skeleton's wrapper (a list that fills its card).
+  busyClassName?: string;
 }
 
 // QueryView renders a query in the state it is in: the skeleton (busy, announced), the error view with a retry, the
@@ -164,10 +166,11 @@ export function QueryView<T>({
   children,
   isEmpty,
   empty,
+  busyClassName,
 }: QueryViewProps<T>) {
   if (query.isPending) {
     return (
-      <div aria-busy="true">
+      <div aria-busy="true" className={busyClassName}>
         <span role="status" className="sr-only">
           Loading {label}
         </span>

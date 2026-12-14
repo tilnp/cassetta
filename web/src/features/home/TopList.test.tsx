@@ -1,10 +1,10 @@
 import { screen, within } from "@testing-library/react";
-import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useLocation } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { problem } from "../../test/handlers";
+import { problem, useViewer } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import type { Timeframe } from "../../timeframes";
@@ -37,15 +37,20 @@ function serveArtists(total: number) {
 
 const card = (name: string) => screen.getByRole("region", { name });
 
+function Address() {
+  const { search } = useLocation();
+  return <output data-testid="address">{search}</output>;
+}
+
 describe("TopList", () => {
-  it("shows the artists' lead tile and nine rows, and no link to a full chart", async () => {
+  it("shows the artists' lead tile and four rows", async () => {
     const asked = serveArtists(1204);
     renderAt("/", <TopList kind="artists" timeframe={month} />);
     const region = card("Top artists");
     expect(await within(region).findByText("Artist 1")).toBeInTheDocument();
-    expect(asked).toEqual(["timeframe=last-30-days&limit=10&offset=0"]);
+    expect(asked).toEqual(["timeframe=last-30-days&limit=5&offset=0"]);
     const items = within(region).getAllByRole("listitem");
-    expect(items).toHaveLength(10);
+    expect(items).toHaveLength(5);
     expect(items[0]).toHaveAttribute("data-lead", "true");
     expect(items[0]).toHaveTextContent("Artist 1");
     expect(items[0]).toHaveTextContent("999 plays");
@@ -55,9 +60,11 @@ describe("TopList", () => {
   });
 
   it("shows ten track rows with their credits, else the artist", async () => {
+    const asked: string[] = [];
     server.use(
-      http.get("/api/stats/top-tracks", () =>
-        HttpResponse.json({
+      http.get("/api/stats/top-tracks", ({ request }) => {
+        asked.push(new URL(request.url).searchParams.toString());
+        return HttpResponse.json({
           timeframe: tf,
           total: 2,
           tracks: [
@@ -83,18 +90,18 @@ describe("TopList", () => {
               credit: [],
             },
           ],
-        }),
-      ),
+        });
+      }),
     );
     renderAt("/", <TopList kind="tracks" timeframe={month} />);
     const region = card("Top tracks");
     const items = await within(region).findAllByRole("listitem");
+    expect(asked).toEqual(["timeframe=last-30-days&limit=10&offset=0"]);
     expect(items[0]).not.toHaveAttribute("data-lead");
     expect(items[0]).toHaveTextContent("Good Life");
     expect(items[0]).toHaveTextContent("OneRepublic, Guest");
     expect(items[1]).toHaveTextContent("Solo");
-    expect(within(region).queryByRole("link", { name: /View all/ })).toBeNull();
-    expect(within(region).queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(within(region).queryByRole("button", { name: /^Show more/ })).toBeNull();
   });
 
   it("shows an album's album artist", async () => {
@@ -123,86 +130,43 @@ describe("TopList", () => {
     expect(lead).toHaveTextContent("OneRepublic");
   });
 
-  it("shows entries 11 to 50 in place, moves focus to the 11th and says how many show", async () => {
-    const asked = serveArtists(1204);
-    renderAt("/", <TopList kind="artists" timeframe={month} />);
-    const region = card("Top artists");
-    await within(region).findByText("Artist 1");
-    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
-    expect(await within(region).findByText("Artist 50")).toBeInTheDocument();
-    expect(asked).toContain("timeframe=last-30-days&limit=40&offset=10");
-    const items = within(region).getAllByRole("listitem");
-    expect(items).toHaveLength(50);
-    expect(items[10]).toHaveFocus();
-    expect(within(region).getByRole("status")).toHaveTextContent("Showing 50 of 1,204 artists");
-    const less = within(region).getByRole("button", { name: "Show less" });
-    await userEvent.click(less);
-    expect(within(region).getAllByRole("listitem")).toHaveLength(10);
-    expect(within(region).getByRole("button", { name: "Show more" })).toHaveFocus();
-    expect(within(region).getByRole("status")).toHaveTextContent("Showing 10 of 1,204 artists");
-
-    // Again, with the entries already loaded: focus moves to the 11th all the same.
-    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
-    expect(within(region).getAllByRole("listitem")[10]).toHaveFocus();
-  });
-
-  it("starts collapsed and silent in each timeframe it moves to, even one it showed more of", async () => {
+  // docs/design.md ("Show more"): a header button, when the list has more than it shows and the viewer may load the
+  // top 25; it opens the top 25 by putting the list in the address, keeping the timeframe.
+  it("has a Show more button in its header that puts the list in the address", async () => {
     serveArtists(1204);
-    function Switcher() {
-      const [tf, setTf] = useState<Timeframe>(month);
-      return (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              setTf({ kind: tf.kind === "last-30-days" ? "last-7-days" : "last-30-days" });
-            }}
-          >
-            Switch
-          </button>
-          <TopList kind="artists" timeframe={tf} />
-        </>
-      );
-    }
-    renderAt("/", <Switcher />);
+    renderAt(
+      "/?timeframe=last-30-days",
+      <>
+        <TopList kind="artists" timeframe={month} />
+        <Address />
+      </>,
+    );
     const region = card("Top artists");
     await within(region).findByText("Artist 1");
-    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
-    expect(await within(region).findByText("Artist 50")).toBeInTheDocument();
-    await userEvent.click(within(region).getByRole("button", { name: "Show less" }));
-
-    await userEvent.click(screen.getByRole("button", { name: "Switch" })); // November
-    await within(region).findByText("Artist 1");
-    expect(within(region).getAllByRole("listitem")).toHaveLength(10);
-    expect(within(region).getByRole("status")).toBeEmptyDOMElement();
-
-    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
-    expect(await within(region).findByText("Artist 50")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Switch" })); // December again
-    expect(within(region).getAllByRole("listitem")).toHaveLength(10);
-    expect(within(region).getByRole("status")).toBeEmptyDOMElement();
+    const more = await within(region).findByRole("button", { name: "Show more top artists" });
+    expect(more).toHaveTextContent(/^Show more top artists$/);
+    expect(more.closest("ol")).toBeNull(); // in the header, not under the list
+    await userEvent.click(more);
+    expect(screen.getByTestId("address")).toHaveTextContent("?timeframe=last-30-days&top=artists");
   });
 
-  it("shows only what the chart has beyond ten, with skeleton rows while it loads", async () => {
-    serveArtists(13);
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((r) => {
-      release = r;
-    });
+  it("has no Show more when the list shows all it has", async () => {
+    serveArtists(5);
+    renderAt("/", <TopList kind="artists" timeframe={month} />);
+    const region = card("Top artists");
+    await within(region).findByText("Artist 5");
+    expect(within(region).queryByRole("button", { name: /^Show more/ })).toBeNull();
+  });
+
+  it("has no Show more for a viewer capped below 25", async () => {
+    useViewer({ topListLimit: 10 });
+    serveArtists(1204);
     renderAt("/", <TopList kind="artists" timeframe={month} />);
     const region = card("Top artists");
     await within(region).findByText("Artist 1");
-    server.use(
-      http.get("/api/stats/top-artists", async () => {
-        await held;
-        return HttpResponse.json({ timeframe: tf, total: 13, artists: [11, 12, 13].map(artist) });
-      }),
-    );
-    await userEvent.click(within(region).getByRole("button", { name: "Show more" }));
-    expect(region.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(3);
-    release();
-    expect(await within(region).findByText("Artist 13")).toBeInTheDocument();
-    expect(within(region).getAllByRole("listitem")).toHaveLength(13);
+    // The viewer has answered (the button would show by now), and still no button.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(region).queryByRole("button", { name: /^Show more/ })).toBeNull();
   });
 
   it("says when the timeframe has no plays", async () => {
@@ -219,13 +183,23 @@ describe("TopList", () => {
     expect(within(region).getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("is ten skeleton rows while it loads", () => {
+  it("is the lead skeleton and four rows while the artists load, ten rows for the tracks", () => {
     server.use(http.get("/api/stats/top-artists", () => new Promise<never>(() => undefined)));
-    renderAt("/", <TopList kind="artists" timeframe={month} />);
-    const region = card("Top artists");
-    expect(within(region).getByRole("status")).toHaveTextContent("Loading the top artists");
-    expect(region.querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
-    expect(region.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(9);
+    server.use(http.get("/api/stats/top-tracks", () => new Promise<never>(() => undefined)));
+    renderAt(
+      "/",
+      <>
+        <TopList kind="artists" timeframe={month} />
+        <TopList kind="tracks" timeframe={month} />
+      </>,
+    );
+    const artists = card("Top artists");
+    expect(within(artists).getByRole("status")).toHaveTextContent("Loading the top artists");
+    expect(artists.querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
+    expect(artists.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(4);
+    const tracks = card("Top tracks");
+    expect(tracks.querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(0);
+    expect(tracks.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(10);
   });
 });
 

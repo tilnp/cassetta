@@ -70,8 +70,8 @@ describe("HomePage", () => {
         "totals?timeframe=all-time",
         "streaks?timeframe=all-time",
         "heatmap?timeframe=all-time",
-        "top-artists?timeframe=last-30-days&limit=10&offset=0",
-        "top-releases?timeframe=last-30-days&limit=10&offset=0",
+        "top-artists?timeframe=last-30-days&limit=5&offset=0",
+        "top-releases?timeframe=last-30-days&limit=5&offset=0",
         "top-tracks?timeframe=last-30-days&limit=10&offset=0",
       ]),
     );
@@ -81,7 +81,7 @@ describe("HomePage", () => {
     const asked = recordStats();
     renderAt("/?timeframe=last-365-days");
     await screen.findAllByText("Artist 1");
-    expect(asked).toContain("top-artists?timeframe=last-365-days&limit=10&offset=0");
+    expect(asked).toContain("top-artists?timeframe=last-365-days&limit=5&offset=0");
     expect(screen.getByRole("link", { name: "Year" })).toHaveAttribute("aria-current", "true");
   });
 
