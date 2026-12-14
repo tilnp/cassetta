@@ -7,7 +7,6 @@ import { QueryView } from "../../components/ViewState";
 import { timeframeLabel, type Timeframe } from "../../timeframes";
 import {
   CHART_TITLES,
-  hasLead,
   LeadSkeleton,
   LeadTile,
   RankedRow,
@@ -31,6 +30,7 @@ const COLUMNS = [
   [15, 25],
 ] as const;
 
+// Every list's #1 is the lead tile here, the tracks' too (on the overview the tracks' #1 is a row like the others).
 // From 1024 px the columns sit side by side, as tall as the longest (the first column's lead cover takes what its
 // four rows leave); below, one scrollable column in rank order.
 const BODY = "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-3";
@@ -44,7 +44,7 @@ function Column({ start, children }: { start: number; children: ReactNode }) {
   );
 }
 
-function Columns({ kind, rows }: { kind: ChartKind; rows: Row[] }) {
+function Columns({ rows }: { rows: Row[] }) {
   return (
     <div className={BODY}>
       {COLUMNS.map(([from, to]) => {
@@ -53,7 +53,7 @@ function Columns({ kind, rows }: { kind: ChartKind; rows: Row[] }) {
         return (
           <Column key={from} start={from + 1}>
             {part.map((row, i) =>
-              from === 0 && i === 0 && hasLead(kind) ? (
+              from === 0 && i === 0 ? (
                 <LeadTile key={row.id} row={row} fill="lg" />
               ) : (
                 <RankedRow key={row.id} row={row} />
@@ -66,13 +66,13 @@ function Columns({ kind, rows }: { kind: ChartKind; rows: Row[] }) {
   );
 }
 
-function ColumnsSkeleton({ kind }: { kind: ChartKind }) {
+function ColumnsSkeleton() {
   return (
     <div className={BODY}>
       {COLUMNS.map(([from, to]) => (
         <Column key={from} start={from + 1}>
-          {from === 0 && hasLead(kind) && <LeadSkeleton fill="lg" />}
-          {Array.from({ length: to - from - (from === 0 && hasLead(kind) ? 1 : 0) }, (_, i) => (
+          {from === 0 && <LeadSkeleton fill="lg" />}
+          {Array.from({ length: to - from - (from === 0 ? 1 : 0) }, (_, i) => (
             <RowSkeleton key={i} />
           ))}
         </Column>
@@ -155,13 +155,13 @@ function TopDialog({
           <QueryView
             query={chart}
             label={`the ${title.toLowerCase()}`}
-            skeleton={<ColumnsSkeleton kind={kind} />}
+            skeleton={<ColumnsSkeleton />}
             isEmpty={(p) => p.total === 0}
             empty={
               <p className="text-muted py-6 text-center text-sm">No plays in this timeframe.</p>
             }
           >
-            {(page) => <Columns kind={kind} rows={page.rows} />}
+            {(page) => <Columns rows={page.rows} />}
           </QueryView>
         </div>
       </div>

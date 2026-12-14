@@ -2793,7 +2793,7 @@ skeletons keep the loaded layout) and docs/design.md; no API change.
   folded into F8's commit, the jsdom `scrollIntoView` stub moved before the first commit that calls it. Done: the
   rewritten tip's tree is the old tip's (c43985d), every commit passes `make check` on its own, pushed with
   `--force-with-lease`.
-- [ ] G1 the "Show more" dialog: the tracks' #1 is the lead tile with its big picture, like the artists' and albums';
+- [x] G1 the "Show more" dialog: the tracks' #1 is the lead tile with its big picture, like the artists' and albums';
   the overview's tracks keep ten equal rows. Tests: `TopModal.test.tsx` (lead tile and its skeleton for tracks, none
   in the overview's card). Done: web suite green.
 - [ ] G2 all-time stats order: minutes, plays, tracks, albums, artists, days active, average daily plays, longest

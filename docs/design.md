@@ -249,11 +249,12 @@ labelled), its first column sticky.
   full text in `title`.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
-- **Lead entry** (artists and albums cards): rank 1 is a feature tile at the top of the card: the cover (a big
-  picture: the placeholder until M12) with the name (20 px 600), sub-line and plays on a solid `surface` band below
-  the image, not over it, so the text keeps its contrast whatever the art. Beside a column of ten rows (the
-  overview's top tracks, the "Show more" dialog's other columns) the cover takes the height the rows leave, so the
-  columns end at the same line; on its own (one column on phones) it is 4:3.
+- **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
+  feature tile at the top of the card: the cover (a big picture: the placeholder until M12) with the name (20 px
+  600), sub-line and plays on a solid `surface` band below the image, not over it, so the text keeps its contrast
+  whatever the art. Beside a column of ten rows (the overview's top tracks, the "Show more" dialog's other columns)
+  the cover takes the height the rows leave, so the columns end at the same line; on its own (one column on phones)
+  it is 4:3.
 
 ### Modals
 
@@ -322,8 +323,9 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
   ("Show more top artists").
 - **It opens the large modal** titled like the card ("Top artists", the timeframe's label after it in `muted`) with
   the top 25 of that kind for the same timeframe, in three columns of equal height and width: ranks 1–5 in the first
-  (for artists and albums the lead tile with its big picture and four rows; for tracks five rows), 6–15 in the second,
-  16–25 in the third. Fewer than 25 fill the columns in the same order.
+  (the lead tile with its big picture and four rows, for every list: the tracks' #1 gets the big picture here too,
+  while on the overview it stays a row the size of the others), 6–15 in the second, 16–25 in the third. Fewer than 25
+  fill the columns in the same order.
 - **URL state:** opening adds `top=artists` (`albums`, `tracks`) to the address, keeping the timeframe; back closes
   it, a reload or a shared link opens it. Closing (Esc, the close button, a click on the scrim) goes back when the
   page opened it, else removes the parameter in place. A `top` the viewer may not use (a guest without show more, a
