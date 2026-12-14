@@ -81,6 +81,19 @@ describe("GuestAccessCard", () => {
     expect(sent).toEqual([{ timeframes: ["last-7-days", "week", "all-time"], heatmap: true }]);
   });
 
+  it("stops saying saved once a choice changes again", async () => {
+    captureSave();
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "month"])} />);
+    await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
+    await screen.findByText("Guest access saved.");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Any month" }));
+    expect(screen.queryByText("Guest access saved.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
+    await screen.findByText("Guest access saved.");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
+    expect(screen.queryByText("Guest access saved.")).toBeNull();
+  });
+
   it("turns the heatmap off", async () => {
     const sent = captureSave();
     renderAt("/settings", <GuestAccessCard settings={access(["year"], true)} />);

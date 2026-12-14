@@ -46,6 +46,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
   }
 
   function toggle(kind: TimeframeKind, on: boolean) {
+    save.reset(); // "saved" no longer describes the choices
     setChosen((old) => {
       const next = new Set(old);
       if (on) next.add(kind);
@@ -97,6 +98,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
             checked={heatmap}
             disabled={!settings}
             onChange={(e) => {
+              save.reset();
               setHeatmap(e.target.checked);
             }}
           />
