@@ -22,7 +22,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | done | #8 |
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
-| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | in review: redesign | #12 |
+| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | in review | #12 |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind | 2 | todo | |
 | M11 | Changes engine, editing UI, `cassetta rebuild` | 2 | todo | |
@@ -2683,9 +2683,8 @@ cards widening a phone's page with a long name, and a streak's dates spilling ou
   Playwright smoke against the container. Screenshots on the owner's data: `local/screenshots/m8b/` (104, not
   committed).
 - **Notes:** one unidentified Playwright failure under a full `make check` (pushed after an immediate green rerun;
-  five later full runs green). For bisecting: between "fix(web): a clicked heatmap day is the active one, kept in
-  view" and "test(web): a no-op scrollIntoView for jsdom" the web tests pass but report unhandled errors (jsdom
-  has no `scrollIntoView`), so `make check` fails on those commits.
+  five later full runs green; a suspected flake, see G5 of owner review 2). The commits that failed `make check` on
+  their own were fixed in the history rewrite (G0): every commit passes now.
 - **PR:** https://github.com/tilnp/cassetta/pull/12 (open, waiting for the owner's review).
 - **Next:** the owner reviews the PR. Iteration 1 ends with M8b: a full-area review of the code outside M8b (the
   review procedure's end-of-iteration pass) could be its own unit before M9. Then M9 (backup, LB user change) from
@@ -2777,11 +2776,8 @@ top-25 dialog, 1920 × 1080 and 390 × 844, light and dark; `compare-overview-ad
 the reference beside the redesign; script `local/screens-m8b-redesign.cjs`). The screenshots found one bug, fixed
 with a test: the dialog stretched to the screen's height. Measured: the overview with full lists is 1,049 px tall
 in a 1,080 px viewport (a maximized browser window, its toolbars taking part of the 1,080, scrolls a little).
-Next, waiting on the owner: their review of the redesign, then the flake check and the history rewrite (an
-explicit instruction is needed for the force-push). For the rewrite: commit 1a60fc6 (R2's defaults) fails
-`./cmd` tests on its own (fixed in the next commit), so fold the two; likewise fold d5400d5 (the dialog's height)
-into F8's commit. Open question: should "fits without scrolling" hold for a maximized browser window at
-1920 × 1080 (about 950 px of viewport) rather than a 1080 px viewport?
+The owner's review, the flake check and the history rewrite followed (owner review 2, below); the fit question
+was answered there: a 1920 × 930 viewport.
 
 #### Owner review 2 (2026-12-14)
 
@@ -2789,7 +2785,7 @@ The owner's second look at the redesign: a few layout changes, the fit in a maxi
 check and the history rewrite (owner's go-ahead, this unmerged branch only). Re-checked against ADR-0005 (the
 skeletons keep the loaded layout) and docs/design.md; no API change.
 
-- [ ] G0 history rewrite: R2's defaults folded with the `./cmd` test that follows them, the dialog's height fix
+- [x] G0 history rewrite: R2's defaults folded with the `./cmd` test that follows them, the dialog's height fix
   folded into F8's commit, the jsdom `scrollIntoView` stub moved before the first commit that calls it. Done: the
   rewritten tip's tree is the old tip's (c43985d), every commit passes `make check` on its own, pushed with
   `--force-with-lease`.
@@ -2821,7 +2817,17 @@ skeletons keep the loaded layout) and docs/design.md; no API change.
   `make check` again in the history rewrite's per-commit run. To reproduce if it recurs: keep the full output (`make
   check 2>&1 | tee check.log`), then repeat the named spec with `--repeat-each=30`; the trace is kept on failure
   (`e2e/test-results/`).
-- [ ] G6 screenshots at 1920 × 930 (admin and guest, heatmap on and off; the dialog), the PR description, handoff.
+- [x] G6 screenshots at 1920 × 930 (admin and guest, heatmap on and off; the dialog), the PR description, handoff.
+  `make docker-test` found the container smoke still expecting 53 heatmap weeks and no heatmap for a guest (out of
+  date since F5 and R2; it runs only there), fixed in "test(docker): the container smoke follows the redesign".
+
+**Handoff (owner review 2, 2026-12-14).** G0–G6 done and pushed, each slice with `make check` green; `make
+docker-test` green. The history rewrite: the rewritten tip's tree was the old tip's, and all 57 rewritten commits
+pass `make check` on their own (run one by one in a separate worktree); pushed with `--force-with-lease`. The fit
+needed spacing only (919 px of 930 with the heatmap, 11 px to spare). The flake is not reproduced (G5). Screenshots
+(local): `local/screenshots/m8b-redesign/20-…` to `26-…` at 1920 × 930, light and dark (the admin always has the
+heatmap, so the heatmap-off shots are a guest's; `25` also at 900 px, the three-column case); script
+`local/screens-m8b-review2.cjs`. PR #12's description is updated. Next: the owner's review of PR #12. Open: none.
 
 ## Iterations 2 and 3
 
