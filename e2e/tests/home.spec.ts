@@ -233,6 +233,110 @@ test.describe("on a 1920 × 1080 desktop", () => {
   });
 });
 
+// The all-time stats' tiles in DOM order, grouped into rows by their top edge (docs/design.md, Home).
+async function statRows(page: Page): Promise<{ label: string; x: number }[][]> {
+  await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
+  const tiles = await page.locator("[data-geometry='stats'] dl > div").evaluateAll((divs) =>
+    divs.map((d) => ({
+      label: d.querySelector("dt")?.textContent ?? "",
+      x: Math.round(d.getBoundingClientRect().x),
+      y: Math.round(d.getBoundingClientRect().y),
+    })),
+  );
+  const rows = new Map<number, { label: string; x: number }[]>();
+  for (const t of tiles) rows.set(t.y, [...(rows.get(t.y) ?? []), { label: t.label, x: t.x }]);
+  return [...rows.entries()].sort(([a], [b]) => a - b).map(([, r]) => r.sort((a, b) => a.x - b.x));
+}
+
+const labels = (rows: { label: string }[][]) => rows.map((r) => r.map((t) => t.label));
+
+// A viewer answer without the heatmap (a guest's with guest_heatmap off), the rest as the server says.
+async function withoutHeatmap(page: Page) {
+  await page.route(/\/api\/viewer$/, async (route) => {
+    const response = await route.fetch();
+    const viewer = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...viewer, heatmap: false } });
+  });
+}
+
+// docs/design.md (Home): the stats in the order minutes, plays, tracks, albums, artists, days active, average daily
+// plays, longest streak, the longest streak always the bottom-right tile.
+test.describe("the all-time stats", () => {
+  test("beside the heatmap: 2 columns × 4 rows, row by row", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await signIn(page);
+    await page.goto("/?timeframe=all-time");
+    const rows = await statRows(page);
+    expect(labels(rows)).toEqual([
+      ["Listening time", "Plays"],
+      ["Tracks", "Albums"],
+      ["Artists", "Days active"],
+      ["Average daily plays", "Longest streak"],
+    ]);
+    for (const row of rows) expect(row.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
+  });
+
+  test("without the heatmap on a wide desktop: 4 columns × 2 rows", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await signIn(page);
+    await withoutHeatmap(page);
+    await page.goto("/?timeframe=all-time");
+    const rows = await statRows(page);
+    expect(labels(rows)).toEqual([
+      ["Listening time", "Plays", "Tracks", "Albums"],
+      ["Artists", "Days active", "Average daily plays", "Longest streak"],
+    ]);
+    expect(rows[1]?.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
+  });
+
+  test("without the heatmap on a narrower desktop: 3 columns, the longest streak bottom right", async ({
+    page,
+  }) => {
+    // 900 px: the block is 788 px wide, under the 56 rem four columns need (from 1024 px it has them).
+    await page.setViewportSize({ width: 900, height: 900 });
+    await signIn(page);
+    await withoutHeatmap(page);
+    await page.goto("/?timeframe=all-time");
+    const rows = await statRows(page);
+    expect(labels(rows)).toEqual([
+      ["Listening time", "Plays", "Tracks"],
+      ["Albums", "Artists", "Days active"],
+      ["Average daily plays", "Longest streak"],
+    ]);
+    const columns = rows[0]?.map((t) => t.x) ?? [];
+    expect(rows[1]?.map((t) => t.x)).toEqual(columns);
+    expect(rows[2]?.map((t) => t.x)).toEqual(columns.slice(1));
+  });
+
+  for (const heatmap of [true, false]) {
+    test(`on a phone, ${heatmap ? "with" : "without"} the heatmap: two columns, the first five on the left`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await signIn(page);
+      if (!heatmap) await withoutHeatmap(page);
+      await page.goto("/?timeframe=all-time");
+      await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
+      const tiles = await page.locator("[data-geometry='stats'] dl").evaluateAll((dls) =>
+        dls.map((dl) =>
+          [...dl.children].map((d) => ({
+            label: d.querySelector("dt")?.textContent ?? "",
+            x: Math.round(d.getBoundingClientRect().x),
+          })),
+        ),
+      );
+      expect(tiles.map((column) => column.map((t) => t.label))).toEqual([
+        ["Listening time", "Plays", "Tracks", "Albums", "Artists"],
+        ["Days active", "Average daily plays", "Longest streak"],
+      ]);
+      const [left = [], right = []] = tiles;
+      expect(new Set(left.map((t) => t.x)).size).toBe(1);
+      expect(new Set(right.map((t) => t.x)).size).toBe(1);
+      expect(right[0]?.x).toBeGreaterThan(left[0]?.x ?? Infinity);
+    });
+  }
+});
+
 test("the heatmap is one tab stop and the arrows move its day", async ({ page }) => {
   await signIn(page);
   await page.goto("/?timeframe=all-time");

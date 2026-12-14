@@ -75,6 +75,39 @@ describe("StatsBlock", () => {
     expect(region).not.toHaveTextContent("Current streak");
   });
 
+  // docs/design.md (Home): on a desktop the two columns give way to one grid, the tiles in order. Beside the heatmap
+  // 2 columns × 4 rows; without it 4 × 2 when the block is wide enough, else 3 columns, the last row's two tiles in
+  // the second and third, so the longest streak is the bottom-right tile. Phones keep the two columns 5 | 3. The
+  // geometry is checked in e2e (home.spec.ts); here the layout each case asks for.
+  it("is 2 columns × 4 rows on a desktop beside the heatmap", () => {
+    render(<StatsBlock totals={t} streaks={streaks()} heatmap />);
+    const grid = document.querySelector("[data-stats-layout]");
+    expect(grid).toHaveAttribute("data-stats-layout", "beside-heatmap");
+    expect(grid).toHaveClass("grid-cols-2", "md:grid-cols-2");
+    for (const dl of document.querySelectorAll("dl")) expect(dl).toHaveClass("md:contents");
+    expect(tile("Average daily plays").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
+  });
+
+  it("spreads across the row on a desktop without the heatmap: 4 columns when it fits, else 3", () => {
+    render(<StatsBlock totals={t} streaks={streaks()} heatmap={false} />);
+    const grid = document.querySelector("[data-stats-layout]");
+    expect(grid).toHaveAttribute("data-stats-layout", "row");
+    expect(grid).toHaveClass("grid-cols-2", "md:@max-4xl:grid-cols-3", "@4xl:grid-cols-4");
+    expect(grid?.closest("section")).toHaveClass("@container");
+    for (const dl of document.querySelectorAll("dl")) expect(dl).toHaveClass("md:contents");
+    // Three columns: the last row's two tiles in the second and third column.
+    expect(tile("Average daily plays").parentElement).toHaveClass("md:@max-4xl:col-start-2");
+    expect(tile("Longest streak").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
+  });
+
+  it("keeps the layout it is given while loading", () => {
+    render(<StatsBlock heatmap={false} />);
+    expect(document.querySelector("[data-stats-layout]")).toHaveAttribute(
+      "data-stats-layout",
+      "row",
+    );
+  });
+
   it("shows a streak's length alone when the API gives no dates, the line keeping its place", () => {
     render(
       <StatsBlock
