@@ -106,9 +106,14 @@ const CHARTS: readonly ChartKind[] = ["artists", "albums", "tracks"];
 
 function Lists({ timeframe }: { timeframe?: Timeframe }) {
   return (
-    <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+    // minmax(0, 1fr) and min-w-0: a long name is cut short in its card, never widening the grid (a phone's page
+    // would scroll sideways).
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 xl:grid-cols-3">
       {CHARTS.map((kind) => (
-        <div key={kind} className={kind === "tracks" ? "md:col-span-2 xl:col-span-1" : ""}>
+        <div
+          key={kind}
+          className={`min-w-0 ${kind === "tracks" ? "md:col-span-2 xl:col-span-1" : ""}`}
+        >
           {timeframe ? (
             <TopList kind={kind} timeframe={timeframe} />
           ) : (

@@ -65,6 +65,36 @@ test.describe("on a phone", () => {
   });
 });
 
+test.describe("on a phone, with long names", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a long name is cut short, the page never scrolls sideways", async ({ page }) => {
+    await signIn(page);
+    const long = "Hard To Imagine The Neighbourhood Ever Changing, The Deluxe Anniversary Edition";
+    await page.route(/\/api\/stats\/top-artists\?/, (route) =>
+      route.fulfill({
+        json: {
+          timeframe: { kind: "all-time" },
+          total: 2,
+          artists: [1, 2].map((rank) => ({
+            rank,
+            id: rank,
+            name: long,
+            plays: 3 - rank,
+            durationMs: 0,
+          })),
+        },
+      }),
+    );
+    for (const path of ["/?timeframe=all-time", "/top/artists?timeframe=all-time"]) {
+      await page.goto(path);
+      await expect(page.getByText(long).first()).toBeVisible();
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, path).toBeLessThanOrEqual(390);
+    }
+  });
+});
+
 test("the heatmap is one tab stop and the arrows move its day", async ({ page }) => {
   await signIn(page);
   await page.goto("/?timeframe=all-time");
