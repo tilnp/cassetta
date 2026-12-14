@@ -136,9 +136,10 @@ const CHARTS: readonly ChartKind[] = ["artists", "albums", "tracks"];
 
 function Lists({ timeframe }: { timeframe?: Timeframe }) {
   return (
-    // minmax(0, 1fr) and min-w-0: a long name is cut short in its card, never widening the grid (a phone's page
-    // would scroll sideways).
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 xl:grid-cols-3">
+    // Artists 1 : albums 1 : tracks 1.3 from 1280 px, the cards as tall as the row (docs/design.md, Home). minmax(0, …)
+    // and min-w-0: a long name is cut short in its card, never widening the grid (a phone's page would scroll
+    // sideways).
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)]">
       {CHARTS.map((kind) => (
         <div
           key={kind}

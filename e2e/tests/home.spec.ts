@@ -172,6 +172,38 @@ test.describe("on a 1920 × 1080 desktop", () => {
     expect(heatmap.width / stats.width).toBeCloseTo(1.5, 2);
     expect(heatmap.y).toBeCloseTo(stats.y, 0);
   });
+
+  // docs/design.md (Home): the lists 1 : 1 : 1.3 with 24 px gaps, all three as tall as the row.
+  test("the top lists are 1 : 1 : 1.3 and of equal height", async ({ page }) => {
+    await signIn(page);
+    await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+    await page.goto("/?timeframe=all-time");
+    await expect(
+      page.getByRole("region", { name: "Top artists" }).getByRole("listitem"),
+    ).toHaveCount(5);
+    const boxes = [];
+    for (const name of ["Top artists", "Top albums", "Top tracks"]) {
+      const box = await page.getByRole("region", { name }).boundingBox();
+      if (!box) throw new Error(`no ${name}`);
+      boxes.push(box);
+    }
+    const [artists, albums, tracks] = boxes as [Box, Box, Box];
+    expect(albums.x - (artists.x + artists.width)).toBeCloseTo(24, 0);
+    expect(tracks.x - (albums.x + albums.width)).toBeCloseTo(24, 0);
+    expect(albums.width).toBeCloseTo(artists.width, 0);
+    expect(tracks.width / artists.width).toBeCloseTo(1.3, 2);
+    expect(albums.height).toBeCloseTo(artists.height, 0);
+    expect(tracks.height).toBeCloseTo(artists.height, 0);
+    // The lead tile's cover takes the height the four rows leave: the list ends at the card's padding.
+    const lead = await page.locator("[data-lead]").first().boundingBox();
+    const last = await page
+      .getByRole("region", { name: "Top artists" })
+      .getByRole("listitem")
+      .last()
+      .boundingBox();
+    if (!lead || !last) throw new Error("no lead tile");
+    expect(artists.y + artists.height - (last.y + last.height)).toBeCloseTo(20 + 1, 0);
+  });
 });
 
 test("the heatmap is one tab stop and the arrows move its day", async ({ page }) => {
@@ -217,24 +249,17 @@ async function fakeArtists(route: Route) {
   });
 }
 
-test("Show more and Show less with the keyboard", async ({ page }) => {
+test("Show more is in the list's header and opens the top 25 by the address", async ({ page }) => {
   await signIn(page);
   await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
   await page.goto("/?timeframe=all-time");
   const list = page.getByRole("region", { name: "Top artists" });
-  await expect(list.getByRole("listitem")).toHaveCount(10);
+  await expect(list.getByRole("listitem")).toHaveCount(5);
 
-  const more = list.getByRole("button", { name: "Show more" });
+  const more = list.getByRole("button", { name: "Show more top artists" });
   await more.focus();
   await page.keyboard.press("Enter");
-  await expect(list.getByRole("listitem")).toHaveCount(50);
-  await expect(page.locator(":focus")).toContainText("Artist 11");
-  await expect(list.getByRole("status")).toHaveText("Showing 50 of 60 artists");
-
-  await press(page, "Show less", "Tab"); // rows have no tab stops: the next is the button
-  await page.keyboard.press("Enter");
-  await expect(list.getByRole("listitem")).toHaveCount(10);
-  await expect(list.getByRole("status")).toHaveText("Showing 10 of 60 artists");
+  await expect(page).toHaveURL(/\?timeframe=all-time&top=artists$/);
   await expect(list.getByRole("link", { name: /View all/ })).toHaveCount(0);
 });
 

@@ -314,7 +314,8 @@ release. Edits are staged in the tray and applied together, so the pattern is "s
 Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the "View all" pages:
 
 - **On the overview** the top artists and top albums show their top 5 (the lead tile and four rows), the top tracks
-  their top 10 (ten equal rows, no lead tile), so the three columns end at the same line.
+  their top 10 (ten equal rows, no lead tile), so the three columns end at the same line. Side by side (from
+  1280 px) the top tracks keep ten rows' height when fewer show, so the lead covers keep theirs.
 - **Show more** is a ghost button in each card's header, right (`muted`, 13 px 500), shown when the list has more
   entries than it shows and the viewer may load the top 25 (`GET /api/viewer`'s `topListLimit` ≥ 25: always for the
   admin; for a guest only with the guest access toggle "Show more (top 25)", off by default). Its name says which list
