@@ -66,7 +66,7 @@ type Query struct {
 // Chart limits (the API's).
 const (
 	DefaultLimit = 50
-	MaxLimit     = 500
+	MaxLimit     = period.MaxTopListLimit
 )
 
 // Entry is a chart entry (the API reads services, never persistence, ADR-0002).

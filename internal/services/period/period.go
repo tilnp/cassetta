@@ -119,21 +119,51 @@ func (s *Service) AuthorizeHeatmap(ctx context.Context) error {
 
 // guestHeatmap reads the guest_heatmap setting. Its errors never wrap a typed one: an unset setting is a 500.
 func (s *Service) guestHeatmap(ctx context.Context) (bool, error) {
-	raw, err := s.store.Setting(ctx, persistence.SettingGuestHeatmap)
+	return s.guestBool(ctx, persistence.SettingGuestHeatmap)
+}
+
+// guestBool reads a JSON boolean guest setting. Its errors never wrap a typed one: unset, malformed or null is a
+// 500.
+func (s *Service) guestBool(ctx context.Context, key string) (bool, error) {
+	raw, err := s.store.Setting(ctx, key)
 	if errors.Is(err, errs.ErrNotFound) {
-		return false, fmt.Errorf("period: %s is unset", persistence.SettingGuestHeatmap) // not a 404
+		return false, fmt.Errorf("period: %s is unset", key) // not a 404
 	}
 	if err != nil {
-		return false, fmt.Errorf("period: read %s: %w", persistence.SettingGuestHeatmap, err)
+		return false, fmt.Errorf("period: read %s: %w", key, err)
 	}
 	var on *bool
 	if err := json.Unmarshal(raw, &on); err != nil {
-		return false, fmt.Errorf("period: %s is malformed (%T)", persistence.SettingGuestHeatmap, err)
+		return false, fmt.Errorf("period: %s is malformed (%T)", key, err)
 	}
 	if on == nil {
-		return false, fmt.Errorf("period: %s is null", persistence.SettingGuestHeatmap)
+		return false, fmt.Errorf("period: %s is null", key)
 	}
 	return *on, nil
+}
+
+// Top-list caps (ADR-0012 amendment 2026-12-14): the most entries of a top list a viewer gets.
+const (
+	MaxTopListLimit   = 500 // the admin's: the API's limit maximum
+	GuestTopListLimit = 10  // a guest's: the overview's lists (5 artists, 5 albums, 10 tracks)
+	GuestShowMoreTop  = 25  // a guest's with guest_show_more: the "Show more" dialog's top 25
+)
+
+// TopListLimit is the caller's top-list cap: the admin MaxTopListLimit, a guest GuestTopListLimit, or
+// GuestShowMoreTop with the guest_show_more setting on. It fails closed like AuthorizeHeatmap: a setting that is
+// unset, malformed or not a boolean is an error (a 500) for a guest.
+func (s *Service) TopListLimit(ctx context.Context) (int, error) {
+	if access.RoleOf(ctx) == access.Admin {
+		return MaxTopListLimit, nil
+	}
+	more, err := s.guestBool(ctx, persistence.SettingGuestShowMore)
+	if err != nil {
+		return 0, err
+	}
+	if more {
+		return GuestShowMoreTop, nil
+	}
+	return GuestTopListLimit, nil
 }
 
 // Viewer is what a caller may use (ADR-0014 amendment 2026-12-13): the frontend offers only these.
@@ -141,15 +171,16 @@ type Viewer struct {
 	Timeframes             []timeframe.Kind // in canonical order; never nil
 	Heatmap                bool
 	CustomRangeWholeMonths bool  // true for a guest, false for the admin
+	TopListLimit           int   // the most entries of a top list the caller gets (TopListLimit)
 	Today                  int64 // the local day (timeframe.DayOf) of now in the configured zone
 }
 
-// Viewer answers what the caller may use, by the rules Authorize and AuthorizeHeatmap enforce: the admin every kind,
-// the heatmap and any custom range; a guest the guest access settings (a kind this binary doesn't know left out) and
-// custom ranges of whole calendar months. Both get today in the configured zone, the day the statistics' current
+// Viewer answers what the caller may use, by the rules Authorize, AuthorizeHeatmap and TopListLimit enforce: the admin
+// every kind, the heatmap, any custom range and the API's top-list maximum; a guest the guest access settings (a kind
+// this binary doesn't know left out) and custom ranges of whole calendar months. Both get today in the configured zone, the day the statistics' current
 // periods end with. It fails closed like them, and on a zone it can't read.
 func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
-	v := Viewer{Timeframes: timeframe.Kinds(), Heatmap: true}
+	v := Viewer{Timeframes: timeframe.Kinds(), Heatmap: true, TopListLimit: MaxTopListLimit}
 	if access.RoleOf(ctx) != access.Admin {
 		kinds, err := s.guestKinds(ctx)
 		if err != nil {
@@ -159,7 +190,13 @@ func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
 		if err != nil {
 			return Viewer{}, err
 		}
-		v = Viewer{Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeWholeMonths: true}
+		limit, err := s.TopListLimit(ctx)
+		if err != nil {
+			return Viewer{}, err
+		}
+		v = Viewer{
+			Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeWholeMonths: true, TopListLimit: limit,
+		}
 	}
 	loc, err := Zone(ctx, s.store)
 	if err != nil {

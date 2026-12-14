@@ -38,7 +38,7 @@ func TestServeAnswersTheViewer(t *testing.T) {
 	r := call(t, http.MethodGet, "http://"+addr+"/api/viewer", "", "")
 	after := time.Now().UTC().Format(time.DateOnly)
 	want := `{"customRangeWholeMonths":true,"heatmap":true,` +
-		`"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"%s"}`
+		`"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"%s","topListLimit":10}`
 	body := strings.TrimSpace(r.body)
 	if r.status != 200 || (body != fmt.Sprintf(want, before) && body != fmt.Sprintf(want, after)) {
 		t.Fatalf("GET /api/viewer: %d %s, want %s", r.status, r.body, fmt.Sprintf(want, before))

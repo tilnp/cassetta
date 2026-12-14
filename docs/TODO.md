@@ -2738,7 +2738,7 @@ Each slice: its tests first, then the code, the whole suite and `make check` gre
   seeded true. Test: the seed test reads them back. Done: suite green.
 - [x] R3 `guest_show_more` (default false): seeded; `GuestAccess.showMore` in the spec, read and written in the same
   transaction; malformed fails closed. Tests: settings service and handler round trip, 400 on a missing field.
-- [ ] R4 `services/period.TopListLimit` (admin: the spec's max; guest: 10, or 25 with show more) and
+- [x] R4 `services/period.TopListLimit` (admin: the spec's max; guest: 10, or 25 with show more) and
   `Viewer.topListLimit` (spec first). Tests: period unit tests for each role and setting, viewer handler.
 - [ ] R5 top lists clipped for guests: window `[offset, offset+limit)` clipped to the cap, `total` ≤ cap, for
   artists, releases and tracks. Tests: a guest asking 50 from 0 gets 10; offset 10 gets none; 25 with show more;

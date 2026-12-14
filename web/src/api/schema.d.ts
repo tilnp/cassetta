@@ -113,9 +113,9 @@ export interface paths {
         };
         /**
          * What the current viewer may use
-         * @description The timeframe kinds, the heatmap and the kind of custom range the caller may use (ADR-0014): the admin every
-         *     kind, the heatmap and any range; a guest what the admin's guest access allows, and custom ranges of whole
-         *     calendar months. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
+         * @description The timeframe kinds, the heatmap, the kind of custom range and the top-list cap the caller may use (ADR-0014,
+         *     ADR-0012 amendment 2026-12-14): the admin every kind, the heatmap, any range and the `limit` maximum; a guest
+         *     what the admin's guest access allows, custom ranges of whole calendar months, and 10 or 25 entries a list. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
          *     also gives today's date in the configured zone, so the frontend names the current day, week, month and year
          *     as the statistics do. It holds nothing else of the admin's settings, and nothing about search: search is
          *     admin-only (ADR-0027), which the session's role already says.
@@ -534,6 +534,12 @@ export interface components {
              *     last (ADR-0014): true for a guest, false for the admin.
              */
             customRangeWholeMonths: boolean;
+            /**
+             * @description The most entries of a top list this viewer gets, by rank (ADR-0012 amendment 2026-12-14): the admin the
+             *     `limit` maximum (500); a guest 10, or 25 when the admin allows guests "Show more". The top lists return
+             *     no entry ranked below it, and a guest's `total` is at most it.
+             */
+            topListLimit: number;
             /**
              * Format: date
              * @description Today in the configured zone (ADR-0014), the last day of the current periods: rolling presets end with it,
