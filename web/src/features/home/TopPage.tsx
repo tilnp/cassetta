@@ -255,7 +255,8 @@ export function TopPage() {
       </Page>
     );
   }
-  if (viewer.isError) {
+  // Only without an answer yet: a failed background check (every minute, ADR-0014) keeps the page as it is.
+  if (!viewer.data) {
     return (
       <Page title={title}>
         <ErrorView error={viewer.error} onRetry={() => void viewer.refetch()} />

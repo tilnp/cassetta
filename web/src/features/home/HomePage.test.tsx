@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { http } from "msw";
 
 import {
@@ -187,6 +187,17 @@ describe("HomePage", () => {
     await screen.findByText("Loading the overview");
     expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
     expect(guest.container.querySelector('[data-skeleton="picker-stepper"]')).not.toBeNull();
+  });
+
+  it("keeps the overview when a background check of the viewer fails", async () => {
+    const { client } = renderAt("/?timeframe=all-time");
+    await screen.findByText("Artist 3");
+    const region = screen.getByRole("region", { name: "Top artists" });
+    server.use(http.get("/api/viewer", () => problem(503)));
+    await act(() => client.refetchQueries({ queryKey: ["viewer"] }).catch(() => undefined));
+    expect(client.getQueryState(["viewer"])?.status).toBe("error");
+    expect(screen.getByRole("region", { name: "Top artists" })).toBe(region);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows the admin a failure with its request id, in the stats block", async () => {

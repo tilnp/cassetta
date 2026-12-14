@@ -179,7 +179,8 @@ export function HomePage() {
       </Page>
     );
   }
-  if (viewer.isError) {
+  // Only without an answer yet: a failed background check (every minute, ADR-0014) keeps the page as it is.
+  if (!viewer.data) {
     return (
       <Page title="Overview">
         <ErrorView error={viewer.error} onRetry={() => void viewer.refetch()} />
