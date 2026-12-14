@@ -128,8 +128,9 @@ Owner decisions in the review of PR #12; they change the amendments of 2026-12-1
   heatmap, and the top lists with their "Show more" dialog) and Rewind (M10).
 - **Top lists are capped for guests:** at most 10 entries per list (the overview shows 5 artists, 5 albums and 10
   tracks), or at most 25 when the admin turns on "Show more (top 25)" (`guest_show_more`, off by default). The
-  services enforce it: a guest never gets an entry ranked below the cap, whatever `limit` and `offset` ask, and a
-  guest's `total` is at most the cap, so the response doesn't say how far a chart goes beyond it. The admin's
+  services enforce it: a guest never gets an entry past the cap's position in the chart, whatever `limit` and
+  `offset` ask, and a guest's `total` is at most the cap, so the response doesn't say how far a chart goes beyond
+  it. The admin's
   charts are uncapped (the spec's `limit` maximum applies).
 - **The heatmap is on for guests by default** (ADR-0014 amendment of the same day): a new installation shows guests
   plays per day and the streak dates until the admin turns it off. The rule that streak dates follow the heatmap is
