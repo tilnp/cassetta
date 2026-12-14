@@ -111,10 +111,55 @@ test.describe("on a phone, with long names", () => {
   });
 });
 
+for (const viewport of [
+  { width: 1920, height: 1080 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`at ${String(viewport.width)} px`, () => {
+    test.use({ viewport });
+
+    // docs/design.md (Heatmap): as many weeks as fit, never a sideways scroll; the block of labels and grid centred
+    // (equal margins), the footer aligned with it.
+    test("the heatmap fits its card, centred, its footer aligned", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/?timeframe=all-time");
+      const grid = page.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ });
+      await expect(grid).toBeVisible();
+      const m = await grid.evaluate((g) => {
+        const card = g.closest("section");
+        const block = g.parentElement?.parentElement;
+        const footer = block?.lastElementChild;
+        if (!card || !block || !footer) throw new Error("no heatmap card");
+        const style = getComputedStyle(card);
+        const c = card.getBoundingClientRect();
+        const b = block.getBoundingClientRect();
+        const f = footer.getBoundingClientRect();
+        const left = c.left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth);
+        const right = c.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+        return {
+          marginLeft: b.left - left,
+          marginRight: right - b.right,
+          footerLeft: f.left - b.left,
+          footerRight: b.right - f.right,
+          overflow: card.scrollWidth - card.clientWidth,
+        };
+      });
+      expect(m.overflow).toBe(0);
+      expect(m.marginLeft).toBeGreaterThanOrEqual(0);
+      expect(Math.abs(m.marginLeft - m.marginRight)).toBeLessThanOrEqual(1);
+      // Less than a week's column is left over on either side.
+      expect(m.marginLeft + m.marginRight).toBeLessThan(14);
+      expect(Math.abs(m.footerLeft)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(m.footerRight)).toBeLessThanOrEqual(0.5);
+      await expect(page.getByText(/^Current streak · \d+ days?$/)).toBeVisible();
+    });
+  });
+}
+
 test("the heatmap is one tab stop and the arrows move its day", async ({ page }) => {
   await signIn(page);
   await page.goto("/?timeframe=all-time");
-  const grid = page.getByRole("grid", { name: "Plays per day, the last 53 weeks" });
+  const grid = page.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ });
   await grid.focus();
   const tooltip = page.getByRole("tooltip");
   const active = async () =>

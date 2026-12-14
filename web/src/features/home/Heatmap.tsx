@@ -1,11 +1,12 @@
 import {
-  useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type RefObject,
 } from "react";
 
 import type { Schemas } from "../../api/client";
@@ -13,11 +14,38 @@ import { Card, Skeleton } from "../../components/ui";
 import { formatCount } from "../../format";
 import { formatDay } from "../../timeframes";
 
-const WEEKS = 53;
+// FALLBACK_WEEKS is a year, shown until the card's width is known (and where nothing is laid out, as in jsdom).
+const FALLBACK_WEEKS = 53;
 const DAY = 86_400_000;
 const CELL = 14; // an 11 px cell and its 3 px gap (docs/design.md)
+const LABELS = 32; // the weekday labels' column (24 px) and its 8 px gap
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// weeksFor is how many week columns fit a width beside the weekday labels: at least one, never a sideways scroll.
+export function weeksFor(width: number): number {
+  return Math.max(1, Math.floor((width - LABELS + 3) / CELL));
+}
+
+// useWeeks measures the element (the card's content, as wide as the card whatever it holds) before the first paint
+// and again whenever it resizes, and gives the weeks that fit it.
+function useWeeks(ref: RefObject<HTMLDivElement | null>): number {
+  const [weeks, setWeeks] = useState(FALLBACK_WEEKS);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientWidth > 0) setWeeks(weeksFor(el.clientWidth));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref]);
+  return weeks;
+}
 
 const LEVEL_CLASS = ["bg-heat-0", "bg-heat-1", "bg-heat-2", "bg-heat-3", "bg-heat-4"];
 
@@ -58,11 +86,11 @@ interface Day {
   weekday: number; // row, Monday 0
 }
 
-// window lays out the last 53 weeks up to today, Monday first: the first column's Monday is 52 weeks before
+// layout lays out the last weeks up to today, Monday first: the first column's Monday is weeks - 1 weeks before
 // today's week's; the days after today are left out.
-function layout(days: Schemas["Heatmap"]["days"], today: string) {
+function layout(days: Schemas["Heatmap"]["days"], today: string, weeks: number) {
   const end = ms(today);
-  const start = end - weekday(end) * DAY - (WEEKS - 1) * 7 * DAY;
+  const start = end - weekday(end) * DAY - (weeks - 1) * 7 * DAY;
   const byDate = new Map(days.map((d) => [d.date, d.plays]));
   const out: Day[] = [];
   for (let t = start; t <= end; t += DAY) {
@@ -80,22 +108,6 @@ function layout(days: Schemas["Heatmap"]["days"], today: string) {
   return out;
 }
 
-// monthLabels names a column when its Monday starts a new month (the first column always).
-function monthLabels(cells: Day[]): { week: number; label: string }[] {
-  const out: { week: number; label: string }[] = [];
-  let last = -1;
-  for (const d of cells) {
-    if (d.weekday !== 0 && d.week !== 0) continue;
-    const month = Number(d.date.slice(5, 7)) - 1;
-    if (month !== last) out.push({ week: d.week, label: MONTHS[month] ?? "" });
-    last = month;
-  }
-  // A label needs about three columns: drop the first when the second follows too closely.
-  const second = out[1];
-  if (second && second.week < 3) out.shift();
-  return out;
-}
-
 const KEYS: Record<string, (i: number, d: Day) => number> = {
   ArrowLeft: (i) => i - 7,
   ArrowRight: (i) => i + 7,
@@ -105,44 +117,71 @@ const KEYS: Record<string, (i: number, d: Day) => number> = {
   End: (i, d) => i + (6 - d.weekday),
 };
 
-// tipPlace puts the tooltip inside the grid's box, which clips it (the scroller): above its day, below one in the top
-// two rows; centred on it, but starting at its left edge in the first eight weeks and ending at its right edge in the
-// last eight.
-// The grid starts 32 px in (the weekday labels) and 20 px down (the month labels).
+// tipPlace keeps the tooltip over the grid's block: above its day, below one in the top two rows; centred on it, but
+// starting at its left edge in the first eight weeks and ending at its right edge in the last eight. The grid starts
+// 32 px in (the weekday labels).
 function tipPlace(day: Day, lastWeek: number): CSSProperties {
-  const x = 32 + day.week * CELL;
-  const top = day.weekday < 2 ? 20 + (day.weekday + 1) * CELL + 2 : 20 + day.weekday * CELL - 30;
+  const x = LABELS + day.week * CELL;
+  const top = day.weekday < 2 ? (day.weekday + 1) * CELL + 2 : day.weekday * CELL - 30;
   // Up to about 210 px wide: centred, it would overflow the first five weeks' and the last eight's sides.
   if (day.week < 8) return { left: x, top, transform: "none" };
   if (day.week > lastWeek - 8) return { left: x + 11, top, transform: "translateX(-100%)" };
   return { left: x + 5, top, transform: "translateX(-50%)" };
 }
 
-// Heatmap is the activity card (docs/design.md): plays per day of the last 53 weeks in weekday rows, a heat level
-// per day. One tab stop: the grid keeps focus and points at the active day (aria-activedescendant), which the
-// arrows move (Home and End: its week's Monday and Sunday); the active or hovered day shows in a tooltip, and its
-// name carries the date and plays, so colour is never the only cue.
-export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; today: string }) {
-  const cells = useMemo(() => layout(days, today), [days, today]);
-  const months = useMemo(() => monthLabels(cells), [cells]);
+function daysText(n: number): string {
+  return `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
+}
+
+// Footer is the line under the grid, aligned with its block: the current streak left (empty while unknown, so it
+// keeps its place), the legend right. w-0 min-w-full: as wide as the block, never widening it.
+function Footer({ current }: { current?: Schemas["Streak"] | null | undefined }) {
+  return (
+    <div className="text-muted mt-3 flex h-4 w-0 min-w-full items-center justify-between gap-4 text-[12px] leading-4">
+      <span data-current-streak>
+        {current !== undefined && `Current streak · ${daysText(current?.days ?? 0)}`}
+      </span>
+      <span aria-hidden="true" className="flex items-center gap-1">
+        <span className="mr-1">Less</span>
+        {LEVEL_CLASS.map((c) => (
+          <span key={c} className={`block size-[11px] rounded-[2px] ${c}`} />
+        ))}
+        <span className="ml-1">More</span>
+      </span>
+    </div>
+  );
+}
+
+// Heatmap is the activity card (docs/design.md): plays per day in weekday rows, as many weeks as fit the card's width,
+// ending with today; a heat level per day; the current streak and the legend under it. One tab stop: the grid keeps
+// focus and points at the active day (aria-activedescendant), which the arrows move (Home and End: its week's Monday
+// and Sunday); the active or hovered day shows in a tooltip, and its name carries the date and plays, so colour is
+// never the only cue.
+export function Heatmap({
+  days,
+  today,
+  current,
+}: {
+  days: Schemas["Heatmap"]["days"];
+  today: string;
+  // current is the current streak: null for none, undefined while unknown.
+  current?: Schemas["Streak"] | null | undefined;
+}) {
+  const measured = useRef<HTMLDivElement>(null);
+  const weeks = useWeeks(measured);
+  const cells = useMemo(() => layout(days, today, weeks), [days, today, weeks]);
   const [active, setActive] = useState(cells.length - 1);
-  // A new today (the viewer refetched past midnight) moves the grid: the active day starts again at today.
-  const [todaySeen, setTodaySeen] = useState(today);
-  if (todaySeen !== today) {
-    setTodaySeen(today);
+  // A new today (the viewer refetched past midnight) or a new width moves the grid: the active day starts again at
+  // today.
+  const [seen, setSeen] = useState({ today, weeks });
+  if (seen.today !== today || seen.weeks !== weeks) {
+    setSeen({ today, weeks });
     setActive(cells.length - 1);
   }
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
   const id = useId();
-  const scroller = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-
-  // On a narrow screen the grid scrolls sideways; it starts at the newest week.
-  useEffect(() => {
-    const el = scroller.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, []);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const move = KEYS[e.key];
@@ -154,8 +193,6 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
     const next = e.key === "End" ? Math.min(to, cells.length - 1) : to;
     if (next < 0 || next >= cells.length) return;
     setActive(next);
-    // Focus stays on the grid, so the browser doesn't scroll to the day: on a narrow screen, this does.
-    document.getElementById(cellId(next))?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   const rows = WEEKDAYS.map((_, wd) =>
@@ -167,33 +204,25 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
 
   return (
     <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap">
-      <div ref={scroller} className="overflow-x-auto pb-1">
-        <div className="relative w-max">
-          <div
-            aria-hidden="true"
-            className="text-muted relative mb-1 ml-8 h-4 text-[12px] leading-4"
-          >
-            {months.map((m) => (
-              <span key={m.week} className="absolute top-0" style={{ left: m.week * CELL }}>
-                {m.label}
-              </span>
-            ))}
-          </div>
+      <div ref={measured}>
+        {/* The block of labels and grid, centred: equal margins left and right of it. */}
+        <div className="relative mx-auto w-max">
           <div className="flex gap-2">
             <div
               aria-hidden="true"
+              data-weekdays
               className="text-muted flex w-6 flex-col gap-[3px] text-[11px] leading-[11px]"
             >
               {WEEKDAYS.map((name, wd) => (
                 <span key={name} className="h-[11px]">
-                  {wd % 2 === 0 && wd < 6 ? name.slice(0, 3) : ""}
+                  {wd % 2 === 0 ? name.slice(0, 3) : ""}
                 </span>
               ))}
             </div>
             <div
               ref={gridRef}
               role="grid"
-              aria-label="Plays per day, the last 53 weeks"
+              aria-label={`Plays per day, the last ${String(weeks)} weeks`}
               aria-activedescendant={cellId(active)}
               tabIndex={0}
               onKeyDown={onKeyDown}
@@ -246,32 +275,32 @@ export function Heatmap({ days, today }: { days: Schemas["Heatmap"]["days"]; tod
               {formatDay(tip.date, true)} · {playsText(tip.plays)}
             </div>
           )}
+          <Footer current={current} />
         </div>
-      </div>
-      <div
-        aria-hidden="true"
-        className="text-muted mt-3 flex h-4 items-center justify-end gap-1 text-[12px] leading-4"
-      >
-        <span className="mr-1">Less</span>
-        {LEVEL_CLASS.map((c) => (
-          <span key={c} className={`block size-[11px] rounded-[2px] ${c}`} />
-        ))}
-        <span className="ml-1">More</span>
       </div>
     </Card>
   );
 }
 
-// HeatmapSkeleton is the card with a block the grid's size, so nothing moves when the days arrive.
+// HeatmapSkeleton is the card with a block the grid's size, by the same measure, so nothing moves when the days
+// arrive.
 export function HeatmapSkeleton() {
   const id = useId();
+  const measured = useRef<HTMLDivElement>(null);
+  const weeks = useWeeks(measured);
   return (
     <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap">
-      <div className="overflow-x-auto pb-1">
-        <div className="ml-8 h-5" />
-        <Skeleton name="heatmap-grid" className="h-[95px] w-[739px] rounded-sm" />
+      <div ref={measured}>
+        <div className="mx-auto flex w-max gap-2">
+          <div className="w-6" />
+          <Skeleton
+            name="heatmap-grid"
+            className="h-[95px] rounded-sm"
+            style={{ width: weeks * CELL - 3 }}
+          />
+        </div>
+        <div className="mt-3 h-4" />
       </div>
-      <div className="mt-3 h-[16px]" />
     </Card>
   );
 }
