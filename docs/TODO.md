@@ -2796,7 +2796,7 @@ skeletons keep the loaded layout) and docs/design.md; no API change.
 - [x] G1 the "Show more" dialog: the tracks' #1 is the lead tile with its big picture, like the artists' and albums';
   the overview's tracks keep ten equal rows. Tests: `TopModal.test.tsx` (lead tile and its skeleton for tracks, none
   in the overview's card). Done: web suite green.
-- [ ] G2 all-time stats order: minutes, plays, tracks, albums, artists, days active, average daily plays, longest
+- [x] G2 all-time stats order: minutes, plays, tracks, albums, artists, days active, average daily plays, longest
   streak, in DOM order. Tests: `StatsBlock.test.tsx`. Done: web suite green.
 - [ ] G3 desktop grids (≥ 768 px): heatmap on, 2 columns × 4 rows filled row by row; heatmap off, 4 columns × 2
   rows when the block is 56 rem wide or more, else 3 columns with the last row's two tiles in columns 2 and 3; phones

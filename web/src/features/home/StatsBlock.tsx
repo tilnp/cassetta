@@ -94,8 +94,10 @@ const LEFT: Stat[] = [
   { label: "Artists", value: (t) => formatCount(t.artists) },
 ];
 
+// The longest streak is last: its dates line under it, it is the bottom-right tile in every layout.
 const RIGHT: Stat[] = [
   { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
+  { label: "Average daily plays", value: (_, s) => oneDecimal.format(s.averageDailyPlays) },
   {
     label: "Longest streak",
     value: (_, s) => (
@@ -106,7 +108,6 @@ const RIGHT: Stat[] = [
     ),
     dates: (s) => streakDates(s.longest),
   },
-  { label: "Average daily plays", value: (_, s) => oneDecimal.format(s.averageDailyPlays) },
 ];
 
 function Column({
