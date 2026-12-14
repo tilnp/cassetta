@@ -77,6 +77,12 @@ describe("TopPage", () => {
     expect(screen.getByText("1,204 artists")).toBeInTheDocument();
   });
 
+  it("says one entry in the singular", async () => {
+    serveArtists(1);
+    renderAt("/top/artists?timeframe=year&anchor=2026");
+    expect(await screen.findByText("1 artist")).toBeInTheDocument();
+  });
+
   it("has no previous on the first page and no next on the last", async () => {
     serveArtists(60);
     renderAt("/top/artists?timeframe=year&anchor=2026");

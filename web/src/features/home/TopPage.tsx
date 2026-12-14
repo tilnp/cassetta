@@ -193,7 +193,7 @@ function Chart({ kind, tf, page }: { kind: ChartKind; tf: Timeframe; page: numbe
                 last={Math.max(1, Math.ceil(p.total / PER_PAGE))}
               />
               <p className="text-muted text-[13px]">
-                {formatCount(p.total)} {kind}
+                {formatCount(p.total)} {p.total === 1 ? kind.slice(0, -1) : kind}
               </p>
             </div>
           </>
