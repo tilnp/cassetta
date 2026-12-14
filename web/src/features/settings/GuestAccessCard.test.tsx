@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -7,18 +7,16 @@ import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { GuestAccessCard } from "./GuestAccessCard";
 
-// The owner's order (PR #11 review): coarse to fine, then the rolling ones, then custom.
-const KINDS = [
-  "All time",
-  "Any year",
-  "Any month",
-  "Any week",
-  "Any day",
-  "Last 7 days",
-  "Last 30 days",
-  "Last 365 days",
-  "Custom range",
-];
+// docs/design.md (Guest access, owner review of PR #12): the overview's periods (rolling, so named), Rewind's
+// calendar periods, then the revealing details.
+const OVERVIEW = ["Day", "Week", "Month", "Year", "All time", "Custom range"];
+const REWIND = ["Year", "Month", "Week", "Day"];
+
+const group = (name: string) => screen.getByRole("group", { name });
+const overview = (name: string) =>
+  within(group("Overview periods")).getByRole("checkbox", { name });
+const rewind = (name: string) => within(group("Rewind periods")).getByRole("checkbox", { name });
+const detail = (name: string) => within(group("Revealing details")).getByRole("checkbox", { name });
 
 const access = (timeframes: string[], heatmap = false, showMore = false) =>
   settings({ guestAccess: { timeframes: timeframes as never, heatmap, showMore } });
@@ -36,51 +34,76 @@ function captureSave() {
 }
 
 describe("GuestAccessCard", () => {
-  it("has one checkbox per timeframe kind in order, then the heatmap, the stored ones checked", () => {
-    renderAt("/settings", <GuestAccessCard settings={access(["year", "all-time"], true)} />);
+  it("has the overview's periods, Rewind's, then the revealing details, the stored ones checked", () => {
+    renderAt(
+      "/settings",
+      <GuestAccessCard settings={access(["last-365-days", "all-time", "month"], true)} />,
+    );
     const labels = (group: HTMLElement) =>
       Array.from(group.querySelectorAll("input[type=checkbox]")).map(
         (b) => (b as HTMLInputElement).labels?.[0]?.textContent,
       );
-    const periods = screen.getByRole("group", { name: "Periods" });
-    expect(periods).toHaveAccessibleDescription("Shared by the overview and Rewind.");
-    expect(labels(periods)).toEqual(KINDS);
-    const details = screen.getByRole("group", { name: "Revealing details" });
-    expect(details).toHaveAccessibleDescription("Each is off until you turn it on.");
-    expect(labels(details)).toEqual(["Activity heatmap"]);
-    expect(screen.getByRole("checkbox", { name: "Any year" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "All time" })).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Any month" })).not.toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toBeChecked();
+    expect(labels(group("Overview periods"))).toEqual(OVERVIEW);
+    expect(labels(group("Rewind periods"))).toEqual(REWIND);
+    expect(labels(group("Revealing details"))).toEqual(["Activity heatmap", "Show more (top 25)"]);
+    expect(overview("Year")).toBeChecked(); // the last 365 days
+    expect(overview("All time")).toBeChecked();
+    expect(overview("Month")).not.toBeChecked(); // the last 30 days
+    expect(rewind("Month")).toBeChecked(); // a calendar month
+    expect(rewind("Year")).not.toBeChecked();
+    expect(detail("Activity heatmap")).toBeChecked();
+    expect(detail("Show more (top 25)")).not.toBeChecked();
   });
 
-  it("hints that day, week and the last 7 days reveal daily habits, and what custom and the heatmap mean", () => {
+  it("hints what each choice reveals or means", () => {
     renderAt("/settings", <GuestAccessCard settings={access([])} />);
-    for (const name of ["Any week", "Any day", "Last 7 days"])
-      expect(screen.getByRole("checkbox", { name })).toHaveAccessibleDescription(
-        "Reveals daily listening habits.",
-      );
-    for (const name of ["All time", "Any year", "Any month", "Last 30 days", "Last 365 days"])
-      expect(screen.getByRole("checkbox", { name })).not.toHaveAccessibleDescription();
-    expect(screen.getByRole("checkbox", { name: "Custom range" })).toHaveAccessibleDescription(
+    for (const box of [overview("Day"), overview("Week"), rewind("Week"), rewind("Day")])
+      expect(box).toHaveAccessibleDescription("Reveals daily listening habits.");
+    for (const box of [overview("Month"), overview("Year"), overview("All time"), rewind("Year")])
+      expect(box).not.toHaveAccessibleDescription();
+    expect(overview("Day")).toHaveAccessibleName("Day");
+    expect(overview("Custom range")).toHaveAccessibleDescription(
       "A guest's range covers whole calendar months.",
     );
-    expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toHaveAccessibleDescription(
+    expect(detail("Activity heatmap")).toHaveAccessibleDescription(
       "Shows plays per day, so it reveals daily listening habits.",
     );
+    expect(detail("Show more (top 25)")).toHaveAccessibleDescription(
+      "Without it a guest sees at most 10 entries per top list.",
+    );
+    expect(group("Overview periods")).toHaveAccessibleDescription(
+      "Day, Week, Month and Year are the last 24 hours, 7, 30 and 365 days.",
+    );
+    expect(group("Rewind periods")).toHaveAccessibleDescription("Calendar periods, for Rewind.");
   });
 
-  it("saves the kinds in the API's order with the heatmap, in one request", async () => {
+  it("saves the kinds in the API's order with the details, in one request", async () => {
     const sent = captureSave();
     renderAt("/settings", <GuestAccessCard settings={access(["all-time"])} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Last 7 days" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Any week" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
+    await userEvent.click(overview("Week"));
+    await userEvent.click(rewind("Week"));
+    await userEvent.click(detail("Activity heatmap"));
+    await userEvent.click(detail("Show more (top 25)"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     expect(await screen.findByText("Guest access saved.")).toBeInTheDocument();
     expect(sent).toEqual([
-      { timeframes: ["last-7-days", "week", "all-time"], heatmap: true, showMore: false },
+      { timeframes: ["last-7-days", "week", "all-time"], heatmap: true, showMore: true },
     ]);
+  });
+
+  it("starts from the defaults until the settings load", () => {
+    renderAt("/settings", <GuestAccessCard />);
+    expect(overview("Month")).toBeChecked();
+    expect(overview("Year")).toBeChecked();
+    expect(overview("All time")).toBeChecked();
+    expect(overview("Day")).not.toBeChecked();
+    expect(overview("Week")).not.toBeChecked();
+    expect(overview("Custom range")).not.toBeChecked();
+    expect(rewind("Year")).toBeChecked();
+    expect(rewind("Month")).toBeChecked();
+    expect(rewind("Week")).not.toBeChecked();
+    expect(detail("Activity heatmap")).toBeChecked();
+    expect(detail("Show more (top 25)")).not.toBeChecked();
   });
 
   it("stops saying saved once a choice changes again", async () => {
@@ -88,11 +111,11 @@ describe("GuestAccessCard", () => {
     renderAt("/settings", <GuestAccessCard settings={access(["all-time", "month"])} />);
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Any month" }));
+    await userEvent.click(rewind("Month"));
     expect(screen.queryByText("Guest access saved.")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
+    await userEvent.click(detail("Activity heatmap"));
     expect(screen.queryByText("Guest access saved.")).toBeNull();
   });
 
@@ -102,7 +125,7 @@ describe("GuestAccessCard", () => {
     const button = screen.getByRole("button", { name: "Save guest access" });
     await userEvent.click(button);
     expect(button).toBeDisabled();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Any month" }));
+    await userEvent.click(rewind("Month"));
     expect(button).toBeDisabled();
   });
 
@@ -121,7 +144,7 @@ describe("GuestAccessCard", () => {
     renderAt("/settings", <GuestAccessCard settings={access(["all-time", "day"])} />);
     const button = screen.getByRole("button", { name: "Save guest access" });
     await userEvent.click(button);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Any day" }));
+    await userEvent.click(rewind("Day"));
     release();
     await waitFor(() => {
       expect(button).toBeEnabled();
@@ -132,30 +155,41 @@ describe("GuestAccessCard", () => {
   it("turns the heatmap off", async () => {
     const sent = captureSave();
     renderAt("/settings", <GuestAccessCard settings={access(["year"], true)} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
+    await userEvent.click(detail("Activity heatmap"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
     expect(sent).toEqual([{ timeframes: ["year"], heatmap: false, showMore: false }]);
   });
 
-  it("keeps the stored show more when it saves", async () => {
+  it("keeps the stored show more when another choice is saved", async () => {
     const sent = captureSave();
     renderAt("/settings", <GuestAccessCard settings={access(["year"], true, true)} />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Activity heatmap" }));
+    await userEvent.click(detail("Activity heatmap"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
     expect(sent).toEqual([{ timeframes: ["year"], heatmap: false, showMore: true }]);
   });
 
-  it("says guests see no statistics when no timeframe is chosen", async () => {
+  it("says guests see no statistics on the overview when none of its periods is chosen", async () => {
     const sent = captureSave();
-    renderAt("/settings", <GuestAccessCard settings={access(["all-time"])} />);
-    expect(screen.queryByText("Guests see no statistics.")).toBeNull();
-    await userEvent.click(screen.getByRole("checkbox", { name: "All time" }));
-    expect(screen.getByText("Guests see no statistics.")).toBeInTheDocument();
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "year"])} />);
+    const warning = "Guests see no statistics on the overview.";
+    expect(screen.queryByText(warning)).toBeNull();
+    await userEvent.click(overview("All time"));
+    expect(within(group("Overview periods")).getByText(warning)).toBeInTheDocument();
+    await userEvent.click(rewind("Year"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
     expect(sent).toEqual([{ timeframes: [], heatmap: false, showMore: false }]);
+  });
+
+  it("turns show more on and off", async () => {
+    const sent = captureSave();
+    renderAt("/settings", <GuestAccessCard settings={access(["year"], true, true)} />);
+    await userEvent.click(detail("Show more (top 25)"));
+    await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
+    await screen.findByText("Guest access saved.");
+    expect(sent).toEqual([{ timeframes: ["year"], heatmap: true, showMore: false }]);
   });
 
   it("shows the admin a failure with its request id", async () => {
@@ -167,8 +201,9 @@ describe("GuestAccessCard", () => {
 
   it("is disabled while the settings load", () => {
     renderAt("/settings", <GuestAccessCard />);
-    expect(screen.getByRole("checkbox", { name: "All time" })).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toBeDisabled();
+    expect(overview("All time")).toBeDisabled();
+    expect(detail("Activity heatmap")).toBeDisabled();
+    expect(detail("Show more (top 25)")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save guest access" })).toBeDisabled();
   });
 });

@@ -114,3 +114,45 @@ test("a guest without periods gets one empty state", async ({ page }) => {
   await expect(picker(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "All time" })).toHaveCount(0);
 });
+
+// docs/design.md (Guest access): the card's three groups; "Show more (top 25)" lets guests open the top 25, which the
+// server allows them too (GET /api/viewer's topListLimit).
+test("the admin lets guests see the top 25 from the card", async ({ browser, page }) => {
+  const admin = await browser.newPage();
+  await signIn(admin);
+  await setGuestAccess(admin.request, ["all-time"], true);
+  expect((await (await page.request.get("/api/viewer")).json()).topListLimit).toBe(10);
+
+  await admin.goto("/settings");
+  const card = admin.getByRole("region", { name: "Guest access" });
+  await expect(card.getByRole("group", { name: "Overview periods" })).toBeVisible();
+  await expect(card.getByRole("group", { name: "Rewind periods" })).toBeVisible();
+  await card
+    .getByRole("group", { name: "Revealing details" })
+    .getByRole("checkbox", { name: "Show more (top 25)" })
+    .check();
+  await card.getByRole("button", { name: "Save guest access" }).click();
+  await expect(card.getByRole("status")).toHaveText("Guest access saved.");
+
+  expect((await (await page.request.get("/api/viewer")).json()).topListLimit).toBe(25);
+  // A chart longer than the overview's five, so the guest has more to see.
+  await page.route(/\/api\/stats\/top-artists\?/, async (route) => {
+    const limit = Number(new URL(route.request().url()).searchParams.get("limit"));
+    const artists = Array.from({ length: limit }, (_, i) => ({
+      rank: i + 1,
+      id: i + 1,
+      name: `Artist ${String(i + 1)}`,
+      plays: 100 - i,
+      durationMs: 0,
+    }));
+    await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 25, artists } });
+  });
+  await page.goto("/?timeframe=all-time");
+  await page
+    .getByRole("region", { name: "Top artists" })
+    .getByRole("button", { name: "Show more top artists" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Top artists All time" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(25);
+  await admin.close();
+});

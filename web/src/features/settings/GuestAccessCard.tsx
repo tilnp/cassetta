@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useState, type ReactNode, type SubmitEvent } from "react";
 
 import type { Schemas } from "../../api/client";
 import { genericFailure } from "../../api/messages";
@@ -10,31 +10,46 @@ import { TIMEFRAME_KINDS, type TimeframeKind } from "../../timeframes";
 
 const DAILY = "Reveals daily listening habits.";
 
-// The kinds in the owner's order (PR #11 review): calendar periods from coarse to fine, then the rolling ones, then
-// a custom range; the fine ones say what they reveal. Saved in the API's order (TIMEFRAME_KINDS).
-const CHOICES: readonly (readonly [TimeframeKind, string, string?])[] = [
+type Choice = readonly [TimeframeKind, string, string?];
+
+// The overview's periods (docs/design.md, Guest access; owner, review of PR #12): the rolling windows, labelled
+// like the picker's segments, then all time and a custom range.
+const OVERVIEW: readonly Choice[] = [
+  ["last-24-hours", "Day", DAILY],
+  ["last-7-days", "Week", DAILY],
+  ["last-30-days", "Month"],
+  ["last-365-days", "Year"],
   ["all-time", "All time"],
-  ["year", "Any year"],
-  ["month", "Any month"],
-  ["week", "Any week", DAILY],
-  ["day", "Any day", DAILY],
-  ["last-7-days", "Last 7 days", DAILY],
-  ["last-30-days", "Last 30 days"],
-  ["last-365-days", "Last 365 days"],
   ["custom", "Custom range", "A guest's range covers whole calendar months."],
 ];
 
-const DEFAULT_KINDS: readonly TimeframeKind[] = ["month", "year", "all-time"];
+// Rewind's periods: calendar ones, coarse to fine.
+const REWIND: readonly Choice[] = [
+  ["year", "Year"],
+  ["month", "Month"],
+  ["week", "Week", DAILY],
+  ["day", "Day", DAILY],
+];
 
-// GuestAccessCard: what guests may see (ADR-0014 amendment 2026-12-13), saved together, in two groups (owner,
-// 2026-12-13): the periods, shared by the overview and Rewind, and the revealing details, each its own toggle (the
-// heatmap; Rewind's in M10). The admin always sees everything. The server enforces it; this only chooses.
+// The defaults (ADR-0014 amendment 2026-12-14), shown until the settings load: the overview's Month, Year and All
+// time, Rewind's year and month.
+const DEFAULT_KINDS: readonly TimeframeKind[] = [
+  "last-30-days",
+  "last-365-days",
+  "all-time",
+  "year",
+  "month",
+];
+
+// GuestAccessCard: what guests may see (ADR-0014, ADR-0015), saved together in one request, in three groups (owner,
+// review of PR #12): the overview's periods, Rewind's, and the revealing details, each its own toggle (the heatmap,
+// the top 25; Rewind's in M10). The admin always sees everything. The server enforces it; this only chooses.
 export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
   const [chosen, setChosen] = useState<Set<TimeframeKind>>(
     () => new Set(settings?.guestAccess.timeframes ?? DEFAULT_KINDS),
   );
-  const [heatmap, setHeatmap] = useState(settings?.guestAccess.heatmap ?? false);
-  const showMore = settings?.guestAccess.showMore ?? false;
+  const [heatmap, setHeatmap] = useState(settings?.guestAccess.heatmap ?? true);
+  const [showMore, setShowMore] = useState(settings?.guestAccess.showMore ?? false);
   const save = useSaveGuestAccess();
   const admin = useIsAdmin();
 
@@ -76,32 +91,30 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
         <p className="text-muted text-sm">
           What visitors who aren't signed in may see. You always see everything.
         </p>
-        <fieldset className="flex flex-col gap-1" aria-describedby="guest-periods-hint">
-          <legend className="text-sm font-medium">Periods</legend>
-          <p id="guest-periods-hint" className="text-muted mb-2 text-[13px]">
-            Shared by the overview and Rewind.
-          </p>
-          {CHOICES.map(([kind, label, hint]) => (
-            <CheckboxField
-              key={kind}
-              label={label}
-              hint={hint}
-              checked={chosen.has(kind)}
-              disabled={!settings}
-              onChange={(e) => {
-                toggle(kind, e.target.checked);
-              }}
-            />
-          ))}
+        <Periods
+          id="guest-overview"
+          legend="Overview periods"
+          hint="Day, Week, Month and Year are the last 24 hours, 7, 30 and 365 days."
+          choices={OVERVIEW}
+          chosen={chosen}
+          disabled={!settings}
+          onToggle={toggle}
+        >
           <p className="text-warning min-h-5 text-sm">
-            {chosen.size === 0 && "Guests see no statistics."}
+            {!OVERVIEW.some(([k]) => chosen.has(k)) && "Guests see no statistics on the overview."}
           </p>
-        </fieldset>
-        <fieldset className="flex flex-col gap-1" aria-describedby="guest-details-hint">
-          <legend className="text-sm font-medium">Revealing details</legend>
-          <p id="guest-details-hint" className="text-muted mb-2 text-[13px]">
-            Each is off until you turn it on.
-          </p>
+        </Periods>
+        <Periods
+          id="guest-rewind"
+          legend="Rewind periods"
+          hint="Calendar periods, for Rewind."
+          choices={REWIND}
+          chosen={chosen}
+          disabled={!settings}
+          onToggle={toggle}
+        />
+        <fieldset className="flex flex-col gap-1">
+          <legend className="mb-2 text-sm font-medium">Revealing details</legend>
           <CheckboxField
             label="Activity heatmap"
             hint="Shows plays per day, so it reveals daily listening habits."
@@ -110,6 +123,16 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
             onChange={(e) => {
               clearSaved();
               setHeatmap(e.target.checked);
+            }}
+          />
+          <CheckboxField
+            label="Show more (top 25)"
+            hint="Without it a guest sees at most 10 entries per top list."
+            checked={showMore}
+            disabled={!settings}
+            onChange={(e) => {
+              clearSaved();
+              setShowMore(e.target.checked);
             }}
           />
         </fieldset>
@@ -124,5 +147,48 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
         {save.isError && <FormMessage>{genericFailure(save.error, admin)}</FormMessage>}
       </form>
     </Card>
+  );
+}
+
+// Periods is a group of period checkboxes under its legend and hint.
+function Periods({
+  id,
+  legend,
+  hint,
+  choices,
+  chosen,
+  disabled,
+  onToggle,
+  children,
+}: {
+  id: string;
+  legend: string;
+  hint: string;
+  choices: readonly Choice[];
+  chosen: Set<TimeframeKind>;
+  disabled: boolean;
+  onToggle: (kind: TimeframeKind, on: boolean) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-1" aria-describedby={`${id}-hint`}>
+      <legend className="text-sm font-medium">{legend}</legend>
+      <p id={`${id}-hint`} className="text-muted mb-2 text-[13px]">
+        {hint}
+      </p>
+      {choices.map(([kind, label, choiceHint]) => (
+        <CheckboxField
+          key={kind}
+          label={label}
+          hint={choiceHint}
+          checked={chosen.has(kind)}
+          disabled={disabled}
+          onChange={(e) => {
+            onToggle(kind, e.target.checked);
+          }}
+        />
+      ))}
+      {children}
+    </fieldset>
   );
 }
