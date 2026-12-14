@@ -2809,8 +2809,18 @@ skeletons keep the loaded layout) and docs/design.md; no API change.
   56 → 48 px, the overview's cards 16 px padding and 8 px under the title, top row → picker 32 → 24 px, picker →
   lists 24 → 16 px, the stats' heading 12 → 8 px. Measured: 1,042 → 919 px with the heatmap, 959 → 847 without.
   The lead covers fill what the rows leave, so they shrank with the tracks' column (no size of their own).
-- [ ] G5 flake check: the one-off Playwright failure under `make check` (facbc0c's push, 2026-12-13), repeated with
-  `--repeat-each=30`; fixed test-first if it fails, else recorded as a suspected flake.
+- [x] G5 flake check: the one-off Playwright failure under `make check` (facbc0c's push, 2026-12-13), repeated with
+  `--repeat-each=30`; fixed test-first if it fails, else recorded as a suspected flake. **Suspected flake, not
+  reproduced.** The session log has only the run's summary ("1 failed, 59 passed" in the pre-push `make check` of
+  "test(e2e): keyboard, axe and skeleton geometry on the overview"): the output was cut to its last lines, so the
+  test's name is lost, and the rerun a minute later was green. Since the spec can't be named, the whole suite was
+  repeated: `cd e2e && npx playwright test --repeat-each=30` (2026-12-14, this branch's tip): 2,078 passed; the
+  only failures were the 29 repeats of `sync.spec.ts`, which needs a fresh server ("No syncs yet.", and the manual
+  sync's rate limit), so it was run 30 times on its own, each on a fresh server (`for i in $(seq 30); do
+  E2E_DATA_DIR=$(mktemp -d) npx playwright test tests/sync.spec.ts; done`): 30 green. The commit itself passed
+  `make check` again in the history rewrite's per-commit run. To reproduce if it recurs: keep the full output (`make
+  check 2>&1 | tee check.log`), then repeat the named spec with `--repeat-each=30`; the trace is kept on failure
+  (`e2e/test-results/`).
 - [ ] G6 screenshots at 1920 × 930 (admin and guest, heatmap on and off; the dialog), the PR description, handoff.
 
 ## Iterations 2 and 3
