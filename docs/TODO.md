@@ -2783,6 +2783,32 @@ explicit instruction is needed for the force-push). For the rewrite: commit 1a60
 into F8's commit. Open question: should "fits without scrolling" hold for a maximized browser window at
 1920 × 1080 (about 950 px of viewport) rather than a 1080 px viewport?
 
+#### Owner review 2 (2026-12-14)
+
+The owner's second look at the redesign: a few layout changes, the fit in a maximized browser window, the flake
+check and the history rewrite (owner's go-ahead, this unmerged branch only). Re-checked against ADR-0005 (the
+skeletons keep the loaded layout) and docs/design.md; no API change.
+
+- [ ] G0 history rewrite: R2's defaults folded with the `./cmd` test that follows them, the dialog's height fix
+  folded into F8's commit, the jsdom `scrollIntoView` stub moved before the first commit that calls it. Done: the
+  rewritten tip's tree is the old tip's (c43985d), every commit passes `make check` on its own, pushed with
+  `--force-with-lease`.
+- [ ] G1 the "Show more" dialog: the tracks' #1 is the lead tile with its big picture, like the artists' and albums';
+  the overview's tracks keep ten equal rows. Tests: `TopModal.test.tsx` (lead tile and its skeleton for tracks, none
+  in the overview's card). Done: web suite green.
+- [ ] G2 all-time stats order: minutes, plays, tracks, albums, artists, days active, average daily plays, longest
+  streak, in DOM order. Tests: `StatsBlock.test.tsx`. Done: web suite green.
+- [ ] G3 desktop grids (≥ 768 px): heatmap on, 2 columns × 4 rows filled row by row; heatmap off, 4 columns × 2
+  rows when the block is 56 rem wide or more, else 3 columns with the last row's two tiles in columns 2 and 3; phones
+  keep the two columns 5 | 3. Tests: `StatsBlock.test.tsx` (the layout per prop), e2e `home.spec.ts` (the longest
+  streak is the bottom-right tile at 1920 px with and without the heatmap, at 1024 px without it; the phone's 5 | 3).
+- [ ] G4 the fit: the overview with full lists fits a 1920 × 930 viewport (a maximized browser on a 1920 × 1080
+  screen), 5 / 5 / 10 rows kept, by tighter gaps, paddings and lead covers. Test: e2e `home.spec.ts` (page height ≤
+  930 at 1920 × 930, admin and guest, heatmap on). Done: `make check` green.
+- [ ] G5 flake check: the one-off Playwright failure under `make check` (facbc0c's push, 2026-12-13), repeated with
+  `--repeat-each=30`; fixed test-first if it fails, else recorded as a suspected flake.
+- [ ] G6 screenshots at 1920 × 930 (admin and guest, heatmap on and off; the dialog), the PR description, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
