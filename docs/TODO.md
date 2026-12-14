@@ -2841,11 +2841,15 @@ option A (owner, 2026-12-15): the text over the art on a dark bottom gradient.
 - [x] H2 no rank numbers on the overview's top artists and top albums (rows and the lead tile's hidden rank); the
   top tracks keep them; the dialog keeps them on all three. Tests: `TopList.test.tsx` (no "02" in the artists' and
   albums' rows, "01" … in the tracks'), `TopModal.test.tsx` (ranks on artists' rows). Done: web suite green.
-- [ ] H3 square lead art, layout A: the tile is the largest square that fits (beside ten rows: min(the width, the
+- [x] H3 square lead art, layout A: the tile is the largest square that fits (beside ten rows: min(the width, the
   height the rows leave); alone: the width, at most 24 rem), the name, sub-line and plays over a dark bottom
   gradient; the skeleton the same square. Tests: `TopList.test.tsx` (the text is inside the art's box), e2e
   `home.spec.ts` (the lead is square and the list still ends at the card's padding at 1920 × 930 on the overview;
   square in the dialog for artists and tracks; the fit tests unchanged and green). Done: `make check` green.
+  Found on the way: a dialog list of five or fewer collapsed its lead's art (nothing set the column's height); the
+  dialog's grid row is now at least 480 px (ten rows), a row rather than the column's `min-height`, since Chrome
+  resolves the lead's container units to 0 in a column sized only by its `min-height`. Measured at 1920 × 930: the
+  overview's lead 285 px square (the cards' widths 356 px), the dialog's 285 px, a three-artist dialog's 371 px.
 - [ ] H4 contrast measured: e2e `home.spec.ts` paints the cover white, screenshots the gradient behind the lead's
   text, and every text colour composited on its brightest pixel is ≥ 4.5 : 1 (overview and dialog, light and dark).
   Done: `make check` green.

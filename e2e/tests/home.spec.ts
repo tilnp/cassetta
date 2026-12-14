@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 
 import { expectSameGeometry, signIn, skeletonGeometry, type Box } from "./helpers";
 
@@ -242,7 +242,62 @@ test.describe("on a 1920 × 930 desktop", () => {
     if (!lead || !last) throw new Error("no lead tile");
     expect(artists.y + artists.height - (last.y + last.height)).toBeCloseTo(16 + 1, 0);
   });
+
+  // docs/design.md (Lead entry): the artists' and albums' #1 is the largest square that fits beside the tracks' ten
+  // rows, and in the dialog every list's #1 too, a short list's included.
+  test("the lead art is the largest square that fits, on the overview and in the dialog", async ({
+    page,
+  }) => {
+    await signIn(page);
+    let artists = fakeArtists;
+    await page.route(/\/api\/stats\/top-artists\?/, (route) => artists(route));
+    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+    await page.goto("/?timeframe=all-time");
+    const card = page.getByRole("region", { name: "Top artists" });
+    await expect(card.getByRole("listitem")).toHaveCount(5);
+    const overview = await leadArt(card);
+    expectLargestSquare(overview);
+    expect(overview.art.height).toBeGreaterThan(200);
+
+    for (const kind of ["artists", "tracks"]) {
+      await page.goto(`/?timeframe=all-time&top=${kind}`);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      const inDialog = await leadArt(dialog);
+      expectLargestSquare(inDialog);
+      expect(inDialog.art.height).toBeGreaterThan(200);
+    }
+
+    artists = artistsOf(3);
+    await page.goto("/?timeframe=all-time&top=artists");
+    const short = page.getByRole("dialog");
+    await expect(short.getByRole("listitem")).toHaveCount(3);
+    const alone = await leadArt(short);
+    expectLargestSquare(alone);
+    expect(alone.art.height).toBeGreaterThan(200);
+  });
 });
+
+// leadArt is a lead tile's art and its space (the tile), as boxes.
+async function leadArt(scope: Locator): Promise<{ art: Box; tile: Box }> {
+  const tile = await scope.locator("[data-lead]").boundingBox();
+  const art = await scope.locator("[data-lead] [data-lead-art]").boundingBox();
+  if (!tile || !art) throw new Error("no lead art");
+  return { art, tile };
+}
+
+// expectLargestSquare: the art is square, within its tile, and as tall or as wide as the tile (docs/design.md, Lead
+// entry: the largest square that fits its space).
+function expectLargestSquare({ art, tile }: { art: Box; tile: Box }) {
+  expect(Math.abs(art.width - art.height)).toBeLessThanOrEqual(0.5);
+  expect(art.x).toBeGreaterThanOrEqual(tile.x - 0.5);
+  expect(art.y).toBeGreaterThanOrEqual(tile.y - 0.5);
+  expect(art.x + art.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
+  expect(art.y + art.height).toBeLessThanOrEqual(tile.y + tile.height + 0.5);
+  expect(
+    Math.min(Math.abs(art.height - tile.height), Math.abs(art.width - tile.width)),
+  ).toBeLessThanOrEqual(0.5);
+}
 
 // The all-time stats' tiles in DOM order, grouped into rows by their top edge (docs/design.md, Home).
 async function statRows(page: Page): Promise<{ label: string; x: number }[][]> {
@@ -396,11 +451,11 @@ async function fakeTracks(route: Route) {
   await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, tracks } });
 }
 
-async function fakeArtists(route: Route) {
+// artistsOf is a chart of total artists (fakeArtists: 60).
+const artistsOf = (total: number) => async (route: Route) => {
   const url = new URL(route.request().url());
   const limit = Number(url.searchParams.get("limit") ?? "10");
   const offset = Number(url.searchParams.get("offset") ?? "0");
-  const total = 60;
   const artists = Array.from({ length: Math.max(0, Math.min(limit, total - offset)) }, (_, i) => {
     const rank = offset + i + 1;
     return { rank, id: rank, name: `Artist ${String(rank)}`, plays: 100 - rank, durationMs: 0 };
@@ -408,7 +463,9 @@ async function fakeArtists(route: Route) {
   await route.fulfill({
     json: { timeframe: { kind: "all-time" }, total, artists },
   });
-}
+};
+
+const fakeArtists = artistsOf(60);
 
 test("Show more is in the list's header and opens the top 25 by the address", async ({ page }) => {
   await signIn(page);

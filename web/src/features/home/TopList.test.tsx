@@ -62,6 +62,10 @@ describe("TopList", () => {
     // docs/design.md (ranked rows): on the overview only the top tracks show rank numbers, not even to screen readers.
     expect(region.querySelectorAll("[data-rank]")).toHaveLength(0);
     expect(shownText(items[1])).toBe("A2Artist 2998 plays"); // the initials, the name, the plays
+    // docs/design.md (Lead entry, layout A): the name and plays sit over the square art, not on a band below it.
+    const art = items[0]?.querySelector("[data-lead-art]");
+    expect(art).toHaveClass("aspect-square");
+    expect(art?.querySelector("[data-lead-text]")).toHaveTextContent("Artist 1999 plays");
     expect(within(region).queryByRole("link", { name: /View all/ })).toBeNull();
   });
 
@@ -208,6 +212,9 @@ describe("TopList", () => {
     const artists = card("Top artists");
     expect(within(artists).getByRole("status")).toHaveTextContent("Loading the top artists");
     expect(artists.querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
+    expect(
+      artists.querySelector("[data-skeleton='top-lead']")?.closest("[data-lead-art]"),
+    ).toHaveClass("aspect-square");
     expect(artists.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(4);
     expect(artists.querySelectorAll("[data-rank]")).toHaveLength(0);
     const tracks = card("Top tracks");
