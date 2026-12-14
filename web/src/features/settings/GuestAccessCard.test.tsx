@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -102,6 +102,29 @@ describe("GuestAccessCard", () => {
     expect(button).toBeDisabled();
     await userEvent.click(screen.getByRole("checkbox", { name: "Any month" }));
     expect(button).toBeDisabled();
+  });
+
+  it("doesn't say saved when a choice changed while the save was on its way", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    server.use(
+      http.put("/api/settings/guest-access", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        await held;
+        return HttpResponse.json(body);
+      }),
+    );
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "day"])} />);
+    const button = screen.getByRole("button", { name: "Save guest access" });
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Any day" }));
+    release();
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    expect(screen.queryByText("Guest access saved.")).toBeNull();
   });
 
   it("turns the heatmap off", async () => {

@@ -39,15 +39,18 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    setChanged(false);
     save.mutate({
       timeframes: TIMEFRAME_KINDS.map(([k]) => k).filter((k) => chosen.has(k)),
       heatmap,
     });
   }
 
-  // "Saved" no longer describes changed choices; a save on its way keeps its outcome (and Save stays disabled).
+  // "Saved" describes the choices only until one changes, during the save or after it; Save stays disabled while a
+  // save is on its way, which keeps its outcome.
+  const [changed, setChanged] = useState(false);
   function clearSaved() {
-    if (save.isSuccess) save.reset();
+    setChanged(true);
   }
 
   function toggle(kind: TimeframeKind, on: boolean) {
@@ -113,7 +116,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
             Save guest access
           </Button>
           <span className="text-sm" aria-live="polite">
-            {save.isSuccess && <span role="status">Guest access saved.</span>}
+            {save.isSuccess && !changed && <span role="status">Guest access saved.</span>}
           </span>
         </div>
         {save.isError && <FormMessage>{genericFailure(save.error, admin)}</FormMessage>}
