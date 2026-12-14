@@ -35,7 +35,8 @@ func TestSetGuestAccessRoundTrips(t *testing.T) {
 		},
 		{
 			settings.GuestAccessInput{Timeframes: []string{
-				"last-7-days", "last-30-days", "last-365-days", "day", "week", "month", "year", "custom", "all-time",
+				"last-24-hours", "last-7-days", "last-30-days", "last-365-days", "day", "week", "month", "year", "custom",
+				"all-time",
 			}, Heatmap: on(true)},
 			settings.GuestAccess{Timeframes: timeframe.Kinds(), Heatmap: true},
 		},

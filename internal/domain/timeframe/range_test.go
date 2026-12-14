@@ -170,3 +170,48 @@ func TestDayOfFloors(t *testing.T) {
 		t.Errorf("1970-01-01T01:00Z in New York is local day %s", got)
 	}
 }
+
+// The last 24 hours are the last 86,400 s of local_ts up to now, its first day the one it starts in, its last today
+// (ADR-0014 amendment 2026-12-14); on a DST night that is 23 or 25 real hours, like a DST day.
+func TestRangeLast24Hours(t *testing.T) {
+	kathmandu := zone(t, "Asia/Kathmandu")                     // +5:45
+	justAfter := time.Date(2025, 6, 1, 18, 20, 0, 0, time.UTC) // 2025-06-02 00:05 in Kathmandu
+	r := mustRange(t, "last-24-hours", "", "", "", justAfter, kathmandu)
+	now := domaintime.LocalTS(justAfter.Unix(), kathmandu)
+	if r.All || r.Kind != timeframe.Last24Hours || r.Start != now-timeframe.SecondsPerDay || r.End != now+1 {
+		t.Fatalf("last 24 hours = %+v, local now %d", r, now)
+	}
+	if first, last := timeframe.Date(r.First), timeframe.Date(r.Last); first != "2025-06-01" || last != "2025-06-02" {
+		t.Errorf("days %s..%s, want 2025-06-01..2025-06-02", first, last)
+	}
+	// At local midnight exactly it starts at the previous midnight: one day.
+	midnight := time.Date(2025, 6, 2, 0, 0, 0, 0, kathmandu)
+	r = mustRange(t, "last-24-hours", "", "", "", midnight, kathmandu)
+	if first, last := timeframe.Date(r.First), timeframe.Date(r.Last); first != "2025-06-01" || last != "2025-06-02" {
+		t.Errorf("at midnight: days %s..%s", first, last)
+	}
+
+	lj := zone(t, "Europe/Ljubljana")
+	for _, c := range []struct {
+		now   time.Time
+		hours int
+	}{
+		{time.Date(2025, 3, 30, 12, 0, 0, 0, lj), 23},  // spring forward at 02:00 that night
+		{time.Date(2025, 10, 26, 12, 0, 0, 0, lj), 25}, // fall back at 03:00
+	} {
+		r := mustRange(t, "last-24-hours", "", "", "", c.now, lj)
+		in := func(i time.Time) bool {
+			ts := domaintime.LocalTS(i.Unix(), lj)
+			return r.Start <= ts && ts < r.End
+		}
+		from := c.now.Add(-time.Duration(c.hours) * time.Hour)
+		for i := from; !i.After(c.now); i = i.Add(time.Minute) {
+			if !in(i) {
+				t.Fatalf("%s: %s is outside", c.now, i.UTC())
+			}
+		}
+		if in(from.Add(-time.Second)) || in(c.now.Add(time.Second)) {
+			t.Fatalf("%s: an instant outside the window is inside", c.now)
+		}
+	}
+}

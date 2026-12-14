@@ -186,6 +186,23 @@ func TestStatsThroughTheAPI(t *testing.T) {
 	}
 }
 
+// The last 24 hours is a kind the API takes (ADR-0014 amendment 2026-12-14): now is 2025-06-15 12:00 UTC, so its
+// days are the 14th and the 15th in Ljubljana, and none of the January listens is in it.
+func TestStatsLast24Hours(t *testing.T) {
+	h := statsHandler(t)
+	var artists struct {
+		Timeframe struct{ Kind, First, Last *string }
+		Total     int64
+	}
+	if code := getStats(t, h, "/api/stats/top-artists?timeframe=last-24-hours", true, &artists); code != 200 {
+		t.Fatalf("top artists: %d", code)
+	}
+	if *artists.Timeframe.Kind != "last-24-hours" || *artists.Timeframe.First != "2025-06-14" ||
+		*artists.Timeframe.Last != "2025-06-15" || artists.Total != 0 {
+		t.Fatalf("top artists: %+v", artists)
+	}
+}
+
 // A track entry carries its credit: a guest's request for a chart with the duet "Alpha, Hush" (Hush hidden) shows
 // only Alpha, the admin's both (ADR-0012 amendment).
 func TestStatsTrackCreditForGuests(t *testing.T) {

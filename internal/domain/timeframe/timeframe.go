@@ -6,9 +6,10 @@ import "slices"
 // Kind is a kind of timeframe.
 type Kind string
 
-// The kinds (ADR-0014 amendment 2026-12-07).
+// The kinds (ADR-0014 amendments 2026-12-07 and 2026-12-14).
 const (
-	Last7Days   Kind = "last-7-days"   // rolling presets
+	Last24Hours Kind = "last-24-hours" // rolling presets: the last 86,400 s of local_ts
+	Last7Days   Kind = "last-7-days"   // whole local days ending with today
 	Last30Days  Kind = "last-30-days"  //
 	Last365Days Kind = "last-365-days" //
 	Day         Kind = "day"           // calendar anchors
@@ -19,7 +20,7 @@ const (
 	AllTime     Kind = "all-time"      //
 )
 
-var kinds = []Kind{Last7Days, Last30Days, Last365Days, Day, Week, Month, Year, Custom, AllTime}
+var kinds = []Kind{Last24Hours, Last7Days, Last30Days, Last365Days, Day, Week, Month, Year, Custom, AllTime}
 
 // Kinds lists every kind, in their canonical order.
 func Kinds() []Kind { return slices.Clone(kinds) }

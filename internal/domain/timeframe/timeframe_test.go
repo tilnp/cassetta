@@ -7,10 +7,10 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
 
-// The kinds and their order are ADR-0014's (amendment 2026-12-07).
+// The kinds and their order are ADR-0014's (amendments 2026-12-07 and 2026-12-14).
 func TestKinds(t *testing.T) {
 	want := []timeframe.Kind{
-		"last-7-days", "last-30-days", "last-365-days", "day", "week", "month", "year", "custom", "all-time",
+		"last-24-hours", "last-7-days", "last-30-days", "last-365-days", "day", "week", "month", "year", "custom", "all-time",
 	}
 	if !slices.Equal(timeframe.Kinds(), want) {
 		t.Fatalf("Kinds = %v, want %v", timeframe.Kinds(), want)
@@ -27,7 +27,7 @@ func TestKinds(t *testing.T) {
 	}
 	// Kinds returns a copy.
 	timeframe.Kinds()[0] = "x"
-	if timeframe.Kinds()[0] != timeframe.Last7Days {
+	if timeframe.Kinds()[0] != timeframe.Last24Hours {
 		t.Fatal("Kinds shares its slice")
 	}
 }

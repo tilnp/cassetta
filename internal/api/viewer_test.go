@@ -34,7 +34,7 @@ func TestViewerThroughTheAPI(t *testing.T) {
 		body != `{"customRangeWholeMonths":true,"heatmap":false,"timeframes":["month","year","all-time"],"today":"2025-03-15"}` {
 		t.Fatalf("a guest: %d %s", code, body)
 	}
-	all := `["last-7-days","last-30-days","last-365-days","day","week","month","year","custom","all-time"]`
+	all := `["last-24-hours","last-7-days","last-30-days","last-365-days","day","week","month","year","custom","all-time"]`
 	if code, body := getViewer(t, h, true); code != 200 ||
 		body != `{"customRangeWholeMonths":false,"heatmap":true,"timeframes":`+all+`,"today":"2025-03-15"}` {
 		t.Fatalf("the admin: %d %s", code, body)

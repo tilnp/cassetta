@@ -5,6 +5,7 @@ type Viewer = Schemas["Viewer"];
 
 // Every kind in the API's order (TimeframeKind in docs/api/openapi.yaml), with its label.
 export const TIMEFRAME_KINDS: readonly (readonly [TimeframeKind, string])[] = [
+  ["last-24-hours", "Last 24 hours"],
   ["last-7-days", "Last 7 days"],
   ["last-30-days", "Last 30 days"],
   ["last-365-days", "Last 365 days"],
@@ -21,7 +22,7 @@ export type AnchoredKind = "day" | "week" | "month" | "year";
 // A timeframe as the address and the API name it (ADR-0014): a rolling preset or all time, an anchored calendar
 // period, or a custom range of days (both included).
 export type Timeframe =
-  | { kind: "last-7-days" | "last-30-days" | "last-365-days" | "all-time" }
+  | { kind: "last-24-hours" | "last-7-days" | "last-30-days" | "last-365-days" | "all-time" }
   | { kind: AnchoredKind; anchor: string }
   | { kind: "custom"; from: string; to: string };
 
@@ -240,6 +241,7 @@ export function formatMonth(month: string): string {
 }
 
 const PRESET_LABELS: Record<string, string> = {
+  "last-24-hours": "Last 24 hours",
   "last-7-days": "Last 7 days",
   "last-30-days": "Last 30 days",
   "last-365-days": "Last 365 days",
