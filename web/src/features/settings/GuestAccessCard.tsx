@@ -45,8 +45,13 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
     });
   }
 
+  // "Saved" no longer describes changed choices; a save on its way keeps its outcome (and Save stays disabled).
+  function clearSaved() {
+    if (save.isSuccess) save.reset();
+  }
+
   function toggle(kind: TimeframeKind, on: boolean) {
-    save.reset(); // "saved" no longer describes the choices
+    clearSaved();
     setChosen((old) => {
       const next = new Set(old);
       if (on) next.add(kind);
@@ -98,7 +103,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
             checked={heatmap}
             disabled={!settings}
             onChange={(e) => {
-              save.reset();
+              clearSaved();
               setHeatmap(e.target.checked);
             }}
           />

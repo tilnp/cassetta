@@ -94,6 +94,16 @@ describe("GuestAccessCard", () => {
     expect(screen.queryByText("Guest access saved.")).toBeNull();
   });
 
+  it("keeps Save disabled while a save is on its way, even if a choice changes", async () => {
+    server.use(http.put("/api/settings/guest-access", () => new Promise<never>(() => undefined)));
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "month"])} />);
+    const button = screen.getByRole("button", { name: "Save guest access" });
+    await userEvent.click(button);
+    expect(button).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Any month" }));
+    expect(button).toBeDisabled();
+  });
+
   it("turns the heatmap off", async () => {
     const sent = captureSave();
     renderAt("/settings", <GuestAccessCard settings={access(["year"], true)} />);
