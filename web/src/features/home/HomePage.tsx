@@ -53,7 +53,11 @@ function Loading({ label }: { label: string }) {
   );
 }
 
-function Stats({ totals, streaks }: Pick<AllTime, "totals" | "streaks">) {
+function Stats({
+  totals,
+  streaks,
+  heatmap,
+}: Pick<AllTime, "totals" | "streaks"> & { heatmap: boolean }) {
   const failed = totals.error ?? streaks.error;
   if (failed) {
     return (
@@ -75,11 +79,11 @@ function Stats({ totals, streaks }: Pick<AllTime, "totals" | "streaks">) {
     return (
       <div aria-busy="true">
         <Loading label="the all-time stats" />
-        <StatsBlock />
+        <StatsBlock heatmap={heatmap} />
       </div>
     );
   }
-  return <StatsBlock totals={totals.data} streaks={streaks.data} />;
+  return <StatsBlock totals={totals.data} streaks={streaks.data} heatmap={heatmap} />;
 }
 
 function Activity({
@@ -250,7 +254,7 @@ export function HomePage() {
     <Page title="Overview" wide>
       {stats.allTime && (
         <TopRow heatmap={viewer.data.heatmap}>
-          <Stats totals={stats.totals} streaks={stats.streaks} />
+          <Stats totals={stats.totals} streaks={stats.streaks} heatmap={viewer.data.heatmap} />
           {viewer.data.heatmap && (
             <Activity heatmap={stats.heatmap} streaks={stats.streaks} today={viewer.data.today} />
           )}

@@ -363,11 +363,11 @@ The eight states (ADR-0005) keep their behaviour; the look:
 
   ```
   ┌──────── all-time stats (2) ────────┐ 32 ┌──────────────── Activity (3) ────────────────┐
-  │ 199,157 Minutes    862 Days active │    │ Mon ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 65,355 Plays       165 Longest …   │    │ Wed ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 14,848 Tracks      75.8 Average …  │    │ Fri ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 13,121 Albums                      │    │ Sun ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪   │
-  │ 8,012 Artists                      │    │ Current streak · 3 days      Less ▪▪▪▪▪ More │
+  │ 199,157 Minutes    65,355 Plays    │    │ Mon ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 14,848 Tracks      13,121 Albums   │    │ Wed ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 8,012 Artists      862 Days active │    │ Fri ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 75.8 Average …     165 Longest …   │    │ Sun ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪   │
+  │                    2 Jul – 4 Dec … │    │ Current streak · 3 days      Less ▪▪▪▪▪ More │
   └────────────────────────────────────┘    └──────────────────────────────────────────────┘
                        [ Day | Week | Month | Year | All | Custom ]
   ┌── Top artists (1) ──┐ 24 ┌── Top albums (1) ───┐ 24 ┌──── Top tracks (1.3) ────┐
@@ -384,13 +384,22 @@ The eight states (ADR-0005) keep their behaviour; the look:
     cards as tall as the top tracks' (the grid stretches them; the lead tile's cover takes what the four rows leave).
     At 768–1279 px artists and albums side by side and the tracks below at full width; one column on phones.
   - Vertical rhythm: 32 px from the top row to the picker, 24 px from the picker to the lists.
-  - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then two columns
-    of inline stats, 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it
-    on the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
+  - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
+    stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
+    the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
     tracks, albums, artists, days active, average daily plays, longest streak, so the longest streak, which has a
-    date line under it, is always the bottom-right tile. The left column: the first five; the right: the last three.
+    date line under it, is always the bottom-right tile. The layout (owner, 2026-12-14):
+    - **Beside the heatmap** (from 768 px, also stacked above it below 1280 px): 2 columns × 4 rows, filled row by
+      row (minutes, plays | tracks, albums | artists, days active | average daily plays, longest streak).
+    - **Without the heatmap** (from 768 px): the stats spread across the row: 4 columns × 2 rows when the block is
+      56 rem wide or more (from a 1024 px window: four 200 px columns hold the widest tile), else 3 columns, the last
+      row's two tiles in the second and third column, so the longest streak sits in the bottom-right cell. The
+      block's width decides (a container query), not the screen's.
+    - **Phones** (< 768 px), with or without the heatmap: two columns, the first five stats on the left, the last
+      three on the right.
+
     The longest streak's dates ("2 Jul – 4 Dec 2026", 13 px `muted`) are a line under it only when the API gives
-    them (a guest without the heatmap gets the length only, ADR-0014). Its skeleton is the same columns with a block
+    them (a guest without the heatmap gets the length only, ADR-0014). Its skeleton is the same layout with a block
     for each figure.
   - **Minutes listened** is a button (figure and label): each press shows the next unit, minutes → hours → days,
     always starting in minutes (not remembered). Its name says what a press does ("Listening time: 1,234 hours.

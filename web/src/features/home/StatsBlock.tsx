@@ -80,6 +80,9 @@ interface Stat {
   dates?: (s: Schemas["Streaks"]) => string | null;
   // button: the stat is a button holding its own label (listening time).
   button?: boolean;
+  // lastRow: in the three-column grid (a desktop without the heatmap, too narrow for four) the tile starts the last
+  // row's second column, so the longest streak after it is the bottom-right tile.
+  lastRow?: boolean;
 }
 
 const LEFT: Stat[] = [
@@ -97,7 +100,11 @@ const LEFT: Stat[] = [
 // The longest streak is last: its dates line under it, it is the bottom-right tile in every layout.
 const RIGHT: Stat[] = [
   { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
-  { label: "Average daily plays", value: (_, s) => oneDecimal.format(s.averageDailyPlays) },
+  {
+    label: "Average daily plays",
+    value: (_, s) => oneDecimal.format(s.averageDailyPlays),
+    lastRow: true,
+  },
   {
     label: "Longest streak",
     value: (_, s) => (
@@ -110,21 +117,30 @@ const RIGHT: Stat[] = [
   },
 ];
 
+// Column is a phone's column of stats; from 768 px it lets its tiles into the block's grid (display: contents), in
+// the same order.
 function Column({
   stats,
   totals,
   streaks,
+  row,
 }: {
   stats: Stat[];
   totals?: Schemas["Totals"] | undefined;
   streaks?: Schemas["Streaks"] | undefined;
+  row: boolean;
 }) {
   const data = totals && streaks ? { totals, streaks } : null;
   return (
-    <dl className="flex min-w-0 flex-col gap-2">
-      {stats.map(({ label, value, dates, button }) => (
+    <dl className="flex min-w-0 flex-col gap-2 md:contents">
+      {stats.map(({ label, value, dates, button, lastRow }) => (
         // The label is first in the DOM ("Plays 66,162" to a screen reader) and shows after the figure.
-        <div key={label} className="flex flex-wrap items-baseline gap-x-2">
+        <div
+          key={label}
+          className={`flex min-w-0 flex-wrap items-baseline gap-x-2 ${
+            row && lastRow ? "md:@max-4xl:col-start-2" : ""
+          }`}
+        >
           <dt className={button && data ? "sr-only" : LABEL}>
             {button && !data ? "Minutes" : label}
             {button && !data && <span className="sr-only"> listened</span>}
@@ -153,24 +169,40 @@ function Column({
   );
 }
 
-// StatsBlock is the overview's all-time stats (docs/design.md, Home): no card, the heading then two columns of
-// inline stats, the figure before its label. The longest streak's dates show only when the API gives them (a guest
-// without the heatmap gets the length, ADR-0014). Without data it is the same columns with a block per figure.
+// GRID is the block's layout (docs/design.md, Home). Phones: two columns, the first five stats on the left. From
+// 768 px the tiles fill one grid row by row: beside the heatmap 2 columns × 4 rows; without it 4 × 2 when the block
+// is 56 rem wide or more, else 3 columns (a container query: the block's width, not the screen's, decides).
+const GRID = {
+  "beside-heatmap": "grid-cols-2 md:grid-cols-2",
+  row: "grid-cols-2 md:@max-4xl:grid-cols-3 @4xl:grid-cols-4",
+} as const;
+
+// StatsBlock is the overview's all-time stats (docs/design.md, Home): no card, the heading then the inline stats,
+// the figure before its label, the longest streak last. The longest streak's dates show only when the API gives
+// them (a guest without the heatmap gets the length, ADR-0014). Without data it is the same layout with a block per
+// figure. heatmap says whether the heatmap sits beside it (the layout differs on a desktop).
 export function StatsBlock({
   totals,
   streaks,
+  heatmap = true,
 }: {
   totals?: Schemas["Totals"] | undefined;
   streaks?: Schemas["Streaks"] | undefined;
+  heatmap?: boolean;
 }) {
+  const layout = heatmap ? "beside-heatmap" : "row";
   return (
-    <section aria-labelledby="totals-heading" className="flex flex-col gap-3" data-geometry="stats">
+    <section
+      aria-labelledby="totals-heading"
+      className="@container flex flex-col gap-3"
+      data-geometry="stats"
+    >
       <h2 id="totals-heading" className="text-[15px] leading-5 font-semibold">
         All time
       </h2>
-      <div className="grid grid-cols-2 gap-x-8">
-        <Column stats={LEFT} totals={totals} streaks={streaks} />
-        <Column stats={RIGHT} totals={totals} streaks={streaks} />
+      <div data-stats-layout={layout} className={`grid gap-x-8 md:gap-y-2 ${GRID[layout]}`}>
+        <Column stats={LEFT} totals={totals} streaks={streaks} row={!heatmap} />
+        <Column stats={RIGHT} totals={totals} streaks={streaks} row={!heatmap} />
       </div>
     </section>
   );
