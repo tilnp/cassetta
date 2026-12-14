@@ -8,6 +8,7 @@ import { AppRoutes } from "../../AppRoutes";
 import { problem, useCharts, useViewer } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
+import { shownText } from "../../test/text";
 
 const tf = { kind: "last-30-days", first: "2026-11-14", last: "2026-12-13" } as const;
 
@@ -71,6 +72,9 @@ describe("TopModal", () => {
     expect(second?.[0]).toHaveTextContent("06");
     expect(third).toHaveLength(10);
     expect(third?.at(-1)).toHaveTextContent("Artist 25");
+    // docs/design.md (ranked rows): plays with their unit on every entry, the lead's too.
+    expect(shownText(first?.[0])).toMatch(/999 plays$/);
+    expect(shownText(third?.at(-1))).toMatch(/975 plays$/);
     expect(within(dialog()).getByRole("button", { name: "Close" })).toHaveFocus();
   });
 

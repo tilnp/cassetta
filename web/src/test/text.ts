@@ -1,0 +1,7 @@
+// shownText is an element's text as a sighted reader sees it: without the parts only screen readers get (`sr-only`).
+export function shownText(el: Element | undefined): string {
+  if (!el) return "";
+  const copy = el.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
+  return copy.textContent.replace(/\s+/g, " ").trim();
+}
