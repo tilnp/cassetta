@@ -1,7 +1,8 @@
 # 0015. Authentication and roles
 
 - **Status:** Accepted; amended 2026-12-07 for M4 (see [Amendment](#amendment-2026-12-07-m4-details)) and
-  2026-12-13 (see [Amendment](#amendment-2026-12-13-guest-access-enforced-and-exposed))
+  2026-12-13 (see [Amendment](#amendment-2026-12-13-guest-access-enforced-and-exposed)) and 2026-12-14 (see
+  [Amendment](#amendment-2026-12-14-the-top-list-cap))
 - **Date:** 2026-12-04
 
 ## Context
@@ -128,3 +129,15 @@ same day.
   and never reads `GET /api/settings` as a guest; the server's checks stay the authority.
 - **One write:** `PUT /api/settings/guest-access` sets the kinds and the heatmap together in one transaction
   (admin only, like every settings write).
+
+## Amendment (2026-12-14): the top-list cap
+
+Owner decisions in the review of PR #12; the rules are in ADR-0012's and ADR-0014's amendments of the same day.
+
+- **Enforced in the services:** `services/period` decides a viewer's top-list cap (the admin: none; a guest: 10, or
+  25 with `guest_show_more`), and every top-list operation clips its window to it before it reads anything. Like the
+  other guest settings, an unset or malformed `guest_show_more` fails closed (500).
+- **Exposed:** `GET /api/viewer` gains `topListLimit`, the most entries per top list the viewer gets (the spec's
+  `limit` maximum for the admin), so the frontend offers "Show more" only when it works.
+- **One write:** `PUT /api/settings/guest-access` sets the periods, the heatmap and show more together
+  (`{timeframes, heatmap, showMore}`) in one transaction.

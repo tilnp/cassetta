@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-07 after the M3 review (see
   [Amendment](#amendment-2026-12-07-zone-rules)), for M4 (see
   [Amendment](#amendment-2026-12-07-timeframe-kinds-for-guests)) and on 2026-12-13 (see
-  [Amendment](#amendment-2026-12-13-guest-access-custom-ranges-and-the-heatmap))
+  [Amendment](#amendment-2026-12-13-guest-access-custom-ranges-and-the-heatmap)) and 2026-12-14 (see
+  [Amendment](#amendment-2026-12-14-the-last-24-hours-and-overview-and-rewind-periods))
 - **Date:** 2026-12-04
 
 ## Context
@@ -114,3 +115,27 @@ heatmap, which shows plays per day whatever the timeframe.
   A past timeframe counts all its days; the current one (it includes today) its days up to and including today, none
   after; all time the days from the first listen's local day to today, both included (open question 36; the owner
   confirmed the current-period rule on 2026-12-13).
+
+## Amendment (2026-12-14): the last 24 hours, and overview and Rewind periods
+
+Owner decisions in the review of PR #12 (the overview redesign). They replace "Periods shared by the overview and
+Rewind" (2026-12-13).
+
+- **A fourth rolling preset, `last-24-hours`:** the overview's Day is the last 24 hours, its Week, Month and Year the
+  last 7, 30 and 365 days. It resolves, like every period, to a `local_ts` range: `[local_ts(now) − 86,400,
+  local_ts(now) + 1)`, the last 24 hours of local wall-clock time, so the night of a DST change it spans 23 or 25
+  real hours, as a DST day does, and no query reads `listened_at`. Its first local day is that of its start, its
+  last today; the other presets keep whole local days ending with today.
+- **Overview periods and Rewind periods.** The overview uses the rolling presets, all time and custom ranges; Rewind
+  (M10) the calendar anchors (year, month, week, day). The two sets don't overlap, so `guest_timeframes` stays one
+  list of kinds and `services/period.Authorize` stays one check; the settings page shows them as two groups
+  ("Overview periods", "Rewind periods"), and `GET /api/viewer` lists both (the overview offers the kinds of its own
+  set). A calendar kind is therefore never on the overview, for the admin either; the API keeps it for Rewind.
+- **New defaults** for a new installation (privacy by default for the finer kinds, as before): the overview's all
+  time, last 365 days and last 30 days; Rewind's year and month. The last 24 hours, the last 7 days, the custom
+  range, and Rewind's week and day are off. An existing installation keeps its stored list (nothing is released;
+  its calendar kinds now apply to Rewind only).
+- **The heatmap for guests is on by default** (`guest_heatmap` seeded `true`): the overview shows it beside the
+  all-time stats (owner). The setting, its enforcement and the streak dates it governs are unchanged.
+- **Top lists for guests** are capped at 10 entries each, or 25 with the new `guest_show_more` setting (a JSON
+  boolean, off by default; ADR-0012 and ADR-0015 amendments of the same day).

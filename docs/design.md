@@ -28,7 +28,7 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 ```
 ┌──────┬────────────────────────────────────────────────────────────┐
 │  ▣   │ ← header (banner): the brand mark                          │
-├──────┤          ┌──────── content, max 75 rem, centred ────────┐  │
+├──────┤          ┌─────── content, max 87.5 rem, centred ───────┐  │
 │      │          │ h1 · page actions                            │  │
 │      │          │                                              │  │
 │  ⌕   │          │ page body                                    │  │
@@ -50,8 +50,10 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 - **Two zones in the navigation:** the **primary group** centred vertically, the **utility group** (Settings) pinned
   to the bottom. Items are 40 × 40 px tiles, 8 px apart. Search (when it exists) sits above Home with 24 px between
   them, so it reads as a tool rather than a place.
-- **Content:** to the right of the rail, centred, `max-width: 75rem`, padding 32 px (24 px at 768–1023 px). Each
-  page starts with its `h1` row: the title left, page actions right.
+- **Content:** to the right of the rail, centred, `max-width: 87.5rem` (1,400 px with its padding, as in the
+  reference layout), padding 32 px (24 px at 768–1023 px). The overview uses the whole width; every other page keeps
+  its body within 75 rem, centred in it. Each page starts with its `h1` row: the title left, page actions right
+  (the overview's `h1` is visually hidden, see Pages).
 - **Footer:** the version, 12 px `muted`, under the content (the `contentinfo` landmark).
 
 ### Phone (< 768 px)
@@ -73,7 +75,7 @@ within thumb reach.
 |---|---|---|---|---|---|---|
 | primary | Search | always | never (admin only, ADR-0027) | magnifier | opens the palette (no route) | iteration 3 |
 | primary | Home | always | always | bars | `/` | M8a |
-| primary | Rewind | always | only if the guest access periods include one Rewind offers | rewind | `/rewind` | M10 |
+| primary | Rewind | always | only if the guest access Rewind periods include one | rewind | `/rewind` | M10 |
 | primary | Admin (the admin panel and edit tray) | always | never | stack | `/admin` | M11 |
 | utility | Settings | always | always (display preferences and sign-in only) | sliders | `/settings` | M8a |
 
@@ -181,6 +183,7 @@ Other tokens:
 |---|---|---|
 | Rewind title (M10) | 36 / 40 | 700 |
 | Stat figure | 28 / 32 | 600 |
+| Stat figure, inline (the overview's all-time stats) | 20 / 28 | 600 |
 | Page title `h1` | 24 / 32 | 600, letter-spacing −0.01 em |
 | Card title `h2` | 15 / 20 | 600 |
 | Body, inputs, list primary | 14 / 20 | 400 (list primary 500) |
@@ -223,8 +226,8 @@ Every card has its title inside it (the section's heading), never floating above
 - **Segmented** (the timeframe picker, small choices): a `surface-2` track with 3 px padding and radius 8 px;
   segments radius `md`, 32 px tall, 13 px 500; the active one is `accent-soft` with `accent` text. When a choice
   changes the URL (timeframes), segments are links with `aria-current`; otherwise a radio group.
-- **Tabs** (sections of one page, e.g. a full chart's artists / albums / tracks): text tabs with a 2 px `accent`
-  underline on the active one, links with `aria-current` so each tab is a URL.
+- **Tabs** (sections of one page): text tabs with a 2 px `accent` underline on the active one, links with
+  `aria-current` so each tab is a URL.
 
 ### Tables
 
@@ -246,20 +249,24 @@ labelled), its first column sticky.
   full text in `title`.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
-- **Lead entry** (artists and albums cards): rank 1 is a feature tile at the top of the card: the cover at 4:3
-  (wider than tall, so an empty placeholder doesn't dominate), with the name (20 px 600), sub-line and plays on a
-  solid `surface` band below the image, not over it, so the text keeps its contrast whatever the art.
+- **Lead entry** (artists and albums cards): rank 1 is a feature tile at the top of the card: the cover (a big
+  picture: the placeholder until M12) with the name (20 px 600), sub-line and plays on a solid `surface` band below
+  the image, not over it, so the text keeps its contrast whatever the art. Beside a column of ten rows (the
+  overview's top tracks, the "Show more" dialog's other columns) the cover takes the height the rows leave, so the
+  columns end at the same line; on its own (one column on phones) it is 4:3.
 
 ### Modals
 
 Native `<dialog>` opened with `showModal()` (focus trap and inert background for free). Radius `xl`,
-`shadow-float`, the `scrim` with a 4 px backdrop blur behind. Widths: 480 px (confirm), 640 px (forms). A header
-(title, close icon button), a scrolling body, a footer with the actions right-aligned, primary last. Esc and the
-close button close it; a click on the scrim closes it only when nothing is unsaved. Focus returns to the control
-that opened it. On phones a modal is a bottom sheet, full width, up to 90 % of the height, with a grab handle.
+`shadow-float`, the `scrim` with a 4 px backdrop blur behind. Widths: 480 px (confirm), 640 px (forms), 75 rem
+(large: the top lists' "Show more"). A header (title, close icon button), a scrolling body, a footer with the
+actions right-aligned, primary last. Esc and the close button close it; a click on the scrim closes it only when
+nothing is unsaved. Focus returns to the control that opened it. On phones a modal is a bottom sheet, full width, up
+to 90 % of the height, with a grab handle; the large one is full screen.
 
-Modals are for confirming and for short tasks. Anything a person would want to link to, go back from or open on a
-phone (a full chart, a settings section) is a page.
+Modals are for confirming, for short tasks, and for a closer look at something on the page (the top 25). One a
+person may want to link to or go back from keeps its state in the URL (`?top=artists`): back closes it, a reload
+reopens it. A settings section stays a page.
 
 ### Search palette (iteration 3)
 
@@ -304,23 +311,29 @@ release. Edits are staged in the tray and applied together, so the pattern is "s
 
 ## "Show more" in the top lists
 
-The owner's default, kept, with details:
+Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the "View all" pages:
 
-- **On the overview,** each top list shows its first 10 (artists and albums: the lead tile plus 9 rows; tracks: 10
-  rows). Under the list, a ghost button **Show more** fetches entries 11–50 (`limit=40&offset=10`) and appends them
-  in place. While they load, 40 skeleton rows (or as many as `total` leaves) appear where they'll go, so nothing
-  jumps. After it, focus moves to row 11 and a polite live region says "Showing 50 of 1,204 artists". The button
-  then becomes **Show less** (collapses back to 10 and returns focus to it).
-- **"View all"** sits in each card's header (a link, `muted` with an arrow): `/top/artists`, `/top/albums`,
-  `/top/tracks`, carrying the same timeframe query (`?timeframe=month&anchor=2026-12`). It's shown whenever
-  `total` > 10.
-- **The full page** shows one chart with the timeframe picker at the top and tabs for artists / albums / tracks,
-  50 rows a page (`?page=3`), a pager at the bottom: previous, a compact page list (1 … 4 5 6 … 25), next, and
-  "1,204 artists". The page number is in the URL, so back, reload and shared links work. Rows are the same ranked
-  rows, ranks continuing across pages.
-- The expanded state on the overview isn't in the URL: it's a quick peek; the full page is the linkable view.
-- Why not a modal: it breaks deep links, the back button and phones (the owner's reasons). Why not infinite scroll
-  on the full page: it loses your place on back and makes "rank 300" unreachable without scrolling through 299.
+- **On the overview** the top artists and top albums show their top 5 (the lead tile and four rows), the top tracks
+  their top 10 (ten equal rows, no lead tile), so the three columns end at the same line.
+- **Show more** is a ghost button in each card's header, right (`muted`, 13 px 500), shown when the list has more
+  entries than it shows and the viewer may load the top 25 (`GET /api/viewer`'s `topListLimit` ≥ 25: always for the
+  admin; for a guest only with the guest access toggle "Show more (top 25)", off by default). Its name says which list
+  ("Show more top artists").
+- **It opens the large modal** titled like the card ("Top artists", the timeframe's label after it in `muted`) with
+  the top 25 of that kind for the same timeframe, in three columns of equal height and width: ranks 1–5 in the first
+  (for artists and albums the lead tile with its big picture and four rows; for tracks five rows), 6–15 in the second,
+  16–25 in the third. Fewer than 25 fill the columns in the same order.
+- **URL state:** opening adds `top=artists` (`albums`, `tracks`) to the address, keeping the timeframe; back closes
+  it, a reload or a shared link opens it. Closing (Esc, the close button, a click on the scrim) goes back when the
+  page opened it, else removes the parameter in place. A `top` the viewer may not use (a guest without show more, a
+  kind that isn't one) is removed from the address.
+- **Focus:** `showModal()` traps it; it starts on the close button and returns to the list's Show more button.
+- **States:** while the 25 load, the columns hold skeleton rows (and the lead skeleton) in the same places; an error
+  is the error box inside the body with Retry; no entries is the list's empty line.
+- **Phones (< 768 px):** full screen, the entries in one scrollable column in rank order (the lead tile at 4:3).
+  At 768–1023 px it is the large modal with one scrollable column.
+- Why a modal now: the overview fits one screen, and the top 25 is a closer look at the same lists, not a place of
+  its own; its URL state keeps deep links and the back button working, the reasons a modal was ruled out before.
 
 ## View states
 
@@ -341,50 +354,68 @@ The eight states (ADR-0005) keep their behaviour; the look:
 
 ## Pages (iteration 1)
 
-- **Home (`/`, the page titled "Overview"):** the `h1` row; then the all-time stats block; then the activity
-  heatmap card; then the timeframe picker, centred; then three columns: top artists, top albums, top tracks (one
-  column on phones, two at 768–1279 px with tracks below). The picker drives the top lists only; the stats and the
-  heatmap are always all time (M8b).
-  - **Stats block** ("All time", only when the viewer may use all time): stat tiles, label over figure, in two
-    rows: the totals (plays, listening time, artists, albums, tracks: five across, two on phones) and the days
-    (days active, average daily plays, longest streak, current streak: four across, two on phones). A streak tile
-    shows its dates under the figure ("Mar 3 – Mar 20, 2025") only when the API gives them (a guest without the
-    heatmap gets lengths only, ADR-0014). Why not tiles left and heatmap right, as first drawn: 53 weeks at 11 px
-    need about 800 px, so the two fit side by side only above ~1,400 px; stacked, both keep their size.
-  - **Listening time** is a button (the tile's figure), cycling minutes → hours → days on each press and always
-    starting in minutes (not remembered). Its name says what a press does ("Listening time: 1,234 hours. Show in
-    days"), and the new value is announced (`aria-live="polite"`).
+- **Home (`/`, the page titled "Overview"):** laid out like the reference screenshots (owner, review of PR #12):
+  a centred container 87.5 rem wide (1,400 px with its 32 px padding: 1,336 px of content), its `h1` visually hidden
+  (the sections' headings carry the page), and on a 1920 × 1080 desktop the whole page fits without scrolling:
+
+  ```
+  ┌──────── all-time stats (2) ────────┐ 32 ┌──────────────── Activity (3) ────────────────┐
+  │ 199,157 Minutes    862 Days active │    │ Mon ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 65,355 Plays       165 Longest …   │    │ Wed ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 14,848 Tracks      75.8 Average …  │    │ Fri ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 13,121 Albums                      │    │ Sun ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪   │
+  │ 8,012 Artists                      │    │ Current streak · 3 days      Less ▪▪▪▪▪ More │
+  └────────────────────────────────────┘    └──────────────────────────────────────────────┘
+                       [ Day | Week | Month | Year | All | Custom ]
+  ┌── Top artists (1) ──┐ 24 ┌── Top albums (1) ───┐ 24 ┌──── Top tracks (1.3) ────┐
+  │ ▢ lead tile          │    │ ▢ lead tile          │    │ 01 … 10, ten equal rows   │
+  │ 02 … 05              │    │ 02 … 05              │    │                           │
+  └──────────────────────┘    └──────────────────────┘    └───────────────────────────┘
+  ```
+
+  - **Top row ratio 2 : 3.** The all-time stats take 2 parts of the width and the heatmap 3, with a 32 px gap: the
+    reference's layout gives them `flex: 1` and `flex: 1.5` in a 1,336 px row, and its screenshot measures 523 px
+    and 781 px (1 : 1.49). Side by side from 1280 px; below that, stacked (stats, then the heatmap at full width).
+    When the viewer may not see the heatmap, the stats take the full width.
+  - **Top lists ratio 1 : 1 : 1.3**, 24 px gaps (the reference's columns, measured 392 : 392 : 509 px), all three
+    cards as tall as the top tracks' (the grid stretches them; the lead tile's cover takes what the four rows leave).
+    At 768–1279 px artists and albums side by side and the tracks below at full width; one column on phones.
+  - Vertical rhythm: 32 px from the top row to the picker, 24 px from the picker to the lists.
+  - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then two columns
+    of inline stats, 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it
+    on the baseline (14 px `muted`), as in the reference. The left column: minutes listened, plays, tracks, albums,
+    artists; the right: days active, longest streak, average daily plays. The longest streak's dates ("2 Jul – 4 Dec
+    2026", 13 px `muted`) are a line under it only when the API gives them (a guest without the heatmap gets the
+    length only, ADR-0014). Its skeleton is the same columns with a block for each figure.
+  - **Minutes listened** is a button (figure and label): each press shows the next unit, minutes → hours → days,
+    always starting in minutes (not remembered). Its name says what a press does ("Listening time: 1,234 hours.
+    Show in days"), and the new value is announced (`aria-live="polite"`).
   - **Average daily plays** is plays ÷ calendar days (ADR-0014): for all time from the first listen's day to today.
-- **A guest with no timeframes:** when the admin allows guests no timeframe kind (`GET /api/viewer` lists none), the
-  overview is one empty state under the `h1`, in place of the stats, picker and lists (no empty grid, no skeleton
-  of them): the bars icon, "Nothing to show yet", "The owner hasn't made any statistics public." Its skeleton is the
-  same box, since the viewer answer decides which one shows.
-- **Timeframe picker (M8b):** a segmented control grouped by kind with 8 px gaps between groups: *7d · 30d · 365d*
-  | *Day · Week · Month · Year* | *All* | *Custom*. Anchored kinds show a stepper beside the control:
-  `‹ December 2026 ›` (previous and next as icon buttons; the middle is the native date, week or month input, or a
-  number for a year, to jump once Enter or leaving it commits the value, since typing a date's segments passes
-  through other whole dates; next stops at the current period). Custom shows a row under the control with two date
-  inputs and Apply (a guest's are month inputs, first and last month, since a guest's range is whole months); a row
-  rather than a popover, because anchoring a popover needs CSS that not every browser has, and the phone layout is
-  the same row. Kinds a guest may not use are absent, and the skeleton has as many segments as the viewer will get.
-  The timeframe is in the URL (`?timeframe=month&anchor=2026-12`); without one, or with one the viewer may not
-  use or that doesn't parse, it is the current month, else the current year, else all time, else the viewer's
-  first kind. "Current" is the server's today in the configured zone (`GET /api/viewer`'s `today`), not the
-  browser's.
-- **Timeframe picker on phones (< 768 px):** a native `<select>` labelled "Timeframe", full width, 40 px, its
-  options in `<optgroup>`s (Rolling, Calendar, Other), followed (for an anchored kind) by the stepper on its own full
-  width row: `‹` 40 px · the period label, centred · `›` 40 px; for custom, the two date inputs side by side and
-  Apply. Why a select and not a sideways-scrolling strip: up to nine segments plus a stepper don't fit 360 px, and a
-  scrolled strip hides kinds off-screen with no hint that they exist; the native select lists them all, uses the
-  phone's own picker, and is one row. The skeleton is exactly this: a 40 px full-width select block, then a 40 px
-  stepper row when the URL's kind is anchored (the kind is known before any data loads), or the custom row.
-- **Heatmap (M8b):** the last 53 weeks up to today, from the all-time heatmap (only when the viewer may see it and
-  all time): 53 week columns (Monday first) × 7 rows of 11 px square cells (radius 2, 3 px gaps) in `heat-0…4`
-  (no plays, then the quartiles of the shown days with plays), month labels above, Mon/Wed/Fri at the left, the
-  legend ("Less", five cells, "More") below. One tab stop; arrow keys move a focused day (Home/End: the week's first and
-  last), whose date and plays show in a tooltip and are announced. Cell colour is never the only cue: the tooltip
-  and the announcement carry the number. On narrow screens the grid scrolls sideways in its own container, starting
-  at the newest week.
+  - The picker drives the top lists only; the stats and the heatmap are always all time.
+- **A guest with no timeframes:** when the admin allows guests no overview period (`GET /api/viewer` lists none of
+  the overview's kinds), the overview is one empty state, in place of the stats, picker and lists (no empty grid, no
+  skeleton of them): the bars icon, "Nothing to show yet", "The owner hasn't made any statistics public." Its
+  skeleton is the same box, since the viewer answer decides which one shows.
+- **Timeframe picker:** one segmented control, centred: *Day · Week · Month · Year · All · Custom*. Day, Week, Month
+  and Year are rolling windows (the last 24 hours, the last 7, 30 and 365 days, `last-24-hours` … `last-365-days`),
+  labelled simply; each segment's `title` names its window ("Last 30 days"). The calendar kinds and the `‹ ›` stepper
+  are not on the overview (they stay in the API for Rewind, M10). Custom shows a row under the control with two date
+  inputs and Apply (a guest's are month inputs, first and last month, since a guest's range is whole months). Kinds
+  the viewer may not use are absent, and the skeleton has as many segments as the viewer will get. The timeframe is
+  in the URL (`?timeframe=last-30-days`); without one, or with one the viewer may not use on the overview or that
+  doesn't parse, it is Month, else Year, else All, else the viewer's first overview kind.
+- **Timeframe picker on phones (< 768 px):** the same control at full width, the segments sharing it equally (six
+  short names fit 288 px), so every kind stays visible; the custom row's inputs side by side, Apply under them.
+- **Heatmap:** the card titled "Activity", plays per day from the all-time heatmap (only when the viewer may see it
+  and all time), up to today: week columns (Monday first) × 7 rows of 11 px square cells (radius 2, 3 px gaps) in
+  `heat-0…4` (no plays, then the quartiles of the shown days with plays). The last column ends with today: no cell
+  after it. As many weeks as fit the card's width (a wider screen shows more history, a phone less), never a
+  sideways scroll; the block of weekday labels and grid is centred in the card, so the margins left and right of it
+  are equal. Weekday labels on every second row: Mon, Wed, Fri, Sun. No month labels (the tooltip names the day).
+  Under the grid, aligned with its edges: the current streak bottom left ("Current streak · 3 days"), the legend
+  bottom right ("Less", five cells, "More"). One tab stop; arrow keys move a focused day (Home/End: the week's first
+  and last), whose date and plays show in a tooltip and are announced. Cell colour is never the only cue: the
+  tooltip and the announcement carry the number. Its skeleton is the card with a block the grid's size.
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
 - **Import:** the Data section of Settings (owner, PR #11: inside the settings layout like every other section, the
@@ -406,12 +437,13 @@ The eight states (ADR-0005) keep their behaviour; the look:
     loaded sections: its run history is as long as it is, so nothing loaded below it moves), *Data* (Import: a short
     the import itself, below; backup and restore join it in M9) and *Account* (Sign out; a failed
     sign-out says so in place).
-  - **Guest access** has two groups and one Save (owner, 2026-12-13): **Periods**, the timeframes a guest may use,
-    shared by the overview and Rewind (one checkbox per kind, one under the other: all time, any year, month, week
-    and day, the last 7, 30 and 365 days, a custom range; week, day and the last 7 days say they reveal daily
-    listening habits, custom range that a guest's covers whole calendar months); and **Revealing details**, each its
-    own toggle, off by default: the activity heatmap now (it says it shows plays per day), and Rewind's revealing
-    sections in M10.
+  - **Guest access** has three groups and one Save (owner, review of PR #12; replaces "Periods shared by the
+    overview and Rewind"): **Overview periods**, one checkbox each: Day, Week, Month, Year (the rolling last 24 hours,
+    7, 30 and 365 days, so named), All time, Custom range (a guest's covers whole calendar months); **Rewind periods**
+    (calendar periods, used from M10): Year, Month, Week, Day; and **Revealing details**, each its own toggle: the
+    activity heatmap (it shows plays per day; on by default), "Show more (top 25)" (off by default: without it a guest
+    sees at most 10 entries per top list), and Rewind's revealing sections in M10. Day and Week in both period groups
+    say "Reveals daily listening habits." Defaults: overview All time, Year and Month; Rewind Year and Month.
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text
     plus icon, never colour alone).
 - **Not found:** the centred block, with a link home.
@@ -419,8 +451,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
 ## Responsive breakpoints
 
 `< 768` phone (bottom bar, one column) · `768–1023` tablet (rail, one column, two for top lists) · `1024–1279`
-small desktop (rail, two columns) · `≥ 1280` desktop (rail, three columns for top lists). Touch targets are at least
-40 px on coarse pointers.
+small desktop (rail, two columns for top lists) · `≥ 1280` desktop (rail, the overview's stats beside the heatmap,
+three columns for top lists). Touch targets are at least 40 px on coarse pointers.
 
 ## Accessibility notes
 
