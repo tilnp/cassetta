@@ -19,10 +19,13 @@ const pages = [
   ["timezone", "Timezone", ["Timezone"]],
   ["guest-access", "Guest access", ["Guest access"]],
   ["data", "Data", ["Data"]],
+  ["info", "Info", ["Info"]],
 ] as const;
 
 // The admin-only pages' addresses: a guest is sent from each to Sign in.
-const adminOnly = pages.filter(([id]) => id !== "appearance").map(([id]) => `/settings/${id}`);
+const adminOnly = pages
+  .filter(([id]) => id !== "appearance" && id !== "info")
+  .map(([id]) => `/settings/${id}`);
 
 const signInTo = (path: string) => `/settings/sign-in?next=${encodeURIComponent(path)}`;
 
@@ -32,7 +35,7 @@ async function typePassword(password = "correct horse battery staple") {
 }
 
 const allRegions = pages.flatMap(([, , regions]) => regions);
-const adminRegions = allRegions.filter((name) => name !== "Appearance");
+const adminRegions = allRegions.filter((name) => name !== "Appearance" && name !== "Info");
 
 function Where() {
   const { pathname, search, hash } = useLocation();
@@ -259,7 +262,7 @@ describe("SettingsPage for a guest", () => {
   });
 
   // docs/design.md (Settings): a guest gets the same tabbed layout, with its own tabs.
-  it("indexes a guest's tabs: Appearance and Sign in", async () => {
+  it("indexes a guest's tabs: Appearance, Sign in and Info", async () => {
     renderWithAddress("/settings");
     await waitFor(() => {
       expect(address().textContent).toBe("/settings/appearance");
@@ -272,6 +275,7 @@ describe("SettingsPage for a guest", () => {
     ).toEqual([
       ["Appearance", "/settings/appearance"],
       ["Sign in", "/settings/sign-in"],
+      ["Info", "/settings/info"],
     ]);
     expect(within(index).getByRole("link", { name: "Appearance" })).toHaveAttribute(
       "aria-current",
@@ -358,5 +362,42 @@ describe("SettingsPage for a guest", () => {
     await waitFor(() => {
       expect(within(theme).getByRole("radio", { name: "Light" })).toBeChecked();
     });
+  });
+});
+
+// docs/design.md (Settings, Info): the app's name, version, a description and the repository, for every viewer.
+describe("Settings › Info", () => {
+  beforeEach(() => {
+    useSetup(true);
+    useSyncs();
+    useSettings();
+  });
+  afterEach(() => {
+    document.getElementById("cassetta-bootstrap")?.remove();
+  });
+
+  it.each(["admin", "guest"] as const)("tells the %s about the app", async (role) => {
+    useSession(role);
+    const boot = document.createElement("script");
+    boot.type = "application/json";
+    boot.id = "cassetta-bootstrap";
+    boot.textContent = JSON.stringify({ version: "1.4.2" });
+    document.body.append(boot);
+    renderAt("/settings/info");
+    const info = await screen.findByRole("region", { name: "Info" });
+    expect(within(info).getByText("Cassetta")).toBeInTheDocument();
+    expect(within(info).getByText("1.4.2")).toBeInTheDocument();
+    expect(within(info).getByText(/listening statistics/i)).toBeInTheDocument();
+    const repo = within(info).getByRole("link", { name: /github\.com\/tilnp\/cassetta/ });
+    expect(repo).toHaveAttribute("href", "https://github.com/tilnp/cassetta");
+    expect(repo).toHaveAttribute("rel", "noopener noreferrer");
+    expect(document.title).toBe("Info · Settings · Cassetta");
+  });
+
+  it("says dev without a version from the server", async () => {
+    useSession("guest");
+    renderAt("/settings/info");
+    const info = await screen.findByRole("region", { name: "Info" });
+    expect(within(info).getByText("dev")).toBeInTheDocument();
   });
 });

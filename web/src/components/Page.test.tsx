@@ -38,12 +38,11 @@ describe("Page", () => {
   it("sits in a main as wide as the content", () => {
     render(
       <MemoryRouter>
-        <AppShell nav={null} version="dev">
+        <AppShell nav={null}>
           <Page title="Overview" wide />
         </AppShell>
       </MemoryRouter>,
     );
     expect(screen.getByRole("main")).toHaveClass("max-w-content", "mx-auto");
-    expect(screen.getByRole("contentinfo")).toHaveClass("max-w-content");
   });
 });
