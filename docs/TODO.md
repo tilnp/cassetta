@@ -3345,6 +3345,25 @@ tests, 137 Playwright tests); `make docker-test` is green. No API change; phones
   prints the sizes and how many lines are cut).
 - **Next:** the owner's review and merge of PR #12.
 
+#### Owner review 10 (2026-12-15)
+
+Undo review 9's "the dialog sized to the window": back to the fixed-size "Show more" dialog (1 : 1 : 1 columns, the
+square #1 art as wide as its column, rows from the column width, the columns level), but about 10 % wider than the
+overview's content (`max-w-content`, so 1,540 px at 1920 px, 1,628 px from 2560 px), never closer than 32 px to the
+window's sides, and shrunk to fit the window's height as in review 9 where it is too tall. Long names (P2) and phones
+unchanged; test first. Re-checked against ADR-0005 (the skeleton takes the same `--row`) and docs/design.md (updated
+in the slice); no API change.
+
+- [ ] Q1 the dialog's width: column `max(21rem, min((1.1 × content − 5.5rem) / 3, 0.6 × (100dvh − 4rem − header −
+  2.5rem) − 0.5rem))`, the dialog three columns, two gaps and its padding wide, at most the window less 4 rem (the
+  columns then narrow, still level). Tests: `styles/units.test.ts` (the formula), e2e `home.spec.ts`: 1920 × 930
+  (height-bound: 453.4 px columns, 32 px above and below), 2560 × 1300 (1.1 × the overview's 1,480 px content: the
+  dialog 1,628 px, columns 513.3 px), 1440 × 900 (width-bound: the window less 64 px, columns 429.3 px), 1920 × 1080
+  (1,540 px, columns 484 px, more than 32 px above and below); level, square art, no scrolling in each; the short
+  window (1280 × 700) still 21 rem columns that scroll. Done: `make check` green; the widths in docs/design.md.
+- [ ] Q2 `make docker-test`, screenshots of the three dialogs and the overview at 1920 × 930 and 2560 × 1300
+  (`local/screenshots/m8b-redesign/75-…` on), PR #12's description, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
