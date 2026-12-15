@@ -29,12 +29,21 @@ describe("sizes in rem", () => {
     );
   });
 
-  // docs/design.md (Home, Top lists): the row grows with the lists' width from 1,336 px; the artists' and albums'
-  // columns are six rows less the 8 px under the art, plus their card's padding (2 × 1 rem) and borders (2 × 1 px).
-  it("the overview's rows follow the lists' width and set the lead columns", () => {
+  // docs/design.md (Home, Top lists): the reference's 1 : 1 : 1.3 of the lists' width (two 24 px gaps out), rows of
+  // 3 rem; from 1280 px the tracks' rows are a tenth of the lead's art (its column less its card's padding and
+  // borders), the 8 px under it and four rows, so the three lists end level.
+  it("the overview's columns are 1 : 1 : 1.3 and the tracks' rows level them", () => {
     const lists = /\[data-top-lists\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(lists).toMatch(/--row:\s*max\(3rem,\s*3\.59cqw\);/);
-    expect(lists).toMatch(/--lead:\s*calc\(6 \* var\(--row\) \+ 1\.5rem \+ 2px\);/);
+    expect(lists).toMatch(/--row:\s*3rem;/);
+    expect(lists).toMatch(/--lead:\s*calc\(\(100cqw - 3rem\) \/ 3\.3\);/);
+    expect(lists).toMatch(
+      /--track-row:\s*calc\(\(var\(--lead\) - 1\.5rem - 2px \+ 4 \* var\(--row\)\) \/ 10\);/,
+    );
+    const wide =
+      /@media \(width >= 80rem\)\s*\{\s*\[data-top-lists\] \[data-geometry="top-tracks"\]\s*\{([^}]*)\}/.exec(
+        css,
+      )?.[1];
+    expect(wide).toMatch(/--row:\s*var\(--track-row\);/);
   });
 
   // docs/design.md ("Show more"): the dialog's rows are 3 rem; its first column six rows less the 8 px under the art.

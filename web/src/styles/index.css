@@ -70,13 +70,20 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* The overview's top lists (docs/design.md, Home, Top lists): a row is exactly --row tall, 48 px up to 1,336 px of
-   lists and growing with them (cqw of the lists' container); the artists' and albums' columns are six rows less the
-   8 px under their art, plus their card's padding (2 × 1 rem) and its two 1 px borders, so the square art and four
-   rows are as tall as the tracks' ten rows and the three lists end level. */
+/* The overview's top lists (docs/design.md, Home, Top lists): the reference's 1 : 1 : 1.3 of the lists' width (the
+   lists' container, less two 24 px gaps), a row exactly --row tall. From 1280 px, side by side, the tracks' rows
+   level the three lists: ten of them are as tall as the lead's art (its column less its card's padding, 2 × 1 rem,
+   and borders, 2 × 1 px), the 8 px under it and four rows. */
 [data-top-lists] {
-  --row: max(3rem, 3.59cqw);
-  --lead: calc(6 * var(--row) + 1.5rem + 2px);
+  --row: 3rem;
+  --lead: calc((100cqw - 3rem) / 3.3);
+  --track-row: calc((var(--lead) - 1.5rem - 2px + 4 * var(--row)) / 10);
+}
+
+@media (width >= 80rem) {
+  [data-top-lists] [data-geometry="top-tracks"] {
+    --row: var(--track-row);
+  }
 }
 
 /* The "Show more" dialog's columns (docs/design.md, "Show more"): rows of 3 rem, the first column six rows less the

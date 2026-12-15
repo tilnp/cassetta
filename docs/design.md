@@ -71,9 +71,8 @@ which looked forced big): as in the reference at 1440p, the content stays a colu
   / 8, 92.5rem)`, 1,400 px at 1920 px (73 % of the window) and 1,480 px from 2560 px (58 %; the reference: 1,345 px,
   52 %), so at 2560 px about 500 px of margin either side.
 - **The overview's parts follow the content's width**, not the window's: the top row's 2 : 3, the heatmap's weeks
-  (as many as fit), and the top lists' row height, a container unit of the lists' width (`max(3rem, 3.59cqw)`: 48 px
-  up to 1,336 px of content, 51 px at 1,416), which also sets the lead columns' width (Home, Top lists). Type and
-  the rest stay at the default size.
+  (as many as fit), and the top lists' 1 : 1 : 1.3, container units of the lists' width, which also set the top
+  tracks' row height (Home, Top lists). Type and the rest stay at the default size.
 - **The rail** is 64 px at every width (85 px at 2560 px before).
 
 ### Phone (< 768 px)
@@ -273,8 +272,9 @@ labelled), its first column sticky.
   2026-12-15): "1,234 plays", "1 play".
 - Row height exactly 48 px, the `border` line between rows included (owner, 2026-12-14, for the overview's fit; a
   fixed height, so a column of rows has a known length: the columns end level); the 40 px cover centred in it. On
-  the overview the row grows with the lists' width from 1,336 px (Scale on large screens). Hover `surface-2`. A
-  long name truncates with an ellipsis and its full text in `title`.
+  the overview, side by side (from 1280 px), the top tracks' rows are taller, so their ten rows end level with the
+  lead's art and four rows (Home, Top lists): 55.6 px at 1920 px, 58.1 px at 2560 px (the reference: 57 px). Hover
+  `surface-2`. A long name truncates with an ellipsis and its full text in `title`.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
@@ -284,11 +284,10 @@ labelled), its first column sticky.
   (owner, 2026-12-15, layout A): `art-shade` at 72 % under the text, fading to transparent over the 40 px above it, so the text
   keeps a contrast of at least 4.5 : 1 over any art, a white cover included (measured, e2e `home.spec.ts`). The
   placeholder's initials sit in the square's middle. The square is always as wide as its column, no empty space
-  beside it (owner, 2026-12-15, replacing "the largest square that fits"). Its column is as wide as six rows less
-  the 8 px under the art, so the square and four rows are exactly as tall as ten rows: the lead's column ends level
-  with the ten-row columns beside it, on the overview and in the dialog, with no empty space under any list (owner,
-  2026-12-15; the reference does the same: its 390 px art is six of its 57 px rows and the difference of its cards'
-  frames).
+  beside it (owner, 2026-12-15, replacing "the largest square that fits"). The lead's column ends level with the
+  ten-row columns beside it, on the overview and in the dialog, with no empty space under any list: on the
+  overview the columns keep the reference's 1 : 1 : 1.3 and the top tracks' rows take the height that levels them;
+  in the dialog the first column is six rows less the 8 px under the art and the others 1.3 times it ("Show more").
 
 ### Modals
 
@@ -414,27 +413,31 @@ The eight states (ADR-0005) keep their behaviour; the look:
   │ ▢ square lead │    │ ▢ square lead │    │ 01 … 10, ten rows                              │
   │ ▢ #2 … #5     │    │ ▢ #2 … #5     │    │                                                │
   └───────────────┘    └───────────────┘    └────────────────────────────────────────────────┘
-   6 rows + frame − 8 px each: the three columns end level
+   1 : 1 : 1.3; the tracks' rows level the three columns
   ```
 
   - **Top row ratio 2 : 3.** The all-time stats take 2 parts of the width and the heatmap 3, with a 32 px gap: the
     reference's layout gives them `flex: 1` and `flex: 1.5` in a 1,336 px row, and its screenshot measures 523 px
     and 781 px (1 : 1.49). Side by side from 1280 px; below that, stacked (stats, then the heatmap at full width).
     When the viewer may not see the heatmap, the stats take the full width.
-  - **Top lists: the artists and albums narrow, the tracks wide** (owner, 2026-12-15, replacing 1 : 1 : 1.3), 24 px
-    gaps, so all three columns end level with no empty space under any list: the artists' and albums' columns are
-    each as wide as six rows plus their card's frame (padding 2 × 16, border 2 × 1) less the 8 px under the art
-    (`6 × row + 1.5rem + 2px`), so their square art and four rows are exactly as tall as the tracks' ten rows; the
-    tracks take the rest. The row is 48 px up to 1,336 px of content and grows with it beyond (Scale on large
-    screens): at 1920 px 314 : 314 : 660 px, at 2560 px 331 : 331 : 706 px. (The reference's 392 : 392 : 509 levels
-    its columns the same way, with its 57 px rows and its titles above the cards.)
-    At 768–1279 px artists and albums side by side and the tracks below at full width; one column on phones.
+  - **Top lists 1 : 1 : 1.3, as in the reference** (owner, 2026-12-15, review 6: 1 : 1 : 2.1 made the tracks too
+    wide; at most 1 : 1 : 1.5, never beyond 1 : 1 : 2), 24 px gaps: a lead column is `(100cqw − 3rem) / 3.3` of the
+    lists' width, the tracks take the rest. All three end level with no empty space under any list: the artists'
+    and albums' rows are 48 px, and the tracks' ten rows are as tall as the lead's square art (its column less the
+    card's padding 2 × 16 and border 2 × 1), the 8 px under it and four rows: `(lead − 1.5rem − 2px + 4 × 3rem) /
+    10`. At 1920 px 390.3 : 390.3 : 507.4 px with tracks' rows of 55.6 px, at 2560 px 414.5 : 414.5 : 538.9 px with
+    58.1 px. The reference: `1fr 1fr 1.3fr` in a 1,336 px row (390 : 390 : 507 px at both 1920 and 2560 px), every
+    row 57 px, its lead cards' titles above them and its tracks' card padded, which levels it within 6 px.
+    At 768–1279 px artists and albums side by side and the tracks below at full width (48 px rows); one column on
+    phones.
   - Vertical rhythm: 24 px from the top row to the picker, 16 px from the picker to the lists; the cards' padding
-    16 px, 8 px under their titles (Cards); the ranked rows 48 px. The lists keep 5 / 5 / 10.
-  - **Fit:** with full lists, with and without the heatmap, for the admin and a guest, the overview fits 1920 × 930
-    and 2560 × 1300 without scrolling (e2e fit tests): measured 910 px and 938 px with the heatmap, 838 px and 866 px
-    without. The narrow lead columns brought it back (owner, 2026-12-15: the full-width art had made it 990 px tall
-    at 1920 × 930).
+    16 px, 8 px under their titles (Cards); the ranked rows 48 px (the top tracks' taller from 1280 px). The lists
+    keep 5 / 5 / 10.
+  - **Fit:** with full lists, for the admin and a guest, the overview fits 2560 × 1300 without scrolling (1,010.5 px
+    with the heatmap, 938.5 px without) and 1920 × 930 without the heatmap (914.3 px); with the heatmap at
+    1920 × 930 it is 986.3 px, 56 px over (e2e fit tests, which pin that bound). The owner's priorities (review 6):
+    the reference's proportions, then level lists, then the fit; nothing is removed to fit. **Open for the owner:**
+    how to fit 1920 × 930 with the heatmap (TODO.md, owner review 6).
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
     stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
     the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
