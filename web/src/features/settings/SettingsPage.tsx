@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
@@ -145,13 +145,17 @@ function Layout({
 // guest's (Appearance, Sign in, Info). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
 // at an admin-only address goes to Sign in, which comes back to it; the admin at Sign in goes where it would lead.
 // Just signed in there, the admin stays on the tab until the form leads on (to ?next=, or to setup while it isn't
-// done): one navigation, as on /login.
+// done): one navigation, as on /login. Only at the address the sign-in succeeded at: once the form has led on, a
+// later visit to Sign in, or a sign-in whose next is Sign in itself, leads the admin on.
 export function SettingsPage() {
   const session = useSession();
   const login = useLogin();
   const { section } = useParams();
-  const { pathname, search, hash } = useLocation();
+  const { pathname, search, hash, key } = useLocation();
   const [params] = useSearchParams();
+  // The address each sign-in succeeded at (set while rendering, React's "adjusting state" pattern).
+  const [held, setHeld] = useState<{ at: number; key: string } | null>(null);
+  if (login.isSuccess && held?.at !== login.submittedAt) setHeld({ at: login.submittedAt, key });
   if (section !== undefined && !KNOWN.has(section)) return <NotFoundPage />;
   if (session.isPending || session.isError) {
     return (
@@ -166,7 +170,8 @@ export function SettingsPage() {
       </Page>
     );
   }
-  const signingIn = section === "sign-in" && login.isSuccess;
+  const signingIn =
+    section === "sign-in" && login.isSuccess && held?.at === login.submittedAt && held.key === key;
   const admin = session.data.role === "admin" && !signingIn;
   const sections = admin ? ADMIN : GUEST;
   if (section === undefined) {
