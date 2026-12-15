@@ -3456,6 +3456,32 @@ Playwright tests), `make docker-test` green on 9f8ca80. No API change; phones an
 - No `/code-review` was run on this round.
 - **Next:** the owner's review and merge of PR #12.
 
+#### Owner review 12 (2026-12-15)
+
+The "Show more" dialog's final sizing: columns 1.18 × the original 336 px (about 396 px at 1920 × 930, rows about
+66 px, still from the column width, so the square #1 art and the level ends hold), scaled from the overview's content
+in the same rule (the height fit with 32 px margins, never wider than review 11's); the rows' text, gap and padding
+exactly the overview's track rows' (no scaling with the row), a thumbnail of about 46 px (the overview's 40 px),
+square and centred; the #1 tile's overlaid text the overview's #1 tile's. Phones unchanged; test first. Re-checked
+against ADR-0005 (the skeleton's rows take the same sizes) and docs/design.md (updated in each slice); no API change.
+
+- [ ] S1 the column 1.18 × 0.24 = 0.2832 × the overview's content (0.24 × 1,400 px is the original 336 px):
+  396.5 px at 1920 px (rows 67.4 px), 419.1 px at 2560 px (rows 71.2 px), the rest of the rule as in review 11
+  (0.2832 < 0.3: never wider). Tests: `styles/units.test.ts` (the formula), e2e `home.spec.ts`: 1920 × 930 and
+  2560 × 1300 bound by the content (the dialog 0.8496 × content + 88 px: 1,277.4 and 1,345.4 px), 1920 × 800 still by
+  the height (375.4 px), 1280 × 900 by the window's width (376 px); 1920 × 1080 (1,277.4 × 771.1 px); level, square
+  art, no scrolling. Done: `make check` green; the sizes in docs/design.md.
+- [ ] S2 the rows: from 1024 px only the thumbnail changes, a fixed 2.875 rem (46 px) square (`--row-art`), centred;
+  `--row-rem` goes, so rank, name, sub-line, plays, initials, gap and padding are the overview's (12, 14, 13, 13,
+  13 px, gap 12 px, padding 4 px); the skeleton's rows the same; the #1 tile's overlaid text already the overview's
+  (one component), now pinned. Tests: `styles/units.test.ts` (`--row-art: 2.875rem`, no `--row-rem`),
+  `TopList.test.tsx` (the overview's classes, the thumbnail's variable), e2e `home.spec.ts`: at 1920 × 930 a dialog
+  row 67.4 px, the thumbnail 46 px square and centred, the text, gap and padding the overview's, the skeleton's rows
+  the same; the #1 tile's name, sub-line and plays the overview's #1 tile's sizes; the overview's and a phone's rows
+  unchanged. Done: `make check` green; docs/design.md.
+- [ ] S3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
+  (`local/screenshots/m8b-redesign/85-…` on), cut names counted, PR #12's description, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
