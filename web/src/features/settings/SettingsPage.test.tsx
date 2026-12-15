@@ -368,6 +368,27 @@ describe("SettingsPage for a guest", () => {
     });
   });
 
+  // The tab is held only until the form has led on: signed in with Sign in itself as next, the admin goes on to
+  // their own first tab, not back to the guest's form.
+  it("leads the admin on when the sign-in's next is Sign in itself", async () => {
+    server.use(
+      http.post("/api/session", () => {
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    useSettings();
+    useSyncs();
+    renderWithAddress(signInTo("/settings/sign-in"));
+    await typePassword();
+    await waitFor(() => {
+      expect(address().textContent).toBe("/settings/appearance");
+    });
+    const index = screen.getByRole("navigation", { name: "Settings sections" });
+    expect(within(index).getByRole("link", { name: "Account" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
   it("says a wrong password on the Sign in tab", async () => {
     server.use(http.post("/api/session", () => problem(401)));
     renderAt("/settings/sign-in");
