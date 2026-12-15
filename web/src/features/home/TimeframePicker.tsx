@@ -19,6 +19,12 @@ const segment =
   "flex min-h-8 flex-1 items-center justify-center rounded-md px-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors md:flex-none md:px-3";
 const control =
   "border-control-border bg-surface text-fg min-h-10 rounded-md border px-3 py-1.5 text-base md:min-h-9 md:text-sm";
+// ROW is the picker's row (docs/design.md, Timeframe picker): the control, then the custom range to its right, centred
+// together; on phones the control takes the width and the range wraps under it.
+const ROW = "flex flex-wrap items-center justify-center gap-x-4 gap-y-2";
+// FIELD is a label and its input: the label above on phones, before the input from 768 px.
+const FIELD =
+  "flex min-w-0 flex-1 flex-col gap-1 md:flex-none md:flex-row md:items-center md:gap-2";
 
 function useGo() {
   const navigate = useNavigate();
@@ -62,10 +68,15 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
 
   const type = wholeMonths ? "month" : "date";
   const suffix = wholeMonths ? " month" : "";
+  // The form is one of the row's items; an entry error is the row's own last line, so the control never moves.
   return (
-    <form onSubmit={submit} className="flex w-full flex-col gap-2 md:w-auto">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <>
+      <form
+        onSubmit={submit}
+        aria-label="Custom range"
+        className="flex w-full flex-wrap items-end gap-2 md:w-auto md:flex-nowrap md:items-center"
+      >
+        <div className={FIELD}>
           <label htmlFor={fromId} className="text-[0.8125rem] font-medium">
             From{suffix}
           </label>
@@ -79,7 +90,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
             className={control}
           />
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className={FIELD}>
           <label htmlFor={toId} className="text-[0.8125rem] font-medium">
             To{suffix}
           </label>
@@ -96,15 +107,19 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
         <Button type="submit" variant="secondary" className="min-h-10 md:min-h-9">
           Apply
         </Button>
-      </div>
-      {error && <FormMessage>{error}</FormMessage>}
-    </form>
+      </form>
+      {error && (
+        <div className="flex basis-full justify-center">
+          <FormMessage>{error}</FormMessage>
+        </div>
+      )}
+    </>
   );
 }
 
 // TimeframePicker chooses the top lists' timeframe (docs/design.md): one segmented control of links, Day, Week,
 // Month and Year (the rolling last 24 hours, 7, 30 and 365 days, each segment's title naming its window), All and
-// Custom, then the custom row. On phones the segments share the width. Only the viewer's kinds show; the address
+// Custom, and for Custom the range to its right, on the same row. On phones the segments share the width. Only the viewer's kinds show; the address
 // holds the choice, so back, reload and shared links keep it.
 export function TimeframePicker({
   viewer,
@@ -115,8 +130,8 @@ export function TimeframePicker({
 }) {
   const { pathname } = useLocation();
   return (
-    <div className="flex flex-col items-center gap-3" data-geometry="picker">
-      <nav aria-label="Timeframe" className="flex w-full justify-center">
+    <div className={ROW} data-geometry="picker">
+      <nav aria-label="Timeframe" className="flex w-full justify-center md:w-auto">
         <ul className="bg-surface-2 flex w-full gap-0.5 rounded-lg p-[0.1875rem] md:w-auto">
           {overviewKinds(viewer).map(([kind, label, long]) => {
             const current = value.kind === kind;
@@ -147,7 +162,7 @@ export function TimeframePicker({
 }
 
 // PickerSkeleton is the picker's loading layout: a track as tall as the real one with as many segments as the viewer
-// will get, and the custom row when the address's kind is custom (known before anything loads), hidden and inert.
+// will get, and the custom range when the address's kind is custom (known before anything loads), hidden and inert.
 export function PickerSkeleton({
   segments,
   custom,
@@ -158,8 +173,8 @@ export function PickerSkeleton({
   wholeMonths?: boolean;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3" data-geometry="picker">
-      <div className="flex w-full justify-center">
+    <div className={ROW} data-geometry="picker">
+      <div className="flex w-full justify-center md:w-auto">
         <div className="bg-surface-2 flex w-full gap-0.5 rounded-lg p-[0.1875rem] md:w-auto">
           {Array.from({ length: segments }, (_, i) => (
             <Skeleton

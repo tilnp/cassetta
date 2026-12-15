@@ -106,6 +106,21 @@ describe("TimeframePicker", () => {
     expect(address()).toHaveTextContent("/?timeframe=custom&from=2025-03-05&to=2025-04-02");
   });
 
+  // docs/design.md (Timeframe picker, owner 2026-12-15): the custom range sits to the right of the control, on its row,
+  // each label before its input, so the top lists keep their space.
+  it("puts the custom range in the control's row, after it", () => {
+    renderAt("/?timeframe=custom", <Picker viewer={admin} />);
+    const nav = screen.getByRole("navigation", { name: "Timeframe" });
+    const form = screen.getByRole("form", { name: "Custom range" });
+    expect(form.parentElement).toBe(nav.parentElement);
+    expect(nav.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const name of ["From", "To"]) {
+      const input = within(form).getByLabelText(name);
+      const label = form.querySelector(`label[for="${input.id}"]`);
+      expect(label?.nextElementSibling).toBe(input);
+    }
+  });
+
   it("refuses a custom range that ends before it starts", async () => {
     renderAt("/?timeframe=custom", <Picker viewer={admin} />);
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "2025-04-02" } });
