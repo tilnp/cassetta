@@ -3364,8 +3364,33 @@ in the slice); no API change.
   One CSS line (`--top-column` in index.css); the fixed header (review 9, from 1024 px) stays, as the height fit
   needs it. At 1920 × 930 the height bounds it (1,540 px would be 917 px tall, 51 px more than fits), so that
   window's dialog is review 9's 1,448 × 866 px; 1,540 px needs a 981 px tall window.
-- [ ] Q2 `make docker-test`, screenshots of the three dialogs and the overview at 1920 × 930 and 2560 × 1300
+- [x] Q2 `make docker-test`, screenshots of the three dialogs and the overview at 1920 × 930 and 2560 × 1300
   (`local/screenshots/m8b-redesign/75-…` on), PR #12's description, handoff.
+
+**Handoff (owner review 10, 2026-12-15).** Q1 and Q2 are done and pushed, `make check` green (379 web tests, 137
+Playwright tests), `make docker-test` green. No API change; phones and long names (P2) unchanged.
+
+- **The dialog's size:** from 1024 px, three equal columns in a dialog 1.1 × the overview's content wide, never
+  closer than 32 px to the window's edges, shrunk to fit the height (32 px above and below) where it would be too
+  tall; at least 21 rem columns (a shorter window scrolls the body), as before. One CSS line, `--top-column` in
+  index.css; review 9's fixed 57 px header from 1024 px stays, as the height fit needs it. Measured with full lists:
+  | Window | Bound by | Columns | Rows | Dialog |
+  |---|---|---|---|---|
+  | 1920 × 930 | the height | 453.4 px | 76.9 px | 1,448 × 866 px |
+  | 1920 × 1080 | 1.1 × content | 484 px | 82 px | 1,540 × 917 px |
+  | 2560 × 1300 | 1.1 × content | 513.3 px | 86.9 px | 1,628 × 966 px |
+  | 1440 × 900 | the window's width | 429.3 px | 72.9 px | 1,376 × 826 px |
+- **Open question for the owner:** at 1920 × 930 the height is the limit. The 1,540 px dialog would be 917 px
+  tall, 51 px over what fits with 32 px margins, so that window's dialog is the same as review 9's (1,448 px). A
+  1920 px window needs 981 px of height for 1,540 px. If the owner wants 1,540 px there, the options are smaller
+  margins above and below (about 6 px each), or rows that no longer derive from the column width (the columns would
+  then not end level), or a shorter header or padding.
+- **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/75-overview--…`, `76`–`78` the three
+  dialogs (light and dark), and `79-overview-and-<kind>--…` each dialog next to the overview, at 1920 × 930 and
+  2560 × 1300, on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; deleted
+  afterwards). Script: `local/screens-m8b-review10.cjs`. Cut lines: 1 of 125 at 1920 × 930, none at 2560 × 1300.
+- No `/code-review` was run on this round (one CSS formula and its tests).
+- **Next:** the owner's review and merge of PR #12.
 
 ## Iterations 2 and 3
 
