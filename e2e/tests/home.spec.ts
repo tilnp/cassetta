@@ -915,6 +915,30 @@ for (const viewport of [
   });
 }
 
+// docs/design.md ("Show more"): every pair of adjacent entries has the same separator; in one column (a phone) that
+// includes ranks 5 | 6 and 15 | 16, where a desktop column starts (and has none above its first row).
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 1920, height: 930 },
+]) {
+  test(`the top 25's separators at ${String(viewport.width)} px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await signIn(page);
+    await fullLists(page);
+    await page.goto("/?timeframe=all-time&top=artists");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(25);
+    const borders = await dialog
+      .getByRole("listitem")
+      .evaluateAll((lis) => lis.map((li) => getComputedStyle(li).borderTopWidth));
+    const columnStart = (i: number) => i === 5 || i === 15;
+    const expected = borders.map((_, i) =>
+      i === 0 || (viewport.width >= 1024 && columnStart(i)) ? "0px" : "1px",
+    );
+    expect(borders).toEqual(expected);
+  });
+}
+
 // docs/design.md ("Show more"): in the maximized windows the dialog's three columns end level, for every list: the
 // first's square art (as wide as the column) and four rows are as tall as ten rows, every row a sixth of a column
 // and the 8 px under the art; the columns equal; the dialog fits the window, its body not scrolling.

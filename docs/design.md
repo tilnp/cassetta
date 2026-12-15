@@ -375,7 +375,8 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
 - **States:** while the 25 load, the columns hold skeleton rows (and the lead skeleton) in the same places; an error
   is the error box inside the body with Retry; no entries is the list's empty line.
 - **Phones (< 768 px):** full screen, the entries in one scrollable column in rank order (the lead tile square, as
-  wide as the column).
+  wide as the column), the same separator between every pair of entries (ranks 5 | 6 and 15 | 16 too, where a
+  column starts from 1024 px).
   At 768–1023 px it is the large modal with one scrollable column.
 - Why a modal now: the overview fits one screen, and the top 25 is a closer look at the same lists, not a place of
   its own; its URL state keeps deep links and the back button working, the reasons a modal was ruled out before.

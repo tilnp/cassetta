@@ -3121,7 +3121,7 @@ change.
   as tall as ten rows; the dialog stays 68.5 rem (at most the window less 4 rem). Tests: `styles/units.test.ts`,
   `TopModal.test.tsx` (the grid, the body a container), e2e `home.spec.ts` (equal columns, level, the rows, fits
   1920 × 930 and 2560 × 1300 without scrolling). Done: `make check` green.
-- [ ] L5 the dialog's one column (below 1024 px): the separator before the 6th and the 16th entry, like every other
+- [x] L5 the dialog's one column (below 1024 px): the separator before the 6th and the 16th entry, like every other
   pair. Tests: `TopModal.test.tsx` (those rows' class), e2e `home.spec.ts` at 390 px (every row after the first has
   the same top border; none at 1920 px on a column's first row). Done: `make check` green.
 - [ ] L6 the all-time stats on a phone: the desktop's 2 columns × 4 rows, row by row, the longest streak bottom
