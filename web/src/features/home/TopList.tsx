@@ -81,23 +81,9 @@ export function useChart(
   });
 }
 
-// Fill is where a lead tile takes the height the rows beside it leave (docs/design.md, Lead entry): from 1280 px on
-// the overview, 1024 px in the top-25 dialog. There the tile is a size container and its art the largest square in
-// it (the lesser of its width and height); below, on its own, the art is the column's width, at most 24 rem. Literal
-// classes, for Tailwind.
-export type Fill = "xl" | "lg";
-
-const FILL_TILE: Record<Fill, string> = {
-  xl: "xl:min-h-0 xl:flex-1 xl:[container-type:size]",
-  lg: "lg:min-h-0 lg:flex-1 lg:[container-type:size]",
-};
-const FILL_ART: Record<Fill, string> = {
-  xl: "xl:size-[min(100cqw,100cqh)] xl:max-w-none",
-  lg: "lg:size-[min(100cqw,100cqh)] lg:max-w-none",
-};
-
-// LEAD_ART is the lead tile's square art box; the cover and the text over it sit inside.
-const LEAD_ART = "relative aspect-square w-full max-w-96 overflow-hidden rounded-md";
+// LEAD_ART is the lead tile's art: a square as wide as its column (docs/design.md, Lead entry, owner 2026-12-15),
+// on the overview and in the dialog; the cover and the text over it sit inside.
+const LEAD_ART = "relative aspect-square w-full overflow-hidden rounded-md";
 
 // LEAD_SHADE is the dark gradient under the lead's text (docs/design.md, Lead entry, layout A): `art-shade` (black)
 // at 72 % behind
@@ -181,20 +167,12 @@ export function RankedRow({
   );
 }
 
-// LeadTile is rank 1 of the artists and albums, in the dialog of every list (docs/design.md, Lead entry): the
-// largest square cover that fits, the name, sub-line and plays over its bottom on a dark gradient.
-export function LeadTile({
-  row,
-  ranked = true,
-  fill,
-}: {
-  row: Row;
-  ranked?: boolean;
-  fill?: Fill | undefined;
-}) {
+// LeadTile is rank 1 of the artists and albums, in the dialog of every list (docs/design.md, Lead entry): a square
+// cover as wide as the column, the name, sub-line and plays over its bottom on a dark gradient.
+export function LeadTile({ row, ranked = true }: { row: Row; ranked?: boolean }) {
   return (
-    <li data-lead="true" className={`mb-2 ${fill ? FILL_TILE[fill] : ""}`}>
-      <span data-lead-art className={`block ${LEAD_ART} ${fill ? FILL_ART[fill] : ""}`}>
+    <li data-lead="true" className="mb-2">
+      <span data-lead-art className={`block ${LEAD_ART}`}>
         <Cover name={row.name} lead />
         <span
           data-lead-text
@@ -241,10 +219,10 @@ export function RowSkeleton({ ranked = true }: { ranked?: boolean }) {
   );
 }
 
-export function LeadSkeleton({ fill }: { fill?: Fill | undefined }) {
+export function LeadSkeleton() {
   return (
-    <li aria-hidden="true" className={`mb-2 ${fill ? FILL_TILE[fill] : ""}`}>
-      <span data-lead-art className={`block ${LEAD_ART} ${fill ? FILL_ART[fill] : ""}`}>
+    <li aria-hidden="true" className="mb-2">
+      <span data-lead-art className={`block ${LEAD_ART}`}>
         <Skeleton name="top-lead" className="absolute inset-0 rounded-none" />
       </span>
     </li>
@@ -265,17 +243,11 @@ export const TOP = 25;
 
 const LIST = "flex flex-1 flex-col";
 
-// listClass: from 1280 px the tracks keep ten rows' height (48 px each) when fewer show, so the lead covers beside
-// them keep theirs.
-function listClass(kind: ChartKind): string {
-  return kind === "tracks" ? `${LIST} xl:min-h-[30rem]` : LIST;
-}
-
 export function ListSkeleton({ kind }: { kind: ChartKind }) {
   const lead = hasLead(kind);
   return (
-    <ol className={listClass(kind)}>
-      {lead && <LeadSkeleton fill="xl" />}
+    <ol className={LIST}>
+      {lead && <LeadSkeleton />}
       {Array.from({ length: lead ? SHOWN[kind] - 1 : SHOWN[kind] }, (_, i) => (
         <RowSkeleton key={i} ranked={ranked(kind)} />
       ))}
@@ -284,7 +256,7 @@ export function ListSkeleton({ kind }: { kind: ChartKind }) {
 }
 
 // ListCard is a top list's card: its heading, an action beside it, and the list, as tall as its row of the grid
-// (the lead tile's cover takes what is left). The overview's skeleton uses it too, so the cards keep their place
+// (the tallest card's: the artists' or albums', their lead's square as wide as the column). The overview's skeleton uses it too, so the cards keep their place
 // while the viewer loads (ADR-0005).
 export function ListCard({
   kind,
@@ -356,15 +328,15 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
         query={chart}
         label={`the ${CHART_TITLES[kind].toLowerCase()}`}
         skeleton={<ListSkeleton kind={kind} />}
-        busyClassName={listClass(kind)}
+        busyClassName={LIST}
         isEmpty={(p) => p.total === 0}
         empty={<p className="text-muted py-6 text-center text-sm">No plays in this timeframe.</p>}
       >
         {(page) => (
-          <ol className={listClass(kind)}>
+          <ol className={LIST}>
             {page.rows.map((row, i) =>
               i === 0 && hasLead(kind) ? (
-                <LeadTile key={row.id} row={row} ranked={ranked(kind)} fill="xl" />
+                <LeadTile key={row.id} row={row} ranked={ranked(kind)} />
               ) : (
                 <RankedRow key={row.id} row={row} ranked={ranked(kind)} />
               ),

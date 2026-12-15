@@ -10,6 +10,7 @@ import { server } from "../../test/server";
 import { shownText } from "../../test/text";
 import type { Timeframe } from "../../timeframes";
 import { initials, TopList } from "./TopList";
+import { expectFullWidthArt } from "../../test/lead";
 
 const month: Timeframe = { kind: "last-30-days" };
 const tf = { kind: "last-30-days", first: "2026-11-14", last: "2026-12-13" } as const;
@@ -64,7 +65,7 @@ describe("TopList", () => {
     expect(shownText(items[1])).toBe("A2Artist 2998 plays"); // the initials, the name, the plays
     // docs/design.md (Lead entry, layout A): the name and plays sit over the square art, not on a band below it.
     const art = items[0]?.querySelector("[data-lead-art]");
-    expect(art).toHaveClass("aspect-square");
+    expectFullWidthArt(art);
     expect(art?.querySelector("[data-lead-text]")).toHaveTextContent("Artist 1999 plays");
     expect(within(region).queryByRole("link", { name: /View all/ })).toBeNull();
   });
@@ -212,9 +213,9 @@ describe("TopList", () => {
     const artists = card("Top artists");
     expect(within(artists).getByRole("status")).toHaveTextContent("Loading the top artists");
     expect(artists.querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
-    expect(
+    expectFullWidthArt(
       artists.querySelector("[data-skeleton='top-lead']")?.closest("[data-lead-art]"),
-    ).toHaveClass("aspect-square");
+    );
     expect(artists.querySelectorAll("[data-skeleton='top-row']")).toHaveLength(4);
     expect(artists.querySelectorAll("[data-rank]")).toHaveLength(0);
     const tracks = card("Top tracks");

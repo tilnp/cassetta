@@ -6,6 +6,7 @@ import { useLocation } from "react-router";
 import type { Schemas } from "../../api/client";
 import { AppRoutes } from "../../AppRoutes";
 import { problem, useCharts, useViewer } from "../../test/handlers";
+import { expectFullWidthArt } from "../../test/lead";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { shownText } from "../../test/text";
@@ -131,6 +132,7 @@ describe("TopModal", () => {
     });
     const first = within(columns()[0] as HTMLElement).getAllByRole("listitem");
     expect(first[0]).toHaveAttribute("data-lead", "true");
+    expectFullWidthArt(first[0]?.querySelector("[data-lead-art]"));
     expect(dialog().querySelectorAll("[data-lead]")).toHaveLength(1);
     const card = screen.getByRole("region", { name: "Top tracks", hidden: true });
     expect(card.querySelector("[data-lead]")).toBeNull();
@@ -141,6 +143,7 @@ describe("TopModal", () => {
     renderOverview("/?timeframe=last-30-days&top=tracks");
     await screen.findByRole("dialog");
     expect(dialog().querySelectorAll("[data-skeleton='top-lead']")).toHaveLength(1);
+    expectFullWidthArt(dialog().querySelector("[data-lead-art]"));
     expect(dialog().querySelectorAll("[data-skeleton='top-row']")).toHaveLength(24);
   });
 

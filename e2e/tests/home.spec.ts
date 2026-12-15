@@ -196,7 +196,8 @@ test.describe("on a 1920 × 930 desktop", () => {
     expect(tracks.width / artists.width).toBeCloseTo(1.3, 2);
     expect(albums.height).toBeCloseTo(artists.height, 0);
     expect(tracks.height).toBeCloseTo(artists.height, 0);
-    // The lead tile's cover takes the height the four rows leave: the list ends at the card's padding.
+    // The artists' card is the row's tallest (its square as wide as the column, above four rows): its list ends at the
+    // card's padding, and the others stretch to it.
     const lead = await page.locator("[data-lead]").first().boundingBox();
     const last = await page
       .getByRole("region", { name: "Top artists" })
@@ -207,38 +208,34 @@ test.describe("on a 1920 × 930 desktop", () => {
     expect(artists.y + artists.height - (last.y + last.height)).toBeCloseTo(16 + 1, 0);
   });
 
-  // docs/design.md (Lead entry): the artists' and albums' #1 is the largest square that fits beside the tracks' ten
-  // rows, and in the dialog every list's #1 too, a short list's included.
-  test("the lead art is the largest square that fits, on the overview and in the dialog", async ({
+  // docs/design.md (Lead entry, owner 2026-12-15): the artists' and albums' #1 is a square as wide as its column, and
+  // in the dialog every list's #1 too, a short list's included.
+  test("the lead art is a square as wide as its column, on the overview and in the dialog", async ({
     page,
   }) => {
     await signIn(page);
     let artists = fakeArtists;
     await page.route(/\/api\/stats\/top-artists\?/, (route) => artists(route));
+    await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
     await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
     await page.goto("/?timeframe=all-time");
     const card = page.getByRole("region", { name: "Top artists" });
     await expect(card.getByRole("listitem")).toHaveCount(5);
-    const overview = await leadArt(card);
-    expectLargestSquare(overview);
-    expect(overview.art.height).toBeGreaterThan(200);
+    expectFullWidthSquare(await leadArt(card));
+    expectFullWidthSquare(await leadArt(page.getByRole("region", { name: "Top albums" })));
 
-    for (const kind of ["artists", "tracks"]) {
+    for (const kind of ["artists", "albums", "tracks"]) {
       await page.goto(`/?timeframe=all-time&top=${kind}`);
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("listitem")).toHaveCount(25);
-      const inDialog = await leadArt(dialog);
-      expectLargestSquare(inDialog);
-      expect(inDialog.art.height).toBeGreaterThan(200);
+      expectFullWidthSquare(await leadArt(dialog));
     }
 
     artists = artistsOf(3);
     await page.goto("/?timeframe=all-time&top=artists");
     const short = page.getByRole("dialog");
     await expect(short.getByRole("listitem")).toHaveCount(3);
-    const alone = await leadArt(short);
-    expectLargestSquare(alone);
-    expect(alone.art.height).toBeGreaterThan(200);
+    expectFullWidthSquare(await leadArt(short));
   });
 
   // docs/design.md (Lead entry, layout A): the text over the art keeps 4.5 : 1, measured over a white cover, on the
@@ -305,6 +302,13 @@ const DESKTOPS = [
   { width: 2560, height: 1300 },
 ] as const;
 
+// HEIGHTS are the overview's measured heights with full lists, px (docs/TODO.md, owner review 4): with the heatmap
+// it is over the window, 60 px at 1920 × 930 and 19 px at 2560 × 1300; without, it fits.
+const HEIGHTS: Record<number, { heatmap: number; none: number }> = {
+  1920: { heatmap: 990.3, none: 918.3 },
+  2560: { heatmap: 1318.8, none: 1222.9 },
+};
+
 // overviewHeight is the content's own height: the shell is at least the screen's height (its footer at the bottom),
 // so it is the lists' bottom, main's bottom padding and the footer.
 function overviewHeight(page: Page): Promise<number> {
@@ -326,28 +330,36 @@ for (const viewport of DESKTOPS) {
   test.describe(`on a ${size} desktop`, () => {
     test.use({ viewport });
 
-    // docs/design.md (Home): with full lists (ten tracks with credits), the whole overview, footer included, fits a
-    // maximized browser window without scrolling, for the admin and a guest, with the heatmap and without.
+    // docs/design.md (Home, Fit): the overview's height with full lists (five artists and albums, ten tracks with
+    // credits), footer included, for the admin and a guest, with the heatmap and without. The lead art as wide as its
+    // column takes priority over the fit (owner, 2026-12-15): with the heatmap the page scrolls by what it is over
+    // (docs/TODO.md, owner review 4); without, it fits.
     for (const admin of [true, false]) {
       for (const heatmap of [true, false]) {
-        test(`the overview fits ${size} without scrolling: ${admin ? "the admin" : "a guest"}, ${
+        const want = HEIGHTS[viewport.width]?.[heatmap ? "heatmap" : "none"] ?? NaN;
+        test(`the overview is ${String(want)} px tall at ${size}: ${admin ? "the admin" : "a guest"}, ${
           heatmap ? "with" : "without"
         } the heatmap`, async ({ page }) => {
           if (admin) await signIn(page);
           if (!heatmap) await withoutHeatmap(page);
           await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+          await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
           await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
           await page.goto("/?timeframe=all-time");
           await expect(
             page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
           ).toHaveCount(10);
+          await expect(
+            page.getByRole("region", { name: "Top albums" }).getByRole("listitem"),
+          ).toHaveCount(5);
           await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
           if (heatmap)
             await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
-          expect(await overviewHeight(page)).toBeLessThanOrEqual(viewport.height);
-          expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
-            viewport.height,
-          );
+          const height = await overviewHeight(page);
+          expect(Math.abs(height - want), `height ${String(height)}`).toBeLessThanOrEqual(1);
+          // It scrolls only by what it is over the window.
+          const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
+          expect(Math.abs(scroll - Math.max(viewport.height, height))).toBeLessThanOrEqual(1);
         });
       }
     }
@@ -388,7 +400,7 @@ test("the overview at 2560 × 1300 is the one at 1920 × 930, 4/3 larger", async
   }
 });
 
-// leadArt is a lead tile's art and its space (the tile), as boxes.
+// leadArt is a lead tile's art and its column (the list it is in), as boxes.
 // settle waits for the page's finite animations (the dialog's entrance) to end; a skeleton's pulse never does.
 async function settle(page: Page) {
   await page.evaluate(() =>
@@ -402,7 +414,7 @@ async function settle(page: Page) {
 }
 
 // Both are read in one frame, once the page's animations are done.
-async function leadArt(scope: Locator): Promise<{ art: Box; tile: Box }> {
+async function leadArt(scope: Locator): Promise<{ art: Box; column: Box }> {
   await settle(scope.page());
   return scope.locator("[data-lead]").evaluate((tile) => {
     const art = tile.querySelector("[data-lead-art]");
@@ -411,21 +423,20 @@ async function leadArt(scope: Locator): Promise<{ art: Box; tile: Box }> {
       const r = el.getBoundingClientRect();
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     };
-    return { art: box(art), tile: box(tile) };
+    const column = tile.closest("ol");
+    if (!column) throw new Error("no column");
+    return { art: box(art), column: box(column) };
   });
 }
 
-// expectLargestSquare: the art is square, within its tile, and as tall or as wide as the tile (docs/design.md, Lead
-// entry: the largest square that fits its space).
-function expectLargestSquare({ art, tile }: { art: Box; tile: Box }) {
+// expectFullWidthSquare: the art is square and exactly as wide as its column, at its top (docs/design.md, Lead entry:
+// no empty space beside it).
+function expectFullWidthSquare({ art, column }: { art: Box; column: Box }) {
   expect(Math.abs(art.width - art.height)).toBeLessThanOrEqual(0.5);
-  expect(art.x).toBeGreaterThanOrEqual(tile.x - 0.5);
-  expect(art.y).toBeGreaterThanOrEqual(tile.y - 0.5);
-  expect(art.x + art.width).toBeLessThanOrEqual(tile.x + tile.width + 0.5);
-  expect(art.y + art.height).toBeLessThanOrEqual(tile.y + tile.height + 0.5);
-  expect(
-    Math.min(Math.abs(art.height - tile.height), Math.abs(art.width - tile.width)),
-  ).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(art.x - column.x)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(art.width - column.width)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(art.y - column.y)).toBeLessThanOrEqual(0.5);
+  expect(art.width).toBeGreaterThan(300);
 }
 
 // leadContrasts measures the lowest contrast of each lead tile's text in scope over a white cover (docs/design.md,
@@ -642,6 +653,22 @@ async function fakeTracks(route: Route) {
     ],
   }));
   await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, tracks } });
+}
+
+// fakeReleases is a chart of 60 albums, each with its album artist (the sub-line every row has).
+async function fakeReleases(route: Route) {
+  const url = new URL(route.request().url());
+  const limit = Number(url.searchParams.get("limit") ?? "10");
+  const releases = Array.from({ length: limit }, (_, i) => ({
+    rank: i + 1,
+    id: i + 1,
+    name: `Album ${String(i + 1)}`,
+    plays: 100 - i,
+    durationMs: 0,
+    artist: { id: 1, name: "Album Artist" },
+    compilation: false,
+  }));
+  await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, releases } });
 }
 
 // artistsOf is a chart of total artists (fakeArtists: 60).
