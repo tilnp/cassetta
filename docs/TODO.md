@@ -3515,7 +3515,14 @@ Playwright tests), `make docker-test` green on 723ed5a. No API change; phones an
   rows' fixed text, 38.6 px of lines, still fits a 49.8 px row). Two nits fixed in docs/design.md: (2) the Modals
   section gave the dialog's 1,277.4 px as a column's width; (3) "below 1024 px (phones)" now says one column:
   tablets and phones. `make check` green (382 web tests, 144 Playwright tests).
-- **Next:** the owner's review and merge of PR #12.
+- **Split into two PRs** (owner, 2026-12-15): GitHub's "Rebase and merge" handles at most 100 commits, and PR #12
+  had 135 (GitHub reported it as "conflicts"; the commits replay onto `main` cleanly). PR #13
+  (https://github.com/tilnp/cassetta/pull/13, branch `feat/m8b-homepage-part1`) holds the first 100, up to e7a54ed
+  ("docs: owner review 7 done, handoff"; `make check` green on that commit in a clean worktree, 133 Playwright
+  tests). PR #12 now targets that branch and shows the remaining commits (owner reviews 8–12, the code review).
+- **Next:** the owner rebase-merges PR #13. Then I rebase `feat/m8b-homepage` onto the new `main` (dropping the
+  100 commits it now holds under new SHAs), force-push it with `--force-with-lease` (the owner's go-ahead,
+  2026-12-15), point PR #12 back at `main`, and the owner rebase-merges it.
 
 ## Iterations 2 and 3
 
