@@ -3116,7 +3116,7 @@ change.
   `SectionIndex.test.tsx` (called on the current link, `behavior` per reduced motion), e2e `settings-index.spec.ts`
   at 390 px (a tab partly out of the bar is fully inside after choosing it; a page loaded at its address shows its
   tab). Done: `make check` green.
-- [ ] L4 the dialog's columns 1 : 1 : 1, level by the row height: from 1024 px three equal columns of the dialog's
+- [x] L4 the dialog's columns 1 : 1 : 1, level by the row height: from 1024 px three equal columns of the dialog's
   body (a container), every row `(column + 0.5rem) / 6` so the square art (as wide as the column) and four rows are
   as tall as ten rows; the dialog stays 68.5 rem (at most the window less 4 rem). Tests: `styles/units.test.ts`,
   `TopModal.test.tsx` (the grid, the body a container), e2e `home.spec.ts` (equal columns, level, the rows, fits

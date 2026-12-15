@@ -82,18 +82,16 @@ describe("TopModal", () => {
     expect(within(dialog()).getByRole("button", { name: "Close" })).toHaveFocus();
   });
 
-  // docs/design.md ("Show more"): from 1024 px the first column is --lead wide (six rows less the 8 px under the art),
-  // the other two --wide (1.3 times it), narrowing only when the window is too narrow, so the three end level; the
-  // dialog is as wide as its columns (--top-width), never wider than the window less 4 rem.
-  it("sizes the dialog to its columns, 1 : 1.3 : 1.3", async () => {
+  // docs/design.md ("Show more"): from 1024 px three equal columns of the body, a container whose width sets the
+  // rows (index.css), so the three end level; the dialog --top-width wide, never wider than the window less 4 rem.
+  it("gives the dialog three equal columns", async () => {
     serveArtists(1204);
     renderOverview("/?timeframe=last-30-days&top=artists");
     await within(await screen.findByRole("dialog")).findByText("Artist 25");
     const grid = columns()[0]?.parentElement;
     expect(grid).toHaveAttribute("data-top-columns");
-    expect(grid).toHaveClass(
-      "lg:grid-cols-[var(--lead)_minmax(0,var(--wide))_minmax(0,var(--wide))]",
-    );
+    expect(grid).toHaveClass("lg:grid-cols-3");
+    expect(grid?.closest(".overflow-y-auto")).toHaveClass("@container");
     expect(dialog()).toHaveAttribute("data-top-dialog");
     expect(dialog()).toHaveClass("lg:w-(--top-width)", "lg:max-w-[calc(100%-4rem)]");
   });
