@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useEffect } from "react";
 import { useLocation } from "react-router";
 
 import { AppRoutes } from "../../AppRoutes";
@@ -332,6 +333,39 @@ describe("SettingsPage for a guest", () => {
     await typePassword();
     expect(await screen.findByRole("region", { name: "Sync with ListenBrainz" })).toBeVisible();
     expect(address().textContent).toBe("/settings/sync");
+  });
+
+  // After signing in, the form decides where to go: to setup while it isn't done, in one navigation, without opening
+  // the admin-only page first (which would unmount the form and drop its navigation).
+  it("goes straight to setup after signing in while setup isn't done", async () => {
+    server.use(
+      http.post("/api/session", () => {
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    useSetup(false);
+    useSettings();
+    useSyncs();
+    const visited: string[] = [];
+    function Visits() {
+      const { pathname } = useLocation();
+      useEffect(() => {
+        visited.push(pathname);
+      }, [pathname]);
+      return null;
+    }
+    renderAt(
+      signInTo("/settings/sync"),
+      <>
+        <AppRoutes />
+        <Visits />
+      </>,
+    );
+    await typePassword();
+    await waitFor(() => {
+      expect(visited).toEqual(["/settings/sign-in", "/setup"]);
+    });
   });
 
   it("says a wrong password on the Sign in tab", async () => {
