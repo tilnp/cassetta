@@ -86,11 +86,15 @@ body {
   }
 }
 
-/* The "Show more" dialog's columns (docs/design.md, "Show more"): rows of 3 rem, the first column six rows less the
-   8 px under its art, so the art and four rows end level with the other two columns' ten rows. */
-[data-top-columns] {
+/* The "Show more" dialog (docs/design.md, "Show more"): rows of 3 rem, the first column six rows less the 8 px under
+   its art, so the art and four rows end level with the other two columns' ten rows; those two 1.3 times the first
+   (the reference's lead column to its ten-row list); the dialog as wide as its columns, their two 24 px gaps and its
+   body's padding (2 × 20 px). */
+[data-top-dialog] {
   --row: 3rem;
   --lead: calc(6 * var(--row) - 0.5rem);
+  --wide: calc(1.3 * var(--lead));
+  --top-width: calc(var(--lead) + 2 * var(--wide) + 2 * 1.5rem + 2 * 1.25rem);
 }
 
 /* Visible focus for keyboard users on every interactive element (ADR-0005). */

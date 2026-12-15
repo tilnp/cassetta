@@ -32,10 +32,10 @@ const COLUMNS = [
 
 // Every list's #1 is the lead tile here, the tracks' too (on the overview the tracks' #1 is a row like the others),
 // its square as wide as the column. From 1024 px the columns sit side by side, the first --lead wide and the other
-// two sharing the rest, so the three end level (index.css sets --row and --lead); below, one scrollable column in
-// rank order.
+// two --wide (1.3 times it), narrower only in a window too narrow for the dialog's width, so the three end level
+// (index.css sets --row, --lead and --wide on the dialog); below, one scrollable column in rank order.
 const BODY =
-  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-[var(--lead)_minmax(0,1fr)_minmax(0,1fr)]";
+  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-[var(--lead)_minmax(0,var(--wide))_minmax(0,var(--wide))]";
 const COLUMN = "flex flex-col";
 
 function Column({ start, children }: { start: number; children: ReactNode }) {
@@ -132,10 +132,13 @@ function TopDialog({
   }, [onClose]);
 
   return (
+    // From 1024 px the dialog is as wide as its columns (--top-width, index.css), never wider than the window less
+    // 4 rem; at 768–1023 px the large modal with one column; full screen on a phone.
     <dialog
       ref={ref}
+      data-top-dialog
       aria-labelledby={`${id}-title`}
-      className="bg-surface text-fg shadow-float m-0 h-full max-h-none w-full max-w-none p-0 open:flex md:m-auto md:h-fit md:max-h-[calc(100dvh-4rem)] md:w-[calc(100%-4rem)] md:max-w-300 md:rounded-xl"
+      className="bg-surface text-fg shadow-float m-0 h-full max-h-none w-full max-w-none p-0 open:flex md:m-auto md:h-fit md:max-h-[calc(100dvh-4rem)] md:w-[calc(100%-4rem)] md:max-w-300 md:rounded-xl lg:w-(--top-width) lg:max-w-[calc(100%-4rem)]"
     >
       <div className="flex min-h-0 w-full flex-col">
         <div className="border-border flex items-center justify-between gap-3 border-b px-5 py-3">

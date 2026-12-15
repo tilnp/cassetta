@@ -292,8 +292,9 @@ labelled), its first column sticky.
 ### Modals
 
 Native `<dialog>` opened with `showModal()` (focus trap and inert background for free). Radius `xl`,
-`shadow-float`, the `scrim` with a 4 px backdrop blur behind. Widths: 480 px (confirm), 640 px (forms), 75 rem
-(large: the top lists' "Show more"). A header (title, close icon button), a scrolling body, a footer with the
+`shadow-float`, the `scrim` with a 4 px backdrop blur behind. Widths: 480 px (confirm), 640 px (forms), as wide
+as its columns (the top lists' "Show more": 68.5 rem, at most the window less 64 px; 75 rem with one column at
+768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
 actions right-aligned, primary last. Esc and the close button close it; a click on the scrim closes it only when
 nothing is unsaved. Focus returns to the control that opened it. On phones a modal is a bottom sheet, full width, up
 to 90 % of the height, with a grab handle; the large one is full screen.
@@ -359,9 +360,13 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
   the top 25 of that kind for the same timeframe, in three columns that end level: ranks 1–5 in the first (the lead
   tile with its big picture, as wide as the column, and four rows, for every list: the tracks' #1 gets the big
   picture here too, while on the overview it stays a row the size of the others), 6–15 in the second, 16–25 in the
-  third, every row with its rank. The first column is six rows less 8 px wide (280 px), the other two share the rest
-  (416 px each in the 75 rem dialog), so the square and four rows are as tall as ten rows (Lead entry). Fewer than 25
-  fill the columns in the same order.
+  third, every row with its rank. The dialog's width follows its columns (owner, 2026-12-15, review 6: not three
+  equal columns, nor two filling a fixed 75 rem): the first is six rows less 8 px wide (280 px), so the square and
+  four rows are as tall as ten 48 px rows (Lead entry); the other two are 1.3 times it (364 px), the reference's
+  lead column to its ten-row list (it has no such dialog; its overview's `1fr 1fr 1.3fr`); the dialog is their sum,
+  the two 24 px gaps and its body's 20 px padding: 1,096 px (68.5 rem), 577 px tall, at every window from 1,160 px
+  wide, so it fits 1920 × 930 and 2560 × 1300 with no scrolling. In a narrower window (1024–1159 px) it is the
+  window less 64 px and the two list columns narrow. Fewer than 25 fill the columns in the same order.
 - **URL state:** opening adds `top=artists` (`albums`, `tracks`) to the address, keeping the timeframe; back closes
   it, a reload or a shared link opens it. Closing (Esc, the close button, a click on the scrim) goes back when the
   page opened it, else removes the parameter in place. A `top` the viewer may not use (a guest without show more, a
