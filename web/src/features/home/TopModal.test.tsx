@@ -83,8 +83,10 @@ describe("TopModal", () => {
   });
 
   // docs/design.md ("Show more"): from 1024 px three equal columns of the body, a container whose width sets the
-  // rows (index.css), so the three end level; the dialog --top-width wide, never wider than the window less 4 rem.
-  it("gives the dialog three equal columns", async () => {
+  // rows (index.css), so the three end level; the dialog --top-width wide (from the window's height), never wider
+  // than the window less 4 rem; the header a fixed --top-head tall, which that width counts on (a touch screen's
+  // larger close button fits inside it).
+  it("gives the dialog three equal columns and a header of a known height", async () => {
     serveArtists(1204);
     renderOverview("/?timeframe=last-30-days&top=artists");
     await within(await screen.findByRole("dialog")).findByText("Artist 25");
@@ -94,6 +96,9 @@ describe("TopModal", () => {
     expect(grid?.closest(".overflow-y-auto")).toHaveClass("@container");
     expect(dialog()).toHaveAttribute("data-top-dialog");
     expect(dialog()).toHaveClass("lg:w-(--top-width)", "lg:max-w-[calc(100%-4rem)]");
+    const header = within(dialog()).getByRole("heading").parentElement;
+    expect(header).toHaveClass("h-(--top-head)", "shrink-0");
+    expect(header).not.toHaveClass("py-3");
   });
 
   // docs/design.md ("Show more"): in one column (below 1024 px) ranks 6 and 16 keep the separator above them like every

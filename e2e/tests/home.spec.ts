@@ -1020,13 +1020,14 @@ for (const viewport of [
     test.use({ viewport });
 
     // docs/design.md ("Show more"): three columns of equal height (5 | 10 | 10), the first the lead's width, on a
-    // desktop; full screen and one column on a phone.
+    // desktop, the dialog as large as the window's height allows; full screen and one column on a phone.
     test("its columns follow the screen", async ({ page }) => {
       await signIn(page);
       await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
       await page.goto("/?timeframe=all-time&top=artists");
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      await settle(page);
       const columns = await dialog
         .locator("ol")
         .evaluateAll((ols) => ols.map((ol) => ol.getBoundingClientRect().toJSON() as Box));
@@ -1035,18 +1036,19 @@ for (const viewport of [
       const box = await dialog.boundingBox();
       if (!box) throw new Error("no dialog");
       if (viewport.width >= 1024) {
-        // Three equal columns (336 px) in the 68.5 rem dialog: its body's padding and two gaps out (docs/design.md,
-        // "Show more").
-        expect(box.width).toBeCloseTo(1096, 0);
-        expect(first.width).toBeCloseTo(336, 0);
-        expect(second.width).toBeCloseTo(336, 0);
-        expect(third.width).toBeCloseTo(336, 0);
+        // Three equal columns of 0.6 × (1080 − 64 − 57 − 40) − 8 = 543.4 px (docs/design.md, "Show more"): the
+        // dialog three of them, two 24 px gaps and its body's 2 × 20 px padding wide, 32 px from the window's top
+        // and bottom.
+        expect(box.width).toBeCloseTo(1718.2, 0);
+        expect(first.width).toBeCloseTo(543.4, 0);
+        expect(second.width).toBeCloseTo(543.4, 0);
+        expect(third.width).toBeCloseTo(543.4, 0);
         expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
         expect(first.height).toBeCloseTo(second.height, 0);
         expect(third.height).toBeCloseTo(second.height, 0);
         expect(second.y).toBeCloseTo(first.y, 0);
-        // As tall as its content (the header and the columns), not stretched to the screen.
-        expect(box.height).toBeLessThan(viewport.height - 64 - 100);
+        expect(box.y).toBeCloseTo(32, 0);
+        expect(box.height).toBeCloseTo(viewport.height - 64, 0);
       } else {
         expect(box.width).toBeCloseTo(viewport.width, 0);
         expect(box.height).toBeCloseTo(viewport.height, 0);
@@ -1083,10 +1085,20 @@ for (const viewport of [
   });
 }
 
-// docs/design.md ("Show more"): in the maximized windows the dialog's three columns end level, for every list: the
-// first's square art (as wide as the column) and four rows are as tall as ten rows, every row a sixth of a column
-// and the 8 px under the art; the columns equal; the dialog fits the window, its body not scrolling.
-for (const viewport of DESKTOPS) {
+// TOP_COLUMN is a dialog column's width in each window (docs/design.md, "Show more"): as wide as the window's height
+// allows with 32 px above and below, 0.6 × (height − 64 − 57 − 40) − 8 (the header 57 px, the body's padding 40 px);
+// in a window too narrow for that, the window less 64 px, its padding and gaps (88 px), in thirds.
+const TOP_COLUMN: Record<string, number> = {
+  "1920 × 930": 453.4,
+  "2560 × 1300": 675.4,
+  "1920 × 1200": 589.3,
+};
+
+// docs/design.md ("Show more"): the dialog's three columns end level, for every list: the first's square art (as
+// wide as the column) and four rows are as tall as ten rows, every row a sixth of a column and the 8 px under the
+// art; the columns equal and as wide as the window allows (32 px margins); the dialog fits the window, its body
+// not scrolling. In the maximized windows the height bounds it; at 1920 × 1200 the width does.
+for (const viewport of [...DESKTOPS, { width: 1920, height: 1200 }]) {
   const size = `${String(viewport.width)} × ${String(viewport.height)}`;
   test(`the top 25's columns end level at ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -1101,9 +1113,16 @@ for (const viewport of DESKTOPS) {
       const [first, second, third] = columns as [ListEnd, ListEnd, ListEnd];
       expect(second.width, kind).toBeCloseTo(first.width, 1);
       expect(third.width, kind).toBeCloseTo(first.width, 1);
+      expect(first.width, kind).toBeCloseTo(TOP_COLUMN[size] ?? NaN, 0);
       const row = (first.width + 8) / 6;
       const box = await dialog.boundingBox();
-      expect(box && box.y >= 0 && box.y + box.height <= viewport.height, kind).toBe(true);
+      if (!box) throw new Error("no dialog");
+      expect(box.y >= 0 && box.y + box.height <= viewport.height, kind).toBe(true);
+      expect(box.x + box.width / 2, kind).toBeCloseTo(viewport.width / 2, 0);
+      // As large as the window allows: 32 px from its top and bottom, or from its sides.
+      const margin = size === "1920 × 1200" ? box.x : box.y;
+      expect(margin, kind).toBeCloseTo(32, 0);
+      expect(viewport.height - box.y - box.height, kind).toBeGreaterThanOrEqual(31.5);
       const body = await dialog.locator("[data-top-columns]").evaluate((el) => {
         // The body: the nearest ancestor that scrolls.
         let scroller = el.parentElement;
@@ -1127,6 +1146,31 @@ for (const viewport of DESKTOPS) {
     }
   });
 }
+
+// docs/design.md ("Show more"): the dialog never gets narrower than 21 rem columns (68.5 rem in all); a window too
+// short for those (1280 × 700) scrolls the body, the dialog 32 px from the window's top and bottom, the columns
+// still level.
+test("in a short window the top 25 keeps 21 rem columns and scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await signIn(page);
+  await fullLists(page);
+  await page.goto("/?timeframe=all-time&top=tracks");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("listitem")).toHaveCount(25);
+  const columns = await listEnds(dialog.locator("ol"));
+  expect(columns.map((c) => Math.round(c.width))).toEqual([336, 336, 336]);
+  for (const column of columns)
+    expect(Math.abs(column.last - (columns[0]?.last ?? NaN)), column.name).toBeLessThanOrEqual(1);
+  const box = await dialog.boundingBox();
+  expect(box?.width).toBeCloseTo(1096, 0);
+  expect(box?.y).toBeCloseTo(32, 0);
+  expect(box?.height).toBeCloseTo(700 - 64, 0);
+  const scroll = await dialog.locator("[data-top-columns]").evaluate((el) => {
+    const body = el.closest(".overflow-y-auto");
+    return body ? body.scrollHeight - body.clientHeight : NaN;
+  });
+  expect(scroll).toBeGreaterThan(20);
+});
 
 // ADR-0005: the overview's skeleton is its loaded layout. A list's length follows its data
 // (the export has 1 artist, the skeleton 10 rows), so a list card keeps its place and width, not its height; on a

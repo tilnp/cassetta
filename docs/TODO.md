@@ -3281,7 +3281,7 @@ The "Show more" dialog bigger, so long names are cut less; test first. Re-checke
 the loaded layout: its rows take the same `--row`), docs/design.md (updated in each slice); no API change. Phones
 unchanged.
 
-- [ ] P1 the dialog sized to the window, from 1024 px: its columns (still 1 : 1 : 1, the square art as wide as its
+- [x] P1 the dialog sized to the window, from 1024 px: its columns (still 1 : 1 : 1, the square art as wide as its
   column, every row `(column + 0.5rem) / 6`, so the three end level) as wide as the window's height allows with a
   2 rem margin above and below: column `0.6 × (100dvh − 4rem − header − 2.5rem) − 0.5rem`, the header a fixed
   `3.5rem + 1px`; the dialog three columns, two gaps and its padding wide, never wider than the window less 4 rem
@@ -3290,7 +3290,9 @@ unchanged.
   height), e2e `home.spec.ts`: at 1920 × 930 and 2560 × 1300 the columns' widths pinned, the dialog's top and bottom
   margins 32 px, equal, level, no scrolling, the art square (all three lists); a window bound by its width (1920 ×
   1200: the dialog the window less 64 px, level, fits); a short window (1280 × 700: 21 rem columns, the body
-  scrolls); 1920 × 1080 updated. Done: `make check` green; the widths in docs/design.md.
+  scrolls); 1920 × 1080 updated. Done: `make check` green; the widths in docs/design.md. Measured: at 1920 × 930
+  columns 453.4 px (were 336), rows 76.9 px, the dialog 1,448 × 866 px; at 2560 × 1300 columns 675.4 px, rows
+  113.9 px, the dialog 2,114 × 1,236 px; level, no scrolling.
 - [ ] P2 names that don't fit: the single-line ellipsis, the full name (and sub-line) in `title` for the hover, the
   full text in the accessible tree; rows and the lead tile's overlaid text. Tests: `TopList.test.tsx` (a row's and a
   lead's name and sub-line: the whole text, `title` the whole text, `truncate`), e2e `home.spec.ts` (a long name in
