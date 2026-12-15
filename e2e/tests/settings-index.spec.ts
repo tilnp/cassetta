@@ -113,3 +113,63 @@ test("a guest at an admin page signs in on Sign in and comes back to it", async 
   await expect(page).toHaveURL(/\/settings\/sync$/);
   await expect(page.getByRole("region", { name: "Sync with ListenBrainz" })).toBeVisible();
 });
+
+// tabRoom is each tab link's place in the row's visible box: "in" (fully inside), "part" or "out".
+function tabRoom(page: Page): Promise<Record<string, "in" | "part" | "out">> {
+  return page.getByRole("navigation", { name: "Settings sections" }).evaluate((nav) => {
+    const row = nav.querySelector("ul")?.getBoundingClientRect();
+    if (!row) throw new Error("no row");
+    return Object.fromEntries(
+      [...nav.querySelectorAll("a")].map((a) => {
+        const r = a.getBoundingClientRect();
+        const place =
+          r.left >= row.left - 0.5 && r.right <= row.right + 0.5
+            ? "in"
+            : r.right > row.left && r.left < row.right
+              ? "part"
+              : "out";
+        return [a.textContent ?? "", place];
+      }),
+    );
+  });
+}
+
+// docs/design.md (Settings): on a phone the tabs are a row that scrolls sideways; the chosen tab, by a tap or by its
+// address, is scrolled fully into the row.
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a tab partly out of the row is fully in it once chosen", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/settings/appearance");
+    const index = page.getByRole("navigation", { name: "Settings sections" });
+    await expect(index).toBeVisible();
+    const before = await tabRoom(page);
+    const partly = Object.entries(before).find(([, place]) => place === "part")?.[0];
+    if (!partly) throw new Error(`no tab partly out of the row: ${JSON.stringify(before)}`);
+    // A tap at the visible part, as a finger would (a locator's click scrolls it into view first).
+    const link = index.getByRole("link", { name: partly, exact: true });
+    const at = await link.evaluate((a) => {
+      const r = a.getBoundingClientRect();
+      const row = a.closest("ul")?.getBoundingClientRect();
+      if (!row) throw new Error("no row");
+      const left = Math.max(r.left, row.left);
+      const right = Math.min(r.right, row.right);
+      return { x: (left + right) / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.click(at.x, at.y);
+    await expect(page).toHaveURL(
+      new RegExp(`/settings/${partly.toLowerCase().replace(" ", "-")}$`),
+    );
+    await expect.poll(async () => (await tabRoom(page))[partly]).toBe("in");
+  });
+
+  test("a page opened by its address shows its tab in the row", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/settings/info");
+    await expect(page.getByRole("region", { name: "Info" })).toBeVisible();
+    await expect.poll(async () => (await tabRoom(page))["Info"]).toBe("in");
+    // The page itself doesn't scroll for it.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});

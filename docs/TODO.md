@@ -3111,7 +3111,7 @@ change.
   version, the link), e2e `home.spec.ts` (fit), `settings-index.spec.ts` (heights without the footer). Done:
   `make check` green. Measured (admin = guest): 1920 × 930 946.3 px with the heatmap (scrolls 16 px), 874.3 px
   without; 2560 × 1300 970.5 px and 898.5 px.
-- [ ] L3 the settings tab bar scrolls the current tab into view (phones: a horizontal row), on a tap, a key or the
+- [x] L3 the settings tab bar scrolls the current tab into view (phones: a horizontal row), on a tap, a key or the
   page's load: `scrollIntoView({ block: "nearest", inline: "nearest" })`, smooth unless reduced motion. Tests:
   `SectionIndex.test.tsx` (called on the current link, `behavior` per reduced motion), e2e `settings-index.spec.ts`
   at 390 px (a tab partly out of the bar is fully inside after choosing it; a page loaded at its address shows its

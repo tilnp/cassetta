@@ -508,7 +508,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   `/settings/timezone`, `/settings/guest-access`, `/settings/data`, `/settings/info`); a guest's: Appearance, Sign in
   (`/settings/sign-in`), Info; `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
   left (links to the tabs, the current one marked `aria-current="page"`), the tab's page on the right, max 48 rem; on
-  phones the index is a horizontal row of links under the title. The `h1` is "Settings"; the document title names
+  phones the index is a horizontal row of links under the title that scrolls sideways, and the current tab is
+  scrolled fully into it whenever it changes (a tap, a key, the page's load; `scrollIntoView` with `nearest`,
+  smooth unless reduced motion). The `h1` is "Settings"; the document title names
   the tab ("Sync · Settings · Cassetta"). A page is as tall as its own content: it scrolls only when
   that is taller than the window. Old links land on their page: `/settings#sync` → `/settings/sync` (each old
   section id; `#listenbrainz` → `/settings/account`), `/settings?job=N#data` → `/settings/data?job=N`, `/import` →

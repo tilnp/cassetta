@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 
 export interface Section {
@@ -5,8 +6,11 @@ export interface Section {
   label: string;
 }
 
-// SectionIndex links the settings' pages (docs/design.md, Settings): at the left from 1024 px up, a row above the
-// page on smaller screens; the current page is aria-current="page".
+// SectionIndex links the settings' tabs (docs/design.md, Settings): at the left from 1024 px up, a row above the
+// page on smaller screens; the current tab is aria-current="page". On a phone the row scrolls sideways, and the
+// current tab is scrolled fully into it whenever it changes (a tap, a key, the page's load): `nearest`, so nothing
+// moves when it is already in view; smoothly by the row's scroll-behavior, which reduced motion turns off
+// (index.css).
 export function SectionIndex({
   sections,
   current,
@@ -14,12 +18,17 @@ export function SectionIndex({
   sections: readonly Section[];
   current: string;
 }) {
+  const currentLink = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    currentLink.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current]);
   return (
     <nav aria-label="Settings sections" className="mb-4 lg:sticky lg:top-8 lg:mb-0 lg:self-start">
-      <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+      <ul className="-mx-1 flex scroll-smooth gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
         {sections.map(({ id, label }) => (
           <li key={id} className="shrink-0">
             <Link
+              ref={current === id ? currentLink : undefined}
               to={`/settings/${id}`}
               aria-current={current === id ? "page" : undefined}
               className="text-muted hover:text-fg hover:bg-surface-2 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent block rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap"
