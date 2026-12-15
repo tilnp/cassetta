@@ -898,10 +898,13 @@ for (const viewport of [
       const box = await dialog.boundingBox();
       if (!box) throw new Error("no dialog");
       if (viewport.width >= 1024) {
-        // The first column six rows less 8 px (280 px), the other two sharing the rest (docs/design.md, "Show more").
+        // The first column six rows less 8 px (280 px), the other two 1.3 times it (364 px), the dialog as wide as
+        // its columns, the gaps and its body's padding (docs/design.md, "Show more").
         expect(first.width).toBeCloseTo(280, 0);
-        expect(third.width).toBeCloseTo(second.width, 0);
-        expect(second.width).toBeGreaterThan(first.width);
+        expect(second.width).toBeCloseTo(364, 0);
+        expect(third.width).toBeCloseTo(364, 0);
+        expect(box.width).toBeCloseTo(280 + 2 * 364 + 2 * 24 + 2 * 20, 0);
+        expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
         expect(first.height).toBeCloseTo(second.height, 0);
         expect(third.height).toBeCloseTo(second.height, 0);
         expect(second.y).toBeCloseTo(first.y, 0);
@@ -920,7 +923,8 @@ for (const viewport of [
 }
 
 // docs/design.md ("Show more"): in the maximized windows the dialog's three columns end level, for every list: the
-// first's square art (as wide as the column) and four rows are as tall as ten rows.
+// first's square art (as wide as the column) and four rows are as tall as ten rows; the columns 1 : 1.3 : 1.3; the
+// dialog fits the window, its body not scrolling.
 for (const viewport of DESKTOPS) {
   const size = `${String(viewport.width)} × ${String(viewport.height)}`;
   test(`the top 25's columns end level at ${size}`, async ({ page }) => {
@@ -933,6 +937,19 @@ for (const viewport of DESKTOPS) {
       await expect(dialog.getByRole("listitem")).toHaveCount(25);
       const columns = await listEnds(dialog.locator("ol"));
       expect(columns, kind).toHaveLength(3);
+      const [first, second, third] = columns as [ListEnd, ListEnd, ListEnd];
+      expect(second.width / first.width, kind).toBeCloseTo(1.3, 2);
+      expect(third.width / first.width, kind).toBeCloseTo(1.3, 2);
+      const box = await dialog.boundingBox();
+      expect(box && box.y >= 0 && box.y + box.height <= viewport.height, kind).toBe(true);
+      const body = await dialog.locator("[data-top-columns]").evaluate((el) => {
+        // The body: the nearest ancestor that scrolls.
+        let scroller = el.parentElement;
+        while (scroller && getComputedStyle(scroller).overflowY !== "auto")
+          scroller = scroller.parentElement;
+        return scroller ? scroller.scrollHeight - scroller.clientHeight : NaN;
+      });
+      expect(body, kind).toBe(0);
       for (const column of columns) {
         expect(
           Math.abs(column.last - (columns[0]?.last ?? NaN)),

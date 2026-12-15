@@ -46,11 +46,18 @@ describe("sizes in rem", () => {
     expect(wide).toMatch(/--row:\s*var\(--track-row\);/);
   });
 
-  // docs/design.md ("Show more"): the dialog's rows are 3 rem; its first column six rows less the 8 px under the art.
-  it("the dialog's first column is six rows less the gap under the art", () => {
-    const columns = /\[data-top-columns\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(columns).toMatch(/--row:\s*3rem;/);
-    expect(columns).toMatch(/--lead:\s*calc\(6 \* var\(--row\) - 0\.5rem\);/);
+  // docs/design.md ("Show more"): the dialog's rows are 3 rem; its first column six rows less the 8 px under the art,
+  // the other two 1.3 times it (the reference's lead to list), the dialog as wide as its columns, two 24 px gaps and
+  // its body's padding (2 × 20 px).
+  it("the dialog's columns are 1 : 1.3 : 1.3 and set its width", () => {
+    const dialog = /\[data-top-dialog\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(dialog).toMatch(/--row:\s*3rem;/);
+    expect(dialog).toMatch(/--lead:\s*calc\(6 \* var\(--row\) - 0\.5rem\);/);
+    expect(dialog).toMatch(/--wide:\s*calc\(1\.3 \* var\(--lead\)\);/);
+    expect(dialog).toMatch(
+      /--top-width:\s*calc\(var\(--lead\) \+ 2 \* var\(--wide\) \+ 2 \* 1\.5rem \+ 2 \* 1\.25rem\);/,
+    );
+    expect(css).not.toMatch(/\[data-top-columns\]\s*\{/);
   });
 
   it("the radii are rem", () => {

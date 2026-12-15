@@ -3032,12 +3032,14 @@ docs/design.md (updated in each slice); no API change.
   at 1920 × 930 390.3 : 390.3 : 507.4 px, tracks' rows 55.6 px, the overview 986.3 px with the heatmap (56 px over;
   the fit test pins that bound) and 914.3 px without; at 2560 × 1300 414.5 : 414.5 : 538.9 px, rows 58.1 px,
   1,010.5 px and 938.5 px (fits).
-- [ ] K2 the dialog sized to its columns, 1 : 1.3 : 1.3: from 1024 px the first column (the lead square and four
+- [x] K2 the dialog sized to its columns, 1 : 1.3 : 1.3: from 1024 px the first column (the lead square and four
   rows) six rows less the 8 px under the art (280 px), the other two 1.3 × that (364 px), rows 48 px, the dialog as
   wide as its columns and padding (68.5 rem) and never wider than the window less 4 rem (then the two list columns
   narrow). Tests: `styles/units.test.ts`, `TopModal.test.tsx` (the grid and the dialog's width), e2e `home.spec.ts`:
   at 1920 × 1080 the columns 280 : 364 : 364 and the dialog 1,096 px; level at 1920 × 930 and 2560 × 1300 for each
-  list; fits both windows. Done: `make check` green.
+  list; fits both windows. Done: `make check` green. Measured: 1,096 × 577 px, 280 : 364 : 364, at 1920 × 930 and
+  2560 × 1300 (centred, no scrolling); in a 1,100 px window 1,036 px, 280 : 334 : 334; at 1,024 px 960 px,
+  280 : 296 : 296, level in each.
 - [ ] K3 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs,
   each beside the reference; `local/screenshots/m8b-redesign/51-…` on), the measured sizes in docs/design.md,
   handoff (code review still pending).

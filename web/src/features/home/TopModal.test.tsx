@@ -83,14 +83,19 @@ describe("TopModal", () => {
   });
 
   // docs/design.md ("Show more"): from 1024 px the first column is --lead wide (six rows less the 8 px under the art),
-  // the other two share the rest, so the three end level; the skeleton's columns are the same grid.
-  it("gives the first column the lead's width and the other two the rest", async () => {
+  // the other two --wide (1.3 times it), narrowing only when the window is too narrow, so the three end level; the
+  // dialog is as wide as its columns (--top-width), never wider than the window less 4 rem.
+  it("sizes the dialog to its columns, 1 : 1.3 : 1.3", async () => {
     serveArtists(1204);
     renderOverview("/?timeframe=last-30-days&top=artists");
     await within(await screen.findByRole("dialog")).findByText("Artist 25");
     const grid = columns()[0]?.parentElement;
     expect(grid).toHaveAttribute("data-top-columns");
-    expect(grid).toHaveClass("lg:grid-cols-[var(--lead)_minmax(0,1fr)_minmax(0,1fr)]");
+    expect(grid).toHaveClass(
+      "lg:grid-cols-[var(--lead)_minmax(0,var(--wide))_minmax(0,var(--wide))]",
+    );
+    expect(dialog()).toHaveAttribute("data-top-dialog");
+    expect(dialog()).toHaveClass("lg:w-(--top-width)", "lg:max-w-[calc(100%-4rem)]");
   });
 
   it("opens from Show more and closes with the close button, back in history, focus on Show more", async () => {
