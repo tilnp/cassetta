@@ -104,12 +104,22 @@ export function initials(name: string): string {
     .toUpperCase();
 }
 
+// A ranked row's parts (docs/design.md, Ranked list rows): the overview's sizes, which the "Show more" dialog's
+// columns scale with their rows from 1024 px (index.css): the thumbnail --row-art, every other size in --row-rem (a
+// rem of the overview's 3.5 rem track row). Nothing sets them elsewhere, so the fallbacks are the overview's sizes:
+// a 40 px thumbnail, rank 12 px in 20 px, name 14 px, sub-line, plays and initials 13 px, gap 12 px, padding 4 px.
+const ROW_ART = "size-[var(--row-art,2.5rem)] rounded-sm";
+const ROW_RANK = "w-[calc(1.25*var(--row-rem,1rem))] shrink-0";
+const TEXT_XS = "text-[length:calc(0.75*var(--row-rem,1rem))]";
+const TEXT_SM = "text-[length:calc(0.8125*var(--row-rem,1rem))]";
+const TEXT_BASE = "text-[length:calc(0.875*var(--row-rem,1rem))]";
+
 function Cover({ name, lead }: { name: string; lead?: boolean }) {
   return (
     <span
       aria-hidden="true"
       className={`bg-surface-2 text-muted grid shrink-0 place-items-center font-semibold ${
-        lead ? "absolute inset-0 text-3xl" : "size-10 rounded-sm text-[0.8125rem]"
+        lead ? "absolute inset-0 text-3xl" : `${ROW_ART} ${TEXT_SM}`
       }`}
     >
       {initials(name)}
@@ -127,10 +137,12 @@ function plays(n: number): string {
 }
 
 // ROW is a ranked row's box (docs/design.md, Ranked list rows): exactly --row tall (3 rem where nothing sets it), the
-// border between rows inside it, so a column of rows has a known length and the lists end level. A list's first row
-// has none; a row that `continues` the list from another column (the dialog's ranks 6 and 16) keeps it while the
-// columns are one (below 1024 px), so every pair of adjacent entries has the same separator.
-const ROW = "border-border flex h-[var(--row,3rem)] items-center gap-3 border-t px-1";
+// border between rows inside it, so a column of rows has a known length and the lists end level; its parts centred
+// in it, the gap and padding in --row-rem. A list's first row has none; a row that `continues` the list from another
+// column (the dialog's ranks 6 and 16) keeps it while the columns are one (below 1024 px), so every pair of adjacent
+// entries has the same separator.
+const ROW =
+  "border-border flex h-[var(--row,3rem)] items-center gap-[calc(0.75*var(--row-rem,1rem))] border-t px-[calc(0.25*var(--row-rem,1rem))]";
 const rowClass = (continues: boolean) =>
   `${ROW} ${continues ? "lg:border-t-0" : "first:border-t-0"}`;
 
@@ -156,23 +168,23 @@ export function RankedRow({
       {ranked && (
         <span
           data-rank
-          className={`w-5 shrink-0 text-right text-[0.75rem] font-medium ${row.rank === 1 ? "text-accent" : "text-muted"}`}
+          className={`${ROW_RANK} text-right ${TEXT_XS} font-medium ${row.rank === 1 ? "text-accent" : "text-muted"}`}
         >
           {rank(row.rank)}
         </span>
       )}
       <Cover name={row.name} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium" title={row.name}>
+        <span className={`truncate ${TEXT_BASE} font-medium`} title={row.name}>
           {row.name}
         </span>
         {row.sub && (
-          <span className="text-muted truncate text-[0.8125rem]" title={row.sub}>
+          <span className={`text-muted truncate ${TEXT_SM}`} title={row.sub}>
             {row.sub}
           </span>
         )}
       </span>
-      <span className="shrink-0 text-[0.8125rem]">{plays(row.plays)}</span>
+      <span className={`shrink-0 ${TEXT_SM}`}>{plays(row.plays)}</span>
     </li>
   );
 }
@@ -221,13 +233,13 @@ export function RowSkeleton({
 }) {
   return (
     <li aria-hidden="true" className={rowClass(continues)}>
-      {ranked && <span data-rank className="w-5 shrink-0" />}
-      <Skeleton name="top-row" className="size-10 rounded-sm" />
-      <span className="flex flex-1 flex-col gap-1.5">
-        <Skeleton className="h-3.5 w-3/5" />
-        <Skeleton className="h-3 w-2/5" />
+      {ranked && <span data-rank className={ROW_RANK} />}
+      <Skeleton name="top-row" className={ROW_ART} />
+      <span className="flex flex-1 flex-col gap-[calc(0.375*var(--row-rem,1rem))]">
+        <Skeleton className="h-[calc(0.875*var(--row-rem,1rem))] w-3/5" />
+        <Skeleton className="h-[calc(0.75*var(--row-rem,1rem))] w-2/5" />
       </span>
-      <Skeleton className="h-3 w-8" />
+      <Skeleton className="h-[calc(0.75*var(--row-rem,1rem))] w-[calc(2*var(--row-rem,1rem))]" />
     </li>
   );
 }

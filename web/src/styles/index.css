@@ -105,9 +105,15 @@ body {
   --top-width: calc(3 * var(--top-column) + 5.5rem);
 }
 
+/* From 1024 px the dialog's rows are the overview's rows scaled up (docs/design.md, Ranked list rows): a square
+   thumbnail 0.8 × the row (2.5–4 rem), every other part (rank, name, sub-line, plays, initials, gap, padding) the
+   overview's track-row size in --row-rem, a rem of a 3.5 rem row (the overview's 55.6 px at 1920 px), the row clamped
+   to 3.5–5 rem, so never smaller than the overview's. Its rows are in a container's units (--row, 100cqw). */
 @media (width >= 64rem) {
   [data-top-dialog] [data-top-columns] {
     --row: calc(((100cqw - 3rem) / 3 + 0.5rem) / 6);
+    --row-art: clamp(2.5rem, 0.8 * var(--row), 4rem);
+    --row-rem: calc(clamp(3.5rem, var(--row), 5rem) / 3.5);
   }
 }
 

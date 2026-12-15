@@ -292,6 +292,58 @@ describe("row height", () => {
   });
 });
 
+// docs/design.md (Ranked list rows, "Show more"): a row's parts take their sizes from --row-art (the thumbnail) and
+// --row-rem (the rest, in the overview's rem), which only the dialog's columns set from 1024 px; elsewhere the
+// fallbacks are the overview's sizes: 40 px thumbnail, rank 12 px in 20 px, name 14 px, sub-line and plays 13 px,
+// gap 12 px, padding 4 px.
+describe("row parts", () => {
+  const rem = (n: number) => `calc(${String(n)}*var(--row-rem,1rem))`;
+
+  it("scale with the row's variables, the overview's sizes their fallbacks", async () => {
+    const track = (rank: number) => ({
+      rank,
+      id: rank,
+      name: `Track ${String(rank)}`,
+      plays: 10 - rank,
+      durationMs: 0,
+      artist: { id: 9, name: "Artist" },
+      credit: [{ id: 9, name: "Artist" }],
+    });
+    server.use(
+      http.get("/api/stats/top-tracks", () =>
+        HttpResponse.json({ timeframe: tf, total: 2, tracks: [track(1), track(2)] }),
+      ),
+    );
+    renderAt("/", <TopList kind="tracks" timeframe={month} />);
+    const region = card("Top tracks");
+    await within(region).findByText("Track 2");
+    const row = within(region).getAllByRole("listitem")[1];
+    if (!row) throw new Error("no row");
+    expect(row).toHaveClass(`gap-[${rem(0.75)}]`, `px-[${rem(0.25)}]`);
+    const [rank, art, text, count] = Array.from(row.children);
+    expect(rank).toHaveClass(`w-[${rem(1.25)}]`, `text-[length:${rem(0.75)}]`);
+    expect(art).toHaveClass("size-[var(--row-art,2.5rem)]", `text-[length:${rem(0.8125)}]`);
+    const [name, sub] = Array.from(text?.children ?? []);
+    expect(name).toHaveClass(`text-[length:${rem(0.875)}]`);
+    expect(sub).toHaveClass(`text-[length:${rem(0.8125)}]`);
+    expect(count).toHaveClass(`text-[length:${rem(0.8125)}]`);
+  });
+
+  it("are the same in the skeleton's rows", () => {
+    server.use(http.get("/api/stats/top-tracks", () => new Promise<never>(() => undefined)));
+    renderAt("/", <TopList kind="tracks" timeframe={month} />);
+    const art = card("Top tracks").querySelector("[data-skeleton='top-row']");
+    const row = art?.closest("li");
+    expect(row).toHaveClass(`gap-[${rem(0.75)}]`, `px-[${rem(0.25)}]`);
+    expect(row?.querySelector("[data-rank]")).toHaveClass(`w-[${rem(1.25)}]`);
+    expect(art).toHaveClass("size-[var(--row-art,2.5rem)]");
+    const [name, sub] = Array.from(art?.nextElementSibling?.children ?? []);
+    expect(name).toHaveClass(`h-[${rem(0.875)}]`);
+    expect(sub).toHaveClass(`h-[${rem(0.75)}]`);
+    expect(row?.lastElementChild).toHaveClass(`h-[${rem(0.75)}]`, `w-[${rem(2)}]`);
+  });
+});
+
 describe("initials", () => {
   it("are the first letters of the first two words", () => {
     expect(initials("OneRepublic")).toBe("O");

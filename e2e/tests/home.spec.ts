@@ -1251,6 +1251,161 @@ test("a long name in the top 25 is cut, its full text on hover and in the access
   }
 });
 
+// RowParts is a ranked row's measured parts (docs/design.md, Ranked list rows): its height, padding and gap, the
+// thumbnail's box and its centre's offset from the row's, and the font sizes of the rank, name, sub-line and plays
+// (the name's line height too). A skeleton row has no text: its bars' heights instead.
+interface RowParts {
+  row: number;
+  pad: number;
+  gap: number;
+  art: { width: number; height: number; offset: number };
+  rank: { width: number; font: number } | null;
+  name: number;
+  nameLine: number;
+  sub: number;
+  plays: number;
+}
+
+async function rowParts(row: Locator): Promise<RowParts> {
+  return row.evaluate((li) => {
+    const box = (el: Element) => el.getBoundingClientRect();
+    const font = (el: Element | null | undefined) =>
+      el ? parseFloat(getComputedStyle(el).fontSize) : NaN;
+    const height = (el: Element | null | undefined) => (el ? box(el).height : NaN);
+    const style = getComputedStyle(li);
+    const skeleton = li.querySelector("[data-skeleton='top-row']");
+    const art = skeleton ?? li.querySelector(":scope > [aria-hidden='true']");
+    if (!art) throw new Error("no thumbnail");
+    const rank = li.querySelector("[data-rank]");
+    const text = li.querySelector(":scope > .flex-col");
+    const last = li.lastElementChild;
+    const centre = (el: Element) => box(el).y + box(el).height / 2;
+    return {
+      row: box(li).height,
+      pad: parseFloat(style.paddingLeft),
+      gap: parseFloat(style.columnGap),
+      art: { width: box(art).width, height: box(art).height, offset: centre(art) - centre(li) },
+      rank: rank ? { width: box(rank).width, font: font(rank) } : null,
+      // A skeleton's bars stand in for the text: the name's bar its font size tall, the others the rank's.
+      name: skeleton ? height(text?.children[0]) : font(text?.children[0]),
+      nameLine: skeleton ? NaN : parseFloat(getComputedStyle(text?.children[0] ?? li).lineHeight),
+      sub: skeleton ? height(text?.children[1]) : font(text?.children[1]),
+      plays: skeleton ? height(last) : font(last),
+    };
+  });
+}
+
+// docs/design.md (Ranked list rows, "Show more"): from 1024 px the dialog's rows are the overview's rows scaled up
+// with the row: a square thumbnail 0.8 × the row, vertically centred, and the rank, name, sub-line, plays, gap and
+// padding the overview's track-row sizes × row / 56 px (the row clamped to 56–80 px). At 1920 × 930 a row is
+// (420 + 8) / 6 = 71.3 px: the thumbnail 57.1 px, name 17.8 px, sub-line and plays 16.6 px, rank 15.3 px in
+// 25.5 px, gap 15.3 px, padding 5.1 px. Its skeleton's rows the same; the overview's and a phone's rows keep the
+// overview's sizes (40 px, 14 px, 13 px, 12 px, gap 12 px, padding 4 px).
+test.describe("the top 25's rows at 1920 × 930", () => {
+  test.use({ viewport: { width: 1920, height: 930 } });
+  const row = 428 / 6;
+  const k = row / 56;
+
+  function expectScaled(parts: RowParts, what: string, skeleton = false) {
+    expect(parts.row, what).toBeCloseTo(row, 1);
+    expect(parts.art.width, what).toBeCloseTo(0.8 * row, 1);
+    expect(parts.art.height, what).toBeCloseTo(0.8 * row, 1);
+    expect(Math.abs(parts.art.offset), what).toBeLessThanOrEqual(0.5);
+    expect(parts.pad, what).toBeCloseTo(4 * k, 1);
+    expect(parts.gap, what).toBeCloseTo(12 * k, 1);
+    expect(parts.rank?.width, what).toBeCloseTo(20 * k, 1);
+    expect(parts.name, what).toBeCloseTo(14 * k, 1);
+    // An artist has no sub-line.
+    if (what.startsWith("artists")) expect(parts.sub, what).toBeNaN();
+    else expect(parts.sub, what).toBeCloseTo((skeleton ? 12 : 13) * k, 1);
+    expect(parts.plays, what).toBeCloseTo((skeleton ? 12 : 13) * k, 1);
+    if (!skeleton) {
+      expect(parts.rank?.font, what).toBeCloseTo(12 * k, 1);
+      // The overview's 14 px over 20 px, scaled.
+      expect(parts.nameLine, what).toBeCloseTo(20 * k, 1);
+    }
+  }
+
+  test("are the overview's rows scaled up, every list", async ({ page }) => {
+    await signIn(page);
+    await fullLists(page);
+    for (const kind of ["artists", "albums", "tracks"]) {
+      await page.goto(`/?timeframe=all-time&top=${kind}`);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      await settle(page);
+      for (const n of [1, 6, 24])
+        expectScaled(
+          await rowParts(dialog.getByRole("listitem").nth(n)),
+          `${kind} ${String(n + 1)}`,
+        );
+    }
+  });
+
+  test("their skeleton's rows are the same", async ({ page }) => {
+    await signIn(page);
+    // Never answered: the dialog keeps its skeleton.
+    await page.route(/\/api\/stats\/top-tracks\?/, () => undefined);
+    await page.goto("/?timeframe=all-time&top=tracks");
+    const dialog = page.getByRole("dialog");
+    const rows = dialog.locator("li:has([data-skeleton='top-row'])");
+    await expect(rows).toHaveCount(24);
+    for (const n of [0, 4, 23])
+      expectScaled(await rowParts(rows.nth(n)), `skeleton ${String(n)}`, true);
+  });
+
+  test("the overview's rows keep their sizes", async ({ page }) => {
+    await signIn(page);
+    await fullLists(page);
+    await page.goto("/?timeframe=all-time");
+    await expectFullLists(page);
+    for (const name of ["Top artists", "Top tracks"]) {
+      const parts = await rowParts(page.getByRole("region", { name }).getByRole("listitem").nth(2));
+      expect(parts.art, name).toEqual(expect.objectContaining({ width: 40, height: 40 }));
+      expect(
+        { pad: parts.pad, gap: parts.gap, name: parts.name, plays: parts.plays },
+        name,
+      ).toEqual({
+        pad: 4,
+        gap: 12,
+        name: 14,
+        plays: 13,
+      });
+    }
+  });
+});
+
+test.describe("the top 25's rows on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("keep the overview's sizes", async ({ page }) => {
+    await signIn(page);
+    await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+    await page.goto("/?timeframe=all-time&top=artists");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(25);
+    const parts = await rowParts(dialog.getByRole("listitem").nth(6));
+    expect(parts.art).toEqual(expect.objectContaining({ width: 40, height: 40 }));
+    expect({
+      row: parts.row,
+      pad: parts.pad,
+      gap: parts.gap,
+      rank: parts.rank,
+      name: parts.name,
+      nameLine: parts.nameLine,
+      plays: parts.plays,
+    }).toEqual({
+      row: 48,
+      pad: 4,
+      gap: 12,
+      rank: { width: 20, font: 12 },
+      name: 14,
+      nameLine: 20,
+      plays: 13,
+    });
+  });
+});
+
 // docs/design.md ("Show more"): the dialog never gets narrower than 21 rem columns (68.5 rem in all); a window too
 // short for those (1280 × 700) scrolls the body, the dialog 32 px from the window's top and bottom, the columns
 // still level.

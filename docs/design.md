@@ -278,6 +278,15 @@ labelled), its first column sticky.
   the "Show more" dialog's three columns every row is a sixth of a column and the 8 px under the art (71.3 px at
   1920 × 930, 75.3 px at 2560 × 1300; "Show more"). Hover
   `surface-2`.
+- **In the "Show more" dialog** (owner, 2026-12-15, review 11), from 1024 px, the rows are the overview's rows
+  scaled up with their height: a square thumbnail 0.8 × the row (2.5–4 rem; 57.1 px in a 71.3 px row at
+  1920 × 930), vertically centred, and the rank, name, sub-line, plays, initials, gap and padding the overview's
+  track-row sizes × row / 56 px (the overview's track rows are 55.6 px at 1920 px; the row clamped to 56–80 px, so
+  never smaller than the overview's): at 1920 × 930 name 17.8 px, sub-line and plays 16.6 px, rank 15.3 px in
+  25.5 px, gap 15.3 px, padding 5.1 px. The thumbnail keeps radius `sm`. Measured on the overview: the top tracks'
+  thumbnail is 0.72 of its row (0.69 at 2560 px), the artists' and albums' 0.83; 0.8 is the owner's target between
+  them. In container units (the rows follow the dialog's body); the skeleton's rows take the same sizes. On the
+  overview and below 1024 px (phones) the sizes are unchanged. (index.css: `--row-art`, `--row-rem`.)
 - **Long names** (owner, 2026-12-15, review 9): a name or sub-line that doesn't fit keeps one line and ends in an
   ellipsis (CSS only: the text itself stays whole); its full text is in `title`, so a desktop shows it on hover, and
   screen readers read the whole text, once (the `title` adds no second announcement; e2e `home.spec.ts`). The lead
