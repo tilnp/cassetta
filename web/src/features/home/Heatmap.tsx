@@ -4,10 +4,10 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 
 import type { Schemas } from "../../api/client";
 import { Card, Skeleton } from "../../components/ui";
@@ -132,17 +132,55 @@ const KEYS: Record<string, (i: number, d: Day) => number> = {
   End: (i, d) => i + (6 - d.weekday),
 };
 
-// tipPlace keeps the tooltip over the grid's block: above its day, below one in the top two rows; centred on it, but
-// starting at its left edge in the first eight weeks and ending at its right edge in the last eight. The grid starts
-// 32 px in (the weekday labels). In rem, like the cells.
-function tipPlace(day: Day, lastWeek: number): CSSProperties {
-  const x = LABELS + day.week * CELL;
-  const top = day.weekday < 2 ? (day.weekday + 1) * CELL + 2 : day.weekday * CELL - 30;
-  // Up to about 210 px wide: centred, it would overflow the first five weeks' and the last eight's sides.
-  if (day.week < 8) return { left: rem(x), top: rem(top), transform: "none" };
-  if (day.week > lastWeek - 8)
-    return { left: rem(x + 11), top: rem(top), transform: "translateX(-100%)" };
-  return { left: rem(x + 5), top: rem(top), transform: "translateX(-50%)" };
+// tipPlays is the tooltip's second line: the plays with their unit ("1,234 plays", "1 play", "0 plays").
+function tipPlays(n: number): string {
+  return `${formatCount(n)} ${n === 1 ? "play" : "plays"}`;
+}
+
+const TIP_GAP = 6; // between the square and the tooltip
+const TIP_MARGIN = 8; // the least room between the tooltip and the window's edge
+
+// Tip is a day's tooltip (docs/design.md, Heatmap; as in the reference): in the page's body and fixed, so no card
+// clips it; over its square (above it, below only without room there), centred on it but kept inside the window;
+// placed again on scroll and resize. Two lines: the date without its weekday, the plays. It ignores the pointer;
+// the square's accessible name carries the same and the weekday.
+function Tip({ day, anchorId }: { day: Day; anchorId: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tip = ref.current;
+    if (!tip) return;
+    const place = () => {
+      const cell = document.getElementById(anchorId);
+      if (!cell) return;
+      const r = cell.getBoundingClientRect();
+      const w = tip.offsetWidth;
+      const h = tip.offsetHeight;
+      const above = r.top - TIP_GAP - h;
+      const top = above >= TIP_MARGIN ? above : r.bottom + TIP_GAP;
+      const right = document.documentElement.clientWidth - TIP_MARGIN - w;
+      const left = Math.max(TIP_MARGIN, Math.min(r.left + r.width / 2 - w / 2, right));
+      tip.style.left = `${String(left)}px`;
+      tip.style.top = `${String(top)}px`;
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [anchorId, day.date, day.plays]);
+  return createPortal(
+    <div
+      ref={ref}
+      role="tooltip"
+      className="bg-fg text-bg shadow-float pointer-events-none fixed top-0 left-0 z-50 rounded-md px-2 py-1 text-center text-[0.75rem] leading-4 whitespace-nowrap"
+    >
+      <div className="font-semibold">{formatDay(day.date)}</div>
+      <div>{tipPlays(day.plays)}</div>
+    </div>,
+    document.body,
+  );
 }
 
 function daysText(n: number): string {
@@ -196,10 +234,17 @@ export function Heatmap({
   }
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState<number | null>(null);
+  // dismissed: Esc closed the tooltip; the next move, hover, tap or focus brings it back.
+  const [dismissed, setDismissed] = useState(false);
   const id = useId();
   const gridRef = useRef<HTMLDivElement>(null);
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Escape") {
+      if (shown !== null) e.preventDefault();
+      setDismissed(true);
+      return;
+    }
     const move = KEYS[e.key];
     const current = cells[active];
     if (!move || !current) return;
@@ -209,12 +254,13 @@ export function Heatmap({
     const next = e.key === "End" ? Math.min(to, cells.length - 1) : to;
     if (next < 0 || next >= cells.length) return;
     setActive(next);
+    setDismissed(false);
   }
 
   const rows = WEEKDAYS.map((_, wd) =>
     cells.map((d, i) => [d, i] as const).filter(([d]) => d.weekday === wd),
   );
-  const shown = hovered ?? (focused ? active : null);
+  const shown = dismissed ? null : (hovered ?? (focused ? active : null));
   const tip = shown === null ? undefined : cells[shown];
   const cellId = (i: number) => `${id}-day-${String(i)}`;
 
@@ -244,6 +290,7 @@ export function Heatmap({
               onKeyDown={onKeyDown}
               onFocus={() => {
                 setFocused(true);
+                setDismissed(false);
               }}
               onBlur={() => {
                 setFocused(false);
@@ -268,10 +315,12 @@ export function Heatmap({
                         // A click picks the day and keeps focus on the grid (one tab stop).
                         e.preventDefault();
                         setActive(i);
+                        setDismissed(false);
                         gridRef.current?.focus();
                       }}
                       onMouseEnter={() => {
                         setHovered(i);
+                        setDismissed(false);
                       }}
                       className={`block size-[0.6875rem] rounded-[0.125rem] ${LEVEL_CLASS[d.level] ?? ""} ${
                         focused && i === active ? "outline-focus outline-2 outline-offset-1" : ""
@@ -282,15 +331,7 @@ export function Heatmap({
               ))}
             </div>
           </div>
-          {tip && (
-            <div
-              role="tooltip"
-              className="bg-fg text-bg shadow-float pointer-events-none absolute z-10 rounded-md px-2 py-1 text-[0.75rem] whitespace-nowrap"
-              style={tipPlace(tip, cells.at(-1)?.week ?? 0)}
-            >
-              {formatDay(tip.date, true)} · {playsText(tip.plays)}
-            </div>
-          )}
+          {tip && shown !== null && <Tip day={tip} anchorId={cellId(shown)} />}
           <Footer current={current} />
         </div>
       </div>

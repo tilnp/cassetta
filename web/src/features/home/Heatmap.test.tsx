@@ -210,39 +210,57 @@ describe("Heatmap", () => {
     expect(active()).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
   });
 
-  it("shows the focused or hovered day in a tooltip", async () => {
+  // docs/design.md (Heatmap): the tooltip has two lines, the date without its weekday and the plays; the day's
+  // accessible name keeps everything, the weekday included.
+  const lines = () => [...screen.getByRole("tooltip").children].map((line) => line.textContent);
+
+  it("shows the focused or hovered day in a tooltip: its date, then its plays", async () => {
     render(<Heatmap days={days} today={TODAY} />);
     expect(screen.queryByRole("tooltip")).toBeNull();
     act(() => {
       grid().focus();
     });
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Sun, 13 Dec 2026 · 40 plays");
+    expect(lines()).toEqual(["13 Dec 2026", "40 plays"]);
+    expect(active()).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
     await userEvent.keyboard("{ArrowUp}");
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Sat, 12 Dec 2026 · no plays");
+    expect(lines()).toEqual(["12 Dec 2026", "0 plays"]);
     fireEvent.mouseEnter(screen.getByRole("gridcell", { name: "Mon, 7 Dec 2026: 3 plays" }));
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Mon, 7 Dec 2026 · 3 plays");
+    expect(lines()).toEqual(["7 Dec 2026", "3 plays"]);
+    fireEvent.mouseEnter(screen.getByRole("gridcell", { name: "Mon, 8 Dec 2025: 1 play" }));
+    expect(lines()).toEqual(["8 Dec 2025", "1 play"]);
   });
 
-  it("keeps the tooltip inside the grid: below a top row's day, inward at either end", () => {
+  // It floats above the page, so the card never clips it (placed by the day's box on the screen, checked in e2e).
+  it("puts the tooltip in the page's body, outside the card", () => {
     render(<Heatmap days={days} today={TODAY} />);
-    const tip = (name: string) => {
-      fireEvent.mouseEnter(screen.getByRole("gridcell", { name }));
-      return screen.getByRole("tooltip").style;
-    };
-    // Monday 8 Dec 2025: the first week's top row.
-    let style = tip("Mon, 8 Dec 2025: 1 play");
-    expect(parseFloat(style.top)).toBeGreaterThanOrEqual(0);
-    expect(style.transform).toBe("none");
-    // Sunday 13 Dec 2026: the last week, bottom row: above it, ending at its right edge.
-    style = tip("Sun, 13 Dec 2026: 40 plays");
-    expect(parseFloat(style.top)).toBeGreaterThanOrEqual(0);
-    expect(style.transform).toBe("translateX(-100%)");
-    // A tooltip is up to about 210 px wide: centring it overflows the first five weeks and the last eight.
-    expect(tip("Mon, 12 Jan 2026: no plays").transform).toBe("none"); // week 5
-    expect(tip("Mon, 2 Nov 2026: no plays").transform).toBe("translateX(-100%)"); // week 47
-    // A middle week: centred above.
-    style = tip("Mon, 1 Jun 2026: 2 plays");
-    expect(style.transform).toBe("translateX(-50%)");
+    act(() => {
+      grid().focus();
+    });
+    const tip = screen.getByRole("tooltip");
+    expect(tip.parentElement).toBe(document.body);
+    expect(tip).toHaveClass("fixed", "pointer-events-none");
+    expect(screen.getByRole("region", { name: "Activity" })).not.toContainElement(tip);
+  });
+
+  it("closes the tooltip on Esc until the day moves", async () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    act(() => {
+      grid().focus();
+    });
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(grid()).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(lines()).toEqual(["12 Dec 2026", "0 plays"]);
+  });
+
+  it("closes the tooltip when the pointer and the focus leave", () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    fireEvent.mouseEnter(screen.getByRole("gridcell", { name: "Mon, 7 Dec 2026: 3 plays" }));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    fireEvent.mouseLeave(grid());
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("has a legend from less to more", () => {
