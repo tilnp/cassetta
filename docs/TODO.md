@@ -3225,6 +3225,32 @@ second pass) and `/security-review` (no finding). `make check` green (378 web te
     listens from its first pass (their `local_ts` lies after now's). Accept, or read `listened_at` for this kind?
 - **Next:** the owner's review and merge of PR #12.
 
+#### Owner review 8 (2026-12-15)
+
+The stats order once more, column fill without the heatmap, and the owner's answers to the final review's two
+ADR-0014 questions; test first. Re-checked against ADR-0005 (skeletons keep the loaded layout), ADR-0014 and
+docs/design.md (updated in each slice); the spec's `averageDailyPlays` description changes, no schema change.
+
+- [ ] N1 the all-time stats order: minutes listened, plays, tracks, average daily plays, albums, days active,
+  artists, longest streak (artists and albums swapped); the longest streak bottom right in every layout (artists
+  starts the 3-column last row). Tests: `StatsBlock.test.tsx` (order, the 3-column offset on artists), e2e
+  `home.spec.ts` (each layout's rows, phones included). Done: `make check` green.
+- [ ] N2 without the heatmap on a desktop, the stats fill column by column: 4 × 2 (minutes, plays | tracks, average |
+  albums, days active | artists, longest streak: the heatmap-on layout's pairs), and the 3-column fallback 3 × 3 by
+  columns (minutes, plays, tracks | average, albums, days active | an empty cell, artists, longest streak), the
+  longest streak bottom right; rows keep their own height (no tile grows). Phones unchanged (2 × 4, row by row).
+  Tests: `StatsBlock.test.tsx` (the grid's flow and rows, the artists' placement), e2e `home.spec.ts` (the rows at
+  1920 px and 900 px; the fit tests' pinned heights unchanged). Done: `make check` green.
+- [ ] N3 ADR-0014: a rolling window's average daily plays divide by its length in days (the last 24 hours 1, the
+  last 7, 30 and 365 days 7, 30, 365); "days so far" only for a timeframe of calendar days that includes today.
+  Tests: `TestWindowDays` (timeframe), `TestStreaksActiveDaysAndAverage` (the last 24 hours over 1 day, also when
+  they start yesterday; the last 30 and 365 days). Done: `make check` green; ADR-0014, the spec's description.
+- [ ] N4 ADR-0014: the last 24 hours on a DST fall-back night can leave out listens from the repeated hour's first
+  pass (their `local_ts` lies after now's): an accepted limit, no code change. Done: ADR-0014 and the range's
+  comment say so.
+- [ ] N5 screenshots at 1920 × 930, light (`local/screenshots/m8b-redesign/70-…` the admin's overview with the
+  heatmap, `71-…` a guest's without it), `make docker-test`, PR #12's description, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
