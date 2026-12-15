@@ -3009,6 +3009,36 @@ Playwright tests); `make docker-test` is green. No API change.
   in type (now the reference's default size); the content's 58 % at 2560 px is between the reference's 52 % and the
   old 73 %.
 
+#### Owner review 6 (2026-12-15)
+
+The overview's columns back to the reference's proportions, the dialog sized to its own columns, test first. The
+reference's layout code (read only): its top lists are a grid of `1fr 1fr 1.3fr` with 24 px gaps in a 1,336 px
+row (its page `max-width` 1,400 px less 2 × 32 px padding, the same at 1920 and 2560 px), so 390 : 390 : 507 px;
+every row 57 px (10 px padding, a 36 px thumbnail, a 1 px divider); the lead art as wide as its column. It has no
+"Show more" dialog, so the dialog takes the same lead-to-list ratio (1 : 1.3) from the overview. Priorities (owner):
+(1) proportions close to the reference (the tracks at most 1.5 × a lead column, never beyond 2), (2) columns end
+level (the e2e level tests stay), (3) the fit at 1920 × 930 and 2560 × 1300; if (3) fails, nothing is dropped: the
+overflow and the options go to the owner. Re-checked against ADR-0005 (skeletons keep the loaded layout) and
+docs/design.md (updated in each slice); no API change.
+
+- [ ] K1 the overview's columns 1 : 1 : 1.3, level by the tracks' row height: from 1280 px a lead column is
+  `(100cqw − 3rem) / 3.3` of the lists' width, the tracks the rest (1.3 ×); the artists' and albums' rows 3 rem
+  (no longer growing with the width); the tracks' rows `(lead − 1.5rem − 2px + 4 × 3rem) / 10`, so their ten rows
+  are as tall as the lead's art and four rows. Tests: `styles/units.test.ts` (the lead column and the tracks' row
+  in the CSS), `TopList.test.tsx` (rows still take `--row`), `HomePage.test.tsx` (the grid unchanged), e2e
+  `home.spec.ts`: at 1920 × 930 and 2560 × 1300 the columns 1 : 1 : 1.3 (within 1 px), the lead rows 48 px, the
+  tracks' rows the derived height, the three lists end level (within 1 px) at the cards' padding; the fit tests
+  (fits, or the overflow measured and recorded for the owner). Done: `make check` green.
+- [ ] K2 the dialog sized to its columns, 1 : 1.3 : 1.3: from 1024 px the first column (the lead square and four
+  rows) six rows less the 8 px under the art (280 px), the other two 1.3 × that (364 px), rows 48 px, the dialog as
+  wide as its columns and padding (68.5 rem) and never wider than the window less 4 rem (then the two list columns
+  narrow). Tests: `styles/units.test.ts`, `TopModal.test.tsx` (the grid and the dialog's width), e2e `home.spec.ts`:
+  at 1920 × 1080 the columns 280 : 364 : 364 and the dialog 1,096 px; level at 1920 × 930 and 2560 × 1300 for each
+  list; fits both windows. Done: `make check` green.
+- [ ] K3 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs,
+  each beside the reference; `local/screenshots/m8b-redesign/51-…` on), the measured sizes in docs/design.md,
+  handoff (code review still pending).
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
