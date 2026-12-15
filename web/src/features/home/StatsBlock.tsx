@@ -86,7 +86,9 @@ interface Stat {
   lastRow?: boolean;
 }
 
-const LEFT: Stat[] = [
+// The order (owner, 2026-12-15): the longest streak is last, so in every layout it is the bottom-right tile with its
+// dates line under it.
+const STATS: Stat[] = [
   {
     label: "Listening time",
     value: (t) => <ListeningTime ms={t.durationMs} />,
@@ -94,18 +96,13 @@ const LEFT: Stat[] = [
   },
   { label: "Plays", value: (t) => formatCount(t.plays) },
   { label: "Tracks", value: (t) => formatCount(t.tracks) },
-  { label: "Albums", value: (t) => formatCount(t.releases) },
-  { label: "Artists", value: (t) => formatCount(t.artists) },
-];
-
-// The longest streak is last: its dates line under it, it is the bottom-right tile in every layout.
-const RIGHT: Stat[] = [
-  { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
   {
     label: "Average daily plays",
     value: (_, s) => oneDecimal.format(s.averageDailyPlays),
-    lastRow: true,
   },
+  { label: "Artists", value: (t) => formatCount(t.artists) },
+  { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
+  { label: "Albums", value: (t) => formatCount(t.releases), lastRow: true },
   {
     label: "Longest streak",
     value: (_, s) => (
@@ -203,7 +200,7 @@ export function StatsBlock({
         All time
       </h2>
       <dl data-stats-layout={layout} className={`grid gap-x-8 gap-y-2 ${GRID[layout]}`}>
-        <Tiles stats={[...LEFT, ...RIGHT]} totals={totals} streaks={streaks} row={!heatmap} />
+        <Tiles stats={STATS} totals={totals} streaks={streaks} row={!heatmap} />
       </dl>
     </section>
   );

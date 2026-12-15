@@ -659,8 +659,8 @@ async function withoutHeatmap(page: Page) {
   });
 }
 
-// docs/design.md (Home): the stats in the order minutes, plays, tracks, albums, artists, days active, average daily
-// plays, longest streak, the longest streak always the bottom-right tile.
+// docs/design.md (Home): the stats in the order minutes, plays, tracks, average daily plays, artists, days active,
+// albums, longest streak, the longest streak always the bottom-right tile.
 test.describe("the all-time stats", () => {
   test("beside the heatmap: 2 columns × 4 rows, row by row", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -669,9 +669,9 @@ test.describe("the all-time stats", () => {
     const rows = await statRows(page);
     expect(labels(rows)).toEqual([
       ["Listening time", "Plays"],
-      ["Tracks", "Albums"],
+      ["Tracks", "Average daily plays"],
       ["Artists", "Days active"],
-      ["Average daily plays", "Longest streak"],
+      ["Albums", "Longest streak"],
     ]);
     for (const row of rows) expect(row.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
   });
@@ -683,8 +683,8 @@ test.describe("the all-time stats", () => {
     await page.goto("/?timeframe=all-time");
     const rows = await statRows(page);
     expect(labels(rows)).toEqual([
-      ["Listening time", "Plays", "Tracks", "Albums"],
-      ["Artists", "Days active", "Average daily plays", "Longest streak"],
+      ["Listening time", "Plays", "Tracks", "Average daily plays"],
+      ["Artists", "Days active", "Albums", "Longest streak"],
     ]);
     expect(rows[1]?.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
   });
@@ -700,8 +700,8 @@ test.describe("the all-time stats", () => {
     const rows = await statRows(page);
     expect(labels(rows)).toEqual([
       ["Listening time", "Plays", "Tracks"],
-      ["Albums", "Artists", "Days active"],
-      ["Average daily plays", "Longest streak"],
+      ["Average daily plays", "Artists", "Days active"],
+      ["Albums", "Longest streak"],
     ]);
     const columns = rows[0]?.map((t) => t.x) ?? [];
     expect(rows[1]?.map((t) => t.x)).toEqual(columns);
@@ -720,9 +720,9 @@ test.describe("the all-time stats", () => {
       const rows = await statRows(page);
       expect(labels(rows)).toEqual([
         ["Listening time", "Plays"],
-        ["Tracks", "Albums"],
+        ["Tracks", "Average daily plays"],
         ["Artists", "Days active"],
-        ["Average daily plays", "Longest streak"],
+        ["Albums", "Longest streak"],
       ]);
       for (const row of rows) expect(row.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
       // Each label under its figure, whatever the figure's length, so the skeleton keeps the loaded layout.
