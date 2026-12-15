@@ -44,10 +44,10 @@ export function Nav() {
             >
               <span
                 aria-hidden="true"
-                className="bg-accent absolute top-0 left-1/2 hidden h-[3px] w-8 -translate-x-1/2 rounded-b-sm group-aria-[current=page]:block md:top-1/2 md:-left-3 md:h-6 md:w-[3px] md:translate-x-0 md:-translate-y-1/2 md:rounded-l-none md:rounded-r-sm"
+                className="bg-accent absolute top-0 left-1/2 hidden h-[0.1875rem] w-8 -translate-x-1/2 rounded-b-sm group-aria-[current=page]:block md:top-1/2 md:-left-3 md:h-6 md:w-[0.1875rem] md:translate-x-0 md:-translate-y-1/2 md:rounded-l-none md:rounded-r-sm"
               />
               <Icon size={20} />
-              <span className="text-[11px] leading-none font-medium md:pointer-events-none md:absolute md:top-1/2 md:left-full md:z-40 md:ml-3 md:-translate-y-1/2 md:rounded-md md:bg-fg md:px-2 md:py-1 md:text-xs md:whitespace-nowrap md:text-bg md:opacity-0 md:shadow-float md:transition-opacity md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
+              <span className="text-[0.6875rem] leading-none font-medium md:pointer-events-none md:absolute md:top-1/2 md:left-full md:z-40 md:ml-3 md:-translate-y-1/2 md:rounded-md md:bg-fg md:px-2 md:py-1 md:text-xs md:whitespace-nowrap md:text-bg md:opacity-0 md:shadow-float md:transition-opacity md:group-hover:opacity-100 md:group-focus-visible:opacity-100">
                 {label}
               </span>
             </Link>

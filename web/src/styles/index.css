@@ -31,15 +31,22 @@
   --color-heat-3: light-dark(#c9632b, #c7663a);
   --color-heat-4: light-dark(#a8400c, #ff8f57);
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
 
   --shadow-float: 0 12px 32px rgb(0 0 0 / 0.24), 0 2px 6px rgb(0 0 0 / 0.12);
 
   --font-sans:
     system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+}
+
+/* Fluid sizes (docs/design.md, Scale on large screens): every size is rem, and the root grows with the window's width
+   from 1920 px (the browser's default size there) to 4/3 of it at 2560 px and wider, so a 2560 × 1440 screen shows the
+   app as a 1920 × 1080 one does, proportionally. Percentages keep a viewer's own default font size. */
+html {
+  font-size: clamp(100%, 100vw / 120, 400% / 3);
 }
 
 :root {

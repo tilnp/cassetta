@@ -60,7 +60,7 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 
 Every size in the code is in rem (Tailwind's spacing and type scale, the radii, the heatmap's cells, the content's
 87.5 rem), never in px, except 1 px borders, outlines and the focus ring: the px sizes in this document are at the
-default root size (16 px). The root font size is fluid (owner, 2026-12-15): `clamp(100%, 0.8333vw, 133.333%)`, the
+default root size (16 px). The root font size is fluid (owner, 2026-12-15): `clamp(100%, 100vw / 120, 400% / 3)`, the
 browser's default size up to a 1920 px wide window, then growing with the width to 4/3 of it from 2560 px. So the
 whole app, the rail and the content (1,400 px wide at 1920 px, 1,867 px at 2560 px) looks proportionally the same in a
 maximized browser on a 2560 × 1440 screen as on 1920 × 1080; wider screens keep 2560's sizes. Breakpoints and media

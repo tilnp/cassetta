@@ -64,7 +64,7 @@ export function Card({
     >
       <h2
         id={headingId}
-        className={`${dense ? "mb-2" : "mb-3"} text-[15px] leading-5 font-semibold`}
+        className={`${dense ? "mb-2" : "mb-3"} text-[0.9375rem] leading-5 font-semibold`}
       >
         {title}
       </h2>

@@ -36,7 +36,7 @@ const COLUMNS = [
 // not the column's min-height: the lead's container units need the column's height definite); below, one
 // scrollable column in rank order.
 const BODY =
-  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:auto-rows-[minmax(480px,auto)] lg:grid-cols-3";
+  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:auto-rows-[minmax(30rem,auto)] lg:grid-cols-3";
 const COLUMN = "flex flex-col";
 
 function Column({ start, children }: { start: number; children: ReactNode }) {
@@ -140,7 +140,7 @@ function TopDialog({
     >
       <div className="flex min-h-0 w-full flex-col">
         <div className="border-border flex items-center justify-between gap-3 border-b px-5 py-3">
-          <h2 id={`${id}-title`} className="text-[15px] leading-5 font-semibold">
+          <h2 id={`${id}-title`} className="text-[0.9375rem] leading-5 font-semibold">
             {title} <span className="text-muted font-normal">{timeframeLabel(timeframe)}</span>
           </h2>
           <button

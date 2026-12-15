@@ -36,8 +36,12 @@ describe("icons", () => {
     });
   }
 
-  it("take a size", () => {
+  // In rem, so an icon grows with the root on large screens (docs/design.md, Scale on large screens): 16 px is 1 rem.
+  it("take a size, in rem", () => {
     const { container } = render(<icons.BarsIcon size={16} />);
-    expect(container.querySelector("svg")).toHaveAttribute("width", "16");
+    const svg = container.querySelector("svg");
+    expect(svg?.style.width).toBe("1rem");
+    expect(svg?.style.height).toBe("1rem");
+    expect(container.querySelector("svg[width], svg[height]")).toBeNull();
   });
 });

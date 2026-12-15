@@ -173,7 +173,7 @@ function Periods({
   return (
     <fieldset className="flex flex-col gap-1" aria-describedby={`${id}-hint`}>
       <legend className="text-sm font-medium">{legend}</legend>
-      <p id={`${id}-hint`} className="text-muted mb-2 text-[13px]">
+      <p id={`${id}-hint`} className="text-muted mb-2 text-[0.8125rem]">
         {hint}
       </p>
       {choices.map(([kind, label, choiceHint]) => (

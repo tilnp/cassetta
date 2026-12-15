@@ -30,7 +30,7 @@ export function EmptyState({
   return (
     <div className="border-control-border/60 flex flex-col items-start gap-2 rounded-lg border border-dashed p-6 sm:p-8">
       {icon && <span className="text-muted mb-1">{icon}</span>}
-      <h2 className="text-[15px] leading-5 font-semibold">{title}</h2>
+      <h2 className="text-[0.9375rem] leading-5 font-semibold">{title}</h2>
       {children && <div className="text-muted text-sm">{children}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>

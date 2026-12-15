@@ -46,7 +46,7 @@ export function Page({ title, actions, back, narrow = false, wide = false, child
         {back && (
           <Link
             to={back.to}
-            className="text-muted hover:text-fg -ml-1 flex w-fit items-center gap-1 rounded-md px-1 text-[13px] font-medium"
+            className="text-muted hover:text-fg -ml-1 flex w-fit items-center gap-1 rounded-md px-1 text-[0.8125rem] font-medium"
           >
             <ChevronLeftIcon size={16} />
             {back.label}

@@ -20,7 +20,8 @@ export interface Box {
   height: number;
 }
 
-async function boxes(page: Page): Promise<Record<string, Box>> {
+// geometry is every [data-geometry] element's box, by its name.
+export async function geometry(page: Page): Promise<Record<string, Box>> {
   return page.$$eval("[data-geometry]", (els) =>
     Object.fromEntries(
       els.map((el) => {
@@ -57,12 +58,12 @@ export async function skeletonGeometry(
       .filter({ hasText: /^Loading / })
       .first(),
   ).toBeAttached();
-  const loading = await boxes(page);
+  const loading = await geometry(page);
   release = true;
   await Promise.all(waiting.map((r) => r.continue()));
   await loaded();
   await expect(page.getByRole("status").filter({ hasText: /^Loading / })).toHaveCount(0);
-  return { loading, ready: await boxes(page) };
+  return { loading, ready: await geometry(page) };
 }
 
 export function expectSameGeometry(got: {
