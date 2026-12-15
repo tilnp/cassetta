@@ -201,6 +201,30 @@ func TestGuestTopListsAreCapped(t *testing.T) {
 	}
 }
 
+// The admin's top lists have no cap: 500 is the most entries of one page, not the deepest rank, so the admin pages
+// past it and the total counts every entry.
+func TestAdminTopListsPagePastTheLimitMaximum(t *testing.T) {
+	f := newFixture(t)
+	var ls []listen.Raw
+	for i := range stats.MaxLimit + 20 {
+		ls = append(ls, f.play("2025-03-01 12:00", fmt.Sprintf("A%03d", i), fmt.Sprintf("T%03d", i), fmt.Sprintf("R%03d", i)))
+	}
+	f.add(ls...)
+	charts := map[string]func(context.Context, stats.Query) (stats.Chart, error){
+		"artists": f.svc.TopArtists, "tracks": f.svc.TopTracks, "releases": f.svc.TopReleases,
+	}
+	for name, chart := range charts {
+		c, err := chart(admin(t), stats.Query{Timeframe: timeframe.AllTime, Limit: 100, Offset: stats.MaxLimit})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if len(c.Entries) != 20 || c.Total != int64(stats.MaxLimit+20) {
+			t.Errorf("%s, the admin at offset %d: %d entries of %d, want 20 of %d",
+				name, stats.MaxLimit, len(c.Entries), c.Total, stats.MaxLimit+20)
+		}
+	}
+}
+
 // guestShowMore stores guest_show_more as the JSON value given.
 func (f *fixture) guestShowMore(value string) {
 	f.t.Helper()

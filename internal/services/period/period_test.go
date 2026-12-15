@@ -377,7 +377,7 @@ func setGuestShowMore(t *testing.T, store *sqlite.Store, value string) {
 	}
 }
 
-// A top list's cap (ADR-0012 amendment 2026-12-14): the admin's is the API's maximum, a guest's 10, or 25 with
+// A top list's cap (ADR-0012 amendment 2026-12-14): the admin has none, a guest's is 10, or 25 with
 // guest_show_more. An unreadable setting fails closed for a guest (an error, never a cap), and isn't read for the
 // admin.
 func TestTopListLimit(t *testing.T) {
@@ -391,7 +391,7 @@ func TestTopListLimit(t *testing.T) {
 		}
 		return n
 	}
-	if n := limit(asAdmin(t)); n != 500 {
+	if n := limit(asAdmin(t)); n != period.NoTopListCap {
 		t.Fatalf("the admin: %d", n)
 	}
 	if n := limit(t.Context()); n != 10 {
@@ -409,7 +409,7 @@ func TestTopListLimit(t *testing.T) {
 		if v, err := svc.Viewer(t.Context()); err == nil {
 			t.Fatalf("a guest's viewer, guest_show_more %s: %+v, want an error", bad, v)
 		}
-		if n := limit(asAdmin(t)); n != period.MaxTopListLimit {
+		if n := limit(asAdmin(t)); n != period.NoTopListCap {
 			t.Fatalf("the admin, guest_show_more %s: %d", bad, n)
 		}
 	}

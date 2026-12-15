@@ -535,9 +535,10 @@ export interface components {
              */
             customRangeWholeMonths: boolean;
             /**
-             * @description The most entries of a top list this viewer gets, from the top (ADR-0012 amendment 2026-12-14): the admin
-             *     the `limit` maximum (500); a guest 10, or 25 when the admin allows guests "Show more". A guest's top
-             *     lists return no entry past this position, and its `total` is at most it.
+             * @description The most entries of a top list this viewer gets, from the top (ADR-0012 amendment 2026-12-14): a guest
+             *     10, or 25 when the admin allows guests "Show more"; the admin the `limit` maximum (500), one page, as
+             *     the admin's lists have no cap (any `offset` pages on). A guest's top lists return no entry past this
+             *     position, and its `total` is at most it.
              */
             topListLimit: number;
             /**
