@@ -3040,9 +3040,44 @@ docs/design.md (updated in each slice); no API change.
   list; fits both windows. Done: `make check` green. Measured: 1,096 × 577 px, 280 : 364 : 364, at 1920 × 930 and
   2560 × 1300 (centred, no scrolling); in a 1,100 px window 1,036 px, 280 : 334 : 334; at 1,024 px 960 px,
   280 : 296 : 296, level in each.
-- [ ] K3 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs,
+- [x] K3 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs,
   each beside the reference; `local/screenshots/m8b-redesign/51-…` on), the measured sizes in docs/design.md,
   handoff (code review still pending).
+
+**Handoff (owner review 6, 2026-12-15).** K1–K3 are done and pushed, each slice with `make check` green (121
+Playwright tests); `make docker-test` is green. No API change.
+
+- **The reference's layout** (read only; it scales nothing: the same pixels at 1920 × 1080 and 2560 × 1440, only the
+  side margins grow): the page `max-width` 1,400 px with 32 px padding, so a 1,336 px row; the top lists a grid of
+  `minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)` with 24 px gaps: 390 : 390 : 507 px. The artists' and albums' cards
+  have their title above the card and the art edge to edge, `aspect-square w-full` (388 px inside the border), then
+  four rows; the tracks' card is padded 20 px with its title inside, then ten rows. Every row is 57 px (10 px padding
+  around a 36 px thumbnail, a 1 px divider). Nothing sizes the columns to end level: the padding and title of the
+  tracks' card make up for the art being about 6.8 rows tall, so they end within 6 px (645 and 639 px).
+  **It has no "Show more" dialog** (none in its code, branches, stash or build); its only large modal (settings,
+  tabs) is a fixed `max-w-5xl` (1,024 px) × 80 % of the height. The dialog therefore takes the overview's ratio.
+- **The overview:** 1 : 1 : 1.3 (was 1 : 1 : 2.1): 390.3 : 390.3 : 507.4 px at 1920 px, 414.5 : 414.5 : 538.9 px
+  at 2560 px. Level within 1 px because the tracks' rows grow (55.6 px at 1920 px, 58.1 px at 2560 px; the
+  reference's 57 px) while the artists' and albums' rows stay 48 px.
+- **The dialog:** 1 : 1.3 : 1.3, 280 : 364 : 364 px with 48 px rows, the dialog 1,096 × 577 px at both sizes (was
+  1,200 px with 280 : 416 : 416); level, no scrolling.
+- **Open for the owner: the overview overflows 1920 × 930 with the heatmap**: 986.3 px, 56 px over (without the
+  heatmap 914.3 px; at 2560 × 1300 1,010.5 px, fits). The fit test pins that bound (`OVER` in e2e `home.spec.ts`).
+  Nothing was removed. Options (computed at 1920 px; the tracks' card height is set by the lead art): (a) 1 : 1 : 1.5
+  (the owner's cap): 964 px, still 34 px over; (b) about 1 : 1 : 1.86, the narrowest tracks column that fits:
+  930 px; (c) tighter vertical rhythm, which must save 57 px (main's 32 px padding top and bottom to 16: 32 px; the
+  gaps around the picker 24 + 16 to 16 + 8: 16 px; the footer's 40 px to 32: 8 px); (d) 44 px lead rows (the
+  reference's thumbnail is 36 px): 970 px, 40 px over, so only with (c); (e) accept a scroll at 1920 × 930 (a
+  maximized window on a 1080 px screen is about 930–970 px tall).
+- **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/51-…` to `56-…` at 1920 × 930 and
+  2560 × 1300: the admin's overview (`51`, light and dark), the three dialogs (`52` artists, `53` albums, `54`
+  tracks), and beside the reference (dark): `55` the overview, `56-…-{artists,albums,tracks}` each dialog (beside
+  the reference's overview, as it has no dialog). Script: `local/screens-m8b-review6.cjs` (a server built from this
+  branch on a copy of the screenshot data; `MEASURE=1` prints the sizes).
+- **Not done:** PR #12's description (still review 4's).
+- **Code review pending** for all commits since 971d632 ("docs: M8b done, PR #12"), now including owner reviews 5
+  and 6: run `/code-review` over them before PR #12 merges.
+- **Next:** the owner's review of PR #12 and the fit decision above.
 
 ## Iterations 2 and 3
 
