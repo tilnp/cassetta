@@ -3300,7 +3300,7 @@ unchanged.
   Done: `make check` green. Already so since the lists were first written (6eb5ad0: `title` on every name and
   sub-line, CSS `truncate`); now pinned by both tests (checked: dropping the lead's `title` fails the unit test).
   The list item's aria snapshot holds each text exactly once.
-- [ ] P3 `make docker-test`, `/code-review` of this round, screenshots of the three dialogs at 1920 × 930 and
+- [x] P3 `make docker-test`, `/code-review` of this round, screenshots of the three dialogs at 1920 × 930 and
   2560 × 1300 (`local/screenshots/m8b-redesign/72-…` on), PR #12's description, handoff.
   - [x] `/code-review` of 87e359b..4ce257d (P1, P2): five findings. (1, "important") the body sized with no slack
     could overflow by a rounding pixel and bring up a classic scrollbar (Firefox, fractional scaling): **dropped, no
@@ -3313,6 +3313,37 @@ unchanged.
     wins below 1,160 px; (3) the short-window test pinned 336 px columns, which holds only where the scrollbar takes
     no room (331 px with scrollbars shown, measured): it now derives them from the body's width; (4) the 1920 × 1080
     test now checks the body doesn't scroll. `make check` green.
+  - [x] `make docker-test` green on the last code commit; screenshots `72`–`74`; PR #12's description.
+
+**Handoff (owner review 9, 2026-12-15).** P1–P3 are done and pushed, each slice with `make check` green (379 web
+tests, 137 Playwright tests); `make docker-test` is green. No API change; phones unchanged.
+
+- **The dialog sized to the window:** from 1024 px its three equal columns are as wide as the window's height allows
+  with 32 px above and below (the header a fixed 57 px from 1024 px). Rows are still a sixth of a column and the
+  8 px under the art, so the columns end level and the body doesn't scroll. Measured with full lists:
+  | Window | Columns | Rows | Dialog |
+  |---|---|---|---|
+  | 1920 × 930 | 453.4 px (were 336) | 76.9 px | 1,448 × 866 px |
+  | 2560 × 1300 | 675.4 px (were 336) | 113.9 px | 2,114 × 1,236 px |
+  | 1920 × 1080 | 543.4 px | 91.9 px | 1,718 × 1,016 px |
+  | 1920 × 1200 | 589.3 px (width-bound: the window less 64 px) | 99.6 px | 1,856 × 1,093 px |
+
+  It is at least 68.5 rem where the window allows it (21 rem columns; a window shorter than about 735 px scrolls the
+  body, as before). On the owner's data, cut names and sub-lines went from 5 of 125 (336 px columns) to 1 at
+  1920 × 930 and none at 2560 × 1300.
+- **For the owner to look at:** at 2560 × 1300 the rows are 114 px tall around 40 px thumbnails, which follows from
+  "rows derived from the column width" with equal columns. If that reads too airy, options are a cap on the column
+  width (the dialog then narrower), or larger thumbnails and type in the dialog's rows.
+- **Long names:** already cut with an ellipsis and their full text in `title` since the lists were first written;
+  now pinned by unit and e2e tests (the aria snapshot holds each text once: the `title` adds no second reading),
+  for rows and the #1 tile's overlaid text.
+- **`/code-review`:** five findings (P3 above): one fixed test first (the touch phone's header), three nits fixed,
+  one dropped without a failing test (Chromium only; Firefox not checked).
+- **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/72-show-more-artists--…`, `73-…-albums--…`,
+  `74-…-tracks--…`, at 1920 × 930 and 2560 × 1300, light and dark, on a fresh database with the owner's export
+  imported (65,848 listens, Europe/Ljubljana; deleted afterwards). Script: `local/screens-m8b-review9.cjs` (it also
+  prints the sizes and how many lines are cut).
+- **Next:** the owner's review and merge of PR #12.
 
 ## Iterations 2 and 3
 
