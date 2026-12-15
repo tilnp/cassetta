@@ -96,6 +96,26 @@ describe("TopModal", () => {
     expect(dialog()).toHaveClass("lg:w-(--top-width)", "lg:max-w-[calc(100%-4rem)]");
   });
 
+  // docs/design.md ("Show more"): in one column (below 1024 px) ranks 6 and 16 keep the separator above them like every
+  // other row; side by side they start their column, with none.
+  it("keeps the separator above the rows that start a column, until the columns sit side by side", async () => {
+    serveArtists(1204);
+    renderOverview("/?timeframe=last-30-days&top=artists");
+    await within(await screen.findByRole("dialog")).findByText("Artist 25");
+    const rows = within(dialog()).getAllByRole("listitem");
+    expect(rows).toHaveLength(25);
+    for (const [i, row] of rows.entries()) {
+      if (i === 0) continue; // the lead tile
+      expect(row, `rank ${String(i + 1)}`).toHaveClass("border-t");
+      if (i === 5 || i === 15) {
+        expect(row).toHaveClass("lg:border-t-0");
+        expect(row).not.toHaveClass("first:border-t-0");
+      } else {
+        expect(row).not.toHaveClass("lg:border-t-0");
+      }
+    }
+  });
+
   it("opens from Show more and closes with the close button, back in history, focus on Show more", async () => {
     serveArtists(1204);
     renderOverview("/?timeframe=last-30-days");

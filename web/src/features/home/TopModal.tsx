@@ -57,7 +57,7 @@ function Columns({ rows }: { rows: Row[] }) {
               from === 0 && i === 0 ? (
                 <LeadTile key={row.id} row={row} />
               ) : (
-                <RankedRow key={row.id} row={row} />
+                <RankedRow key={row.id} row={row} continues={from > 0 && i === 0} />
               ),
             )}
           </Column>
@@ -74,7 +74,7 @@ function ColumnsSkeleton() {
         <Column key={from} start={from + 1}>
           {from === 0 && <LeadSkeleton />}
           {Array.from({ length: to - from - (from === 0 ? 1 : 0) }, (_, i) => (
-            <RowSkeleton key={i} />
+            <RowSkeleton key={i} continues={from > 0 && i === 0} />
           ))}
         </Column>
       ))}

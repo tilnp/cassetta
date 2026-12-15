@@ -127,23 +127,32 @@ function plays(n: number): string {
 }
 
 // ROW is a ranked row's box (docs/design.md, Ranked list rows): exactly --row tall (3 rem where nothing sets it), the
-// border between rows inside it, so a column of rows has a known length and the lists end level.
-const ROW =
-  "border-border flex h-[var(--row,3rem)] items-center gap-3 border-t px-1 first:border-t-0";
+// border between rows inside it, so a column of rows has a known length and the lists end level. A list's first row
+// has none; a row that `continues` the list from another column (the dialog's ranks 6 and 16) keeps it while the
+// columns are one (below 1024 px), so every pair of adjacent entries has the same separator.
+const ROW = "border-border flex h-[var(--row,3rem)] items-center gap-3 border-t px-1";
+const rowClass = (continues: boolean) =>
+  `${ROW} ${continues ? "lg:border-t-0" : "first:border-t-0"}`;
 
 // RankedRow is a chart entry (docs/design.md): rank (unless `ranked` is false: the overview's artists and albums),
 // cover placeholder, name over its sub-line, plays.
 export function RankedRow({
   row,
   ranked = true,
+  continues = false,
   focusRef,
 }: {
   row: Row;
   ranked?: boolean;
+  continues?: boolean;
   focusRef?: Ref<HTMLLIElement> | undefined;
 }) {
   return (
-    <li ref={focusRef} tabIndex={focusRef ? -1 : undefined} className={`${ROW} hover:bg-surface-2`}>
+    <li
+      ref={focusRef}
+      tabIndex={focusRef ? -1 : undefined}
+      className={`${rowClass(continues)} hover:bg-surface-2`}
+    >
       {ranked && (
         <span
           data-rank
@@ -203,9 +212,15 @@ export function LeadTile({ row, ranked = true }: { row: Row; ranked?: boolean })
   );
 }
 
-export function RowSkeleton({ ranked = true }: { ranked?: boolean }) {
+export function RowSkeleton({
+  ranked = true,
+  continues = false,
+}: {
+  ranked?: boolean;
+  continues?: boolean;
+}) {
   return (
-    <li aria-hidden="true" className={ROW}>
+    <li aria-hidden="true" className={rowClass(continues)}>
       {ranked && <span data-rank className="w-5 shrink-0" />}
       <Skeleton name="top-row" className="size-10 rounded-sm" />
       <span className="flex flex-1 flex-col gap-1.5">
