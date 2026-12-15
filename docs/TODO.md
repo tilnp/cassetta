@@ -3248,8 +3248,30 @@ docs/design.md (updated in each slice); the spec's `averageDailyPlays` descripti
 - [x] N4 ADR-0014: the last 24 hours on a DST fall-back night can leave out listens from the repeated hour's first
   pass (their `local_ts` lies after now's): an accepted limit, no code change. Done: ADR-0014 and the range's
   comment say so.
-- [ ] N5 screenshots at 1920 × 930, light (`local/screenshots/m8b-redesign/70-…` the admin's overview with the
+- [x] N5 screenshots at 1920 × 930, light (`local/screenshots/m8b-redesign/70-…` the admin's overview with the
   heatmap, `71-…` a guest's without it), `make docker-test`, PR #12's description, handoff.
+
+**Handoff (owner review 8, 2026-12-15).** N1–N5 are done and pushed, each slice with `make check` green (378 web
+tests, 133 Playwright tests); `make docker-test` is green. PR #12's description covers review 8.
+
+- **Stats order:** minutes listened, plays, tracks, average daily plays, albums, days active, artists, longest
+  streak. Beside the heatmap and on phones 2 × 4 row by row; without the heatmap on a desktop column by column:
+  4 × 2 with the heatmap-on layout's pairs in its columns, or 3 × 3 with the third column's first cell empty
+  (artists `row-start-2` in a column-flow grid; the longest streak follows it to the bottom right). Rows are auto,
+  so the fit tests' pinned heights didn't change.
+- **ADR-0014 amendment (2026-12-15):** a rolling window's average daily plays divide by its length
+  (`timeframe.Kind.WindowDays`: 1, 7, 30, 365); only `last-24-hours` changed (2 days → 1), the other windows
+  already ended today. "Days so far" stays for a calendar period that includes today; **my reading, for review:**
+  a custom range that includes today keeps it too (the owner's rule named only the rolling windows and calendar
+  periods; a custom range is a range of calendar days, so its behaviour is unchanged). The DST fall-back limit of
+  the last 24 hours is recorded as accepted (no code change). Open questions 38 and 39 settled; the digest updated.
+- **Screenshots** (local, not committed): `70-admin-overview--1920x930-light.png` (heatmap on) and
+  `71-guest-overview-no-heatmap--1920x930-light.png` (guest access set to heatmap off for the shot, then put back),
+  on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; the database was deleted
+  afterwards). Script: `local/screens-m8b-review8.cjs`.
+- **Not done:** no `/code-review` of review 8's code commits (981bdcd to 0c76bd7); the owner's request named the steps
+  and they didn't include one.
+- **Next:** the owner's review and merge of PR #12.
 
 ## Iterations 2 and 3
 
