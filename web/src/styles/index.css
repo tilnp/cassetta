@@ -108,12 +108,14 @@ body {
   --top-width: calc(3 * var(--top-column) + 5.5rem);
 }
 
-/* From 1024 px the dialog's rows keep the overview's text, gap and padding; only the thumbnail is larger, a fixed
-   46 px (docs/design.md, Ranked list rows): a bit bigger than the overview's 40 px, a smaller share of the row. */
+/* From 1024 px the dialog's rows keep the overview's text, gap and padding; only the thumbnail is larger, 46 px
+   (docs/design.md, Ranked list rows): a bit bigger than the overview's 40 px, a smaller share of the row. Where the
+   window narrows the columns, their rows shrink, and the thumbnail is 0.72 of the row (the overview's top-track
+   share), never less than the overview's 40 px. */
 @media (width >= 64rem) {
   [data-top-dialog] [data-top-columns] {
     --row: calc(((100cqw - 3rem) / 3 + 0.5rem) / 6);
-    --row-art: 2.875rem;
+    --row-art: clamp(2.5rem, 0.72 * var(--row), 2.875rem);
   }
 }
 

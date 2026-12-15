@@ -283,8 +283,11 @@ labelled), its first column sticky.
   14 px, sub-line and plays 13 px, gap 12 px, padding 4 px); only the thumbnail is larger, a 46 px square
   (`--row-art`, index.css), vertically centred: a bit bigger than the overview's 40 px, a smaller share of the row
   (0.68 of a 67.4 px row at 1920 × 930; the overview's: 0.72 of its top tracks' rows, 0.83 of its artists' and
-  albums'). The skeleton's rows take the same sizes. The #1 tile's overlaid text is the overview's #1 tile's (one
-  component). On the overview and below 1024 px (phones) the thumbnail is 40 px.
+  albums'). Where the window narrows the columns (from 1024 px to about 1,340 px), their rows shrink, and the
+  thumbnail is 0.72 of the row (the overview's top-track share), at most 46 px and never less than the overview's
+  40 px (40 px in a 49.8 px row at 1024 px; `/code-review`, 2026-12-15). The skeleton's rows take the same sizes.
+  The #1 tile's overlaid text is the overview's #1 tile's (one component). On the overview and below 1024 px (one
+  column: tablets and phones) the thumbnail is 40 px.
 - **Long names** (owner, 2026-12-15, review 9): a name or sub-line that doesn't fit keeps one line and ends in an
   ellipsis (CSS only: the text itself stays whole); its full text is in `title`, so a desktop shows it on hover, and
   screen readers read the whole text, once (the `title` adds no second announcement; e2e `home.spec.ts`). The lead
