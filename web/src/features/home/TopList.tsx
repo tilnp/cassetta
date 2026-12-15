@@ -105,7 +105,8 @@ export function initials(name: string): string {
 }
 
 // ROW_ART is a ranked row's thumbnail (docs/design.md, Ranked list rows): --row-art square, which only the "Show
-// more" dialog's columns set from 1024 px (46 px, index.css); elsewhere the overview's 40 px.
+// more" dialog's columns set from 1024 px (46 px, less in a row too short for it; index.css); elsewhere the
+// overview's 40 px.
 const ROW_ART = "size-[var(--row-art,2.5rem)] rounded-sm";
 
 function Cover({ name, lead }: { name: string; lead?: boolean }) {

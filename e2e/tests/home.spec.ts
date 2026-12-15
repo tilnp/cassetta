@@ -1408,6 +1408,35 @@ test.describe("the top 25's rows at 1920 × 930", () => {
   });
 });
 
+// docs/design.md (Ranked list rows, "Show more"): where the window narrows the dialog's columns (from 1024 px to
+// about 1,340 px), the rows shrink with them, and the thumbnail with the row: 0.72 of it (the overview's top-track
+// share), never more than 46 px nor less than the overview's 40 px, so it never nearly fills its row. At 1024 × 768
+// the dialog is the window less 64 px (960 px), its columns 290.7 px, its rows (290.7 + 8) / 6 = 49.8 px: the
+// thumbnail 40 px, 0.8 of the row (the overview's artist and album rows: 0.83).
+test.describe("the top 25's rows in a 1024 px window", () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test("keep their thumbnail a share of the row, at least the overview's 40 px", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+    await page.goto("/?timeframe=all-time&top=tracks");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(25);
+    await settle(page);
+    const row = (290.67 + 8) / 6;
+    for (const n of [1, 6, 24]) {
+      const parts = await rowParts(dialog.getByRole("listitem").nth(n));
+      expect(parts.row, String(n)).toBeCloseTo(row, 1);
+      expect(parts.art.width, String(n)).toBeCloseTo(40, 1);
+      expect(parts.art.height, String(n)).toBeCloseTo(40, 1);
+      expect(Math.abs(parts.art.offset), String(n)).toBeLessThanOrEqual(0.5);
+      expect(parts.art.height / parts.row, String(n)).toBeLessThan(0.83);
+    }
+  });
+});
+
 test.describe("the top 25's rows on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

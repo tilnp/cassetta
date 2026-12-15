@@ -77,14 +77,14 @@ describe("sizes in rem", () => {
   });
 
   // docs/design.md (Ranked list rows, "Show more"): from 1024 px the dialog's rows keep the overview's text, gap and
-  // padding; only the thumbnail is larger, a fixed 2.875 rem (46 px; the overview's 2.5 rem is the classes'
-  // fallback), set only there.
-  it("the dialog's rows: a 46 px thumbnail, the rest the overview's", () => {
+  // padding; only the thumbnail is larger, 2.875 rem (46 px), or 0.72 of a row too short for that (a window that
+  // narrows the columns), never less than the overview's 2.5 rem (the classes' fallback); set only there.
+  it("the dialog's rows: a 46 px thumbnail, a share of a shorter row, the rest the overview's", () => {
     const wide =
       /@media \(width >= 64rem\)\s*\{\s*\[data-top-dialog\] \[data-top-columns\]\s*\{([^}]*)\}/.exec(
         css,
       )?.[1] ?? "";
-    expect(wide).toMatch(/--row-art:\s*2\.875rem;/);
+    expect(wide).toMatch(/--row-art:\s*clamp\(2\.5rem, 0\.72 \* var\(--row\), 2\.875rem\);/);
     expect([...css.matchAll(/--row-art:/g)]).toHaveLength(1);
     expect(css).not.toMatch(/--row-rem/);
   });
