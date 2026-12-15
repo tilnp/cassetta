@@ -3145,9 +3145,46 @@ change.
   elsewhere closes it on a phone). Done: `make check` green. The reference's mechanism (a portal to the body,
   `position: fixed` from the square's box, above unless there's no room, clamped to the window) with the
   tooltip's measured size instead of the reference's estimates; the old fixed placement table (`tipPlace`) is gone.
-- [ ] L9 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs, a
+- [x] L9 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs, a
   guest's settings tabs, the admin's Info; `local/screenshots/m8b-redesign/57-…` on), handoff (code review still
-  pending).
+  pending). Done: `make docker-test` green on the last commit; the screenshots below. The screenshots showed the
+  tooltip in the window's top-left corner for one frame under reduced motion (the global 0.01 ms transition on a
+  freshly placed element), so the tooltip has `transition-none` (unit test; the e2e hover test runs with reduced
+  motion).
+
+**Handoff (owner review 7, 2026-12-15).** L1–L9 are done and pushed, each slice with `make check` green (133
+Playwright tests, 376 web tests); `make docker-test` is green. No API change.
+
+- **The fit (option (e)):** without the footer, the overview is 946.3 px at 1920 × 930 with the heatmap (scrolls
+  16 px, accepted), 874.3 px without; at 2560 × 1300 970.5 and 898.5 px (fits). Admin and guest are the same. The
+  four heights are pinned within 1 px (`HEIGHT` in e2e `home.spec.ts`), and "no scrolling" is checked wherever it
+  fits.
+- **Settings:** one tabbed layout. The admin's tabs are Appearance, Account, Sync, Schedule, Timezone, Guest
+  access, Data and Info; a guest's are Appearance, Sign in and Info, each its own route. A guest at an admin-only
+  route lands on `/settings/sign-in?next=…` and goes back there after signing in. A guest never requests
+  `GET /api/settings` (unit and e2e). `/login` still exists and shares the form. Info shows the name, the version
+  ("dev" in a development build), a short description and the repository link; the license joins in R1.
+- **The dialog:** three equal columns, 336 px each in a 1,096 × 670 px dialog at both sizes. The rows are 57.3 px,
+  derived from the column width, so the columns end level at any width (at 1,100 px: 316 px columns, 54 px rows).
+  It fits without scrolling. On phones, the separators before the 6th and 16th entries are back.
+- **Phones:** the all-time stats use the 2 × 4 grid with the longest streak at bottom right. **My choice, for
+  review:** on a phone, each label sits under its figure. In a 163 px column, a long figure pushed its label under
+  it anyway, so the rows were uneven and the skeleton didn't match. The settings tab bar scrolls the selected tab
+  fully into view.
+- **The listening time:** the figure is in `accent` with no underline and is still a button (focus ring, pointer
+  cursor, name). Contrast: 5.2 : 1 (light) and 8.4 : 1 (dark) on `bg`; 4.8 and 7.0 on the hover's `surface-2`.
+- **The heatmap's tooltip:** works like the reference: a portal to the body, `position: fixed`, placed from the
+  square's box, above it unless there's no room, clamped to the window. It shows two lines (date without weekday,
+  plays), opens on hover, focus or tap, and closes on Esc or a tap elsewhere. The square's accessible name keeps
+  the weekday.
+- **Screenshots** (`local/screenshots/m8b-redesign/`, light and dark at each size; script
+  `local/screens-m8b-review7.cjs`): 57 admin overview, 58–60 the three dialogs, 61–63 a guest's Appearance, Sign in
+  and Info, 64 the admin's Info, 65 the heatmap tooltip, 66 the overview at 390 × 844, 67–69 side by side with the
+  reference.
+- **Still pending:** `/code-review` (and `/security-review`: this round touches sign-in routing) on every commit
+  since 971d632, reviews 5–7 included, before the merge. PR #12's description doesn't cover reviews 5–7 yet. The
+  timezone no-op is recorded under Maintenance for later.
+- **Next:** the owner's review of PR #12.
 
 ## Iterations 2 and 3
 
