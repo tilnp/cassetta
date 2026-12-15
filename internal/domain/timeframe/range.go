@@ -19,6 +19,15 @@ type Range struct {
 // presetDays is how many days, today included, a rolling preset covers.
 var presetDays = map[Kind]int64{Last7Days: 7, Last30Days: 30, Last365Days: 365}
 
+// WindowDays is a rolling window's length in days: the last 24 hours 1, the other presets their whole days (ADR-0014
+// amendment 2026-12-15: the average daily plays divide by it). 0 for a timeframe of calendar days and for all time.
+func (k Kind) WindowDays() int64 {
+	if k == Last24Hours {
+		return 1
+	}
+	return presetDays[k]
+}
+
 // Range resolves the timeframe. The last 24 hours end now; the other rolling presets end with today, the local day of now in loc (ADR-0014: computed
 // from the current wall clock in the configured zone); anchors and custom ranges name local days and don't depend
 // on now or loc. A local day is 86,400 s of local_ts, so no DST arithmetic happens here or in a query.

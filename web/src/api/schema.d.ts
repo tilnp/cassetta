@@ -873,9 +873,10 @@ export interface components {
             activeDays: number;
             /**
              * Format: double
-             * @description The timeframe's plays divided by its calendar days, days without plays included (ADR-0014): a timeframe
-             *     that includes today counts its days up to and including today, any other all its days; all time counts
-             *     from the first listen's local day to today. 0 without plays. Shown to guests too, like `activeDays` (both
+             * @description The timeframe's plays divided by its days, days without plays included (ADR-0014): a rolling window by its
+             *     length (`last-24-hours` 1 day, `last-7-days` 7, `last-30-days` 30, `last-365-days` 365); a timeframe of
+             *     calendar days that includes today by its days up to and including today, any other by all its days; all
+             *     time by the days from the first listen's local day to today. 0 without plays. Shown to guests too, like `activeDays` (both
              *     count days, they name none).
              */
             averageDailyPlays: number;

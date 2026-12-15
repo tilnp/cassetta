@@ -201,6 +201,32 @@ func TestStreaksActiveDaysAndAverage(t *testing.T) {
 	}
 }
 
+// A rolling window divides by its length in days (ADR-0014 amendment 2026-12-15): the last 24 hours by 1, though they
+// start yesterday (14:00 local, the fixture's now) and its days are yesterday and today; the last 7, 30 and 365 days
+// by 7, 30 and 365.
+func TestStreaksAverageOverARollingWindow(t *testing.T) {
+	f := newFixture(t)
+	for _, at := range []string{"2025-05-20 12:00", "2025-06-14 13:00", "2025-06-14 15:00", "2025-06-15 09:00"} {
+		f.add(f.play(at, "A", "T", ""))
+	}
+	for _, c := range []struct {
+		kind   timeframe.Kind
+		active int64
+		plays  float64
+		days   float64
+	}{
+		{timeframe.Last24Hours, 2, 2, 1},
+		{timeframe.Last7Days, 2, 3, 7},
+		{timeframe.Last30Days, 3, 4, 30},
+		{timeframe.Last365Days, 3, 4, 365},
+	} {
+		s := f.streaks(q(c.kind, ""))
+		if s.ActiveDays != c.active || s.AverageDailyPlays != c.plays/c.days {
+			t.Errorf("%s: %d active, average %v; want %d, %v", c.kind, s.ActiveDays, s.AverageDailyPlays, c.active, c.plays/c.days)
+		}
+	}
+}
+
 // Without listens, days active and the average are 0, all time included (no first listen to count from).
 func TestStreaksActiveDaysAndAverageWithoutListens(t *testing.T) {
 	f := newFixture(t)

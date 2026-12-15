@@ -32,6 +32,17 @@ func TestKinds(t *testing.T) {
 	}
 }
 
+// A rolling window's length in days, which its average daily plays divide by (ADR-0014 amendment 2026-12-15); 0 for
+// a timeframe of calendar days and for all time.
+func TestWindowDays(t *testing.T) {
+	want := map[timeframe.Kind]int64{"last-24-hours": 1, "last-7-days": 7, "last-30-days": 30, "last-365-days": 365}
+	for _, k := range timeframe.Kinds() {
+		if got := k.WindowDays(); got != want[k] {
+			t.Errorf("%s: %d days, want %d", k, got, want[k])
+		}
+	}
+}
+
 // The defaults are the overview's month, year and all time (rolling) and Rewind's month and year (ADR-0014 amendment
 // 2026-12-14), in canonical order.
 func TestDefaultGuestKinds(t *testing.T) {

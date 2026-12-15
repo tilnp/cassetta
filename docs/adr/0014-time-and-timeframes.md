@@ -4,7 +4,8 @@
   [Amendment](#amendment-2026-12-07-zone-rules)), for M4 (see
   [Amendment](#amendment-2026-12-07-timeframe-kinds-for-guests)) and on 2026-12-13 (see
   [Amendment](#amendment-2026-12-13-guest-access-custom-ranges-and-the-heatmap)) and 2026-12-14 (see
-  [Amendment](#amendment-2026-12-14-the-last-24-hours-and-overview-and-rewind-periods))
+  [Amendment](#amendment-2026-12-14-the-last-24-hours-and-overview-and-rewind-periods)) and 2026-12-15 (see
+  [Amendment](#amendment-2026-12-15-rolling-windows-average-and-the-last-24-hours-on-a-dst-night))
 - **Date:** 2026-12-04
 
 ## Context
@@ -114,7 +115,8 @@ heatmap, which shows plays per day whatever the timeframe.
 - **Average daily plays (M8b):** the timeframe's plays divided by its calendar days, days without plays included.
   A past timeframe counts all its days; the current one (it includes today) its days up to and including today, none
   after; all time the days from the first listen's local day to today, both included (open question 36; the owner
-  confirmed the current-period rule on 2026-12-13).
+  confirmed the current-period rule on 2026-12-13). A rolling window divides by its length instead (amendment
+  2026-12-15).
 
 ## Amendment (2026-12-14): the last 24 hours, and overview and Rewind periods
 
@@ -139,3 +141,14 @@ Rewind" (2026-12-13).
   all-time stats (owner). The setting, its enforcement and the streak dates it governs are unchanged.
 - **Top lists for guests** are capped at 10 entries each, or 25 with the new `guest_show_more` setting (a JSON
   boolean, off by default; ADR-0012 and ADR-0015 amendments of the same day).
+
+## Amendment (2026-12-15): rolling windows' average, and the last 24 hours on a DST night
+
+Owner decisions on the two questions of M8b's final review (PR #12).
+
+- **A rolling window's average daily plays divide by its length in days:** the last 24 hours by 1, the last 7, 30
+  and 365 days by 7, 30 and 365. The last 24 hours span two local days (their start's and today), which the
+  "days so far" rule counted as 2; a window has a fixed length, so it is the divisor. "Days so far" (amendment
+  2026-12-13) applies only to a timeframe of calendar days that includes today: a calendar anchor (day, week,
+  month, year) or a custom range, whose days end after today. A past one counts all its days, all time from the
+  first listen's day to today, as before.
