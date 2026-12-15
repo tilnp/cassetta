@@ -47,8 +47,8 @@ describe("formatListeningTime", () => {
 });
 
 // docs/design.md (Home): inline stats, the figure then its label, in the order minutes, plays, tracks, average daily
-// plays, artists, days active, albums, longest streak (dates under it), so the longest streak is the last tile; one
-// list, filled row by row, on a phone too (owner, 2026-12-15, review 7 and the final review).
+// plays, albums, days active, artists, longest streak (dates under it), so the longest streak is the last tile; one
+// list, on a phone too (owner, 2026-12-15, review 7, the final review and review 8).
 describe("StatsBlock", () => {
   it("shows the all-time stats in one list, in order, the figure before its label", () => {
     render(<StatsBlock totals={t} streaks={streaks()} />);
@@ -64,9 +64,9 @@ describe("StatsBlock", () => {
       "Plays",
       "Tracks",
       "Average daily plays",
-      "Artists",
-      "Days active",
       "Albums",
+      "Days active",
+      "Artists",
       "Longest streak",
     ]);
     // The list is the grid, at every width.
@@ -93,7 +93,7 @@ describe("StatsBlock", () => {
     const grid = document.querySelector("[data-stats-layout]");
     expect(grid).toHaveAttribute("data-stats-layout", "beside-heatmap");
     expect(grid).toHaveClass("grid-cols-2", "md:grid-cols-2");
-    expect(tile("Albums").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
+    expect(tile("Artists").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
   });
 
   it("spreads across the row on a desktop without the heatmap: 4 columns when it fits, else 3", () => {
@@ -103,7 +103,8 @@ describe("StatsBlock", () => {
     expect(grid).toHaveClass("grid-cols-2", "md:@max-4xl:grid-cols-3", "@4xl:grid-cols-4");
     expect(grid?.closest("section")).toHaveClass("@container");
     // Three columns: the last row's two tiles in the second and third column.
-    expect(tile("Albums").parentElement).toHaveClass("md:@max-4xl:col-start-2");
+    expect(tile("Artists").parentElement).toHaveClass("md:@max-4xl:col-start-2");
+    expect(tile("Albums").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
     expect(tile("Average daily plays").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
     expect(tile("Longest streak").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
   });

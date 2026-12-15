@@ -86,7 +86,7 @@ interface Stat {
   lastRow?: boolean;
 }
 
-// The order (owner, 2026-12-15): the longest streak is last, so in every layout it is the bottom-right tile with its
+// The order (owner, 2026-12-15, review 8: albums fifth, artists seventh): the longest streak is last, so in every layout it is the bottom-right tile with its
 // dates line under it.
 const STATS: Stat[] = [
   {
@@ -100,9 +100,9 @@ const STATS: Stat[] = [
     label: "Average daily plays",
     value: (_, s) => oneDecimal.format(s.averageDailyPlays),
   },
-  { label: "Artists", value: (t) => formatCount(t.artists) },
+  { label: "Albums", value: (t) => formatCount(t.releases) },
   { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
-  { label: "Albums", value: (t) => formatCount(t.releases), lastRow: true },
+  { label: "Artists", value: (t) => formatCount(t.artists), lastRow: true },
   {
     label: "Longest streak",
     value: (_, s) => (
