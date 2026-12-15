@@ -56,6 +56,17 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
   (the overview's `h1` is visually hidden, see Pages).
 - **Footer:** the version, 12 px `muted`, under the content (the `contentinfo` landmark).
 
+### Scale on large screens
+
+Every size in the code is in rem (Tailwind's spacing and type scale, the radii, the heatmap's cells, the content's
+87.5 rem), never in px, except 1 px borders, outlines and the focus ring: the px sizes in this document are at the
+default root size (16 px). The root font size is fluid (owner, 2026-12-15): `clamp(100%, 0.8333vw, 133.333%)`, the
+browser's default size up to a 1920 px wide window, then growing with the width to 4/3 of it from 2560 px. So the
+whole app, the rail and the content (1,400 px wide at 1920 px, 1,867 px at 2560 px) looks proportionally the same in a
+maximized browser on a 2560 × 1440 screen as on 1920 × 1080; wider screens keep 2560's sizes. Breakpoints and media
+queries use the browser's default size, so they don't move. A viewer who sets a larger default font size gets it
+everywhere, scaled from there.
+
 ### Phone (< 768 px)
 
 - The `header` becomes a 48 px top bar with the brand mark and the word "Cassetta".
@@ -219,7 +230,7 @@ Other tokens:
 ### Cards
 
 `surface`, 1 px `border`, radius `lg`, padding 20 px (16 px on phones, and on the overview's cards at every width,
-8 px under the title there, so the overview fits one screen). A header row: the `h2` left, a `muted` meta (a count,
+8 px under the title there, so the overview aims to fit one screen). A header row: the `h2` left, a `muted` meta (a count,
 a date) after it, actions right. Cards never nest; a sub-section inside a card is separated by a `border` line and 16 px.
 Every card has its title inside it (the section's heading), never floating above it.
 
@@ -256,14 +267,15 @@ labelled), its first column sticky.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
-  feature tile at the top of the card: a **square** cover (a big picture: the placeholder until M12) with the name
+  feature tile at the top of the card: a **square** cover as wide as its column (a big picture: the placeholder until
+  M12) with the name
   (20 px 600, `on-art`), the sub-line and the plays (13 px, `on-art` at 85 %) over its bottom, on a dark gradient
   (owner, 2026-12-15, layout A): `art-shade` at 72 % under the text, fading to transparent over the 40 px above it, so the text
   keeps a contrast of at least 4.5 : 1 over any art, a white cover included (measured, e2e `home.spec.ts`). The
-  placeholder's initials sit in the square's middle. The tile is the largest square that fits its space: beside a
-  column of ten rows (the overview's top tracks from 1280 px, the "Show more" dialog's other columns from 1024 px)
-  the height the four rows leave or the column's width, whichever is less, left-aligned, so the columns still end
-  at the same line; on its own (one column) the column's width, at most 24 rem.
+  placeholder's initials sit in the square's middle. The square is always as wide as its column, no empty space
+  beside it (owner, 2026-12-15, replacing "the largest square that fits"; it takes priority over the overview's fit):
+  on the overview the artists' and albums' cards are then the tallest, the grid stretches the top tracks' card to
+  them, and its ten rows leave space under them; in the dialog the first column is the longest.
 
 ### Modals
 
@@ -325,15 +337,15 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
 
 - **On the overview** the top artists and top albums show their top 5 (the lead tile and four rows), the top tracks
   their top 10 (ten equal rows, no lead tile), so the three columns end at the same line. Side by side (from
-  1280 px) the top tracks keep ten rows' height when fewer show, so the lead covers keep theirs. Only the top
-  tracks show rank numbers here (owner, 2026-12-15).
+  1280 px) the three cards are as tall as the tallest, the artists' or albums' (their square art is as wide as the
+  column). Only the top tracks show rank numbers here (owner, 2026-12-15).
 - **Show more** is a ghost button in each card's header, right (`muted`, 13 px 500), shown when the list has more
   entries than it shows and the viewer may load the top 25 (`GET /api/viewer`'s `topListLimit` ≥ 25: always for the
   admin; for a guest only with the guest access toggle "Show more (top 25)", off by default). Its name says which list
   ("Show more top artists").
 - **It opens the large modal** titled like the card ("Top artists", the timeframe's label after it in `muted`) with
   the top 25 of that kind for the same timeframe, in three columns of equal height and width: ranks 1–5 in the first
-  (the lead tile with its big picture and four rows, for every list: the tracks' #1 gets the big picture here too,
+  (the lead tile with its big picture, as wide as the column, and four rows, for every list: the tracks' #1 gets the big picture here too,
   while on the overview it stays a row the size of the others), 6–15 in the second, 16–25 in the third, every row
   with its rank. Fewer than 25 fill the columns in the same order.
 - **URL state:** opening adds `top=artists` (`albums`, `tracks`) to the address, keeping the timeframe; back closes
@@ -343,8 +355,8 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
 - **Focus:** `showModal()` traps it; it starts on the close button and returns to the list's Show more button.
 - **States:** while the 25 load, the columns hold skeleton rows (and the lead skeleton) in the same places; an error
   is the error box inside the body with Retry; no entries is the list's empty line.
-- **Phones (< 768 px):** full screen, the entries in one scrollable column in rank order (the lead tile square, at
-  most 24 rem).
+- **Phones (< 768 px):** full screen, the entries in one scrollable column in rank order (the lead tile square, as
+  wide as the column).
   At 768–1023 px it is the large modal with one scrollable column.
 - Why a modal now: the overview fits one screen, and the top 25 is a closer look at the same lists, not a place of
   its own; its URL state keeps deep links and the back button working, the reasons a modal was ruled out before.
@@ -370,9 +382,10 @@ The eight states (ADR-0005) keep their behaviour; the look:
 
 - **Home (`/`, the page titled "Overview"):** laid out like the reference screenshots (owner, review of PR #12):
   a centred container 87.5 rem wide (1,400 px with its 32 px padding: 1,336 px of content), its `h1` visually hidden
-  (the sections' headings carry the page), and in a maximized browser window on a 1920 × 1080 screen (a 1920 × 930
-  viewport, owner, 2026-12-14) the whole page fits without scrolling, the admin's and a guest's, with the heatmap or
-  without (measured with full lists: 919 px with the heatmap, 847 px without):
+  (the sections' headings carry the page). It aims to fit a maximized browser window without scrolling: a 1920 × 930
+  viewport on a 1920 × 1080 screen (owner, 2026-12-14), and a 2560 × 1300 one on a 2560 × 1440 screen, the same
+  proportionally (Scale on large screens). The lead art as wide as its column takes priority over the fit (owner,
+  2026-12-15): the e2e fit tests pin the page's measured height at both sizes (Fit, below).
 
   ```
   ┌──────── all-time stats (2) ────────┐ 32 ┌──────────────── Activity (3) ────────────────┐
@@ -394,11 +407,14 @@ The eight states (ADR-0005) keep their behaviour; the look:
     and 781 px (1 : 1.49). Side by side from 1280 px; below that, stacked (stats, then the heatmap at full width).
     When the viewer may not see the heatmap, the stats take the full width.
   - **Top lists ratio 1 : 1 : 1.3**, 24 px gaps (the reference's columns, measured 392 : 392 : 509 px), all three
-    cards as tall as the top tracks' (the grid stretches them; the lead tile's cover takes what the four rows leave).
+    cards as tall as the tallest (the grid stretches them): the artists' and albums', whose square art is as wide as
+    the column, above their four rows.
     At 768–1279 px artists and albums side by side and the tracks below at full width; one column on phones.
   - Vertical rhythm: 24 px from the top row to the picker, 16 px from the picker to the lists; the cards' padding
-    16 px, 8 px under their titles (Cards); the ranked rows 48 px. Tighter spacing, not fewer rows, makes the fit:
-    the lists keep 5 / 5 / 10.
+    16 px, 8 px under their titles (Cards); the ranked rows 48 px. The lists keep 5 / 5 / 10.
+  - **Fit:** with full lists the overview was 919 px tall with the heatmap and 847 px without at 1920 × 930 (owner
+    review 2, 2026-12-14), before the lead art took its column's width; the heights since are in docs/TODO.md (owner
+    review 4) and pinned by the e2e fit tests.
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
     stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
     the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
@@ -428,13 +444,16 @@ The eight states (ADR-0005) keep their behaviour; the look:
 - **Timeframe picker:** one segmented control, centred: *Day · Week · Month · Year · All · Custom*. Day, Week, Month
   and Year are rolling windows (the last 24 hours, the last 7, 30 and 365 days, `last-24-hours` … `last-365-days`),
   labelled simply; each segment's `title` names its window ("Last 30 days"). The calendar kinds and the `‹ ›` stepper
-  are not on the overview (they stay in the API for Rewind, M10). Custom shows a row under the control with two date
-  inputs and Apply (a guest's are month inputs, first and last month, since a guest's range is whole months). Kinds
+  are not on the overview (they stay in the API for Rewind, M10). Custom shows two date inputs and Apply to the right
+  of the control, on the same row (owner, 2026-12-15: the lists keep their space), each label before its input
+  ("From", "To"); the row stays centred (a guest's are month inputs, first and last month, since a guest's range is
+  whole months). An entry error shows under the row. Kinds
   the viewer may not use are absent, and the skeleton has as many segments as the viewer will get. The timeframe is
   in the URL (`?timeframe=last-30-days`); without one, or with one the viewer may not use on the overview or that
   doesn't parse, it is Month, else Year, else All, else the viewer's first overview kind.
 - **Timeframe picker on phones (< 768 px):** the same control at full width, the segments sharing it equally (six
-  short names fit 288 px), so every kind stays visible; the custom row's inputs side by side, Apply under them.
+  short names fit 288 px), so every kind stays visible; the custom range wraps to the next row, its inputs side by
+  side with their labels above, Apply under them.
 - **Heatmap:** the card titled "Activity", plays per day from the all-time heatmap (only when the viewer may see it
   and all time), up to today: week columns (Monday first) × 7 rows of 11 px square cells (radius 2, 3 px gaps) in
   `heat-0…4` (no plays, then the quartiles of the shown days with plays). The last column ends with today: no cell
@@ -447,25 +466,31 @@ The eight states (ADR-0005) keep their behaviour; the look:
   tooltip and the announcement carry the number. Its skeleton is the card with a block the grid's size.
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
-- **Import:** the Data section of Settings (owner, PR #11: inside the settings layout like every other section, the
-  section index showing with Data marked); `/import` redirects to `/settings#data`, and the import in progress and
-  its report keep their job in the address (`/settings?job=N#data`). A dropzone
+- **Import:** the Data page of Settings (owner, PR #11: inside the settings layout like every other section, the
+  section index showing with Data marked); `/import` redirects to `/settings/data`, and the import in progress and
+  its report keep their job in the address (`/settings/data?job=N`). A dropzone
   card (dashed `control-border`, radius `lg`, the tray-in icon, "Drop the export
   zip here or choose a file", the limits in a caption); a chosen file becomes a row (name, size, Remove) and the
   primary "Upload"; the upload is a 6 px progress bar (radius 3, `accent` fill, percentage in tabular figures,
   `role=progressbar`); the running job and the report reuse stat tiles (inserted, duplicates, rejected) and a table
   of rejections per reason.
-- **Settings (`/settings`), for everyone:** one page, two columns at ≥ 1024 px: a sticky section index on the left
-  (anchor links, the section in view marked; only when there's more than one section, so not for a guest), the
-  sections stacked on the right, max 48 rem. Each section is an
-  `id`, so `/settings#sync` links to it. On phones the index is a horizontal row of links under the title.
-  - **A guest** sees only *Appearance* (theme: System, Light or Dark as a segmented radio group, stored in this
-    browser; theme presets join it in iteration 3) and, at the end, a discreet line "Are you the owner? Sign in" (a
-    link to `/login?next=/settings`). No admin section, not even disabled, and no request for the admin settings.
-  - **The admin** sees *Appearance*, *ListenBrainz account*, *Timezone*, *Guest access* (below), *Sync* (last of the
-    loaded sections: its run history is as long as it is, so nothing loaded below it moves), *Data* (Import: a short
-    the import itself, below; backup and restore join it in M9) and *Account* (Sign out; a failed
-    sign-out says so in place).
+- **Settings, for everyone:** the admin's sections are separate pages (owner, 2026-12-15), each its own address:
+  `/settings/appearance`, `/settings/timezone`, `/settings/guest-access`, `/settings/sync`, `/settings/schedule`,
+  `/settings/data`, `/settings/account`; `/settings` opens the first. Two columns at ≥ 1024 px: the section index on
+  the left (links to the pages, the current one marked `aria-current="page"`), the page's section on the right, max
+  48 rem; on phones the index is a horizontal row of links under the title. The `h1` is "Settings"; the document
+  title names the section ("Sync · Settings · Cassetta"). A page is as tall as its own content: it scrolls only when
+  that is taller than the window. Old links land on their page: `/settings#sync` → `/settings/sync` (each old
+  section id; `#listenbrainz` → `/settings/account`), `/settings?job=N#data` → `/settings/data?job=N`, `/import` →
+  `/settings/data`. An unknown section is not found.
+  - **A guest** keeps one page at every settings address: only *Appearance* (theme: System, Light or Dark as a
+    segmented radio group, stored in this browser; theme presets join it in iteration 3) and, at the end, a discreet
+    line "Are you the owner? Sign in" (a link to `/login?next=` the address, so signing in comes back to the section
+    and its job). No index, no admin section, not even disabled, and no request for the admin settings.
+  - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* (below); *Sync* (start a sync, the latest runs);
+    *Schedule* (scheduled syncs and their interval); *Data* (the import, below; backup and restore join it in M9);
+    *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
+    admin sees the guest's page in place).
   - **Guest access** has three groups and one Save (owner, review of PR #12; replaces "Periods shared by the
     overview and Rewind"): **Overview periods**, one checkbox each: Day, Week, Month, Year (the rolling last 24 hours,
     7, 30 and 365 days, so named), All time, Custom range (a guest's covers whole calendar months); **Rewind periods**

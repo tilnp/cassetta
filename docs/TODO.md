@@ -2874,6 +2874,47 @@ owner's review of PR #12. Open, for the owner:
 - The lead keeps its sub-line over the art (the album's artist, the track's credit) besides the name and plays.
 - H4's commit, "test(e2e): …", also carries the fix it found: the `on-art`/`art-shade` tokens.
 
+#### Owner review 4 (2026-12-15)
+
+Fluid sizes on large screens, the lead art as wide as its column, settings as pages, the custom range beside the
+picker. Re-checked against ADR-0005 (skeletons keep the loaded layout; reduced motion), ADR-0012 and ADR-0015 (a
+guest keeps one settings page; the admin's sections stay admin-only, the API unchanged) and docs/design.md (updated
+first); no API change. The full-width art takes priority over the fit (owner): if the overview no longer fits, the
+fit tests take the new measured height, and the art and rows stay.
+
+- [ ] I1 the heatmap in rem: its cell, gap and labels' sizes in rem, the weeks that fit measured in the root's rem
+  (`weeksFor(width, rootPx)`), the tooltip placed in rem. Tests: `Heatmap.test.tsx` (`weeksFor` at 16 px and at
+  21.33 px gives the same weeks for a 4/3 wider card). Done: web suite green.
+- [ ] I2 fluid root size and rem everywhere: `html` font size `clamp(100%, 0.8333vw, 133.333%)` (16 px to a 1920 px
+  window, 21.33 px from 2560 px), the radii in rem, every arbitrary px size in the components in rem. Tests:
+  `styles/units.test.ts` (the root's clamp; no arbitrary px size in any component's classes); e2e `home.spec.ts`
+  (every `[data-geometry]` box at 2560 × 1300 is its 1920 × 930 box × 4/3 within 2 px, the heatmap's weeks the same;
+  the fit tests at 1920 × 930 and 2560 × 1300). Done: `make check` green.
+- [ ] I3 the lead art as wide as its column: the artists' and albums' #1 on the overview and every list's #1 in the
+  dialog are a square as wide as their column (no fill-the-height sizing, no 24 rem cap); the tracks' ten-row
+  minimum and the dialog's 480 px row go. Tests: `TopList.test.tsx` (the art box is `w-full aspect-square`, no
+  container sizing), e2e `home.spec.ts` (the art's width is its column's, square, overview and dialog, a short list
+  too; the fit tests take the measured height at both viewports, the overflow recorded here). Done: `make check`
+  green.
+- [ ] I4 the custom range beside the picker: the from/to inputs and Apply to the right of the segmented control, one
+  row (labels before their inputs) from 768 px; on phones the form wraps to the next row. Tests:
+  `TimeframePicker.test.tsx` (the form is in the picker's row, after the nav), e2e `home.spec.ts` (at 1920 × 930 the
+  inputs' row is the segments' row and the picker as tall with a custom range as without; no sideways scroll on a
+  phone; the skeleton's geometry for a custom range). Done: `make check` green.
+- [ ] I5 settings pages: `/settings/{appearance,timezone,guest-access,sync,schedule,data,account}` (Account: the
+  ListenBrainz account and signing out; Schedule out of Sync), the index on the left as route links
+  (`aria-current="page"`), `/settings` → the first section for the admin; a guest's every settings address is the
+  single page (Appearance and Sign in, back to the same address). Tests: `SettingsPage.test.tsx` (each page shows its
+  own section alone; the index; a guest's page at any section's address; an unknown section is not found),
+  `SetupGate` stays open under `/settings/`, e2e (the index, a short page doesn't scroll, the specs that open
+  settings follow the pages, the skeleton geometry per page). Done: `make check` green.
+- [ ] I6 old links redirect: `/settings#sync` → `/settings/sync` (each old section id, `#listenbrainz` →
+  `/settings/account`), `/settings?job=N#data` and `/import?job=N` → `/settings/data?job=N`; the overview's empty
+  state and the import's job address use the new paths. Tests: `AppRoutes.test.tsx` and `SettingsPage.test.tsx` (each
+  old address lands on its page, the job kept), e2e `auth.spec.ts`/`import.spec.ts`. Done: `make check` green.
+- [ ] I7 later polish recorded (iteration 3), the code-review note in the handoff, `make docker-test`, screenshots at
+  1920 × 930 and 2560 × 1300 (`local/screenshots/m8b-redesign/36-…` on), the PR description, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
@@ -2905,6 +2946,12 @@ already known:
 - **Then** themes, keyboard shortcuts, search (admin only, ADR-0027 amendment 2026-12-13: no guest toggle, every
   operation admin-only and in `TestEveryOperationIsGuarded`'s admin set; incl. `search_keys` for short queries),
   merge suggestions.
+- **Later polish (iteration 3)** (owner, 2026-12-15):
+  - Custom range inputs slide/fade in to the right of the Custom button when it's selected; skipped under
+    prefers-reduced-motion.
+  - Overview animations: all-time stat numbers count up from 0 on load; heatmap squares appear column by column from
+    left to right. Both skipped under prefers-reduced-motion, and they must not break the skeleton-geometry or fit
+    tests.
 
 ## Open questions
 
