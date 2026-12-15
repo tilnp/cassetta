@@ -503,7 +503,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
     page's body, fixed, so the card never clips it; over its square, 6 px above it (below only when there is no
     room above), centred on it but kept 8 px inside the window, placed again on scroll and resize. Two lines, 12 px,
     `fg` background and `bg` text, `shadow-float`: the date without its weekday ("4 Dec 2026", 600) and the plays
-    ("1,234 plays", "1 play", "0 plays"). It ignores the pointer. The square's accessible name keeps the full
+    ("1,234 plays", "1 play", "0 plays"). It ignores the pointer and has no transition (under reduced motion the
+    global rule would slide it for an instant from where it mounts). The square's accessible name keeps the full
     information, the weekday included ("Fri, 4 Dec 2026: 1,234 plays").
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.

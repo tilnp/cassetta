@@ -845,6 +845,8 @@ async function tipPlace(page: Page, cell: Locator) {
 test.describe("the heatmap's tooltip", () => {
   test("on hover it floats above its day, in two lines", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
+    // Reduced motion: it appears in place at once, no instant's slide from a corner.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);
     await page.goto("/?timeframe=all-time");
     const grid = page.getByRole("grid", { name: /^Plays per day/ });
