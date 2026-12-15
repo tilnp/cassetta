@@ -12,8 +12,8 @@ test("a guest signs in from an admin page, comes back to it and signs out", asyn
 
   await page.getByLabel("Password").fill(adminPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  // /import is an alias of Settings › Data (owner, PR #11).
-  await expect(page).toHaveURL(/\/settings#data$/);
+  // /import is an alias of Settings › Data (owner, PR #11), its own page (2026-12-15).
+  await expect(page).toHaveURL(/\/settings\/data$/);
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Data" }).getByLabel("ListenBrainz export (.zip)"),
@@ -23,6 +23,10 @@ test("a guest signs in from an admin page, comes back to it and signs out", asyn
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("button")).toHaveCount(0);
   await nav.getByRole("link", { name: "Settings" }).click();
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("link", { name: "Account" })
+    .click();
   await page
     .getByRole("region", { name: "Account" })
     .getByRole("button", { name: "Sign out" })

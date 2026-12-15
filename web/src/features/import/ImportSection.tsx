@@ -177,7 +177,7 @@ function JobView({ job }: { job: Job }) {
 }
 
 // ImportSection: upload a ListenBrainz export (ADR-0018) and follow its import, in Settings › Data (owner, PR #11).
-// The job id is in the address (/settings?job=N#data), so a reload keeps following it.
+// The job id is in the address (/settings/data?job=N), so a reload keeps following it.
 export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -213,7 +213,7 @@ export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
     try {
       const started = await u.done;
       if (mounted.current)
-        void navigate({ search: `?job=${String(started.id)}`, hash: "#data" }, { replace: true });
+        void navigate({ search: `?job=${String(started.id)}` }, { replace: true });
     } catch (e) {
       if (mounted.current && !(e instanceof DOMException && e.name === "AbortError")) setError(e);
     } finally {

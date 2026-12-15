@@ -11,19 +11,26 @@ for (const viewport of [
   test.describe(`at ${String(viewport.width)} px`, () => {
     test.use({ viewport });
 
-    test("the settings page's skeleton has the loaded layout", async ({ page }) => {
-      await signIn(page);
-      const got = await skeletonGeometry(
-        page,
-        "/settings",
-        /\/api\/(settings|syncs)(\?.*)?$/,
-        async () => {
-          await expect(page.getByRole("region", { name: "ListenBrainz account" })).toContainText(
-            "e2e_listener",
-          );
-        },
-      );
-      expectSameGeometry(got);
-    });
+    // The settings' pages that load the settings (docs/design.md, Settings), each with what shows once loaded.
+    for (const [section, loaded] of [
+      ["account", "e2e_listener"],
+      ["timezone", "Timezone"],
+      ["guest-access", "Overview periods"],
+      ["sync", "Latest syncs"],
+      ["schedule", "Sync on a schedule"],
+    ] as const) {
+      test(`the settings' ${section} page's skeleton has the loaded layout`, async ({ page }) => {
+        await signIn(page);
+        const got = await skeletonGeometry(
+          page,
+          `/settings/${section}`,
+          /\/api\/(settings|syncs)(\?.*)?$/,
+          async () => {
+            await expect(page.getByRole("main")).toContainText(loaded);
+          },
+        );
+        expectSameGeometry(got);
+      });
+    }
   });
 }

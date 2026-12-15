@@ -2905,18 +2905,22 @@ fit tests take the new measured height, and the art and rows stay.
   `TimeframePicker.test.tsx` (the form is in the picker's row, after the nav), e2e `home.spec.ts` (at 1920 × 930 the
   inputs' row is the segments' row and the picker as tall with a custom range as without; no sideways scroll on a
   phone; the skeleton's geometry for a custom range). Done: `make check` green.
-- [ ] I5 settings pages: `/settings/{appearance,timezone,guest-access,sync,schedule,data,account}` (Account: the
-  ListenBrainz account and signing out; Schedule out of Sync), the index on the left as route links
-  (`aria-current="page"`), `/settings` → the first section for the admin; a guest's every settings address is the
-  single page (Appearance and Sign in, back to the same address). Tests: `SettingsPage.test.tsx` (each page shows its
-  own section alone; the index; a guest's page at any section's address; an unknown section is not found),
-  `SetupGate` stays open under `/settings/`, e2e (the index, a short page doesn't scroll, the specs that open
-  settings follow the pages, the skeleton geometry per page). Done: `make check` green.
-- [ ] I6 old links redirect: `/settings#sync` → `/settings/sync` (each old section id, `#listenbrainz` →
-  `/settings/account`), `/settings?job=N#data` and `/import?job=N` → `/settings/data?job=N`; the overview's empty
-  state and the import's job address use the new paths. Tests: `AppRoutes.test.tsx` and `SettingsPage.test.tsx` (each
-  old address lands on its page, the job kept), e2e `auth.spec.ts`/`import.spec.ts`. Done: `make check` green.
-- [ ] I7 later polish recorded (iteration 3), the code-review note in the handoff, `make docker-test`, screenshots at
+- [x] I5 settings pages and their old links (I5 and I6 of the first plan in one slice: apart, the old links and the
+  import's address would have landed on the wrong page in between):
+  `/settings/{appearance,timezone,guest-access,sync,schedule,data,account}` (Account: the ListenBrainz account and
+  signing out; Schedule out of Sync, its own card "Sync schedule"), the index on the left as route links
+  (`aria-current="page"`), `/settings` → the first section for the admin, the document title naming the section; a
+  guest's every settings address is the single page (Appearance and Sign in, back to the same address); old links:
+  `/settings#sync` → `/settings/sync` (each old section id, `#listenbrainz` → `/settings/account`),
+  `/settings?job=N#data` → `/settings/data?job=N`, `/import?job=N` → `/settings/data?job=N`; the overview's empty state
+  and the import's job address use the new paths; `SetupGate` keeps every `/settings/` page open. Tests:
+  `SettingsPage.test.tsx` (each page shows its own section alone and its title; the index; old links; a guest's page
+  at any section's address; unknown section not found; open before setup), `AppRoutes.test.tsx` (`/import`),
+  `ImportSection.test.tsx`, `staleSession.test.tsx` and `SetupPage.test.tsx` (on the pages that load the settings),
+  e2e `settings-index.spec.ts` (index, old link, each page scrolls only by its own content, short pages don't scroll
+  at 1280 × 700), `skeleton.spec.ts` (each page that loads the settings), `a11y.spec.ts` (axe on every page), and
+  the specs that open settings. Done: `make check` green.
+- [ ] I6 later polish recorded (iteration 3), the code-review note in the handoff, `make docker-test`, screenshots at
   1920 × 930 and 2560 × 1300 (`local/screenshots/m8b-redesign/36-…` on), the PR description, handoff.
 
 ## Iterations 2 and 3

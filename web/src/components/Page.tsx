@@ -5,6 +5,8 @@ import { CassetteIcon, ChevronLeftIcon } from "./icons";
 
 interface Props {
   title: string;
+  // documentTitle names the page in the document title when the h1 is shared (a settings page: "Sync · Settings").
+  documentTitle?: string | undefined;
   actions?: ReactNode;
   // back links a page that lives under another (docs/design.md: Import under Settings → Data).
   back?: { to: string; label: string };
@@ -17,10 +19,19 @@ interface Props {
 }
 
 // Page is a view's top: its one h1, also the document title, so a screen reader announces where a link went.
-export function Page({ title, actions, back, narrow = false, wide = false, children }: Props) {
+export function Page({
+  title,
+  documentTitle,
+  actions,
+  back,
+  narrow = false,
+  wide = false,
+  children,
+}: Props) {
+  const docTitle = documentTitle ?? title;
   useEffect(() => {
-    document.title = `${title} · Cassetta`;
-  }, [title]);
+    document.title = `${docTitle} · Cassetta`;
+  }, [docTitle]);
   if (narrow) {
     return (
       <div className="mx-auto flex w-full max-w-100 flex-col gap-6 pt-4 md:pt-12">

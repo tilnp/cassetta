@@ -43,6 +43,7 @@ describe("the main navigation", () => {
   it.each([
     ["/", "Home"],
     ["/settings", "Settings"],
+    ["/settings/sync", "Settings"],
     ["/import", "Settings"],
   ])("marks the current item on %s", async (path, current) => {
     useSession("admin");

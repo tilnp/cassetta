@@ -152,11 +152,11 @@ describe("HomePage", () => {
     expect(await screen.findByRole("heading", { name: "No listens yet" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Import an export" })).toHaveAttribute(
       "href",
-      "/settings#data",
+      "/settings/data",
     );
     expect(screen.getByRole("link", { name: "Sync from ListenBrainz" })).toHaveAttribute(
       "href",
-      "/settings#sync",
+      "/settings/sync",
     );
     expect(screen.queryByRole("navigation", { name: "Timeframe" })).toBeNull();
   });

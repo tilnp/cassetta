@@ -25,16 +25,18 @@ describe("routes", () => {
     ["/login", "Sign in"],
     ["/setup", "Set up Cassetta"],
     ["/settings", "Settings"],
+    ["/settings/sync", "Settings"],
   ])("%s renders its page", async (path, heading) => {
     if (path === "/setup") useSetup(false); // once setup is done, /setup goes home
     renderAt(path);
     expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
   });
 
-  // The import lives in Settings › Data (owner, PR #11); /import stays as an alias, the job kept.
+  // The import lives in Settings › Data (owner, PR #11), its own page since 2026-12-15; /import stays as an alias, the
+  // job kept.
   it.each([
-    ["/import", "/settings#data"],
-    ["/import?job=7", "/settings?job=7#data"],
+    ["/import", "/settings/data"],
+    ["/import?job=7", "/settings/data?job=7"],
   ])("%s redirects to %s", async (path, target) => {
     useSettings();
     useSyncs();
@@ -49,7 +51,7 @@ describe("routes", () => {
       </>,
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "address" })).toHaveTextContent(target);
+    expect(screen.getByRole("status", { name: "address" }).textContent).toBe(target);
     expect(
       within(screen.getByRole("region", { name: "Data" })).getByLabelText(
         "ListenBrainz export (.zip)",

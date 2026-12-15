@@ -6,7 +6,6 @@ import { FormMessage } from "../../components/form";
 import { Button, Card, Skeleton } from "../../components/ui";
 import { ErrorView } from "../../components/ViewState";
 import { formatCount, formatDateTime, formatWait } from "../../format";
-import { ScheduleForm } from "./ScheduleForm";
 
 type Run = Schemas["SyncRun"];
 
@@ -94,8 +93,8 @@ interface Props {
   pollMs?: number;
 }
 
-// SyncCard: start a sync, and the latest runs (ADR-0017). Its controls have a fixed layout (data-geometry); the run
-// list's length is unknown while it loads, so the card is the page's last.
+// SyncCard: start a sync, and the latest runs (ADR-0017); the schedule is a page of its own (ScheduleCard). Its
+// controls have a fixed layout (data-geometry); the run list's length is unknown while it loads, so it comes last.
 export function SyncCard({ settings, pollMs = 2000 }: Props) {
   const syncs = useSyncs(pollMs);
   const admin = useIsAdmin();
@@ -132,7 +131,6 @@ export function SyncCard({ settings, pollMs = 2000 }: Props) {
           {start.isSuccess && <span role="status">Sync started.</span>}
         </div>
         {start.isError && <FormMessage>{startFailure(start.error, admin)}</FormMessage>}
-        <ScheduleForm settings={settings} />
       </div>
       <h3 className="mt-4 text-base font-semibold" id="settings-sync-runs">
         Latest syncs

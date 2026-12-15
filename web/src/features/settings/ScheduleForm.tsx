@@ -6,7 +6,7 @@ import { fieldErrors } from "../../api/problems";
 import { useIsAdmin } from "../../api/session";
 import { useSaveSchedule } from "../../api/settings";
 import { CheckboxField, FormMessage, SelectField } from "../../components/form";
-import { Button } from "../../components/ui";
+import { Button, Card } from "../../components/ui";
 
 const INTERVALS = [1, 2, 3, 4, 6, 8, 12, 24] as const;
 type Interval = (typeof INTERVALS)[number];
@@ -65,5 +65,22 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
       </div>
       {other && <FormMessage>{genericFailure(save.error, admin)}</FormMessage>}
     </form>
+  );
+}
+
+// ScheduleCard is the Schedule page's section (docs/design.md, Settings): the form in its card.
+export function ScheduleCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
+  return (
+    <Card
+      title="Sync schedule"
+      headingId="settings-schedule"
+      geometry="settings-schedule"
+      id="schedule"
+    >
+      <p className="text-muted mb-3 text-sm">
+        Scheduled syncs fetch new listens on their own, starting from local midnight.
+      </p>
+      <ScheduleForm settings={settings} />
+    </Card>
   );
 }

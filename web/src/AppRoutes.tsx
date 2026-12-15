@@ -12,10 +12,11 @@ import { SettingsPage } from "./features/settings/SettingsPage";
 import { SetupGate } from "./features/setup/SetupGate";
 import { SetupPage } from "./features/setup/SetupPage";
 
-// The import is Settings › Data (owner, PR #11); /import stays as an alias, keeping its ?job=.
+// The import is Settings › Data (owner, PR #11; its own page since 2026-12-15); /import stays as an alias, keeping its
+// ?job=.
 function ImportRedirect() {
   const { search } = useLocation();
-  return <Navigate to={{ pathname: "/settings", search, hash: "#data" }} replace />;
+  return <Navigate to={{ pathname: "/settings/data", search }} replace />;
 }
 
 function Layout() {
@@ -52,6 +53,7 @@ export function AppRoutes() {
           }
         />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/:section" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

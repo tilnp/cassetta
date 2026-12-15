@@ -34,7 +34,7 @@ function Where() {
   return <output aria-label="address">{pathname + search + hash}</output>;
 }
 
-const DATA = "/settings#data";
+const DATA = "/settings/data";
 
 describe("ImportSection (Settings › Data)", () => {
   beforeEach(() => {
@@ -44,7 +44,7 @@ describe("ImportSection (Settings › Data)", () => {
     useSyncs();
   });
 
-  it("is the Data section of the settings page, its index marking Data", async () => {
+  it("is the settings' Data page, its index marking Data", async () => {
     renderAt(DATA);
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     const data = await screen.findByRole("region", { name: "Data" });
@@ -54,10 +54,10 @@ describe("ImportSection (Settings › Data)", () => {
     await waitFor(() => {
       expect(within(index).getByRole("link", { name: "Data" })).toHaveAttribute(
         "aria-current",
-        "location",
+        "page",
       );
     });
-    expect(within(index).getAllByRole("link", { current: "location" })).toHaveLength(1);
+    expect(within(index).getAllByRole("link", { current: "page" })).toHaveLength(1);
   });
 
   it("waits for a file", async () => {
@@ -116,8 +116,8 @@ describe("ImportSection (Settings › Data)", () => {
     );
     await upload();
     await waitFor(() => {
-      expect(screen.getByRole("status", { name: "address" })).toHaveTextContent(
-        "/settings?job=7#data",
+      expect(screen.getByRole("status", { name: "address" }).textContent).toBe(
+        "/settings/data?job=7",
       );
     });
     const report = await screen.findByRole(
@@ -143,7 +143,7 @@ describe("ImportSection (Settings › Data)", () => {
         HttpResponse.json(importJob({ status: "running", total: 400, listens: 100 })),
       ),
     );
-    renderAt("/settings?job=7#data");
+    renderAt("/settings/data?job=7");
     const bar = await screen.findByRole("progressbar", { name: "Import progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "25");
     expect(screen.getByText("100 of 400 listens")).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("ImportSection (Settings › Data)", () => {
         ),
       ),
     );
-    renderAt("/settings?job=7#data");
+    renderAt("/settings/data?job=7");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "More than 1,000 lines are malformed; nothing was imported.",
     );
@@ -169,7 +169,7 @@ describe("ImportSection (Settings › Data)", () => {
 
   it("says an import id that doesn't exist is not found", async () => {
     server.use(http.get("/api/imports/99", () => problem(404)));
-    renderAt("/settings?job=99#data");
+    renderAt("/settings/data?job=99");
     expect(await screen.findByRole("alert")).toHaveTextContent("Not found");
   });
 

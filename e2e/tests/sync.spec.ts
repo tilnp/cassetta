@@ -7,7 +7,7 @@ import { signIn } from "./helpers";
 // reaches ListenBrainz itself (ADR-0020).
 test("a full sync from the settings page fetches the listens", async ({ page }) => {
   await signIn(page);
-  await page.goto("/settings");
+  await page.goto("/settings/sync");
   const card = page.getByRole("region", { name: "Sync with ListenBrainz" });
   await expect(card.getByText("No syncs yet.")).toBeVisible();
 
