@@ -45,7 +45,7 @@ describe("first-run setup", () => {
         return new HttpResponse(null, { status: 204 });
       }),
     );
-    renderAt("/settings");
+    renderAt("/settings/account");
     const account = await screen.findByRole("region", { name: "Account" });
     expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));

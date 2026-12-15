@@ -123,7 +123,7 @@ test("the admin lets guests see the top 25 from the card", async ({ browser, pag
   await setGuestAccess(admin.request, ["all-time"], true);
   expect((await (await page.request.get("/api/viewer")).json()).topListLimit).toBe(10);
 
-  await admin.goto("/settings");
+  await admin.goto("/settings/guest-access");
   const card = admin.getByRole("region", { name: "Guest access" });
   await expect(card.getByRole("group", { name: "Overview periods" })).toBeVisible();
   await expect(card.getByRole("group", { name: "Rewind periods" })).toBeVisible();

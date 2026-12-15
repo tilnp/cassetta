@@ -15,11 +15,11 @@ describe("a session that has ended on the server", () => {
     useSetup(true);
     useSyncs();
     server.use(http.get("/api/settings", () => problem(401)));
-    renderAt("/settings");
+    renderAt("/settings/account");
     await waitFor(() => {
       expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
         "href",
-        "/login?next=%2Fsettings",
+        "/login?next=%2Fsettings%2Faccount",
       );
     });
     expect(screen.queryByRole("region", { name: "ListenBrainz account" })).toBeNull();
@@ -31,7 +31,7 @@ describe("a session that has ended on the server", () => {
     useSetup(true);
     useSyncs();
     server.use(http.get("/api/settings", () => problem(401)));
-    const { client } = renderAt("/settings");
+    const { client } = renderAt("/settings/timezone");
     client.setQueryData(viewerKey, { timeframes: ["day"], heatmap: true });
     client.setQueryData(["stats", "artists", { timeframe: "all-time" }, 10, 0], {
       total: 1,
@@ -52,7 +52,7 @@ describe("a session that has ended on the server", () => {
       http.get("/api/settings", () => new Promise<never>(() => undefined)),
       http.delete("/api/session", () => problem(401)),
     );
-    renderAt("/settings");
+    renderAt("/settings/account");
     const account = await screen.findByRole("region", { name: "Account" });
     await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();

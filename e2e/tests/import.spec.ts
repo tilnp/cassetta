@@ -13,6 +13,10 @@ test("setup → import → the overview shows the listens", async ({ page }) => 
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Settings" })
     .click();
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("link", { name: "Data" })
+    .click();
   const data = page.getByRole("region", { name: "Data" });
   await data.getByLabel("ListenBrainz export (.zip)").setInputFiles({
     name: `listenbrainz_${lbUser}.zip`,
@@ -24,10 +28,10 @@ test("setup → import → the overview shows the listens", async ({ page }) => 
   const report = data.getByRole("region", { name: "Import finished" });
   await expect(report).toBeVisible({ timeout: 15_000 });
   await expect(report).toContainText("New listens3");
-  await expect(page).toHaveURL(/\/settings\?job=\d+#data$/);
+  await expect(page).toHaveURL(/\/settings\/data\?job=\d+$/);
   await expect(
     page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Data" }),
-  ).toHaveAttribute("aria-current", "location");
+  ).toHaveAttribute("aria-current", "page");
 
   await report.getByRole("link", { name: "See the overview" }).click();
   const totals = page.getByRole("region", { name: "All time" });

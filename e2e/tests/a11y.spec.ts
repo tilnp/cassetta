@@ -17,8 +17,14 @@ const adminPages: [string, string][] = [
   ["/?timeframe=all-time", "Overview"],
   ["/?timeframe=custom&from=2023-11-01&to=2023-11-30", "Overview"],
   ["/?timeframe=all-time&top=artists", "Overview"], // the top 25 dialog
-  ["/settings", "Settings"],
-  ["/settings?job=1#data", "Settings"], // the import's report in Settings › Data
+  ["/settings/appearance", "Settings"],
+  ["/settings/timezone", "Settings"],
+  ["/settings/guest-access", "Settings"],
+  ["/settings/sync", "Settings"],
+  ["/settings/schedule", "Settings"],
+  ["/settings/data", "Settings"],
+  ["/settings/data?job=1", "Settings"], // the import's report in Settings › Data
+  ["/settings/account", "Settings"],
 ];
 
 async function settled(page: Page, heading: string) {
@@ -114,6 +120,11 @@ test("the admin signs in and out with the keyboard alone", async ({ page }) => {
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "Settings" })
+    .focus();
+  await page.keyboard.press("Enter");
+  await page
+    .getByRole("navigation", { name: "Settings sections" })
+    .getByRole("link", { name: "Account" })
     .focus();
   await page.keyboard.press("Enter");
   const signOut = page
