@@ -445,7 +445,8 @@ export interface paths {
          * @description A streak is a run of consecutive local days, each with at least one counted listen. `longest` is the timeframe's
          *     longest (the earliest on a tie; a run crossing the timeframe's edge is cut there). `current` is null unless the
          *     timeframe includes today; then it is the run ending today, or yesterday while today has no listen yet, else 0 days.
-         *     `activeDays` and `averageDailyPlays` count over the same days.
+         *     `activeDays` counts the days with a counted listen; `averageDailyPlays` divides the plays by the timeframe's
+         *     days (a rolling window's length, see `Streaks.averageDailyPlays`), so the two can count different days.
          */
         get: operations["getStreaks"];
         put?: never;

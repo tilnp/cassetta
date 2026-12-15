@@ -182,7 +182,8 @@ sync never makes the server unready. The server only ever connects to `api.liste
 `GET /api/stats/top-artists`, `/top-tracks` and `/top-releases` (ranked by plays, `limit` up to 500 and `offset`),
 `/heatmap` (plays per local day), `/totals` (plays, listening time, distinct artists, releases and tracks) and
 `/streaks` (the longest run of days with listens and the current one, the days with listens, and the average daily
-plays over the timeframe's calendar days up to today) answer for a timeframe, given in the query:
+plays: over a rolling window's length, 1, 7, 30 or 365 days; over a calendar period's or custom range's days, up to
+today when it includes today; for all time from the first listen's day to today) answer for a timeframe, given in the query:
 `timeframe=all-time`, `last-24-hours`, `last-7-days`, `last-30-days` or `last-365-days` (the overview's Day,
 Week, Month and Year); `timeframe=day&anchor=2025-03-14`,
 `week&anchor=2025-W09` (ISO weeks), `month&anchor=2025-03`, `year&anchor=2025`; or
