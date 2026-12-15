@@ -82,6 +82,17 @@ describe("TopModal", () => {
     expect(within(dialog()).getByRole("button", { name: "Close" })).toHaveFocus();
   });
 
+  // docs/design.md ("Show more"): from 1024 px the first column is --lead wide (six rows less the 8 px under the art),
+  // the other two share the rest, so the three end level; the skeleton's columns are the same grid.
+  it("gives the first column the lead's width and the other two the rest", async () => {
+    serveArtists(1204);
+    renderOverview("/?timeframe=last-30-days&top=artists");
+    await within(await screen.findByRole("dialog")).findByText("Artist 25");
+    const grid = columns()[0]?.parentElement;
+    expect(grid).toHaveAttribute("data-top-columns");
+    expect(grid).toHaveClass("lg:grid-cols-[var(--lead)_minmax(0,1fr)_minmax(0,1fr)]");
+  });
+
   it("opens from Show more and closes with the close button, back in history, focus on Show more", async () => {
     serveArtists(1204);
     renderOverview("/?timeframe=last-30-days");

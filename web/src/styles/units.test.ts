@@ -37,6 +37,13 @@ describe("sizes in rem", () => {
     expect(lists).toMatch(/--lead:\s*calc\(6 \* var\(--row\) \+ 1\.5rem \+ 2px\);/);
   });
 
+  // docs/design.md ("Show more"): the dialog's rows are 3 rem; its first column six rows less the 8 px under the art.
+  it("the dialog's first column is six rows less the gap under the art", () => {
+    const columns = /\[data-top-columns\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(columns).toMatch(/--row:\s*3rem;/);
+    expect(columns).toMatch(/--lead:\s*calc\(6 \* var\(--row\) - 0\.5rem\);/);
+  });
+
   it("the radii are rem", () => {
     const radii = [...css.matchAll(/--radius-[a-z0-9]+:\s*([^;]+);/g)].map((m) => m[1]);
     expect(radii.length).toBeGreaterThan(0);

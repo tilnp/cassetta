@@ -79,6 +79,13 @@ body {
   --lead: calc(6 * var(--row) + 1.5rem + 2px);
 }
 
+/* The "Show more" dialog's columns (docs/design.md, "Show more"): rows of 3 rem, the first column six rows less the
+   8 px under its art, so the art and four rows end level with the other two columns' ten rows. */
+[data-top-columns] {
+  --row: 3rem;
+  --lead: calc(6 * var(--row) - 0.5rem);
+}
+
 /* Visible focus for keyboard users on every interactive element (ADR-0005). */
 :focus-visible {
   outline: 2px solid var(--color-focus);
