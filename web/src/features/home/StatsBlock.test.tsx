@@ -162,6 +162,18 @@ describe("StatsBlock", () => {
     );
   });
 
+  // docs/design.md (Home, All-time stats): the listening time's figure is accent, not underlined, and it stays a real
+  // button (its name above, the pointer cursor; the focus ring is the global :focus-visible one).
+  it("shows the listening time's figure in accent, a button with the pointer cursor", () => {
+    render(<StatsBlock totals={t} streaks={streaks()} />);
+    const button = screen.getByRole("button", { name: /^Listening time/ });
+    expect(button).toHaveClass("cursor-pointer");
+    const figure = button.querySelector("[data-figure]");
+    expect(figure).toHaveTextContent(/^123,456$/);
+    expect(figure).toHaveClass("text-accent");
+    expect(figure?.className).not.toMatch(/underline|decoration/);
+  });
+
   it("is the same grid with a block for each figure while loading", () => {
     const { container } = render(<StatsBlock />);
     const region = screen.getByRole("region", { name: "All time" });

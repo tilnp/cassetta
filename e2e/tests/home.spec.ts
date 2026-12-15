@@ -743,6 +743,59 @@ test.describe("the all-time stats", () => {
   }
 });
 
+// docs/design.md (Home, All-time stats): the listening time's figure is accent, no underline, at least 4.5 : 1 on the
+// page in both schemes; a real button: the pointer cursor, the focus ring on keyboard focus.
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the listening time is accent and a button: ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await signIn(page);
+    await page.goto("/?timeframe=all-time");
+    const button = page.getByRole("button", { name: /^Listening time/ });
+    await expect(button).toBeVisible();
+    const look = await button.evaluate((b) => {
+      const figure = b.querySelector("[data-figure]");
+      if (!figure) throw new Error("no figure");
+      const probe = document.createElement("span");
+      probe.style.color = "var(--color-accent)";
+      document.body.append(probe);
+      const accent = getComputedStyle(probe).color;
+      probe.remove();
+      const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = (c: string) => {
+        const [r, g, bl] = rgb(c).map((v) => {
+          const s = v / 255;
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (bl ?? 0);
+      };
+      const style = getComputedStyle(figure);
+      const bg = getComputedStyle(document.body).backgroundColor;
+      const [hi, lo] = [lum(style.color), lum(bg)].sort((x, y) => y - x) as [number, number];
+      return {
+        color: style.color,
+        accent,
+        decoration: style.textDecorationLine,
+        cursor: getComputedStyle(b).cursor,
+        ratio: (hi + 0.05) / (lo + 0.05),
+      };
+    });
+    expect(look.color).toBe(look.accent);
+    expect(look.decoration).toBe("none");
+    expect(look.cursor).toBe("pointer");
+    expect(look.ratio).toBeGreaterThanOrEqual(4.5);
+    // The focus ring on keyboard focus.
+    await button.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(button).toBeFocused();
+    const outline = await button.evaluate((b) => {
+      const s = getComputedStyle(b);
+      return `${s.outlineStyle} ${s.outlineWidth}`;
+    });
+    expect(outline).toBe("solid 2px");
+  });
+}
+
 test("the heatmap is one tab stop and the arrows move its day", async ({ page }) => {
   await signIn(page);
   await page.goto("/?timeframe=all-time");

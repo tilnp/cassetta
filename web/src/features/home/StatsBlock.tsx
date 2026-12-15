@@ -40,7 +40,7 @@ function ListeningTime({ ms }: { ms: number }) {
     <>
       <button
         type="button"
-        className="hover:bg-surface-2 -mx-1 flex flex-col items-start rounded-md px-1 text-left md:flex-row md:items-baseline md:gap-2"
+        className="hover:bg-surface-2 -mx-1 flex cursor-pointer flex-col items-start rounded-md px-1 text-left md:flex-row md:items-baseline md:gap-2"
         onClick={() => {
           const next = NEXT[unit];
           setUnit(next);
@@ -51,7 +51,8 @@ function ListeningTime({ ms }: { ms: number }) {
         {/* The name holds the visible text (WCAG 2.5.3, axe label-content-name-mismatch): "Listening time:
             2,058 hours. Show in days". */}
         <span className="sr-only">Listening time:</span>{" "}
-        <span className={`${FIGURE} underline decoration-dotted decoration-1 underline-offset-4`}>
+        {/* The figure in accent says it can be pressed (owner, 2026-12-15, replacing a dotted underline). */}
+        <span data-figure className={`${FIGURE} text-accent`}>
           {shown.figure}
         </span>{" "}
         <span data-unit className={`${LABEL} capitalize`}>
