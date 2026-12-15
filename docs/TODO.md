@@ -2265,6 +2265,10 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
 - [x] graphify (local codebase knowledge graph): `.graphifyignore` keeps `local/`, `.env` and runtime data out of
       its input, `graphify-out/` is gitignored, and CLAUDE.md says when to query and refresh the graph. Done when a
       full rebuild has no node from `local/`, `.env` or `/data/` and `make check` passes
+- [ ] Performance, later (owner, 2026-12-15; not now): setting the timezone to the value it already has must not
+      rebuild `local_ts`. Check both paths: the settings update (`PUT` timezone) is a no-op when the zone is
+      unchanged, and startup, which already compares the rules' fingerprint, skips the rebuild when the zone and its
+      rules are unchanged (verify). Test: saving the same zone twice causes no rebuild and no `db_generation` bump
 
 ## M8 Frontend, iteration 1
 
@@ -3122,7 +3126,19 @@ change.
 - [ ] L6 the all-time stats on a phone: the desktop's 2 columns × 4 rows, row by row, the longest streak bottom
   right, with and without the heatmap. Tests: e2e `home.spec.ts` at 390 px (replacing "the first five on the
   left"). Done: `make check` green.
-- [ ] L7 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs, a
+- [ ] L7 the listening time's figure in `accent` (owner, 2026-12-15, added to this round), no underline; still a
+  real button (its name, the pointer cursor, the focus-visible ring); the accent text at least 4.5 : 1 on the page's
+  background in both themes. Tests: `StatsBlock.test.tsx` (no underline, the accent class, the button's name), e2e
+  `home.spec.ts` (the figure's contrast in light and dark, the cursor, the ring on keyboard focus). Done:
+  `make check` green.
+- [ ] L8 the heatmap's tooltip floats above the page (owner, added to this round; as in the reference): on hover,
+  on a tap (phones) or on keyboard focus, a popup over the square, not clipped by the heatmap card, kept inside the
+  window; two lines: the date without the weekday ("4 Dec 2026") and the plays ("1,234 plays", "1 play"); a tap
+  elsewhere or Esc closes it; the square's accessible name keeps the full information (weekday included). Tests:
+  `Heatmap.test.tsx` (the two lines, singular, Esc, the accessible name), e2e `home.spec.ts` (hover, focus and tap
+  show it over the square, outside the card's box where it reaches past it, inside the window at the edges; a tap
+  elsewhere closes it on a phone). Done: `make check` green.
+- [ ] L9 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs, a
   guest's settings tabs, the admin's Info; `local/screenshots/m8b-redesign/57-…` on), handoff (code review still
   pending).
 
