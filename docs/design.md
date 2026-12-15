@@ -51,7 +51,8 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
   to the bottom. Items are 40 × 40 px tiles, 8 px apart. Search (when it exists) sits above Home with 24 px between
   them, so it reads as a tool rather than a place.
 - **Content:** to the right of the rail, centred, `max-width: 87.5rem` (1,400 px with its padding, as in the
-  reference layout), padding 32 px (24 px at 768–1023 px). The overview uses the whole width; every other page keeps
+  reference layout) up to a 1920 px window, then growing by an eighth of the extra width to 92.5 rem (1,480 px) at
+  2560 px (Scale on large screens), padding 32 px (24 px at 768–1023 px). The overview uses the whole width; every other page keeps
   its body within 75 rem, centred in it. Each page starts with its `h1` row: the title left, page actions right
   (the overview's `h1` is visually hidden, see Pages).
 - **Footer:** the version, 12 px `muted`, under the content (the `contentinfo` landmark).
@@ -60,12 +61,20 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 
 Every size in the code is in rem (Tailwind's spacing and type scale, the radii, the heatmap's cells, the content's
 87.5 rem), never in px, except 1 px borders, outlines and the focus ring: the px sizes in this document are at the
-default root size (16 px). The root font size is fluid (owner, 2026-12-15): `clamp(100%, 100vw / 120, 400% / 3)`, the
-browser's default size up to a 1920 px wide window, then growing with the width to 4/3 of it from 2560 px. So the
-whole app, the rail and the content (1,400 px wide at 1920 px, 1,867 px at 2560 px) looks proportionally the same in a
-maximized browser on a 2560 × 1440 screen as on 1920 × 1080; wider screens keep 2560's sizes. Breakpoints and media
-queries use the browser's default size, so they don't move. A viewer who sets a larger default font size gets it
-everywhere, scaled from there.
+default root size (16 px). The root font size is the browser's default at every width, so a viewer who sets a larger
+default font size gets it everywhere.
+
+A large screen gets more room, not bigger type (owner, 2026-12-15, replacing the root that grew to 4/3 at 2560 px,
+which looked forced big): as in the reference at 1440p, the content stays a column in the middle with wide margins.
+
+- **The content** grows by an eighth of the window's width past 1920 px: `clamp(87.5rem, 87.5rem + (100vw − 120rem)
+  / 8, 92.5rem)`, 1,400 px at 1920 px (73 % of the window) and 1,480 px from 2560 px (58 %; the reference: 1,345 px,
+  52 %), so at 2560 px about 500 px of margin either side.
+- **The overview's parts follow the content's width**, not the window's: the top row's 2 : 3, the heatmap's weeks
+  (as many as fit), and the top lists' row height, a container unit of the lists' width (`max(3rem, 3.59cqw)`: 48 px
+  up to 1,336 px of content, 51 px at 1,416), which also sets the lead columns' width (Home, Top lists). Type and
+  the rest stay at the default size.
+- **The rail** is 64 px at every width (85 px at 2560 px before).
 
 ### Phone (< 768 px)
 
@@ -262,8 +271,10 @@ labelled), its first column sticky.
   them on all three lists.
 - **Plays with their unit** on every entry, rows and lead tiles, on the overview and in the dialog (owner,
   2026-12-15): "1,234 plays", "1 play".
-- Row height 48 px (4 px above and below the 40 px cover; owner, 2026-12-14, for the overview's fit), a `border`
-  line between rows; hover `surface-2`. A long name truncates with an ellipsis and its full text in `title`.
+- Row height exactly 48 px, the `border` line between rows included (owner, 2026-12-14, for the overview's fit; a
+  fixed height, so a column of rows has a known length: the columns end level); the 40 px cover centred in it. On
+  the overview the row grows with the lists' width from 1,336 px (Scale on large screens). Hover `surface-2`. A
+  long name truncates with an ellipsis and its full text in `title`.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
@@ -273,9 +284,11 @@ labelled), its first column sticky.
   (owner, 2026-12-15, layout A): `art-shade` at 72 % under the text, fading to transparent over the 40 px above it, so the text
   keeps a contrast of at least 4.5 : 1 over any art, a white cover included (measured, e2e `home.spec.ts`). The
   placeholder's initials sit in the square's middle. The square is always as wide as its column, no empty space
-  beside it (owner, 2026-12-15, replacing "the largest square that fits"; it takes priority over the overview's fit):
-  on the overview the artists' and albums' cards are then the tallest, the grid stretches the top tracks' card to
-  them, and its ten rows leave space under them; in the dialog the first column is the longest.
+  beside it (owner, 2026-12-15, replacing "the largest square that fits"). Its column is as wide as six rows less
+  the 8 px under the art, so the square and four rows are exactly as tall as ten rows: the lead's column ends level
+  with the ten-row columns beside it, on the overview and in the dialog, with no empty space under any list (owner,
+  2026-12-15; the reference does the same: its 390 px art is six of its 57 px rows and the difference of its cards'
+  frames).
 
 ### Modals
 
@@ -344,10 +357,12 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
   admin; for a guest only with the guest access toggle "Show more (top 25)", off by default). Its name says which list
   ("Show more top artists").
 - **It opens the large modal** titled like the card ("Top artists", the timeframe's label after it in `muted`) with
-  the top 25 of that kind for the same timeframe, in three columns of equal height and width: ranks 1–5 in the first
-  (the lead tile with its big picture, as wide as the column, and four rows, for every list: the tracks' #1 gets the big picture here too,
-  while on the overview it stays a row the size of the others), 6–15 in the second, 16–25 in the third, every row
-  with its rank. Fewer than 25 fill the columns in the same order.
+  the top 25 of that kind for the same timeframe, in three columns that end level: ranks 1–5 in the first (the lead
+  tile with its big picture, as wide as the column, and four rows, for every list: the tracks' #1 gets the big
+  picture here too, while on the overview it stays a row the size of the others), 6–15 in the second, 16–25 in the
+  third, every row with its rank. The first column is six rows less 8 px wide (280 px), the other two share the rest
+  (416 px each in the 75 rem dialog), so the square and four rows are as tall as ten rows (Lead entry). Fewer than 25
+  fill the columns in the same order.
 - **URL state:** opening adds `top=artists` (`albums`, `tracks`) to the address, keeping the timeframe; back closes
   it, a reload or a shared link opens it. Closing (Esc, the close button, a click on the scrim) goes back when the
   page opened it, else removes the parameter in place. A `top` the viewer may not use (a guest without show more, a
@@ -383,9 +398,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
 - **Home (`/`, the page titled "Overview"):** laid out like the reference screenshots (owner, review of PR #12):
   a centred container 87.5 rem wide (1,400 px with its 32 px padding: 1,336 px of content), its `h1` visually hidden
   (the sections' headings carry the page). It aims to fit a maximized browser window without scrolling: a 1920 × 930
-  viewport on a 1920 × 1080 screen (owner, 2026-12-14), and a 2560 × 1300 one on a 2560 × 1440 screen, the same
-  proportionally (Scale on large screens). The lead art as wide as its column takes priority over the fit (owner,
-  2026-12-15): the e2e fit tests pin the page's measured height at both sizes (Fit, below).
+  viewport on a 1920 × 1080 screen (owner, 2026-12-14), and a 2560 × 1300 one on a 2560 × 1440 screen (Scale on
+  large screens). The e2e fit tests check both (Fit, below).
 
   ```
   ┌──────── all-time stats (2) ────────┐ 32 ┌──────────────── Activity (3) ────────────────┐
@@ -396,26 +410,30 @@ The eight states (ADR-0005) keep their behaviour; the look:
   │                    2 Jul – 4 Dec … │    │ Current streak · 3 days      Less ▪▪▪▪▪ More │
   └────────────────────────────────────┘    └──────────────────────────────────────────────┘
                        [ Day | Week | Month | Year | All | Custom ]
-  ┌── Top artists (1) ──┐ 24 ┌── Top albums (1) ───┐ 24 ┌──── Top tracks (1.3) ────┐
-  │ ▢ square lead tile   │    │ ▢ square lead tile   │    │ 01 … 10, ten equal rows   │
-  │ ▢ #2 … #5, no ranks  │    │ ▢ #2 … #5, no ranks  │    │                           │
-  └──────────────────────┘    └──────────────────────┘    └───────────────────────────┘
+  ┌─ Top artists ─┐ 24 ┌─ Top albums ──┐ 24 ┌──────────── Top tracks (the rest) ────────────┐
+  │ ▢ square lead │    │ ▢ square lead │    │ 01 … 10, ten rows                              │
+  │ ▢ #2 … #5     │    │ ▢ #2 … #5     │    │                                                │
+  └───────────────┘    └───────────────┘    └────────────────────────────────────────────────┘
+   6 rows + frame − 8 px each: the three columns end level
   ```
 
   - **Top row ratio 2 : 3.** The all-time stats take 2 parts of the width and the heatmap 3, with a 32 px gap: the
     reference's layout gives them `flex: 1` and `flex: 1.5` in a 1,336 px row, and its screenshot measures 523 px
     and 781 px (1 : 1.49). Side by side from 1280 px; below that, stacked (stats, then the heatmap at full width).
     When the viewer may not see the heatmap, the stats take the full width.
-  - **Top lists ratio 1 : 1 : 1.3**, 24 px gaps (the reference's columns, measured 392 : 392 : 509 px), all three
-    cards as tall as the tallest (the grid stretches them): the artists' and albums', whose square art is as wide as
-    the column, above their four rows.
+  - **Top lists: the artists and albums narrow, the tracks wide** (owner, 2026-12-15, replacing 1 : 1 : 1.3), 24 px
+    gaps, so all three columns end level with no empty space under any list: the artists' and albums' columns are
+    each as wide as six rows plus their card's frame (padding 2 × 16, border 2 × 1) less the 8 px under the art
+    (`6 × row + 1.5rem + 2px`), so their square art and four rows are exactly as tall as the tracks' ten rows; the
+    tracks take the rest. The row is 48 px up to 1,336 px of content and grows with it beyond (Scale on large
+    screens): at 1920 px 314 : 314 : 660 px, at 2560 px 331 : 331 : 706 px. (The reference's 392 : 392 : 509 levels
+    its columns the same way, with its 57 px rows and its titles above the cards.)
     At 768–1279 px artists and albums side by side and the tracks below at full width; one column on phones.
   - Vertical rhythm: 24 px from the top row to the picker, 16 px from the picker to the lists; the cards' padding
     16 px, 8 px under their titles (Cards); the ranked rows 48 px. The lists keep 5 / 5 / 10.
-  - **Fit:** with full lists the overview was 919 px tall with the heatmap and 847 px without at 1920 × 930 (owner
-    review 2, 2026-12-14). Since the lead art takes its column's width (owner review 4, 2026-12-15), measured and
-    pinned by the e2e fit tests: 990 px with the heatmap (60 px over the window) and 918 px without at 1920 × 930;
-    1,319 px with the heatmap (19 px over) and 1,223 px without at 2560 × 1300. Over the window, the page scrolls.
+  - **Fit:** with full lists, with and without the heatmap, for the admin and a guest, the overview fits 1920 × 930
+    and 2560 × 1300 without scrolling (e2e fit tests). The narrow lead columns brought it back (owner, 2026-12-15:
+    the full-width art had made it 990 px tall at 1920 × 930).
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
     stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
     the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
