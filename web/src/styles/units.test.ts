@@ -46,15 +46,16 @@ describe("sizes in rem", () => {
     expect(wide).toMatch(/--row:\s*var\(--track-row\);/);
   });
 
-  // docs/design.md ("Show more"): a column is 0.3 × the overview's content (--container-content, max-w-content):
-  // 420 px at 1920 px, 1.25 × the original 21 rem, its rows about 70 px; the dialog three columns, two 1.5 rem gaps
+  // docs/design.md ("Show more"): a column is 1.18 × 0.24 = 0.2832 × the overview's content (--container-content,
+  // max-w-content; 0.24 × 87.5 rem is the original 21 rem): 396.5 px at 1920 px, its rows about 67 px; the dialog
+  // three columns, two 1.5 rem gaps
   // and its body's 2 × 1.25 rem padding wide. Where that is taller than the window allows with 2 rem above and below
   // (ten rows of (column + 0.5 rem) / 6 within the window less 4 rem, the header's 3.5 rem + 1 px and the padding),
   // the column is 0.6 of that height less 0.5 rem instead; at least 21 rem (a shorter window scrolls the body). The
   // component caps the dialog at the window less 4 rem. From 1024 px three equal columns of its body (a container),
   // every row a sixth of a column and the 8 px under the art, so the square and four rows are as tall as ten rows;
   // rows of 3 rem in one column.
-  it("the dialog's columns are equal, 0.3 × the content, fit the height, and level", () => {
+  it("the dialog's columns are equal, 0.2832 × the content, fit the height, and level", () => {
     // Whitespace as one space, none inside parentheses: however the formatter wraps it.
     const dialog = (/\[data-top-dialog\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "")
       .replace(/\s+/g, " ")
@@ -63,7 +64,7 @@ describe("sizes in rem", () => {
     expect(dialog).toMatch(/--row: 3rem;/);
     expect(dialog).toMatch(/--top-head: calc\(3\.5rem \+ 1px\);/);
     expect(dialog).toContain(
-      "--top-column: max(21rem, min(0.3 * var(--container-content), " +
+      "--top-column: max(21rem, min(0.2832 * var(--container-content), " +
         "0.6 * (100dvh - 4rem - var(--top-head) - 2.5rem) - 0.5rem));",
     );
     expect(dialog).toMatch(/--top-width: calc\(3 \* var\(--top-column\) \+ 5\.5rem\);/);

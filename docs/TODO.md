@@ -3465,12 +3465,13 @@ exactly the overview's track rows' (no scaling with the row), a thumbnail of abo
 square and centred; the #1 tile's overlaid text the overview's #1 tile's. Phones unchanged; test first. Re-checked
 against ADR-0005 (the skeleton's rows take the same sizes) and docs/design.md (updated in each slice); no API change.
 
-- [ ] S1 the column 1.18 × 0.24 = 0.2832 × the overview's content (0.24 × 1,400 px is the original 336 px):
+- [x] S1 the column 1.18 × 0.24 = 0.2832 × the overview's content (0.24 × 1,400 px is the original 336 px):
   396.5 px at 1920 px (rows 67.4 px), 419.1 px at 2560 px (rows 71.2 px), the rest of the rule as in review 11
   (0.2832 < 0.3: never wider). Tests: `styles/units.test.ts` (the formula), e2e `home.spec.ts`: 1920 × 930 and
   2560 × 1300 bound by the content (the dialog 0.8496 × content + 88 px: 1,277.4 and 1,345.4 px), 1920 × 800 still by
   the height (375.4 px), 1280 × 900 by the window's width (376 px); 1920 × 1080 (1,277.4 × 771.1 px); level, square
-  art, no scrolling. Done: `make check` green; the sizes in docs/design.md.
+  art, no scrolling. Done: `make check` green; the sizes in docs/design.md. The units test failed on review 11's
+  formula; review 11's rows test now takes the new row (67.4 px) until S2 replaces it.
 - [ ] S2 the rows: from 1024 px only the thumbnail changes, a fixed 2.875 rem (46 px) square (`--row-art`), centred;
   `--row-rem` goes, so rank, name, sub-line, plays, initials, gap and padding are the overview's (12, 14, 13, 13,
   13 px, gap 12 px, padding 4 px); the skeleton's rows the same; the #1 tile's overlaid text already the overview's
