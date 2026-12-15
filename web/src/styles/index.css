@@ -36,17 +36,20 @@
   --radius-lg: 0.625rem;
   --radius-xl: 0.875rem;
 
+  /* The content's width (docs/design.md, Content): 87.5 rem to a 1920 px window, then an eighth of the extra width,
+     to 92.5 rem from 2560 px (1,480 px: 58 % of the window, with wide margins as in the reference). max-w-content. */
+  --container-content: clamp(87.5rem, 87.5rem + (100vw - 120rem) / 8, 92.5rem);
+
   --shadow-float: 0 12px 32px rgb(0 0 0 / 0.24), 0 2px 6px rgb(0 0 0 / 0.12);
 
   --font-sans:
     system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
 }
 
-/* Fluid sizes (docs/design.md, Scale on large screens): every size is rem, and the root grows with the window's width
-   from 1920 px (the browser's default size there) to 4/3 of it at 2560 px and wider, so a 2560 × 1440 screen shows the
-   app as a 1920 × 1080 one does, proportionally. Percentages keep a viewer's own default font size. */
+/* Sizes (docs/design.md, Scale on large screens): every size is rem and the root is the viewer's default font size at
+   every width; a large screen gets a wider content (--container-content), not bigger type. */
 html {
-  font-size: clamp(100%, 100vw / 120, 400% / 3);
+  font-size: 100%;
 }
 
 :root {

@@ -12,8 +12,8 @@ interface Props {
   back?: { to: string; label: string };
   // narrow centres a single short task (sign-in, setup) under the brand mark.
   narrow?: boolean;
-  // wide is the overview: the whole content width (87.5 rem), a visually hidden h1 and 16 px between its parts;
-  // every other page keeps its body within 75 rem, centred (docs/design.md, Content).
+  // wide is the overview: the whole content width (87.5 rem, more past 1920 px), a visually hidden h1 and 16 px
+  // between its parts; every other page keeps its body within 75 rem, centred (docs/design.md, Content).
   wide?: boolean;
   children?: ReactNode;
 }

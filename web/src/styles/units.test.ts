@@ -2,8 +2,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// docs/design.md (Scale on large screens): every size is rem, so the whole app grows with the root font size, which
-// is fluid: the browser's default up to a 1920 px wide window, then with the width to 4/3 of it from 2560 px.
+// docs/design.md (Scale on large screens): every size is rem, so a viewer's larger default font size reaches every
+// part; the root is that default at every width, and a large screen gets a wider content, not bigger type.
 const css = readFileSync("src/styles/index.css", "utf8");
 
 function sources(dir: string): string[] {
@@ -17,9 +17,16 @@ function sources(dir: string): string[] {
 }
 
 describe("sizes in rem", () => {
-  it("the root's font size is fluid: 100 % up to 1920 px, 4/3 from 2560 px", () => {
+  it("the root's font size is the browser's default at every width", () => {
     const root = /html\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(root).toMatch(/font-size:\s*clamp\(100%,\s*100vw \/ 120,\s*400% \/ 3\)/);
+    expect(root).toMatch(/font-size:\s*100%;/);
+    expect(root).not.toMatch(/vw|clamp/);
+  });
+
+  it("the content grows by an eighth of the width past 1920 px, to 92.5 rem", () => {
+    expect(css).toMatch(
+      /--container-content:\s*clamp\(87\.5rem,\s*87\.5rem \+ \(100vw - 120rem\) \/ 8,\s*92\.5rem\);/,
+    );
   });
 
   it("the radii are rem", () => {

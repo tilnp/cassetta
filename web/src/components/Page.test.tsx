@@ -4,8 +4,8 @@ import { MemoryRouter } from "react-router";
 import { AppShell } from "./AppShell";
 import { Page } from "./Page";
 
-// docs/design.md (Content): main is 87.5 rem wide; the overview uses all of it, every other page keeps its body
-// within 75 rem, centred; the overview's h1 is visually hidden.
+// docs/design.md (Content): main is the content's width (87.5 rem, growing past a 1920 px window); the overview uses
+// all of it, every other page keeps its body within 75 rem, centred; the overview's h1 is visually hidden.
 describe("Page", () => {
   it("keeps a page's body within 75 rem, centred, under a visible h1", () => {
     render(
@@ -35,7 +35,7 @@ describe("Page", () => {
     expect(document.title).toBe("Overview · Cassetta");
   });
 
-  it("sits in a main 87.5 rem wide", () => {
+  it("sits in a main as wide as the content", () => {
     render(
       <MemoryRouter>
         <AppShell nav={null} version="dev">
@@ -43,7 +43,7 @@ describe("Page", () => {
         </AppShell>
       </MemoryRouter>,
     );
-    expect(screen.getByRole("main")).toHaveClass("max-w-350", "mx-auto");
-    expect(screen.getByRole("contentinfo")).toHaveClass("max-w-350");
+    expect(screen.getByRole("main")).toHaveClass("max-w-content", "mx-auto");
+    expect(screen.getByRole("contentinfo")).toHaveClass("max-w-content");
   });
 });

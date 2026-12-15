@@ -56,8 +56,8 @@ describe("weeksFor", () => {
     expect(weeksFor(10)).toBe(1);
   });
 
-  // docs/design.md (Scale on large screens): the sizes are rem, so a root 4/3 larger (21.33 px at 2560 px) fits the
-  // same weeks in a card 4/3 wider.
+  // docs/design.md (Scale on large screens): the sizes are rem, so a viewer's default font size 4/3 larger (21.33 px)
+  // fits the same weeks in a card 4/3 wider.
   it("measures in the root's rem: a 4/3 larger root fits the same weeks in a 4/3 wider card", () => {
     const rem = 64 / 3;
     expect(weeksFor(((32 + 53 * 14 - 3) * rem) / 16, rem)).toBe(53);

@@ -39,11 +39,11 @@ export function AppShell({ nav, version, children }: Props) {
       <main
         id="main"
         tabIndex={-1}
-        className="mx-auto w-full max-w-350 flex-1 px-4 py-6 outline-none md:px-6 md:py-8 lg:px-8"
+        className="mx-auto w-full max-w-content flex-1 px-4 py-6 outline-none md:px-6 md:py-8 lg:px-8"
       >
         {children}
       </main>
-      <footer className="text-muted mx-auto w-full max-w-350 px-4 pb-6 text-xs md:px-6 lg:px-8">
+      <footer className="text-muted mx-auto w-full max-w-content px-4 pb-6 text-xs md:px-6 lg:px-8">
         Cassetta {version}
       </footer>
     </div>
