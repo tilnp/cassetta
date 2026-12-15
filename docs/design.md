@@ -409,9 +409,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   ```
   ┌──────── all-time stats (2) ────────┐ 32 ┌──────────────── Activity (3) ────────────────┐
   │ 199,157 Minutes    65,355 Plays    │    │ Mon ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 14,848 Tracks      13,121 Albums   │    │ Wed ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 14,848 Tracks      75.8 Average …  │    │ Wed ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
   │ 8,012 Artists      862 Days active │    │ Fri ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 75.8 Average …     165 Longest …   │    │ Sun ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪   │
+  │ 13,121 Albums      165 Longest …   │    │ Sun ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪   │
   │                    2 Jul – 4 Dec … │    │ Current streak · 3 days      Less ▪▪▪▪▪ More │
   └────────────────────────────────────┘    └──────────────────────────────────────────────┘
                        [ Day | Week | Month | Year | All | Custom ]
@@ -445,14 +445,16 @@ The eight states (ADR-0005) keep their behaviour; the look:
     e2e fit tests pin each height within 1 px, so it can't grow unnoticed.
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
     stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
-    the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
-    tracks, albums, artists, days active, average daily plays, longest streak, so the longest streak, which has a
-    date line under it, is always the bottom-right tile. The layout (owner, 2026-12-14):
+    the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-15, final review, replacing
+    2026-12-14's, which had albums fourth and the average seventh): minutes listened, plays, tracks, average daily
+    plays, artists, days active, albums, longest streak, so the longest streak, which has a date line under it, is
+    always the bottom-right tile. The layout (owner, 2026-12-14):
     - **Beside the heatmap** (from 768 px, also stacked above it below 1280 px): 2 columns × 4 rows, filled row by
-      row (minutes, plays | tracks, albums | artists, days active | average daily plays, longest streak).
+      row (minutes, plays | tracks, average daily plays | artists, days active | albums, longest streak).
     - **Without the heatmap** (from 768 px): the stats spread across the row: 4 columns × 2 rows when the block is
       56 rem wide or more (from a 1024 px window: four 200 px columns hold the widest tile), else 3 columns, the last
-      row's two tiles in the second and third column, so the longest streak sits in the bottom-right cell. The
+      row's two tiles (albums, longest streak) in the second and third column, so the longest streak sits in the
+      bottom-right cell. The
       block's width decides (a container query), not the screen's.
     - **Phones** (< 768 px), with or without the heatmap: the same 2 columns × 4 rows, row by row, the longest streak
       the bottom-right tile (owner, 2026-12-15, review 7, replacing 5 | 3). In a 163 px column the label goes under

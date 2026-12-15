@@ -63,10 +63,10 @@ describe("StatsBlock", () => {
       "Listening time",
       "Plays",
       "Tracks",
-      "Albums",
+      "Average daily plays",
       "Artists",
       "Days active",
-      "Average daily plays",
+      "Albums",
       "Longest streak",
     ]);
     // The list is the grid, at every width.
@@ -93,7 +93,7 @@ describe("StatsBlock", () => {
     const grid = document.querySelector("[data-stats-layout]");
     expect(grid).toHaveAttribute("data-stats-layout", "beside-heatmap");
     expect(grid).toHaveClass("grid-cols-2", "md:grid-cols-2");
-    expect(tile("Average daily plays").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
+    expect(tile("Albums").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
   });
 
   it("spreads across the row on a desktop without the heatmap: 4 columns when it fits, else 3", () => {
@@ -103,7 +103,8 @@ describe("StatsBlock", () => {
     expect(grid).toHaveClass("grid-cols-2", "md:@max-4xl:grid-cols-3", "@4xl:grid-cols-4");
     expect(grid?.closest("section")).toHaveClass("@container");
     // Three columns: the last row's two tiles in the second and third column.
-    expect(tile("Average daily plays").parentElement).toHaveClass("md:@max-4xl:col-start-2");
+    expect(tile("Albums").parentElement).toHaveClass("md:@max-4xl:col-start-2");
+    expect(tile("Average daily plays").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
     expect(tile("Longest streak").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
   });
 
