@@ -2859,8 +2859,20 @@ option A (owner, 2026-12-15): the text over the art on a dark bottom gradient.
   sub-line and plays (85 %) 7.2 : 1. The PNG reader for the screenshots is `e2e/tests/png.ts`; it first checks the
   bare white cover reads (255, 255, 255). The lead's boxes are read once the dialog's entrance has ended (it was
   flaky mid-animation).
-- [ ] H5 `make docker-test`, screenshots at 1920 × 930 (`local/screenshots/m8b-redesign/27-…` on), the PR
+- [x] H5 `make docker-test`, screenshots at 1920 × 930 (`local/screenshots/m8b-redesign/27-…` on), the PR
   description, handoff.
+
+**Handoff (owner review 3, 2026-12-15).** H1–H4 are done and pushed, each slice with `make check` green (316 web
+tests, 80 Playwright tests); `make docker-test` is green. The art layout is option A, the owner's choice. The overview
+still fits 1920 × 930: the square takes the lead tile's old space. Screenshots (local):
+`local/screenshots/m8b-redesign/27-…` to `35-…` at 1920 × 930, light and dark: the overview, the three dialogs, the
+covers painted white (`32`, `33`), and a guest's overview and dialog. Script: `local/screens-m8b-review3.cjs`. PR #12's
+description is updated (through the REST API: `gh pr edit` fails on the retired Projects (classic) API). Next: the
+owner's review of PR #12. Open, for the owner:
+- Beside the ten rows the square is narrower than its column (285 px in 356 px), so it is left-aligned with empty
+  space to its right. Centring it instead is a one-line change.
+- The lead keeps its sub-line over the art (the album's artist, the track's credit) besides the name and plays.
+- H4's commit, "test(e2e): …", also carries the fix it found: the `on-art`/`art-shade` tokens.
 
 ## Iterations 2 and 3
 
