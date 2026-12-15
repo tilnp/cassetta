@@ -3520,9 +3520,10 @@ Playwright tests), `make docker-test` green on 723ed5a. No API change; phones an
   (https://github.com/tilnp/cassetta/pull/13, branch `feat/m8b-homepage-part1`) holds the first 100, up to e7a54ed
   ("docs: owner review 7 done, handoff"; `make check` green on that commit in a clean worktree, 133 Playwright
   tests). PR #12 now targets that branch and shows the remaining commits (owner reviews 8–12, the code review).
-- **Next:** the owner rebase-merges PR #13. Then I rebase `feat/m8b-homepage` onto the new `main` (dropping the
-  100 commits it now holds under new SHAs), force-push it with `--force-with-lease` (the owner's go-ahead,
-  2026-12-15), point PR #12 back at `main`, and the owner rebase-merges it.
+- **Done:** the owner rebase-merged PR #13 (2026-12-15); `feat/m8b-homepage` was rebased onto the new `main`
+  (`git rebase --onto origin/main e7a54ed`: the remaining 36 commits, the files identical to before) and
+  force-pushed with `--force-with-lease` (the owner's go-ahead); PR #12 targets `main` again, rebaseable.
+- **Next:** the owner rebase-merges PR #12.
 
 ## Iterations 2 and 3
 
