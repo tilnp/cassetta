@@ -141,8 +141,9 @@ function TopDialog({
       className="bg-surface text-fg shadow-float m-0 h-full max-h-none w-full max-w-none p-0 open:flex md:m-auto md:h-fit md:max-h-[calc(100dvh-4rem)] md:w-[calc(100%-4rem)] md:max-w-300 md:rounded-xl lg:w-(--top-width) lg:max-w-[calc(100%-4rem)]"
     >
       <div className="flex min-h-0 w-full flex-col">
-        {/* A fixed height (--top-head, index.css), which the dialog's width counts on. */}
-        <div className="border-border flex h-(--top-head) shrink-0 items-center justify-between gap-3 border-b px-5">
+        {/* From 1024 px a fixed height (--top-head, index.css), which the dialog's width counts on; below, as tall as
+            its padding and the close button (phones unchanged). */}
+        <div className="border-border flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3 lg:h-(--top-head) lg:py-0">
           <h2 id={`${id}-title`} className="text-[0.9375rem] leading-5 font-semibold">
             {title} <span className="text-muted font-normal">{timeframeLabel(timeframe)}</span>
           </h2>

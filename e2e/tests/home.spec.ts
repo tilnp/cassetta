@@ -1061,6 +1061,29 @@ for (const viewport of [
   });
 }
 
+// docs/design.md ("Show more"): on a phone the dialog's header is as before review 9, its padding around the close
+// button (40 px on a touch screen): only from 1024 px is it a fixed 57 px, which the dialog's width counts on.
+test.describe("the top 25 on a touch phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("its header grows with the close button", async ({ page }) => {
+    await signIn(page);
+    await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+    await page.goto("/?timeframe=all-time&top=artists");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(25);
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    const header = await dialog
+      .getByRole("heading")
+      .evaluate((h) => h.parentElement?.getBoundingClientRect().height);
+    expect((await dialog.getByRole("button", { name: "Close" }).boundingBox())?.height).toBeCloseTo(
+      40,
+      1,
+    );
+    expect(header).toBeCloseTo(12 + 40 + 12 + 1, 1);
+  });
+});
+
 // docs/design.md ("Show more"): every pair of adjacent entries has the same separator; in one column (a phone) that
 // includes ranks 5 | 6 and 15 | 16, where a desktop column starts (and has none above its first row).
 for (const viewport of [
