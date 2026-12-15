@@ -351,6 +351,8 @@ for (const viewport of DESKTOPS) {
 
     // docs/design.md (Home, Fit): with full lists (five artists and albums, ten tracks with credits), footer
     // included, for the admin and a guest, with the heatmap and without, the overview fits the window: no scrolling.
+    // One known overflow, the owner's to decide (owner review 6: the reference's 1 : 1 : 1.3 and level lists come
+    // before the fit): 1920 × 930 with the heatmap, 986.3 px; it may not grow.
     for (const admin of [true, false]) {
       for (const heatmap of [true, false]) {
         test(`the overview fits ${size}: ${admin ? "the admin" : "a guest"}, ${
@@ -365,43 +367,56 @@ for (const viewport of DESKTOPS) {
           if (heatmap)
             await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
           const height = await overviewHeight(page);
-          expect(height, `height ${String(height)}`).toBeLessThanOrEqual(viewport.height);
           const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
-          expect(scroll).toBe(viewport.height);
+          const over = heatmap ? OVER[viewport.width] : undefined;
+          if (over) {
+            expect(height, `height ${String(height)}`).toBeLessThanOrEqual(over);
+            expect(Math.abs(scroll - height)).toBeLessThanOrEqual(1);
+          } else {
+            expect(height, `height ${String(height)}`).toBeLessThanOrEqual(viewport.height);
+            expect(scroll).toBe(viewport.height);
+          }
         });
       }
     }
 
-    // docs/design.md (Home, Top lists): the artists' and albums' columns are six rows plus their card's frame less the
-    // 8 px under the art, so the art and four rows are as tall as the tracks' ten rows: the three lists end level, at
-    // their cards' padding (no empty space under any). The row grows with the lists' width from 1,336 px.
+    // docs/design.md (Home, Top lists): the reference's 1 : 1 : 1.3 of the lists' width (24 px gaps), the artists'
+    // and albums' rows 48 px; the tracks' rows a tenth of the lead's art (its column less the card's padding and
+    // borders), the 8 px under it and four rows, so the three lists end level, at their cards' padding.
     test(`the three top lists end level at ${size}`, async ({ page }) => {
       await signIn(page);
       await fullLists(page);
       await page.goto("/?timeframe=all-time");
       await expectFullLists(page);
       const width = (CONTENT[viewport.width] ?? NaN) - 2 * 32;
-      const row = Math.max(48, 0.0359 * width);
-      const lead = 6 * row + 24 + 2;
+      const lead = (width - 2 * 24) / 3.3;
+      const trackRow = (lead - 24 - 2 + 4 * 48) / 10;
       const cards = await listEnds(page.locator("[data-geometry^='top-']"));
       expect(cards).toHaveLength(3);
       const [artists, albums, tracks] = cards as [ListEnd, ListEnd, ListEnd];
       expect(artists.width).toBeCloseTo(lead, 0);
       expect(albums.width).toBeCloseTo(lead, 0);
-      expect(tracks.width).toBeCloseTo(width - 2 * lead - 2 * 24, 0);
+      expect(tracks.width).toBeCloseTo(1.3 * lead, 0);
+      // The owner's bound: the tracks never wider than 1.5 lead columns.
+      expect(tracks.width / artists.width).toBeLessThanOrEqual(1.5);
       expect(albums.x - (artists.x + artists.width)).toBeCloseTo(24, 0);
       expect(tracks.x - (albums.x + albums.width)).toBeCloseTo(24, 0);
       for (const card of cards) {
         expect(Math.abs(card.last - artists.last), card.name).toBeLessThanOrEqual(1);
         expect(Math.abs(card.end - card.last), card.name).toBeLessThanOrEqual(1);
+        const row = card === tracks ? trackRow : 48;
         expect(
           card.rows.every((h) => Math.abs(h - row) <= 0.5),
-          card.name,
+          `${card.name}: ${card.rows.join(", ")}`,
         ).toBe(true);
       }
     });
   });
 }
+
+// OVER is the overview's known height with the heatmap where it doesn't fit the window (docs/design.md, Home, Fit):
+// at 1920 × 930, 56 px over, open for the owner.
+const OVER: Record<number, number> = { 1920: 987 };
 
 // CONTENT is main's width in each maximized window (docs/design.md, Scale on large screens): 87.5 rem to a 1920 px
 // window, then an eighth of the extra width, to 92.5 rem at 2560 px; the type stays at the default size.

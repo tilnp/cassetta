@@ -3021,14 +3021,17 @@ level (the e2e level tests stay), (3) the fit at 1920 × 930 and 2560 × 1300; i
 overflow and the options go to the owner. Re-checked against ADR-0005 (skeletons keep the loaded layout) and
 docs/design.md (updated in each slice); no API change.
 
-- [ ] K1 the overview's columns 1 : 1 : 1.3, level by the tracks' row height: from 1280 px a lead column is
+- [x] K1 the overview's columns 1 : 1 : 1.3, level by the tracks' row height: from 1280 px a lead column is
   `(100cqw − 3rem) / 3.3` of the lists' width, the tracks the rest (1.3 ×); the artists' and albums' rows 3 rem
   (no longer growing with the width); the tracks' rows `(lead − 1.5rem − 2px + 4 × 3rem) / 10`, so their ten rows
   are as tall as the lead's art and four rows. Tests: `styles/units.test.ts` (the lead column and the tracks' row
   in the CSS), `TopList.test.tsx` (rows still take `--row`), `HomePage.test.tsx` (the grid unchanged), e2e
   `home.spec.ts`: at 1920 × 930 and 2560 × 1300 the columns 1 : 1 : 1.3 (within 1 px), the lead rows 48 px, the
   tracks' rows the derived height, the three lists end level (within 1 px) at the cards' padding; the fit tests
-  (fits, or the overflow measured and recorded for the owner). Done: `make check` green.
+  (fits, or the overflow measured and recorded for the owner). Done: `make check` green. Measured with full lists:
+  at 1920 × 930 390.3 : 390.3 : 507.4 px, tracks' rows 55.6 px, the overview 986.3 px with the heatmap (56 px over;
+  the fit test pins that bound) and 914.3 px without; at 2560 × 1300 414.5 : 414.5 : 538.9 px, rows 58.1 px,
+  1,010.5 px and 938.5 px (fits).
 - [ ] K2 the dialog sized to its columns, 1 : 1.3 : 1.3: from 1024 px the first column (the lead square and four
   rows) six rows less the 8 px under the art (280 px), the other two 1.3 × that (364 px), rows 48 px, the dialog as
   wide as its columns and padding (68.5 rem) and never wider than the window less 4 rem (then the two list columns
