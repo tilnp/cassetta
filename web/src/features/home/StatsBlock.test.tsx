@@ -46,9 +46,9 @@ describe("formatListeningTime", () => {
   });
 });
 
-// docs/design.md (Home): inline stats, the figure then its label, in the order minutes, plays, tracks, albums,
-// artists, days active, average daily plays, longest streak (dates under it), so the longest streak is the last
-// tile; one list, filled row by row, on a phone too (owner, 2026-12-15, review 7).
+// docs/design.md (Home): inline stats, the figure then its label, in the order minutes, plays, tracks, average daily
+// plays, artists, days active, albums, longest streak (dates under it), so the longest streak is the last tile; one
+// list, filled row by row, on a phone too (owner, 2026-12-15, review 7 and the final review).
 describe("StatsBlock", () => {
   it("shows the all-time stats in one list, in order, the figure before its label", () => {
     render(<StatsBlock totals={t} streaks={streaks()} />);
