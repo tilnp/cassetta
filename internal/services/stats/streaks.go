@@ -71,11 +71,14 @@ func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
 	return out, nil
 }
 
-// averageDays is how many calendar days the average daily plays divide by (ADR-0014 amendment 2026-12-13): a
-// timeframe that includes today counts its days up to today, any other all its days; all time counts from the first
-// day with plays to today (to the last day with plays, should one lie after today). days are ascending; without
-// them all time has no days.
+// averageDays is how many days the average daily plays divide by (ADR-0014 amendments 2026-12-13 and 2026-12-15): a
+// rolling window its length (the last 24 hours 1, though they span two local days); a timeframe of calendar days
+// that includes today its days up to today, any other all its days; all time from the first day with plays to today
+// (to the last day with plays, should one lie after today). days are ascending; without them all time has no days.
 func averageDays(r timeframe.Range, today int64, days []int64) int64 {
+	if n := r.Kind.WindowDays(); n > 0 {
+		return n
+	}
 	if r.All {
 		if len(days) == 0 {
 			return 0
