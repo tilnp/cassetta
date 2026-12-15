@@ -2963,12 +2963,15 @@ overflows 1920 × 930 or 2560 × 1300 after J1–J2, nothing is removed: the ove
   64 px, main 1,400 / 1,480 px and centred beside the rail, no `[data-geometry]` box outside main's content box; the
   fit tests take the 2560 px height measured. Done: `make check` green. Measured at 2560 × 1300 with full lists:
   1,014.5 px with the heatmap, 942.5 px without (it fits; 1,318.8 and 1,222.9 px before). 1920 × 930 is unchanged.
-- [ ] J2 the overview's columns end level: each row exactly `--row` tall (its border inside), `--row` =
+- [x] J2 the overview's columns end level: each row exactly `--row` tall (its border inside), `--row` =
   `max(3rem, 3.59cqw)` of the lists' width, the artists' and albums' columns `6 × row + 1.5rem + 2px`, the tracks the
   rest (from 1280 px). Tests: `TopList.test.tsx` (rows and the row skeleton take `--row`), `HomePage.test.tsx` (the
   lists' grid), e2e `home.spec.ts`: the three lists' last rows end level (within 1 px) at the cards' padding at
   1920 × 930 and 2560 × 1300, artists = albums < tracks; the fit tests: fits without scrolling at both sizes (or the
-  overflow recorded for the owner). Done: `make check` green.
+  overflow recorded for the owner). Done: `make check` green. Measured with full lists: at 1920 × 930 the columns
+  314 : 314 : 660 px, rows 48 px, the cards 546 px, the overview 910.0 px with the heatmap (20 px to spare; 990.3
+  before) and 838.0 px without; at 2560 × 1300 331 : 331 : 706 px, rows 50.83 px, the cards 574.3 px, the overview
+  938.3 px and 866.3 px. It fits both, so no overflow question for the owner.
 - [ ] J3 the dialog's columns end level: the first column `6 × row − 0.5rem`, the other two the rest, rows 3 rem.
   Tests: `TopModal.test.tsx` (the grid), e2e `home.spec.ts`: the three columns' last rows level (within 1 px) at
   1920 × 930 and 2560 × 1300 for each list, the lead square as wide as its column. Done: `make check` green.

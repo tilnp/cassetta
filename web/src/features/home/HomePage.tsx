@@ -142,24 +142,30 @@ const CHARTS: readonly ChartKind[] = ["artists", "albums", "tracks"];
 
 function Lists({ timeframe }: { timeframe?: Timeframe }) {
   return (
-    // Artists 1 : albums 1 : tracks 1.3 from 1280 px, the cards as tall as the row (docs/design.md, Home). minmax(0, …)
-    // and min-w-0: a long name is cut short in its card, never widening the grid (a phone's page would scroll
-    // sideways).
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)]">
-      {CHARTS.map((kind) => (
-        <div
-          key={kind}
-          className={`min-w-0 ${kind === "tracks" ? "md:col-span-2 xl:col-span-1" : ""}`}
-        >
-          {timeframe ? (
-            <TopList kind={kind} timeframe={timeframe} />
-          ) : (
-            <ListCard kind={kind}>
-              <ListSkeleton kind={kind} />
-            </ListCard>
-          )}
-        </div>
-      ))}
+    // From 1280 px the artists' and albums' columns are --lead wide and the tracks take the rest, so the three end
+    // level (docs/design.md, Home, Top lists; index.css sets --row and --lead from the lists' width, a container).
+    // minmax(0, …) and min-w-0: a long name is cut short in its card, never widening the grid (a phone's page would
+    // scroll sideways).
+    <div className="@container">
+      <div
+        data-top-lists
+        className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-2 xl:grid-cols-[var(--lead)_var(--lead)_minmax(0,1fr)]"
+      >
+        {CHARTS.map((kind) => (
+          <div
+            key={kind}
+            className={`min-w-0 ${kind === "tracks" ? "md:col-span-2 xl:col-span-1" : ""}`}
+          >
+            {timeframe ? (
+              <TopList kind={kind} timeframe={timeframe} />
+            ) : (
+              <ListCard kind={kind}>
+                <ListSkeleton kind={kind} />
+              </ListCard>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

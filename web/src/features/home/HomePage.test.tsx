@@ -112,6 +112,19 @@ describe("HomePage", () => {
     expect(row()).not.toHaveClass("xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]");
   });
 
+  // docs/design.md (Home, Top lists): from 1280 px the artists' and albums' columns are --lead wide (six rows and
+  // their card's frame), the tracks take the rest; the rows follow the lists' width, a container.
+  it("gives the artists and albums the lead columns and the tracks the rest", async () => {
+    renderAt("/");
+    const lists = (await screen.findByRole("region", { name: "Top artists" })).closest(
+      "[data-top-lists]",
+    );
+    expect(lists).toHaveClass("xl:grid-cols-[var(--lead)_var(--lead)_minmax(0,1fr)]");
+    expect(lists?.parentElement).toHaveClass("@container");
+    for (const name of ["Top albums", "Top tracks"])
+      expect(lists).toContainElement(screen.getByRole("region", { name }));
+  });
+
   it("shows a guest the heatmap when the admin allows it", async () => {
     useSession("guest");
     guestViewer(["last-30-days", "all-time"], true);
