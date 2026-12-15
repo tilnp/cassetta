@@ -38,8 +38,67 @@ test("the picker works with the keyboard", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Top tracks" })).toContainText("Song 1");
 });
 
+// docs/design.md (Timeframe picker, owner 2026-12-15): the custom range is on the control's row, to its right, so the
+// picker is as tall with it as without and the lists keep their space; on a phone it wraps to the next row.
+for (const viewport of [
+  { width: 1920, height: 930 },
+  { width: 2560, height: 1300 },
+]) {
+  test(`the custom range is beside the picker at ${String(viewport.width)} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await signIn(page);
+    await page.goto("/?timeframe=all-time");
+    await expect(picker(page).getByRole("link", { name: "All" })).toBeVisible();
+    const without = await page.locator("[data-geometry='picker']").boundingBox();
+    await page.goto("/?timeframe=custom&from=2023-11-01&to=2023-11-30");
+    const from = page.getByLabel("From", { exact: true });
+    await expect(from).toHaveValue("2023-11-01");
+    const box = async (l: Locator) => {
+      const b = await l.boundingBox();
+      if (!b) throw new Error("not shown");
+      return b;
+    };
+    const nav = await box(picker(page));
+    const centre = (b: Box) => b.y + b.height / 2;
+    for (const control of [
+      from,
+      page.getByLabel("To", { exact: true }),
+      page.getByRole("button", { name: "Apply" }),
+    ]) {
+      const b = await box(control);
+      expect(Math.abs(centre(b) - centre(nav))).toBeLessThanOrEqual(1);
+      expect(b.x).toBeGreaterThan(nav.x + nav.width);
+    }
+    const label = await box(page.getByText("From", { exact: true }));
+    expect(label.x).toBeGreaterThan(nav.x + nav.width);
+    const withCustom = await box(page.locator("[data-geometry='picker']"));
+    expect(Math.abs(withCustom.height - (without?.height ?? NaN))).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(withCustom.y - (without?.y ?? NaN))).toBeLessThanOrEqual(0.5);
+  });
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the custom range wraps under the picker, never sideways", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/?timeframe=custom&from=2023-11-01&to=2023-11-30");
+    const from = page.getByLabel("From", { exact: true });
+    await expect(from).toHaveValue("2023-11-01");
+    const nav = await picker(page).boundingBox();
+    const input = await from.boundingBox();
+    if (!nav || !input) throw new Error("not shown");
+    expect(input.y).toBeGreaterThanOrEqual(nav.y + nav.height);
+    for (const control of [from, page.getByLabel("To", { exact: true })]) {
+      const b = await control.boundingBox();
+      expect(b && b.x >= 0 && b.x + b.width <= 390).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+  });
 
   test("the picker's six segments share the width, all visible", async ({ page }) => {
     await signIn(page);

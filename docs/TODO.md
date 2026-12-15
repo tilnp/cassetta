@@ -2900,7 +2900,7 @@ fit tests take the new measured height, and the art and rows stay.
   (60 px over) and 1,318.8 px at 2560 × 1300 (19 px over); without it 918.3 px and 1,222.9 px (fits). The artists'
   and albums' cards are the row's tallest now (at 1920 px a 356 px square above four rows), the top tracks' card
   stretched to them.
-- [ ] I4 the custom range beside the picker: the from/to inputs and Apply to the right of the segmented control, one
+- [x] I4 the custom range beside the picker: the from/to inputs and Apply to the right of the segmented control, one
   row (labels before their inputs) from 768 px; on phones the form wraps to the next row. Tests:
   `TimeframePicker.test.tsx` (the form is in the picker's row, after the nav), e2e `home.spec.ts` (at 1920 × 930 the
   inputs' row is the segments' row and the picker as tall with a custom range as without; no sideways scroll on a
