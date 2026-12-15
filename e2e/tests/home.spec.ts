@@ -234,39 +234,6 @@ test.describe("on a 1920 × 930 desktop", () => {
     expect(heatmap.y).toBeCloseTo(stats.y, 0);
   });
 
-  // docs/design.md (Home): the lists 1 : 1 : 1.3 with 24 px gaps, all three as tall as the row.
-  test("the top lists are 1 : 1 : 1.3 and of equal height", async ({ page }) => {
-    await signIn(page);
-    await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
-    await page.goto("/?timeframe=all-time");
-    await expect(
-      page.getByRole("region", { name: "Top artists" }).getByRole("listitem"),
-    ).toHaveCount(5);
-    const boxes = [];
-    for (const name of ["Top artists", "Top albums", "Top tracks"]) {
-      const box = await page.getByRole("region", { name }).boundingBox();
-      if (!box) throw new Error(`no ${name}`);
-      boxes.push(box);
-    }
-    const [artists, albums, tracks] = boxes as [Box, Box, Box];
-    expect(albums.x - (artists.x + artists.width)).toBeCloseTo(24, 0);
-    expect(tracks.x - (albums.x + albums.width)).toBeCloseTo(24, 0);
-    expect(albums.width).toBeCloseTo(artists.width, 0);
-    expect(tracks.width / artists.width).toBeCloseTo(1.3, 2);
-    expect(albums.height).toBeCloseTo(artists.height, 0);
-    expect(tracks.height).toBeCloseTo(artists.height, 0);
-    // The artists' card is the row's tallest (its square as wide as the column, above four rows): its list ends at the
-    // card's padding, and the others stretch to it.
-    const lead = await page.locator("[data-lead]").first().boundingBox();
-    const last = await page
-      .getByRole("region", { name: "Top artists" })
-      .getByRole("listitem")
-      .last()
-      .boundingBox();
-    if (!lead || !last) throw new Error("no lead tile");
-    expect(artists.y + artists.height - (last.y + last.height)).toBeCloseTo(16 + 1, 0);
-  });
-
   // docs/design.md (Lead entry, owner 2026-12-15): the artists' and albums' #1 is a square as wide as its column, and
   // in the dialog every list's #1 too, a short list's included.
   test("the lead art is a square as wide as its column, on the overview and in the dialog", async ({
@@ -361,13 +328,6 @@ const DESKTOPS = [
   { width: 2560, height: 1300 },
 ] as const;
 
-// HEIGHTS are the overview's measured heights with full lists, px (docs/TODO.md, owner reviews 4 and 5): with the
-// heatmap it is 60 px over the window at 1920 × 930; at 2560 × 1300, with the type at the default size, it fits.
-const HEIGHTS: Record<number, { heatmap: number; none: number }> = {
-  1920: { heatmap: 990.3, none: 918.3 },
-  2560: { heatmap: 1014.5, none: 942.5 },
-};
-
 // overviewHeight is the content's own height: the shell is at least the screen's height (its footer at the bottom),
 // so it is the lists' bottom, main's bottom padding and the footer.
 function overviewHeight(page: Page): Promise<number> {
@@ -389,39 +349,57 @@ for (const viewport of DESKTOPS) {
   test.describe(`on a ${size} desktop`, () => {
     test.use({ viewport });
 
-    // docs/design.md (Home, Fit): the overview's height with full lists (five artists and albums, ten tracks with
-    // credits), footer included, for the admin and a guest, with the heatmap and without. The lead art as wide as its
-    // column takes priority over the fit (owner, 2026-12-15): with the heatmap the page scrolls by what it is over
-    // (docs/TODO.md, owner review 4); without, it fits.
+    // docs/design.md (Home, Fit): with full lists (five artists and albums, ten tracks with credits), footer
+    // included, for the admin and a guest, with the heatmap and without, the overview fits the window: no scrolling.
     for (const admin of [true, false]) {
       for (const heatmap of [true, false]) {
-        const want = HEIGHTS[viewport.width]?.[heatmap ? "heatmap" : "none"] ?? NaN;
-        test(`the overview is ${String(want)} px tall at ${size}: ${admin ? "the admin" : "a guest"}, ${
+        test(`the overview fits ${size}: ${admin ? "the admin" : "a guest"}, ${
           heatmap ? "with" : "without"
         } the heatmap`, async ({ page }) => {
           if (admin) await signIn(page);
           if (!heatmap) await withoutHeatmap(page);
-          await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
-          await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
-          await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+          await fullLists(page);
           await page.goto("/?timeframe=all-time");
-          await expect(
-            page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
-          ).toHaveCount(10);
-          await expect(
-            page.getByRole("region", { name: "Top albums" }).getByRole("listitem"),
-          ).toHaveCount(5);
+          await expectFullLists(page);
           await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
           if (heatmap)
             await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
           const height = await overviewHeight(page);
-          expect(Math.abs(height - want), `height ${String(height)}`).toBeLessThanOrEqual(1);
-          // It scrolls only by what it is over the window.
+          expect(height, `height ${String(height)}`).toBeLessThanOrEqual(viewport.height);
           const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
-          expect(Math.abs(scroll - Math.max(viewport.height, height))).toBeLessThanOrEqual(1);
+          expect(scroll).toBe(viewport.height);
         });
       }
     }
+
+    // docs/design.md (Home, Top lists): the artists' and albums' columns are six rows plus their card's frame less the
+    // 8 px under the art, so the art and four rows are as tall as the tracks' ten rows: the three lists end level, at
+    // their cards' padding (no empty space under any). The row grows with the lists' width from 1,336 px.
+    test(`the three top lists end level at ${size}`, async ({ page }) => {
+      await signIn(page);
+      await fullLists(page);
+      await page.goto("/?timeframe=all-time");
+      await expectFullLists(page);
+      const width = (CONTENT[viewport.width] ?? NaN) - 2 * 32;
+      const row = Math.max(48, 0.0359 * width);
+      const lead = 6 * row + 24 + 2;
+      const cards = await listEnds(page.locator("[data-geometry^='top-']"));
+      expect(cards).toHaveLength(3);
+      const [artists, albums, tracks] = cards as [ListEnd, ListEnd, ListEnd];
+      expect(artists.width).toBeCloseTo(lead, 0);
+      expect(albums.width).toBeCloseTo(lead, 0);
+      expect(tracks.width).toBeCloseTo(width - 2 * lead - 2 * 24, 0);
+      expect(albums.x - (artists.x + artists.width)).toBeCloseTo(24, 0);
+      expect(tracks.x - (albums.x + albums.width)).toBeCloseTo(24, 0);
+      for (const card of cards) {
+        expect(Math.abs(card.last - artists.last), card.name).toBeLessThanOrEqual(1);
+        expect(Math.abs(card.end - card.last), card.name).toBeLessThanOrEqual(1);
+        expect(
+          card.rows.every((h) => Math.abs(h - row) <= 0.5),
+          card.name,
+        ).toBe(true);
+      }
+    });
   });
 }
 
@@ -488,6 +466,62 @@ for (const viewport of DESKTOPS) {
   });
 }
 
+// fullLists fakes the top lists with more entries than shown: five artists and albums, ten tracks with credits.
+async function fullLists(page: Page) {
+  await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+  await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
+  await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+}
+
+async function expectFullLists(page: Page) {
+  for (const [name, n] of [
+    ["Top artists", 5],
+    ["Top albums", 5],
+    ["Top tracks", 10],
+  ] as const) {
+    await expect(page.getByRole("region", { name }).getByRole("listitem")).toHaveCount(n);
+  }
+}
+
+// A list's column: its box, where its last entry ends, where its column's content ends (a card's padding box, or the
+// list itself in the dialog) and its rows' heights (the lead tile left out).
+interface ListEnd extends Box {
+  name: string;
+  last: number;
+  end: number;
+  rows: number[];
+}
+
+// listEnds reads each column in one frame, once the page's animations are done: a card ([data-geometry]) or a
+// dialog's column (an ol).
+async function listEnds(columns: Locator): Promise<ListEnd[]> {
+  await settle(columns.page());
+  return columns.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const items = [...el.querySelectorAll("li")];
+      const last = items.at(-1)?.getBoundingClientRect().bottom ?? NaN;
+      const end =
+        el.tagName === "OL"
+          ? r.bottom
+          : r.bottom - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth);
+      return {
+        name: el.getAttribute("data-geometry") ?? `ranks from ${el.getAttribute("start") ?? "?"}`,
+        x: r.x,
+        y: r.y,
+        width: r.width,
+        height: r.height,
+        last,
+        end,
+        rows: items
+          .filter((li) => !li.hasAttribute("data-lead"))
+          .map((li) => li.getBoundingClientRect().height),
+      };
+    }),
+  );
+}
+
 // leadArt is a lead tile's art and its column (the list it is in), as boxes.
 // settle waits for the page's finite animations (the dialog's entrance) to end; a skeleton's pulse never does.
 async function settle(page: Page) {
@@ -524,7 +558,7 @@ function expectFullWidthSquare({ art, column }: { art: Box; column: Box }) {
   expect(Math.abs(art.x - column.x)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(art.width - column.width)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(art.y - column.y)).toBeLessThanOrEqual(0.5);
-  expect(art.width).toBeGreaterThan(300);
+  expect(art.width).toBeGreaterThan(250);
 }
 
 // leadContrasts measures the lowest contrast of each lead tile's text in scope over a white cover (docs/design.md,

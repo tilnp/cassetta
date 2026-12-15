@@ -126,6 +126,11 @@ function plays(n: number): string {
   return `${formatCount(n)} ${n === 1 ? "play" : "plays"}`;
 }
 
+// ROW is a ranked row's box (docs/design.md, Ranked list rows): exactly --row tall (3 rem where nothing sets it), the
+// border between rows inside it, so a column of rows has a known length and the lists end level.
+const ROW =
+  "border-border flex h-[var(--row,3rem)] items-center gap-3 border-t px-1 first:border-t-0";
+
 // RankedRow is a chart entry (docs/design.md): rank (unless `ranked` is false: the overview's artists and albums),
 // cover placeholder, name over its sub-line, plays.
 export function RankedRow({
@@ -138,11 +143,7 @@ export function RankedRow({
   focusRef?: Ref<HTMLLIElement> | undefined;
 }) {
   return (
-    <li
-      ref={focusRef}
-      tabIndex={focusRef ? -1 : undefined}
-      className="border-border hover:bg-surface-2 flex min-h-12 items-center gap-3 border-t px-1 py-1 first:border-t-0"
-    >
+    <li ref={focusRef} tabIndex={focusRef ? -1 : undefined} className={`${ROW} hover:bg-surface-2`}>
       {ranked && (
         <span
           data-rank
@@ -204,10 +205,7 @@ export function LeadTile({ row, ranked = true }: { row: Row; ranked?: boolean })
 
 export function RowSkeleton({ ranked = true }: { ranked?: boolean }) {
   return (
-    <li
-      aria-hidden="true"
-      className="border-border flex min-h-12 items-center gap-3 border-t px-1 py-1 first:border-t-0"
-    >
+    <li aria-hidden="true" className={ROW}>
       {ranked && <span data-rank className="w-5 shrink-0" />}
       <Skeleton name="top-row" className="size-10 rounded-sm" />
       <span className="flex flex-1 flex-col gap-1.5">
@@ -256,8 +254,8 @@ export function ListSkeleton({ kind }: { kind: ChartKind }) {
 }
 
 // ListCard is a top list's card: its heading, an action beside it, and the list, as tall as its row of the grid
-// (the tallest card's: the artists' or albums', their lead's square as wide as the column). The overview's skeleton uses it too, so the cards keep their place
-// while the viewer loads (ADR-0005).
+// (full lists fill it exactly: the lead columns are sized so, docs/design.md, Home). The overview's skeleton uses it
+// too, so the cards keep their place while the viewer loads (ADR-0005).
 export function ListCard({
   kind,
   action,

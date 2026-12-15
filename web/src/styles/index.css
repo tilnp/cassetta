@@ -70,6 +70,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* The overview's top lists (docs/design.md, Home, Top lists): a row is exactly --row tall, 48 px up to 1,336 px of
+   lists and growing with them (cqw of the lists' container); the artists' and albums' columns are six rows less the
+   8 px under their art, plus their card's padding (2 × 1 rem) and its two 1 px borders, so the square art and four
+   rows are as tall as the tracks' ten rows and the three lists end level. */
+[data-top-lists] {
+  --row: max(3rem, 3.59cqw);
+  --lead: calc(6 * var(--row) + 1.5rem + 2px);
+}
+
 /* Visible focus for keyboard users on every interactive element (ADR-0005). */
 :focus-visible {
   outline: 2px solid var(--color-focus);

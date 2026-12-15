@@ -225,6 +225,37 @@ describe("TopList", () => {
   });
 });
 
+// docs/design.md (Ranked list rows, Lead entry): a row is exactly one --row tall, its border inside, so a column of rows
+// has a known length and the lists end level.
+describe("row height", () => {
+  const ROW = "h-[var(--row,3rem)]";
+
+  it("is one --row for every row, its skeleton too", async () => {
+    serveArtists(1204);
+    renderAt("/", <TopList kind="artists" timeframe={month} />);
+    const region = card("Top artists");
+    await within(region).findByText("Artist 2");
+    const rows = within(region).getAllByRole("listitem").slice(1);
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      expect(row).toHaveClass(ROW);
+      expect(row.className).not.toMatch(/min-h-|py-/);
+    }
+  });
+
+  it("is one --row for the skeleton's rows", () => {
+    server.use(http.get("/api/stats/top-tracks", () => new Promise<never>(() => undefined)));
+    renderAt("/", <TopList kind="tracks" timeframe={month} />);
+    const rows = card("Top tracks").querySelectorAll("[data-skeleton='top-row']");
+    expect(rows).toHaveLength(10);
+    for (const s of rows) {
+      const row = s.closest("li");
+      expect(row).toHaveClass(ROW);
+      expect(row?.className).not.toMatch(/min-h-|py-/);
+    }
+  });
+});
+
 describe("initials", () => {
   it("are the first letters of the first two words", () => {
     expect(initials("OneRepublic")).toBe("O");

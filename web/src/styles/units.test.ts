@@ -29,6 +29,14 @@ describe("sizes in rem", () => {
     );
   });
 
+  // docs/design.md (Home, Top lists): the row grows with the lists' width from 1,336 px; the artists' and albums'
+  // columns are six rows less the 8 px under the art, plus their card's padding (2 × 1 rem) and borders (2 × 1 px).
+  it("the overview's rows follow the lists' width and set the lead columns", () => {
+    const lists = /\[data-top-lists\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(lists).toMatch(/--row:\s*max\(3rem,\s*3\.59cqw\);/);
+    expect(lists).toMatch(/--lead:\s*calc\(6 \* var\(--row\) \+ 1\.5rem \+ 2px\);/);
+  });
+
   it("the radii are rem", () => {
     const radii = [...css.matchAll(/--radius-[a-z0-9]+:\s*([^;]+);/g)].map((m) => m[1]);
     expect(radii.length).toBeGreaterThan(0);
