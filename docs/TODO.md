@@ -3231,7 +3231,7 @@ The stats order once more, column fill without the heatmap, and the owner's answ
 ADR-0014 questions; test first. Re-checked against ADR-0005 (skeletons keep the loaded layout), ADR-0014 and
 docs/design.md (updated in each slice); the spec's `averageDailyPlays` description changes, no schema change.
 
-- [ ] N1 the all-time stats order: minutes listened, plays, tracks, average daily plays, albums, days active,
+- [x] N1 the all-time stats order: minutes listened, plays, tracks, average daily plays, albums, days active,
   artists, longest streak (artists and albums swapped); the longest streak bottom right in every layout (artists
   starts the 3-column last row). Tests: `StatsBlock.test.tsx` (order, the 3-column offset on artists), e2e
   `home.spec.ts` (each layout's rows, phones included). Done: `make check` green.
