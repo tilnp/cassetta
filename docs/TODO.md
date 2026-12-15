@@ -3080,6 +3080,52 @@ Playwright tests); `make docker-test` is green. No API change.
   and 6: run `/code-review` over them before PR #12 merges.
 - **Next:** the owner's review of PR #12 and the fit decision above.
 
+#### Owner review 7 (2026-12-15)
+
+The fit decided (option (e): a small scroll at 1920 × 930 with the heatmap), the footer gone into Settings › Info,
+one tabbed settings layout for everyone, the dialog's columns equal, and three phone fixes; test first. Re-checked
+against ADR-0005 (skeletons keep the loaded layout; reduced motion), ADR-0012 and ADR-0015 (a guest's tabs hold
+nothing of the admin's, and never ask for `GET /api/settings`; the admin's sections stay admin-only, the API
+unchanged), ADR-0025 (the landmarks change: no `contentinfo`) and docs/design.md (updated in each slice); no API
+change.
+
+- [ ] L1 one tabbed settings layout for everyone: the admin's tabs Appearance, Account, Sync, Schedule, Timezone,
+  Guest access, Data (in that order, `/settings` the first); a guest's Appearance and Sign in
+  (`/settings/sign-in`: the sign-in form in the tab); a guest at an admin-only address is sent to
+  `/settings/sign-in?next=` that address (its search kept), and signing in there goes back to it; the admin at
+  `/settings/sign-in` goes to its `next` (else the first tab); no request for the admin's settings for a guest. The
+  sign-in form is shared by `/login` and the tab. Tests: `SettingsPage.test.tsx` (each viewer's index and order;
+  a guest at every admin address lands on Sign in with `next`, nothing of the admin's, no `GET /api/settings`;
+  signing in on the tab goes back to `next`; the admin's sign-out and an ended session land on Sign in;
+  the admin at sign-in goes to `next`), `LoginPage.test.tsx` (unchanged behaviour), e2e `settings-index.spec.ts` (a
+  guest's index, an admin address → sign in → back). Done: `make check` green.
+- [ ] L2 Settings › Info and no footer: an Info tab last for both viewers (`/settings/info`): the app's name, its
+  version (`readBootstrap().version`, "dev" in a development build), a short description, the link to the GitHub
+  repository, a place for the license (R1); the footer and its `contentinfo` removed. The fit tests pin each
+  overview's height (admin and guest, heatmap on and off, 1920 × 930 and 2560 × 1300, within 1 px) and keep "no
+  scrolling" where it fits. Tests: `AppShell.test.tsx` (no footer), `SettingsPage.test.tsx` (Info for both, its
+  version, the link), e2e `home.spec.ts` (fit), `settings-index.spec.ts` (heights without the footer). Done:
+  `make check` green.
+- [ ] L3 the settings tab bar scrolls the current tab into view (phones: a horizontal row), on a tap, a key or the
+  page's load: `scrollIntoView({ block: "nearest", inline: "nearest" })`, smooth unless reduced motion. Tests:
+  `SectionIndex.test.tsx` (called on the current link, `behavior` per reduced motion), e2e `settings-index.spec.ts`
+  at 390 px (a tab partly out of the bar is fully inside after choosing it; a page loaded at its address shows its
+  tab). Done: `make check` green.
+- [ ] L4 the dialog's columns 1 : 1 : 1, level by the row height: from 1024 px three equal columns of the dialog's
+  body (a container), every row `(column + 0.5rem) / 6` so the square art (as wide as the column) and four rows are
+  as tall as ten rows; the dialog stays 68.5 rem (at most the window less 4 rem). Tests: `styles/units.test.ts`,
+  `TopModal.test.tsx` (the grid, the body a container), e2e `home.spec.ts` (equal columns, level, the rows, fits
+  1920 × 930 and 2560 × 1300 without scrolling). Done: `make check` green.
+- [ ] L5 the dialog's one column (below 1024 px): the separator before the 6th and the 16th entry, like every other
+  pair. Tests: `TopModal.test.tsx` (those rows' class), e2e `home.spec.ts` at 390 px (every row after the first has
+  the same top border; none at 1920 px on a column's first row). Done: `make check` green.
+- [ ] L6 the all-time stats on a phone: the desktop's 2 columns × 4 rows, row by row, the longest streak bottom
+  right, with and without the heatmap. Tests: e2e `home.spec.ts` at 390 px (replacing "the first five on the
+  left"). Done: `make check` green.
+- [ ] L7 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs, a
+  guest's settings tabs, the admin's Info; `local/screenshots/m8b-redesign/57-…` on), handoff (code review still
+  pending).
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
