@@ -310,9 +310,9 @@ labelled), its first column sticky.
 
 Native `<dialog>` opened with `showModal()` (focus trap and inert background for free). Radius `xl`,
 `shadow-float`, the `scrim` with a 4 px backdrop blur behind. Widths: 480 px (confirm), 640 px (forms), the top
-lists' "Show more" three columns of 0.2832 × the overview's content (1,277.4 px at 1920 px; less where the
-window's height asks, keeping 32 px above and below, at least 68.5 rem where the window allows it, at most the window
-less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
+lists' "Show more" columns of 0.2832 × the overview's content (396.5 px at 1920 px, the dialog 1,277.4 px; less
+where the window's height asks, keeping 32 px above and below, at least 68.5 rem where the window allows it, at most
+the window less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
 actions right-aligned, primary last. Esc and the close button close it; a click on the scrim closes it only when
 nothing is unsaved. Focus returns to the control that opened it. On phones a modal is a bottom sheet, full width, up
 to 90 % of the height, with a grab handle; the large one is full screen.
