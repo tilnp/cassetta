@@ -3506,7 +3506,15 @@ Playwright tests), `make docker-test` green on 723ed5a. No API change; phones an
   dialogs (light and dark), `89-overview-and-<kind>--…` each dialog next to the overview, at 1920 × 930 and
   2560 × 1300, on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; deleted
   afterwards). Script: `local/screens-m8b-review12.cjs`.
-- No `/code-review` was run on this round.
+- **`/code-review`** of b1862d4..ababb9d (owner reviews 10–12, the dialog's sizing): three findings.
+  (1, "important") where the window narrows the columns (1024 px to about 1,340 px) the rows shrink but the
+  thumbnail stayed 46 px, 0.92 of a 49.8 px row at 1024 × 768: **fixed** test first (e2e `home.spec.ts` "the top
+  25's rows in a 1024 px window" failed with 46 px; `styles/units.test.ts`), `--row-art: clamp(2.5rem, 0.72 ×
+  row, 2.875rem)`: 0.72 of the row (the overview's top-track share), at most 46 px, never less than the overview's
+  40 px; every size from 1280 × 900 up keeps 46 px (0.72 × 64 px = 46.1 px). Same pattern elsewhere: none (the
+  rows' fixed text, 38.6 px of lines, still fits a 49.8 px row). Two nits fixed in docs/design.md: (2) the Modals
+  section gave the dialog's 1,277.4 px as a column's width; (3) "below 1024 px (phones)" now says one column:
+  tablets and phones. `make check` green (382 web tests, 144 Playwright tests).
 - **Next:** the owner's review and merge of PR #12.
 
 ## Iterations 2 and 3
