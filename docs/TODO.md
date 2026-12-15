@@ -2956,12 +2956,13 @@ frame difference). Re-checked against ADR-0005 (skeletons keep the loaded layout
 Scale on large screens, Ranked list rows, Lead entry, "Show more", Home); no API change. If the overview still
 overflows 1920 × 930 or 2560 × 1300 after J1–J2, nothing is removed: the overflow and the options go to the owner.
 
-- [ ] J1 large screens: the root at the browser's default size at every width (no growth past 1920 px); the content
+- [x] J1 large screens: the root at the browser's default size at every width (no growth past 1920 px); the content
   `clamp(87.5rem, 87.5rem + (100vw − 120rem) / 8, 92.5rem)` (1,400 px at 1920 px, 1,480 px from 2560 px); so the
   rail is 64 px everywhere. Tests: `styles/units.test.ts` (the root is 100 %), `Page.test.tsx` (main and the footer
   take the content's width), e2e `home.spec.ts` replacing "4/3 larger": at 1920 × 930 and 2560 × 1300 the rail is
   64 px, main 1,400 / 1,480 px and centred beside the rail, no `[data-geometry]` box outside main's content box; the
-  fit tests take the 2560 px height measured. Done: `make check` green.
+  fit tests take the 2560 px height measured. Done: `make check` green. Measured at 2560 × 1300 with full lists:
+  1,014.5 px with the heatmap, 942.5 px without (it fits; 1,318.8 and 1,222.9 px before). 1920 × 930 is unchanged.
 - [ ] J2 the overview's columns end level: each row exactly `--row` tall (its border inside), `--row` =
   `max(3rem, 3.59cqw)` of the lists' width, the artists' and albums' columns `6 × row + 1.5rem + 2px`, the tracks the
   rest (from 1280 px). Tests: `TopList.test.tsx` (rows and the row skeleton take `--row`), `HomePage.test.tsx` (the

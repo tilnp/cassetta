@@ -361,11 +361,11 @@ const DESKTOPS = [
   { width: 2560, height: 1300 },
 ] as const;
 
-// HEIGHTS are the overview's measured heights with full lists, px (docs/TODO.md, owner review 4): with the heatmap
-// it is over the window, 60 px at 1920 × 930 and 19 px at 2560 × 1300; without, it fits.
+// HEIGHTS are the overview's measured heights with full lists, px (docs/TODO.md, owner reviews 4 and 5): with the
+// heatmap it is 60 px over the window at 1920 × 930; at 2560 × 1300, with the type at the default size, it fits.
 const HEIGHTS: Record<number, { heatmap: number; none: number }> = {
   1920: { heatmap: 990.3, none: 918.3 },
-  2560: { heatmap: 1318.8, none: 1222.9 },
+  2560: { heatmap: 1014.5, none: 942.5 },
 };
 
 // overviewHeight is the content's own height: the shell is at least the screen's height (its footer at the bottom),
@@ -425,39 +425,68 @@ for (const viewport of DESKTOPS) {
   });
 }
 
-// docs/design.md (Scale on large screens): in a maximized browser on a 2560 × 1440 screen the overview is the one on
-// 1920 × 1080, 4/3 larger: every part's box, and the heatmap shows the same weeks.
-test("the overview at 2560 × 1300 is the one at 1920 × 930, 4/3 larger", async ({ page }) => {
-  await signIn(page);
-  await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
-  await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
-  const measure = async (viewport: { width: number; height: number }) => {
+// CONTENT is main's width in each maximized window (docs/design.md, Scale on large screens): 87.5 rem to a 1920 px
+// window, then an eighth of the extra width, to 92.5 rem at 2560 px; the type stays at the default size.
+const CONTENT: Record<number, number> = { 1920: 1400, 2560: 1480 };
+
+// docs/design.md (Scale on large screens): a large screen gets a wider content, not bigger type: the rail 64 px, main
+// centred beside it with wide margins, and every part of the overview inside main's content box.
+for (const viewport of DESKTOPS) {
+  const size = `${String(viewport.width)} × ${String(viewport.height)}`;
+  test(`at ${size} the content is ${String(CONTENT[viewport.width])} px, the rail 64 px, every part inside`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
+    await signIn(page);
+    await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+    await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
+    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
     await page.goto("/?timeframe=all-time");
     await expect(
       page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
     ).toHaveCount(10);
-    const grid = page.getByRole("grid", { name: /^Plays per day/ });
-    await expect(grid).toBeVisible();
+    await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
-    return { weeks: await grid.getAttribute("aria-label"), boxes: await geometry(page) };
-  };
-  const [small, large] = [await measure(DESKTOPS[0]), await measure(DESKTOPS[1])];
-  expect(large.weeks).toBe(small.weeks);
-  expect(Object.keys(large.boxes).sort()).toEqual(Object.keys(small.boxes).sort());
-  expect(Object.keys(small.boxes)).toEqual(
-    expect.arrayContaining(["stats", "heatmap", "picker", "top-artists", "top-tracks"]),
-  );
-  for (const [name, box] of Object.entries(small.boxes)) {
-    for (const k of ["x", "y", "width", "height"] as const) {
-      // 1 px borders don't grow (a third of a pixel short each; ten rows' are 3 px): within 1 %, at least 2 px.
-      const want = (box[k] * 4) / 3;
-      expect(Math.abs((large.boxes[name]?.[k] ?? NaN) - want), `${name}.${k}`).toBeLessThanOrEqual(
-        Math.max(2, want / 100),
-      );
+
+    const rail = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+    expect(rail?.width).toBe(64);
+    expect((await page.getByRole("banner").boundingBox())?.width).toBe(64);
+    // The type is the browser's default size.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+      "16px",
+    );
+
+    const main = await page.evaluate(() => {
+      const el = document.querySelector("main");
+      if (!el) throw new Error("no main");
+      const r = el.getBoundingClientRect();
+      const pad = parseFloat(getComputedStyle(el).paddingLeft);
+      return { left: r.left, right: r.right, width: r.width, inner: [r.left + pad, r.right - pad] };
+    });
+    expect(main.width).toBeCloseTo(CONTENT[viewport.width] ?? NaN, 0);
+    // Centred in the space beside the rail.
+    expect(Math.abs(main.left - 64 - (viewport.width - main.right))).toBeLessThanOrEqual(1);
+
+    const boxes = await geometry(page);
+    expect(Object.keys(boxes)).toEqual(
+      expect.arrayContaining([
+        "stats",
+        "heatmap",
+        "picker",
+        "top-artists",
+        "top-albums",
+        "top-tracks",
+      ]),
+    );
+    const [left, right] = main.inner as [number, number];
+    for (const [name, box] of Object.entries(boxes)) {
+      expect(box.x, name).toBeGreaterThanOrEqual(left - 0.5);
+      expect(box.x + box.width, name).toBeLessThanOrEqual(right + 0.5);
     }
-  }
-});
+    // No sideways scroll.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+  });
+}
 
 // leadArt is a lead tile's art and its column (the list it is in), as boxes.
 // settle waits for the page's finite animations (the dialog's entrance) to end; a skeleton's pulse never does.
