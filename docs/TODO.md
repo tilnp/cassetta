@@ -3392,6 +3392,38 @@ Playwright tests), `make docker-test` green. No API change; phones and long name
 - No `/code-review` was run on this round (one CSS formula and its tests).
 - **Next:** the owner's review and merge of PR #12.
 
+#### Owner review 11 (2026-12-15)
+
+The "Show more" dialog's rows smaller and filled like the overview's: rows of about 70 px at 1920 × 930 (the
+overview's track rows are 55.6 px), so columns of about 420 px (1.25 × the original 336 px) and the dialog narrower,
+scaled the same way at other sizes and never wider than review 10's; and the rows' parts in the overview's
+proportions. Columns 1 : 1 : 1, the square #1 art as wide as its column and the level ends stay; phones unchanged;
+test first. Re-checked against ADR-0005 (the skeleton's rows take the same sizes) and docs/design.md (updated in
+each slice); no API change.
+
+Measured on the overview (the owner's data, 1920 × 930): the top tracks' rows 55.6 px with a 40 px thumbnail (0.72;
+58.0 px and 0.69 at 2560 px), the artists' and albums' rows 48 px (0.83); name 14 px, sub-line and plays 13 px, rank
+12 px in 20 px, gap 12 px, padding 4 px, thumbnail radius 4 px, its initials 13 px.
+
+- [ ] R1 the column 0.3 × the overview's content (`--container-content`): 420 px at 1920 px (rows 71.3 px), 444 px
+  at 2560 px (rows 75.3 px), in the same rule (at most the height fit, at least 21 rem, the dialog at most the window
+  less 4 rem); 0.3 × content is less than review 10's (1.1 × content − 88 px) / 3 for any content over 440 px, so
+  never wider. Tests: `styles/units.test.ts` (the formula), e2e `home.spec.ts`: 1920 × 930 and 2560 × 1300 bound by
+  the content (420 px, 444 px; the dialog 0.9 × content + 88 px), 1920 × 800 by the height (375.4 px), 1280 × 900 by
+  the window's width (376 px); 1920 × 1080 (1,348 × 810.3 px); level, square art, no scrolling in each; the short
+  window (1280 × 700) still 21 rem columns that scroll. Done: `make check` green; the sizes in docs/design.md.
+- [ ] R2 the rows filled: from 1024 px, in the dialog's columns, a square thumbnail 0.8 × the row (`--row-art`,
+  between 2.5 rem and 4 rem: the owner's ~80 %; the overview's rows are 0.72 and 0.83), vertically centred, and the
+  rank, name, sub-line, plays, gap, padding, radius and initials the overview's track-row sizes × row / 56 px
+  (`--row-rem`, the row clamped to 3.5–5 rem, so never smaller than the overview's); the skeleton's rows the same.
+  Below 1024 px (phones) and on the overview the sizes are unchanged (the variables are set only there; the classes
+  fall back to today's). Tests: `styles/units.test.ts` (the variables), `TopList.test.tsx` (the classes and their
+  fallbacks), e2e `home.spec.ts`: at 1920 × 930 a dialog row 71.3 px, its thumbnail 57.1 px square and centred, name
+  17.8 px, sub-line and plays 16.6 px, rank 15.3 px, gap 15.3 px; the skeleton's row the same; the overview's and a
+  phone's rows unchanged (40 px, 14 px). Done: `make check` green; docs/design.md.
+- [ ] R3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
+  (`local/screenshots/m8b-redesign/80-…` on), cut names counted, PR #12's description, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
