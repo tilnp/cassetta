@@ -3293,11 +3293,13 @@ unchanged.
   scrolls); 1920 × 1080 updated. Done: `make check` green; the widths in docs/design.md. Measured: at 1920 × 930
   columns 453.4 px (were 336), rows 76.9 px, the dialog 1,448 × 866 px; at 2560 × 1300 columns 675.4 px, rows
   113.9 px, the dialog 2,114 × 1,236 px; level, no scrolling.
-- [ ] P2 names that don't fit: the single-line ellipsis, the full name (and sub-line) in `title` for the hover, the
+- [x] P2 names that don't fit: the single-line ellipsis, the full name (and sub-line) in `title` for the hover, the
   full text in the accessible tree; rows and the lead tile's overlaid text. Tests: `TopList.test.tsx` (a row's and a
   lead's name and sub-line: the whole text, `title` the whole text, `truncate`), e2e `home.spec.ts` (a long name in
   the dialog at 1920 × 930: cut, its `title` and the list item's aria snapshot the whole name; the lead's too).
-  Done: `make check` green.
+  Done: `make check` green. Already so since the lists were first written (6eb5ad0: `title` on every name and
+  sub-line, CSS `truncate`); now pinned by both tests (checked: dropping the lead's `title` fails the unit test).
+  The list item's aria snapshot holds each text exactly once.
 - [ ] P3 `make docker-test`, `/code-review` of this round, screenshots of the three dialogs at 1920 × 930 and
   2560 × 1300 (`local/screenshots/m8b-redesign/72-…` on), PR #12's description, handoff.
 

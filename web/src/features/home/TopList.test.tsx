@@ -147,6 +147,42 @@ describe("TopList", () => {
     expect(lead?.querySelector("[data-rank]")).toBeNull();
   });
 
+  // docs/design.md (ranked rows, Lead entry): a name or sub-line too long for its line keeps one line with an
+  // ellipsis (CSS, the text itself whole), its full text in `title` for the hover and in the list item's text for
+  // screen readers; the lead tile's overlaid text too.
+  it("cuts a long name with an ellipsis, its full text in the title and the accessible text", async () => {
+    const long = (n: number) => ({
+      rank: n,
+      id: n,
+      name: `A Very Long Album Title Number ${String(n)} (Deluxe Anniversary Remaster With Bonus Tracks)`,
+      plays: 60 - n,
+      durationMs: 0,
+      artist: {
+        id: n,
+        name: `The Extremely Long Named Orchestra and Choir of Somewhere ${String(n)}`,
+      },
+      compilation: false,
+    });
+    server.use(
+      http.get("/api/stats/top-releases", () =>
+        HttpResponse.json({ timeframe: tf, total: 2, releases: [long(1), long(2)] }),
+      ),
+    );
+    renderAt("/", <TopList kind="albums" timeframe={month} />);
+    const items = await within(card("Top albums")).findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    for (const [i, item] of items.entries()) {
+      const { name, artist } = long(i + 1);
+      for (const text of [name, artist.name]) {
+        const line = within(item).getByText(text);
+        expect(line, text).toHaveClass("truncate");
+        expect(line, text).toHaveAttribute("title", text);
+        expect(item, text).toHaveTextContent(text);
+      }
+    }
+    expect(items[0]).toHaveAttribute("data-lead", "true");
+  });
+
   // docs/design.md ("Show more"): a header button, when the list has more than it shows and the viewer may load the
   // top 25; it opens the top 25 by putting the list in the address, keeping the timeframe.
   it("has a Show more button in its header that puts the list in the address", async () => {

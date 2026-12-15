@@ -277,7 +277,11 @@ labelled), its first column sticky.
   lead's art and four rows (Home, Top lists): 55.6 px at 1920 px, 58.1 px at 2560 px (the reference: 57 px). In
   the "Show more" dialog's three columns every row is a sixth of a column and the 8 px under the art (76.9 px at
   1920 × 930, 113.9 px at 2560 × 1300; "Show more"). Hover
-  `surface-2`. A long name truncates with an ellipsis and its full text in `title`.
+  `surface-2`.
+- **Long names** (owner, 2026-12-15, review 9): a name or sub-line that doesn't fit keeps one line and ends in an
+  ellipsis (CSS only: the text itself stays whole); its full text is in `title`, so a desktop shows it on hover, and
+  screen readers read the whole text, once (the `title` adds no second announcement; e2e `home.spec.ts`). The lead
+  tile's overlaid name and sub-line do the same.
 - **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
   `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
