@@ -3065,8 +3065,9 @@ Playwright tests); `make docker-test` is green. No API change.
   heatmap 914.3 px; at 2560 × 1300 1,010.5 px, fits). The fit test pins that bound (`OVER` in e2e `home.spec.ts`).
   Nothing was removed. Options (computed at 1920 px; the tracks' card height is set by the lead art): (a) 1 : 1 : 1.5
   (the owner's cap): 964 px, still 34 px over; (b) about 1 : 1 : 1.86, the narrowest tracks column that fits:
-  930 px; (c) tighter vertical rhythm, which must save 57 px (main's 32 px padding top and bottom to 16: 32 px; the
-  gaps around the picker 24 + 16 to 16 + 8: 16 px; the footer's 40 px to 32: 8 px); (d) 44 px lead rows (the
+  930 px; (c) tighter vertical rhythm, which must save 56.3 px (main's 32 px padding top and bottom to 16: 32 px;
+  the gaps around the picker 24 + 16 to 16 + 8: 16 px; the footer's 40 px to 32: 8 px; together 56 px, still
+  0.3 px short, so one more pixel elsewhere); (d) 44 px lead rows (the
   reference's thumbnail is 36 px): 970 px, 40 px over, so only with (c); (e) accept a scroll at 1920 × 930 (a
   maximized window on a 1080 px screen is about 930–970 px tall).
 - **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/51-…` to `56-…` at 1920 × 930 and
