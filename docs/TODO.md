@@ -2972,9 +2972,10 @@ overflows 1920 × 930 or 2560 × 1300 after J1–J2, nothing is removed: the ove
   314 : 314 : 660 px, rows 48 px, the cards 546 px, the overview 910.0 px with the heatmap (20 px to spare; 990.3
   before) and 838.0 px without; at 2560 × 1300 331 : 331 : 706 px, rows 50.83 px, the cards 574.3 px, the overview
   938.3 px and 866.3 px. It fits both, so no overflow question for the owner.
-- [ ] J3 the dialog's columns end level: the first column `6 × row − 0.5rem`, the other two the rest, rows 3 rem.
+- [x] J3 the dialog's columns end level: the first column `6 × row − 0.5rem`, the other two the rest, rows 3 rem.
   Tests: `TopModal.test.tsx` (the grid), e2e `home.spec.ts`: the three columns' last rows level (within 1 px) at
-  1920 × 930 and 2560 × 1300 for each list, the lead square as wide as its column. Done: `make check` green.
+  1920 × 930 and 2560 × 1300 for each list, the lead square as wide as its column. Done: `make check` green. The
+  dialog is 75 rem at both sizes: columns 280 : 416 : 416 px, each 480 px tall.
 - [ ] J4 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (overview admin and guest, the three dialogs;
   `local/screenshots/m8b-redesign/44-…` on, beside the reference), the measured sizes in docs/design.md, handoff.
 

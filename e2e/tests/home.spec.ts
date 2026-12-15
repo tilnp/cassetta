@@ -867,8 +867,8 @@ for (const viewport of [
   test.describe(`the top 25 at ${String(viewport.width)} px`, () => {
     test.use({ viewport });
 
-    // docs/design.md ("Show more"): three columns of equal height and width (5 | 10 | 10) on a desktop; full screen
-    // and one column on a phone.
+    // docs/design.md ("Show more"): three columns of equal height (5 | 10 | 10), the first the lead's width, on a
+    // desktop; full screen and one column on a phone.
     test("its columns follow the screen", async ({ page }) => {
       await signIn(page);
       await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
@@ -883,8 +883,10 @@ for (const viewport of [
       const box = await dialog.boundingBox();
       if (!box) throw new Error("no dialog");
       if (viewport.width >= 1024) {
-        expect(second.width).toBeCloseTo(first.width, 0);
-        expect(third.width).toBeCloseTo(first.width, 0);
+        // The first column six rows less 8 px (280 px), the other two sharing the rest (docs/design.md, "Show more").
+        expect(first.width).toBeCloseTo(280, 0);
+        expect(third.width).toBeCloseTo(second.width, 0);
+        expect(second.width).toBeGreaterThan(first.width);
         expect(first.height).toBeCloseTo(second.height, 0);
         expect(third.height).toBeCloseTo(second.height, 0);
         expect(second.y).toBeCloseTo(first.y, 0);
@@ -899,6 +901,36 @@ for (const viewport of [
         expect(width).toBeLessThanOrEqual(viewport.width);
       }
     });
+  });
+}
+
+// docs/design.md ("Show more"): in the maximized windows the dialog's three columns end level, for every list: the
+// first's square art (as wide as the column) and four rows are as tall as ten rows.
+for (const viewport of DESKTOPS) {
+  const size = `${String(viewport.width)} × ${String(viewport.height)}`;
+  test(`the top 25's columns end level at ${size}`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await signIn(page);
+    await fullLists(page);
+    for (const kind of ["artists", "albums", "tracks"]) {
+      await page.goto(`/?timeframe=all-time&top=${kind}`);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      const columns = await listEnds(dialog.locator("ol"));
+      expect(columns, kind).toHaveLength(3);
+      for (const column of columns) {
+        expect(
+          Math.abs(column.last - (columns[0]?.last ?? NaN)),
+          `${kind} ${column.name}`,
+        ).toBeLessThanOrEqual(1);
+        expect(Math.abs(column.end - column.last), `${kind} ${column.name}`).toBeLessThanOrEqual(1);
+        expect(
+          column.rows.every((h) => Math.abs(h - 48) <= 0.5),
+          `${kind} ${column.name}`,
+        ).toBe(true);
+      }
+      expectFullWidthSquare(await leadArt(dialog));
+    }
   });
 }
 

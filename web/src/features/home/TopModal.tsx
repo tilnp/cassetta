@@ -31,9 +31,11 @@ const COLUMNS = [
 ] as const;
 
 // Every list's #1 is the lead tile here, the tracks' too (on the overview the tracks' #1 is a row like the others),
-// its square as wide as the column. From 1024 px the columns sit side by side; below, one scrollable column in rank
-// order.
-const BODY = "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-3";
+// its square as wide as the column. From 1024 px the columns sit side by side, the first --lead wide and the other
+// two sharing the rest, so the three end level (index.css sets --row and --lead); below, one scrollable column in
+// rank order.
+const BODY =
+  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-[var(--lead)_minmax(0,1fr)_minmax(0,1fr)]";
 const COLUMN = "flex flex-col";
 
 function Column({ start, children }: { start: number; children: ReactNode }) {
@@ -46,7 +48,7 @@ function Column({ start, children }: { start: number; children: ReactNode }) {
 
 function Columns({ rows }: { rows: Row[] }) {
   return (
-    <div className={BODY}>
+    <div data-top-columns className={BODY}>
       {COLUMNS.map(([from, to]) => {
         const part = rows.slice(from, to);
         if (part.length === 0) return null;
@@ -68,7 +70,7 @@ function Columns({ rows }: { rows: Row[] }) {
 
 function ColumnsSkeleton() {
   return (
-    <div className={BODY}>
+    <div data-top-columns className={BODY}>
       {COLUMNS.map(([from, to]) => (
         <Column key={from} start={from + 1}>
           {from === 0 && <LeadSkeleton />}
