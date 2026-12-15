@@ -3302,6 +3302,17 @@ unchanged.
   The list item's aria snapshot holds each text exactly once.
 - [ ] P3 `make docker-test`, `/code-review` of this round, screenshots of the three dialogs at 1920 × 930 and
   2560 × 1300 (`local/screenshots/m8b-redesign/72-…` on), PR #12's description, handoff.
+  - [x] `/code-review` of 87e359b..4ce257d (P1, P2): five findings. (1, "important") the body sized with no slack
+    could overflow by a rounding pixel and bring up a classic scrollbar (Firefox, fractional scaling): **dropped, no
+    failing test**: Chromium with classic scrollbars shown, at 1 ×, 1.25 × and 1.5 ×, every window height from 740
+    to 1,300 px at 1920 px wide: the body never scrolls (a throwaway probe, not committed); Firefox isn't installed
+    for Playwright and the e2e suite is Chromium-only, so not checked there. (5) the fixed header also on phones: on
+    a touch phone it was 57 px, not the 65 px it was before (the 40 px close button), against "phones unchanged":
+    **fixed** test first (e2e `home.spec.ts` "the top 25 on a touch phone": 57 → 65), the fixed height only from
+    1024 px. Three nits fixed: (2) docs/design.md said "never narrower than 68.5 rem", but the window less 64 px
+    wins below 1,160 px; (3) the short-window test pinned 336 px columns, which holds only where the scrollbar takes
+    no room (331 px with scrollbars shown, measured): it now derives them from the body's width; (4) the 1920 × 1080
+    test now checks the body doesn't scroll. `make check` green.
 
 ## Iterations 2 and 3
 

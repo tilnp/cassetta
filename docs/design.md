@@ -300,8 +300,8 @@ labelled), its first column sticky.
 
 Native `<dialog>` opened with `showModal()` (focus trap and inert background for free). Radius `xl`,
 `shadow-float`, the `scrim` with a 4 px backdrop blur behind. Widths: 480 px (confirm), 640 px (forms), the top
-lists' "Show more" sized to the window (as large as its height allows with 32 px above and below, at least 68.5 rem,
-at most the window less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
+lists' "Show more" sized to the window (as large as its height allows with 32 px above and below, at least 68.5 rem
+where the window allows it, at most the window less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
 actions right-aligned, primary last. Esc and the close button close it; a click on the scrim closes it only when
 nothing is unsaved. Focus returns to the control that opened it. On phones a modal is a bottom sheet, full width, up
 to 90 % of the height, with a grab handle; the large one is full screen.
@@ -374,10 +374,13 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
 - **Its size follows the window** (owner, 2026-12-15, review 9; replacing the fixed 68.5 rem, so long names are cut
   less): from 1024 px the columns are as wide as the window's height allows with 32 px (2 rem) above and below the
   dialog. The header is a fixed 57 px (3.5 rem + its 1 px border) and the body's padding 40 px, so a column is
-  0.6 × (height − 64 − 57 − 40) − 8 px, and the dialog three columns, two 24 px gaps and the padding wide. It is never
-  wider than the window less 64 px (then the columns narrow, their rows with them, still level: they follow the
-  dialog's body, a container) and never narrower than 68.5 rem (21 rem columns: a window shorter than about 735 px
-  scrolls the body). Measured with full lists, at 1920 × 930: columns 453.4 px, rows 76.9 px, the dialog
+  0.6 × (height − 64 − 57 − 40) − 8 px, and the dialog three columns, two 24 px gaps and the padding wide. It is at
+  least 68.5 rem (21 rem columns: a window shorter than about 735 px scrolls the body, and a scrollbar that takes
+  room narrows the columns by a third of its width) and at most the window less 64 px, which wins: in a window
+  under 1,160 px wide the dialog is narrower than 68.5 rem (960 px at 1,024 px, columns 290.7 px). Where it is
+  narrower than its columns ask, they narrow, their rows with them, still level: they follow the dialog's body, a
+  container. Below 1024 px the header grows around the close button (40 px on a touch screen), as before; from
+  1024 px it is a fixed 57 px, which the width counts on. Measured with full lists, at 1920 × 930: columns 453.4 px, rows 76.9 px, the dialog
   1,448 × 866 px; at 2560 × 1300: columns 675.4 px, rows 113.9 px, the dialog 2,114 × 1,236 px; at 1920 × 1080
   543.4 px columns; at 1920 × 1200 the width bounds it: the dialog 1,856 px, columns 589.3 px. No scrolling in
   any of these.
