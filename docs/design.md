@@ -276,7 +276,7 @@ labelled), its first column sticky.
   the overview, side by side (from 1280 px), the top tracks' rows are taller, so their ten rows end level with the
   lead's art and four rows (Home, Top lists): 55.6 px at 1920 px, 58.1 px at 2560 px (the reference: 57 px). In
   the "Show more" dialog's three columns every row is a sixth of a column and the 8 px under the art (76.9 px at
-  1920 × 930, 113.9 px at 2560 × 1300; "Show more"). Hover
+  1920 × 930, 86.9 px at 2560 × 1300; "Show more"). Hover
   `surface-2`.
 - **Long names** (owner, 2026-12-15, review 9): a name or sub-line that doesn't fit keeps one line and ends in an
   ellipsis (CSS only: the text itself stays whole); its full text is in `title`, so a desktop shows it on hover, and
@@ -300,8 +300,9 @@ labelled), its first column sticky.
 
 Native `<dialog>` opened with `showModal()` (focus trap and inert background for free). Radius `xl`,
 `shadow-float`, the `scrim` with a 4 px backdrop blur behind. Widths: 480 px (confirm), 640 px (forms), the top
-lists' "Show more" sized to the window (as large as its height allows with 32 px above and below, at least 68.5 rem
-where the window allows it, at most the window less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
+lists' "Show more" a tenth wider than the overview's content (1,540 px at 1920 px; less where the window's height
+asks, keeping 32 px above and below, at least 68.5 rem where the window allows it, at most the window less 64 px;
+75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
 actions right-aligned, primary last. Esc and the close button close it; a click on the scrim closes it only when
 nothing is unsaved. Focus returns to the control that opened it. On phones a modal is a bottom sheet, full width, up
 to 90 % of the height, with a grab handle; the large one is full screen.
@@ -371,19 +372,23 @@ Owner, review of PR #12 (2026-12-14); replaces the in-place "Show more" and the 
   every row a sixth of a column and the 8 px under the art, so the square (as wide as its column) and four rows are
   as tall as ten rows (Lead entry): a column c wide is (5 / 3)(c + 8 px) tall. Fewer than 25 fill the columns in the
   same order.
-- **Its size follows the window** (owner, 2026-12-15, review 9; replacing the fixed 68.5 rem, so long names are cut
-  less): from 1024 px the columns are as wide as the window's height allows with 32 px (2 rem) above and below the
-  dialog. The header is a fixed 57 px (3.5 rem + its 1 px border) and the body's padding 40 px, so a column is
-  0.6 × (height − 64 − 57 − 40) − 8 px, and the dialog three columns, two 24 px gaps and the padding wide. It is at
-  least 68.5 rem (21 rem columns: a window shorter than about 735 px scrolls the body, and a scrollbar that takes
-  room narrows the columns by a third of its width) and at most the window less 64 px, which wins: in a window
-  under 1,160 px wide the dialog is narrower than 68.5 rem (960 px at 1,024 px, columns 290.7 px). Where it is
-  narrower than its columns ask, they narrow, their rows with them, still level: they follow the dialog's body, a
-  container. Below 1024 px the header grows around the close button (40 px on a touch screen), as before; from
-  1024 px it is a fixed 57 px, which the width counts on. Measured with full lists, at 1920 × 930: columns 453.4 px, rows 76.9 px, the dialog
-  1,448 × 866 px; at 2560 × 1300: columns 675.4 px, rows 113.9 px, the dialog 2,114 × 1,236 px; at 1920 × 1080
-  543.4 px columns; at 1920 × 1200 the width bounds it: the dialog 1,856 px, columns 589.3 px. No scrolling in
-  any of these.
+- **Its size** (owner, 2026-12-15, review 10; replacing review 9's dialog sized to the window, and before it the
+  fixed 68.5 rem): from 1024 px the dialog is about a tenth wider than the overview's content (`max-w-content`):
+  1.1 × 1,400 = 1,540 px up to a 1920 px window, 1.1 × 1,480 = 1,628 px from 2560 px, so the columns are wider than
+  the old 336 px without the dialog filling the screen. It is three columns, two 24 px gaps and the body's 2 × 20 px
+  padding wide, so a column is (1.1 × content − 88 px) / 3: 484 px, 513.3 px. Where that dialog is too tall for the
+  window with 32 px (2 rem) above and below, it shrinks to fit: the header is a fixed 57 px (3.5 rem + its 1 px
+  border) and the body's padding 40 px, so a column is then 0.6 × (height − 64 − 57 − 40) − 8 px (a 1920 px window
+  needs 981 px of height for 1,540 px, a 2560 px one 1,030 px). It is at least 68.5 rem (21 rem columns: a window
+  shorter than about 735 px scrolls the body, and a scrollbar that takes room narrows the columns by a third of its
+  width) and at most the window less 64 px, which wins in a window under about 1,604 px wide (1,376 px at
+  1440 px), and under 1,160 px even over 68.5 rem (960 px at 1,024 px, columns 290.7 px). Where it is narrower
+  than its columns ask, they narrow, their rows with them, still level: they follow the dialog's body, a container.
+  Below 1024 px the header grows around the close button (40 px on a touch screen), as before; from 1024 px it is
+  a fixed 57 px, which the height fit counts on. Measured with full lists, at 1920 × 930 (the height bounds it):
+  columns 453.4 px, rows 76.9 px, the dialog 1,448 × 866 px; at 2560 × 1300: columns 513.3 px, rows 86.9 px, the
+  dialog 1,628 × 966 px; at 1920 × 1080: columns 484 px, the dialog 1,540 × 917 px; at 1440 × 900 (the width
+  bounds it): columns 429.3 px, the dialog 1,376 × 826 px. No scrolling in any of these.
 - **URL state:** opening adds `top=artists` (`albums`, `tracks`) to the address, keeping the timeframe; back closes
   it, a reload or a shared link opens it. Closing (Esc, the close button, a click on the scrim) goes back when the
   page opened it, else removes the parameter in place. A `top` the viewer may not use (a guest without show more, a
