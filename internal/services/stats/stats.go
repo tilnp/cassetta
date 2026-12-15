@@ -155,8 +155,8 @@ func (sc scope) key(op string, p persistence.Page) cacheKey {
 }
 
 // chart answers a top list through read, cached as op. The page is clipped to the caller's top-list cap first
-// (services/period.TopListLimit: a guest's 10 or 25, ADR-0012 amendment 2026-12-14): no entry past the cap's
-// position is read for it, and its total is at most the cap.
+// (services/period.TopListLimit: a guest's 10 or 25, ADR-0012 amendment 2026-12-14; the admin's none): no entry past
+// the cap's position is read for it, and its total is at most the cap.
 func (s *Service) chart(ctx context.Context, op string, q Query,
 	read func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error),
 ) (Chart, error) {

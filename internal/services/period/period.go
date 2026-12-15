@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -144,17 +145,18 @@ func (s *Service) guestBool(ctx context.Context, key string) (bool, error) {
 
 // Top-list caps (ADR-0012 amendment 2026-12-14): the most entries of a top list a viewer gets.
 const (
-	MaxTopListLimit   = 500 // the admin's: the API's limit maximum
-	GuestTopListLimit = 10  // a guest's: the overview's lists (5 artists, 5 albums, 10 tracks)
-	GuestShowMoreTop  = 25  // a guest's with guest_show_more: the "Show more" dialog's top 25
+	MaxTopListLimit   = 500         // the API's limit maximum: one page's most entries, and the admin's viewer value
+	NoTopListCap      = math.MaxInt // the admin's cap: none, any rank can be paged to
+	GuestTopListLimit = 10          // a guest's: the overview's lists (5 artists, 5 albums, 10 tracks)
+	GuestShowMoreTop  = 25          // a guest's with guest_show_more: the "Show more" dialog's top 25
 )
 
-// TopListLimit is the caller's top-list cap: the admin MaxTopListLimit, a guest GuestTopListLimit, or
+// TopListLimit is the caller's top-list cap: the admin none (NoTopListCap), a guest GuestTopListLimit, or
 // GuestShowMoreTop with the guest_show_more setting on. It fails closed like AuthorizeHeatmap: a setting that is
 // unset, malformed or not a boolean is an error (a 500) for a guest.
 func (s *Service) TopListLimit(ctx context.Context) (int, error) {
 	if access.RoleOf(ctx) == access.Admin {
-		return MaxTopListLimit, nil
+		return NoTopListCap, nil
 	}
 	more, err := s.guestBool(ctx, persistence.SettingGuestShowMore)
 	if err != nil {
