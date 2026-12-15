@@ -3245,7 +3245,7 @@ docs/design.md (updated in each slice); the spec's `averageDailyPlays` descripti
   last 7, 30 and 365 days 7, 30, 365); "days so far" only for a timeframe of calendar days that includes today.
   Tests: `TestWindowDays` (timeframe), `TestStreaksActiveDaysAndAverage` (the last 24 hours over 1 day, also when
   they start yesterday; the last 30 and 365 days). Done: `make check` green; ADR-0014, the spec's description.
-- [ ] N4 ADR-0014: the last 24 hours on a DST fall-back night can leave out listens from the repeated hour's first
+- [x] N4 ADR-0014: the last 24 hours on a DST fall-back night can leave out listens from the repeated hour's first
   pass (their `local_ts` lies after now's): an accepted limit, no code change. Done: ADR-0014 and the range's
   comment say so.
 - [ ] N5 screenshots at 1920 × 930, light (`local/screenshots/m8b-redesign/70-…` the admin's overview with the
@@ -3340,3 +3340,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 36 | M8b's average daily plays: per calendar day (since the first listen, or the timeframe's days) or per active day? | Total plays ÷ calendar days in the timeframe: a past period's full length, the current period's days up to and including today; for all time, from the first listen to today (owner, 2026-12-13, both answers; ADR-0014 amendment; M8b) | settled |
 | 37 | The all-time average daily plays divides by the days from the first listen to today, and a guest also sees the plays, so plays ÷ average gives the first listen's day: one exact date, while `guest_heatmap` (off by default) hides streak dates. Accept it (like the differencing limit, ADR-0012), or, for a guest without the heatmap, leave the all-time average out (or round its divisor to whole months)? | Accepted: the first listen's date isn't sensitive; no mitigation (owner, 2026-12-14; ADR-0012 amendment, next to the differencing limit). Found by M8b's `/code-review` | settled |
 | 38 | The average daily plays of `last-24-hours` divide by two days (the window's start day and today), as ADR-0014's rule for a current period reads. Count the 24 hours as one day? | A rolling window divides by its length: the last 24 hours 1, the last 7, 30 and 365 days 7, 30, 365; "days so far" only for calendar periods (owner, 2026-12-15; ADR-0014 amendment). Found by M8b's final `/code-review` | settled |
+| 39 | On a DST fall-back night the last 24 hours (a local wall-clock range) leave out, during the repeated hour, listens from its first pass (their `local_ts` lies after now's). Accept, or read `listened_at` for this kind? | Accepted as a limit, no code change (owner, 2026-12-15; ADR-0014 amendment). Found by M8b's final `/code-review` | settled |

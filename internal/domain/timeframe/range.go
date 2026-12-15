@@ -39,7 +39,9 @@ func (s Spec) Range(now time.Time, loc *time.Location) Range {
 		return r
 	case s.Kind == Last24Hours:
 		// The last 24 hours of local wall-clock time up to now (ADR-0014 amendment 2026-12-14): on a DST night 23
-		// or 25 real hours, as a DST day is. Its days are the one it starts in and today.
+		// or 25 real hours, as a DST day is. Its days are the one it starts in and today. During the second pass of
+		// a fall-back night's repeated hour it leaves out listens from the first pass's later minutes (their
+		// local_ts lies after now's): an accepted limit (ADR-0014 amendment 2026-12-15).
 		now := domaintime.LocalTS(now.Unix(), loc)
 		r.Start, r.End = now-SecondsPerDay, now+1
 		r.First, r.Last = DayOf(r.Start), DayOf(now)
