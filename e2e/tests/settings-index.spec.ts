@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { adminPassword } from "../playwright.config";
 import { signIn } from "./helpers";
 
 // docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them; a page
 // scrolls only when its own content is taller than the window.
 test.use({ viewport: { width: 1280, height: 700 } });
 
-const PAGES = ["appearance", "timezone", "guest-access", "sync", "schedule", "data", "account"];
+const PAGES = ["appearance", "account", "sync", "schedule", "timezone", "guest-access", "data"];
 
 // contentHeight is how tall the page's own content is: main's last part, main's bottom padding and the footer.
 function contentHeight(page: Page): Promise<number> {
@@ -78,4 +79,30 @@ test("a short page doesn't scroll", async ({ page }) => {
     await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight), section).toBe(700);
   }
+});
+
+// docs/design.md (Settings): a guest gets the same tabbed layout, with Appearance and Sign in.
+test("a guest's tabs are Appearance and Sign in", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/settings\/appearance$/);
+  const index = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(index.getByRole("link")).toHaveText(["Appearance", "Sign in"]);
+  await index.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/settings\/sign-in$/);
+  await expect(page.getByRole("region", { name: "Sign in" }).getByLabel("Password")).toBeVisible();
+});
+
+test("a guest at an admin page signs in on Sign in and comes back to it", async ({ page }) => {
+  let settingsAsked = false;
+  page.on("request", (r) => {
+    if (new URL(r.url()).pathname === "/api/settings") settingsAsked = true;
+  });
+  await page.goto("/settings/sync");
+  await expect(page).toHaveURL(/\/settings\/sign-in\?next=%2Fsettings%2Fsync$/);
+  expect(settingsAsked).toBe(false);
+  const tab = page.getByRole("region", { name: "Sign in" });
+  await tab.getByLabel("Password").fill(adminPassword);
+  await tab.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/settings\/sync$/);
+  await expect(page.getByRole("region", { name: "Sync with ListenBrainz" })).toBeVisible();
 });

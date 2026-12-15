@@ -3093,7 +3093,7 @@ nothing of the admin's, and never ask for `GET /api/settings`; the admin's secti
 unchanged), ADR-0025 (the landmarks change: no `contentinfo`) and docs/design.md (updated in each slice); no API
 change.
 
-- [ ] L1 one tabbed settings layout for everyone: the admin's tabs Appearance, Account, Sync, Schedule, Timezone,
+- [x] L1 one tabbed settings layout for everyone: the admin's tabs Appearance, Account, Sync, Schedule, Timezone,
   Guest access, Data (in that order, `/settings` the first); a guest's Appearance and Sign in
   (`/settings/sign-in`: the sign-in form in the tab); a guest at an admin-only address is sent to
   `/settings/sign-in?next=` that address (its search kept), and signing in there goes back to it; the admin at

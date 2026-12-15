@@ -31,7 +31,9 @@ test("a guest signs in from an admin page, comes back to it and signs out", asyn
     .getByRole("region", { name: "Account" })
     .getByRole("button", { name: "Sign out" })
     .click();
-  await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toBeVisible();
+  // Settings › Sign in, to come back to Account (docs/design.md, Settings).
+  await expect(page).toHaveURL(/\/settings\/sign-in\?next=%2Fsettings%2Faccount$/);
+  await expect(page.getByRole("region", { name: "Sign in" }).getByLabel("Password")).toBeVisible();
   await expect(page.getByRole("region", { name: "Account" })).toHaveCount(0);
   await page.goto("/import");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
