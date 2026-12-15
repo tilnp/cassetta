@@ -75,6 +75,7 @@ describe("design tokens", () => {
     ["muted", "surface-2", 4.5],
     ["accent", "bg", 4.5],
     ["accent", "surface", 4.5],
+    ["accent", "surface-2", 4.5], // the listening time's figure on its button's hover
     ["accent", "accent-soft", 4.5],
     ["accent-fg", "accent", 4.5],
     ["danger", "surface", 4.5],

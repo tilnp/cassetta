@@ -465,6 +465,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **Minutes listened** is a button (figure and label): each press shows the next unit, minutes → hours → days,
     always starting in minutes (not remembered). Its name says what a press does ("Listening time: 1,234 hours.
     Show in days"), and the new value is announced (`aria-live="polite"`).
+    Its figure is `accent`, not underlined (owner, 2026-12-15, review 7), which says it can be pressed: 5.2 : 1 on
+    `bg` in light, 8.4 : 1 in dark (4.8 and 7.0 on its hover's `surface-2`); the pointer cursor and the focus ring
+    as every button.
   - **Average daily plays** is plays ÷ calendar days (ADR-0014): for all time from the first listen's day to today.
   - The picker drives the top lists only; the stats and the heatmap are always all time.
 - **A guest with no timeframes:** when the admin allows guests no overview period (`GET /api/viewer` lists none of

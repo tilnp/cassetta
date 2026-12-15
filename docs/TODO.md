@@ -3129,12 +3129,13 @@ change.
   left"). Done: `make check` green. One list (`dl`) is the grid at every width now. Found on the way: in a 163 px
   column a label drops under its figure when the figure is long (the skeleton's block, or "47.8"), which the
   grid's shared rows made visible (the skeleton test failed by 20 px); so on a phone the label is always under its
-  figure (`StatsBlock.test.tsx`, e2e: each label under its figure).
-- [ ] L7 the listening time's figure in `accent` (owner, 2026-12-15, added to this round), no underline; still a
+  figure (e2e: each label under its figure).
+- [x] L7 the listening time's figure in `accent` (owner, 2026-12-15, added to this round), no underline; still a
   real button (its name, the pointer cursor, the focus-visible ring); the accent text at least 4.5 : 1 on the page's
   background in both themes. Tests: `StatsBlock.test.tsx` (no underline, the accent class, the button's name), e2e
   `home.spec.ts` (the figure's contrast in light and dark, the cursor, the ring on keyboard focus). Done:
-  `make check` green.
+  `make check` green. Measured: 5.2 : 1 on `bg` in light, 8.4 : 1 in dark; on the hover's `surface-2` 4.8 and 7.0
+  (a new pair in `tokens.test.ts`).
 - [ ] L8 the heatmap's tooltip floats above the page (owner, added to this round; as in the reference): on hover,
   on a tap (phones) or on keyboard focus, a popup over the square, not clipped by the heatmap card, kept inside the
   window; two lines: the date without the weekday ("4 Dec 2026") and the plays ("1,234 plays", "1 play"); a tap
