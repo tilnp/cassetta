@@ -3261,9 +3261,8 @@ tests, 133 Playwright tests); `make docker-test` is green. PR #12's description 
   so the fit tests' pinned heights didn't change.
 - **ADR-0014 amendment (2026-12-15):** a rolling window's average daily plays divide by its length
   (`timeframe.Kind.WindowDays`: 1, 7, 30, 365); only `last-24-hours` changed (2 days → 1), the other windows
-  already ended today. "Days so far" stays for a calendar period that includes today; **my reading, for review:**
-  a custom range that includes today keeps it too (the owner's rule named only the rolling windows and calendar
-  periods; a custom range is a range of calendar days, so its behaviour is unchanged). The DST fall-back limit of
+  already ended today. "Days so far" stays for a calendar period or a custom range that includes today (custom
+  ranges confirmed by the owner, 2026-12-15; open question 40). The DST fall-back limit of
   the last 24 hours is recorded as accepted (no code change). Open questions 38 and 39 settled; the digest updated.
 - **Screenshots** (local, not committed): `70-admin-overview--1920x930-light.png` (heatmap on) and
   `71-guest-overview-no-heatmap--1920x930-light.png` (guest access set to heatmap off for the shot, then put back),
@@ -3366,3 +3365,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 37 | The all-time average daily plays divides by the days from the first listen to today, and a guest also sees the plays, so plays ÷ average gives the first listen's day: one exact date, while `guest_heatmap` (off by default) hides streak dates. Accept it (like the differencing limit, ADR-0012), or, for a guest without the heatmap, leave the all-time average out (or round its divisor to whole months)? | Accepted: the first listen's date isn't sensitive; no mitigation (owner, 2026-12-14; ADR-0012 amendment, next to the differencing limit). Found by M8b's `/code-review` | settled |
 | 38 | The average daily plays of `last-24-hours` divide by two days (the window's start day and today), as ADR-0014's rule for a current period reads. Count the 24 hours as one day? | A rolling window divides by its length: the last 24 hours 1, the last 7, 30 and 365 days 7, 30, 365; "days so far" only for calendar periods (owner, 2026-12-15; ADR-0014 amendment). Found by M8b's final `/code-review` | settled |
 | 39 | On a DST fall-back night the last 24 hours (a local wall-clock range) leave out, during the repeated hour, listens from its first pass (their `local_ts` lies after now's). Accept, or read `listened_at` for this kind? | Accepted as a limit, no code change (owner, 2026-12-15; ADR-0014 amendment). Found by M8b's final `/code-review` | settled |
+| 40 | A custom range that includes today: divide its average daily plays by its days up to today (as a calendar period), or by all its days? | Its days up to today, like a calendar period (owner, 2026-12-15; ADR-0014 amendment). From owner review 8's handoff | settled |
