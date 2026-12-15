@@ -123,7 +123,7 @@ function Cover({ name, lead }: { name: string; lead?: boolean }) {
     <span
       aria-hidden="true"
       className={`bg-surface-2 text-muted grid shrink-0 place-items-center font-semibold ${
-        lead ? "absolute inset-0 text-3xl" : "size-10 rounded-sm text-[13px]"
+        lead ? "absolute inset-0 text-3xl" : "size-10 rounded-sm text-[0.8125rem]"
       }`}
     >
       {initials(name)}
@@ -160,7 +160,7 @@ export function RankedRow({
       {ranked && (
         <span
           data-rank
-          className={`w-5 shrink-0 text-right text-[12px] font-medium ${row.rank === 1 ? "text-accent" : "text-muted"}`}
+          className={`w-5 shrink-0 text-right text-[0.75rem] font-medium ${row.rank === 1 ? "text-accent" : "text-muted"}`}
         >
           {rank(row.rank)}
         </span>
@@ -171,12 +171,12 @@ export function RankedRow({
           {row.name}
         </span>
         {row.sub && (
-          <span className="text-muted truncate text-[13px]" title={row.sub}>
+          <span className="text-muted truncate text-[0.8125rem]" title={row.sub}>
             {row.sub}
           </span>
         )}
       </span>
-      <span className="shrink-0 text-[13px]">{plays(row.plays)}</span>
+      <span className="shrink-0 text-[0.8125rem]">{plays(row.plays)}</span>
     </li>
   );
 }
@@ -210,12 +210,12 @@ export function LeadTile({
               {row.name}
             </span>
             {row.sub && (
-              <span className="text-on-art/85 truncate text-[13px]" title={row.sub}>
+              <span className="text-on-art/85 truncate text-[0.8125rem]" title={row.sub}>
                 {row.sub}
               </span>
             )}
           </span>
-          <span className="text-on-art/85 shrink-0 text-[13px] font-medium">
+          <span className="text-on-art/85 shrink-0 text-[0.8125rem] font-medium">
             {plays(row.plays)}
           </span>
         </span>
@@ -268,7 +268,7 @@ const LIST = "flex flex-1 flex-col";
 // listClass: from 1280 px the tracks keep ten rows' height (48 px each) when fewer show, so the lead covers beside
 // them keep theirs.
 function listClass(kind: ChartKind): string {
-  return kind === "tracks" ? `${LIST} xl:min-h-[480px]` : LIST;
+  return kind === "tracks" ? `${LIST} xl:min-h-[30rem]` : LIST;
 }
 
 export function ListSkeleton({ kind }: { kind: ChartKind }) {
@@ -303,7 +303,7 @@ export function ListCard({
       className="border-border bg-surface flex h-full min-w-0 flex-col rounded-lg border p-4"
     >
       <div className="mb-2 flex h-6 items-center justify-between gap-3">
-        <h2 id={`${id}-heading`} className="text-[15px] leading-5 font-semibold">
+        <h2 id={`${id}-heading`} className="text-[0.9375rem] leading-5 font-semibold">
           {CHART_TITLES[kind]}
         </h2>
         {action}
@@ -322,7 +322,7 @@ function ShowMore({ kind }: { kind: ChartKind }) {
     <button
       type="button"
       data-show-more={kind}
-      className="text-muted hover:text-fg -mr-1.5 h-6 rounded-md px-1.5 text-[13px] font-medium"
+      className="text-muted hover:text-fg -mr-1.5 h-6 rounded-md px-1.5 text-[0.8125rem] font-medium"
       onClick={() => {
         // The state says the page opened the dialog, so closing it goes back (docs/design.md, URL state).
         setParams(

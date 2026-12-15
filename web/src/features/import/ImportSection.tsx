@@ -91,7 +91,7 @@ function Progress({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="bg-surface-2 h-1.5 overflow-hidden rounded-[3px]"
+        className="bg-surface-2 h-1.5 overflow-hidden rounded-[0.1875rem]"
       >
         <div
           className={`bg-accent h-full ${pct === undefined ? "w-1/3 animate-pulse" : ""}`}
@@ -251,7 +251,7 @@ export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
               setError(null);
             }}
           />
-          <p className="text-muted text-[13px]">A zip of at most 1 GiB.</p>
+          <p className="text-muted text-[0.8125rem]">A zip of at most 1 GiB.</p>
         </div>
         {uploading && (
           <div aria-live="polite">

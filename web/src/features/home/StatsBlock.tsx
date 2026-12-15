@@ -158,7 +158,7 @@ function Column({
           {dates && (
             <dd
               data-streak-dates
-              className="text-muted order-last min-h-[18px] basis-full text-[13px] leading-[18px]"
+              className="text-muted order-last min-h-[1.125rem] basis-full text-[0.8125rem] leading-[1.125rem]"
             >
               {data ? dates(data.streaks) : null}
             </dd>
@@ -197,7 +197,7 @@ export function StatsBlock({
       className="@container flex flex-col gap-2"
       data-geometry="stats"
     >
-      <h2 id="totals-heading" className="text-[15px] leading-5 font-semibold">
+      <h2 id="totals-heading" className="text-[0.9375rem] leading-5 font-semibold">
         All time
       </h2>
       <div data-stats-layout={layout} className={`grid gap-x-8 md:gap-y-2 ${GRID[layout]}`}>

@@ -9,7 +9,7 @@ const control =
 
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
   return (
-    <p id={id} className="text-danger flex items-center gap-1.5 text-[13px]">
+    <p id={id} className="text-danger flex items-center gap-1.5 text-[0.8125rem]">
       <AlertIcon size={16} />
       {children}
     </p>
@@ -32,7 +32,7 @@ export function TextField({ label, error, hint, className = "", ...input }: Fiel
     [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <label htmlFor={id} className="text-[0.8125rem] font-medium">
         {label}
       </label>
       <input
@@ -43,7 +43,7 @@ export function TextField({ label, error, hint, className = "", ...input }: Fiel
         {...input}
       />
       {hint && (
-        <p id={hintId} className="text-muted text-[13px]">
+        <p id={hintId} className="text-muted text-[0.8125rem]">
           {hint}
         </p>
       )}
@@ -72,7 +72,7 @@ export function SelectField({ label, error, children, className = "", ...select 
   const errorId = `${id}-error`;
   return (
     <div className={`flex flex-col gap-1 ${className}`}>
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <label htmlFor={id} className="text-[0.8125rem] font-medium">
         {label}
       </label>
       <select
@@ -115,7 +115,7 @@ export function CheckboxField({
           {label}
         </label>
         {hint && (
-          <p id={hintId} className="text-muted text-[13px]">
+          <p id={hintId} className="text-muted text-[0.8125rem]">
             {hint}
           </p>
         )}

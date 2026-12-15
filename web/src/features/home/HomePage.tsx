@@ -62,7 +62,7 @@ function Stats({
   if (failed) {
     return (
       <section aria-labelledby="stats-failed" className="flex flex-col gap-3">
-        <h2 id="stats-failed" className="text-[15px] leading-5 font-semibold">
+        <h2 id="stats-failed" className="text-[0.9375rem] leading-5 font-semibold">
           All time
         </h2>
         <ErrorView

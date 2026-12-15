@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 
-import { expectSameGeometry, signIn, skeletonGeometry, type Box } from "./helpers";
+import { expectSameGeometry, geometry, signIn, skeletonGeometry, type Box } from "./helpers";
 import { contrast, decodePng, luminance } from "./png";
 
 // The overview with the keyboard alone (docs/design.md): the picker, the heatmap, "Show more". The imported export
@@ -175,43 +175,6 @@ test.describe("on a 1920 × 930 desktop", () => {
     expect(heatmap.y).toBeCloseTo(stats.y, 0);
   });
 
-  // docs/design.md (Home): with full lists (ten tracks with credits), the whole overview, footer included, fits a
-  // maximized browser window on a 1920 × 1080 screen (a 1920 × 930 viewport) without scrolling, for the admin and a
-  // guest, with the heatmap and without.
-  for (const admin of [true, false]) {
-    for (const heatmap of [true, false]) {
-      test(`the overview fits 1920 × 930 without scrolling: ${admin ? "the admin" : "a guest"}, ${
-        heatmap ? "with" : "without"
-      } the heatmap`, async ({ page }) => {
-        if (admin) await signIn(page);
-        if (!heatmap) await withoutHeatmap(page);
-        await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
-        await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
-        await page.goto("/?timeframe=all-time");
-        await expect(
-          page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
-        ).toHaveCount(10);
-        await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
-        if (heatmap) await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
-        // The shell is at least the screen's height (its footer at the bottom), so the content's own height is the
-        // lists' bottom, main's bottom padding and the footer.
-        const height = await page.evaluate(() => {
-          const main = document.querySelector("main");
-          const lists = document.querySelector("[data-geometry='top-tracks']");
-          const footer = document.querySelector("footer");
-          if (!main || !lists || !footer) throw new Error("no overview");
-          return (
-            lists.getBoundingClientRect().bottom +
-            parseFloat(getComputedStyle(main).paddingBottom) +
-            footer.getBoundingClientRect().height
-          );
-        });
-        expect(height).toBeLessThanOrEqual(930);
-        expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(930);
-      });
-    }
-  }
-
   // docs/design.md (Home): the lists 1 : 1 : 1.3 with 24 px gaps, all three as tall as the row.
   test("the top lists are 1 : 1 : 1.3 and of equal height", async ({ page }) => {
     await signIn(page);
@@ -332,6 +295,96 @@ test.describe("on a 1920 × 930 desktop", () => {
         expect(ratio, name).toBeGreaterThanOrEqual(4.5);
       }
     });
+  }
+});
+
+// The maximized browser windows the overview is measured in (owner, 2026-12-14 and 2026-12-15): on a 1920 × 1080
+// screen the toolbars leave about 930 px, on a 2560 × 1440 one about 1300.
+const DESKTOPS = [
+  { width: 1920, height: 930 },
+  { width: 2560, height: 1300 },
+] as const;
+
+// overviewHeight is the content's own height: the shell is at least the screen's height (its footer at the bottom),
+// so it is the lists' bottom, main's bottom padding and the footer.
+function overviewHeight(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const main = document.querySelector("main");
+    const lists = document.querySelector("[data-geometry='top-tracks']");
+    const footer = document.querySelector("footer");
+    if (!main || !lists || !footer) throw new Error("no overview");
+    return (
+      lists.getBoundingClientRect().bottom +
+      parseFloat(getComputedStyle(main).paddingBottom) +
+      footer.getBoundingClientRect().height
+    );
+  });
+}
+
+for (const viewport of DESKTOPS) {
+  const size = `${String(viewport.width)} × ${String(viewport.height)}`;
+  test.describe(`on a ${size} desktop`, () => {
+    test.use({ viewport });
+
+    // docs/design.md (Home): with full lists (ten tracks with credits), the whole overview, footer included, fits a
+    // maximized browser window without scrolling, for the admin and a guest, with the heatmap and without.
+    for (const admin of [true, false]) {
+      for (const heatmap of [true, false]) {
+        test(`the overview fits ${size} without scrolling: ${admin ? "the admin" : "a guest"}, ${
+          heatmap ? "with" : "without"
+        } the heatmap`, async ({ page }) => {
+          if (admin) await signIn(page);
+          if (!heatmap) await withoutHeatmap(page);
+          await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+          await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+          await page.goto("/?timeframe=all-time");
+          await expect(
+            page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
+          ).toHaveCount(10);
+          await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
+          if (heatmap)
+            await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
+          expect(await overviewHeight(page)).toBeLessThanOrEqual(viewport.height);
+          expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
+            viewport.height,
+          );
+        });
+      }
+    }
+  });
+}
+
+// docs/design.md (Scale on large screens): in a maximized browser on a 2560 × 1440 screen the overview is the one on
+// 1920 × 1080, 4/3 larger: every part's box, and the heatmap shows the same weeks.
+test("the overview at 2560 × 1300 is the one at 1920 × 930, 4/3 larger", async ({ page }) => {
+  await signIn(page);
+  await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+  await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+  const measure = async (viewport: { width: number; height: number }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/?timeframe=all-time");
+    await expect(
+      page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
+    ).toHaveCount(10);
+    const grid = page.getByRole("grid", { name: /^Plays per day/ });
+    await expect(grid).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
+    return { weeks: await grid.getAttribute("aria-label"), boxes: await geometry(page) };
+  };
+  const [small, large] = [await measure(DESKTOPS[0]), await measure(DESKTOPS[1])];
+  expect(large.weeks).toBe(small.weeks);
+  expect(Object.keys(large.boxes).sort()).toEqual(Object.keys(small.boxes).sort());
+  expect(Object.keys(small.boxes)).toEqual(
+    expect.arrayContaining(["stats", "heatmap", "picker", "top-artists", "top-tracks"]),
+  );
+  for (const [name, box] of Object.entries(small.boxes)) {
+    for (const k of ["x", "y", "width", "height"] as const) {
+      // 1 px borders don't grow (a third of a pixel short each; ten rows' are 3 px): within 1 %, at least 2 px.
+      const want = (box[k] * 4) / 3;
+      expect(Math.abs((large.boxes[name]?.[k] ?? NaN) - want), `${name}.${k}`).toBeLessThanOrEqual(
+        Math.max(2, want / 100),
+      );
+    }
   }
 });
 

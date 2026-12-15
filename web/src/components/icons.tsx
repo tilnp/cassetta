@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from "react";
 
-// Cassetta's icons (docs/design.md): a 24 × 24 grid drawn at 20 px, 1.5 px strokes with square caps and mitred joins,
+// Cassetta's icons (docs/design.md): a 24 × 24 grid drawn at 20 px (1.25 rem: sizes are px at the default root size), 1.5 px strokes with square caps and mitred joins,
 // in currentColor. They are decorative: the control or text next to one names it.
 type IconProps = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number };
 
@@ -14,8 +14,7 @@ function Icon({
     <svg
       aria-hidden="true"
       focusable="false"
-      width={size}
-      height={size}
+      style={{ width: `${String(size / 16)}rem`, height: `${String(size / 16)}rem` }}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

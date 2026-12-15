@@ -2885,10 +2885,11 @@ fit tests take the new measured height, and the art and rows stay.
 - [x] I1 the heatmap in rem: its cell, gap and labels' sizes in rem, the weeks that fit measured in the root's rem
   (`weeksFor(width, rootPx)`), the tooltip placed in rem. Tests: `Heatmap.test.tsx` (`weeksFor` at 16 px and at
   21.33 px gives the same weeks for a 4/3 wider card). Done: web suite green.
-- [ ] I2 fluid root size and rem everywhere: `html` font size `clamp(100%, 0.8333vw, 133.333%)` (16 px to a 1920 px
+- [x] I2 fluid root size and rem everywhere: `html` font size `clamp(100%, 100vw / 120, 400% / 3)` (16 px to a 1920 px
   window, 21.33 px from 2560 px), the radii in rem, every arbitrary px size in the components in rem. Tests:
   `styles/units.test.ts` (the root's clamp; no arbitrary px size in any component's classes); e2e `home.spec.ts`
-  (every `[data-geometry]` box at 2560 × 1300 is its 1920 × 930 box × 4/3 within 2 px, the heatmap's weeks the same;
+  (every `[data-geometry]` box at 2560 × 1300 is its 1920 × 930 box × 4/3 within 1 % or 2 px (1 px borders don't
+  grow), the heatmap's weeks the same;
   the fit tests at 1920 × 930 and 2560 × 1300). Done: `make check` green.
 - [ ] I3 the lead art as wide as its column: the artists' and albums' #1 on the overview and every list's #1 in the
   dialog are a square as wide as their column (no fill-the-height sizing, no 24 rem cap); the tracks' ten-row

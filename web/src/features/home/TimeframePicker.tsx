@@ -16,7 +16,7 @@ import {
 } from "../../timeframes";
 
 const segment =
-  "flex min-h-8 flex-1 items-center justify-center rounded-md px-1.5 text-[13px] font-medium whitespace-nowrap transition-colors md:flex-none md:px-3";
+  "flex min-h-8 flex-1 items-center justify-center rounded-md px-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors md:flex-none md:px-3";
 const control =
   "border-control-border bg-surface text-fg min-h-10 rounded-md border px-3 py-1.5 text-base md:min-h-9 md:text-sm";
 
@@ -66,7 +66,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
     <form onSubmit={submit} className="flex w-full flex-col gap-2 md:w-auto">
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <label htmlFor={fromId} className="text-[13px] font-medium">
+          <label htmlFor={fromId} className="text-[0.8125rem] font-medium">
             From{suffix}
           </label>
           <input
@@ -80,7 +80,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <label htmlFor={toId} className="text-[13px] font-medium">
+          <label htmlFor={toId} className="text-[0.8125rem] font-medium">
             To{suffix}
           </label>
           <input
@@ -117,7 +117,7 @@ export function TimeframePicker({
   return (
     <div className="flex flex-col items-center gap-3" data-geometry="picker">
       <nav aria-label="Timeframe" className="flex w-full justify-center">
-        <ul className="bg-surface-2 flex w-full gap-0.5 rounded-lg p-[3px] md:w-auto">
+        <ul className="bg-surface-2 flex w-full gap-0.5 rounded-lg p-[0.1875rem] md:w-auto">
           {overviewKinds(viewer).map(([kind, label, long]) => {
             const current = value.kind === kind;
             return (
@@ -160,7 +160,7 @@ export function PickerSkeleton({
   return (
     <div className="flex flex-col items-center gap-3" data-geometry="picker">
       <div className="flex w-full justify-center">
-        <div className="bg-surface-2 flex w-full gap-0.5 rounded-lg p-[3px] md:w-auto">
+        <div className="bg-surface-2 flex w-full gap-0.5 rounded-lg p-[0.1875rem] md:w-auto">
           {Array.from({ length: segments }, (_, i) => (
             <Skeleton
               key={i}
