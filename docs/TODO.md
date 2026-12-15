@@ -2920,8 +2920,33 @@ fit tests take the new measured height, and the art and rows stay.
   e2e `settings-index.spec.ts` (index, old link, each page scrolls only by its own content, short pages don't scroll
   at 1280 × 700), `skeleton.spec.ts` (each page that loads the settings), `a11y.spec.ts` (axe on every page), and
   the specs that open settings. Done: `make check` green.
-- [ ] I6 later polish recorded (iteration 3), the code-review note in the handoff, `make docker-test`, screenshots at
-  1920 × 930 and 2560 × 1300 (`local/screenshots/m8b-redesign/36-…` on), the PR description, handoff.
+- [x] I6 later polish recorded (iteration 3, under Iterations 2 and 3), the code-review note in the handoff, `make
+  docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (`local/screenshots/m8b-redesign/36-…` to `43-…`), the PR
+  description, handoff.
+
+**Handoff (owner review 4, 2026-12-15).** I1–I6 are done and pushed, each slice with `make check` green (347 web
+tests, 117 Playwright tests); `make docker-test` is green. Screenshots (local, not committed):
+`local/screenshots/m8b-redesign/36-…` to `43-…`, at 1920 × 930 and 2560 × 1300, light and dark: the admin's overview
+(`37` the whole page, below the window too), the top tracks' dialog, a custom range, the Sync and Guest access
+settings pages, a guest's overview and settings. Script: `local/screens-m8b-review4.cjs`. PR #12's description is
+updated. Next: the owner's review of PR #12.
+
+- **The overview no longer fits with the heatmap** (the full-width art took priority, owner): with full lists it is
+  990.3 px tall at 1920 × 930 (60 px over) and 1,318.8 px at 2560 × 1300 (19 px over); without the heatmap it fits
+  (918.3 and 1,222.9 px). At 1920 × 930: main's padding 32 + 32, the top row 182 (the heatmap card), 24 to the picker,
+  the picker 38, 16 to the lists, the list cards 626 (the artists' 356 px square, its four rows 196, the card's
+  padding, border, header and gaps 74), the footer 40. The top tracks' ten rows take 489 px, so their card has 63 px
+  free under them. Owner's decision: where to save space.
+- **Code review pending** for all commits since 971d632 ("docs: M8b done, PR #12", the last commit `/code-review`
+  covered): the overview redesign (R1–R5, F1–F12), owner review 2 (G0–G6), plays units, rank removal, square art
+  layout A, contrast tokens, fluid scaling, full-width art, settings pages, inline custom range. Run `/code-review`
+  over them before PR #12 merges.
+- Open, for the owner: the lead art is as wide as its column everywhere, also where the column is wide: at
+  768–1279 px on the overview (two columns) and in the dialog's one column at 768–1023 px (up to about 900 px
+  square). A cap there (centred) would bring back space beside the art; not done, as the rule says no space beside it.
+- Found on the way: the root's clamp first read `0.8333vw` (21.3325 px at 2560 px, not 4/3); it is `100vw / 120` and
+  `400% / 3` now, exact. 1 px borders don't grow, so the 2560 px layout is up to 1 % short of 4/3 (ten rows' borders:
+  3 px), which the e2e scale test allows.
 
 ## Iterations 2 and 3
 
