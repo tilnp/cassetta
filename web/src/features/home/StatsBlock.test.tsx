@@ -84,29 +84,37 @@ describe("StatsBlock", () => {
     expect(region).not.toHaveTextContent("Current streak");
   });
 
-  // docs/design.md (Home): on a desktop the two columns give way to one grid, the tiles in order. Beside the heatmap
-  // 2 columns × 4 rows; without it 4 × 2 when the block is wide enough, else 3 columns, the last row's two tiles in
-  // the second and third, so the longest streak is the bottom-right tile. Phones: 2 columns × 4 rows, as beside the
-  // heatmap. The geometry is checked in e2e (home.spec.ts); here the layout each case asks for.
-  it("is 2 columns × 4 rows on a desktop beside the heatmap", () => {
+  // docs/design.md (Home): one grid, the tiles in order. Beside the heatmap 2 columns × 4 rows, row by row; without
+  // it, on a desktop, filled column by column (owner, 2026-12-15, review 8): 4 × 2 when the block is wide enough,
+  // the heatmap-on layout's pairs in its columns, else 3 × 3 with the first cell of the third column empty, so the
+  // longest streak is the bottom-right tile. Rows are as tall as their own tiles (auto). Phones: 2 columns × 4 rows,
+  // row by row. The geometry is checked in e2e (home.spec.ts); here the layout each case asks for.
+  it("is 2 columns × 4 rows, row by row, on a desktop beside the heatmap", () => {
     render(<StatsBlock totals={t} streaks={streaks()} heatmap />);
     const grid = document.querySelector("[data-stats-layout]");
     expect(grid).toHaveAttribute("data-stats-layout", "beside-heatmap");
     expect(grid).toHaveClass("grid-cols-2", "md:grid-cols-2");
-    expect(tile("Artists").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
+    expect(grid?.className).not.toMatch(/grid-flow-col|grid-rows/);
+    expect(tile("Artists").parentElement?.className).not.toMatch(/row-start/);
   });
 
-  it("spreads across the row on a desktop without the heatmap: 4 columns when it fits, else 3", () => {
+  it("fills by columns on a desktop without the heatmap: 4 × 2 when it fits, else 3 × 3", () => {
     render(<StatsBlock totals={t} streaks={streaks()} heatmap={false} />);
     const grid = document.querySelector("[data-stats-layout]");
     expect(grid).toHaveAttribute("data-stats-layout", "row");
-    expect(grid).toHaveClass("grid-cols-2", "md:@max-4xl:grid-cols-3", "@4xl:grid-cols-4");
+    expect(grid).toHaveClass(
+      "grid-cols-2",
+      "md:grid-flow-col",
+      "md:@max-4xl:grid-cols-3",
+      "md:@max-4xl:grid-rows-[repeat(3,auto)]",
+      "@4xl:grid-cols-4",
+      "@4xl:grid-rows-[repeat(2,auto)]",
+    );
     expect(grid?.closest("section")).toHaveClass("@container");
-    // Three columns: the last row's two tiles in the second and third column.
-    expect(tile("Artists").parentElement).toHaveClass("md:@max-4xl:col-start-2");
-    expect(tile("Albums").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
-    expect(tile("Average daily plays").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
-    expect(tile("Longest streak").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
+    // Three columns: artists starts the third column's second row, so the longest streak after it is bottom right.
+    expect(tile("Artists").parentElement).toHaveClass("md:@max-4xl:row-start-2");
+    for (const other of ["Albums", "Average daily plays", "Longest streak"])
+      expect(tile(other).parentElement?.className).not.toMatch(/row-start|col-start/);
   });
 
   it("keeps the layout it is given while loading", () => {

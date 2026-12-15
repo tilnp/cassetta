@@ -676,20 +676,24 @@ test.describe("the all-time stats", () => {
     for (const row of rows) expect(row.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
   });
 
-  test("without the heatmap on a wide desktop: 4 columns × 2 rows", async ({ page }) => {
+  // Without the heatmap the stats fill column by column (owner, 2026-12-15, review 8), so each column holds the pair
+  // a row holds beside the heatmap.
+  test("without the heatmap on a wide desktop: 4 columns × 2 rows, column by column", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await signIn(page);
     await withoutHeatmap(page);
     await page.goto("/?timeframe=all-time");
     const rows = await statRows(page);
     expect(labels(rows)).toEqual([
-      ["Listening time", "Plays", "Tracks", "Average daily plays"],
-      ["Albums", "Days active", "Artists", "Longest streak"],
+      ["Listening time", "Tracks", "Albums", "Artists"],
+      ["Plays", "Average daily plays", "Days active", "Longest streak"],
     ]);
     expect(rows[1]?.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
   });
 
-  test("without the heatmap on a narrower desktop: 3 columns, the longest streak bottom right", async ({
+  test("without the heatmap on a narrower desktop: 3 × 3 by columns, the longest streak bottom right", async ({
     page,
   }) => {
     // 900 px: the block is 788 px wide, under the 56 rem four columns need (from 1024 px it has them).
@@ -698,14 +702,16 @@ test.describe("the all-time stats", () => {
     await withoutHeatmap(page);
     await page.goto("/?timeframe=all-time");
     const rows = await statRows(page);
+    // The third column's first cell is empty.
     expect(labels(rows)).toEqual([
-      ["Listening time", "Plays", "Tracks"],
-      ["Average daily plays", "Albums", "Days active"],
-      ["Artists", "Longest streak"],
+      ["Listening time", "Average daily plays"],
+      ["Plays", "Albums", "Artists"],
+      ["Tracks", "Days active", "Longest streak"],
     ]);
-    const columns = rows[0]?.map((t) => t.x) ?? [];
-    expect(rows[1]?.map((t) => t.x)).toEqual(columns);
-    expect(rows[2]?.map((t) => t.x)).toEqual(columns.slice(1));
+    const columns = rows[1]?.map((t) => t.x) ?? [];
+    expect(columns).toHaveLength(3);
+    expect(rows[0]?.map((t) => t.x)).toEqual(columns.slice(0, 2));
+    expect(rows[2]?.map((t) => t.x)).toEqual(columns);
   });
 
   // On a phone too (owner, 2026-12-15, review 7: no more 5 | 3 split): the desktop's 2 columns × 4 rows.

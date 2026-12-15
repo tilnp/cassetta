@@ -451,11 +451,13 @@ The eight states (ADR-0005) keep their behaviour; the look:
     the bottom-right tile. The layout (owner, 2026-12-14):
     - **Beside the heatmap** (from 768 px, also stacked above it below 1280 px): 2 columns × 4 rows, filled row by
       row (minutes, plays | tracks, average daily plays | albums, days active | artists, longest streak).
-    - **Without the heatmap** (from 768 px): the stats spread across the row: 4 columns × 2 rows when the block is
-      56 rem wide or more (from a 1024 px window: four 200 px columns hold the widest tile), else 3 columns, the last
-      row's two tiles (artists, longest streak) in the second and third column, so the longest streak sits in the
-      bottom-right cell. The
-      block's width decides (a container query), not the screen's.
+    - **Without the heatmap** (from 768 px): the stats spread across the row, filled column by column (owner,
+      2026-12-15, review 8), so each column holds the pair a row holds beside the heatmap: 4 columns × 2 rows when
+      the block is 56 rem wide or more (from a 1024 px window: four 200 px columns hold the widest tile), minutes,
+      plays | tracks, average daily plays | albums, days active | artists, longest streak; else 3 columns × 3 rows,
+      minutes, plays, tracks | average daily plays, albums, days active | an empty cell, artists, longest streak, so
+      the longest streak sits in the bottom-right cell. The block's width decides (a container query), not the
+      screen's. Each row is as tall as its own tiles (the longest streak's row has its date line).
     - **Phones** (< 768 px), with or without the heatmap: the same 2 columns × 4 rows, row by row, the longest streak
       the bottom-right tile (owner, 2026-12-15, review 7, replacing 5 | 3). In a 163 px column the label goes under
       its figure (always, not only when a long figure would push it there), so a tile's height doesn't depend on the

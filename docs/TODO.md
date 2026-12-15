@@ -3235,7 +3235,7 @@ docs/design.md (updated in each slice); the spec's `averageDailyPlays` descripti
   artists, longest streak (artists and albums swapped); the longest streak bottom right in every layout (artists
   starts the 3-column last row). Tests: `StatsBlock.test.tsx` (order, the 3-column offset on artists), e2e
   `home.spec.ts` (each layout's rows, phones included). Done: `make check` green.
-- [ ] N2 without the heatmap on a desktop, the stats fill column by column: 4 × 2 (minutes, plays | tracks, average |
+- [x] N2 without the heatmap on a desktop, the stats fill column by column: 4 × 2 (minutes, plays | tracks, average |
   albums, days active | artists, longest streak: the heatmap-on layout's pairs), and the 3-column fallback 3 × 3 by
   columns (minutes, plays, tracks | average, albums, days active | an empty cell, artists, longest streak), the
   longest streak bottom right; rows keep their own height (no tile grows). Phones unchanged (2 × 4, row by row).

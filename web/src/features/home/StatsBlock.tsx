@@ -81,9 +81,10 @@ interface Stat {
   dates?: (s: Schemas["Streaks"]) => string | null;
   // button: the stat is a button holding its own label (listening time).
   button?: boolean;
-  // lastRow: in the three-column grid (a desktop without the heatmap, too narrow for four) the tile starts the last
-  // row's second column, so the longest streak after it is the bottom-right tile.
-  lastRow?: boolean;
+  // gapBefore: in the three-column grid (a desktop without the heatmap, too narrow for four), filled by columns, the
+  // tile starts the third column's second row, leaving its first cell empty, so the longest streak after it is the
+  // bottom-right tile. Only its row is set: the column flow's cursor moves it to the next column.
+  gapBefore?: boolean;
 }
 
 // The order (owner, 2026-12-15, review 8: albums fifth, artists seventh): the longest streak is last, so in every layout it is the bottom-right tile with its
@@ -102,7 +103,7 @@ const STATS: Stat[] = [
   },
   { label: "Albums", value: (t) => formatCount(t.releases) },
   { label: "Days active", value: (_, s) => formatCount(s.activeDays) },
-  { label: "Artists", value: (t) => formatCount(t.artists), lastRow: true },
+  { label: "Artists", value: (t) => formatCount(t.artists), gapBefore: true },
   {
     label: "Longest streak",
     value: (_, s) => (
@@ -132,12 +133,12 @@ function Tiles({
   const data = totals && streaks ? { totals, streaks } : null;
   return (
     <>
-      {stats.map(({ label, value, dates, button, lastRow }) => (
+      {stats.map(({ label, value, dates, button, gapBefore }) => (
         // The label is first in the DOM ("Plays 66,162" to a screen reader) and shows after the figure.
         <div
           key={label}
           className={`flex min-w-0 flex-col md:flex-row md:flex-wrap md:items-baseline md:gap-x-2 ${
-            row && lastRow ? "md:@max-4xl:col-start-2" : ""
+            row && gapBefore ? "md:@max-4xl:row-start-2" : ""
           }`}
         >
           <dt className={button && data ? "sr-only" : LABEL}>
@@ -168,12 +169,13 @@ function Tiles({
   );
 }
 
-// GRID is the block's layout (docs/design.md, Home): one grid filled row by row. Phones and beside the heatmap 2
-// columns × 4 rows; without it, from 768 px, 4 × 2 when the block is 56 rem wide or more, else 3 columns (a container
-// query: the block's width, not the screen's, decides).
+// GRID is the block's layout (docs/design.md, Home): one grid. Phones and beside the heatmap 2 columns × 4 rows,
+// filled row by row; without it, from 768 px, filled column by column (owner, 2026-12-15, review 8), 4 × 2 when the
+// block is 56 rem wide or more, else 3 × 3 (a container query: the block's width, not the screen's, decides). Rows
+// are auto, as tall as their own tiles (1fr rows would make every row the longest streak's height).
 const GRID = {
   "beside-heatmap": "grid-cols-2 md:grid-cols-2",
-  row: "grid-cols-2 md:@max-4xl:grid-cols-3 @4xl:grid-cols-4",
+  row: "grid-cols-2 md:grid-flow-col md:@max-4xl:grid-cols-3 md:@max-4xl:grid-rows-[repeat(3,auto)] @4xl:grid-cols-4 @4xl:grid-rows-[repeat(2,auto)]",
 } as const;
 
 // StatsBlock is the overview's all-time stats (docs/design.md, Home): no card, the heading then the inline stats,
