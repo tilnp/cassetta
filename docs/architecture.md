@@ -166,9 +166,10 @@ Tailwind 4 over design tokens ([design.md](design.md)): CSS variables in `src/st
 Tailwind's palette is switched off, so a color utility can only name a token, and a test checks every token's WCAG
 AA pairs in both schemes. No inline `<style>` or `style="…"` markup: the CSP allows only the
 bundled CSS. `AppShell` is the frame of every page ([design.md](design.md)): skip link, the header (banner) with the brand
-mark, the main navigation (a rail at the left from 768 px up, a bottom bar on phones), main, footer with
-the version from the bootstrap element. Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview, `/login`, `/setup`,
-`/settings` (its Data section holds the import; `/import` redirects there, keeping `?job=`); any other path is the not-found page (the server serves the shell for every non-API path).
+mark, the main navigation (a rail at the left from 768 px up, a bottom bar on phones), main; no footer (Settings ›
+Info shows the version from the bootstrap element). Routes (`react-router`, `src/AppRoutes.tsx`): `/` overview,
+`/login`, `/setup`, `/settings/<tab>` (the admin's tabs or a guest's; Data holds the import, `/import` redirects
+there, keeping `?job=`); any other path is the not-found page (the server serves the shell for every non-API path).
 Each page's `Page` sets its one h1 and the document title. `src/components/ViewState.tsx` renders the view states
 (ADR-0005): `QueryView` shows a query's skeleton (inside `aria-busy`, with a `role=status` naming what loads), its
 error (`ErrorView`: unauthorized with a sign-in link back, not-found, offline, busy, 429 with Retry-After, or the

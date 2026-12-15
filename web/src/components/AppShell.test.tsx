@@ -10,9 +10,10 @@ function renderShell(ui: ReactNode) {
 
 // docs/design.md: the banner is a header holding the brand mark; the navigation is its own landmark beside it.
 describe("AppShell", () => {
-  it("renders the banner, navigation, main and footer landmarks", () => {
+  // No footer (owner, 2026-12-15): the version is in Settings › Info.
+  it("renders the banner, navigation and main landmarks, no footer", () => {
     renderShell(
-      <AppShell nav={<a href="/settings">Settings</a>} version="1.2.3">
+      <AppShell nav={<a href="/settings">Settings</a>}>
         <h1>Page</h1>
       </AppShell>,
     );
@@ -24,11 +25,12 @@ describe("AppShell", () => {
     expect(screen.getByRole("main")).toContainElement(
       screen.getByRole("heading", { name: "Page" }),
     );
-    expect(screen.getByRole("contentinfo")).toHaveTextContent("1.2.3");
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(document.querySelector("footer")).toBeNull();
   });
 
   it("starts with a skip link to the main content", () => {
-    renderShell(<AppShell nav={null} version="dev" />);
+    renderShell(<AppShell nav={null} />);
     const skip = screen.getByRole("link", { name: "Skip to content" });
     expect(skip).toHaveAttribute("href", "#main");
     expect(screen.getByRole("main")).toHaveAttribute("id", "main");

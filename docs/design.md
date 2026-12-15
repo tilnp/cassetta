@@ -38,7 +38,7 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 │  ☰   │          │                                              │  │
 │      │          │                                              │  │
 │      │          └──────────────────────────────────────────────┘  │
-│      │          version · small footer                            │
+│      │                                                            │
 │  ⚙   │                                                            │
 └──────┴────────────────────────────────────────────────────────────┘
  64 px: header above, navigation "Main" below
@@ -55,7 +55,8 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
   2560 px (Scale on large screens), padding 32 px (24 px at 768–1023 px). The overview uses the whole width; every other page keeps
   its body within 75 rem, centred in it. Each page starts with its `h1` row: the title left, page actions right
   (the overview's `h1` is visually hidden, see Pages).
-- **Footer:** the version, 12 px `muted`, under the content (the `contentinfo` landmark).
+- **No footer** (owner, 2026-12-15, review 7: it cost the overview 40 px): the version and the rest about the app are
+  in Settings › Info.
 
 ### Scale on large screens
 
@@ -438,11 +439,10 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - Vertical rhythm: 24 px from the top row to the picker, 16 px from the picker to the lists; the cards' padding
     16 px, 8 px under their titles (Cards); the ranked rows 48 px (the top tracks' taller from 1280 px). The lists
     keep 5 / 5 / 10.
-  - **Fit:** with full lists, for the admin and a guest, the overview fits 2560 × 1300 without scrolling (1,010.5 px
-    with the heatmap, 938.5 px without) and 1920 × 930 without the heatmap (914.3 px); with the heatmap at
-    1920 × 930 it is 986.3 px, 56 px over (e2e fit tests, which pin that bound). The owner's priorities (review 6):
-    the reference's proportions, then level lists, then the fit; nothing is removed to fit. **Open for the owner:**
-    how to fit 1920 × 930 with the heatmap (TODO.md, owner review 6).
+  - **Fit:** with full lists, for the admin and a guest, the overview is 946.3 px tall with the heatmap and 874.3 px
+    without at 1920 × 930, 970.5 px and 898.5 px at 2560 × 1300 (no footer). Everything fits without scrolling
+    except 1920 × 930 with the heatmap, which scrolls 16 px (owner, 2026-12-15, review 7: accepted, option (e)). The
+    e2e fit tests pin each height within 1 px, so it can't grow unnoticed.
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
     stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
     the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
@@ -504,9 +504,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   of rejections per reason.
 - **Settings, for everyone:** one tabbed layout for the admin and a guest (owner, 2026-12-15, review 7), each tab a
   page with its own address. The admin's tabs, in this order: Appearance, Account, Sync, Schedule, Timezone, Guest
-  access, Data (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
-  `/settings/timezone`, `/settings/guest-access`, `/settings/data`); a guest's: Appearance, Sign in
-  (`/settings/sign-in`); `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
+  access, Data, Info (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
+  `/settings/timezone`, `/settings/guest-access`, `/settings/data`, `/settings/info`); a guest's: Appearance, Sign in
+  (`/settings/sign-in`), Info; `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
   left (links to the tabs, the current one marked `aria-current="page"`), the tab's page on the right, max 48 rem; on
   phones the index is a horizontal row of links under the title. The `h1` is "Settings"; the document title names
   the tab ("Sync · Settings · Cassetta"). A page is as tall as its own content: it scrolls only when
@@ -519,6 +519,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
     ended session, the admin's sign-out) is sent to `/settings/sign-in?next=` that address, its search kept (an
     import's `?job=`), and signing in goes back to it; the admin at `/settings/sign-in` goes to its `next`, else to
     the first tab.
+  - **Info** (both viewers, last): a line on what Cassetta is, then Name (Cassetta), Version (the server's, from the
+    bootstrap element; "dev" in a development build) and Source code (the GitHub repository, a link opening a new
+    tab, `rel="noopener noreferrer"`); the license joins the list when the project has one (R1).
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* (below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Data* (the import, below; backup and restore join it in M9);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
@@ -543,7 +546,7 @@ three columns for top lists). Touch targets are at least 40 px on coarse pointer
 ## Accessibility notes
 
 - Landmarks: `banner` (the header with the brand mark); `navigation "Main"` (the rail, or the bottom bar on phones);
-  `main` (the skip link's target); `contentinfo` (the footer).
+  `main` (the skip link's target). No `contentinfo`: there is no footer.
 - Every icon-only control has a text name; tooltips repeat it and never hold anything else.
 - Focus is always visible (2 px `focus` ring, 2 px offset); modals and the palette trap focus and return it.
 - Colour is never the only signal: status labels carry text and an icon; the heatmap carries numbers in its

@@ -328,19 +328,14 @@ const DESKTOPS = [
   { width: 2560, height: 1300 },
 ] as const;
 
-// overviewHeight is the content's own height: the shell is at least the screen's height (its footer at the bottom),
-// so it is the lists' bottom, main's bottom padding and the footer.
+// overviewHeight is the content's own height: the shell is at least the screen's height, so it is the lists' bottom
+// and main's bottom padding (no footer, docs/design.md).
 function overviewHeight(page: Page): Promise<number> {
   return page.evaluate(() => {
     const main = document.querySelector("main");
     const lists = document.querySelector("[data-geometry='top-tracks']");
-    const footer = document.querySelector("footer");
-    if (!main || !lists || !footer) throw new Error("no overview");
-    return (
-      lists.getBoundingClientRect().bottom +
-      parseFloat(getComputedStyle(main).paddingBottom) +
-      footer.getBoundingClientRect().height
-    );
+    if (!main || !lists) throw new Error("no overview");
+    return lists.getBoundingClientRect().bottom + parseFloat(getComputedStyle(main).paddingBottom);
   });
 }
 
@@ -349,10 +344,10 @@ for (const viewport of DESKTOPS) {
   test.describe(`on a ${size} desktop`, () => {
     test.use({ viewport });
 
-    // docs/design.md (Home, Fit): with full lists (five artists and albums, ten tracks with credits), footer
-    // included, for the admin and a guest, with the heatmap and without, the overview fits the window: no scrolling.
-    // One known overflow, the owner's to decide (owner review 6: the reference's 1 : 1 : 1.3 and level lists come
-    // before the fit): 1920 × 930 with the heatmap, 986.3 px; it may not grow.
+    // docs/design.md (Home, Fit): with full lists (five artists and albums, ten tracks with credits), for the admin
+    // and a guest, with the heatmap and without, the overview is the pinned height (HEIGHT, within 1 px, so it can't
+    // grow unnoticed) and doesn't scroll where that fits the window. At 1920 × 930 with the heatmap it scrolls a
+    // little (owner, 2026-12-15: accepted).
     for (const admin of [true, false]) {
       for (const heatmap of [true, false]) {
         test(`the overview fits ${size}: ${admin ? "the admin" : "a guest"}, ${
@@ -367,15 +362,11 @@ for (const viewport of DESKTOPS) {
           if (heatmap)
             await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
           const height = await overviewHeight(page);
+          const pinned = HEIGHT[viewport.width]?.[heatmap ? "heatmap" : "none"] ?? NaN;
+          expect(Math.abs(height - pinned), `height ${String(height)}`).toBeLessThanOrEqual(1);
           const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
-          const over = heatmap ? OVER[viewport.width] : undefined;
-          if (over) {
-            expect(height, `height ${String(height)}`).toBeLessThanOrEqual(over);
-            expect(Math.abs(scroll - height)).toBeLessThanOrEqual(1);
-          } else {
-            expect(height, `height ${String(height)}`).toBeLessThanOrEqual(viewport.height);
-            expect(scroll).toBe(viewport.height);
-          }
+          if (pinned <= viewport.height) expect(scroll).toBe(viewport.height);
+          else expect(Math.abs(scroll - height)).toBeLessThanOrEqual(1);
         });
       }
     }
@@ -414,9 +405,11 @@ for (const viewport of DESKTOPS) {
   });
 }
 
-// OVER is the overview's known height with the heatmap where it doesn't fit the window (docs/design.md, Home, Fit):
-// at 1920 × 930, 56 px over, open for the owner.
-const OVER: Record<number, number> = { 1920: 987 };
+// HEIGHT is the overview's height with full lists, the same for the admin and a guest (docs/design.md, Home, Fit).
+const HEIGHT: Record<number, { heatmap: number; none: number }> = {
+  1920: { heatmap: 946.3, none: 874.3 },
+  2560: { heatmap: 970.5, none: 898.5 },
+};
 
 // CONTENT is main's width in each maximized window (docs/design.md, Scale on large screens): 87.5 rem to a 1920 px
 // window, then an eighth of the extra width, to 92.5 rem at 2560 px; the type stays at the default size.

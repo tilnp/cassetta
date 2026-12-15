@@ -7,20 +7,27 @@ import { signIn } from "./helpers";
 // scrolls only when its own content is taller than the window.
 test.use({ viewport: { width: 1280, height: 700 } });
 
-const PAGES = ["appearance", "account", "sync", "schedule", "timezone", "guest-access", "data"];
+const PAGES = [
+  "appearance",
+  "account",
+  "sync",
+  "schedule",
+  "timezone",
+  "guest-access",
+  "data",
+  "info",
+];
 
-// contentHeight is how tall the page's own content is: main's last part, main's bottom padding and the footer.
+// contentHeight is how tall the page's own content is: main's last part and main's bottom padding (no footer).
 function contentHeight(page: Page): Promise<number> {
   return page.evaluate(() => {
     const main = document.querySelector("main");
     const last = main?.querySelector("[data-page]")?.lastElementChild;
-    const footer = document.querySelector("footer");
-    if (!main || !last || !footer) throw new Error("no page");
+    if (!main || !last) throw new Error("no page");
     return (
       last.getBoundingClientRect().bottom +
       window.scrollY +
-      parseFloat(getComputedStyle(main).paddingBottom) +
-      footer.getBoundingClientRect().height
+      parseFloat(getComputedStyle(main).paddingBottom)
     );
   });
 }
@@ -74,7 +81,7 @@ for (const section of PAGES) {
 
 test("a short page doesn't scroll", async ({ page }) => {
   await signIn(page);
-  for (const section of ["appearance", "schedule", "account"]) {
+  for (const section of ["appearance", "schedule", "account", "info"]) {
     await page.goto(`/settings/${section}`);
     await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight), section).toBe(700);
@@ -82,11 +89,11 @@ test("a short page doesn't scroll", async ({ page }) => {
 });
 
 // docs/design.md (Settings): a guest gets the same tabbed layout, with Appearance and Sign in.
-test("a guest's tabs are Appearance and Sign in", async ({ page }) => {
+test("a guest's tabs are Appearance, Sign in and Info", async ({ page }) => {
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/settings\/appearance$/);
   const index = page.getByRole("navigation", { name: "Settings sections" });
-  await expect(index.getByRole("link")).toHaveText(["Appearance", "Sign in"]);
+  await expect(index.getByRole("link")).toHaveText(["Appearance", "Sign in", "Info"]);
   await index.getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/settings\/sign-in$/);
   await expect(page.getByRole("region", { name: "Sign in" }).getByLabel("Password")).toBeVisible();

@@ -3103,13 +3103,14 @@ change.
   signing in on the tab goes back to `next`; the admin's sign-out and an ended session land on Sign in;
   the admin at sign-in goes to `next`), `LoginPage.test.tsx` (unchanged behaviour), e2e `settings-index.spec.ts` (a
   guest's index, an admin address → sign in → back). Done: `make check` green.
-- [ ] L2 Settings › Info and no footer: an Info tab last for both viewers (`/settings/info`): the app's name, its
+- [x] L2 Settings › Info and no footer: an Info tab last for both viewers (`/settings/info`): the app's name, its
   version (`readBootstrap().version`, "dev" in a development build), a short description, the link to the GitHub
   repository, a place for the license (R1); the footer and its `contentinfo` removed. The fit tests pin each
   overview's height (admin and guest, heatmap on and off, 1920 × 930 and 2560 × 1300, within 1 px) and keep "no
   scrolling" where it fits. Tests: `AppShell.test.tsx` (no footer), `SettingsPage.test.tsx` (Info for both, its
   version, the link), e2e `home.spec.ts` (fit), `settings-index.spec.ts` (heights without the footer). Done:
-  `make check` green.
+  `make check` green. Measured (admin = guest): 1920 × 930 946.3 px with the heatmap (scrolls 16 px), 874.3 px
+  without; 2560 × 1300 970.5 px and 898.5 px.
 - [ ] L3 the settings tab bar scrolls the current tab into view (phones: a horizontal row), on a tap, a key or the
   page's load: `scrollIntoView({ block: "nearest", inline: "nearest" })`, smooth unless reduced motion. Tests:
   `SectionIndex.test.tsx` (called on the current link, `behavior` per reduced motion), e2e `settings-index.spec.ts`

@@ -5,14 +5,13 @@ import { CassetteIcon } from "./icons";
 
 interface Props {
   nav: ReactNode;
-  version: string;
   children?: ReactNode;
 }
 
 // The page frame (docs/design.md, ADR-0005 landmarks): a skip link; the header (banner) holding the brand mark; the
-// main navigation, a 64 px rail at the left from 768 px up and a bottom bar on phones; the main content; a footer
-// with the version. The header sits at the top of the rail on wide screens and is a top bar on phones.
-export function AppShell({ nav, version, children }: Props) {
+// main navigation, a 64 px rail at the left from 768 px up and a bottom bar on phones; the main content. No footer: the
+// version is in Settings › Info. The header sits at the top of the rail on wide screens and is a top bar on phones.
+export function AppShell({ nav, children }: Props) {
   return (
     <div className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-16">
       <a
@@ -43,9 +42,6 @@ export function AppShell({ nav, version, children }: Props) {
       >
         {children}
       </main>
-      <footer className="text-muted mx-auto w-full max-w-content px-4 pb-6 text-xs md:px-6 lg:px-8">
-        Cassetta {version}
-      </footer>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { AccountCard } from "./AccountCard";
 import { AppearanceCard } from "./AppearanceCard";
 import { DataCard } from "./DataCard";
 import { GuestAccessCard } from "./GuestAccessCard";
+import { InfoCard } from "./InfoCard";
 import { ScheduleCard } from "./ScheduleForm";
 import { SectionIndex, type Section } from "./SectionIndex";
 import { SyncCard } from "./SyncCard";
@@ -30,10 +31,12 @@ const ADMIN: readonly Section[] = [
   { id: "timezone", label: "Timezone" },
   { id: "guest-access", label: "Guest access" },
   { id: "data", label: "Data" },
+  { id: "info", label: "Info" },
 ];
 const GUEST: readonly Section[] = [
   { id: "appearance", label: "Appearance" },
   { id: "sign-in", label: "Sign in" },
+  { id: "info", label: "Info" },
 ];
 const KNOWN = new Set([...ADMIN, ...GUEST].map(({ id }) => id));
 
@@ -89,6 +92,7 @@ const PAGES: Record<string, () => ReactNode> = {
   sync: () => <WithSettings render={(s) => <SyncCard settings={s} />} />,
   schedule: () => <WithSettings render={(s) => <ScheduleCard settings={s} />} />,
   data: () => <DataCard />,
+  info: () => <InfoCard />,
   account: () => (
     <>
       <WithSettings render={(s) => <LbAccountSection settings={s} />} />
@@ -113,6 +117,7 @@ function SignInTab() {
 const GUEST_PAGES: Record<string, () => ReactNode> = {
   appearance: () => <AppearanceCard />,
   "sign-in": () => <SignInTab />,
+  info: () => <InfoCard />,
 };
 
 // Layout is the settings' two columns (docs/design.md, Settings): the tabs' index at the left from 1024 px (a row
@@ -137,7 +142,7 @@ function Layout({
 }
 
 // SettingsPage is for everyone (docs/design.md, Settings): one tabbed layout, a page per tab, the admin's tabs or a
-// guest's (Appearance, Sign in). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
+// guest's (Appearance, Sign in, Info). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
 // at an admin-only address goes to Sign in, which comes back to it; the admin at Sign in goes where it would lead.
 export function SettingsPage() {
   const session = useSession();
