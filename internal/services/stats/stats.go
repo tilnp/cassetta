@@ -149,9 +149,13 @@ func page(q Query) (persistence.Page, error) {
 	return p, nil
 }
 
-// key is the cache key of op for the scope (and a chart's page).
+// key is the cache key of op for the scope (and a chart's page). The last 24 hours end now, so their range is new
+// every second: they are never cached, as an entry would only push out ones that are read again (ADR-0013).
 func (sc scope) key(op string, p persistence.Page) cacheKey {
-	return cacheKey{op: op, account: sc.read.AccountID, start: sc.read.Start, end: sc.read.End, limit: p.Limit, off: p.Offset}
+	return cacheKey{
+		op: op, account: sc.read.AccountID, start: sc.read.Start, end: sc.read.End, limit: p.Limit, off: p.Offset,
+		uncached: sc.rng.Kind == timeframe.Last24Hours,
+	}
 }
 
 // chart answers a top list through read, cached as op. The page is clipped to the caller's top-list cap first

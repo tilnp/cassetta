@@ -17,6 +17,7 @@ type cacheKey struct {
 	account    int64
 	start, end int64
 	limit, off int
+	uncached   bool // a range that moves every second (the last 24 hours): read every time, never stored
 }
 
 type cacheEntry struct {
@@ -90,6 +91,9 @@ func (c *cache) put(gen int64, k cacheKey, v any) {
 // cached is read's result for k, from the cache when it holds one for the database's current generation.
 func cached[T any](ctx context.Context, s *Service, k cacheKey, read func() (T, error)) (T, error) {
 	var zero T
+	if k.uncached {
+		return read()
+	}
 	gen, err := s.store.DBGeneration(ctx)
 	if err != nil {
 		return zero, err

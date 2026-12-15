@@ -190,3 +190,22 @@ func TestWarmTotals(t *testing.T) {
 		t.Fatalf("before setup: %d reads", n)
 	}
 }
+
+// The last 24 hours aren't cached: their range moves every second, so an entry would never be read again and would
+// push out ones that are, such as the warmed all-time totals (ADR-0013).
+func TestCacheSkipsTheLast24Hours(t *testing.T) {
+	f := newFixture(t)
+	f.add(f.play("2025-01-01 10:00", "Alpha", "Song", ""))
+	svc, c := f.countingService(1)
+	allTimeTotals := func() error { _, err := svc.Totals(admin(t), allTime); return err }
+	reads(t, c, allTimeTotals)
+	for range 2 {
+		f.now = f.now.Add(time.Second)
+		if _, err := svc.Totals(admin(t), stats.Query{Timeframe: "last-24-hours"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := reads(t, c, allTimeTotals); n != 0 {
+		t.Fatalf("all-time totals after two last-24-hours reads: %d reads, want a hit", n)
+	}
+}

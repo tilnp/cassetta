@@ -109,7 +109,7 @@ instead of sorting every listen by day. Charts leave hidden entities out, and tr
 hidden artist; one totals query counts distinct entities both ways (all, the admin's; charted, a guest's), so a
 count never reveals a hidden entity (ADR-0012). Results are cached in memory (at most 1,024, least recently used
 dropped) under the `db_generation` read from the database on every request, so any stats-changing write, a CLI
-rebuild's too, invalidates them (ADR-0013). An import or sync that changed listens ends by warming the all-time
+rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached. An import or sync that changed listens ends by warming the all-time
 totals (`WarmTotals`; Apply joins in M11). Before setup every statistic is empty.
 
 **Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a
