@@ -150,5 +150,10 @@ Owner decisions on the two questions of M8b's final review (PR #12).
   and 365 days by 7, 30 and 365. The last 24 hours span two local days (their start's and today), which the
   "days so far" rule counted as 2; a window has a fixed length, so it is the divisor. "Days so far" (amendment
   2026-12-13) applies only to a timeframe of calendar days that includes today: a calendar anchor (day, week,
-  month, year) or a custom range, whose days end after today. A past one counts all its days, all time from the
-  first listen's day to today, as before.
+  month, year) or a custom range. A past one counts all its days, all time from the first listen's day to today,
+  as before.
+- **Accepted limit: the last 24 hours on a DST fall-back night.** They are a `local_ts` range ending at
+  `local_ts(now)`. While the clock repeats an hour (its second pass, e.g. 02:30 CET after 03:00 CEST became 02:00),
+  listens from the first pass's later minutes (02:30–03:00 CEST) have a `local_ts` after now's, so the range leaves
+  them out until the repeated hour is over (at most an hour, once a year). Accepted, no code change: reading `listened_at` for this
+  kind would make it the one timeframe not resolved to a `local_ts` range (amendment 2026-12-14), for an hour a year.
