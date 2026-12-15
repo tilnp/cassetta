@@ -75,6 +75,20 @@ describe("sizes in rem", () => {
     expect(css).not.toMatch(/--wide:/);
   });
 
+  // docs/design.md (Ranked list rows, "Show more"): from 1024 px the dialog's rows are the overview's scaled up: the
+  // thumbnail 0.8 × the row (2.5–4 rem), every other size the overview's × --row-rem, a rem of the overview's
+  // 3.5 rem track row (the row clamped to 3.5–5 rem, so never smaller than the overview's). Set only there: the
+  // overview and a phone use the classes' fallbacks.
+  it("the dialog's rows scale their parts with the row", () => {
+    const wide =
+      /@media \(width >= 64rem\)\s*\{\s*\[data-top-dialog\] \[data-top-columns\]\s*\{([^}]*)\}/.exec(
+        css,
+      )?.[1] ?? "";
+    expect(wide).toMatch(/--row-art:\s*clamp\(2\.5rem, 0\.8 \* var\(--row\), 4rem\);/);
+    expect(wide).toMatch(/--row-rem:\s*calc\(clamp\(3\.5rem, var\(--row\), 5rem\) \/ 3\.5\);/);
+    expect([...css.matchAll(/--row-(?:art|rem):/g)]).toHaveLength(2);
+  });
+
   it("the radii are rem", () => {
     const radii = [...css.matchAll(/--radius-[a-z0-9]+:\s*([^;]+);/g)].map((m) => m[1]);
     expect(radii.length).toBeGreaterThan(0);

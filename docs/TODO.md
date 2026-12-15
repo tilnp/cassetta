@@ -3414,15 +3414,17 @@ Measured on the overview (the owner's data, 1920 × 930): the top tracks' rows 5
   window (1280 × 700) still 21 rem columns that scroll. Done: `make check` green; the sizes in docs/design.md.
   The new 1920 × 930, 2560 × 1300 and 1920 × 1080 sizes failed on review 10's CSS (checked); the height- and
   width-bound windows pass on both, as that part of the rule is unchanged.
-- [ ] R2 the rows filled: from 1024 px, in the dialog's columns, a square thumbnail 0.8 × the row (`--row-art`,
+- [x] R2 the rows filled: from 1024 px, in the dialog's columns, a square thumbnail 0.8 × the row (`--row-art`,
   between 2.5 rem and 4 rem: the owner's ~80 %; the overview's rows are 0.72 and 0.83), vertically centred, and the
-  rank, name, sub-line, plays, gap, padding, radius and initials the overview's track-row sizes × row / 56 px
+  rank, name, sub-line, plays, gap, padding and initials the overview's track-row sizes × row / 56 px
   (`--row-rem`, the row clamped to 3.5–5 rem, so never smaller than the overview's); the skeleton's rows the same.
   Below 1024 px (phones) and on the overview the sizes are unchanged (the variables are set only there; the classes
   fall back to today's). Tests: `styles/units.test.ts` (the variables), `TopList.test.tsx` (the classes and their
   fallbacks), e2e `home.spec.ts`: at 1920 × 930 a dialog row 71.3 px, its thumbnail 57.1 px square and centred, name
   17.8 px, sub-line and plays 16.6 px, rank 15.3 px, gap 15.3 px; the skeleton's row the same; the overview's and a
-  phone's rows unchanged (40 px, 14 px). Done: `make check` green; docs/design.md.
+  phone's rows unchanged (40 px, 14 px). Done: `make check` green (142 Playwright tests); docs/design.md. The
+  thumbnail keeps radius `sm` (4 px). The new dialog checks failed before the change (thumbnail 40 px; the unit
+  tests against the old TopList.tsx too); the overview's and the phone's pass on both.
 - [ ] R3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
   (`local/screenshots/m8b-redesign/80-…` on), cut names counted, PR #12's description, handoff.
 
