@@ -102,9 +102,9 @@ const PAGES: Record<string, () => ReactNode> = {
 };
 
 // SignInTab is a guest's Sign in (docs/design.md, Settings): the sign-in form, going back to ?next= (an admin-only
-// address the guest opened) or to the settings.
-function SignInTab() {
-  const login = useLogin();
+// address the guest opened) or to the settings. The page owns the login, so it keeps the tab until the form has led
+// on.
+function SignInTab({ login }: { login: ReturnType<typeof useLogin> }) {
   const [params] = useSearchParams();
   return (
     <Card title="Sign in" headingId="settings-sign-in" geometry="settings-sign-in">
@@ -114,9 +114,9 @@ function SignInTab() {
 }
 
 // GUEST_PAGES are a guest's tabs' contents: nothing of the admin's, and no request for the admin's settings.
-const GUEST_PAGES: Record<string, () => ReactNode> = {
+const GUEST_PAGES: Record<string, (login: ReturnType<typeof useLogin>) => ReactNode> = {
   appearance: () => <AppearanceCard />,
-  "sign-in": () => <SignInTab />,
+  "sign-in": (login) => <SignInTab login={login} />,
   info: () => <InfoCard />,
 };
 
@@ -144,8 +144,11 @@ function Layout({
 // SettingsPage is for everyone (docs/design.md, Settings): one tabbed layout, a page per tab, the admin's tabs or a
 // guest's (Appearance, Sign in, Info). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
 // at an admin-only address goes to Sign in, which comes back to it; the admin at Sign in goes where it would lead.
+// Just signed in there, the admin stays on the tab until the form leads on (to ?next=, or to setup while it isn't
+// done): one navigation, as on /login.
 export function SettingsPage() {
   const session = useSession();
+  const login = useLogin();
   const { section } = useParams();
   const { pathname, search, hash } = useLocation();
   const [params] = useSearchParams();
@@ -163,7 +166,8 @@ export function SettingsPage() {
       </Page>
     );
   }
-  const admin = session.data.role === "admin";
+  const signingIn = section === "sign-in" && login.isSuccess;
+  const admin = session.data.role === "admin" && !signingIn;
   const sections = admin ? ADMIN : GUEST;
   if (section === undefined) {
     const to = OLD[hash.slice(1)] ?? sections[0]?.id ?? "appearance";
@@ -184,7 +188,7 @@ export function SettingsPage() {
   }
   return (
     <Layout sections={sections} page={page}>
-      {(admin ? PAGES : GUEST_PAGES)[page.id]?.()}
+      {admin ? PAGES[page.id]?.() : GUEST_PAGES[page.id]?.(login)}
     </Layout>
   );
 }
