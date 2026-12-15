@@ -2882,7 +2882,7 @@ guest keeps one settings page; the admin's sections stay admin-only, the API unc
 first); no API change. The full-width art takes priority over the fit (owner): if the overview no longer fits, the
 fit tests take the new measured height, and the art and rows stay.
 
-- [ ] I1 the heatmap in rem: its cell, gap and labels' sizes in rem, the weeks that fit measured in the root's rem
+- [x] I1 the heatmap in rem: its cell, gap and labels' sizes in rem, the weeks that fit measured in the root's rem
   (`weeksFor(width, rootPx)`), the tooltip placed in rem. Tests: `Heatmap.test.tsx` (`weeksFor` at 16 px and at
   21.33 px gives the same weeks for a 4/3 wider card). Done: web suite green.
 - [ ] I2 fluid root size and rem everywhere: `html` font size `clamp(100%, 0.8333vw, 133.333%)` (16 px to a 1920 px

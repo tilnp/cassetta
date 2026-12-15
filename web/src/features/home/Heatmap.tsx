@@ -17,13 +17,28 @@ import { formatDay } from "../../timeframes";
 // FALLBACK_WEEKS is a year, shown until the card's width is known (and where nothing is laid out, as in jsdom).
 const FALLBACK_WEEKS = 53;
 const DAY = 86_400_000;
+// The sizes below are px at the default root size (16 px); the page draws them in rem, so they grow with the root on
+// large screens (docs/design.md, Scale on large screens).
+const BASE = 16;
 const CELL = 14; // an 11 px cell and its 3 px gap (docs/design.md)
 const LABELS = 32; // the weekday labels' column (24 px) and its 8 px gap
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-// weeksFor is how many week columns fit a width beside the weekday labels: at least one, never a sideways scroll.
-export function weeksFor(width: number): number {
-  return Math.max(1, Math.floor((width - LABELS + 3) / CELL));
+// rem is a size given in px at the default root size, in rem.
+function rem(px: number): string {
+  return `${String(px / BASE)}rem`;
+}
+
+// rootPx is the root's font size in px: what a rem is now (16 where nothing is laid out, as in jsdom).
+function rootPx(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) || BASE;
+}
+
+// weeksFor is how many week columns fit a width (px) beside the weekday labels, with a rem of remPx: at least one,
+// never a sideways scroll.
+export function weeksFor(width: number, remPx = BASE): number {
+  const w = (width * BASE) / remPx; // the width at the default root size
+  return Math.max(1, Math.floor((w - LABELS + 3) / CELL + 1e-6));
 }
 
 // useWeeks measures the element (the card's content, as wide as the card whatever it holds) before the first paint
@@ -34,7 +49,7 @@ function useWeeks(ref: RefObject<HTMLDivElement | null>): number {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      if (el.clientWidth > 0) setWeeks(weeksFor(el.clientWidth));
+      if (el.clientWidth > 0) setWeeks(weeksFor(el.clientWidth, rootPx()));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -119,14 +134,15 @@ const KEYS: Record<string, (i: number, d: Day) => number> = {
 
 // tipPlace keeps the tooltip over the grid's block: above its day, below one in the top two rows; centred on it, but
 // starting at its left edge in the first eight weeks and ending at its right edge in the last eight. The grid starts
-// 32 px in (the weekday labels).
+// 32 px in (the weekday labels). In rem, like the cells.
 function tipPlace(day: Day, lastWeek: number): CSSProperties {
   const x = LABELS + day.week * CELL;
   const top = day.weekday < 2 ? (day.weekday + 1) * CELL + 2 : day.weekday * CELL - 30;
   // Up to about 210 px wide: centred, it would overflow the first five weeks' and the last eight's sides.
-  if (day.week < 8) return { left: x, top, transform: "none" };
-  if (day.week > lastWeek - 8) return { left: x + 11, top, transform: "translateX(-100%)" };
-  return { left: x + 5, top, transform: "translateX(-50%)" };
+  if (day.week < 8) return { left: rem(x), top: rem(top), transform: "none" };
+  if (day.week > lastWeek - 8)
+    return { left: rem(x + 11), top: rem(top), transform: "translateX(-100%)" };
+  return { left: rem(x + 5), top: rem(top), transform: "translateX(-50%)" };
 }
 
 function daysText(n: number): string {
@@ -137,14 +153,14 @@ function daysText(n: number): string {
 // keeps its place), the legend right. w-0 min-w-full: as wide as the block, never widening it.
 function Footer({ current }: { current?: Schemas["Streak"] | null | undefined }) {
   return (
-    <div className="text-muted mt-2 flex h-4 w-0 min-w-full items-center justify-between gap-4 text-[12px] leading-4">
+    <div className="text-muted mt-2 flex h-4 w-0 min-w-full items-center justify-between gap-4 text-[0.75rem] leading-4">
       <span data-current-streak>
         {current !== undefined && `Current streak · ${daysText(current?.days ?? 0)}`}
       </span>
       <span aria-hidden="true" className="flex items-center gap-1">
         <span className="mr-1">Less</span>
         {LEVEL_CLASS.map((c) => (
-          <span key={c} className={`block size-[11px] rounded-[2px] ${c}`} />
+          <span key={c} className={`block size-[0.6875rem] rounded-[0.125rem] ${c}`} />
         ))}
         <span className="ml-1">More</span>
       </span>
@@ -211,10 +227,10 @@ export function Heatmap({
             <div
               aria-hidden="true"
               data-weekdays
-              className="text-muted flex w-6 flex-col gap-[3px] text-[11px] leading-[11px]"
+              className="text-muted flex w-6 flex-col gap-[0.1875rem] text-[0.6875rem] leading-[0.6875rem]"
             >
               {WEEKDAYS.map((name, wd) => (
-                <span key={name} className="h-[11px]">
+                <span key={name} className="h-[0.6875rem]">
                   {wd % 2 === 0 ? name.slice(0, 3) : ""}
                 </span>
               ))}
@@ -235,10 +251,10 @@ export function Heatmap({
               onMouseLeave={() => {
                 setHovered(null);
               }}
-              className="relative flex flex-col gap-[3px] rounded-sm"
+              className="relative flex flex-col gap-[0.1875rem] rounded-sm"
             >
               {rows.map((row, wd) => (
-                <div role="row" key={WEEKDAYS[wd]} className="flex gap-[3px]">
+                <div role="row" key={WEEKDAYS[wd]} className="flex gap-[0.1875rem]">
                   {row.map(([d, i]) => (
                     <span
                       key={d.date}
@@ -257,7 +273,7 @@ export function Heatmap({
                       onMouseEnter={() => {
                         setHovered(i);
                       }}
-                      className={`block size-[11px] rounded-[2px] ${LEVEL_CLASS[d.level] ?? ""} ${
+                      className={`block size-[0.6875rem] rounded-[0.125rem] ${LEVEL_CLASS[d.level] ?? ""} ${
                         focused && i === active ? "outline-focus outline-2 outline-offset-1" : ""
                       }`}
                     />
@@ -269,7 +285,7 @@ export function Heatmap({
           {tip && (
             <div
               role="tooltip"
-              className="bg-fg text-bg shadow-float pointer-events-none absolute z-10 rounded-md px-2 py-1 text-[12px] whitespace-nowrap"
+              className="bg-fg text-bg shadow-float pointer-events-none absolute z-10 rounded-md px-2 py-1 text-[0.75rem] whitespace-nowrap"
               style={tipPlace(tip, cells.at(-1)?.week ?? 0)}
             >
               {formatDay(tip.date, true)} · {playsText(tip.plays)}
@@ -295,8 +311,8 @@ export function HeatmapSkeleton() {
           <div className="w-6" />
           <Skeleton
             name="heatmap-grid"
-            className="h-[95px] rounded-sm"
-            style={{ width: weeks * CELL - 3 }}
+            className="h-[5.9375rem] rounded-sm"
+            style={{ width: rem(weeks * CELL - 3) }}
           />
         </div>
         <div className="mt-2 h-4" />
