@@ -3124,9 +3124,12 @@ change.
 - [x] L5 the dialog's one column (below 1024 px): the separator before the 6th and the 16th entry, like every other
   pair. Tests: `TopModal.test.tsx` (those rows' class), e2e `home.spec.ts` at 390 px (every row after the first has
   the same top border; none at 1920 px on a column's first row). Done: `make check` green.
-- [ ] L6 the all-time stats on a phone: the desktop's 2 columns × 4 rows, row by row, the longest streak bottom
+- [x] L6 the all-time stats on a phone: the desktop's 2 columns × 4 rows, row by row, the longest streak bottom
   right, with and without the heatmap. Tests: e2e `home.spec.ts` at 390 px (replacing "the first five on the
-  left"). Done: `make check` green.
+  left"). Done: `make check` green. One list (`dl`) is the grid at every width now. Found on the way: in a 163 px
+  column a label drops under its figure when the figure is long (the skeleton's block, or "47.8"), which the
+  grid's shared rows made visible (the skeleton test failed by 20 px); so on a phone the label is always under its
+  figure (`StatsBlock.test.tsx`, e2e: each label under its figure).
 - [ ] L7 the listening time's figure in `accent` (owner, 2026-12-15, added to this round), no underline; still a
   real button (its name, the pointer cursor, the focus-visible ring); the accent text at least 4.5 : 1 on the page's
   background in both themes. Tests: `StatsBlock.test.tsx` (no underline, the accent class, the button's name), e2e

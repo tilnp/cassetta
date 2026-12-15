@@ -454,8 +454,10 @@ The eight states (ADR-0005) keep their behaviour; the look:
       56 rem wide or more (from a 1024 px window: four 200 px columns hold the widest tile), else 3 columns, the last
       row's two tiles in the second and third column, so the longest streak sits in the bottom-right cell. The
       block's width decides (a container query), not the screen's.
-    - **Phones** (< 768 px), with or without the heatmap: two columns, the first five stats on the left, the last
-      three on the right.
+    - **Phones** (< 768 px), with or without the heatmap: the same 2 columns × 4 rows, row by row, the longest streak
+      the bottom-right tile (owner, 2026-12-15, review 7, replacing 5 | 3). In a 163 px column the label goes under
+      its figure (always, not only when a long figure would push it there), so a tile's height doesn't depend on the
+      number and the skeleton keeps the loaded layout.
 
     The longest streak's dates ("2 Jul – 4 Dec 2026", 13 px `muted`) are a line under it only when the API gives
     them (a guest without the heatmap gets the length only, ADR-0014). Its skeleton is the same layout with a block
