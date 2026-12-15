@@ -2948,6 +2948,32 @@ updated. Next: the owner's review of PR #12.
   `400% / 3` now, exact. 1 px borders don't grow, so the 2560 px layout is up to 1 % short of 4/3 (ten rows' borders:
   3 px), which the e2e scale test allows.
 
+#### Owner review 5 (2026-12-15)
+
+Large screens and level top lists, test first, on the reference's proportions (`local/design-reference/`, 2560 px
+wide: content 1,345 px, rail 64 px, columns 392 : 392 : 509 with 57 px rows, the art six rows plus the cards'
+frame difference). Re-checked against ADR-0005 (skeletons keep the loaded layout) and docs/design.md (updated first:
+Scale on large screens, Ranked list rows, Lead entry, "Show more", Home); no API change. If the overview still
+overflows 1920 × 930 or 2560 × 1300 after J1–J2, nothing is removed: the overflow and the options go to the owner.
+
+- [ ] J1 large screens: the root at the browser's default size at every width (no growth past 1920 px); the content
+  `clamp(87.5rem, 87.5rem + (100vw − 120rem) / 8, 92.5rem)` (1,400 px at 1920 px, 1,480 px from 2560 px); so the
+  rail is 64 px everywhere. Tests: `styles/units.test.ts` (the root is 100 %), `Page.test.tsx` (main and the footer
+  take the content's width), e2e `home.spec.ts` replacing "4/3 larger": at 1920 × 930 and 2560 × 1300 the rail is
+  64 px, main 1,400 / 1,480 px and centred beside the rail, no `[data-geometry]` box outside main's content box; the
+  fit tests take the 2560 px height measured. Done: `make check` green.
+- [ ] J2 the overview's columns end level: each row exactly `--row` tall (its border inside), `--row` =
+  `max(3rem, 3.59cqw)` of the lists' width, the artists' and albums' columns `6 × row + 1.5rem + 2px`, the tracks the
+  rest (from 1280 px). Tests: `TopList.test.tsx` (rows and the row skeleton take `--row`), `HomePage.test.tsx` (the
+  lists' grid), e2e `home.spec.ts`: the three lists' last rows end level (within 1 px) at the cards' padding at
+  1920 × 930 and 2560 × 1300, artists = albums < tracks; the fit tests: fits without scrolling at both sizes (or the
+  overflow recorded for the owner). Done: `make check` green.
+- [ ] J3 the dialog's columns end level: the first column `6 × row − 0.5rem`, the other two the rest, rows 3 rem.
+  Tests: `TopModal.test.tsx` (the grid), e2e `home.spec.ts`: the three columns' last rows level (within 1 px) at
+  1920 × 930 and 2560 × 1300 for each list, the lead square as wide as its column. Done: `make check` green.
+- [ ] J4 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (overview admin and guest, the three dialogs;
+  `local/screenshots/m8b-redesign/44-…` on, beside the reference), the measured sizes in docs/design.md, handoff.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
