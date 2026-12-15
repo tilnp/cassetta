@@ -1049,6 +1049,12 @@ for (const viewport of [
         expect(second.y).toBeCloseTo(first.y, 0);
         expect(box.y).toBeCloseTo(32, 0);
         expect(box.height).toBeCloseTo(viewport.height - 64, 0);
+        // The columns fill it: its body doesn't scroll.
+        const scroll = await dialog.locator("[data-top-columns]").evaluate((el) => {
+          const body = el.closest(".overflow-y-auto");
+          return body ? body.scrollHeight - body.clientHeight : NaN;
+        });
+        expect(scroll).toBe(0);
       } else {
         expect(box.width).toBeCloseTo(viewport.width, 0);
         expect(box.height).toBeCloseTo(viewport.height, 0);
@@ -1236,18 +1242,26 @@ test("in a short window the top 25 keeps 21 rem columns and scrolls", async ({ p
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("listitem")).toHaveCount(25);
   const columns = await listEnds(dialog.locator("ol"));
-  expect(columns.map((c) => Math.round(c.width))).toEqual([336, 336, 336]);
   for (const column of columns)
     expect(Math.abs(column.last - (columns[0]?.last ?? NaN)), column.name).toBeLessThanOrEqual(1);
   const box = await dialog.boundingBox();
   expect(box?.width).toBeCloseTo(1096, 0);
   expect(box?.y).toBeCloseTo(32, 0);
   expect(box?.height).toBeCloseTo(700 - 64, 0);
-  const scroll = await dialog.locator("[data-top-columns]").evaluate((el) => {
-    const body = el.closest(".overflow-y-auto");
-    return body ? body.scrollHeight - body.clientHeight : NaN;
+  const body = await dialog.locator("[data-top-columns]").evaluate((el) => {
+    const scroller = el.closest(".overflow-y-auto");
+    if (!scroller) throw new Error("no body");
+    return {
+      scroll: scroller.scrollHeight - scroller.clientHeight,
+      // The columns share the body's width less its padding (2 × 20 px) and two 24 px gaps: 336 px where the
+      // scrollbar takes no room (as here, headless), less a third of a scrollbar's width where it does.
+      column: (scroller.clientWidth - 40 - 48) / 3,
+    };
   });
-  expect(scroll).toBeGreaterThan(20);
+  expect(body.scroll).toBeGreaterThan(20);
+  expect(body.column).toBeLessThanOrEqual(336);
+  expect(body.column).toBeGreaterThan(330);
+  for (const column of columns) expect(column.width, column.name).toBeCloseTo(body.column, 0);
 });
 
 // ADR-0005: the overview's skeleton is its loaded layout. A list's length follows its data
