@@ -3482,8 +3482,32 @@ against ADR-0005 (the skeleton's rows take the same sizes) and docs/design.md (u
   unchanged. Done: `make check` green (382 web tests, 143 Playwright tests); docs/design.md. The thumbnail and
   text checks failed on review 11's rows (a 53.9 px thumbnail); the #1 tile's check passed before and after (the
   same component on both).
-- [ ] S3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
+- [x] S3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
   (`local/screenshots/m8b-redesign/85-…` on), cut names counted, PR #12's description, handoff.
+
+**Handoff (owner review 12, 2026-12-15).** S1–S3 are done and pushed, `make check` green (382 web tests, 143
+Playwright tests), `make docker-test` green on 723ed5a. No API change; phones and the overview unchanged.
+
+- **The dialog's size:** a column is 0.2832 × the overview's content (1.18 × 0.24; one CSS line, `--top-column`):
+  396.5 px at 1920 px, 419.1 px from 2560 px; the height fit, the 21 rem floor and the window cap as before, never
+  wider than review 11. Measured with full lists:
+  | Window | Bound by | Columns | Rows | Dialog |
+  |---|---|---|---|---|
+  | 1920 × 930 | the content | 396.5 px | 67.4 px | 1,277.4 × 771.1 px |
+  | 2560 × 1300 | the content | 419.1 px | 71.2 px | 1,345.4 × 808.9 px |
+  | 1920 × 800 | the height | 375.4 px | 63.9 px | 1,214.2 × 736 px |
+  | 1280 × 900 | the window's width | 376 px | 64 px | 1,216 × 737 px |
+- **The rows:** the overview's track-row text, gap and padding exactly; a 46 px thumbnail (`--row-art`, the only
+  dialog-specific size; 0.68 of the row at 1920 × 930, 0.65 at 2560 × 1300), square and centred; `--row-rem` is
+  gone. The #1 tile's overlaid text was already the overview's #1 tile's (one component); now pinned by e2e.
+- **Cut lines** (owner's data): 3 of 125 at both 1920 × 930 and 2560 × 1300, all names (albums 2, tracks 1, artists
+  none); review 11 had 6, review 10 had 1 and 0.
+- **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/85-overview--…`, `86`–`88` the three
+  dialogs (light and dark), `89-overview-and-<kind>--…` each dialog next to the overview, at 1920 × 930 and
+  2560 × 1300, on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; deleted
+  afterwards). Script: `local/screens-m8b-review12.cjs`.
+- No `/code-review` was run on this round.
+- **Next:** the owner's review and merge of PR #12.
 
 ## Iterations 2 and 3
 
