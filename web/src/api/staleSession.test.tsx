@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 
@@ -16,12 +16,14 @@ describe("a session that has ended on the server", () => {
     useSyncs();
     server.use(http.get("/api/settings", () => problem(401)));
     renderAt("/settings/account");
-    await waitFor(() => {
-      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-        "href",
-        "/login?next=%2Fsettings%2Faccount",
-      );
-    });
+    // The Settings › Sign in tab, which comes back to the page (docs/design.md, Settings).
+    const tab = await screen.findByRole("region", { name: "Sign in" });
+    expect(within(tab).getByLabelText("Password")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("navigation", { name: "Settings sections" })).getByRole("link", {
+        name: "Sign in",
+      }),
+    ).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("region", { name: "ListenBrainz account" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
@@ -37,7 +39,7 @@ describe("a session that has ended on the server", () => {
       total: 1,
       rows: [],
     });
-    await screen.findByRole("link", { name: "Sign in" });
+    await screen.findByRole("region", { name: "Sign in" });
     expect(client.getQueryData(viewerKey)).toBeUndefined();
     expect(
       client.getQueryData(["stats", "artists", { timeframe: "all-time" }, 10, 0]),

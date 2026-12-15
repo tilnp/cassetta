@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import { Navigate, useLocation, useParams, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { useSession } from "../../api/session";
+import { useLogin, useSession } from "../../api/session";
 import { useSettings } from "../../api/settings";
 import { Page } from "../../components/Page";
 import { Card, Skeleton } from "../../components/ui";
 import { ErrorView, QueryView } from "../../components/ViewState";
+import { safeNext } from "../auth/next";
+import { SignInForm } from "../auth/SignInForm";
 import { NotFoundPage } from "../errors/NotFoundPage";
 import { AccountCard } from "./AccountCard";
 import { AppearanceCard } from "./AppearanceCard";
@@ -19,16 +21,21 @@ import { TimezoneCard } from "./TimezoneCard";
 
 type Settings = Schemas["Settings"];
 
-// The admin's pages in index order (docs/design.md, Settings); /settings opens the first.
-const SECTIONS: readonly Section[] = [
+// Each viewer's tabs in index order (docs/design.md, Settings; owner, 2026-12-15); /settings opens the first.
+const ADMIN: readonly Section[] = [
   { id: "appearance", label: "Appearance" },
-  { id: "timezone", label: "Timezone" },
-  { id: "guest-access", label: "Guest access" },
+  { id: "account", label: "Account" },
   { id: "sync", label: "Sync" },
   { id: "schedule", label: "Schedule" },
+  { id: "timezone", label: "Timezone" },
+  { id: "guest-access", label: "Guest access" },
   { id: "data", label: "Data" },
-  { id: "account", label: "Account" },
 ];
+const GUEST: readonly Section[] = [
+  { id: "appearance", label: "Appearance" },
+  { id: "sign-in", label: "Sign in" },
+];
+const KNOWN = new Set([...ADMIN, ...GUEST].map(({ id }) => id));
 
 // OLD maps the section ids of the one-page settings (/settings#sync) to their pages.
 const OLD: Record<string, string> = {
@@ -90,67 +97,89 @@ const PAGES: Record<string, () => ReactNode> = {
   ),
 };
 
-// GuestSettings is a guest's one settings page, at every settings address: their display preference and a way to
-// sign in that comes back to the address (a section, an import's job).
-function GuestSettings({ children }: { children?: ReactNode }) {
-  const { pathname, search, hash } = useLocation();
-  const here = pathname + search + hash;
+// SignInTab is a guest's Sign in (docs/design.md, Settings): the sign-in form, going back to ?next= (an admin-only
+// address the guest opened) or to the settings.
+function SignInTab() {
+  const login = useLogin();
+  const [params] = useSearchParams();
   return (
-    <Page title="Settings">
-      <div className="flex max-w-3xl flex-col gap-4">
-        <AppearanceCard />
-        {children ?? (
-          <p className="text-muted text-sm">
-            Are you the owner?{" "}
-            <Link
-              to={`/login?next=${encodeURIComponent(here)}`}
-              className="text-accent underline underline-offset-2"
-            >
-              Sign in
-            </Link>
-          </p>
-        )}
+    <Card title="Sign in" headingId="settings-sign-in" geometry="settings-sign-in">
+      <SignInForm login={login} next={safeNext(params.get("next") ?? "/settings")} />
+    </Card>
+  );
+}
+
+// GUEST_PAGES are a guest's tabs' contents: nothing of the admin's, and no request for the admin's settings.
+const GUEST_PAGES: Record<string, () => ReactNode> = {
+  appearance: () => <AppearanceCard />,
+  "sign-in": () => <SignInTab />,
+};
+
+// Layout is the settings' two columns (docs/design.md, Settings): the tabs' index at the left from 1024 px (a row
+// above the page on smaller screens), the current tab's page beside it.
+function Layout({
+  sections,
+  page,
+  children,
+}: {
+  sections: readonly Section[];
+  page: Section;
+  children: ReactNode;
+}) {
+  return (
+    <Page title="Settings" documentTitle={`${page.label} · Settings`}>
+      <div className="lg:grid lg:grid-cols-[11rem_minmax(0,48rem)] lg:gap-10">
+        <SectionIndex sections={sections} current={page.id} />
+        <div className="flex flex-col gap-4">{children}</div>
       </div>
     </Page>
   );
 }
 
-// SettingsPage is for everyone (docs/design.md, Settings): the admin gets a page per section with the index at the
-// left; a guest gets one page (Appearance and Sign in) at every settings address, and never asks for the admin's
-// settings. /settings opens the first section, or the one an old link names (/settings#sync).
+// SettingsPage is for everyone (docs/design.md, Settings): one tabbed layout, a page per tab, the admin's tabs or a
+// guest's (Appearance, Sign in). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
+// at an admin-only address goes to Sign in, which comes back to it; the admin at Sign in goes where it would lead.
 export function SettingsPage() {
   const session = useSession();
   const { section } = useParams();
-  const { search, hash } = useLocation();
-  const page = SECTIONS.find(({ id }) => id === section);
-  if (section !== undefined && !page) return <NotFoundPage />;
-  if (session.isPending) {
+  const { pathname, search, hash } = useLocation();
+  const [params] = useSearchParams();
+  if (section !== undefined && !KNOWN.has(section)) return <NotFoundPage />;
+  if (session.isPending || session.isError) {
     return (
-      <GuestSettings>
-        <p role="status" className="text-muted">
-          Checking your session…
-        </p>
-      </GuestSettings>
+      <Page title="Settings">
+        {session.isPending ? (
+          <p role="status" className="text-muted">
+            Checking your session…
+          </p>
+        ) : (
+          <ErrorView error={session.error} onRetry={() => void session.refetch()} />
+        )}
+      </Page>
     );
   }
-  if (session.isError) {
-    return (
-      <GuestSettings>
-        <ErrorView error={session.error} onRetry={() => void session.refetch()} />
-      </GuestSettings>
-    );
-  }
-  if (session.data.role !== "admin") return <GuestSettings />;
-  if (!page) {
-    const to = OLD[hash.slice(1)] ?? SECTIONS[0]?.id ?? "appearance";
+  const admin = session.data.role === "admin";
+  const sections = admin ? ADMIN : GUEST;
+  if (section === undefined) {
+    const to = OLD[hash.slice(1)] ?? sections[0]?.id ?? "appearance";
     return <Navigate to={{ pathname: `/settings/${to}`, search }} replace />;
   }
+  const page = sections.find(({ id }) => id === section);
+  if (!page) {
+    if (admin) return <Navigate to={safeNext(params.get("next") ?? "/settings")} replace />;
+    return (
+      <Navigate
+        to={{
+          pathname: "/settings/sign-in",
+          search: `?next=${encodeURIComponent(pathname + search)}`,
+        }}
+        replace
+      />
+    );
+  }
   return (
-    <Page title="Settings" documentTitle={`${page.label} · Settings`}>
-      <div className="lg:grid lg:grid-cols-[11rem_minmax(0,48rem)] lg:gap-10">
-        <SectionIndex sections={SECTIONS} current={page.id} />
-        <div className="flex flex-col gap-4">{PAGES[page.id]?.()}</div>
-      </div>
-    </Page>
+    <Layout sections={sections} page={page}>
+      {(admin ? PAGES : GUEST_PAGES)[page.id]?.()}
+    </Layout>
   );
 }

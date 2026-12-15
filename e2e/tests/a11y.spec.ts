@@ -132,7 +132,7 @@ test("the admin signs in and out with the keyboard alone", async ({ page }) => {
     .getByRole("button", { name: "Sign out" });
   await signOut.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("main").getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Sign in" }).getByLabel("Password")).toBeVisible();
 });
 
 test("reduced motion stops the skeleton's animation", async ({ page }) => {

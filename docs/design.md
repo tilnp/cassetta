@@ -502,23 +502,27 @@ The eight states (ADR-0005) keep their behaviour; the look:
   primary "Upload"; the upload is a 6 px progress bar (radius 3, `accent` fill, percentage in tabular figures,
   `role=progressbar`); the running job and the report reuse stat tiles (inserted, duplicates, rejected) and a table
   of rejections per reason.
-- **Settings, for everyone:** the admin's sections are separate pages (owner, 2026-12-15), each its own address:
-  `/settings/appearance`, `/settings/timezone`, `/settings/guest-access`, `/settings/sync`, `/settings/schedule`,
-  `/settings/data`, `/settings/account`; `/settings` opens the first. Two columns at ≥ 1024 px: the section index on
-  the left (links to the pages, the current one marked `aria-current="page"`), the page's section on the right, max
-  48 rem; on phones the index is a horizontal row of links under the title. The `h1` is "Settings"; the document
-  title names the section ("Sync · Settings · Cassetta"). A page is as tall as its own content: it scrolls only when
+- **Settings, for everyone:** one tabbed layout for the admin and a guest (owner, 2026-12-15, review 7), each tab a
+  page with its own address. The admin's tabs, in this order: Appearance, Account, Sync, Schedule, Timezone, Guest
+  access, Data (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
+  `/settings/timezone`, `/settings/guest-access`, `/settings/data`); a guest's: Appearance, Sign in
+  (`/settings/sign-in`); `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
+  left (links to the tabs, the current one marked `aria-current="page"`), the tab's page on the right, max 48 rem; on
+  phones the index is a horizontal row of links under the title. The `h1` is "Settings"; the document title names
+  the tab ("Sync · Settings · Cassetta"). A page is as tall as its own content: it scrolls only when
   that is taller than the window. Old links land on their page: `/settings#sync` → `/settings/sync` (each old
   section id; `#listenbrainz` → `/settings/account`), `/settings?job=N#data` → `/settings/data?job=N`, `/import` →
   `/settings/data`. An unknown section is not found.
-  - **A guest** keeps one page at every settings address: only *Appearance* (theme: System, Light or Dark as a
-    segmented radio group, stored in this browser; theme presets join it in iteration 3) and, at the end, a discreet
-    line "Are you the owner? Sign in" (a link to `/login?next=` the address, so signing in comes back to the section
-    and its job). No index, no admin section, not even disabled, and no request for the admin settings.
+  - **A guest's tabs:** *Appearance* (theme: System, Light or Dark as a segmented radio group, stored in this
+    browser; theme presets join it in iteration 3) and *Sign in* (the sign-in form, the same as `/login`'s). No admin
+    tab, not even disabled, and no request for the admin settings. A guest at an admin-only address (a bookmark, an
+    ended session, the admin's sign-out) is sent to `/settings/sign-in?next=` that address, its search kept (an
+    import's `?job=`), and signing in goes back to it; the admin at `/settings/sign-in` goes to its `next`, else to
+    the first tab.
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* (below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Data* (the import, below; backup and restore join it in M9);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
-    admin sees the guest's page in place).
+    admin lands on Sign in, which would bring them back to Account).
   - **Guest access** has three groups and one Save (owner, review of PR #12; replaces "Periods shared by the
     overview and Rewind"): **Overview periods**, one checkbox each: Day, Week, Month, Year (the rolling last 24 hours,
     7, 30 and 365 days, so named), All time, Custom range (a guest's covers whole calendar months); **Rewind periods**

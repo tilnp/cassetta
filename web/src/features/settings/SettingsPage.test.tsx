@@ -9,16 +9,27 @@ import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { SCHEME_KEY } from "../../theme";
 
-// docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them.
+// docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them, in
+// this order (owner, 2026-12-15, review 7).
 const pages = [
   ["appearance", "Appearance", ["Appearance"]],
-  ["timezone", "Timezone", ["Timezone"]],
-  ["guest-access", "Guest access", ["Guest access"]],
+  ["account", "Account", ["ListenBrainz account", "Account"]],
   ["sync", "Sync", ["Sync with ListenBrainz"]],
   ["schedule", "Schedule", ["Sync schedule"]],
+  ["timezone", "Timezone", ["Timezone"]],
+  ["guest-access", "Guest access", ["Guest access"]],
   ["data", "Data", ["Data"]],
-  ["account", "Account", ["ListenBrainz account", "Account"]],
 ] as const;
+
+// The admin-only pages' addresses: a guest is sent from each to Sign in.
+const adminOnly = pages.filter(([id]) => id !== "appearance").map(([id]) => `/settings/${id}`);
+
+const signInTo = (path: string) => `/settings/sign-in?next=${encodeURIComponent(path)}`;
+
+async function typePassword(password = "correct horse battery staple") {
+  await userEvent.type(await screen.findByLabelText("Password"), password);
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
 
 const allRegions = pages.flatMap(([, , regions]) => regions);
 const adminRegions = allRegions.filter((name) => name !== "Appearance");
@@ -166,16 +177,36 @@ describe("SettingsPage for the admin", () => {
     expect(within(account).getByRole("button", { name: "Sign out" })).toBeEnabled();
   });
 
-  it("turns into the guest's page when the session has ended (401)", async () => {
+  it("lands on Sign in when the session has ended (401), to come back", async () => {
     server.use(http.get("/api/settings", () => problem(401)));
-    renderAt("/settings/timezone");
+    renderWithAddress("/settings/timezone");
     await waitFor(() => {
-      expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
+      expect(address().textContent).toBe(signInTo("/settings/timezone"));
     });
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Timezone" })).toBeNull();
   });
 
-  it("signs the admin out from Account and shows the guest's page in place", async () => {
+  it("has no Sign in tab, and leaves it for its next address", async () => {
+    renderWithAddress(signInTo("/settings/sync"));
+    await waitFor(() => {
+      expect(address().textContent).toBe("/settings/sync");
+    });
+    const index = await screen.findByRole("navigation", { name: "Settings sections" });
+    expect(within(index).queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+
+  it.each([
+    ["/settings/sign-in", "/settings/appearance"],
+    ["/settings/sign-in?next=https%3A%2F%2Fevil.example", "/"],
+  ])("leaves %s for %s", async (from, to) => {
+    renderWithAddress(from);
+    await waitFor(() => {
+      expect(address().textContent).toBe(to);
+    });
+  });
+
+  it("signs the admin out from Account and lands on Sign in, to come back", async () => {
     let deleted = false;
     server.use(
       http.delete("/api/session", ({ request }) => {
@@ -187,12 +218,9 @@ describe("SettingsPage for the admin", () => {
     renderWithAddress("/settings/account");
     const account = await screen.findByRole("region", { name: "Account" });
     await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
-    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/login?next=%2Fsettings%2Faccount",
-    );
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
     expect(deleted).toBe(true);
-    expect(address()).toHaveTextContent(/^\/settings\/account$/);
+    expect(address().textContent).toBe(signInTo("/settings/account"));
     for (const name of adminRegions) expect(screen.queryByRole("region", { name })).toBeNull();
   });
 
@@ -230,32 +258,84 @@ describe("SettingsPage for a guest", () => {
     );
   });
 
-  // A session that ends while an import is followed comes back to it after signing in (code review of PR #11).
-  it.each([
-    ["/settings/data?job=42", "/login?next=%2Fsettings%2Fdata%3Fjob%3D42"],
-    ["/settings?job=42#data", "/login?next=%2Fsettings%3Fjob%3D42%23data"],
-  ])("signs in from %s back to the same address", async (path, href) => {
-    renderAt(path);
-    expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute("href", href);
+  // docs/design.md (Settings): a guest gets the same tabbed layout, with its own tabs.
+  it("indexes a guest's tabs: Appearance and Sign in", async () => {
+    renderWithAddress("/settings");
+    await waitFor(() => {
+      expect(address().textContent).toBe("/settings/appearance");
+    });
+    const index = await screen.findByRole("navigation", { name: "Settings sections" });
+    expect(
+      within(index)
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]),
+    ).toEqual([
+      ["Appearance", "/settings/appearance"],
+      ["Sign in", "/settings/sign-in"],
+    ]);
+    expect(within(index).getByRole("link", { name: "Appearance" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("region", { name: "Appearance" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(document.title).toBe("Appearance · Settings · Cassetta");
+    expect(settingsAsked).toBe(false);
   });
 
-  it.each(["/settings", "/settings/appearance", "/settings/sync", "/settings/account"])(
-    "shows the one guest page at %s: Appearance and a way to sign in, nothing of the admin's",
-    async (path) => {
-      renderAt(path);
-      expect(await screen.findByRole("link", { name: "Sign in" })).toHaveAttribute(
-        "href",
-        `/login?next=${encodeURIComponent(path)}`,
-      );
-      expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
-      expect(screen.getByRole("region", { name: "Appearance" })).toBeInTheDocument();
-      for (const name of adminRegions) expect(screen.queryByRole("region", { name })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
-      expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
-      expect(document.title).toBe("Settings · Cassetta");
-      expect(settingsAsked).toBe(false);
-    },
-  );
+  it("shows the sign-in form on the Sign in tab", async () => {
+    renderAt("/settings/sign-in");
+    const tab = await screen.findByRole("region", { name: "Sign in" });
+    expect(within(tab).getByLabelText("Password")).toBeInTheDocument();
+    expect(within(tab).getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    const index = screen.getByRole("navigation", { name: "Settings sections" });
+    expect(within(index).getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.queryByRole("region", { name: "Appearance" })).toBeNull();
+    expect(document.title).toBe("Sign in · Settings · Cassetta");
+  });
+
+  // An admin-only address sends a guest to Sign in, to come back after signing in; nothing of the admin's shows and
+  // the admin's settings are never asked for (ADR-0015).
+  it.each([
+    ...adminOnly.map((path) => [path, signInTo(path)]),
+    ["/settings/data?job=42", signInTo("/settings/data?job=42")],
+    ["/settings?job=42#data", signInTo("/settings/data?job=42")],
+    ["/settings#sync", signInTo("/settings/sync")],
+  ])("sends a guest from %s to %s", async (path, to) => {
+    renderWithAddress(path);
+    await waitFor(() => {
+      expect(address().textContent).toBe(to);
+    });
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+    for (const name of adminRegions) expect(screen.queryByRole("region", { name })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    expect(settingsAsked).toBe(false);
+  });
+
+  it("goes back to the admin-only address after signing in", async () => {
+    server.use(
+      http.post("/api/session", () => {
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    useSettings();
+    useSyncs();
+    renderWithAddress("/settings/sync");
+    await typePassword();
+    expect(await screen.findByRole("region", { name: "Sync with ListenBrainz" })).toBeVisible();
+    expect(address().textContent).toBe("/settings/sync");
+  });
+
+  it("says a wrong password on the Sign in tab", async () => {
+    server.use(http.post("/api/session", () => problem(401)));
+    renderAt("/settings/sign-in");
+    await typePassword("nope");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong password.");
+  });
 
   it("follows the system until a scheme is chosen, then keeps the choice", async () => {
     renderAt("/settings");
