@@ -3136,13 +3136,15 @@ change.
   `home.spec.ts` (the figure's contrast in light and dark, the cursor, the ring on keyboard focus). Done:
   `make check` green. Measured: 5.2 : 1 on `bg` in light, 8.4 : 1 in dark; on the hover's `surface-2` 4.8 and 7.0
   (a new pair in `tokens.test.ts`).
-- [ ] L8 the heatmap's tooltip floats above the page (owner, added to this round; as in the reference): on hover,
+- [x] L8 the heatmap's tooltip floats above the page (owner, added to this round; as in the reference): on hover,
   on a tap (phones) or on keyboard focus, a popup over the square, not clipped by the heatmap card, kept inside the
   window; two lines: the date without the weekday ("4 Dec 2026") and the plays ("1,234 plays", "1 play"); a tap
   elsewhere or Esc closes it; the square's accessible name keeps the full information (weekday included). Tests:
   `Heatmap.test.tsx` (the two lines, singular, Esc, the accessible name), e2e `home.spec.ts` (hover, focus and tap
   show it over the square, outside the card's box where it reaches past it, inside the window at the edges; a tap
-  elsewhere closes it on a phone). Done: `make check` green.
+  elsewhere closes it on a phone). Done: `make check` green. The reference's mechanism (a portal to the body,
+  `position: fixed` from the square's box, above unless there's no room, clamped to the window) with the
+  tooltip's measured size instead of the reference's estimates; the old fixed placement table (`tipPlace`) is gone.
 - [ ] L9 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (the admin's overview, the three dialogs, a
   guest's settings tabs, the admin's Info; `local/screenshots/m8b-redesign/57-…` on), handoff (code review still
   pending).

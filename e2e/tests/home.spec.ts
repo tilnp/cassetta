@@ -825,6 +825,83 @@ test("the heatmap is one tab stop and the arrows move its day", async ({ page })
   await expect(tooltip).toHaveCount(0);
 });
 
+// tipPlace is the tooltip's box, its day's box and its lines, and whether it is a fixed child of the page's body (so no
+// card clips it).
+async function tipPlace(page: Page, cell: Locator) {
+  const day = await cell.boundingBox();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toBeVisible();
+  const box = await tip.boundingBox();
+  const facts = await tip.evaluate((t) => ({
+    floating: t.parentElement === document.body && getComputedStyle(t).position === "fixed",
+    lines: [...t.children].map((line) => line.textContent),
+  }));
+  if (!day || !box) throw new Error("no box");
+  return { day, box, ...facts };
+}
+
+// docs/design.md (Heatmap): the day's tooltip floats above the page over its square (above it, below only without
+// room), centred on it but kept 8 px inside the window; two lines, the date without its weekday and the plays.
+test.describe("the heatmap's tooltip", () => {
+  test("on hover it floats above its day, in two lines", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await signIn(page);
+    await page.goto("/?timeframe=all-time");
+    const grid = page.getByRole("grid", { name: /^Plays per day/ });
+    const monday = grid.getByRole("row").first().getByRole("gridcell").nth(20);
+    await monday.hover();
+    const t = await tipPlace(page, monday);
+    expect(t.floating).toBe(true);
+    expect(t.box.y + t.box.height).toBeLessThanOrEqual(t.day.y + 0.5);
+    expect(Math.abs(t.box.x + t.box.width / 2 - (t.day.x + t.day.width / 2))).toBeLessThanOrEqual(
+      1,
+    );
+    expect(t.lines).toHaveLength(2);
+    expect(t.lines[0]).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    expect(t.lines[1]).toMatch(/^[\d,]+ plays?$/);
+    // The day's name keeps the weekday.
+    expect(await monday.getAttribute("aria-label")).toMatch(/^Mon, /);
+    await page.mouse.move(5, 5);
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+  });
+
+  test("keyboard focus shows it and Esc closes it", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await signIn(page);
+    await page.goto("/?timeframe=all-time");
+    const grid = page.getByRole("grid", { name: /^Plays per day/ });
+    await grid.focus();
+    await expect(page.getByRole("tooltip")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await expect(grid).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("tooltip")).toBeVisible();
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test("a tap shows it inside the window, a tap elsewhere closes it", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/?timeframe=all-time");
+      const grid = page.getByRole("grid", { name: /^Plays per day/ });
+      await grid.scrollIntoViewIfNeeded();
+      // Today, the last square: centred, the tooltip would pass the window's right edge.
+      const today = grid.getByRole("gridcell").last();
+      await today.tap();
+      const t = await tipPlace(page, today);
+      expect(t.floating).toBe(true);
+      expect(t.box.x).toBeGreaterThanOrEqual(8 - 0.5);
+      expect(t.box.x + t.box.width).toBeLessThanOrEqual(390 - 8 + 0.5);
+      expect(t.box.y).toBeGreaterThanOrEqual(0);
+      expect(t.lines).toHaveLength(2);
+      await page.getByRole("heading", { name: "All time" }).tap();
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
+    });
+  });
+});
+
 // fakeTracks is a chart of 60 tracks, each with a two-artist credit (the sub-line every row has).
 async function fakeTracks(route: Route) {
   const url = new URL(route.request().url());
