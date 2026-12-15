@@ -708,31 +708,37 @@ test.describe("the all-time stats", () => {
     expect(rows[2]?.map((t) => t.x)).toEqual(columns.slice(1));
   });
 
+  // On a phone too (owner, 2026-12-15, review 7: no more 5 | 3 split): the desktop's 2 columns × 4 rows.
   for (const heatmap of [true, false]) {
-    test(`on a phone, ${heatmap ? "with" : "without"} the heatmap: two columns, the first five on the left`, async ({
+    test(`on a phone, ${heatmap ? "with" : "without"} the heatmap: 2 columns × 4 rows, row by row`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await signIn(page);
       if (!heatmap) await withoutHeatmap(page);
       await page.goto("/?timeframe=all-time");
-      await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
-      const tiles = await page.locator("[data-geometry='stats'] dl").evaluateAll((dls) =>
-        dls.map((dl) =>
-          [...dl.children].map((d) => ({
-            label: d.querySelector("dt")?.textContent ?? "",
-            x: Math.round(d.getBoundingClientRect().x),
-          })),
-        ),
-      );
-      expect(tiles.map((column) => column.map((t) => t.label))).toEqual([
-        ["Listening time", "Plays", "Tracks", "Albums", "Artists"],
-        ["Days active", "Average daily plays", "Longest streak"],
+      const rows = await statRows(page);
+      expect(labels(rows)).toEqual([
+        ["Listening time", "Plays"],
+        ["Tracks", "Albums"],
+        ["Artists", "Days active"],
+        ["Average daily plays", "Longest streak"],
       ]);
-      const [left = [], right = []] = tiles;
-      expect(new Set(left.map((t) => t.x)).size).toBe(1);
-      expect(new Set(right.map((t) => t.x)).size).toBe(1);
-      expect(right[0]?.x).toBeGreaterThan(left[0]?.x ?? Infinity);
+      for (const row of rows) expect(row.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
+      // Each label under its figure, whatever the figure's length, so the skeleton keeps the loaded layout.
+      const stacked = await page.locator("[data-geometry='stats'] dl > div").evaluateAll((divs) =>
+        divs.map((d) => {
+          // The listening time's figure and unit are inside its button; elsewhere the dd and the dt.
+          const figure = (
+            d.querySelector("button > span:nth-of-type(2)") ?? d.querySelector("dd")
+          )?.getBoundingClientRect();
+          const label = (
+            d.querySelector("[data-unit]") ?? d.querySelector("dt")
+          )?.getBoundingClientRect();
+          return label && figure ? label.top >= figure.bottom - 1 : false;
+        }),
+      );
+      expect(stacked).toEqual(Array(8).fill(true));
     });
   }
 });

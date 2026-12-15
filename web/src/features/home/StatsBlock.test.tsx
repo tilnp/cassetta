@@ -48,20 +48,29 @@ describe("formatListeningTime", () => {
 
 // docs/design.md (Home): inline stats, the figure then its label, in the order minutes, plays, tracks, albums,
 // artists, days active, average daily plays, longest streak (dates under it), so the longest streak is the last
-// tile; on a phone two columns, the first five on the left.
+// tile; one list, filled row by row, on a phone too (owner, 2026-12-15, review 7).
 describe("StatsBlock", () => {
-  it("shows the all-time stats in two columns, the figure before its label", () => {
+  it("shows the all-time stats in one list, in order, the figure before its label", () => {
     render(<StatsBlock totals={t} streaks={streaks()} />);
     const region = screen.getByRole("region", { name: "All time" });
-    const columns = [...region.querySelectorAll("dl")].map((dl) =>
-      within(dl)
+    const lists = region.querySelectorAll("dl");
+    expect(lists).toHaveLength(1);
+    expect(
+      within(lists[0] as HTMLElement)
         .getAllByRole("term")
         .map((d) => d.textContent),
-    );
-    expect(columns).toEqual([
-      ["Listening time", "Plays", "Tracks", "Albums", "Artists"],
-      ["Days active", "Average daily plays", "Longest streak"],
+    ).toEqual([
+      "Listening time",
+      "Plays",
+      "Tracks",
+      "Albums",
+      "Artists",
+      "Days active",
+      "Average daily plays",
+      "Longest streak",
     ]);
+    // The list is the grid, at every width.
+    expect(lists[0]).toHaveAttribute("data-stats-layout");
     expect(tile("Plays")).toHaveTextContent(/^66,162$/);
     expect(tile("Tracks")).toHaveTextContent(/^9,876$/);
     expect(tile("Albums")).toHaveTextContent(/^2,100$/);
@@ -77,14 +86,13 @@ describe("StatsBlock", () => {
 
   // docs/design.md (Home): on a desktop the two columns give way to one grid, the tiles in order. Beside the heatmap
   // 2 columns × 4 rows; without it 4 × 2 when the block is wide enough, else 3 columns, the last row's two tiles in
-  // the second and third, so the longest streak is the bottom-right tile. Phones keep the two columns 5 | 3. The
-  // geometry is checked in e2e (home.spec.ts); here the layout each case asks for.
+  // the second and third, so the longest streak is the bottom-right tile. Phones: 2 columns × 4 rows, as beside the
+  // heatmap. The geometry is checked in e2e (home.spec.ts); here the layout each case asks for.
   it("is 2 columns × 4 rows on a desktop beside the heatmap", () => {
     render(<StatsBlock totals={t} streaks={streaks()} heatmap />);
     const grid = document.querySelector("[data-stats-layout]");
     expect(grid).toHaveAttribute("data-stats-layout", "beside-heatmap");
     expect(grid).toHaveClass("grid-cols-2", "md:grid-cols-2");
-    for (const dl of document.querySelectorAll("dl")) expect(dl).toHaveClass("md:contents");
     expect(tile("Average daily plays").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
   });
 
@@ -94,7 +102,6 @@ describe("StatsBlock", () => {
     expect(grid).toHaveAttribute("data-stats-layout", "row");
     expect(grid).toHaveClass("grid-cols-2", "md:@max-4xl:grid-cols-3", "@4xl:grid-cols-4");
     expect(grid?.closest("section")).toHaveClass("@container");
-    for (const dl of document.querySelectorAll("dl")) expect(dl).toHaveClass("md:contents");
     // Three columns: the last row's two tiles in the second and third column.
     expect(tile("Average daily plays").parentElement).toHaveClass("md:@max-4xl:col-start-2");
     expect(tile("Longest streak").parentElement).not.toHaveClass("md:@max-4xl:col-start-2");
@@ -155,10 +162,10 @@ describe("StatsBlock", () => {
     );
   });
 
-  it("is the same columns with a block for each figure while loading", () => {
+  it("is the same grid with a block for each figure while loading", () => {
     const { container } = render(<StatsBlock />);
     const region = screen.getByRole("region", { name: "All time" });
-    expect(region.querySelectorAll("dl")).toHaveLength(2);
+    expect(region.querySelectorAll("dl")).toHaveLength(1);
     expect(container.querySelectorAll("[data-skeleton^='stat-']")).toHaveLength(8);
     expect(container.querySelectorAll("[data-streak-dates]")).toHaveLength(1);
     expect(screen.queryByRole("button")).toBeNull();

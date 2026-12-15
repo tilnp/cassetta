@@ -40,7 +40,7 @@ function ListeningTime({ ms }: { ms: number }) {
     <>
       <button
         type="button"
-        className="hover:bg-surface-2 -mx-1 flex items-baseline gap-2 rounded-md px-1 text-left"
+        className="hover:bg-surface-2 -mx-1 flex flex-col items-start rounded-md px-1 text-left md:flex-row md:items-baseline md:gap-2"
         onClick={() => {
           const next = NEXT[unit];
           setUnit(next);
@@ -117,9 +117,10 @@ const RIGHT: Stat[] = [
   },
 ];
 
-// Column is a phone's column of stats; from 768 px it lets its tiles into the block's grid (display: contents), in
-// the same order.
-function Column({
+// Tiles are the stats' term-and-figure groups, the grid's cells in order: the figure and its label on one baseline
+// from 768 px; on a phone the label under the figure, so a tile is as tall whatever its figure's length (a skeleton
+// keeps the loaded layout, ADR-0005).
+function Tiles({
   stats,
   totals,
   streaks,
@@ -132,12 +133,12 @@ function Column({
 }) {
   const data = totals && streaks ? { totals, streaks } : null;
   return (
-    <dl className="flex min-w-0 flex-col gap-2 md:contents">
+    <>
       {stats.map(({ label, value, dates, button, lastRow }) => (
         // The label is first in the DOM ("Plays 66,162" to a screen reader) and shows after the figure.
         <div
           key={label}
-          className={`flex min-w-0 flex-wrap items-baseline gap-x-2 ${
+          className={`flex min-w-0 flex-col md:flex-row md:flex-wrap md:items-baseline md:gap-x-2 ${
             row && lastRow ? "md:@max-4xl:col-start-2" : ""
           }`}
         >
@@ -158,20 +159,20 @@ function Column({
           {dates && (
             <dd
               data-streak-dates
-              className="text-muted order-last min-h-[1.125rem] basis-full text-[0.8125rem] leading-[1.125rem]"
+              className="text-muted order-last min-h-[1.125rem] text-[0.8125rem] leading-[1.125rem] md:basis-full"
             >
               {data ? dates(data.streaks) : null}
             </dd>
           )}
         </div>
       ))}
-    </dl>
+    </>
   );
 }
 
-// GRID is the block's layout (docs/design.md, Home). Phones: two columns, the first five stats on the left. From
-// 768 px the tiles fill one grid row by row: beside the heatmap 2 columns × 4 rows; without it 4 × 2 when the block
-// is 56 rem wide or more, else 3 columns (a container query: the block's width, not the screen's, decides).
+// GRID is the block's layout (docs/design.md, Home): one grid filled row by row. Phones and beside the heatmap 2
+// columns × 4 rows; without it, from 768 px, 4 × 2 when the block is 56 rem wide or more, else 3 columns (a container
+// query: the block's width, not the screen's, decides).
 const GRID = {
   "beside-heatmap": "grid-cols-2 md:grid-cols-2",
   row: "grid-cols-2 md:@max-4xl:grid-cols-3 @4xl:grid-cols-4",
@@ -200,10 +201,9 @@ export function StatsBlock({
       <h2 id="totals-heading" className="text-[0.9375rem] leading-5 font-semibold">
         All time
       </h2>
-      <div data-stats-layout={layout} className={`grid gap-x-8 md:gap-y-2 ${GRID[layout]}`}>
-        <Column stats={LEFT} totals={totals} streaks={streaks} row={!heatmap} />
-        <Column stats={RIGHT} totals={totals} streaks={streaks} row={!heatmap} />
-      </div>
+      <dl data-stats-layout={layout} className={`grid gap-x-8 gap-y-2 ${GRID[layout]}`}>
+        <Tiles stats={[...LEFT, ...RIGHT]} totals={totals} streaks={streaks} row={!heatmap} />
+      </dl>
     </section>
   );
 }
