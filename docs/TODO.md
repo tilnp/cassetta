@@ -3425,8 +3425,36 @@ Measured on the overview (the owner's data, 1920 × 930): the top tracks' rows 5
   phone's rows unchanged (40 px, 14 px). Done: `make check` green (142 Playwright tests); docs/design.md. The
   thumbnail keeps radius `sm` (4 px). The new dialog checks failed before the change (thumbnail 40 px; the unit
   tests against the old TopList.tsx too); the overview's and the phone's pass on both.
-- [ ] R3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
+- [x] R3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
   (`local/screenshots/m8b-redesign/80-…` on), cut names counted, PR #12's description, handoff.
+
+**Handoff (owner review 11, 2026-12-15).** R1–R3 are done and pushed, `make check` green (382 web tests, 142
+Playwright tests), `make docker-test` green on 9f8ca80. No API change; phones and the overview unchanged.
+
+- **The dialog's size:** a column is 0.3 × the overview's content (one CSS line, `--top-column`): 420 px at 1920 px
+  (1.25 × 336 px), 444 px from 2560 px; the height fit, the 21 rem floor and the window cap as in review 10, never
+  wider than review 10. Measured with full lists:
+  | Window | Bound by | Columns | Rows | Dialog |
+  |---|---|---|---|---|
+  | 1920 × 930 | the content | 420 px | 71.3 px | 1,348 × 810.3 px |
+  | 2560 × 1300 | the content | 444 px | 75.3 px | 1,420 × 850.3 px |
+  | 1920 × 800 | the height | 375.4 px | 63.9 px | 1,214.2 × 736 px |
+  | 1280 × 900 | the window's width | 376 px | 64 px | 1,216 × 737 px |
+- **The rows:** from 1024 px a square thumbnail 0.8 × the row (`--row-art`), centred, and every other part the
+  overview's track-row size × row / 56 px (`--row-rem`, the row clamped to 56–80 px). The overview's measured ratio:
+  0.72 for the top tracks' rows (55.6 px, 40 px thumbnail; 0.69 at 2560 px), 0.83 for the artists' and albums'
+  (48 px); used: 0.8, the owner's target, between them. At 1920 × 930: thumbnail 57.1 px, name 17.8 px, sub-line
+  and plays 16.6 px, rank 15.3 px, gap 15.3 px, padding 5.1 px; at 2560 × 1300 thumbnail 60.3 px, name 18.8 px.
+- **Cut lines** (owner's data): 6 of 125 at both 1920 × 930 and 2560 × 1300 (5 names, 1 sub-line: albums 3 names,
+  tracks 2 names and a sub-line, artists none); review 10 had 1 and 0.
+- **For the owner to look at:** the #1 tile's overlaid text (20 px name, 13 px sub-line and plays) is unchanged, so
+  its sub-line is now smaller than the rows' (16.6 px). Not changed, as it wasn't asked.
+- **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/80-overview--…`, `81`–`83` the three
+  dialogs (light and dark), `84-overview-and-<kind>--…` each dialog next to the overview, at 1920 × 930 and
+  2560 × 1300, on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; deleted
+  afterwards). Script: `local/screens-m8b-review11.cjs`.
+- No `/code-review` was run on this round.
+- **Next:** the owner's review and merge of PR #12.
 
 ## Iterations 2 and 3
 
