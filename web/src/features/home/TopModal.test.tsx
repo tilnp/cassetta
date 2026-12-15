@@ -83,7 +83,7 @@ describe("TopModal", () => {
   });
 
   // docs/design.md ("Show more"): from 1024 px three equal columns of the body, a container whose width sets the
-  // rows (index.css), so the three end level; the dialog --top-width wide (columns of 0.3 × the overview's content,
+  // rows (index.css), so the three end level; the dialog --top-width wide (columns of 0.2832 × the overview's content,
   // less where the window's height asks), never wider than the window less 4 rem; from 1024 px the header a
   // fixed --top-head tall, which that width counts on (a touch screen's larger close button fits inside it), below
   // as tall as its padding and the button.
