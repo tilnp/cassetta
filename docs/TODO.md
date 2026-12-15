@@ -2976,8 +2976,38 @@ overflows 1920 × 930 or 2560 × 1300 after J1–J2, nothing is removed: the ove
   Tests: `TopModal.test.tsx` (the grid), e2e `home.spec.ts`: the three columns' last rows level (within 1 px) at
   1920 × 930 and 2560 × 1300 for each list, the lead square as wide as its column. Done: `make check` green. The
   dialog is 75 rem at both sizes: columns 280 : 416 : 416 px, each 480 px tall.
-- [ ] J4 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (overview admin and guest, the three dialogs;
+- [x] J4 `make docker-test`, screenshots at 1920 × 930 and 2560 × 1300 (overview admin and guest, the three dialogs;
   `local/screenshots/m8b-redesign/44-…` on, beside the reference), the measured sizes in docs/design.md, handoff.
+
+**Handoff (owner review 5, 2026-12-15).** J1–J4 are done and pushed, each slice with `make check` green (121
+Playwright tests); `make docker-test` is green. No API change.
+
+- **Large screens:** the root stays at the browser's default size (no growth past 1920 px); the content grows by an
+  eighth of the extra width, 1,400 px at 1920 px to 1,480 px at 2560 px (58 % of the window, was 73 %; the
+  reference: 52 %), so about 500 px of margin either side; the rail is 64 px everywhere (85 px before). The overview's
+  parts follow the content: the top lists' row is a container unit of the lists' width (48 px to 1,336 px of lists,
+  50.8 px at 2560 px), which also sizes the lead columns; the heatmap shows as many weeks as fit. The e2e test
+  "4/3 larger" is replaced by one checking the content's width, the rail, and every part inside main.
+- **Level columns:** derived from the reference, whose 390 px art is six of its 57 px rows plus the difference of its
+  cards' frames. Here every row is exactly one row tall (its border inside), and the artists' and albums' columns
+  are six rows plus their card's frame less the 8 px under the art, so the art and four rows are as tall as ten
+  rows; the tracks take the rest: 314 : 314 : 660 px at 1920 px, 331 : 331 : 706 px at 2560 px. The row height is
+  the same in all three lists. The fit at 1920 × 930 leaves room for tracks' rows of up to 50 px, so per-list heights
+  (taller track rows, wider lead columns) could only gain about 20 px of column width before the page scrolls. The
+  dialog: 280 : 416 : 416 px, each column 480 px. e2e: the three lists' bottoms are level within 1 px, at the cards'
+  padding, at both sizes, on the overview and in the dialog (all three lists).
+- **Fit:** with full lists the overview fits both windows, with and without the heatmap, for the admin and a guest:
+  910 px at 1920 × 930 (990 before), 938 px at 2560 × 1300. Nothing was removed, so there is no overflow question.
+- **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/44-…` to `50-…` at 1920 × 930 and
+  2560 × 1300, light and dark: the admin's overview (`44`), a guest's (`45`, the default guest access), the three
+  dialogs (`46` artists, `47` albums, `48` tracks), and the reference beside the overview (`49` admin, `50` guest,
+  dark). Script: `local/screens-m8b-review5.cjs`.
+- **Not done:** PR #12's description isn't updated for this review (it still describes the 4/3 scale of review 4).
+- **Code review pending** for all commits since 971d632 ("docs: M8b done, PR #12"), now including owner review 5:
+  run `/code-review` over them before PR #12 merges.
+- **Next:** the owner's review of PR #12. Open, for the owner: whether the 2560 px view should keep a little growth
+  in type (now the reference's default size); the content's 58 % at 2560 px is between the reference's 52 % and the
+  old 73 %.
 
 ## Iterations 2 and 3
 

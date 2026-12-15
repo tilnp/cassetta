@@ -432,8 +432,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - Vertical rhythm: 24 px from the top row to the picker, 16 px from the picker to the lists; the cards' padding
     16 px, 8 px under their titles (Cards); the ranked rows 48 px. The lists keep 5 / 5 / 10.
   - **Fit:** with full lists, with and without the heatmap, for the admin and a guest, the overview fits 1920 × 930
-    and 2560 × 1300 without scrolling (e2e fit tests). The narrow lead columns brought it back (owner, 2026-12-15:
-    the full-width art had made it 990 px tall at 1920 × 930).
+    and 2560 × 1300 without scrolling (e2e fit tests): measured 910 px and 938 px with the heatmap, 838 px and 866 px
+    without. The narrow lead columns brought it back (owner, 2026-12-15: the full-width art had made it 990 px tall
+    at 1920 × 930).
   - **All-time stats** ("All time", only when the viewer may use all time): no card, the heading then the inline
     stats, rows 8 px apart, 32 px between the columns: the figure (20 / 28 600, tabular) and its label after it on
     the baseline (14 px `muted`), as in the reference. The order (owner, 2026-12-14): minutes listened, plays,
