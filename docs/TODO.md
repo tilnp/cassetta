@@ -3472,14 +3472,16 @@ against ADR-0005 (the skeleton's rows take the same sizes) and docs/design.md (u
   the height (375.4 px), 1280 × 900 by the window's width (376 px); 1920 × 1080 (1,277.4 × 771.1 px); level, square
   art, no scrolling. Done: `make check` green; the sizes in docs/design.md. The units test failed on review 11's
   formula; review 11's rows test now takes the new row (67.4 px) until S2 replaces it.
-- [ ] S2 the rows: from 1024 px only the thumbnail changes, a fixed 2.875 rem (46 px) square (`--row-art`), centred;
+- [x] S2 the rows: from 1024 px only the thumbnail changes, a fixed 2.875 rem (46 px) square (`--row-art`), centred;
   `--row-rem` goes, so rank, name, sub-line, plays, initials, gap and padding are the overview's (12, 14, 13, 13,
   13 px, gap 12 px, padding 4 px); the skeleton's rows the same; the #1 tile's overlaid text already the overview's
   (one component), now pinned. Tests: `styles/units.test.ts` (`--row-art: 2.875rem`, no `--row-rem`),
   `TopList.test.tsx` (the overview's classes, the thumbnail's variable), e2e `home.spec.ts`: at 1920 × 930 a dialog
   row 67.4 px, the thumbnail 46 px square and centred, the text, gap and padding the overview's, the skeleton's rows
   the same; the #1 tile's name, sub-line and plays the overview's #1 tile's sizes; the overview's and a phone's rows
-  unchanged. Done: `make check` green; docs/design.md.
+  unchanged. Done: `make check` green (382 web tests, 143 Playwright tests); docs/design.md. The thumbnail and
+  text checks failed on review 11's rows (a 53.9 px thumbnail); the #1 tile's check passed before and after (the
+  same component on both).
 - [ ] S3 `make docker-test`, screenshots of the three dialogs next to the overview at 1920 × 930 and 2560 × 1300
   (`local/screenshots/m8b-redesign/85-…` on), cut names counted, PR #12's description, handoff.
 

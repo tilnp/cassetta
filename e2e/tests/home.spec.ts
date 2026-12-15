@@ -1296,38 +1296,39 @@ async function rowParts(row: Locator): Promise<RowParts> {
   });
 }
 
-// docs/design.md (Ranked list rows, "Show more"): from 1024 px the dialog's rows are the overview's rows scaled up
-// with the row: a square thumbnail 0.8 × the row, vertically centred, and the rank, name, sub-line, plays, gap and
-// padding the overview's track-row sizes × row / 56 px (the row clamped to 56–80 px). At 1920 × 930 a row is
-// (420 + 8) / 6 = 71.3 px: the thumbnail 57.1 px, name 17.8 px, sub-line and plays 16.6 px, rank 15.3 px in
-// 25.5 px, gap 15.3 px, padding 5.1 px. Its skeleton's rows the same; the overview's and a phone's rows keep the
-// overview's sizes (40 px, 14 px, 13 px, 12 px, gap 12 px, padding 4 px).
+// docs/design.md (Ranked list rows, "Show more"): from 1024 px the dialog's rows keep the overview's track-row text,
+// gap and padding (rank 12 px in 20 px, name 14 px over 20 px, sub-line and plays 13 px, gap 12 px, padding 4 px);
+// only the thumbnail is larger, a 46 px square (the overview's 40 px), vertically centred. At 1920 × 930 a row is
+// (396.5 + 8) / 6 = 67.4 px. Its skeleton's rows the same (the bars 14 px and 12 px); the overview's and a phone's
+// rows keep the 40 px thumbnail. The #1 tile's overlaid text is the overview's #1 tile's.
 test.describe("the top 25's rows at 1920 × 930", () => {
   test.use({ viewport: { width: 1920, height: 930 } });
   const row = (396.48 + 8) / 6;
-  const k = row / 56;
 
-  function expectScaled(parts: RowParts, what: string, skeleton = false) {
+  function expectRow(parts: RowParts, what: string, skeleton = false) {
     expect(parts.row, what).toBeCloseTo(row, 1);
-    expect(parts.art.width, what).toBeCloseTo(0.8 * row, 1);
-    expect(parts.art.height, what).toBeCloseTo(0.8 * row, 1);
+    expect(parts.art.width, what).toBeCloseTo(46, 1);
+    expect(parts.art.height, what).toBeCloseTo(46, 1);
     expect(Math.abs(parts.art.offset), what).toBeLessThanOrEqual(0.5);
-    expect(parts.pad, what).toBeCloseTo(4 * k, 1);
-    expect(parts.gap, what).toBeCloseTo(12 * k, 1);
-    expect(parts.rank?.width, what).toBeCloseTo(20 * k, 1);
-    expect(parts.name, what).toBeCloseTo(14 * k, 1);
+    expect({ pad: parts.pad, gap: parts.gap, rankWidth: parts.rank?.width }, what).toEqual({
+      pad: 4,
+      gap: 12,
+      rankWidth: 20,
+    });
+    expect(parts.name, what).toBe(14);
     // An artist has no sub-line.
     if (what.startsWith("artists")) expect(parts.sub, what).toBeNaN();
-    else expect(parts.sub, what).toBeCloseTo((skeleton ? 12 : 13) * k, 1);
-    expect(parts.plays, what).toBeCloseTo((skeleton ? 12 : 13) * k, 1);
+    else expect(parts.sub, what).toBe(skeleton ? 12 : 13);
+    expect(parts.plays, what).toBe(skeleton ? 12 : 13);
     if (!skeleton) {
-      expect(parts.rank?.font, what).toBeCloseTo(12 * k, 1);
-      // The overview's 14 px over 20 px, scaled.
-      expect(parts.nameLine, what).toBeCloseTo(20 * k, 1);
+      expect(parts.rank?.font, what).toBe(12);
+      expect(parts.nameLine, what).toBe(20);
     }
   }
 
-  test("are the overview's rows scaled up, every list", async ({ page }) => {
+  test("keep the overview's text, gap and padding, a 46 px thumbnail, every list", async ({
+    page,
+  }) => {
     await signIn(page);
     await fullLists(page);
     for (const kind of ["artists", "albums", "tracks"]) {
@@ -1336,10 +1337,7 @@ test.describe("the top 25's rows at 1920 × 930", () => {
       await expect(dialog.getByRole("listitem")).toHaveCount(25);
       await settle(page);
       for (const n of [1, 6, 24])
-        expectScaled(
-          await rowParts(dialog.getByRole("listitem").nth(n)),
-          `${kind} ${String(n + 1)}`,
-        );
+        expectRow(await rowParts(dialog.getByRole("listitem").nth(n)), `${kind} ${String(n + 1)}`);
     }
   });
 
@@ -1352,7 +1350,41 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     const rows = dialog.locator("li:has([data-skeleton='top-row'])");
     await expect(rows).toHaveCount(24);
     for (const n of [0, 4, 23])
-      expectScaled(await rowParts(rows.nth(n)), `skeleton ${String(n)}`, true);
+      expectRow(await rowParts(rows.nth(n)), `skeleton ${String(n)}`, true);
+  });
+
+  test("the #1 tile's text is the overview's #1 tile's, every list", async ({ page }) => {
+    // The lead's name, sub-line and plays: font size, weight and line height.
+    const leadText = (lead: Locator) =>
+      lead.locator("[data-lead-text]").evaluate((el) => {
+        const style = (e: Element | null | undefined) => {
+          if (!e) return null;
+          const s = getComputedStyle(e);
+          return `${s.fontSize} ${s.fontWeight} / ${s.lineHeight}`;
+        };
+        const [name, sub] = Array.from(el.querySelectorAll("[title]"));
+        return { name: style(name), sub: style(sub), plays: style(el.lastElementChild) };
+      });
+    await signIn(page);
+    await fullLists(page);
+    await page.goto("/?timeframe=all-time");
+    await expectFullLists(page);
+    const overview = await leadText(
+      page.getByRole("region", { name: "Top albums" }).locator("[data-lead]"),
+    );
+    expect(overview).toEqual({
+      name: "20px 600 / 28px",
+      sub: "13px 400 / 18.5714px",
+      plays: "13px 500 / 18.5714px",
+    });
+    for (const kind of ["artists", "albums", "tracks"]) {
+      await page.goto(`/?timeframe=all-time&top=${kind}`);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      const got = await leadText(dialog.locator("[data-lead]"));
+      // An artist has no sub-line.
+      expect(got, kind).toEqual(kind === "artists" ? { ...overview, sub: null } : overview);
+    }
   });
 
   test("the overview's rows keep their sizes", async ({ page }) => {
