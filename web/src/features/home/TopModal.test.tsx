@@ -83,9 +83,10 @@ describe("TopModal", () => {
   });
 
   // docs/design.md ("Show more"): from 1024 px three equal columns of the body, a container whose width sets the
-  // rows (index.css), so the three end level; the dialog --top-width wide (from the window's height), never wider
-  // than the window less 4 rem; from 1024 px the header a fixed --top-head tall, which that width counts on (a
-  // touch screen's larger close button fits inside it), below as tall as its padding and the button.
+  // rows (index.css), so the three end level; the dialog --top-width wide (a tenth wider than the overview's
+  // content, less where the window's height asks), never wider than the window less 4 rem; from 1024 px the header a
+  // fixed --top-head tall, which that width counts on (a touch screen's larger close button fits inside it), below
+  // as tall as its padding and the button.
   it("gives the dialog three equal columns and a header of a known height", async () => {
     serveArtists(1204);
     renderOverview("/?timeframe=last-30-days&top=artists");

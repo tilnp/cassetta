@@ -46,20 +46,27 @@ describe("sizes in rem", () => {
     expect(wide).toMatch(/--row:\s*var\(--track-row\);/);
   });
 
-  // docs/design.md ("Show more"): the dialog sized to the window. Its columns as wide as the window's height allows
-  // with 2 rem above and below: ten rows of (column + 0.5 rem) / 6 are the window less 4 rem, the header
-  // (3.5 rem + 1 px) and the body's 2 × 1.25 rem padding, so a column is 0.6 of that less 0.5 rem, at least 21 rem;
-  // the dialog three columns, two 1.5 rem gaps and its padding wide (the component caps it at the window less
-  // 4 rem). From 1024 px three equal columns of its body (a container), every row a sixth of a column and the 8 px
-  // under the art, so the square and four rows are as tall as ten rows; rows of 3 rem in one column.
-  it("the dialog's columns are equal, as wide as the window's height allows, and its rows level them", () => {
-    const dialog = /\[data-top-dialog\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(dialog).toMatch(/--row:\s*3rem;/);
-    expect(dialog).toMatch(/--top-head:\s*calc\(3\.5rem \+ 1px\);/);
-    expect(dialog).toMatch(
-      /--top-column:\s*max\(21rem,\s*0\.6 \* \(100dvh - 4rem - var\(--top-head\) - 2\.5rem\) - 0\.5rem\);/,
+  // docs/design.md ("Show more"): the dialog about a tenth wider than the overview's content (--container-content,
+  // max-w-content): three equal columns, two 1.5 rem gaps and its body's 2 × 1.25 rem padding wide, so a column is a
+  // third of 1.1 × the content less those 5.5 rem. Where that is taller than the window allows with 2 rem above and
+  // below (ten rows of (column + 0.5 rem) / 6 within the window less 4 rem, the header's 3.5 rem + 1 px and the
+  // padding), the column is 0.6 of that height less 0.5 rem instead; at least 21 rem (a shorter window scrolls the
+  // body). The component caps the dialog at the window less 4 rem. From 1024 px three equal columns of its body (a
+  // container), every row a sixth of a column and the 8 px under the art, so the square and four rows are as tall
+  // as ten rows; rows of 3 rem in one column.
+  it("the dialog's columns are equal, a tenth wider than the content, fit the height, and level", () => {
+    // Whitespace as one space, none inside parentheses: however the formatter wraps it.
+    const dialog = (/\[data-top-dialog\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "")
+      .replace(/\s+/g, " ")
+      .replace(/\( /g, "(")
+      .replace(/ \)/g, ")");
+    expect(dialog).toMatch(/--row: 3rem;/);
+    expect(dialog).toMatch(/--top-head: calc\(3\.5rem \+ 1px\);/);
+    expect(dialog).toContain(
+      "--top-column: max(21rem, min((1.1 * var(--container-content) - 5.5rem) / 3, " +
+        "0.6 * (100dvh - 4rem - var(--top-head) - 2.5rem) - 0.5rem));",
     );
-    expect(dialog).toMatch(/--top-width:\s*calc\(3 \* var\(--top-column\) \+ 5\.5rem\);/);
+    expect(dialog).toMatch(/--top-width: calc\(3 \* var\(--top-column\) \+ 5\.5rem\);/);
     const wide =
       /@media \(width >= 64rem\)\s*\{\s*\[data-top-dialog\] \[data-top-columns\]\s*\{([^}]*)\}/.exec(
         css,

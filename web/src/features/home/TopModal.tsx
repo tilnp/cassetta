@@ -131,9 +131,9 @@ function TopDialog({
   }, [onClose]);
 
   return (
-    // From 1024 px the dialog is as wide as its columns (--top-width, index.css: as wide as the window's height
-    // allows), never wider than the window less 4 rem; at 768–1023 px the large modal with one column; full screen
-    // on a phone.
+    // From 1024 px the dialog is as wide as its columns (--top-width, index.css: a tenth wider than the overview's
+    // content, less where the window's height asks), never wider than the window less 4 rem; at 768–1023 px the
+    // large modal with one column; full screen on a phone.
     <dialog
       ref={ref}
       data-top-dialog
