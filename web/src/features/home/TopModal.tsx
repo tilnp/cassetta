@@ -30,13 +30,10 @@ const COLUMNS = [
   [15, 25],
 ] as const;
 
-// Every list's #1 is the lead tile here, the tracks' too (on the overview the tracks' #1 is a row like the others).
-// From 1024 px the columns sit side by side, as tall as the longest (the first column's lead cover takes what its
-// four rows leave); the row at least ten rows' height (480 px), so a short list's lead keeps its square (a grid row,
-// not the column's min-height: the lead's container units need the column's height definite); below, one
-// scrollable column in rank order.
-const BODY =
-  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:auto-rows-[minmax(30rem,auto)] lg:grid-cols-3";
+// Every list's #1 is the lead tile here, the tracks' too (on the overview the tracks' #1 is a row like the others),
+// its square as wide as the column. From 1024 px the columns sit side by side; below, one scrollable column in rank
+// order.
+const BODY = "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-3";
 const COLUMN = "flex flex-col";
 
 function Column({ start, children }: { start: number; children: ReactNode }) {
@@ -57,7 +54,7 @@ function Columns({ rows }: { rows: Row[] }) {
           <Column key={from} start={from + 1}>
             {part.map((row, i) =>
               from === 0 && i === 0 ? (
-                <LeadTile key={row.id} row={row} fill="lg" />
+                <LeadTile key={row.id} row={row} />
               ) : (
                 <RankedRow key={row.id} row={row} />
               ),
@@ -74,7 +71,7 @@ function ColumnsSkeleton() {
     <div className={BODY}>
       {COLUMNS.map(([from, to]) => (
         <Column key={from} start={from + 1}>
-          {from === 0 && <LeadSkeleton fill="lg" />}
+          {from === 0 && <LeadSkeleton />}
           {Array.from({ length: to - from - (from === 0 ? 1 : 0) }, (_, i) => (
             <RowSkeleton key={i} />
           ))}

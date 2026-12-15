@@ -2891,12 +2891,15 @@ fit tests take the new measured height, and the art and rows stay.
   (every `[data-geometry]` box at 2560 × 1300 is its 1920 × 930 box × 4/3 within 1 % or 2 px (1 px borders don't
   grow), the heatmap's weeks the same;
   the fit tests at 1920 × 930 and 2560 × 1300). Done: `make check` green.
-- [ ] I3 the lead art as wide as its column: the artists' and albums' #1 on the overview and every list's #1 in the
+- [x] I3 the lead art as wide as its column: the artists' and albums' #1 on the overview and every list's #1 in the
   dialog are a square as wide as their column (no fill-the-height sizing, no 24 rem cap); the tracks' ten-row
   minimum and the dialog's 480 px row go. Tests: `TopList.test.tsx` (the art box is `w-full aspect-square`, no
   container sizing), e2e `home.spec.ts` (the art's width is its column's, square, overview and dialog, a short list
   too; the fit tests take the measured height at both viewports, the overflow recorded here). Done: `make check`
-  green.
+  green. Measured with full lists (the fit tests now fake five albums too): with the heatmap 990.3 px at 1920 × 930
+  (60 px over) and 1,318.8 px at 2560 × 1300 (19 px over); without it 918.3 px and 1,222.9 px (fits). The artists'
+  and albums' cards are the row's tallest now (at 1920 px a 356 px square above four rows), the top tracks' card
+  stretched to them.
 - [ ] I4 the custom range beside the picker: the from/to inputs and Apply to the right of the segmented control, one
   row (labels before their inputs) from 768 px; on phones the form wraps to the next row. Tests:
   `TimeframePicker.test.tsx` (the form is in the picker's row, after the nav), e2e `home.spec.ts` (at 1920 × 930 the
