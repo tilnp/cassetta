@@ -31,11 +31,10 @@ const COLUMNS = [
 ] as const;
 
 // Every list's #1 is the lead tile here, the tracks' too (on the overview the tracks' #1 is a row like the others),
-// its square as wide as the column. From 1024 px the columns sit side by side, the first --lead wide and the other
-// two --wide (1.3 times it), narrower only in a window too narrow for the dialog's width, so the three end level
-// (index.css sets --row, --lead and --wide on the dialog); below, one scrollable column in rank order.
-const BODY =
-  "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-[var(--lead)_minmax(0,var(--wide))_minmax(0,var(--wide))]";
+// its square as wide as the column. From 1024 px the columns sit side by side, three equal thirds, and the rows take
+// the height that ends them level (index.css sets --row from the body's width, a container); below, one scrollable
+// column in rank order.
+const BODY = "grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-3";
 const COLUMN = "flex flex-col";
 
 function Column({ start, children }: { start: number; children: ReactNode }) {
@@ -156,7 +155,7 @@ function TopDialog({
             <CloseIcon />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div className="@container min-h-0 flex-1 overflow-y-auto p-5">
           <QueryView
             query={chart}
             label={`the ${title.toLowerCase()}`}

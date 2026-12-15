@@ -891,12 +891,12 @@ for (const viewport of [
       const box = await dialog.boundingBox();
       if (!box) throw new Error("no dialog");
       if (viewport.width >= 1024) {
-        // The first column six rows less 8 px (280 px), the other two 1.3 times it (364 px), the dialog as wide as
-        // its columns, the gaps and its body's padding (docs/design.md, "Show more").
-        expect(first.width).toBeCloseTo(280, 0);
-        expect(second.width).toBeCloseTo(364, 0);
-        expect(third.width).toBeCloseTo(364, 0);
-        expect(box.width).toBeCloseTo(280 + 2 * 364 + 2 * 24 + 2 * 20, 0);
+        // Three equal columns (336 px) in the 68.5 rem dialog: its body's padding and two gaps out (docs/design.md,
+        // "Show more").
+        expect(box.width).toBeCloseTo(1096, 0);
+        expect(first.width).toBeCloseTo(336, 0);
+        expect(second.width).toBeCloseTo(336, 0);
+        expect(third.width).toBeCloseTo(336, 0);
         expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
         expect(first.height).toBeCloseTo(second.height, 0);
         expect(third.height).toBeCloseTo(second.height, 0);
@@ -916,8 +916,8 @@ for (const viewport of [
 }
 
 // docs/design.md ("Show more"): in the maximized windows the dialog's three columns end level, for every list: the
-// first's square art (as wide as the column) and four rows are as tall as ten rows; the columns 1 : 1.3 : 1.3; the
-// dialog fits the window, its body not scrolling.
+// first's square art (as wide as the column) and four rows are as tall as ten rows, every row a sixth of a column
+// and the 8 px under the art; the columns equal; the dialog fits the window, its body not scrolling.
 for (const viewport of DESKTOPS) {
   const size = `${String(viewport.width)} × ${String(viewport.height)}`;
   test(`the top 25's columns end level at ${size}`, async ({ page }) => {
@@ -931,8 +931,9 @@ for (const viewport of DESKTOPS) {
       const columns = await listEnds(dialog.locator("ol"));
       expect(columns, kind).toHaveLength(3);
       const [first, second, third] = columns as [ListEnd, ListEnd, ListEnd];
-      expect(second.width / first.width, kind).toBeCloseTo(1.3, 2);
-      expect(third.width / first.width, kind).toBeCloseTo(1.3, 2);
+      expect(second.width, kind).toBeCloseTo(first.width, 1);
+      expect(third.width, kind).toBeCloseTo(first.width, 1);
+      const row = (first.width + 8) / 6;
       const box = await dialog.boundingBox();
       expect(box && box.y >= 0 && box.y + box.height <= viewport.height, kind).toBe(true);
       const body = await dialog.locator("[data-top-columns]").evaluate((el) => {
@@ -950,7 +951,7 @@ for (const viewport of DESKTOPS) {
         ).toBeLessThanOrEqual(1);
         expect(Math.abs(column.end - column.last), `${kind} ${column.name}`).toBeLessThanOrEqual(1);
         expect(
-          column.rows.every((h) => Math.abs(h - 48) <= 0.5),
+          column.rows.every((h) => Math.abs(h - row) <= 0.5),
           `${kind} ${column.name}`,
         ).toBe(true);
       }

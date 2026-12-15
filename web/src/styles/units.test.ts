@@ -46,18 +46,19 @@ describe("sizes in rem", () => {
     expect(wide).toMatch(/--row:\s*var\(--track-row\);/);
   });
 
-  // docs/design.md ("Show more"): the dialog's rows are 3 rem; its first column six rows less the 8 px under the art,
-  // the other two 1.3 times it (the reference's lead to list), the dialog as wide as its columns, two 24 px gaps and
-  // its body's padding (2 × 20 px).
-  it("the dialog's columns are 1 : 1.3 : 1.3 and set its width", () => {
+  // docs/design.md ("Show more"): the dialog 68.5 rem (three 21 rem columns, two 1.5 rem gaps, its body's 2 × 1.25 rem
+  // padding); from 1024 px three equal columns of its body (a container), every row a sixth of a column and the
+  // 8 px under the art, so the square and four rows are as tall as ten rows; rows of 3 rem in one column.
+  it("the dialog's columns are equal and its rows level them", () => {
     const dialog = /\[data-top-dialog\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(dialog).toMatch(/--row:\s*3rem;/);
-    expect(dialog).toMatch(/--lead:\s*calc\(6 \* var\(--row\) - 0\.5rem\);/);
-    expect(dialog).toMatch(/--wide:\s*calc\(1\.3 \* var\(--lead\)\);/);
-    expect(dialog).toMatch(
-      /--top-width:\s*calc\(var\(--lead\) \+ 2 \* var\(--wide\) \+ 2 \* 1\.5rem \+ 2 \* 1\.25rem\);/,
-    );
-    expect(css).not.toMatch(/\[data-top-columns\]\s*\{/);
+    expect(dialog).toMatch(/--top-width:\s*68\.5rem;/);
+    const wide =
+      /@media \(width >= 64rem\)\s*\{\s*\[data-top-dialog\] \[data-top-columns\]\s*\{([^}]*)\}/.exec(
+        css,
+      )?.[1];
+    expect(wide).toMatch(/--row:\s*calc\(\(\(100cqw - 3rem\) \/ 3 \+ 0\.5rem\) \/ 6\);/);
+    expect(css).not.toMatch(/--wide:/);
   });
 
   it("the radii are rem", () => {
