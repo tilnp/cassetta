@@ -1020,7 +1020,7 @@ for (const viewport of [
     test.use({ viewport });
 
     // docs/design.md ("Show more"): three columns of equal height (5 | 10 | 10), the first the lead's width, on a
-    // desktop, the dialog a tenth wider than the overview's content; full screen and one column on a phone.
+    // desktop, each 0.3 × the overview's content; full screen and one column on a phone.
     test("its columns follow the screen", async ({ page }) => {
       await signIn(page);
       await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
@@ -1036,23 +1036,23 @@ for (const viewport of [
       const box = await dialog.boundingBox();
       if (!box) throw new Error("no dialog");
       if (viewport.width >= 1024) {
-        // 1.1 × the overview's 1,400 px content (docs/design.md, "Show more"): 1,540 px, three equal columns of
-        // (1540 − 88) / 3 = 484 px, two 24 px gaps and its body's 2 × 20 px padding. It fits the window's height
-        // with room to spare: 97 + (5 / 3) × 492 = 917 px tall, centred.
+        // Columns of 0.3 × the overview's 1,400 px content (docs/design.md, "Show more"): 420 px, the dialog three
+        // of them, two 24 px gaps and its body's 2 × 20 px padding, 1,348 px. It fits the window's height with
+        // room to spare: 97 + (5 / 3) × 428 = 810.3 px tall, centred.
         const content = await page.evaluate(
           () => document.querySelector("main")?.getBoundingClientRect().width,
         );
         expect(content).toBeCloseTo(1400, 0);
-        expect(box.width).toBeCloseTo(1540, 0);
-        expect(first.width).toBeCloseTo(484, 0);
-        expect(second.width).toBeCloseTo(484, 0);
-        expect(third.width).toBeCloseTo(484, 0);
+        expect(box.width).toBeCloseTo(1348, 0);
+        expect(first.width).toBeCloseTo(420, 0);
+        expect(second.width).toBeCloseTo(420, 0);
+        expect(third.width).toBeCloseTo(420, 0);
         expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
         expect(first.height).toBeCloseTo(second.height, 0);
         expect(third.height).toBeCloseTo(second.height, 0);
         expect(second.y).toBeCloseTo(first.y, 0);
-        expect(box.height).toBeCloseTo(917, 0);
-        expect(box.y).toBeCloseTo((viewport.height - 917) / 2, 0);
+        expect(box.height).toBeCloseTo(810.3, 0);
+        expect(box.y).toBeCloseTo((viewport.height - 810.3) / 2, 0);
         // The columns fill it: its body doesn't scroll.
         const scroll = await dialog.locator("[data-top-columns]").evaluate((el) => {
           const body = el.closest(".overflow-y-auto");
@@ -1118,23 +1118,24 @@ for (const viewport of [
   });
 }
 
-// TOP_COLUMN is a dialog column's width in each window and what bounds it (docs/design.md, "Show more"): the dialog
-// is 1.1 × the overview's content wide, less its padding and gaps (88 px), in thirds ("content": 1,628 px at
-// 2560 px); where that is too tall for the window with 32 px above and below, 0.6 × (height − 64 − 57 − 40) − 8
-// (the header 57 px, the body's padding 40 px; "height"); where it is wider than the window less 64 px, that, its
-// padding and gaps out, in thirds ("width": 1.1 × 1,400 px is more than 1440 − 64).
+// TOP_COLUMN is a dialog column's width in each window and what bounds it (docs/design.md, "Show more"): 0.3 × the
+// overview's content ("content": 420 px at 1920 px, 444 px at 2560 px, the dialog three columns and its padding and
+// gaps, 88 px); where that is too tall for the window with 32 px above and below, 0.6 × (height − 64 − 57 − 40) − 8
+// (the header 57 px, the body's padding 40 px; "height"); where the dialog would be wider than the window less
+// 64 px, that, its padding and gaps out, in thirds ("width": 1,348 px is more than 1280 − 64).
 const TOP_COLUMN: Record<string, { column: number; bound: "content" | "height" | "width" }> = {
-  "1920 × 930": { column: 453.4, bound: "height" },
-  "2560 × 1300": { column: 513.3, bound: "content" },
-  "1440 × 900": { column: 429.3, bound: "width" },
+  "1920 × 930": { column: 420, bound: "content" },
+  "2560 × 1300": { column: 444, bound: "content" },
+  "1920 × 800": { column: 375.4, bound: "height" },
+  "1280 × 900": { column: 376, bound: "width" },
 };
 
 // docs/design.md ("Show more"): the dialog's three columns end level, for every list: the first's square art (as
 // wide as the column) and four rows are as tall as ten rows, every row a sixth of a column and the 8 px under the
-// art; the columns equal, the dialog a tenth wider than the overview's content where the window allows it, else as
-// large as it allows with 32 px from its edges; it fits the window, its body not scrolling. At 1920 × 930 the
-// height bounds it, at 2560 × 1300 the content, at 1440 × 900 the window's width.
-for (const viewport of [...DESKTOPS, { width: 1440, height: 900 }]) {
+// art; the columns equal, each 0.3 × the overview's content where the window allows it, else as large as it allows
+// with 32 px from its edges; it fits the window, its body not scrolling. At 1920 × 930 and 2560 × 1300 the content
+// bounds it, at 1920 × 800 the height, at 1280 × 900 the window's width.
+for (const viewport of [...DESKTOPS, { width: 1920, height: 800 }, { width: 1280, height: 900 }]) {
   const size = `${String(viewport.width)} × ${String(viewport.height)}`;
   test(`the top 25's columns end level at ${size}`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -1157,16 +1158,18 @@ for (const viewport of [...DESKTOPS, { width: 1440, height: 900 }]) {
       if (!box) throw new Error("no dialog");
       expect(box.y >= 0 && box.y + box.height <= viewport.height, kind).toBe(true);
       expect(box.x + box.width / 2, kind).toBeCloseTo(viewport.width / 2, 0);
-      // Always at least 32 px from the window's edges; exactly that on the side that bounds it, else 1.1 × the
-      // overview's content (main, behind the dialog) wide.
+      // Always at least 32 px from the window's edges; exactly that on the side that bounds it, else three columns
+      // of 0.3 × the overview's content (main's max-width, behind the dialog: the content where the window is wide
+      // enough), its gaps and padding (88 px) wide.
       expect(box.x, kind).toBeGreaterThanOrEqual(31.5);
       expect(box.y, kind).toBeGreaterThanOrEqual(31.5);
       expect(viewport.height - box.y - box.height, kind).toBeGreaterThanOrEqual(31.5);
-      const content = await page.evaluate(
-        () => document.querySelector("main")?.getBoundingClientRect().width ?? NaN,
-      );
-      if (expected.bound === "content") expect(box.width, kind).toBeCloseTo(1.1 * content, 0);
-      else expect(box.width, kind).toBeLessThan(1.1 * content - 1);
+      const content = await page.evaluate(() => {
+        const main = document.querySelector("main");
+        return main ? parseFloat(getComputedStyle(main).maxWidth) : NaN;
+      });
+      if (expected.bound === "content") expect(box.width, kind).toBeCloseTo(0.9 * content + 88, 0);
+      else expect(box.width, kind).toBeLessThan(0.9 * content + 88 - 1);
       if (expected.bound === "height") expect(box.y, kind).toBeCloseTo(32, 0);
       if (expected.bound === "width") expect(box.x, kind).toBeCloseTo(32, 0);
       const body = await dialog.locator("[data-top-columns]").evaluate((el) => {
