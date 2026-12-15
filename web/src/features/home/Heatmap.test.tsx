@@ -238,7 +238,9 @@ describe("Heatmap", () => {
     });
     const tip = screen.getByRole("tooltip");
     expect(tip.parentElement).toBe(document.body);
-    expect(tip).toHaveClass("fixed", "pointer-events-none");
+    // No transition: under reduced motion every property would animate for an instant from the corner where it
+    // mounts to its place (a flash, found in the review 7 screenshots).
+    expect(tip).toHaveClass("fixed", "pointer-events-none", "transition-none");
     expect(screen.getByRole("region", { name: "Activity" })).not.toContainElement(tip);
   });
 

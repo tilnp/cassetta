@@ -174,7 +174,7 @@ function Tip({ day, anchorId }: { day: Day; anchorId: string }) {
     <div
       ref={ref}
       role="tooltip"
-      className="bg-fg text-bg shadow-float pointer-events-none fixed top-0 left-0 z-50 rounded-md px-2 py-1 text-center text-[0.75rem] leading-4 whitespace-nowrap"
+      className="bg-fg text-bg shadow-float pointer-events-none fixed top-0 left-0 z-50 rounded-md transition-none px-2 py-1 text-center text-[0.75rem] leading-4 whitespace-nowrap"
     >
       <div className="font-semibold">{formatDay(day.date)}</div>
       <div>{tipPlays(day.plays)}</div>
