@@ -3243,7 +3243,7 @@ docs/design.md (updated in each slice); the spec's `averageDailyPlays` descripti
   1920 px and 900 px; the fit tests' pinned heights unchanged). Done: `make check` green.
 - [x] N3 ADR-0014: a rolling window's average daily plays divide by its length in days (the last 24 hours 1, the
   last 7, 30 and 365 days 7, 30, 365); "days so far" only for a timeframe of calendar days that includes today.
-  Tests: `TestWindowDays` (timeframe), `TestStreaksActiveDaysAndAverage` (the last 24 hours over 1 day, also when
+  Tests: `TestWindowDays` (timeframe), `TestStreaksAverageOverARollingWindow` (the last 24 hours over 1 day, also when
   they start yesterday; the last 30 and 365 days). Done: `make check` green; ADR-0014, the spec's description.
 - [x] N4 ADR-0014: the last 24 hours on a DST fall-back night can leave out listens from the repeated hour's first
   pass (their `local_ts` lies after now's): an accepted limit, no code change. Done: ADR-0014 and the range's
@@ -3269,8 +3269,11 @@ tests, 133 Playwright tests); `make docker-test` is green. PR #12's description 
   `71-guest-overview-no-heatmap--1920x930-light.png` (guest access set to heatmap off for the shot, then put back),
   on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; the database was deleted
   afterwards). Script: `local/screens-m8b-review8.cjs`.
-- **Not done:** no `/code-review` of review 8's code commits (981bdcd to 0c76bd7); the owner's request named the steps
-  and they didn't include one.
+- **`/code-review`** of review 8's code commits (981bdcd to 0c76bd7; owner, 2026-12-15): three findings, all nits
+  in the docs, no code defect, so no failing test to write; all three fixed in one docs commit: the spec's
+  `getStreaks` description no longer says `activeDays` and `averageDailyPlays` count over the same days (they
+  differ for a rolling window; `make gen`); the README's `/streaks` sentence states the 2026-12-15 rule; N3 names
+  its test, `TestStreaksAverageOverARollingWindow`. `make check` green.
 - **Next:** the owner's review and merge of PR #12.
 
 ## Iterations 2 and 3
