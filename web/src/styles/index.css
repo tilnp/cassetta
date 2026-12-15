@@ -89,21 +89,18 @@ body {
 /* The "Show more" dialog (docs/design.md, "Show more"): rows of 3 rem in one column. From 1024 px its three columns
    are equal thirds of the body (a container, so a narrower window keeps them level too), and every row is a sixth of
    a column and the 8 px under the art, so the square art (as wide as its column) and four rows are as tall as ten
-   rows: a column c is (5 / 3)(c + 0.5 rem) tall. The dialog is about a tenth wider than the overview's content
-   (--container-content): three columns, two 1.5 rem gaps and its body's 2 × 1.25 rem padding, so c is a third of
-   1.1 × the content less 5.5 rem. Where that is too tall for the window with 2 rem above and below (its header,
-   --top-head, a fixed height, the padding and the columns within the window less 4 rem), c = 0.6 × (the rest) −
-   0.5 rem; never narrower than 21 rem (a shorter window scrolls the body). At most the window less 4 rem wide
-   (TopModal.tsx), where the columns narrow, the rows with them. */
+   rows: a column c is (5 / 3)(c + 0.5 rem) tall. A column is 0.3 × the overview's content (--container-content:
+   420 px at 1920 px, 1.25 × the original 21 rem, rows of about 70 px), the dialog three columns, two 1.5 rem gaps and
+   its body's 2 × 1.25 rem padding wide. Where that is too tall for the window with 2 rem above and below (its
+   header, --top-head, a fixed height, the padding and the columns within the window less 4 rem), c = 0.6 × (the
+   rest) − 0.5 rem; never narrower than 21 rem (a shorter window scrolls the body). At most the window less 4 rem
+   wide (TopModal.tsx), where the columns narrow, the rows with them. */
 [data-top-dialog] {
   --row: 3rem;
   --top-head: calc(3.5rem + 1px);
   --top-column: max(
     21rem,
-    min(
-      (1.1 * var(--container-content) - 5.5rem) / 3,
-      0.6 * (100dvh - 4rem - var(--top-head) - 2.5rem) - 0.5rem
-    )
+    min(0.3 * var(--container-content), 0.6 * (100dvh - 4rem - var(--top-head) - 2.5rem) - 0.5rem)
   );
   --top-width: calc(3 * var(--top-column) + 5.5rem);
 }

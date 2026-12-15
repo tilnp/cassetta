@@ -3405,13 +3405,15 @@ Measured on the overview (the owner's data, 1920 × 930): the top tracks' rows 5
 58.0 px and 0.69 at 2560 px), the artists' and albums' rows 48 px (0.83); name 14 px, sub-line and plays 13 px, rank
 12 px in 20 px, gap 12 px, padding 4 px, thumbnail radius 4 px, its initials 13 px.
 
-- [ ] R1 the column 0.3 × the overview's content (`--container-content`): 420 px at 1920 px (rows 71.3 px), 444 px
+- [x] R1 the column 0.3 × the overview's content (`--container-content`): 420 px at 1920 px (rows 71.3 px), 444 px
   at 2560 px (rows 75.3 px), in the same rule (at most the height fit, at least 21 rem, the dialog at most the window
   less 4 rem); 0.3 × content is less than review 10's (1.1 × content − 88 px) / 3 for any content over 440 px, so
   never wider. Tests: `styles/units.test.ts` (the formula), e2e `home.spec.ts`: 1920 × 930 and 2560 × 1300 bound by
   the content (420 px, 444 px; the dialog 0.9 × content + 88 px), 1920 × 800 by the height (375.4 px), 1280 × 900 by
   the window's width (376 px); 1920 × 1080 (1,348 × 810.3 px); level, square art, no scrolling in each; the short
   window (1280 × 700) still 21 rem columns that scroll. Done: `make check` green; the sizes in docs/design.md.
+  The new 1920 × 930, 2560 × 1300 and 1920 × 1080 sizes failed on review 10's CSS (checked); the height- and
+  width-bound windows pass on both, as that part of the rule is unchanged.
 - [ ] R2 the rows filled: from 1024 px, in the dialog's columns, a square thumbnail 0.8 × the row (`--row-art`,
   between 2.5 rem and 4 rem: the owner's ~80 %; the overview's rows are 0.72 and 0.83), vertically centred, and the
   rank, name, sub-line, plays, gap, padding, radius and initials the overview's track-row sizes × row / 56 px
