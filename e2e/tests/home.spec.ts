@@ -1147,6 +1147,61 @@ for (const viewport of [...DESKTOPS, { width: 1920, height: 1200 }]) {
   });
 }
 
+// docs/design.md (ranked rows, Lead entry): a name too long for the bigger dialog's column still keeps one line with
+// an ellipsis; its full text is the hover's (`title`) and stays in the accessibility tree, the lead tile's overlaid
+// name and sub-line too.
+test("a long name in the top 25 is cut, its full text on hover and in the accessible text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 930 });
+  await signIn(page);
+  const name = (rank: number) =>
+    `${"A Remarkably Long Album Title That Keeps Going ".repeat(2)}${String(rank)}`;
+  const artist = "The Extremely Long Named Philharmonic Orchestra and Choir of Somewhere Far Away";
+  await page.route(/\/api\/stats\/top-releases\?/, async (route) => {
+    const releases = Array.from({ length: 25 }, (_, i) => ({
+      rank: i + 1,
+      id: i + 1,
+      name: name(i + 1),
+      plays: 100 - i,
+      durationMs: 0,
+      artist: { id: 1, name: artist },
+      compilation: false,
+    }));
+    await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, releases } });
+  });
+  await page.goto("/?timeframe=all-time&top=albums");
+  const dialog = page.getByRole("dialog");
+  const items = dialog.getByRole("listitem");
+  await expect(items).toHaveCount(25);
+  await settle(page);
+  for (const [rank, item] of [
+    [1, items.first()],
+    [7, items.nth(6)],
+  ] as const) {
+    for (const text of [name(rank), artist]) {
+      const line = item.getByText(text, { exact: true });
+      const cut = await line.evaluate((el) => ({
+        cut: el.scrollWidth > el.clientWidth,
+        overflow: getComputedStyle(el).textOverflow,
+        lines: Math.round(
+          el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+        ),
+      }));
+      expect(cut, `${String(rank)}: ${text}`).toEqual({
+        cut: true,
+        overflow: "ellipsis",
+        lines: 1,
+      });
+      await expect(line).toHaveAttribute("title", text);
+      // Whole, and once: the title doesn't make a screen reader say it twice.
+      expect((await item.ariaSnapshot()).split(text).length - 1, `${String(rank)}: ${text}`).toBe(
+        1,
+      );
+    }
+  }
+});
+
 // docs/design.md ("Show more"): the dialog never gets narrower than 21 rem columns (68.5 rem in all); a window too
 // short for those (1280 × 700) scrolls the body, the dialog 32 px from the window's top and bottom, the columns
 // still level.
