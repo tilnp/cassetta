@@ -292,14 +292,13 @@ describe("row height", () => {
   });
 });
 
-// docs/design.md (Ranked list rows, "Show more"): a row's parts take their sizes from --row-art (the thumbnail) and
-// --row-rem (the rest, in the overview's rem), which only the dialog's columns set from 1024 px; elsewhere the
-// fallbacks are the overview's sizes: 40 px thumbnail, rank 12 px in 20 px, name 14 px, sub-line and plays 13 px,
-// gap 12 px, padding 4 px.
+// docs/design.md (Ranked list rows, "Show more"): a row's parts are the overview's sizes everywhere (rank 12 px in
+// 20 px, name 14 px, sub-line, plays and initials 13 px, gap 12 px, padding 4 px); only the thumbnail takes
+// --row-art, which the dialog's columns set from 1024 px (46 px), the overview's 40 px its fallback.
 describe("row parts", () => {
-  const rem = (n: number) => `calc(${String(n)}*var(--row-rem,1rem))`;
+  const ART = "size-[var(--row-art,2.5rem)]";
 
-  it("scale with the row's variables, the overview's sizes their fallbacks", async () => {
+  it("are the overview's sizes, the thumbnail from --row-art", async () => {
     const track = (rank: number) => ({
       rank,
       id: rank,
@@ -319,14 +318,15 @@ describe("row parts", () => {
     await within(region).findByText("Track 2");
     const row = within(region).getAllByRole("listitem")[1];
     if (!row) throw new Error("no row");
-    expect(row).toHaveClass(`gap-[${rem(0.75)}]`, `px-[${rem(0.25)}]`);
+    expect(row).toHaveClass("gap-3", "px-1");
     const [rank, art, text, count] = Array.from(row.children);
-    expect(rank).toHaveClass(`w-[${rem(1.25)}]`, `text-[length:${rem(0.75)}]`);
-    expect(art).toHaveClass("size-[var(--row-art,2.5rem)]", `text-[length:${rem(0.8125)}]`);
+    expect(rank).toHaveClass("w-5", "text-[0.75rem]");
+    expect(art).toHaveClass(ART, "rounded-sm", "text-[0.8125rem]");
     const [name, sub] = Array.from(text?.children ?? []);
-    expect(name).toHaveClass(`text-[length:${rem(0.875)}]`);
-    expect(sub).toHaveClass(`text-[length:${rem(0.8125)}]`);
-    expect(count).toHaveClass(`text-[length:${rem(0.8125)}]`);
+    expect(name).toHaveClass("text-sm");
+    expect(sub).toHaveClass("text-[0.8125rem]");
+    expect(count).toHaveClass("text-[0.8125rem]");
+    expect(row.outerHTML).not.toMatch(/--row-rem/);
   });
 
   it("are the same in the skeleton's rows", () => {
@@ -334,13 +334,14 @@ describe("row parts", () => {
     renderAt("/", <TopList kind="tracks" timeframe={month} />);
     const art = card("Top tracks").querySelector("[data-skeleton='top-row']");
     const row = art?.closest("li");
-    expect(row).toHaveClass(`gap-[${rem(0.75)}]`, `px-[${rem(0.25)}]`);
-    expect(row?.querySelector("[data-rank]")).toHaveClass(`w-[${rem(1.25)}]`);
-    expect(art).toHaveClass("size-[var(--row-art,2.5rem)]");
+    expect(row).toHaveClass("gap-3", "px-1");
+    expect(row?.querySelector("[data-rank]")).toHaveClass("w-5");
+    expect(art).toHaveClass(ART, "rounded-sm");
     const [name, sub] = Array.from(art?.nextElementSibling?.children ?? []);
-    expect(name).toHaveClass(`h-[${rem(0.875)}]`);
-    expect(sub).toHaveClass(`h-[${rem(0.75)}]`);
-    expect(row?.lastElementChild).toHaveClass(`h-[${rem(0.75)}]`, `w-[${rem(2)}]`);
+    expect(name).toHaveClass("h-3.5");
+    expect(sub).toHaveClass("h-3");
+    expect(row?.lastElementChild).toHaveClass("h-3", "w-8");
+    expect(row?.outerHTML).not.toMatch(/--row-rem/);
   });
 });
 

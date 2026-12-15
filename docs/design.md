@@ -278,15 +278,13 @@ labelled), its first column sticky.
   the "Show more" dialog's three columns every row is a sixth of a column and the 8 px under the art (67.4 px at
   1920 × 930, 71.2 px at 2560 × 1300; "Show more"). Hover
   `surface-2`.
-- **In the "Show more" dialog** (owner, 2026-12-15, review 11), from 1024 px, the rows are the overview's rows
-  scaled up with their height: a square thumbnail 0.8 × the row (2.5–4 rem; 57.1 px in a 71.3 px row at
-  1920 × 930), vertically centred, and the rank, name, sub-line, plays, initials, gap and padding the overview's
-  track-row sizes × row / 56 px (the overview's track rows are 55.6 px at 1920 px; the row clamped to 56–80 px, so
-  never smaller than the overview's): at 1920 × 930 name 17.8 px, sub-line and plays 16.6 px, rank 15.3 px in
-  25.5 px, gap 15.3 px, padding 5.1 px. The thumbnail keeps radius `sm`. Measured on the overview: the top tracks'
-  thumbnail is 0.72 of its row (0.69 at 2560 px), the artists' and albums' 0.83; 0.8 is the owner's target between
-  them. In container units (the rows follow the dialog's body); the skeleton's rows take the same sizes. On the
-  overview and below 1024 px (phones) the sizes are unchanged. (index.css: `--row-art`, `--row-rem`.)
+- **In the "Show more" dialog** (owner, 2026-12-15, review 12; replacing review 11's rows scaled with their
+  height), from 1024 px, the rows keep the overview's track-row text, gap and padding exactly (rank 12 px, name
+  14 px, sub-line and plays 13 px, gap 12 px, padding 4 px); only the thumbnail is larger, a 46 px square
+  (`--row-art`, index.css), vertically centred: a bit bigger than the overview's 40 px, a smaller share of the row
+  (0.68 of a 67.4 px row at 1920 × 930; the overview's: 0.72 of its top tracks' rows, 0.83 of its artists' and
+  albums'). The skeleton's rows take the same sizes. The #1 tile's overlaid text is the overview's #1 tile's (one
+  component). On the overview and below 1024 px (phones) the thumbnail is 40 px.
 - **Long names** (owner, 2026-12-15, review 9): a name or sub-line that doesn't fit keeps one line and ends in an
   ellipsis (CSS only: the text itself stays whole); its full text is in `title`, so a desktop shows it on hover, and
   screen readers read the whole text, once (the `title` adds no second announcement; e2e `home.spec.ts`). The lead
