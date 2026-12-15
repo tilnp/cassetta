@@ -3186,6 +3186,45 @@ Playwright tests, 376 web tests); `make docker-test` is green. No API change.
   timezone no-op is recorded under Maintenance for later.
 - **Next:** the owner's review of PR #12.
 
+#### Final review before the merge (2026-12-15)
+
+No new features, except the owner's stats order (added to this round). Each fix test first, one commit each.
+
+- [x] M1 `/code-review` over every commit since 971d632 (the redesign, owner reviews 1–7): five findings, three
+  accepted and fixed below, two recorded for the owner (open questions under the handoff).
+- [x] M2 the admin's top lists page past rank 500: `period.TopListLimit` gives the admin `NoTopListCap` (the viewer
+  still reports 500, one page; ADR-0012: the admin's charts are uncapped). Test: `TestAdminTopListsPagePastTheLimitMaximum`
+  (offset 500 of 520: 20 entries, total 520). Done: `make check` green.
+- [x] M3 the last 24 hours aren't cached (their key moved every second and pushed out entries that are read again).
+  Test: `TestCacheSkipsTheLast24Hours` (the warm all-time totals survive two such reads in a 1-entry cache). Done:
+  `make check` green.
+- [x] M4 signing in from Settings › Sign in while setup isn't done leads to setup (the page redirected to `next` and
+  unmounted the form before its setup check navigated). The page owns the login and holds the tab only at the
+  address the sign-in succeeded at. Tests: `SettingsPage.test.tsx` "goes straight to setup …" (visits exactly
+  Sign in, then setup) and "leads the admin on when the sign-in's next is Sign in itself" (from the second, short
+  `/code-review`). Done: `make check` green.
+- [x] M5 the all-time stats order (owner, final review): minutes, plays, tracks, average daily plays, artists, days
+  active, albums, longest streak; the longest streak bottom right in every layout (albums starts the 3-column last
+  row). Tests: `StatsBlock.test.tsx` (order, the 3-column offset on albums), e2e `home.spec.ts` (each layout's rows,
+  phones included); docs/design.md. Done: `make check` green. Replaces G2's order.
+- [x] M6 a short `/code-review` of M2–M5: the sign-in hold lasted while the page stayed mounted (fixed in M4's
+  second test), two stale comments fixed; the rest nits.
+- [x] M7 `/security-review` over 971d632..HEAD, focus on the sign-in routing (guest tabs, `?next=` and `safeNext`,
+  admin-only redirects, `/login`) and on what guests can request or see: no finding.
+- [x] M8 PR #12's description rewritten for the final state; `local/` cleaned (older screenshots, scripts and
+  screenshot databases deleted; 57–69 and `screens-m8b-review7.cjs` kept); `make docker-test` green.
+
+**Handoff (final review, 2026-12-15).** Both reviews are done: `/code-review` (three fixes, test first, plus the
+second pass) and `/security-review` (no finding). `make check` green (378 web tests, 133 Playwright tests),
+`make docker-test` green. PR #12's description matches the final state. The screenshots 57–69 predate M5's order.
+
+- **Open questions for the owner** (not fixed: ADR-0014 decides them):
+  - the average daily plays of `last-24-hours` divide by two days (the window's start day and today), as ADR-0014's
+    rule for a current period reads; the UI only asks for all-time streaks. Should the 24 hours count as one day?
+  - on a DST fall-back night the last 24 hours (a local wall-clock range) leave out, during the repeated hour,
+    listens from its first pass (their `local_ts` lies after now's). Accept, or read `listened_at` for this kind?
+- **Next:** the owner's review and merge of PR #12.
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
