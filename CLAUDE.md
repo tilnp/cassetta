@@ -44,6 +44,7 @@ when "enough" bugs were found.
 
 - Before every PR: run `/code-review` on the branch diff. Run `/security-review` too when the diff touches auth,
   sessions, import/upload, backup/restore, outbound HTTP, SQL, or guest visibility.
+- Run `make docker-test` before opening every PR (not only when the image changes).
 - On request ("review area X") or at the end of each iteration: a full-area review using the steps below.
 
 ### Steps (full-area review)
@@ -113,7 +114,7 @@ SQLite, React frontend, one Docker image. Start with [README.md](README.md), [do
 make check        # the gate before every push: refcheck, cfcheck (no raw format characters in tracked or untracked, not ignored files; no raw combining marks or format characters in Go string or rune literals), Go fmt/lint/tests (-race)/govulncheck, web format/lint/types/tests/audit
 make test         # Go + web tests
 make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part of make check
-make docker-test  # build the image and check it (needs Docker): before every PR that touches the image
+make docker-test  # build the image and check it (needs Docker): before opening every PR
 make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB, stats p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
