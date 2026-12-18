@@ -22,12 +22,17 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M6 | Sync with ListenBrainz | 1 | done | #7 |
 | M7 | Stats API | 1 | done | #8 |
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
-| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | in review | #12 |
-| M9 | Backup export/import, then LB user change | 2 | todo | |
-| M10 | Rewind | 2 | todo | |
-| M11 | Changes engine, editing UI, `cassetta rebuild` | 2 | todo | |
+| M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
+| I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | in progress | |
+| R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
-| M13+ | Themes, keyboard shortcuts, search, merge suggestions | 3 | todo | |
+| M9 | Backup export/import, then LB user change | 2 | todo | |
+| M10 | Rewind (starts once the owner has approved items in `local/rewind-ideas.md`) | 2 | todo | |
+| M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
+| Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
+| M11b | Editing UI (edit side panel, tray), admin panel (hidden items, merged items) | 2 | todo | |
+| Iter. 3 | Merge suggestions, themes, keyboard shortcuts, polish animations, maintenance | 3 | todo | |
+| M13 | Artist, album and track detail pages (admin only): an idea, not confirmed | – | idea | |
 
 ## Features
 
@@ -46,13 +51,15 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | Backup export + import | P1 | 2 | M9 | todo | |
 | Change LB user (keep / delete) | P1 | 2 | M9 | todo | |
 | Rewind (any period) | P1 | 2 | M10 | todo | |
-| Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11 | todo | |
-| `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11 | todo | |
+| Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
+| `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
 | Cover art proxy | P2 | 2 | M12 | todo | |
-| Themes (built-in presets, custom editor, contrast check) | P2 | 3 | M13+ | todo | |
-| Keyboard shortcuts (central registry, help overlay) | P2 | 3 | M13+ | todo | |
-| Search (admin only, ADR-0027) | P2 | 3 | M13+ | todo | |
-| Merge suggestions (same-MBID tier, fuzzy; `credits.mb_match`) and never-split suggestions (`resolve.Resolved.NeverSplitSuggestions`, ADR-0008) | P3 | 3 | M13+ | todo | |
+| Admin panel: hidden items, merged items | P1 | 2 | M11b | todo | |
+| Themes (built-in presets, custom editor, contrast check) | P2 | 3 | Iter. 3 | todo | |
+| Keyboard shortcuts (central registry, help overlay) | P2 | 3 | Iter. 3 | todo | |
+| Search (admin only, ADR-0027; the editing UI's entity picker) | P1 | 2 | Search | todo | |
+| Merge suggestions (same-MBID tier, fuzzy; `credits.mb_match`) and never-split suggestions (`resolve.Resolved.NeverSplitSuggestions`, ADR-0008) | P3 | 3 | Iter. 3 | todo | |
+| Artist, album and track detail pages (admin only) | P3 | later | M13 | idea (not confirmed) | |
 | Other importers (Spotify, Last.fm, Maloja) | P4 | later | | deferred | |
 
 ## M0 Foundations (done, PR #1 merged 2026-12-04)
@@ -2265,10 +2272,7 @@ it; "ft." does not ("Ft. Lauderdale"); keys and ADR-0010 unchanged. Q33: "heard 
 - [x] graphify (local codebase knowledge graph): `.graphifyignore` keeps `local/`, `.env` and runtime data out of
       its input, `graphify-out/` is gitignored, and CLAUDE.md says when to query and refresh the graph. Done when a
       full rebuild has no node from `local/`, `.env` or `/data/` and `make check` passes
-- [ ] Performance, later (owner, 2026-12-15; not now): setting the timezone to the value it already has must not
-      rebuild `local_ts`. Check both paths: the settings update (`PUT` timezone) is a no-op when the zone is
-      unchanged, and startup, which already compares the rules' fingerprint, skips the rebuild when the zone and its
-      rules are unchanged (verify). Test: saving the same zone twice causes no rebuild and no `db_generation` bump
+- Moved to iteration 3's maintenance items (2026-12-18): the timezone no-op (owner, 2026-12-15).
 
 ## M8 Frontend, iteration 1
 
@@ -3525,43 +3529,101 @@ Playwright tests), `make docker-test` green on 723ed5a. No API change; phones an
   force-pushed with `--force-with-lease` (the owner's go-ahead); PR #12 targets `main` again, rebaseable.
 - **Next:** the owner rebase-merges PR #12.
 
+## Iteration 1 review
+
+The end-of-iteration-1 full-area review (CLAUDE.md, "Bug and code review procedure"), branch
+`chore/iteration-1-review`: findings only, no fixes yet. The results follow below.
+
+## R1 Release readiness and repo cleanup
+
+Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 review and before iteration 2.
+
+- [ ] **Tracking in GitHub issues.** From then on, one issue per open finding, task or idea; labels `bug`,
+      `security`, `feature`, `docs`, `chore`; one GitHub milestone per iteration. docs/TODO.md keeps only the plan
+      and links to the issues. CLAUDE.md's workflow (session scope, handoffs, review findings) says so in the same
+      change. Done when the labels and milestones exist, every open item here has its issue, and CLAUDE.md is updated.
+- [ ] **Versioning and releases.** SemVer and git tags; `CHANGELOG.md` (Keep a Changelog); GitHub Releases with
+      notes; a container image (e.g. ghcr.io) built and published for each release, so others can run it. Done when
+      a tag builds and publishes the image and its release notes, and the published image passes `make docker-test`'s
+      checks.
+- [ ] **License** (the owner's decision): choose and add a `LICENSE` before the repo goes public. The code adapted
+      from Koito is MIT and keeps its notice; license headers or a `NOTICE` file if the chosen license needs them.
+- [ ] **Docs for users.** README rewrite (what it is, screenshots, quick start); `docs/deploy.md` (a Docker and
+      compose example, reverse proxy including Nginx Proxy Manager, environment variables, backups, upgrades);
+      `docs/testing.md` (`make check`, e2e, `make docker-test`); `CONTRIBUTING.md`; `SECURITY.md` (how to report a
+      vulnerability).
+- [ ] **GitHub repo setup.** Description, topics, website, social preview; issue and PR templates; branch protection
+      on `main`.
+- [ ] **Visibility checklist** before the repo goes public: no secrets or personal data anywhere in the history (scan
+      the full history, not only the tree); no references to the private predecessor project (`make refcheck` checks
+      the tree, the history scan the rest); the README's screenshots use demo data, not the owner's listens.
+
 ## Iterations 2 and 3
 
-Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order and the tests
-already known:
+Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). Order (owner,
+2026-12-18) and the tests already known:
 
-- **M9 backup export/import, then the LB user change.** Backup format version 1 and a restore test; restore takes
-  the job lock, runs `ANALYZE` and bumps `db_generation` above the replaced database's (it only grows: the stats
-  cache treats an older generation as a stale read, M7). From M9 on, every milestone that adds or changes a table
-  bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
-  removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
-  that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog.
-- **M10 Rewind.** Guests (owner, 2026-12-14, replacing 2026-12-13's shared periods): a guest's Rewind uses the
-  guest access *Rewind periods* (calendar year, month, week, day; defaults year and month), separate from the
-  overview's rolling periods (ADR-0014 amendment 2026-12-14); a guest sees the Rewind item when those include one,
-  and `GET /api/viewer` gains a `rewind` field then, spec first with the Rewind endpoint (not before: nothing
-  dead). Every Rewind section that reveals daily habits (listening clock, weekdays,
-  top days, streak dates) is its own toggle under *Revealing details*, off by default, enforced in the service like
-  `guest_heatmap`. Its credits and titles follow ADR-0012. What goes into Rewind: the owner's choice from
-  `local/rewind-ideas.md` (2026-12-13).
-- **M11 changes engine, editing UI, `cassetta rebuild`.** Its migration adds `changesets`, `changes` and
-  `track_release_rules`. Apply takes the job lock and re-warms the all-time totals. Slices op by op, including move
-  track to release, each op's constraint collisions first, then the random-merge property test. Collision tests for
-  `track_release_rules` (ADR-0011): a primary-key clash keeps the target's rule and drops the source's; a rule that
-  becomes A → A is deleted; creating a rule collapses chains to the final target; a move that would form a cycle is
-  rejected when staged. Rebuild takes the job lock, runs `ANALYZE`, bumps `db_generation`; the incremental ==
-  rebuilt test includes re-mapped listens and the orphan cleanup. Split-off of a track must separate listens of one primary
-  artist and title by co-artist (ADR-0009's known limitation: David Guetta's two "Together" songs); a test pins it.
-- **M12 cover art** (the `e2e` build adds `CASSETTA_E2E_CAA_BASE_URL`).
-- **Then** themes, keyboard shortcuts, search (admin only, ADR-0027 amendment 2026-12-13: no guest toggle, every
-  operation admin-only and in `TestEveryOperationIsGuarded`'s admin set; incl. `search_keys` for short queries),
-  merge suggestions.
-- **Later polish (iteration 3)** (owner, 2026-12-15):
+### Iteration 2
+
+1. **M12 cover art** (moved to the front, owner 2026-12-18; ADR-0022): the `e2e` build adds
+   `CASSETTA_E2E_CAA_BASE_URL`.
+2. **M9 backup export/import, then the LB user change.** Backup format version 1 and a restore test; restore takes
+   the job lock, runs `ANALYZE` and bumps `db_generation` above the replaced database's (it only grows: the stats
+   cache treats an older generation as a stale read, M7). From M9 on, every milestone that adds or changes a table
+   bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
+   removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
+   that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog.
+3. **M10 Rewind.** Starts only once the owner has approved items in `local/rewind-ideas.md` (2026-12-18); what goes
+   into Rewind is the owner's choice from that file (2026-12-13). Guests (owner, 2026-12-14, replacing 2026-12-13's
+   shared periods): a guest's Rewind uses the guest access *Rewind periods* (calendar year, month, week, day;
+   defaults year and month), separate from the overview's rolling periods (ADR-0014 amendment 2026-12-14); a guest
+   sees the Rewind item when those include one, and `GET /api/viewer` gains a `rewind` field then, spec first with
+   the Rewind endpoint (not before: nothing dead). Every Rewind section that reveals daily habits (listening clock,
+   weekdays, top days, streak dates) is its own toggle under *Revealing details*, off by default, enforced in the
+   service like `guest_heatmap`. Its credits and titles follow ADR-0012.
+4. **M11a changes engine, edit ops, Apply, `cassetta rebuild` (backend).** Its migration adds `changesets`,
+   `changes` and `track_release_rules`. Apply takes the job lock and re-warms the all-time totals (M7's handoff:
+   Apply's warm-up, like the import's and the sync's, runs after the job lock is released). Slices op by op
+   (rename, merge, hide, exclude, split off, set album artist, move track to release), each op's constraint
+   collisions first, then the random-merge property test. Collision tests for `track_release_rules` (ADR-0011): a
+   primary-key clash keeps the target's rule and drops the source's; a rule that becomes A → A is deleted; creating a
+   rule collapses chains to the final target; a move that would form a cycle is rejected when staged. Rebuild takes
+   the job lock, runs `ANALYZE`, bumps `db_generation`; the incremental == rebuilt test includes re-mapped listens
+   and the orphan cleanup. Split-off of a track must separate listens of one primary artist and title by co-artist
+   (ADR-0009's known limitation: David Guetta's two "Together" songs); a test pins it.
+5. **Search** (needed as the editing UI's entity picker): admin only (ADR-0027 amendment 2026-12-13: no guest toggle,
+   every operation admin-only and in `TestEveryOperationIsGuarded`'s admin set; incl. `search_keys` for short
+   queries).
+6. **M11b editing UI and admin panel.** The edit side panel and the staged tray (ADR-0011: preview in a SAVEPOINT,
+   Apply final after a `VACUUM INTO` snapshot), on M11a's API and Search's picker; the admin panel lists hidden
+   items and merged items.
+
+### Iteration 3
+
+- **Merge suggestions** (same-MBID tier, fuzzy; `credits.mb_match`) and never-split suggestions
+  (`resolve.Resolved.NeverSplitSuggestions`, ADR-0008).
+- **Themes** (built-in presets, custom editor, contrast check).
+- **Keyboard shortcuts** (central registry, help overlay).
+- **Polish animations** (owner, 2026-12-15):
   - Custom range inputs slide/fade in to the right of the Custom button when it's selected; skipped under
     prefers-reduced-motion.
   - Overview animations: all-time stat numbers count up from 0 on load; heatmap squares appear column by column from
     left to right. Both skipped under prefers-reduced-motion, and they must not break the skeleton-geometry or fit
     tests.
+- **Maintenance:**
+  - [ ] Timezone no-op (owner, 2026-12-15, moved from Maintenance): setting the timezone to the value it already
+        has must not rebuild `local_ts`. Check both paths: the settings update (`PUT` timezone) is a no-op when the
+        zone is unchanged, and startup, which already compares the rules' fingerprint, skips the rebuild when the
+        zone and its rules are unchanged (verify). Test: saving the same zone twice causes no rebuild and no
+        `db_generation` bump.
+  - [ ] The suspected Playwright flake G5 (M8b owner review 2: one failure under `make check` on 2026-12-13, not
+        reproduced in 2,078 repeated runs): if it shows again, keep the whole failing output, name the spec, fix it
+        test first. Done when it has a named cause and fix, or a further `--repeat-each=30` run stays green.
+
+### Later: an idea, not confirmed
+
+- **M13 artist, album and track detail pages (admin only)** (owner, 2026-12-18): the last milestone of the plan,
+  only if the owner confirms it. Admin only like every statistics page past the overview and Rewind (ADR-0012).
 
 ## Open questions
 
