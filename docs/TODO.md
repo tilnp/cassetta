@@ -3586,7 +3586,7 @@ defined on 2026-12-18.
 | Area | Finding | Severity | Confidence |
 |---|---|---|---|
 | A1 startup, CLI, config, health | `CASSETTA_TRUSTED_PROXIES` accepts an IPv4-mapped CIDR (`::ffff:10.0.0.0/104`) that never matches, so the proxy isn't trusted and all clients share one login backoff (`internal/config/config.go:209`) | minor | 45 |
-| A1 startup, CLI, config, health | `serve` on a database migrated by a newer version (image rolled back) still seeds settings, cleans up, syncs and imports with the old SQL, only `/readyz` is 503; whether it must refuse to start is the owner's decision (`cmd/cassetta/main.go:218`) | minor | 40 |
+| A1 startup, CLI, config, health | `serve` on a database migrated by a newer version (image rolled back) still seeds settings, cleans up, syncs and imports with the old SQL, only `/readyz` is 503; **Decided (owner, 2026-12-20): it refuses to start (ADR-0029)**, fix phase (`cmd/cassetta/main.go:218`) | minor | 40 |
 | A1 startup, CLI, config, health | `healthcheck` with `CASSETTA_LISTEN_ADDR=[::]:8080` dials only `[::1]`, so a container without IPv6 loopback is reported unhealthy (`cmd/cassetta/healthcheck.go:61`) | minor | 40 |
 | A1 startup, CLI, config, health | SIGTERM during startup (e.g. in a migration) logs an error and exits 1 instead of a clean stop (`cmd/cassetta/main.go:101`) | minor | 40 |
 | A1 startup, CLI, config, health | `serve`, `healthcheck` and `version` silently ignore extra arguments: `serve --listen-addr 127.0.0.1:9090` listens on the default address on all interfaces (`cmd/cassetta/main.go:68`; also `fakelb_e2e.go:32`) | minor | 40 |
@@ -3608,7 +3608,7 @@ defined on 2026-12-18.
 | A4 auth, passwords, sessions | none | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) | major | 80 |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) | major | 70 |
-| A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; a fix changes key output (ADR-0010: version bump or owner decision) (`internal/domain/keys/feat.go:128`) | minor | 80 |
+| A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; **decided (owner, 2026-12-20): fix it, still key version 1 (ADR-0010 amendment)**, in `fix/a5-keys` (`internal/domain/keys/feat.go:128`) | minor | 80 |
 | A5 identity keys, credits, resolution | An artist separator with a no-break space or an invisible character (`A,\u00a0B`) doesn't split (`internal/domain/credits/split.go:132`; ADR-0008 lists the separators literally, and M2's review dropped it at 25) | minor | 25 |
 | A6 listens, local time, timeframes, guest periods | With the heatmap off for guests, one visit can still isolate a single day by subtracting two allowed periods: on 2026-12-31 the month minus the last 30 days is the plays of 1 December, and the last 365 days against a year work the same way; with `week` also on, a month minus its whole weeks does it for past months. ADR-0012 says single days are hidden from a single visit; the API accepts the calendar kinds outside Rewind too. **Accepted, docs fix (owner, 2026-12-20):** ADR-0012 corrected (amendment 2026-12-20); a hint in the guest access settings follows (fix phase) (`internal/services/period/period.go:79`) | minor | 55 |
 | A6 listens, local time, timeframes, guest periods | A `guest_timeframes` setting of JSON `null` (a hand edit or a future restore) reads as an empty list (a guest gets a 403, the viewer an empty list) instead of failing as malformed with a logged 500, as the boolean guest settings do (`internal/services/period/period.go:97`; also `internal/services/settings/read.go:72`) | minor | 35 |
@@ -3640,6 +3640,24 @@ defined on 2026-12-18.
   (`internal/services/settings/seed.go:33`) and the settings form's fallback turn the heatmap on;
   `timeframe.DefaultGuestKinds` (`internal/domain/timeframe/timeframe.go:34`) has neither `day` nor `last-24-hours`.
 
+- **A newer schema (question 41): `serve` refuses to start**, with an error naming both schema versions and no
+  override flag (ADR-0029).
+- **The A5 dash bug (question 42): fixed now**, in one PR with the hidden-artist leak. Key version 1 stays, existing
+  keys aren't recomputed and the golden table is re-pinned (ADR-0010 amendment 2026-12-20, a pre-v0.1.0 exception).
+
+### Fix phase: PRs planned so far
+
+Nothing here is implemented yet. Each fix is a slice: failing test → fix → `make check` green.
+
+- [ ] **`fix/a5-keys`**: the two `domain/keys/feat.go` findings.
+  - [ ] Hidden-artist leak (security, major): `keys.WithoutFeats` drops every feat. form in the finding, for guests'
+        display; keys and credits don't change (the ADR-0010 amendment covers only the dash titles). Test: each form in
+        the finding, through `WithoutFeats` and a guest's top tracks.
+  - [ ] Dash bug: `(feat. X) - (feat. Y) - Song` has the key of `Song`, and a guest sees `Song`; still key version 1,
+        golden table re-pinned. Test: two and three leading parts, each dash variant, a dash of the title's own kept.
+- [ ] **`serve` refuses a newer schema** (ADR-0029, the A1 finding), in the PR for A1's area. Test: a database one
+      version ahead → exit 1, both versions in the log line, no data changed; the same and an older version start.
+
 ### Fix phase: docs items
 
 Done after the review, with the fixes (Handoff, below):
@@ -3649,17 +3667,22 @@ Done after the review, with the fixes (Handoff, below):
 - [ ] **Hint in the guest access settings** (the A6 finding): one short sentence that turning off Day hides the
       per-day page, but a day's activity can still be worked out by comparing periods (ADR-0012 amendment 2026-12-20);
       `docs/design.md` (Guest access) in the same change. Test: `GuestAccessCard.test.tsx` finds the hint.
+- [ ] **`docs/deploy.md`, upgrading** (ADR-0029): stop Cassetta and copy the database before an upgrade (with
+      `cassetta.db-wal` if it is still there), and how to go back: the old image with that copy. The file doesn't exist
+      yet: this item creates it with that section, and R1 writes the rest. README links to it. Done when both are in.
+
+M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's plan below).
 
 ### Handoff (2026-12-20)
 
-- **Done:** the results moved here from R1; the 18 area definitions; open question 41 (pending, not implemented);
+- **Done:** the results moved here from R1; the 18 area definitions; open question 41 (since answered, above);
   areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5); then A6 and A7
   the same way: 7 findings, 1 of them major (A7); then A8 and A9: 9 findings, 1 of them major (A9); the owner's
-  decisions on A6 and the guest defaults (above). The A5 hidden-artist leak is marked as security. No code changed.
+  decisions (above). The A5 hidden-artist leak is marked as security. No code changed.
 - **Next:** areas A10, A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
   lines: split it into two reviewers by package and record the split there). Fixes come after the review, in separate
   PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
-- **Open for the owner:** question 41; whether the A5 dash fix may change key output (ADR-0010).
+- **Open for the owner:** nothing: question 41 and the A5 dash fix (question 42) were answered on 2026-12-20.
 
 ## R1 Release readiness and repo cleanup
 
@@ -3699,7 +3722,8 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
    cache treats an older generation as a stale read, M7). From M9 on, every milestone that adds or changes a table
    bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
    removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
-   that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog.
+   that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog. The docs
+   describe restoring a backup made before the upgrade as the way back from one (ADR-0029): `docs/deploy.md`.
 3. **M10 Rewind.** Starts only once the owner has approved items in `local/rewind-ideas.md` (2026-12-18); what goes
    into Rewind is the owner's choice from that file (2026-12-13). Guests (owner, 2026-12-14, replacing 2026-12-13's
    shared periods): a guest's Rewind uses the guest access *Rewind periods* (calendar year, month, week, day;
@@ -3805,4 +3829,5 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 38 | The average daily plays of `last-24-hours` divide by two days (the window's start day and today), as ADR-0014's rule for a current period reads. Count the 24 hours as one day? | A rolling window divides by its length: the last 24 hours 1, the last 7, 30 and 365 days 7, 30, 365; "days so far" only for calendar periods (owner, 2026-12-15; ADR-0014 amendment). Found by M8b's final `/code-review` | settled |
 | 39 | On a DST fall-back night the last 24 hours (a local wall-clock range) leave out, during the repeated hour, listens from its first pass (their `local_ts` lies after now's). Accept, or read `listened_at` for this kind? | Accepted as a limit, no code change (owner, 2026-12-15; ADR-0014 amendment). Found by M8b's final `/code-review` | settled |
 | 40 | A custom range that includes today: divide its average daily plays by its days up to today (as a calendar period), or by all its days? | Its days up to today, like a calendar period (owner, 2026-12-15; ADR-0014 amendment). From owner review 8's handoff | settled |
-| 41 | Schema newer than binary (rollback), see A1 finding cmd/cassetta/main.go:218 | Proposed: serve refuses to start with a clear error naming both schema versions; ADR + document restore-from-backup as the rollback path in M9. | pending (owner); do not implement |
+| 41 | Schema newer than binary (rollback), see A1 finding cmd/cassetta/main.go:218 | `serve` refuses to start, with a clear error naming both schema versions; no override flag (owner, 2026-12-20; ADR-0029). Rollback: the database copied before the upgrade; from M9 on, a backup restored. Implemented in the fix phase | settled |
+| 42 | The A5 dash fix changes key output: `(feat. X) - (feat. Y) - Song` gets the key of `Song` instead of `- song`. Keys are stored (`track_keys`, which `listens.track_id` depends on), ADR-0010/0028 ask for a version bump and `cassetta rebuild`, and that command only arrives with M11a. How are existing keys recomputed? | Not at all: key version 1 stays, the golden table is re-pinned; nothing is deployed and no database needs keeping (as question 23). A pre-v0.1.0 exception; from v0.1.0 on ADR-0010/0028 apply as written (owner, 2026-12-20; ADR-0010 amendment). Fixed in `fix/a5-keys` | settled |
