@@ -7,7 +7,7 @@ import (
 )
 
 var (
-	// featGroup is the content of a bracketed feat. part: "feat. X", "feat X", "ft. X" or "featuring X".
+	// featGroup is the trimmed content of a bracketed feat. part: "feat. X", "feat X", "ft. X" or "featuring X".
 	featGroup = regexp.MustCompile(`(?i)^(?:feat\.?|ft\.|featuring)\s+(\S.*)$`)
 	// featInline starts an unbracketed feat. part: " feat. X", " ft. X" or " featuring X".
 	featInline = regexp.MustCompile(`(?i) (?:feat\.|ft\.|featuring) `)
@@ -36,7 +36,7 @@ func blankFeats(s string, leading bool) (b []byte, feats []string) {
 	}
 	var parts []part
 	for _, g := range topGroups(s) {
-		if m := featGroup.FindStringSubmatch(s[g[0]+1 : g[1]-1]); m != nil {
+		if m := featGroup.FindStringSubmatch(strings.TrimSpace(s[g[0]+1 : g[1]-1])); m != nil {
 			parts = append(parts, part{g[0], g[1], strings.TrimSpace(m[1])})
 		}
 	}
