@@ -3844,7 +3844,7 @@ Slices:
 - [x] Question 48 (A14b, deferred, confidence 40): `golden.NeedsEscape` escapes U+2212 MINUS SIGN (a dash to the
       fold) and U+201A (looks like ","), before the re-pin adds such inputs. Test: `NeedsEscape` of each is true and
       `Escape` writes them as `\u` escapes (`internal/testutil/golden/escape_test.go`). Fails today: both written raw.
-- [ ] The golden table re-pinned (`internal/domain/keys/testdata/`); the commit lists each changed row and why. Key
+- [x] The golden table re-pinned (`internal/domain/keys/testdata/`); the commit lists each changed row and why. Key
       version stays 1.
 - [ ] Pattern search: every caller of the feat. parser (`credits.TitleFeats`, `credits.Split`, `keys.WithoutFeats`
       for track and release titles a guest sees) checked against the new forms, each gap a slice with its own test.
