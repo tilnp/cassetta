@@ -53,6 +53,10 @@ func TestWithoutFeats(t *testing.T) {
 		{"Feature Presentation", "Feature Presentation"},
 		{"Featuringly", "Featuringly"},
 		{"feat Hidden", "feat Hidden"}, // unbracketed, "feat" needs its dot, as inline (ADR-0010)
+		// Question 44: an unbracketed "feat" without a dot is a word, never a part.
+		{"A Feat of Strength", "A Feat of Strength"},
+		{"Little Feat", "Little Feat"},
+		{"Song feat Hidden", "Song feat Hidden"},
 		{"(feat. A) [ft. B]", ""},
 		{"(feat.\u200b Hidden)", ""},
 		// The key falls back to the whole title here (nothing is left once the tag goes too), the display doesn't.

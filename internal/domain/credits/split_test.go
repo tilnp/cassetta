@@ -206,6 +206,11 @@ func TestSplitFeatParts(t *testing.T) {
 		"(feat. Hush)":                  {"(feat. Hush)"},      // nothing left: the name stays whole
 		"feat. Hush":                    {"feat. Hush"},        // a leading part isn't one (as in a key)
 	})
+	// Question 44: an unbracketed "feat" without a dot splits nothing ("Little Feat" is one artist).
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Little Feat":     {"Little Feat"},
+		"Alpha feat Hush": {"Alpha feat Hush"},
+	})
 	// Only the parts' names are split by " & ": the rest's aren't.
 	checkSplit(t, credits.DefaultRules(), map[string][]string{"Simon & Garfunkel (feat. X & Y)": {"Simon & Garfunkel", "X", "Y"}})
 }
