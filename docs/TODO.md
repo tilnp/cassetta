@@ -23,7 +23,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M7 | Stats API | 1 | done | #8 |
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
-| I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | in progress | |
+| I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fixes next | |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -3562,7 +3562,7 @@ Lines are what a reviewer reads.
 | W1 web API layer and shell | `web/src/api/` (not `schema.d.ts`, generated), `web/src/components/`, `web/src/{main,App,AppRoutes}.tsx`, `web/src/{bootstrap,theme,format}.ts`, `web/index.html`, `web/vite.config.ts` | 1,426 | done 2026-12-18 |
 | W2 web sign-in, setup, settings, import, error pages | `web/src/features/{auth,setup,settings,import,errors}/` | 1,511 | done 2026-12-20 |
 | W3a web overview | `web/src/features/home/{HomePage,TimeframePicker,StatsBlock,Heatmap}.tsx`, `web/src/timeframes.ts` | 1,205 | done 2026-12-18 |
-| W3b web top lists, styles, e2e config | `web/src/features/home/{TopList,TopModal}.tsx`, `web/src/styles/index.css`, `e2e/playwright.config.ts`, `e2e/playwright.docker.config.ts`, `e2e/docker/smoke.spec.ts` | 903 | not done |
+| W3b web top lists, styles, e2e config | `web/src/features/home/{TopList,TopModal}.tsx`, `web/src/styles/index.css`, `e2e/playwright.config.ts`, `e2e/playwright.docker.config.ts`, `e2e/docker/smoke.spec.ts` | 903 | done 2026-12-20 |
 
 Files in no area:
 
@@ -3580,9 +3580,9 @@ A8, A7 and A10 are over the procedure's 1,500 lines (A2 and W2 by 15 lines or fe
 2026-12-18. A14 (2,684 lines as first counted, 2,453 by `wc -l` on 2026-12-20) was split by package on 2026-12-20:
 A14a the lint rules, A14b the rest.
 
-### Status (2026-12-18)
+### Status (2026-12-20): review complete
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 18 of 19 areas finished (A1, A2, A3, A5 to A11, A13, A14a, A14b and W2 on 2026-12-20, coverage manifests complete; A8 to A11 and W2 are under 2,000 lines, so one reviewer each, no split; A14 split into A14a and A14b); W3b not reviewed yet. W2's reviewer first read four of its nine ADRs only in part, then read them in full and re-checked the area (one more finding). The A1, A2, A3, A5 to A11 and W2 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). W2 met recorded findings only in new places (the W3a aria finding, in the sign-in form), not in worse forms; its missing guest access hint is the planned docs item, not a finding.
+- **Bug review complete (2026-12-20): all 19 areas** (the 18 defined, A14 split into A14a and A14b) reviewed by one fresh `bug-reviewer` each, coverage manifests complete; no area over 2,000 lines, so no further split. **89 findings: 0 critical, 5 major, 84 minor**; 33 at confidence 50 or more (all 5 major and 28 minor); A4 and A12 had none. One is marked security (the A5 hidden-artist leak, major). W2's reviewer first read four of its nine ADRs only in part, then read them in full and re-checked the area (one more finding). The findings come from reading the code: none has a failing test in the repo yet (the first three A5 findings were reproduced with throwaway tests on 2026-12-20, not committed). Recorded findings met again only in new places (W2: the W3a aria finding, in the sign-in form), not in worse forms; W2's missing guest access hint is the planned docs item, not a finding. W3b's port collision finding bears on the planned pre-push worktree check.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
@@ -3671,6 +3671,13 @@ A14a the lint rules, A14b the rest.
 | W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 |
+| W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 |
+| W3b web top lists, styles, e2e config | Top lists never refresh while the overview stays open: their query key has neither `today` nor the generation and nothing refetches them, so a rolling timeframe keeps yesterday's window after midnight and a scheduled sync's listens don't show until a remount (ADR-0014); the same for the totals, streaks and heatmap (`web/src/features/home/TopList.tsx:78`; also `HomePage.tsx:29`) | minor | 50 |
+| W3b web top lists, styles, e2e config | The e2e servers inherit the caller's environment: a `CASSETTA_ADMIN_PASSWORD_HASH_FILE` exported in the shell (e.g. after sourcing `.env`) makes `cassetta-e2e serve` refuse its config and the gate times out; `CASSETTA_TIMEZONE` changes the zone the tests assert against (`e2e/playwright.config.ts:71`) | minor | 40 |
+| W3b web top lists, styles, e2e config | A double click on "Show more top tracks" on a wide screen (1920 px) closes the dialog it just opened: the second click lands on the new backdrop (`web/src/features/home/TopModal.tsx:122`) | minor | 35 |
+| W3b web top lists, styles, e2e config | The Docker smoke test checks the counts as substrings: "New listens30" or "Plays300" also pass (`e2e/docker/smoke.spec.ts:37`; also `:40`, `:53`) | minor | 30 |
+| W3b web top lists, styles, e2e config | Fixed e2e ports (18080, 18081) make two gate runs on one machine collide, e.g. the planned pre-push worktree check next to a `make check` in the main checkout; it fails loudly, never passes wrongly (`e2e/playwright.config.ts:12`) | minor | 30 |
+| W3b web top lists, styles, e2e config | A cover placeholder's initials can be up to four letters (`ß` uppercases to `SS`) or half a grapheme (a flag); cosmetic, `aria-hidden` (`web/src/features/home/TopList.tsx:96`) | minor | 25 |
 
 ### Owner decisions (2026-12-20)
 
@@ -3770,7 +3777,11 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
   areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5); then A6 and A7
   the same way: 7 findings, 1 of them major (A7); then A8 and A9: 9 findings, 1 of them major (A9); then A10 and
   A11: 10 findings, all minor and below confidence 50; the owner's decisions (above). The A5 hidden-artist leak is marked as security. No code changed.
-- **Next:** areas W2 and W3b, with fresh reviewers and the definitions above. A13 was reviewed on
+- **Then (2026-12-20):** question 44 and the CI plan decided (above, and R1); W2 reviewed (8 findings, all minor,
+  3 at confidence 50 or more) and W3b (7 findings, all minor, 2 at 50 or more). **The review is complete**; totals in
+  the status above.
+- **Next:** the fix phase: plan the PRs for the remaining findings at confidence 50 or more (and the two accepted
+  below it), grouped by area, each fix starting with its failing test (step 5 of the procedure). A13 was reviewed on
   2026-12-20: 2 findings, both minor and below confidence 50; A14a the same day: 6 findings, all minor, two at
   confidence 50 or more (the layer test misses build-tagged files; the zone lint misses `.Local()`); A14b the same
   day: 12 findings, 1 major (the pre-push hook checks the working tree, not the commits pushed), 6 at confidence 50
