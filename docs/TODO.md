@@ -3685,6 +3685,13 @@ A14a the lint rules, A14b the rest.
 - **An undecodable LB listen (A10, confidence 35): accepted.** Skipped, logged, counted in the sync status (ADR-0017
   amendment 2026-12-20).
 - **IPv4-mapped trusted proxies (A1, confidence 45): accepted** for fixing.
+- **Unbracketed "feat" without a dot (question 44): never splits**, neither artist names nor titles: "Little Feat"
+  and "A Feat of Strength" would be false positives. Only "feat." and the bracketed forms split; a rare real case is
+  fixed with M11's edits.
+- **The pre-push hook (A14b, major): CI is the real gate, later.** R1 adds it as one of its last items, just before the
+  repo goes public: while the repo is private, GitHub's Free plan gives 2,000 Actions minutes a month and no branch
+  protection; on a public repo standard runners are free. For now (fix phase) the pre-push hook runs the checks on a
+  clean checkout of the pushed commits (a `git worktree`).
 - The two findings accepted below the confidence of 50 (ADR-0023) still start with a failing test.
 
 ### Fix phase: PRs planned so far
@@ -3701,7 +3708,10 @@ Nothing here is implemented yet. Each fix is a slice: failing test → fix → `
   - [ ] Feat. parts in artist names (the A11 finding): "Alpha (feat. Hush)" is credited as Alpha and Hush. Test: the
         bracketed forms as `artist_name`, an `artist_names` entry and `release_artist_name`; with Hush hidden, a guest
         sees the name in none of the three top lists. If the fix-phase plan finds it too large, it gets its own PR,
-        still before v0.1.0. The plan also needs the answer to question 44.
+        still before v0.1.0.
+  - [ ] Unbracketed "feat" without a dot (question 44): no split, in artist names or titles. Test: golden cases
+        "Little Feat" (an artist name, one credited artist) and "A Feat of Strength" (a title, key and guest title
+        unchanged).
 - [ ] **`fix/import-hardening`**: input limits and cancellation for the four findings where a crafted or unusual export
       makes an import slow or large. The limits are set in the fix-phase plan (ADR-0018 in the same change).
   - [ ] A5, slow import (major): long `artist_names` and `mbid_mapping.artists` lists (`domain/credits/credit.go:31`).
@@ -3725,6 +3735,10 @@ Nothing here is implemented yet. Each fix is a slice: failing test → fix → `
       request, outlasts the deadline still store their outcome.
 - [ ] **`serve` refuses a newer schema** (ADR-0029, the A1 finding), in the PR for A1's area. Test: a database one
       version ahead → exit 1, both versions in the log line, no data changed; the same and an older version start.
+- [ ] **Pre-push hook checks the pushed commits** (the A14b major, `.githooks/pre-push:10`), in the PR for A14b's
+      area: the hook runs the checks on a clean checkout of each pushed commit range's tip (a temporary
+      `git worktree`), not on the working tree; CI replaces it as the real gate in R1. Test: `TestPrePushHook` with an
+      untracked file the code needs, and with `git push origin other-branch`: both fail the push.
 
 ### Fix phase: docs items
 
@@ -3754,8 +3768,7 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
   day: 12 findings, 1 major (the pre-push hook checks the working tree, not the commits pushed), 6 at confidence 50
   or more. Fixes come after the review, in separate
   PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
-- **Open for the owner:** question 44 (an unbracketed "feat" without a dot). Questions 41 to 43 were answered on
-  2026-12-20.
+- **Open for the owner:** none. Questions 41 to 44 were answered on 2026-12-20.
 
 ## R1 Release readiness and repo cleanup
 
@@ -3777,6 +3790,12 @@ Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 
       vulnerability).
 - [ ] **GitHub repo setup.** Description, topics, website, social preview; issue and PR templates; branch protection
       on `main`.
+- [ ] **CI (GitHub Actions)**, one of the last items, right before the repo goes public: `make check` on every PR;
+      `make docker-test` only on PRs into `main`; runs on PRs only, not on every push; concurrency with
+      cancel-in-progress; Go and npm caching; standard GitHub-hosted runners only, no self-hosted runner. Branch
+      protection on `main` then requires it. Why this late: while the repo is private, the Free plan has 2,000 Actions
+      minutes a month and no branch protection; on a public repo standard runners are free. Until then the pre-push
+      hook is the gate (owner, 2026-12-20). Done when a PR shows the check and `main`'s protection requires it.
 - [ ] **Visibility checklist** before the repo goes public: no secrets or personal data anywhere in the history (scan
       the full history, not only the tree); no references to the private predecessor project (`make refcheck` checks
       the tree, the history scan the rest); the README's screenshots use demo data, not the owner's listens.
@@ -3905,4 +3924,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 41 | Schema newer than binary (rollback), see A1 finding cmd/cassetta/main.go:218 | `serve` refuses to start, with a clear error naming both schema versions; no override flag (owner, 2026-12-20; ADR-0029). Rollback: the database copied before the upgrade; from M9 on, a backup restored. Implemented in the fix phase | settled |
 | 42 | The A5 dash fix changes key output: `(feat. X) - (feat. Y) - Song` gets the key of `Song` instead of `- song`. Keys are stored (`track_keys`, which `listens.track_id` depends on), ADR-0010/0028 ask for a version bump and `cassetta rebuild`, and that command only arrives with M11a. How are existing keys recomputed? | Not at all: key version 1 stays, the golden table is re-pinned; nothing is deployed and no database needs keeping (as question 23). A pre-v0.1.0 exception; from v0.1.0 on ADR-0010/0028 apply as written (owner, 2026-12-20; ADR-0010 amendment). Fixed in `fix/a5-keys` | settled |
 | 43 | By ADR-0008 "Alpha (feat. Hush)" as an artist name is one artist, so a guest sees Hush's name though Hush is hidden. Should artist names lose their feat. parts too? | Yes: split into separate credited artists by the parser titles use, under the pre-v0.1.0 exception (owner, 2026-12-20; ADR-0008 and ADR-0010 amendments). Planned in `fix/a5-keys`, or in its own PR before v0.1.0 | settled |
-| 44 | The A11 finding also names `Alpha feat Hush`: unbracketed, without a dot. The shared parser reads "feat" without a dot only inside brackets ("(feat X)"). Should " feat " split unbracketed too, in artist names only or in titles as well? | Needed for the `fix/a5-keys` plan | open |
+| 44 | The A11 finding also names `Alpha feat Hush`: unbracketed, without a dot. The shared parser reads "feat" without a dot only inside brackets ("(feat X)"). Should " feat " split unbracketed too, in artist names only or in titles as well? | No: an unbracketed "feat" without a dot splits neither artist names nor titles (false positives such as "Little Feat" or "A Feat of Strength"); only "feat." and the bracketed forms split. Rare real cases are fixed with M11's edits (owner, 2026-12-20). Golden cases for both examples in `fix/a5-keys` | settled |
