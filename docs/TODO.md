@@ -3560,7 +3560,7 @@ Lines are what a reviewer reads.
 | A14a lint rules | `internal/archtest/` (tests included, `testdata/` not) | 1,158 | done 2026-12-20 |
 | A14b build, hooks, image, test helpers | `internal/buildtest/` (tests included, `testdata/` not), `internal/synth/`, `internal/testutil/golden/`, `Makefile`, `Dockerfile`, `.dockerignore`, `.golangci.yml`, `.githooks/`, `scripts/docker-test.sh`, `web/embed.go` | 1,295 | done 2026-12-20 |
 | W1 web API layer and shell | `web/src/api/` (not `schema.d.ts`, generated), `web/src/components/`, `web/src/{main,App,AppRoutes}.tsx`, `web/src/{bootstrap,theme,format}.ts`, `web/index.html`, `web/vite.config.ts` | 1,426 | done 2026-12-18 |
-| W2 web sign-in, setup, settings, import, error pages | `web/src/features/{auth,setup,settings,import,errors}/` | 1,511 | not done |
+| W2 web sign-in, setup, settings, import, error pages | `web/src/features/{auth,setup,settings,import,errors}/` | 1,511 | done 2026-12-20 |
 | W3a web overview | `web/src/features/home/{HomePage,TimeframePicker,StatsBlock,Heatmap}.tsx`, `web/src/timeframes.ts` | 1,205 | done 2026-12-18 |
 | W3b web top lists, styles, e2e config | `web/src/features/home/{TopList,TopModal}.tsx`, `web/src/styles/index.css`, `e2e/playwright.config.ts`, `e2e/playwright.docker.config.ts`, `e2e/docker/smoke.spec.ts` | 903 | not done |
 
@@ -3582,7 +3582,7 @@ A14a the lint rules, A14b the rest.
 
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 17 of 19 areas finished (A1, A2, A3, A5 to A11, A13, A14a and A14b on 2026-12-20, coverage manifests complete; A8 to A11 are under 2,000 lines, so one reviewer each, no split; A14 split into A14a and A14b); W2, W3b not reviewed yet. The A1, A2, A3 and A5 to A11 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
+- Bug review: 18 of 19 areas finished (A1, A2, A3, A5 to A11, A13, A14a, A14b and W2 on 2026-12-20, coverage manifests complete; A8 to A11 and W2 are under 2,000 lines, so one reviewer each, no split; A14 split into A14a and A14b); W3b not reviewed yet. W2's reviewer first read four of its nine ADRs only in part, then read them in full and re-checked the area (one more finding). The A1, A2, A3, A5 to A11 and W2 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). W2 met recorded findings only in new places (the W3a aria finding, in the sign-in form), not in worse forms; its missing guest access hint is the planned docs item, not a finding.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
@@ -3661,6 +3661,14 @@ A14a the lint rules, A14b the rest.
 | A14b build, hooks, image, test helpers | `make check` never compiles the release configuration (default tags, `CGO_ENABLED=0`): go-test uses cgo and e2e-bin adds `-tags e2e`, so a `//go:build !cgo` file that doesn't compile passes until `make docker-test`; latent (`Makefile:43`) | minor | 20 |
 | W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
 | W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
+| W2 web sign-in, setup, settings, import, error pages | A failed full or range sync stopped by the vanished guard shows "5,000 removed" above "Failed: … nothing changed": the run's `vanished` counts the listens that would have gone (spec), but the counts line reads it as removed (ADR-0017) (`web/src/features/settings/SyncCard.tsx:48`) | minor | 70 |
+| W2 web sign-in, setup, settings, import, error pages | A manual sync before setup is done (no current account, 409) says "Another job is running … Try again when it ends", which never helps; an upload's 409 for no current account or a changed account says the same of uploads (`web/src/features/settings/SyncCard.tsx:79`; also `import/ImportSection.tsx:62`) | minor | 60 |
+| W2 web sign-in, setup, settings, import, error pages | "Schedule saved." stays after the admin changes the choices again without saving, so an unsaved choice reads as saved; `GuestAccessCard` clears it on a change; "Sync started." likewise stays after the run ended or failed (`web/src/features/settings/ScheduleForm.tsx:64`; also `SyncCard.tsx:131`) | minor | 60 |
+| W2 web sign-in, setup, settings, import, error pages | `/login?next=%2Flogin` keeps the admin on the sign-in form after a successful sign-in: `safeNext` accepts `/login` and the mounted page's redirect is skipped once `login.isSuccess` (`web/src/features/auth/LoginPage.tsx:16`, `next.ts:4`) | minor | 50 |
+| W2 web sign-in, setup, settings, import, error pages | A 400 on saving the schedule whose field error isn't `/intervalHours` (path `""`, rule `read` or `required`) shows nothing: the generic message needs an empty error list (`web/src/features/settings/ScheduleForm.tsx:25`) | minor | 45 |
+| W2 web sign-in, setup, settings, import, error pages | The sign-in error isn't linked to the password field (no `aria-invalid` or `aria-describedby`); a new place for the W3a aria finding (`web/src/features/auth/SignInForm.tsx:73`) | minor | 40 |
+| W2 web sign-in, setup, settings, import, error pages | One failed poll of the settings during a timezone rebuild replaces the card with the error view, which stops the polling; after "Try again" the end of the rebuild isn't noticed, so statistics and the viewer aren't invalidated; a failed background refetch also drops an unsaved guest access or schedule form (`web/src/features/settings/SettingsPage.tsx:77`, `TimezoneCard.tsx:45`) | minor | 35 |
+| W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 |
 
