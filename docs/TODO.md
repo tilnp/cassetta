@@ -3823,12 +3823,12 @@ Slices:
       grammar above; the pattern-search slice names `keys.WithoutFeats` (there is no `keys.TrackDisplay`) and the new
       caller `credits.Split`; question 48's `golden.NeedsEscape` slice added before the re-pin. docs/schema.md needs
       no change (`credits.title_feats` and `credit_artists` keep their shape).
-- [ ] The leak, one slice per form: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested
+- [x] The leak, one slice per form: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested
       or later part `(Remix feat. X)`, `feat.X`, `(feat. A)feat. X`, `feat. (X)`. Tests in
       `internal/domain/keys/{track,display}_test.go`: `keys.Track` gives the plain title's key and returns X as a
       feat. name, and `WithoutFeats` drops X. Fails today: the key keeps the part, X isn't returned, the guest title
       keeps X.
-- [ ] The leak end to end: with X hidden, a guest's top tracks show no title or credit with X for any of the forms
+- [x] The leak end to end: with X hidden, a guest's top tracks show no title or credit with X for any of the forms
       (a `services/stats` test with the guest viewer). Fails today.
 - [ ] The dash: `(feat. X) - (feat. Y) - Song`, also with three leading parts and each dash variant the keys accept,
       has the key of `Song` and a guest sees `Song`; a dash that is the title's own stays. Fails today: the key is
