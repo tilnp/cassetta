@@ -5,7 +5,7 @@
   [Amendment](#amendment-2026-12-13-what-a-guest-sees-besides-entities) and
   [Amendment](#amendment-2026-12-13-where-a-guest-sees-statistics)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-overview-redesign)) and 2026-12-20 (see
-  [Amendment](#amendment-2026-12-20-the-day-view-and-single-days))
+  [Amendment](#amendment-2026-12-20-the-day-timeframes-and-single-days))
 - **Date:** 2026-12-04
 
 ## Context
@@ -115,7 +115,7 @@ Owner decisions at the start of M8b.
   today's and yesterday's totals is yesterday's plays, and the like). The owner accepts this: no mitigation (such as
   delayed or rounded figures). (Corrected 2026-12-20: this said that single days are hidden from a single visit and
   that the settings need no hint; neither holds, see the
-  [amendment](#amendment-2026-12-20-the-day-view-and-single-days).)
+  [amendment](#amendment-2026-12-20-the-day-timeframes-and-single-days).)
 - **Accepted limit: the first listen's day.** The all-time average daily plays divides the plays by the days from
   the first listen's local day to today (ADR-0014), and a guest sees both the plays and the average, so plays ÷
   average gives that day, even with `guest_heatmap` off. The owner accepts this (open question 37, 2026-12-14): the
@@ -139,18 +139,20 @@ Owner decisions in the review of PR #12; they change the amendments of 2026-12-1
 - **Periods:** the guest access periods are now two groups, the overview's and Rewind's (ADR-0014 amendment of the
   same day); everything else about where a guest sees statistics, and the accepted limits, stays.
 
-## Amendment (2026-12-20): the day view and single days
+## Amendment (2026-12-20): the "Day" timeframes and single days
 
-Owner decisions on the iteration 1 review (area A6). They correct the differencing limit of 2026-12-13.
+Owner decisions on the iteration 1 review (area A6). They correct the differencing limit of 2026-12-13. (Corrected the
+same day: the first version took the owner's "day view" for a per-day page and named only Rewind's `day` kind.)
 
-- **Two separate settings.** The heatmap (`guest_heatmap`) and the day view are separate guest settings; neither
-  implies the other. The day view is the `day` kind in `guest_timeframes` (Rewind's "Day"; Rewind arrives with M10),
-  not a setting key of its own. The overview's "Day" is another kind, `last-24-hours`, also chosen separately.
-- **Defaults** for a new installation: the heatmap on, the day view off (as seeded since 2026-12-14; `last-24-hours`
-  is off too).
-- **What turning off the day view does:** it hides the per-day page, and the API refuses a guest the `day` kind. It
-  does **not** guarantee that a single day's activity, its totals or its top-list items, can't be derived by
-  differencing overlapping periods, within one visit or across visits. Within one visit, on 31 December the month minus
-  the last 30 days is 1 December. With the heatmap on, a guest sees each day's plays anyway.
+- **The "day view" is the overview's "Day" timeframe**, the last 24 hours (`last-24-hours`), one of the guest
+  timeframes the admin turns on or off (`guest_timeframes`). **Rewind's "Day" period** (`day`, M10) follows the same
+  rule. Each has its own checkbox; neither is a setting key of its own.
+- **Separate from the heatmap.** The heatmap (`guest_heatmap`) and the "Day" timeframes are separate guest settings;
+  none implies another.
+- **Defaults** for a new installation: the heatmap on, both "Day" timeframes off (as seeded since 2026-12-14).
+- **What turning off "Day" does:** the overview (or Rewind) doesn't offer it to a guest, and the API refuses a guest
+  that kind. For both, it does **not** guarantee that a single day's activity, its totals or its top-list items, can't
+  be derived by differencing overlapping periods, within one visit or across visits. Within one visit, on 31 December
+  the month minus the last 30 days is 1 December. With the heatmap on, a guest sees each day's plays anyway.
 - **Accepted limit:** the owner accepts this; the allowed periods stay as they are, with no mitigation. The guest
   access settings get a short hint that says so.
