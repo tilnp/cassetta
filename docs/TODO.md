@@ -3755,7 +3755,7 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 1 | `fix/a5-keys` | A5 hidden-artist leak, A5 dash, A11 artist names | 1 major (security), 2 minor | 20–25 | Opus | – |
 | 2 | `fix/pre-push-gate` | A14b pre-push, W3b e2e ports, A14b pre-commit ×2, A14b `docker-test.sh` hang | 1 major, 4 minor | 12–15 | Opus | question 46 |
 | 3 | `fix/job-finalization` | A9 a full sync stays `running`, A8 `ANALYZE` uses up the deadline | 1 major, 1 minor | 5–7 | Sonnet | – |
-| 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload | 2 major, 3 minor | 15–20 | Opus | question 45 (only if limits) |
+| 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload, the 10,240-byte listen limit, the total-size cap check | 2 major, 3 minor | 18–23 | Opus | question 45 (decided) |
 | 5 | `fix/http-core` | A2 ×4, A3 ×3 | 7 minor | 10–12 | Sonnet | – |
 | 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies; `docs/deploy.md` | 2 minor, docs | 7–9 | Sonnet | – |
 | 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go` | 4 minor | 7–9 | Sonnet | – |
@@ -3773,7 +3773,7 @@ Decided in this plan (the owner can overturn them in the PR review):
   golden re-pin (the ADR-0008 amendment allowed a PR of its own).
 - The A8 short upload goes into `fix/import-hardening` (the same service and upload path).
 - `fix/import-hardening` first fixes the algorithms (no O(n × m) or O(n²) work, no list of every spelling in memory).
-  A new import limit comes only with question 45's answer.
+  The one new import limit is question 45's 10,240-byte listen cap.
 - IPv4-mapped trusted proxies: startup refuses them, with a message to write the IPv4 form; the slice left the choice
   between refusing and translating to the plan. Refusing is one rule, rewrites nothing silently, and the message
   names the fix.
@@ -3885,7 +3885,7 @@ Docs: none expected; ADR-0017 already says the run stays ok and unreconciled.
 #### 4. `fix/import-hardening` (Opus; `/security-review`: import)
 
 Opus because of the design: bounded memory and a recount whose cost doesn't grow with the stored listens, without
-counter columns (ADR-0013), and whether any new limit is needed (question 45).
+counter columns (ADR-0013), and the one new limit (question 45: 10,240 bytes per listen).
 
 Findings:
 
@@ -3904,9 +3904,9 @@ Findings:
 Slices:
 
 - [ ] Plan check against ADR-0008, -0013, -0018 and -0025 and docs/schema.md; question 45's answer applied (owner,
-      2026-12-20: limits on per-field length and a listen's artist-list size from LB's documented limits, cited in
-      ADR-0018; an over-limit listen is skipped, logged without its content and counted in the import/sync status like
-      A10's undecodable listen. Values wait for the owner: see question 45).
+      2026-12-20, question 45: one limit, LB's documented `MAX_LISTEN_SIZE` of 10,240 bytes, cited in ADR-0018,
+      measured on `track_metadata` as submitted (compact JSON without `mbid_mapping` and the other fields LB adds
+      later); no per-field or artist-list limit).
 - [ ] Suggestions in O(n + m): a listen with 2,000 `artist_names` and 2,000 `mbid_mapping.artists` entries resolves
       within a fixed bound (`internal/domain/credits/credit_test.go`, like `keys/perf_test.go`; 1.1 s today); the
       same for many title feat. parts. The suggestions are unchanged (existing tests). Fails today.
@@ -3925,7 +3925,18 @@ Slices:
       half-closed one gets the 400 `read`, not `zip` (`internal/services/importexport/upload_test.go`,
       `internal/api/upload_test.go`). Fails today.
 
-Docs: ADR-0018 (the limits, citing LB's docs), the spec (the new status counter) and README; CLAUDE.md's `make bench` line if the bench
+- [ ] Re-measure the owner's real export before relying on the limit (`local/listenbrainz_tilnp_1796421579.zip`; a
+      throwaway script, nothing committed): measured once on 2026-12-20, 65,848 listens, largest submitted part 1,846
+      bytes, 0 over the cap. If any listen is over the cap at that point, stop and ask the owner.
+- [ ] A listen whose submitted `track_metadata` is over 10,240 bytes is skipped, logged without its content and
+      counted in the import and sync status, like A10's undecodable listen. Test: one listen of 10,240 bytes passes,
+      one of 10,241 is skipped and counted, on import and on sync; the mapping fields don't count (a listen with a
+      large `mbid_mapping` passes); the log line has no content. Fails today: no limit.
+- [ ] Total uncompressed zip size: check that the 4 GiB cap (ADR-0018) is enforced as the plan says, counted while
+      reading; add a cap only if it isn't. Test: a stream past the total aborts the import with no write. Passes
+      today if the cap holds; otherwise fails.
+
+Docs: ADR-0018 (the limit, citing LB's docs), the spec (the status counter) and README; CLAUDE.md's `make bench` line if the bench
 changes.
 
 #### 5. `fix/http-core` (Sonnet; `/security-review`: HTTP)
@@ -4127,9 +4138,7 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
   findings, failing tests, docs, commit estimates and models; every finding's PR or deferral in the table's last
   column. No code changed. This branch's PR (to `main`) carries the review and the plan.
 - **Next:** once this branch is merged, PR 1, `fix/a5-keys` (Opus), from `main`.
-- **Owner answers (2026-12-20):** 46 to 49 decided and applied to the plan above; 45 decided in principle (limits from
-  LB's documented values, over-limit listens skipped, logged and counted) but **its values are open**: LB documents
-  only a 10,240-byte cap per listen, no per-field or artist-list limit. Nothing else blocks; only PR 4's limit slice.
+- **Owner answers (2026-12-20):** questions 45 to 49 decided and applied to the plan above. Nothing blocks any PR.
 
 ## R1 Release readiness and repo cleanup
 
@@ -4286,7 +4295,7 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 42 | The A5 dash fix changes key output: `(feat. X) - (feat. Y) - Song` gets the key of `Song` instead of `- song`. Keys are stored (`track_keys`, which `listens.track_id` depends on), ADR-0010/0028 ask for a version bump and `cassetta rebuild`, and that command only arrives with M11a. How are existing keys recomputed? | Not at all: key version 1 stays, the golden table is re-pinned; nothing is deployed and no database needs keeping (as question 23). A pre-v0.1.0 exception; from v0.1.0 on ADR-0010/0028 apply as written (owner, 2026-12-20; ADR-0010 amendment). Fixed in `fix/a5-keys` | settled |
 | 43 | By ADR-0008 "Alpha (feat. Hush)" as an artist name is one artist, so a guest sees Hush's name though Hush is hidden. Should artist names lose their feat. parts too? | Yes: split into separate credited artists by the parser titles use, under the pre-v0.1.0 exception (owner, 2026-12-20; ADR-0008 and ADR-0010 amendments). Planned in `fix/a5-keys`, or in its own PR before v0.1.0 | settled |
 | 44 | The A11 finding also names `Alpha feat Hush`: unbracketed, without a dot. The shared parser reads "feat" without a dot only inside brackets ("(feat X)"). Should " feat " split unbracketed too, in artist names only or in titles as well? | No: an unbracketed "feat" without a dot splits neither artist names nor titles (false positives such as "Little Feat" or "A Feat of Strength"); only "feat." and the bracketed forms split. Rare real cases are fixed with M11's edits (owner, 2026-12-20). Golden cases for both examples in `fix/a5-keys` | settled |
-| 45 | `fix/import-hardening` fixes the algorithms (suggestions in O(n + m), the display-name winner without every spelling in memory, a recount that doesn't grow with the stored listens, a map for re-resolving). Is that enough, or should new fixed limits (ADR-0018) also cap a listen's lists (`artist_names`, `mbid_mapping.artists`, feat. parts per title), and if so, at what size, and is a listen over it rejected (counted as malformed) or cut? | **Owner, 2026-12-20:** add limits: a cap per field length and per listen's artist-list size, with values from ListenBrainz's documented listen-submission limits (cite the doc); an over-limit listen is skipped, logged and counted in the import/sync status, as A10's undecodable listen. **Still open:** LB documents only a whole-listen cap (`MAX_LISTEN_SIZE`, 10,240 bytes, [API constants](https://listenbrainz-server.readthedocs.io/en/latest/dev/api.html)) and 50 tags of 64 characters; no per-field or artist-list limit. Asked back (see the handoff). | open |
+| 45 | `fix/import-hardening` fixes the algorithms (suggestions in O(n + m), the display-name winner without every spelling in memory, a recount that doesn't grow with the stored listens, a map for re-resolving). Is that enough, or should new fixed limits (ADR-0018) also cap a listen's lists (`artist_names`, `mbid_mapping.artists`, feat. parts per title), and if so, at what size, and is a listen over it rejected (counted as malformed) or cut? | **Owner, 2026-12-20:** the only per-listen limit is ListenBrainz's documented `MAX_LISTEN_SIZE`, 10,240 bytes ([API constants](https://listenbrainz-server.readthedocs.io/en/latest/dev/api.html)), measured on `track_metadata` as submitted: compact JSON without `mbid_mapping` and the other fields LB adds afterwards. No per-field or artist-list limit. An over-limit listen is skipped, logged without its content and counted (A10's mechanism). PR 4 also checks the total uncompressed zip cap (ADR-0018 already sets 4 GiB; add one only if the code lacks it). **Measured on the owner's real export (2026-12-20):** 65,848 listens, none undecodable; the largest submitted part is 1,846 bytes (2,626 with `mbid_mapping`); **0 listens over the cap** under this measurement. | settled |
 | 46 | `fix/pre-push-gate` runs `make check` on a clean `git worktree` of each pushed tip. That checkout has no `web/node_modules` or `e2e/node_modules`. Install them there with `npm ci` on every push (exact lockfiles, slower: minutes per push), or reuse the main checkout's when the lockfiles are the same as the pushed commit's (faster, but not a fully clean checkout)? | **Owner, 2026-12-20:** reuse `node_modules` when the lockfile hash matches the pushed commit's, else `npm ci`. Applied in `fix/pre-push-gate`. | settled |
 | 47 | The overview's top lists, totals, streaks and heatmap are never asked again while the page stays open (W3b, confidence 50). How often should they refresh: (a) only when `today` changes (rolling windows move at midnight), (b) also when the window regains focus, (c) also every minute like the viewer (cheap: the cache is keyed by `db_generation`), or (d) when the API reports a new generation (a spec change)? | **Owner, 2026-12-20:** refetch the top lists, totals and heatmap when the tab becomes visible and every 15 minutes while it is visible; no fetches while it is hidden. Applied in `fix/web-views`. | settled |
 | 48 | Five deferred findings sit on the same lines as a planned fix. Fix them in that PR (each with its failing test, ADR-0023), or leave them as R1 issues? A2 `OPTIONS *` answered by net/http (45; with the `CONNECT` fix, `fix/http-core`); W3b a double click closes the dialog it opened (35; `TopModal.tsx:122`, `fix/web-views`); W3b the e2e servers inherit the caller's environment (40; `e2e/playwright.config.ts`, `fix/pre-push-gate`); A14b `golden.NeedsEscape` misses U+2212 and U+201A (40; before the re-pin in `fix/a5-keys`); A14a cfcheck reads the working tree (30; the pushed-commits hook in `fix/pre-push-gate` covers its push half) | **Owner, 2026-12-20:** include the five in their PR only if a failing test reproduces each one; otherwise they stay deferred (R1 issues). | settled |
