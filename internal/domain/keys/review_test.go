@@ -146,6 +146,17 @@ var featForms = []struct {
 	{"Song (Mix (feat. X)", "song (mix", []string{"X"}, "Song (Mix"},
 	{"Song (Remix （feat. X）)", "song (remix)", []string{"X"}, "Song (Remix)"},
 	{"Song feat. X) Y", "song) y", []string{"X"}, "Song) Y"}, // a closing bracket ends an unbracketed part
+	// A bracketed name: the part takes the group, and a name that is one whole group loses its brackets.
+	{"Song feat. (X)", "song", []string{"X"}, "Song"},
+	{"Song feat. [X & Y] - Remix", "song (remix)", []string{"X & Y"}, "Song - Remix"},
+	{"Song feat. (X) Remix", "song remix", []string{"X"}, "Song Remix"},
+	{"Song feat. (X", "song", []string{"X"}, "Song"},
+	{"Song feat.（X）", "song", []string{"X"}, "Song"},
+	{"Song (feat. (X))", "song", []string{"X"}, "Song"},
+	{"Song (feat. [X] )", "song", []string{"X"}, "Song"},
+	{"Song (feat. (X) & Y)", "song", []string{"(X) & Y"}, "Song"}, // not one whole group: kept as written
+	{"Song feat. ()", "song feat. ()", nil, "Song feat. ()"},      // nobody named
+	{"feat. (X) - Song", "feat. (x) (song)", nil, "Song"},         // leading: display only (question 32)
 }
 
 func TestFeatForms(t *testing.T) {
