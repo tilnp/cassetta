@@ -12,7 +12,7 @@ var (
 	featGroup = regexp.MustCompile(`(?is)^(?:feat\.\s*|(?:feat|ft\.|featuring)\s+)(\S.*)$`)
 	// featInline starts an unbracketed feat. part: "feat. X", "feat.X", "ft. X" or "featuring X" after a space, or
 	// after a closing bracket (a part right after a removed one: "(feat. A)feat. X").
-	featInline = regexp.MustCompile(`(?i)[ )\]](?:feat\.|ft\. |featuring )`)
+	featInline = regexp.MustCompile(`(?i)(?:[ )\]]|）|］)(?:feat\.|ft\. |featuring )`)
 	// featLeading starts an unbracketed feat. part at the start of a title, for display only (WithoutFeats,
 	// question 32): "feat. X", "feat.X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key
 	// ignores it (ADR-0010: an unbracketed part follows a word).
@@ -38,8 +38,8 @@ func blankFeats(s string, leading bool) (b []byte, feats []string) {
 	}
 	var parts []part
 	for _, g := range topGroups(s) {
-		if m := featGroup.FindStringSubmatch(strings.TrimSpace(s[g[0]+1 : g[1]-1])); m != nil {
-			parts = append(parts, part{g[0], g[1], strings.TrimSpace(m[1])})
+		if m := featGroup.FindStringSubmatch(strings.TrimSpace(s[g.from+g.open : g.to-g.close])); m != nil {
+			parts = append(parts, part{g.from, g.to, strings.TrimSpace(m[1])})
 		}
 	}
 	depth, stop := depths(s), stops(s)
@@ -52,8 +52,8 @@ func blankFeats(s string, leading bool) (b []byte, feats []string) {
 		}
 	}
 	for _, m := range featInline.FindAllStringIndex(s, -1) {
-		if s[m[0]] != ' ' {
-			m[0]++ // the closing bracket stays
+		if _, w := bracketAt(s, m[0]); w > 0 {
+			m[0] += w // the closing bracket stays
 		}
 		if m[0] < end || depth[m[0]] != 0 {
 			continue
@@ -143,17 +143,47 @@ func dropAdjacentDashes(b []byte, spans [][2]int) {
 	}
 }
 
+// Brackets, to the feat. parser: round and square, ASCII and fullwidth (U+FF08, U+FF09, U+FF3B, U+FF3D), nesting
+// together. Only the parser knows the fullwidth ones: tag groups (title.go) are ASCII.
+const (
+	opening = 1
+	closing = -1
+)
+
+// bracketAt returns whether a bracket starts at s[i] (opening, closing or 0) and its width in bytes.
+func bracketAt(s string, i int) (kind, width int) {
+	switch s[i] {
+	case '(', '[':
+		return opening, 1
+	case ')', ']':
+		return closing, 1
+	case 0xEF:
+		switch {
+		case strings.HasPrefix(s[i:], "（"), strings.HasPrefix(s[i:], "［"):
+			return opening, len("（")
+		case strings.HasPrefix(s[i:], "）"), strings.HasPrefix(s[i:], "］"):
+			return closing, len("）")
+		}
+	}
+	return 0, 0
+}
+
 // depths returns the bracket depth before each byte of s (and at len(s)).
 func depths(s string) []int {
 	d := make([]int, len(s)+1)
-	for i := 0; i < len(s); i++ {
-		d[i+1] = d[i]
-		switch s[i] {
-		case '(', '[':
-			d[i+1]++
-		case ')', ']':
-			d[i+1] = max(0, d[i]-1)
+	for i := 0; i < len(s); {
+		kind, w := bracketAt(s, i)
+		w = max(w, 1)
+		for j := i; j < i+w; j++ {
+			d[j+1] = d[i]
 		}
+		switch kind {
+		case opening:
+			d[i+w]++
+		case closing:
+			d[i+w] = max(0, d[i]-1)
+		}
+		i += w
 	}
 	return d
 }
@@ -165,7 +195,7 @@ func stops(s string) []int {
 	st[len(s)] = len(s)
 	for i := len(s) - 1; i >= 0; i-- {
 		st[i] = st[i+1]
-		if s[i] == '(' || s[i] == '[' {
+		if kind, _ := bracketAt(s, i); kind == opening {
 			st[i] = i
 		}
 		for _, d := range dashes {
@@ -177,27 +207,29 @@ func stops(s string) []int {
 	return st
 }
 
-// topGroups returns the [start, end) spans of s's top-level bracket groups, brackets included. Round and square
-// brackets nest together; an unclosed group ends the scan.
-func topGroups(s string) [][2]int {
-	var out [][2]int
-	depth, start := 0, 0
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case '(', '[':
+// group is a bracket group's [from, to) span, brackets included, and the widths of its brackets.
+type group struct{ from, to, open, close int }
+
+// topGroups returns s's top-level bracket groups. An unclosed group ends the scan.
+func topGroups(s string) []group {
+	var out []group
+	depth, start, open := 0, 0, 0
+	for i := 0; i < len(s); {
+		kind, w := bracketAt(s, i)
+		switch kind {
+		case opening:
 			if depth == 0 {
-				start = i
+				start, open = i, w
 			}
 			depth++
-		case ')', ']':
-			if depth == 0 {
-				continue
-			}
-			depth--
-			if depth == 0 {
-				out = append(out, [2]int{start, i + 1})
+		case closing:
+			if depth > 0 {
+				if depth--; depth == 0 {
+					out = append(out, group{start, i + w, open, w})
+				}
 			}
 		}
+		i += max(w, 1)
 	}
 	return out
 }

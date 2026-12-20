@@ -121,6 +121,12 @@ var featForms = []struct {
 	{"Song [ft. A]ft. X - Remix", "song (remix)", []string{"A", "X"}, "Song - Remix"},
 	{"Song (Live)featuring X", "song (live)", []string{"X"}, "Song (Live)"},
 	{"Songfeat. X", "songfeat. x", nil, "Songfeat. X"}, // a letter before it: a word, not a part
+	// Fullwidth brackets are brackets to the parser (only to it: "（Live）" isn't a tag group).
+	{"Song （feat. X）", "song", []string{"X"}, "Song"},
+	{"Song［ft. X］ - Remix", "song (remix)", []string{"X"}, "Song - Remix"},
+	{"Song （feat. A）feat. X", "song", []string{"A", "X"}, "Song"},
+	{"Song （Live）", "song （live）", nil, "Song （Live）"},
+	{"（feat. X） - Song", "song", []string{"X"}, "Song"},
 }
 
 func TestFeatForms(t *testing.T) {
