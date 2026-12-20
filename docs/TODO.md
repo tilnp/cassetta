@@ -3729,8 +3729,8 @@ Planned on 2026-12-20 from the findings above; nothing is implemented yet. It re
 
 The other 49 findings are marked in the table's last column: "deferred: becomes a GitHub issue in R1 (needs
 verification)". None of them has a failing test yet, so each issue starts at step 5 of the procedure: a test that
-reproduces it, or it is dropped as a false positive. Question 48 asks about five of them that sit on the same lines
-as a planned fix.
+reproduces it, or it is dropped as a false positive. Question 48 (decided): five of them that sit on the same lines
+as a planned fix (listed there) join that PR only if a failing test reproduces each; otherwise they stay deferred.
 
 **Rules for every fix PR** (CLAUDE.md: bug review steps 5 to 8, Workflow, Session scope):
 
@@ -3761,10 +3761,10 @@ as a planned fix.
 | 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go` | 4 minor | 7–9 | Sonnet | – |
 | 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 6–8 | Sonnet | – |
 | 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 5–7 | Sonnet | – |
-| 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint | 7 minor | 9–12 | Sonnet | questions 47, 49 (one slice each) |
+| 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025) | 7 minor | 11–14 | Sonnet | questions 47, 49 (decided) |
 
 About 95 to 125 commits in all. `fix/pre-push-gate` comes second, before the other majors, because every later PR
-is pushed through its gate; if question 46 is still open by then, `fix/job-finalization` goes first. A PR waiting for
+is pushed through its gate; A PR waiting for
 a question starts with its other slices and leaves the waiting slice for last.
 
 Decided in this plan (the owner can overturn them in the PR review):
@@ -3823,7 +3823,7 @@ Docs: the status lines of ADR-0008 and ADR-0010 say implemented; the amendments 
 
 #### 2. `fix/pre-push-gate` (Opus)
 
-Opus because of the hook's design: a temporary `git worktree` per pushed tip, its dependencies (question 46), its
+Opus because of the hook's design: a temporary `git worktree` per pushed tip, its dependencies (question 46, decided: reuse `web/node_modules` and `e2e/node_modules` when the lockfile's hash matches the pushed commit's, else `npm ci`), its
 cleanup after a failure or Ctrl-C, and free e2e ports that Playwright's workers agree on.
 
 Findings:
@@ -3844,6 +3844,9 @@ Slices:
       with `git push origin other-branch` from a branch whose working tree passes, and with
       `HEAD~2:refs/heads/x`; each fails the push, a clean push still passes, and the temporary worktree is gone after
       a failure. Fails today: all three pass.
+- [ ] Worktree dependencies: the hook links or copies `node_modules` from the main checkout when the lockfile's hash
+      equals the pushed commit's, else runs `npm ci` in the worktree. Test (`prepush_test.go`, a fake `npm`): a
+      matching hash runs no `npm ci`; a changed lockfile runs it. Fails today: no worktree.
 - [ ] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
 - [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with non-ASCII
       characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go and web
@@ -3900,7 +3903,10 @@ Findings:
 
 Slices:
 
-- [ ] Plan check against ADR-0008, -0013, -0018 and -0025 and docs/schema.md; question 45's answer applied.
+- [ ] Plan check against ADR-0008, -0013, -0018 and -0025 and docs/schema.md; question 45's answer applied (owner,
+      2026-12-20: limits on per-field length and a listen's artist-list size from LB's documented limits, cited in
+      ADR-0018; an over-limit listen is skipped, logged without its content and counted in the import/sync status like
+      A10's undecodable listen. Values wait for the owner: see question 45).
 - [ ] Suggestions in O(n + m): a listen with 2,000 `artist_names` and 2,000 `mbid_mapping.artists` entries resolves
       within a fixed bound (`internal/domain/credits/credit_test.go`, like `keys/perf_test.go`; 1.1 s today); the
       same for many title feat. parts. The suggestions are unchanged (existing tests). Fails today.
@@ -3919,7 +3925,7 @@ Slices:
       half-closed one gets the 400 `read`, not `zip` (`internal/services/importexport/upload_test.go`,
       `internal/api/upload_test.go`). Fails today.
 
-Docs: ADR-0018, the spec and README only if question 45 adds limits; CLAUDE.md's `make bench` line if the bench
+Docs: ADR-0018 (the limits, citing LB's docs), the spec (the new status counter) and README; CLAUDE.md's `make bench` line if the bench
 changes.
 
 #### 5. `fix/http-core` (Sonnet; `/security-review`: HTTP)
@@ -4062,7 +4068,7 @@ Findings:
 - W2 a sync stopped by the vanished guard shows "5,000 removed", minor, 70
   (`web/src/features/settings/SyncCard.tsx:48`).
 - W2 a 409 before setup says another job is running, minor, 60 (`web/src/features/settings/SyncCard.tsx:79`;
-  `import/ImportSection.tsx:62`); question 49.
+  `import/ImportSection.tsx:62`); question 49: these 409s get problem types of their own (ADR-0025 amendment).
 - W2 "Schedule saved." stays after an unsaved change, minor, 60 (`web/src/features/settings/ScheduleForm.tsx:64`;
   `SyncCard.tsx:131`).
 - W3a the heatmap tooltip stays on the hovered day while arrow keys move focus, minor, 70
@@ -4070,7 +4076,7 @@ Findings:
 - W3b the top-25 dialog closes when a press starts inside it and ends over the scrim, minor, 60
   (`web/src/features/home/TopModal.tsx:122`).
 - W3b top lists never refresh while the overview stays open, minor, 50 (`web/src/features/home/TopList.tsx:78`;
-  `HomePage.tsx:29`); question 47.
+  `HomePage.tsx:29`); question 47: refetch on visibility and every 15 minutes while visible.
 - A6 the guest access hint, minor, 55, owner-decided (`web/src/features/settings/GuestAccessCard.tsx`;
   `docs/design.md`, Guest access).
 
@@ -4087,10 +4093,14 @@ Slices:
 - [ ] The guest access hint: one sentence that turning off Day (the overview's or Rewind's) removes that timeframe
       for guests, but a day's activity can still be worked out by comparing periods (ADR-0012 amendment of
       2026-12-20); docs/design.md in the same change. Test: `GuestAccessCard.test.tsx` finds the hint. Fails today.
-- [ ] The 409 message, as question 49 decides (`SyncCard.test.tsx`, `ImportSection.test.tsx`). Fails today.
-- [ ] Top lists refresh, as question 47 decides: at least past midnight (`today` in the query keys). Test: with the
-      viewer's `today` moved on, the top lists, totals, streaks and heatmap are asked again (`TopList.test.tsx`,
-      `HomePage.test.tsx`). Fails today.
+- [ ] The 409s (question 49, decided): spec first, then separate problem types for "another job is running", "setup
+      isn't done" and "the account changed" (handlers and `internal/api` tests: each type and its generic body),
+      ADR-0025 amended in the same change, and the client's message per type (`SyncCard.test.tsx`,
+      `ImportSection.test.tsx`). Fails today.
+- [ ] Top lists refresh (question 47, decided): the top lists, totals and heatmap are fetched again when the tab
+      becomes visible and every 15 minutes while it is visible, never while hidden. Test (fake timers and
+      `visibilitychange`): a visible page refetches at 15 minutes; a hidden one doesn't; becoming visible refetches;
+      `today` moving on is covered by the same refetch (`TopList.test.tsx`, `HomePage.test.tsx`). Fails today.
 
 Docs: docs/design.md (the hint; the refresh rule).
 
@@ -4117,8 +4127,9 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
   findings, failing tests, docs, commit estimates and models; every finding's PR or deferral in the table's last
   column. No code changed. This branch's PR (to `main`) carries the review and the plan.
 - **Next:** once this branch is merged, PR 1, `fix/a5-keys` (Opus), from `main`.
-- **Open for the owner:** questions 45 to 49 (below). None blocks PR 1; 46 blocks PR 2's hook slice, 45 only a limit
-  in PR 4, 47 and 49 one slice each of PR 10, 48 nothing (its findings stay deferred unless the owner adds them).
+- **Owner answers (2026-12-20):** 46 to 49 decided and applied to the plan above; 45 decided in principle (limits from
+  LB's documented values, over-limit listens skipped, logged and counted) but **its values are open**: LB documents
+  only a 10,240-byte cap per listen, no per-field or artist-list limit. Nothing else blocks; only PR 4's limit slice.
 
 ## R1 Release readiness and repo cleanup
 
@@ -4275,8 +4286,8 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 42 | The A5 dash fix changes key output: `(feat. X) - (feat. Y) - Song` gets the key of `Song` instead of `- song`. Keys are stored (`track_keys`, which `listens.track_id` depends on), ADR-0010/0028 ask for a version bump and `cassetta rebuild`, and that command only arrives with M11a. How are existing keys recomputed? | Not at all: key version 1 stays, the golden table is re-pinned; nothing is deployed and no database needs keeping (as question 23). A pre-v0.1.0 exception; from v0.1.0 on ADR-0010/0028 apply as written (owner, 2026-12-20; ADR-0010 amendment). Fixed in `fix/a5-keys` | settled |
 | 43 | By ADR-0008 "Alpha (feat. Hush)" as an artist name is one artist, so a guest sees Hush's name though Hush is hidden. Should artist names lose their feat. parts too? | Yes: split into separate credited artists by the parser titles use, under the pre-v0.1.0 exception (owner, 2026-12-20; ADR-0008 and ADR-0010 amendments). Planned in `fix/a5-keys`, or in its own PR before v0.1.0 | settled |
 | 44 | The A11 finding also names `Alpha feat Hush`: unbracketed, without a dot. The shared parser reads "feat" without a dot only inside brackets ("(feat X)"). Should " feat " split unbracketed too, in artist names only or in titles as well? | No: an unbracketed "feat" without a dot splits neither artist names nor titles (false positives such as "Little Feat" or "A Feat of Strength"); only "feat." and the bracketed forms split. Rare real cases are fixed with M11's edits (owner, 2026-12-20). Golden cases for both examples in `fix/a5-keys` | settled |
-| 45 | `fix/import-hardening` fixes the algorithms (suggestions in O(n + m), the display-name winner without every spelling in memory, a recount that doesn't grow with the stored listens, a map for re-resolving). Is that enough, or should new fixed limits (ADR-0018) also cap a listen's lists (`artist_names`, `mbid_mapping.artists`, feat. parts per title), and if so, at what size, and is a listen over it rejected (counted as malformed) or cut? | Open. Without an answer the PR adds no limit; its bound tests show whether one is needed | open |
-| 46 | `fix/pre-push-gate` runs `make check` on a clean `git worktree` of each pushed tip. That checkout has no `web/node_modules` or `e2e/node_modules`. Install them there with `npm ci` on every push (exact lockfiles, slower: minutes per push), or reuse the main checkout's when the lockfiles are the same as the pushed commit's (faster, but not a fully clean checkout)? | Open | open |
-| 47 | The overview's top lists, totals, streaks and heatmap are never asked again while the page stays open (W3b, confidence 50). How often should they refresh: (a) only when `today` changes (rolling windows move at midnight), (b) also when the window regains focus, (c) also every minute like the viewer (cheap: the cache is keyed by `db_generation`), or (d) when the API reports a new generation (a spec change)? | Open | open |
-| 48 | Five deferred findings sit on the same lines as a planned fix. Fix them in that PR (each with its failing test, ADR-0023), or leave them as R1 issues? A2 `OPTIONS *` answered by net/http (45; with the `CONNECT` fix, `fix/http-core`); W3b a double click closes the dialog it opened (35; `TopModal.tsx:122`, `fix/web-views`); W3b the e2e servers inherit the caller's environment (40; `e2e/playwright.config.ts`, `fix/pre-push-gate`); A14b `golden.NeedsEscape` misses U+2212 and U+201A (40; before the re-pin in `fix/a5-keys`); A14a cfcheck reads the working tree (30; the pushed-commits hook in `fix/pre-push-gate` covers its push half) | Open. Default: they stay deferred | open |
-| 49 | A 409 from a manual sync or an upload is one generic problem (ADR-0025), so the web client can't tell "another job is running" from "setup isn't done" or "the account changed" (W2, confidence 60). Fix it in the client only (a message that covers every cause, or one picked from what the client knows, e.g. that setup isn't done), or give these 409s problem types of their own (ADR-0025 amendment, spec first)? | Open | open |
+| 45 | `fix/import-hardening` fixes the algorithms (suggestions in O(n + m), the display-name winner without every spelling in memory, a recount that doesn't grow with the stored listens, a map for re-resolving). Is that enough, or should new fixed limits (ADR-0018) also cap a listen's lists (`artist_names`, `mbid_mapping.artists`, feat. parts per title), and if so, at what size, and is a listen over it rejected (counted as malformed) or cut? | **Owner, 2026-12-20:** add limits: a cap per field length and per listen's artist-list size, with values from ListenBrainz's documented listen-submission limits (cite the doc); an over-limit listen is skipped, logged and counted in the import/sync status, as A10's undecodable listen. **Still open:** LB documents only a whole-listen cap (`MAX_LISTEN_SIZE`, 10,240 bytes, [API constants](https://listenbrainz-server.readthedocs.io/en/latest/dev/api.html)) and 50 tags of 64 characters; no per-field or artist-list limit. Asked back (see the handoff). | open |
+| 46 | `fix/pre-push-gate` runs `make check` on a clean `git worktree` of each pushed tip. That checkout has no `web/node_modules` or `e2e/node_modules`. Install them there with `npm ci` on every push (exact lockfiles, slower: minutes per push), or reuse the main checkout's when the lockfiles are the same as the pushed commit's (faster, but not a fully clean checkout)? | **Owner, 2026-12-20:** reuse `node_modules` when the lockfile hash matches the pushed commit's, else `npm ci`. Applied in `fix/pre-push-gate`. | settled |
+| 47 | The overview's top lists, totals, streaks and heatmap are never asked again while the page stays open (W3b, confidence 50). How often should they refresh: (a) only when `today` changes (rolling windows move at midnight), (b) also when the window regains focus, (c) also every minute like the viewer (cheap: the cache is keyed by `db_generation`), or (d) when the API reports a new generation (a spec change)? | **Owner, 2026-12-20:** refetch the top lists, totals and heatmap when the tab becomes visible and every 15 minutes while it is visible; no fetches while it is hidden. Applied in `fix/web-views`. | settled |
+| 48 | Five deferred findings sit on the same lines as a planned fix. Fix them in that PR (each with its failing test, ADR-0023), or leave them as R1 issues? A2 `OPTIONS *` answered by net/http (45; with the `CONNECT` fix, `fix/http-core`); W3b a double click closes the dialog it opened (35; `TopModal.tsx:122`, `fix/web-views`); W3b the e2e servers inherit the caller's environment (40; `e2e/playwright.config.ts`, `fix/pre-push-gate`); A14b `golden.NeedsEscape` misses U+2212 and U+201A (40; before the re-pin in `fix/a5-keys`); A14a cfcheck reads the working tree (30; the pushed-commits hook in `fix/pre-push-gate` covers its push half) | **Owner, 2026-12-20:** include the five in their PR only if a failing test reproduces each one; otherwise they stay deferred (R1 issues). | settled |
+| 49 | A 409 from a manual sync or an upload is one generic problem (ADR-0025), so the web client can't tell "another job is running" from "setup isn't done" or "the account changed" (W2, confidence 60). Fix it in the client only (a message that covers every cause, or one picked from what the client knows, e.g. that setup isn't done), or give these 409s problem types of their own (ADR-0025 amendment, spec first)? | **Owner, 2026-12-20:** separate problem types for these 409s; amend ADR-0025 in that PR (spec first). Applied in `fix/web-views`. | settled |
