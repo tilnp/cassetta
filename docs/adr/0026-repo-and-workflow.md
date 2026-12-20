@@ -1,6 +1,7 @@
 # 0026. Repository and workflow
 
-- **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files, branch rewrites on instruction)
+- **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files, branch rewrites on
+  instruction; 2026-12-20: a milestone over 80 commits is split into several PRs)
 - **Date:** 2026-12-04
 
 ## Context
@@ -23,10 +24,15 @@ no CI. Deployment setups are personal.
 - **Gate:** `make check` passes locally before every push. Exception: blocked work is pushed and opened as a
   **draft** PR titled `WIP: …`, with the blocker and the failing check in the handoff; only such a draft may be red.
   A PR marked ready needs a green `make check`.
-- **PRs:** at least one per iteration; by default one per milestone, opened (or marked ready, if it began as a WIP
-  draft) when the milestone is complete. After that, work on the branch pauses until the owner has reviewed it; the
-  owner merges with **rebase merge** (keeps the green slice commits for bisect); no squash, no merge commits. Work
+- **PRs:** one per milestone by default, opened (or marked ready, if it began as a WIP draft) when the milestone
+  is complete. After that, work on the branch pauses until the owner has reviewed it; the owner merges with **rebase merge** (keeps the green slice commits for bisect); no squash, no merge commits. Work
   continues from the updated `main`.
+- **A milestone over 80 commits is split** (amended 2026-12-20: GitHub rebase-merges at most 100 commits per PR): if
+  the milestone would exceed 80 commits, it becomes several PRs, divided by slice and titled "<milestone> (part 1)",
+  "<milestone> (part 2)", … without a total, which isn't known up front. Each part opens when its slices are
+  complete and otherwise follows the rules above.
+- **Fix PRs for review findings** are not milestones: they are separate PRs grouped by area, under the commit limit
+  in CLAUDE.md (Workflow).
 - **One session = one unit of work:** one milestone by default. A prompt may name a single TODO item; that session
   continues on the milestone branch. Each session ends with a handoff in `docs/TODO.md`.
 - **Local-only files** live in the gitignored `local/` folder: the working plan, machine notes, deploy scripts and

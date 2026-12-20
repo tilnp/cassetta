@@ -136,14 +136,16 @@ its input exclusions are in `.graphifyignore`.)
 - **Workflow** (ADR-0026): branch per milestone (`feat/m1-walking-skeleton`, …), never commit on `main`.
   Conventional Commits, one concern each. `make check` passes before every push; the pre-push hook runs it and
   blocks a failing push (the only exception is a draft `WIP:` PR for blocked work, pushed with
-  `git push --no-verify`, see Session scope). One PR per milestone with `gh`, opened when the milestone is
-  complete; then **pause** for the owner's review. The owner merges with rebase merge (keeps the green slice commits
-  for bisect); no squash, no merge commits. Never merge a PR. `main` is never rewritten; an unmerged feature
-  branch may be rewritten (force-push with `--force-with-lease`) only on the owner's explicit instruction, never
-  otherwise.
+  `git push --no-verify`, see Session scope). One PR per milestone by default, with `gh`, opened when the milestone is
+  complete; then **pause** for the owner's review. A milestone that would exceed 80 commits is split by slice into
+  several PRs titled "<milestone> (part 1)", "(part 2)", … (no total), each opened when its slices are complete. The
+  owner merges with rebase merge (keeps the green slice commits for bisect); no squash, no merge commits. Never merge
+  a PR. `main` is never rewritten; an unmerged feature branch may be rewritten (force-push with
+  `--force-with-lease`) only on the owner's explicit instruction, never otherwise.
   GitHub rebase-merge is limited to 100 commits per PR. Before opening or extending a PR, check
   `git rev-list --count main..HEAD`; keep PRs under 80 commits and split work into several PRs instead. Review
-  findings are fixed in separate PRs grouped by area, not on the review branch.
+  findings are fixed in separate PRs grouped by area, not on the review branch; those PRs are not milestones, but the
+  commit limit applies to them too.
 - **Staging:** never `git add -A` or `git add .`; stage explicit paths only, and check `git status` before every
   commit.
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
@@ -199,6 +201,6 @@ its input exclusions are in `.graphifyignore`.)
 | 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook; plain `.githooks`; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
-| 0026 | Conventional Commits, branch per milestone, PR when the milestone is complete then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
+| 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
 | 0027 | Search: admin only (no guest search, no public-search setting, no viewer field; every operation admin by the spec's default); FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by current-account plays. |
 | 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays; incremental == rebuilt. |
