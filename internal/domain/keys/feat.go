@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 var (
@@ -40,27 +41,35 @@ func stripFeats(s string) (rest string, feats []string) {
 //   - with leading (for display only, never for a key), a featLeading part at the start, which runs like an
 //     unbracketed one.
 //
-// A part inside another is part of it. A part that names nobody is no part. The work is linear in len(s).
+// An unbracketed part whose name is a bracket group ("feat. (X)") takes that group, and a name that is one whole
+// group loses its brackets: "X". A part inside another is part of it. A part that names nobody is no part. The work
+// is linear in len(s).
 func cutFeats(s string, leading bool) (rest string, feats []string) {
-	type cand struct{ from, to, nameFrom, nameTo int }
+	type cand struct {
+		from, to, nameFrom, nameTo int
+		unbracketed                bool
+	}
 	var cands []cand
-	for _, g := range groups(s) {
+	gs := groups(s)
+	opens := make(map[int]group, len(gs)) // each group by its opening bracket
+	for _, g := range gs {
+		opens[g.from] = g
 		content := s[g.from+g.open : g.to-g.close]
 		trimmed := strings.TrimLeft(content, " \t\n\v\f\r\u00a0")
 		start := g.from + g.open + len(content) - len(trimmed)
 		if m := featWord.FindStringIndex(trimmed[:min(len(trimmed), featWordWindow)]); m != nil {
-			cands = append(cands, cand{g.from, g.to, start + m[1], g.to - g.close})
+			cands = append(cands, cand{g.from, g.to, start + m[1], g.to - g.close, false})
 		}
 	}
 	stop := stops(s)
 	if m := featLeading.FindStringIndex(s); leading && m != nil {
-		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]]})
+		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], true})
 	}
 	for _, m := range featInline.FindAllStringIndex(s, -1) {
 		if _, w := bracketAt(s, m[0]); w > 0 {
 			m[0] += w // the closing bracket stays
 		}
-		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]]})
+		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], true})
 	}
 	slices.SortStableFunc(cands, func(x, y cand) int { return x.from - y.from })
 	removed := make([]bool, len(s))
@@ -70,10 +79,17 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		if c.from < end {
 			continue
 		}
-		name := strings.TrimSpace(s[c.nameFrom:c.nameTo])
-		if name == "" {
+		from, to := trimSpan(s, c.nameFrom, c.nameTo)
+		if g, ok := opens[c.to]; ok && from == to && c.unbracketed {
+			c.to, from, to = g.to, g.from, g.to // "feat. (X)": the part takes the group
+		}
+		if g, ok := opens[from]; ok && g.to == to {
+			from, to = trimSpan(s, g.from+g.open, g.to-g.close) // a name that is one whole group: "(X)" is "X"
+		}
+		if from == to {
 			continue
 		}
+		name := s[from:to]
 		for i := c.from; i < c.to; i++ {
 			removed[i] = true
 		}
@@ -86,6 +102,13 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 	}
 	dropAdjacentDashes(s, removed, spans)
 	return render(s, removed), feats
+}
+
+// trimSpan is the [from, to) span of s without its leading and trailing white space.
+func trimSpan(s string, from, to int) (int, int) {
+	t := strings.TrimLeftFunc(s[from:to], unicode.IsSpace)
+	from = to - len(t)
+	return from, from + len(strings.TrimRightFunc(t, unicode.IsSpace))
 }
 
 // render is s without its removed bytes. Each run of spaces and removed bytes that holds a removed one becomes one
