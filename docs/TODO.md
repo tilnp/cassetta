@@ -3603,14 +3603,14 @@ defined on 2026-12-18.
 | A2 HTTP core | A response write that fails after it started is logged as a completed 200, not `aborted=true` (`internal/api/problem.go:119`) | minor | 35 |
 | A3 HTTP handlers and the auth gate | `GET /api/settings` reads the settings before the rebuild status: while a timezone change ends, one answer can carry the old zone with `timezoneRebuild` `ok` for the new one, and the web client, which polls only while it is running, keeps the old zone (`internal/api/settings.go:24`) | minor | 55 |
 | A3 HTTP handlers and the auth gate | `POST /api/syncs` with a leap second (`"from":"2026-12-31T23:59:60Z"`, also `to`) gets a 400 that names no field (`path` empty, rule `invalid`) (`internal/api/syncs.go:26`; the mapping is `binding.go:57`) | minor | 50 |
-| A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`) | minor | 45 |
+| A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`). **Decided (owner, 2026-12-20): on is right; fix the spec** (fix phase) | minor | 45 |
 | A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`) | minor | 30 |
 | A4 auth, passwords, sessions | none | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) | major | 80 |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) | major | 70 |
 | A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; a fix changes key output (ADR-0010: version bump or owner decision) (`internal/domain/keys/feat.go:128`) | minor | 80 |
 | A5 identity keys, credits, resolution | An artist separator with a no-break space or an invisible character (`A,\u00a0B`) doesn't split (`internal/domain/credits/split.go:132`; ADR-0008 lists the separators literally, and M2's review dropped it at 25) | minor | 25 |
-| A6 listens, local time, timeframes, guest periods | With the heatmap off for guests, one visit can still isolate a single day by subtracting two allowed periods: on 2026-12-31 the month minus the last 30 days is the plays of 1 December, and the last 365 days against a year work the same way; with `week` also on, a month minus its whole weeks does it for past months. ADR-0012 says single days are hidden from a single visit; the API accepts the calendar kinds outside Rewind too. Accept it (and correct the ADR) or restrict the kinds: the owner's decision (`internal/services/period/period.go:79`) | minor | 55 |
+| A6 listens, local time, timeframes, guest periods | With the heatmap off for guests, one visit can still isolate a single day by subtracting two allowed periods: on 2026-12-31 the month minus the last 30 days is the plays of 1 December, and the last 365 days against a year work the same way; with `week` also on, a month minus its whole weeks does it for past months. ADR-0012 says single days are hidden from a single visit; the API accepts the calendar kinds outside Rewind too. **Accepted, docs fix (owner, 2026-12-20):** ADR-0012 corrected (amendment 2026-12-20); a hint in the guest access settings follows (fix phase) (`internal/services/period/period.go:79`) | minor | 55 |
 | A6 listens, local time, timeframes, guest periods | A `guest_timeframes` setting of JSON `null` (a hand edit or a future restore) reads as an empty list (a guest gets a 403, the viewer an empty list) instead of failing as malformed with a logged 500, as the boolean guest settings do (`internal/services/period/period.go:97`; also `internal/services/settings/read.go:72`) | minor | 35 |
 | A6 listens, local time, timeframes, guest periods | A blank but not empty `release_artist_name` (`" "`) keeps `release_artist_names` from being used, so the release is filed under the primary artist (`internal/domain/listen/lbjson.go:130`) | minor | 30 |
 | A6 listens, local time, timeframes, guest periods | In a zone that skipped a date (Pacific/Apia, 2011-12-30) a streak breaks across the day that never existed and averages count it; ADR-0014 doesn't mention skipped dates (`internal/domain/timeframe/spec.go:177`, used by `internal/services/stats/streaks.go`) | minor | 20 |
@@ -3623,6 +3623,24 @@ defined on 2026-12-18.
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 |
 
+### Owner decisions (2026-12-20)
+
+- **Single days (A6): accepted.** Turning off the day view hides the per-day page; it doesn't guarantee that a single
+  day can't be derived by differencing periods (ADR-0012 amendment 2026-12-20).
+- **Guest defaults: heatmap on, day view off.** Checked in the code, both match, so no new finding: the seed
+  (`internal/services/settings/seed.go:33`) and the settings form's fallback turn the heatmap on;
+  `timeframe.DefaultGuestKinds` (`internal/domain/timeframe/timeframe.go:34`) has neither `day` nor `last-24-hours`.
+
+### Fix phase: docs items
+
+Done after the review, with the fixes (Handoff, below):
+
+- [ ] **API spec, guest heatmap default** (the A3 finding): `docs/api/openapi.yaml` says the heatmap is on for guests
+      on a new installation; the `AuthorizeHeatmap` comment too. Done when neither says off and `make check` passes.
+- [ ] **Hint in the guest access settings** (the A6 finding): one short sentence that turning off Day hides the
+      per-day page, but a day's activity can still be worked out by comparing periods (ADR-0012 amendment 2026-12-20);
+      `docs/design.md` (Guest access) in the same change. Test: `GuestAccessCard.test.tsx` finds the hint.
+
 ### Handoff (2026-12-20)
 
 - **Done:** the results moved here from R1; the 18 area definitions; open question 41 (pending, not implemented);
@@ -3631,8 +3649,7 @@ defined on 2026-12-18.
 - **Next:** areas A8 to A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
   lines: split it into two reviewers by package and record the split there). Fixes come after the review, in separate
   PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
-- **Open for the owner:** question 41; whether the A5 dash fix may change key output (ADR-0010); whether one
-  visit isolating a single day (A6) is accepted or restricted (ADR-0012).
+- **Open for the owner:** question 41; whether the A5 dash fix may change key output (ADR-0010).
 
 ## R1 Release readiness and repo cleanup
 
