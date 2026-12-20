@@ -53,6 +53,7 @@ when "enough" bugs were found.
    repo" in one pass.
 2. Find (read-only): for each area, launch a fresh `bug-reviewer` subagent (`.claude/agents/bug-reviewer.md`). Give
    it: the area's file list, the relevant ADR numbers, docs/schema.md, and the checklist below. It must not edit code.
+   The reviewer opens every relevant ADR itself, in full; this file's ADR digest is not a substitute.
 3. Coverage manifest: each subagent returns every file it read, and for each file which checklist items it checked.
    Files not read = review not done; re-run for them.
 4. Findings format (one per finding): area, file:line, checklist item, triggering input or sequence, expected vs
