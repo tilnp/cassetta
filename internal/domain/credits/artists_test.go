@@ -158,6 +158,9 @@ func TestSubmitterEntriesAreSplit(t *testing.T) {
 		{[]string{"Tyler, The Creator, X"}, []credits.Artist{{Name: "Tyler, The Creator"}, {Name: "X"}}},
 		{[]string{"A, B", "b", "C, a"}, []credits.Artist{{Name: "A"}, {Name: "B"}, {Name: "C"}}},
 		{[]string{"B", "A"}, []credits.Artist{{Name: "B"}, {Name: "A"}}},
+		// A feat. part in an entry (ADR-0008 amendment of 2026-12-20): its names follow the entry's.
+		{[]string{"Alpha (feat. Hush)", "Beta"}, []credits.Artist{{Name: "Alpha"}, {Name: "Hush"}, {Name: "Beta"}}},
+		{[]string{"Alpha [feat. Hush]"}, []credits.Artist{{Name: "Alpha"}, {Name: "Hush"}}},
 	}
 	for _, c := range cases {
 		got, src := r.Artists("raw", c.names, nil)
