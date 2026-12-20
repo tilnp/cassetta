@@ -1,6 +1,7 @@
 package keys_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/keys"
@@ -60,6 +61,30 @@ func TestWithoutFeats(t *testing.T) {
 	} {
 		if got := keys.WithoutFeats(tc.in); got != tc.want {
 			t.Errorf("WithoutFeats(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+// NameFeats splits an artist name's feat. parts off by the title parser (ADR-0008 amendment of 2026-12-20).
+func TestNameFeats(t *testing.T) {
+	for _, tc := range []struct {
+		in, rest string
+		feats    []string
+	}{
+		{"Alpha", "Alpha", nil},
+		{"Alpha (feat. Hush)", "Alpha", []string{"Hush"}},
+		{"Alpha [ft. Hush & Bee]", "Alpha", []string{"Hush & Bee"}},
+		{"Alpha feat. Hush", "Alpha", []string{"Hush"}},
+		{"Don’t (feat. X)", "Don’t", []string{"X"}},       // the submitted spelling kept
+		{"Alpha (feat\u200b. X)", "Alpha", []string{"X"}}, // a part the raw name hides: the cleaned result
+		{"(feat. Hush)", "(feat. Hush)", nil},             // nothing left: whole
+		{"feat. Hush", "feat. Hush", nil},                 // leading: no part
+		{"Little Feat", "Little Feat", nil},               // question 44
+		{"Alpha feat Hush", "Alpha feat Hush", nil},       // question 44: "feat" without a dot, unbracketed
+	} {
+		rest, feats := keys.NameFeats(tc.in)
+		if rest != tc.rest || !slices.Equal(feats, tc.feats) {
+			t.Errorf("NameFeats(%q) = %q, %q; want %q, %q", tc.in, rest, feats, tc.rest, tc.feats)
 		}
 	}
 }

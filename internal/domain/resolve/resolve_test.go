@@ -78,3 +78,18 @@ func TestTrackKeyAcrossCredits(t *testing.T) {
 		t.Error("another primary artist shares the track scope")
 	}
 }
+
+// An artist name with a feat. part is two credited artists, the first the primary one, so its track is filed under
+// it (ADR-0008 amendment of 2026-12-20, area A11).
+func TestListenArtistNameFeat(t *testing.T) {
+	for _, artist := range []string{"Alpha (feat. Hush)", "Alpha [feat. Hush]"} {
+		got := listen(t, resolve.Input{ArtistName: artist, TrackName: "Song (feat. Cee)"}, rules)
+		want := []resolve.Artist{{Name: "Alpha", Key: "alpha"}, {Name: "Hush", Key: "hush"}, {Name: "Cee", Key: "cee"}}
+		if !slices.Equal(got.Artists, want) || got.Track.ScopeKey != "alpha" {
+			t.Errorf("%q: Artists = %+v (track under %q), want %+v under alpha", artist, got.Artists, got.Track.ScopeKey, want)
+		}
+		if got.Credit.RawName != artist || got.CreditDisplay() != "Alpha, Hush, Cee" {
+			t.Errorf("%q: Credit %+v, display %q", artist, got.Credit, got.CreditDisplay())
+		}
+	}
+}

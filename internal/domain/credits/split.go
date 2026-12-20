@@ -29,11 +29,28 @@ func DefaultRules() Rules {
 	}
 }
 
-// Split splits a raw artist string on the separators, keeping never-split names whole (the longest match wins).
-// Parts are trimmed, empty parts dropped and duplicates (by identity fold) removed, keeping the first spelling. A
-// string that splits to nothing stays one artist, so the result is never empty; for a blank string that one artist
-// is blank (resolve rejects such listens).
+// Split splits a raw artist string into artists. Its feat. parts come off first, by the parser titles use
+// (keys.NameFeats; ADR-0008 amendment of 2026-12-20): "Alpha (feat. Hush)" is Alpha and Hush. What is left splits
+// on the separators, keeping never-split names whole (the longest match wins); then the parts' names follow, split
+// like a title's feat. part (the separators and " & "). Names are trimmed, empty ones dropped and duplicates (by
+// identity fold) removed, keeping the first spelling. A string that splits to nothing stays one artist, so the
+// result is never empty; for a blank string that one artist is blank (resolve rejects such listens). A part's name
+// isn't parsed for feat. parts again, which keeps the work linear.
 func (r Rules) Split(raw string) []string {
+	rest, feats := keys.NameFeats(raw)
+	names := r.splitSeparators(rest)
+	if len(feats) == 0 {
+		return names
+	}
+	fr := r.featRules()
+	for _, f := range feats {
+		names = append(names, fr.splitSeparators(f)...)
+	}
+	return dedupe(names)
+}
+
+// splitSeparators is Split without the feat. parts: raw split on the separators, never-split names kept whole.
+func (r Rules) splitSeparators(raw string) []string {
 	segs := r.segments(raw)
 	// A never-split name spans at most as many parts as its longest entry has, so the look-ahead is bounded by
 	// that, which keeps the work linear in the input even for a huge string.

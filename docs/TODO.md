@@ -3833,7 +3833,7 @@ Slices:
 - [x] The dash: `(feat. X) - (feat. Y) - Song`, also with three leading parts and each dash variant the keys accept,
       has the key of `Song` and a guest sees `Song`; a dash that is the title's own stays. Fails today: the key is
       `- song`.
-- [ ] Artist names: `Alpha (feat. Hush)` and `Alpha [feat. Hush]` as `artist_name` without `artist_names` are
+- [x] Artist names: `Alpha (feat. Hush)` and `Alpha [feat. Hush]` as `artist_name` without `artist_names` are
       credited as Alpha (primary) and Hush; the same as an `artist_names` entry, and as `release_artist_name` (the
       album artist is Alpha). Tests in `internal/domain/credits/` and `internal/domain/resolve/`. Fails today: one
       artist named `Alpha (feat. Hush)`.

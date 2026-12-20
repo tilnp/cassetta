@@ -189,3 +189,33 @@ func TestDefaultNeverSplit(t *testing.T) {
 		"Blood, Sweat & Tears":         {"Blood", "Sweat & Tears"},
 	})
 }
+
+// A feat. part in an artist name is split off by the parser titles use (ADR-0008 amendment of 2026-12-20, area A11):
+// the rest's artists first, then the part's names, split like a title's feat. part (" & " too).
+func TestSplitFeatParts(t *testing.T) {
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Alpha (feat. Hush)":            {"Alpha", "Hush"},
+		"Alpha [feat. Hush]":            {"Alpha", "Hush"},
+		"Alpha （feat. Hush）":            {"Alpha", "Hush"},
+		"Alpha (feat. Hush & Bee)":      {"Alpha", "Hush", "Bee"},
+		"Alpha (feat. Hush), Beta":      {"Alpha", "Beta", "Hush"},
+		"Alpha feat.Hush":               {"Alpha", "Hush"},
+		"Alpha (feat. Alpha)":           {"Alpha"},
+		"Tyler, The Creator (ft. Kali)": {"Tyler, The Creator", "Kali"},
+		"Alpha (with Hush)":             {"Alpha (with Hush)"}, // "with" is never a feat. (ADR-0010)
+		"(feat. Hush)":                  {"(feat. Hush)"},      // nothing left: the name stays whole
+		"feat. Hush":                    {"feat. Hush"},        // a leading part isn't one (as in a key)
+	})
+	// Only the parts' names are split by " & ": the rest's aren't.
+	checkSplit(t, credits.DefaultRules(), map[string][]string{"Simon & Garfunkel (feat. X & Y)": {"Simon & Garfunkel", "X", "Y"}})
+}
+
+// An override still wins: it replaces splitting, feat. parts included.
+func TestOverrideKeepsAFeatPart(t *testing.T) {
+	r := credits.DefaultRules()
+	r.Overrides = map[string][]string{"Alpha (feat. Hush)": {"Alpha (feat. Hush)"}}
+	if got, src := r.Artists("Alpha (feat. Hush)", nil, nil); len(got) != 1 || got[0].Name != "Alpha (feat. Hush)" ||
+		src != credits.SourceOverride {
+		t.Errorf("Artists = %v (%v), want the override", got, src)
+	}
+}

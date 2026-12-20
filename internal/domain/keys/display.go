@@ -4,24 +4,43 @@ import "strings"
 
 // WithoutFeats is a title (a track's or a release's) without its feat. parts, the parts Track strips for crediting: the
 // form a guest sees, so a title never names an artist the credit leaves out (ADR-0012 amendment). The submitted
-// spelling is kept where it can be: the parts are cut from the raw title and the spaces around them collapsed. When
-// that differs from the cleaned title's result once cleaned (the raw title hides a part behind a format character or a
-// non-ASCII space, or leaves a dash variant dangling), the cleaned result is returned. Unlike the key, it also drops a
-// leading unbracketed "feat." or "featuring" part (not "ft.": "Ft. Lauderdale"; question 32). A title without feat.
-// parts is returned as is; one that is nothing but feat. parts is "": the caller names it (a guest sees "Untitled
-// track", ADR-0012 amendment), since the title as stored would name the featured artist.
+// spelling is kept where it can be (withoutParts). Unlike the key, it also drops a leading unbracketed "feat." or
+// "featuring" part (not "ft.": "Ft. Lauderdale"; question 32). A title without feat. parts is returned as is; one that
+// is nothing but feat. parts is "": the caller names it (a guest sees "Untitled track", ADR-0012 amendment), since the
+// title as stored would name the featured artist.
 func WithoutFeats(title string) string {
-	rest, feats := cutFeats(clean(title), true)
-	if len(feats) == 0 {
-		return title
-	}
-	cleaned := strings.Join(strings.Fields(rest), " ")
-	if Fold(cleaned) == "" {
+	rest, feats := withoutParts(title, true)
+	if len(feats) > 0 && Fold(rest) == "" {
 		return ""
 	}
-	raw, _ := cutFeats(title, true)
-	if raw := strings.Join(strings.Fields(raw), " "); clean(raw) == cleaned {
-		return raw
+	return rest
+}
+
+// NameFeats splits an artist name's feat. parts off by the parser titles use (ADR-0008 amendment of 2026-12-20): the
+// name without them, the submitted spelling kept where it can be (withoutParts), and each part's name in order, as
+// Track returns a title's. As in a key, a leading unbracketed part isn't one. A name that would be left with nothing
+// is returned whole, without parts, as a title key falls back to the whole title.
+func NameFeats(name string) (rest string, feats []string) {
+	rest, feats = withoutParts(name, false)
+	if len(feats) == 0 || Fold(rest) == "" {
+		return name, nil
 	}
-	return cleaned
+	return rest, feats
+}
+
+// withoutParts is s without its feat. parts (cutFeats; leading ones too with leading) and each part's name, taken
+// from the cleaned s. The parts are cut from the raw s and the spaces collapsed; when that differs from the cleaned
+// s's result once cleaned (the raw s hides a part behind a format character or a non-ASCII space, or leaves a dash
+// variant dangling), the cleaned result is returned. Without parts it is s as is.
+func withoutParts(s string, leading bool) (string, []string) {
+	rest, feats := cutFeats(clean(s), leading)
+	if len(feats) == 0 {
+		return s, nil
+	}
+	cleaned := strings.Join(strings.Fields(rest), " ")
+	raw, _ := cutFeats(s, leading)
+	if raw := strings.Join(strings.Fields(raw), " "); clean(raw) == cleaned {
+		return raw, feats
+	}
+	return cleaned, feats
 }
