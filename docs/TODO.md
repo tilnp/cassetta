@@ -3540,11 +3540,27 @@ Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 
 
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 4 of 18 areas finished; A1, A2, A3, A5, A6, A7, A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers).
+- Bug review: 6 of 18 areas finished (A1 and A2 on 2026-12-20, coverage manifests complete); A3, A5, A6, A7, A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1 and A2 findings come from reading the code: none is reproduced by a failing test yet.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
 |---|---|---|---|
+| A1 startup, CLI, config, health | `CASSETTA_TRUSTED_PROXIES` accepts an IPv4-mapped CIDR (`::ffff:10.0.0.0/104`) that never matches, so the proxy isn't trusted and all clients share one login backoff (`internal/config/config.go:209`) | minor | 45 |
+| A1 startup, CLI, config, health | `serve` on a database migrated by a newer version (image rolled back) still seeds settings, cleans up, syncs and imports with the old SQL, only `/readyz` is 503; whether it must refuse to start is the owner's decision (`cmd/cassetta/main.go:218`) | minor | 40 |
+| A1 startup, CLI, config, health | `healthcheck` with `CASSETTA_LISTEN_ADDR=[::]:8080` dials only `[::1]`, so a container without IPv6 loopback is reported unhealthy (`cmd/cassetta/healthcheck.go:61`) | minor | 40 |
+| A1 startup, CLI, config, health | SIGTERM during startup (e.g. in a migration) logs an error and exits 1 instead of a clean stop (`cmd/cassetta/main.go:101`) | minor | 40 |
+| A1 startup, CLI, config, health | `serve`, `healthcheck` and `version` silently ignore extra arguments: `serve --listen-addr 127.0.0.1:9090` listens on the default address on all interfaces (`cmd/cassetta/main.go:68`; also `fakelb_e2e.go:32`) | minor | 40 |
+| A1 startup, CLI, config, health | A client that hangs up on `/readyz` is logged as a "not ready" warning and a 503, not as an aborted request (`internal/services/health/health.go:66`) | minor | 35 |
+| A1 startup, CLI, config, health | Ctrl-C at the `hash-password` prompt leaves the terminal without echo (`cmd/cassetta/hashpassword.go:85`) | minor | 30 |
+| A1 startup, CLI, config, health | `hash-password` on a terminal silently cuts a password over 4,095 bytes, so the hash can be of a truncated password (`cmd/cassetta/hashpassword.go:69`) | minor | 25 |
+| A1 startup, CLI, config, health | `cassetta check` writes to an empty database file or one in rollback-journal mode (switches it to WAL), though it promises only to read (`cmd/cassetta/check.go:41`) | minor | 25 |
+| A2 HTTP core | `CONNECT host:443` gets the ServeMux's text/plain 404 and `GET *` its empty 400, not problem+json (`internal/api/router.go:17`) | minor | 90 |
+| A2 HTTP core | An admin's `PUT /api/settings/guest-access` with a huge `timeframes` array (about 500,000 invalid items, under 1 MiB) costs O(n²) work and a 400 of tens of MB (`internal/api/validate.go:143`) | minor | 75 |
+| A2 HTTP core | An unclean path of an operation with a path parameter (`//api/syncs/5`) gets a 400 instead of the redirect; also `/api/imports/{id}` (`internal/api/validate.go:64`) | minor | 70 |
+| A2 HTTP core | The request method is logged as sent, whatever its text and length (up to about 1 MiB), without sign-in (`internal/api/accesslog.go:56`; also `problem.go:114`, `:122`, `:134`, `recover.go:28`) | minor | 50 |
+| A2 HTTP core | `OPTIONS *` is answered by net/http itself: no security headers, request id or access log line (`internal/api/server.go:31`; fix together with the ServeMux finding) | minor | 45 |
+| A2 HTTP core | A malformed query (`limit=%zz`, or a `;`) is silently dropped instead of a 400 (`internal/api/validate.go:358`) | minor | 45 |
+| A2 HTTP core | A response write that fails after it started is logged as a completed 200, not `aborted=true` (`internal/api/problem.go:119`) | minor | 35 |
 | A4 auth, passwords, sessions | none | — | — |
 | A12 settings, timezone | none | — | — |
 | W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
