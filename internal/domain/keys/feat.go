@@ -155,19 +155,13 @@ func closesAt(s string, i int) bool {
 
 // dropAdjacentDashes removes the dash separator a removed part (spans, sorted, already removed) left dangling: the
 // dash just before the part when the part ended the title or another dash follows it ("Song - (feat. X)", "Song -
-// (feat. X) - Remix"), or the dash just after a part that started the title ("(feat. X) - Song"). Dashes elsewhere
-// are the title's own. Neighbours are precomputed, so the work stays linear.
+// (feat. X) - Remix"), or the dash just after a leading part ("(feat. X) - Song"). A part is leading when only
+// removed text precedes it, parts and the dashes they took, so the dash after each of several leading parts goes:
+// "(feat. X) - (feat. Y) - Song" is "Song" (ADR-0010 amendment of 2026-12-20). Dashes elsewhere are the title's
+// own. The work stays linear: the bytes before the current part that are kept are a stack, a removed dash popped.
 func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 	n := len(s)
 	gap := func(i int) bool { return removed[i] || s[i] == ' ' }
-	prev := make([]int, n+1) // prev[i]: the last index before i that is no gap, or -1
-	prev[0] = -1
-	for i := 0; i < n; i++ {
-		prev[i+1] = prev[i]
-		if !gap(i) {
-			prev[i+1] = i
-		}
-	}
 	next := make([]int, n+1) // next[i]: the first index at or after i that is no gap, or n
 	next[n] = n
 	for i := n - 1; i >= 0; i-- {
@@ -201,15 +195,31 @@ func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 			removed[i] = true
 		}
 	}
+	var kept []int // the bytes before the current part that are no gap, in order
+	at := 0
 	for _, sp := range spans {
-		l, r := prev[sp[0]], next[sp[1]]
-		_, rightDash := dashStarting(r)
-		if l >= 0 {
-			if start, ok := dashEnding(l); ok && (r == n || rightDash) {
-				remove(start, l+1)
+		for ; at < sp[0]; at++ {
+			if !gap(at) {
+				kept = append(kept, at)
 			}
-		} else if end, ok := dashStarting(r); ok {
-			remove(r, end)
+		}
+		at = sp[1]
+		// What follows the part. It can be a dash an earlier leading part removed ("(feat. X)(feat. Y) - Song"): then
+		// this part is leading too, and removing that dash again changes nothing.
+		r := next[sp[1]]
+		_, rightDash := dashStarting(r)
+		if len(kept) == 0 {
+			if end, ok := dashStarting(r); ok {
+				remove(r, end)
+			}
+			continue
+		}
+		l := kept[len(kept)-1]
+		if start, ok := dashEnding(l); ok && (r == n || rightDash) {
+			remove(start, l+1)
+			for len(kept) > 0 && kept[len(kept)-1] >= start {
+				kept = kept[:len(kept)-1]
+			}
 		}
 	}
 }

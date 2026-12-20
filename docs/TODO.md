@@ -3830,7 +3830,7 @@ Slices:
       keeps X.
 - [x] The leak end to end: with X hidden, a guest's top tracks show no title or credit with X for any of the forms
       (a `services/stats` test with the guest viewer). Fails today.
-- [ ] The dash: `(feat. X) - (feat. Y) - Song`, also with three leading parts and each dash variant the keys accept,
+- [x] The dash: `(feat. X) - (feat. Y) - Song`, also with three leading parts and each dash variant the keys accept,
       has the key of `Song` and a guest sees `Song`; a dash that is the title's own stays. Fails today: the key is
       `- song`.
 - [ ] Artist names: `Alpha (feat. Hush)` and `Alpha [feat. Hush]` as `artist_name` without `artist_names` are

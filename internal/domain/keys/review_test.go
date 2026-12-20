@@ -167,3 +167,31 @@ func TestFeatForms(t *testing.T) {
 		}
 	}
 }
+
+// The dash after each leading feat. part goes with it, not only the first one's (A5 review; ADR-0010 amendment of
+// 2026-12-20): a part that only removed text precedes is leading. A dash that is the title's own stays.
+func TestDashesAfterLeadingFeats(t *testing.T) {
+	cases := []struct{ in, key, shown string }{
+		{"(feat. X) - (feat. Y) - Song", "song", "Song"},
+		{"(feat. X) - (feat. Y) - (feat. Z) - Song", "song", "Song"},
+		{"(feat. X) - (feat. Y) - Song - Remix", "song (remix)", "Song - Remix"},
+		{"(feat. X)(feat. Y) - Song", "song", "Song"},
+		{"(feat. X) - Song - (feat. Y)", "song", "Song"},
+		{"(feat. X) - Song - Remix (feat. Y)", "song (remix)", "Song - Remix"},
+		{"(feat. X) - - Song", "- song", "- Song"}, // the second dash is the title's own
+	}
+	for _, c := range cases {
+		checkTrack(t, []trackCase{{in: c.in, key: c.key, feats: keys.Track(c.in).Feats}})
+		if got := keys.WithoutFeats(c.in); got != c.shown {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", c.in, got, c.shown)
+		}
+	}
+	// Every dash the fold maps to "-" (ADR-0010 amendment of 2026-12-06), spaced.
+	for _, d := range []string{"-", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212", "\ufe58", "\ufe63", "\uff0d"} {
+		in := "(feat. X) " + d + " (feat. Y) " + d + " Song"
+		checkTrack(t, []trackCase{{in: in, key: "song", feats: []string{"X", "Y"}}})
+		if got := keys.WithoutFeats(in); got != "Song" {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", in, got, "Song")
+		}
+	}
+}
