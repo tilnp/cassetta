@@ -1,11 +1,14 @@
 package stats_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/stats"
 )
 
@@ -231,4 +234,69 @@ func TestTopTracksCreditTieWithoutIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantCredits(t, c, "Heard: Visible", "Same: Gamma")
+}
+
+// The feat. forms of the A5 review (iteration 1): with the featured artist hidden, a guest's top tracks and releases
+// name it nowhere, in a title or a credit; the admin's credit it on every track (ADR-0010 and ADR-0012, amendments
+// of 2026-12-20).
+var hiddenFeatForms = []string{
+	"One （feat. Hidden）",
+	"Two ( feat. Hidden )",
+	"Three (feat. Hidden",
+	"Four (Remix feat. Hidden)",
+	"Five (Mix (feat. Hidden))",
+	"Six feat.Hidden",
+	"Seven (feat. Other)feat. Hidden",
+	"Eight feat. (Hidden)",
+}
+
+func TestFeatFormsNeverNameAHiddenArtistToGuests(t *testing.T) {
+	f := newFixture(t)
+	ls := []listen.Raw{f.play("2025-03-01 09:00", "Hidden", "Own", "")} // the artist's own track, filed under it
+	for i, title := range hiddenFeatForms {
+		ls = append(ls, f.play(fmt.Sprintf("2025-03-02 10:%02d", i), "Visible", title, title))
+	}
+	f.add(ls...)
+	f.hide("artists", "Hidden")
+	names := func(c stats.Chart) []string {
+		var out []string
+		for _, e := range c.Entries {
+			out = append(out, e.Name, e.ArtistName)
+			for _, a := range e.Credit {
+				out = append(out, a.Name)
+			}
+		}
+		return out
+	}
+	for _, role := range []string{"guest", "admin"} {
+		ctx := t.Context()
+		if role == "admin" {
+			ctx = admin(t)
+		}
+		tracks, err := f.svc.TopTracks(ctx, allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		releases, err := f.svc.TopReleases(ctx, allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(tracks.Entries) != len(hiddenFeatForms) || len(releases.Entries) != len(hiddenFeatForms) {
+			t.Fatalf("%s: %d tracks, %d releases, want %d each", role, len(tracks.Entries), len(releases.Entries),
+				len(hiddenFeatForms))
+		}
+		if role == "guest" {
+			for _, n := range append(names(tracks), names(releases)...) {
+				if strings.Contains(n, "Hidden") {
+					t.Errorf("a guest sees %q", n)
+				}
+			}
+			continue
+		}
+		for _, e := range tracks.Entries {
+			if !slices.ContainsFunc(e.Credit, func(a persistence.CreditedArtist) bool { return a.Name == "Hidden" && a.Hidden }) {
+				t.Errorf("the admin's %q credits %+v, want Hidden among them", e.Name, e.Credit)
+			}
+		}
+	}
 }
