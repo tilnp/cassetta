@@ -3556,8 +3556,9 @@ Lines are what a reviewer reads.
 | A10 outbound HTTP, LB client and fake, sync persistence | `internal/{outbound,lbclient,lbfake}/`, `internal/persistence/{syncs,staging}.go`, `internal/persistence/sqlite/{syncs,staging}.go`, `internal/persistence/sqlite/queries/{syncs,staging}.sql` | 1,573 | done 2026-12-20 |
 | A11 stats | `internal/services/stats/`, `internal/persistence/stats.go`, `internal/persistence/sqlite/stats.go`, `internal/persistence/sqlite/queries/stats.sql` | 1,078 | done 2026-12-20 |
 | A12 settings, timezone | `internal/services/{settings,timezone}/`, `internal/gen/tzdata/`, `internal/persistence/{settings,accounts}.go`, `internal/persistence/sqlite/{settings,accounts}.go`, `internal/persistence/sqlite/queries/{settings,accounts}.sql` | 1,042 | done 2026-12-18 |
-| A13 persistence core, migrations, check, cleanup | `internal/persistence/{persistence,tx,check,cleanup}.go`, `internal/persistence/sqlite/{open,migrate,tx,store,errors,check,cleanup}.go`, `internal/persistence/sqlite/migrations/`, `internal/persistence/sqlite/queries/{check,cleanup}.sql`, `internal/persistence/sqlite/sqlc.yaml` | 1,165 | not done |
-| A14 tooling, lint rules, build, image | `internal/archtest/` and `internal/buildtest/` (tests included, `testdata/` not), `internal/synth/`, `internal/testutil/golden/`, `Makefile`, `Dockerfile`, `.dockerignore`, `.golangci.yml`, `.githooks/`, `scripts/docker-test.sh`, `web/embed.go` | 2,684 | not done |
+| A13 persistence core, migrations, check, cleanup | `internal/persistence/{persistence,tx,check,cleanup}.go`, `internal/persistence/sqlite/{open,migrate,tx,store,errors,check,cleanup}.go`, `internal/persistence/sqlite/migrations/`, `internal/persistence/sqlite/queries/{check,cleanup}.sql`, `internal/persistence/sqlite/sqlc.yaml` | 1,165 | done 2026-12-20 |
+| A14a lint rules | `internal/archtest/` (tests included, `testdata/` not) | 1,158 | not done |
+| A14b build, hooks, image, test helpers | `internal/buildtest/` (tests included, `testdata/` not), `internal/synth/`, `internal/testutil/golden/`, `Makefile`, `Dockerfile`, `.dockerignore`, `.golangci.yml`, `.githooks/`, `scripts/docker-test.sh`, `web/embed.go` | 1,295 | not done |
 | W1 web API layer and shell | `web/src/api/` (not `schema.d.ts`, generated), `web/src/components/`, `web/src/{main,App,AppRoutes}.tsx`, `web/src/{bootstrap,theme,format}.ts`, `web/index.html`, `web/vite.config.ts` | 1,426 | done 2026-12-18 |
 | W2 web sign-in, setup, settings, import, error pages | `web/src/features/{auth,setup,settings,import,errors}/` | 1,511 | not done |
 | W3a web overview | `web/src/features/home/{HomePage,TimeframePicker,StatsBlock,Heatmap}.tsx`, `web/src/timeframes.ts` | 1,205 | done 2026-12-18 |
@@ -3575,12 +3576,13 @@ Files in no area:
   `{web,e2e}/{package.json,package-lock.json,tsconfig.json,.prettierrc.json,.prettierignore}`, `.env.example`,
   `.gitattributes`, `.gitignore`, `.graphifyignore`, `.claude/`.
 
-A14 (2,684 lines), A8, A7 and A10 are over the procedure's 1,500 lines (A2 and W2 by 15 lines or fewer); kept as
-defined on 2026-12-18.
+A8, A7 and A10 are over the procedure's 1,500 lines (A2 and W2 by 15 lines or fewer); kept as defined on
+2026-12-18. A14 (2,684 lines as first counted, 2,453 by `wc -l` on 2026-12-20) was split by package on 2026-12-20:
+A14a the lint rules, A14b the rest.
 
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 14 of 18 areas finished (A1, A2, A3 and A5 to A11 on 2026-12-20, coverage manifests complete; A8 to A11 are under 2,000 lines, so one reviewer each, no split); A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3 and A5 to A11 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
+- Bug review: 15 of 19 areas finished (A1, A2, A3, A5 to A11 and A13 on 2026-12-20, coverage manifests complete; A8 to A11 are under 2,000 lines, so one reviewer each, no split; A14 split into A14a and A14b); A14a, A14b, W2, W3b not reviewed yet. The A1, A2, A3 and A5 to A11 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
@@ -3637,6 +3639,8 @@ defined on 2026-12-18.
 | A11 stats | Top artists and top releases read the page and the total outside one transaction: while an import or sync commits in between, one answer can have a total that doesn't fit its page; admin only, the next request is right (`internal/persistence/sqlite/stats.go:29`, `:122`) | minor | 20 |
 | A11 stats | A timezone change that commits between the read of the zone and the statistic's gives one answer with the old zone's range on the new local times; the next request is right (`internal/services/stats/stats.go:107`) | minor | 15 |
 | A12 settings, timezone | none | — | — |
+| A13 persistence core, migrations, check, cleanup | Removing an unused artist costs a full scan of `credits`, `tracks` and `releases` (no index on `credits.primary_artist_id`, `tracks.artist_id`, `releases.artist_id`), twice: `ArtistUsed`'s EXISTS and SQLite's RESTRICT check on the DELETE. O(unused artists × catalog size) inside the write transaction under the job lock; estimated (not measured) at seconds for a sync swap that leaves hundreds of artists unused, minutes for an account deletion of thousands; no bench deletes artists (`internal/persistence/sqlite/queries/cleanup.sql:16`, `cleanup.go:205`; `migrations/00001_init.sql:24`, `:33`, `:78`) | minor | 35 |
+| A13 persistence core, migrations, check, cleanup | Migration 00003 drops and recreates `listens_track` without `ANALYZE`; dropping an index clears its `sqlite_stat1` rows, so on a database that had statistics the new index has only SQLite's default estimate and the planner may prefer it for short ranges and the heatmap until the next import or full sync (ADR-0003, ADR-0013); plan change not verified (`internal/persistence/sqlite/migrations/00003_listens_track_credit.sql:6`) | minor | 25 |
 | W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
 | W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 |
@@ -3726,8 +3730,8 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
   areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5); then A6 and A7
   the same way: 7 findings, 1 of them major (A7); then A8 and A9: 9 findings, 1 of them major (A9); then A10 and
   A11: 10 findings, all minor and below confidence 50; the owner's decisions (above). The A5 hidden-artist leak is marked as security. No code changed.
-- **Next:** areas A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
-  lines: split it into two reviewers by package and record the split there). Fixes come after the review, in separate
+- **Next:** areas A14a, A14b, W2 and W3b, with fresh reviewers and the definitions above. A13 was reviewed on
+  2026-12-20: 2 findings, both minor and below confidence 50. Fixes come after the review, in separate
   PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
 - **Open for the owner:** question 44 (an unbracketed "feat" without a dot). Questions 41 to 43 were answered on
   2026-12-20.
