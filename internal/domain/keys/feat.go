@@ -7,14 +7,15 @@ import (
 )
 
 var (
-	// featGroup is the trimmed content of a bracketed feat. part: "feat. X", "feat X", "ft. X" or "featuring X".
-	featGroup = regexp.MustCompile(`(?i)^(?:feat\.?|ft\.|featuring)\s+(\S.*)$`)
-	// featInline starts an unbracketed feat. part: " feat. X", " ft. X" or " featuring X".
-	featInline = regexp.MustCompile(`(?i) (?:feat\.|ft\.|featuring) `)
+	// featGroup is the trimmed content of a bracketed feat. part: "feat. X", "feat.X", "feat X", "ft. X" or
+	// "featuring X". Only "feat." may run into the name: "ft.X" ("Ft.Worth") and "featuringX" are words.
+	featGroup = regexp.MustCompile(`(?is)^(?:feat\.\s*|(?:feat|ft\.|featuring)\s+)(\S.*)$`)
+	// featInline starts an unbracketed feat. part: " feat. X", " feat.X", " ft. X" or " featuring X".
+	featInline = regexp.MustCompile(`(?i) (?:feat\.|ft\. |featuring )`)
 	// featLeading starts an unbracketed feat. part at the start of a title, for display only (WithoutFeats,
-	// question 32): "feat. X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key ignores it
-	// (ADR-0010: an unbracketed part follows a word).
-	featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring) `)
+	// question 32): "feat. X", "feat.X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key
+	// ignores it (ADR-0010: an unbracketed part follows a word).
+	featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring )`)
 )
 
 // stripFeats removes feat. parts from cleaned title s and returns what is left and each part's raw text in title
