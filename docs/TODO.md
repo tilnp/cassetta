@@ -3551,8 +3551,8 @@ Lines are what a reviewer reads.
 | A5 identity keys, credits, resolution | `internal/domain/{keys,search,credits,resolve}/` | 1,281 | done 2026-12-20 |
 | A6 listens, local time, timeframes, guest periods | `internal/domain/{listen,time,timeframe,errs}/` (`time/zoneinfo.zip` is generated data), `internal/services/period/` | 1,204 | done 2026-12-20 |
 | A7 ingest and catalog writes | `internal/services/ingest/`, `internal/persistence/{listens,names,bulk}.go`, `internal/persistence/sqlite/{listens,names,bulk,catalog}.go`, `internal/persistence/sqlite/queries/{listens,names,catalog}.sql` | 1,630 | done 2026-12-20 |
-| A8 ListenBrainz export import | `internal/lbexport/`, `internal/services/importexport/`, `internal/persistence/imports.go`, `internal/persistence/sqlite/imports.go`, `internal/persistence/sqlite/queries/imports.sql` | 1,670 | not done |
-| A9 sync service, job lock | `internal/services/lbsync/`, `internal/joblock/` | 1,287 | not done |
+| A8 ListenBrainz export import | `internal/lbexport/`, `internal/services/importexport/`, `internal/persistence/imports.go`, `internal/persistence/sqlite/imports.go`, `internal/persistence/sqlite/queries/imports.sql` | 1,670 | done 2026-12-20 |
+| A9 sync service, job lock | `internal/services/lbsync/`, `internal/joblock/` | 1,287 | done 2026-12-20 |
 | A10 outbound HTTP, LB client and fake, sync persistence | `internal/{outbound,lbclient,lbfake}/`, `internal/persistence/{syncs,staging}.go`, `internal/persistence/sqlite/{syncs,staging}.go`, `internal/persistence/sqlite/queries/{syncs,staging}.sql` | 1,573 | not done |
 | A11 stats | `internal/services/stats/`, `internal/persistence/stats.go`, `internal/persistence/sqlite/stats.go`, `internal/persistence/sqlite/queries/stats.sql` | 1,078 | not done |
 | A12 settings, timezone | `internal/services/{settings,timezone}/`, `internal/gen/tzdata/`, `internal/persistence/{settings,accounts}.go`, `internal/persistence/sqlite/{settings,accounts}.go`, `internal/persistence/sqlite/queries/{settings,accounts}.sql` | 1,042 | done 2026-12-18 |
@@ -3580,7 +3580,7 @@ defined on 2026-12-18.
 
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 10 of 18 areas finished (A1, A2, A3, A5, A6 and A7 on 2026-12-20, coverage manifests complete); A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3, A5, A6 and A7 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
+- Bug review: 12 of 18 areas finished (A1, A2, A3 and A5 to A9 on 2026-12-20, coverage manifests complete; A8 and A9 are under 2,000 lines, so one reviewer each, no split); A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3 and A5 to A9 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
@@ -3617,6 +3617,15 @@ defined on 2026-12-18.
 | A7 ingest and catalog writes | Import memory isn't bounded: a display-name recount loads every distinct spelling of an entity into memory, so an export with thousands of differently spelled, near 1 MiB titles of one track (about 2 GiB uncompressed, small when zipped) grows the heap with the whole import until the container is killed (`internal/services/ingest/names.go:36`, `internal/persistence/sqlite/names.go:12`; the same for releases, credited names and album artists in `queries/names.sql`, and for `ReleaseInputs` in `queries/listens.sql:48`, on a sync only) | major | 70 |
 | A7 ingest and catalog writes | Every batch with a non-winning spelling of an entity recounts all its stored listens, so an import costs O(listens² / batch size) for a much-played entity with two spellings: estimated at 10 to 15 extra minutes for 1M listens of one artist, track and release, while the job lock is held; `make bench` has no spelling variants (`internal/services/ingest/names.go:31`, `:86`; similar per release in `compilation.go:17`) | minor | 50 |
 | A7 ingest and catalog writes | Re-resolving a listen compares its old and new credit lists in O(n²) without checking for cancellation (100,000 names: about 5 × 10⁹ comparisons), inside the write transaction (`internal/services/ingest/ingest.go:337`) | minor | 20 |
+| A8 ListenBrainz export import | The import's outcome shares one 30 s deadline with the `ANALYZE` before it: if `ANALYZE` uses it up (a very slow disk; 1.1 s at 1M listens on the development machine), storing the outcome fails and isn't retried, so a successful import stays `running` until the next restart marks it failed (`internal/services/importexport/job.go:71`; the A9 finding on `lbsync/job.go:96` is the same pattern) | minor | 60 |
+| A8 ListenBrainz export import | An upload cut off after 0 to 3 bytes is answered as "not a zip" (400 `zip`): a client that hung up isn't logged as an aborted request, and a half-closed one doesn't get the 400 `read` (`internal/services/importexport/upload.go:30`) | minor | 60 |
+| A8 ListenBrainz export import | A shutdown doesn't end an upload still being received: it waits the full 8 s, cuts the connection without an answer and exits 1; ADR-0018 promises the immediate 503 only for the lock wait (`internal/services/importexport/upload.go:55`) | minor | 25 |
+| A8 ListenBrainz export import | An entry name with a C1 control character (U+0080 to U+009F) is accepted, though ADR-0018 refuses control characters; no known harm, names are never used as paths or logged (`internal/lbexport/entries.go:63`) | minor | 25 |
+| A8 ListenBrainz export import | A process killed between the last batch and the end of `ANALYZE` leaves old statistics: importing the same export again inserts nothing and so skips `ANALYZE`, and the startup cleanup doesn't run it; charts may be slower (not measured) (`internal/services/importexport/job.go:73`, `cleanup.go:51`) | minor | 25 |
+| A8 ListenBrainz export import | A panic in the warm-up, `ANALYZE` or the outcome's write after an import ends the server: only the import itself is recovered; no input that causes one is known (`internal/services/importexport/job.go:120`) | minor | 10 |
+| A9 sync service, job lock | A successful full sync can stay `running` until the next restart marks it failed: the 30 s deadline for storing the outcome starts before the request for LB's listen-count, whose retries alone wait 30 s (a 5xx on every try, or one request LB doesn't answer). The listens are stored, but the run's outcome and counts aren't; until then `/readyz` shows the sync before it and the next incremental sync starts from an older bound. ADR-0017: the run stays ok and unreconciled (`internal/services/lbsync/job.go:96`, `:116`, `:125`; M6's review dropped only the slow-`ANALYZE` form) | major | 92 |
+| A9 sync service, job lock | If the host clock is ahead when the server starts and is then corrected, scheduled syncs stop without a log line until the clock reaches the old time or the server restarts: the hourly clock check never plans again, against ADR-0017 ("a clock change is caught") (`internal/services/lbsync/scheduler.go:148`, `:159`; M6's review dropped it below 50) | minor | 50 |
+| A9 sync service, job lock | Without an import, one empty page from LB in the middle of the first sync ends it as ok, and incremental syncs never fetch the older history; only a full sync does. ADR-0017 ends a walk at an empty page, so it may be an accepted limit (`internal/services/lbsync/job.go:168`) | minor | 25 |
 | A12 settings, timezone | none | — | — |
 | W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
 | W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
@@ -3645,8 +3654,9 @@ Done after the review, with the fixes (Handoff, below):
 
 - **Done:** the results moved here from R1; the 18 area definitions; open question 41 (pending, not implemented);
   areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5); then A6 and A7
-  the same way: 7 findings, 1 of them major (A7). The A5 hidden-artist leak is marked as security. No code changed.
-- **Next:** areas A8 to A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
+  the same way: 7 findings, 1 of them major (A7); then A8 and A9: 9 findings, 1 of them major (A9); the owner's
+  decisions on A6 and the guest defaults (above). The A5 hidden-artist leak is marked as security. No code changed.
+- **Next:** areas A10, A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
   lines: split it into two reviewers by package and record the split there). Fixes come after the review, in separate
   PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
 - **Open for the owner:** question 41; whether the A5 dash fix may change key output (ADR-0010).
