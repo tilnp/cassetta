@@ -3793,9 +3793,36 @@ Findings:
   fix is in `internal/domain/credits/`).
 - Question 44's golden cases (not a finding).
 
+The grammar (decided in the plan check, within ADR-0010's amendments of 2026-12-20):
+
+- **Brackets:** round and square, ASCII and fullwidth (`（）［］`), nesting together; a closer closes the innermost
+  open bracket of either kind.
+- **A bracketed part:** a group at any depth (not only top level) whose content, trimmed, starts with "feat.",
+  "feat", "ft." or "featuring" and names someone. After "feat." the name may follow without a space (`feat.X`);
+  after "feat", "ft." and "featuring" a space is still needed ("Ft.Worth", "Featuringly" stay).
+- **Unclosed:** an opening bracket that never closes, whose content starts like a bracketed part, runs to the end of
+  the title (`Song (feat. X - Remix` credits "X - Remix").
+- **Unbracketed:** " feat.", " ft. " or " featuring " at any depth, after a space or a closing bracket (a part
+  right after a removed one); it runs to the next bracket (opening or closing) or dash separator, so `(Remix feat. X)`
+  keeps `(Remix)`. A leading one stays display-only (question 32); "feat" without a dot never (question 44).
+- **A bracketed name:** an unbracketed part whose name is a bracket group (`feat. (X)`) takes that group, and the
+  name is its content; a bracketed part's name that is one whole group (`(feat. (X))`) is unwrapped the same way.
+- **What is left:** a removed part and the spaces around it vanish after an opening bracket, before a closing one and
+  at either end; elsewhere they become one space ("Song(feat. X)Remix" → "Song Remix").
+- **Dashes:** a part that only removed text precedes counts as leading, so the dash after each leading part goes.
+- **Artist names:** `credits.Split` takes the feat. parts off first (one exported `keys` function, the parser the
+  title uses, leading parts excluded); the rest splits by the separators and never-split list, then the parts' names
+  by the title-feat rules (separators plus " & ") follow, deduped by fold: "Alpha (feat. Hush), Beta" → Alpha, Beta,
+  Hush. An override still wins over everything. A name that would be empty stays whole. One level only: a part's
+  name isn't parsed again (bounded work for a 1 MiB name; ADR-0018).
+- **Work stays linear** in the input (`TestHugeTitlesAreLinear` gains the new forms).
+
 Slices:
 
-- [ ] Plan check against ADR-0008, -0009, -0010 and -0012 (the 2026-12-20 amendments) and docs/schema.md.
+- [x] Plan check against ADR-0008, -0009, -0010 and -0012 (the 2026-12-20 amendments) and docs/schema.md: the
+      grammar above; the pattern-search slice names `keys.WithoutFeats` (there is no `keys.TrackDisplay`) and the new
+      caller `credits.Split`; question 48's `golden.NeedsEscape` slice added before the re-pin. docs/schema.md needs
+      no change (`credits.title_feats` and `credit_artists` keep their shape).
 - [ ] The leak, one slice per form: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested
       or later part `(Remix feat. X)`, `feat.X`, `(feat. A)feat. X`, `feat. (X)`. Tests in
       `internal/domain/keys/{track,display}_test.go`: `keys.Track` gives the plain title's key and returns X as a
@@ -3814,10 +3841,13 @@ Slices:
       case, a `services/stats` test). Fails today.
 - [ ] Question 44: golden cases "Little Feat" (an artist name, one credited artist) and "A Feat of Strength" (a title:
       key and guest title unchanged). They pass today and pin that the new parser leaves them alone.
+- [ ] Question 48 (A14b, deferred, confidence 40): `golden.NeedsEscape` escapes U+2212 MINUS SIGN (a dash to the
+      fold) and U+201A (looks like ","), before the re-pin adds such inputs. Test: `NeedsEscape` of each is true and
+      `Escape` writes them as `\u` escapes (`internal/testutil/golden/escape_test.go`). Fails today: both written raw.
 - [ ] The golden table re-pinned (`internal/domain/keys/testdata/`); the commit lists each changed row and why. Key
       version stays 1.
-- [ ] Pattern search: every caller of the feat. parser (`credits.TitleFeats`, `keys.TrackDisplay`, the release title
-      filter for guests) checked against the new forms, each gap a slice with its own test.
+- [ ] Pattern search: every caller of the feat. parser (`credits.TitleFeats`, `credits.Split`, `keys.WithoutFeats`
+      for track and release titles a guest sees) checked against the new forms, each gap a slice with its own test.
 
 Docs: the status lines of ADR-0008 and ADR-0010 say implemented; the amendments already say what changes.
 
