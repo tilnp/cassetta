@@ -1,6 +1,7 @@
 package keys_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/keys"
@@ -70,7 +71,7 @@ func TestInlineFeatStopsAtBracketedFeat(t *testing.T) {
 	checkTrack(t, []trackCase{
 		{in: "Song feat. X (feat. Y) Z", key: "song z", feats: []string{"X", "Y"}},
 		{in: "Song feat. X [ft. Y]", key: "song", feats: []string{"X", "Y"}},
-		{in: "Song feat. A feat. B", key: "song", feats: []string{"A feat. B"}},
+		{in: "Song feat. A feat. B", key: "song", feats: []string{"A", "B"}}, // nested parts are named apart (A5 review)
 	})
 }
 
@@ -192,6 +193,31 @@ func TestDashesAfterLeadingFeats(t *testing.T) {
 		checkTrack(t, []trackCase{{in: in, key: "song", feats: []string{"X", "Y"}}})
 		if got := keys.WithoutFeats(in); got != "Song" {
 			t.Errorf("WithoutFeats(%q) = %q, want %q", in, got, "Song")
+		}
+	}
+}
+
+// A part inside another part is read too, at any depth, so no credited name holds a featured artist (pattern search
+// of the A5 review): each part names the text it holds outside its own parts.
+func TestNestedFeatParts(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song (feat. A (feat. B))", key: "song", feats: []string{"A", "B"}},
+		{in: "Song (feat. A (feat. B (feat. Hush)))", key: "song", feats: []string{"A", "B", "Hush"}},
+		{in: "Song feat. A feat. B", key: "song", feats: []string{"A", "B"}},
+		{in: "Song (feat. A [Remix feat. B] & C)", key: "song", feats: []string{"A [Remix] & C", "B"}},
+		{in: "Song (feat. X (Y))", key: "song", feats: []string{"X (Y)"}}, // "(Y)" is no part: it stays in the name
+		{in: "Song (feat. (feat. X))", key: "song", feats: []string{"X"}},
+	})
+	for _, tc := range []struct {
+		in, rest string
+		feats    []string
+	}{
+		{"Alpha (feat. Beta (feat. Hush))", "Alpha", []string{"Beta", "Hush"}},
+		{"Alpha feat. Beta (feat. Hush)", "Alpha", []string{"Beta", "Hush"}},
+	} {
+		rest, feats := keys.NameFeats(tc.in)
+		if rest != tc.rest || !slices.Equal(feats, tc.feats) {
+			t.Errorf("NameFeats(%q) = %q, %q; want %q, %q", tc.in, rest, feats, tc.rest, tc.feats)
 		}
 	}
 }

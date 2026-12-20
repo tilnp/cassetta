@@ -3846,8 +3846,15 @@ Slices:
       `Escape` writes them as `\u` escapes (`internal/testutil/golden/escape_test.go`). Fails today: both written raw.
 - [x] The golden table re-pinned (`internal/domain/keys/testdata/`); the commit lists each changed row and why. Key
       version stays 1.
-- [ ] Pattern search: every caller of the feat. parser (`credits.TitleFeats`, `credits.Split`, `keys.WithoutFeats`
+- [x] Pattern search: every caller of the feat. parser (`credits.TitleFeats`, `credits.Split`, `keys.WithoutFeats`
       for track and release titles a guest sees) checked against the new forms, each gap a slice with its own test.
+      One gap: a part's name was read one level deep only, so "Alpha (feat. Beta (feat. Hush))" and a title three
+      parts deep credited "Beta (feat. Hush)", naming a hidden Hush inside a visible artist (`credits.TitleFeats`,
+      `credits.Split`). Fixed in the parser: parts nest as a tree read in one pass, each named apart
+      (`TestNestedFeatParts`, `TestSplitNestedFeatParts`). `keys.WithoutFeats` (the only display caller, in
+      `stats.forGuests` for track and release titles) shares the cut, so no gap there; the guest's artist names
+      (top artists, a track's credit, a release's album artist) are credits, split now. `FuzzFeats` added: the
+      perf test found a panic in the tree's first version, and a panic here would stop an import or sync.
 
 Docs: the status lines of ADR-0008 and ADR-0010 say implemented; the amendments already say what changes.
 
