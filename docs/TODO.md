@@ -3856,7 +3856,20 @@ Slices:
       (top artists, a track's credit, a release's album artist) are credits, split now. `FuzzFeats` added: the
       perf test found a panic in the tree's first version, and a panic here would stop an import or sync.
 
-Docs: the status lines of ADR-0008 and ADR-0010 say implemented; the amendments already say what changes.
+Docs: the status lines of ADR-0008 and ADR-0010 say implemented; the amendments already say what changes. Done:
+both status lines, ADR-0008's amendment says how `credits.Split` does it, ADR-0010's records the grammar above.
+
+Handoff (2026-12-21):
+
+- **Done:** every slice above, test first, each seen to fail (the two end-to-end tests and question 44's rows
+  against main's code), `make check` green on every push. Findings fixed: A5 hidden-artist leak (all seven forms),
+  A5 dash after leading parts, A11 feat. parts in artist names; question 44's golden cases; question 48's
+  `golden.NeedsEscape` (U+2212, U+201A), reproduced by a failing test. The pattern search found one more gap
+  (nested parts' names), fixed with its own tests; `FuzzFeats` added. Golden tables re-pinned, key version 1.
+- **Not done, by the owner's instruction for this session:** `/code-review`, `/security-review` (guest visibility)
+  and the fresh `bug-reviewer` re-review (step 7). They run before this PR is merged; their result goes here.
+- **Next:** the owner's review of this PR; then PR 2, `fix/pre-push-gate`, from `main`.
+- **Open questions:** none.
 
 #### 2. `fix/pre-push-gate` (Opus)
 

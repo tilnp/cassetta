@@ -3,7 +3,7 @@
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); split
   order changed 2026-12-06 (see [Amendment](#amendment-2026-12-06-the-submitted-name-decides)); LB names only
   suggested (see [Amendment](#amendment-2026-12-06-lb-names-are-suggestions)); feat. parts in artist names 2026-12-20
-  (see [Amendment](#amendment-2026-12-20-feat-parts-in-artist-names))
+  (see [Amendment](#amendment-2026-12-20-feat-parts-in-artist-names)), implemented 2026-12-21 (`fix/a5-keys`)
 - **Date:** 2026-12-04
 
 ## Context
@@ -125,5 +125,9 @@ no separator, so it stayed one artist, and hiding Hush still showed a guest the 
   day): "Alpha (feat. Hush)" is credited as Alpha and Hush, two separate artists, Alpha the primary one.
 - **Credits change, for everyone**, not only what a guest sees: each artist has its own plays and can be hidden.
 - **Pre-v0.1.0 exception:** key version 1 stays and stored credits aren't recomputed (ADR-0010).
-- The code changes in the fix phase, in `fix/a5-keys`, or in a PR of its own if the plan finds it too large; either
-  way before v0.1.0.
+- **Implemented 2026-12-21** in `fix/a5-keys`. `credits.Split` takes the feat. parts off first (`keys.NameFeats`, the
+  title parser; a leading unbracketed part isn't one, as in a key). Then come the rest's artists, by the separators and
+  the never-split list, then the parts' names, split like a title's feat. part (the separators and " & "), deduped by
+  fold: "Alpha (feat. Hush), Beta" is Alpha, Beta, Hush. This holds for the raw artist string, each entry of the
+  submitter's list and the release artist (the album artist of "Alpha (feat. Hush)" is Alpha). An override still
+  replaces splitting. A name with nothing left once its parts are off stays one artist.

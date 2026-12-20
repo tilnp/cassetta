@@ -4,7 +4,7 @@
   2026-12-06 after the key report (see [Amendment](#amendment-2026-12-06)), 2026-12-08 (see
   [Amendment](#amendment-2026-12-08-long-runs-of-combining-marks)) and twice on 2026-12-20 (see
   [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception) and
-  [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser))
+  [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser)), both implemented 2026-12-21 (`fix/a5-keys`)
 - **Date:** 2026-12-04
 
 ## Context
@@ -126,7 +126,7 @@ of the run.
 
 ## Amendment (2026-12-20): dashes after leading feat. parts, a pre-v0.1.0 exception
 
-Owner decision on the iteration 1 review (area A5, open question 42). The code changes in the fix phase.
+Owner decision on the iteration 1 review (area A5, open question 42). Implemented 2026-12-21 (`fix/a5-keys`).
 
 - **The rule:** when a title starts with feat. parts, the dash after **each** of them goes with it, not only the one
   after the first. `(feat. X) - (feat. Y) - Song` has the key of `Song`; it had the key `- song`. A dash that is the
@@ -146,7 +146,7 @@ Owner decision on the iteration 1 review (area A5, open question 42). The code c
 ## Amendment (2026-12-20): every feat. fix in the shared parser
 
 Owner decision on the iteration 1 review (areas A5 and A11). It extends the pre-v0.1.0 exception above from the dash
-titles to every feat.-parsing fix in `fix/a5-keys`. The code changes in the fix phase.
+titles to every feat.-parsing fix in `fix/a5-keys`. Implemented 2026-12-21 (`fix/a5-keys`).
 
 - **One parser.** The feat. forms the parser misses today, which show a guest a hidden artist's name, are fixed in the
   parser that keys, credits and display share, not in a filter for guests only. A form it recognises is stripped from
@@ -160,3 +160,17 @@ titles to every feat.-parsing fix in `fix/a5-keys`. The code changes in the fix 
   amendment's "the feat. names credited don't change", which holds for the dash fix alone.
 - **Still key version 1**, on the same terms: no version bump, no recompute of stored keys or credits, the golden
   table re-pinned in the same change. From v0.1.0 on any change to key output bumps `keys.Version`.
+- **The grammar, as implemented** (decided in `fix/a5-keys`' plan check, docs/TODO.md):
+  - Brackets are round and square, ASCII and fullwidth (`（）［］`), nesting together; fullwidth ones are brackets to
+    the feat. parser only, not to tag groups.
+  - A bracketed part is a group at any depth whose content, trimmed, starts with "feat.", "feat", "ft." or
+    "featuring"; only "feat." may run into the name (`feat.X`), so "Ft.Worth" stays a word. A group never closed runs
+    to the end of the title.
+  - An unbracketed part (" feat.", " ft. ", " featuring ") may follow a space or a closing bracket, at any depth, and
+    runs to the next bracket, opening or closing, or dashed tail: `(Remix feat. X)` keeps `(Remix)`. "feat" without
+    a dot never splits, bracketed only (question 44).
+  - A part whose name is a bracket group (`feat. (X)`) takes it, and the name loses its brackets.
+  - Parts nest: a part inside another is removed with it and named apart ("(feat. A (feat. B))" names A and B).
+  - A removed part and the spaces around it vanish after an opening bracket, before a closing one and at either end;
+    elsewhere they become one space.
+  - The work stays linear in the title (`TestHugeTitlesAreLinear`); `FuzzFeats` checks that no input panics.
