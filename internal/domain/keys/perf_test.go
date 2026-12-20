@@ -18,7 +18,19 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 		"many dashed tails":       func() string { return keys.Track("A" + strings.Repeat(" - b", 250_000)).Key },
 		"many square groups":      func() string { return keys.Track("A" + strings.Repeat(" [b]", 250_000)).Key },
 		"many edition tails":      func() string { return keys.Release("A" + strings.Repeat(" - Deluxe", 110_000)) },
-		"many bracket tags":       func() string { return keys.Release("A" + strings.Repeat(" (Deluxe)", 110_000)) },
+		// The feat. parser reads groups at any depth (A5 review).
+		"deep nesting": func() string { return keys.Track(strings.Repeat("(a ", 300_000) + strings.Repeat(")", 300_000)).Key },
+		"deep feat. groups": func() string {
+			return keys.Track(strings.Repeat("(feat. ", 120_000) + "x" + strings.Repeat(")", 120_000)).Key
+		},
+		"many unclosed": func() string { return keys.Track("A" + strings.Repeat(" (feat. a", 100_000)).Key },
+		"many nested inline": func() string {
+			return keys.Track("A" + strings.Repeat(" (b feat. c", 100_000) + strings.Repeat(")", 100_000)).Key
+		},
+		"display, deep feat. groups": func() string {
+			return keys.WithoutFeats(strings.Repeat("(Mix (feat. a) ", 70_000) + strings.Repeat(")", 70_000))
+		},
+		"many bracket tags": func() string { return keys.Release("A" + strings.Repeat(" (Deluxe)", 110_000)) },
 	}
 	for name, f := range cases {
 		done := make(chan string, 1)

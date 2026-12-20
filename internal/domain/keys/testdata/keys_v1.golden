@@ -33,7 +33,7 @@
 {"in":"Song feat. X (Bonus)","track":"song","feats":["X"],"release":"song feat. x"}
 {"in":"Song (feat. A) (Live) (feat. B)","track":"song (live)","feats":["A","B"],"release":"song (feat. a) (live) (feat. b)"}
 {"in":"Song (with X)","track":"song (with x)","release":"song (with x)"}
-{"in":"Song (Mix (feat. X))","track":"song (mix (feat. x))","release":"song (mix (feat. x))"}
+{"in":"Song (Mix (feat. X))","track":"song (mix)","feats":["X"],"release":"song (mix (feat. x))"}
 {"in":"Song (Feather Mix)","track":"song (feather mix)","release":"song (feather mix)"}
 {"in":"Song ft X","track":"song ft x","release":"song ft x"}
 {"in":"Album (Deluxe)","track":"album","release":"album"}

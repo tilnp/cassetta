@@ -152,7 +152,7 @@ func TestTrackFeat(t *testing.T) {
 		{in: "Song feat. X (Bonus)", key: "song", feats: []string{"X"}},
 		{in: "Song (feat. X) [Remastered]", key: "song", feats: []string{"X"}},
 		{in: "Song (feat. A) (Live) (feat. B)", key: "song (live)", feats: []string{"A", "B"}},
-		{in: "Song (Mix (feat. X))", key: "song (mix (feat. x))"},
+		{in: "Song (Mix (feat. X))", key: "song (mix)", feats: []string{"X"}}, // nested (A5 review)
 		{in: "Song (feat. X (Y))", key: "song", feats: []string{"X (Y)"}},
 		{in: "  Song  (feat.   TIMID.)  ", key: "song", feats: []string{"TIMID."}},
 		// "with" is never a feat.; neither is a word that only starts like one.

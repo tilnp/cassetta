@@ -135,6 +135,17 @@ var featForms = []struct {
 	{"Song (feat. X (Y)", "song", []string{"X (Y)"}, "Song"},
 	{"Song (Mix", "song (mix", nil, "Song (Mix"},
 	{"(feat. X", "(feat. x", nil, ""}, // nothing else: the key falls back, a guest sees "Untitled track"
+	// A nested or later part: inside another group, or after other words in its group. What is left of the group
+	// stays, without the spaces the part leaves.
+	{"Song (Remix feat. X)", "song (remix)", []string{"X"}, "Song (Remix)"},
+	{"Song (Mix (feat. X))", "song (mix)", []string{"X"}, "Song (Mix)"},
+	{"Song [Club Mix ft. X] (Live)", "song (club mix) (live)", []string{"X"}, "Song [Club Mix] (Live)"},
+	{"Song (Remix feat. X) Extra", "song (remix) extra", []string{"X"}, "Song (Remix) Extra"},
+	{"Song (A feat. X - B)", "song (a - b)", []string{"X"}, "Song (A - B)"},
+	{"Song (Mix (feat. X) Edit)", "song (mix edit)", []string{"X"}, "Song (Mix Edit)"},
+	{"Song (Mix (feat. X)", "song (mix", []string{"X"}, "Song (Mix"},
+	{"Song (Remix （feat. X）)", "song (remix)", []string{"X"}, "Song (Remix)"},
+	{"Song feat. X) Y", "song) y", []string{"X"}, "Song) Y"}, // a closing bracket ends an unbracketed part
 }
 
 func TestFeatForms(t *testing.T) {
