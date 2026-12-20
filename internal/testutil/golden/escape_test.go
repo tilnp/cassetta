@@ -16,6 +16,8 @@ func TestEscape(t *testing.T) {
 		"Rag\u2019n\u2019Bone":  `Rag\u2019n\u2019Bone`,
 		"\u201CA\u201D \u2033":  `\u201CA\u201D \u2033`,
 		"x\uFF0Dy":              `x\uFF0Dy`,
+		"1 \u2212 2":            `1 \u2212 2`, // MINUS SIGN (Sm), a dash to the fold (keys/fold.go)
+		"a\u201Ab":              `a\u201Ab`,   // SINGLE LOW-9 QUOTATION MARK (Ps): looks like ","
 		"Song\U000E0001":        `Song\uDB40\uDC01`,
 		"Bjo\u0308rk":           `Bjo\u0308rk`, // a combining mark (Mn): decomposed looks like composed
 		"1\u20dd":               `1\u20DD`,     // an enclosing mark (Me)

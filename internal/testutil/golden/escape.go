@@ -30,7 +30,9 @@ func Escape(s string) string {
 }
 
 // NeedsEscape reports whether Escape escapes r: a format character, a combining mark, or a non-ASCII dash,
-// quotation mark, prime or modifier apostrophe (they look like ASCII "-", "'" and '"').
+// quotation mark, prime or modifier apostrophe (they look like ASCII "-", "'", '"' and ","). The minus sign (U+2212,
+// a math symbol) is one of the dashes the identity fold maps to "-"; U+201A and U+201E open a quotation (Ps) and
+// look like a comma and two.
 func NeedsEscape(r rune) bool {
 	if unicode.In(r, unicode.Cf, unicode.Mn, unicode.Me) {
 		return true
@@ -39,5 +41,5 @@ func NeedsEscape(r rune) bool {
 		return false
 	}
 	return unicode.In(r, unicode.Pd, unicode.Pi, unicode.Pf) || r == 0x02BC || r == 0x2032 || r == 0x2033 ||
-		r == 0x201E
+		r == 0x201A || r == 0x201E || r == 0x2212
 }
