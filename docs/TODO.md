@@ -3546,9 +3546,9 @@ Lines are what a reviewer reads.
 |---|---|---|---|
 | A1 startup, CLI, config, health | `cmd/cassetta/`, `internal/config/`, `internal/version/`, `internal/services/{health,check,setup}/`, `internal/api/{health,setup}.go` | 1,332 | done 2026-12-20 |
 | A2 HTTP core | `internal/api/{accesslog,binding,clientip,handler,headers,problem,recover,requestid,router,server,spa,strictjson,validate}.go` | 1,515 | done 2026-12-20 |
-| A3 HTTP handlers and the auth gate | `internal/api/{gate,imports,session,settings,stats,syncs,timezone,upload,viewer}.go` | 929 | not done |
+| A3 HTTP handlers and the auth gate | `internal/api/{gate,imports,session,settings,stats,syncs,timezone,upload,viewer}.go` | 929 | done 2026-12-20 |
 | A4 auth, passwords, sessions | `internal/services/auth/`, `internal/domain/{password,access,account}/`, `internal/ratelimit/`, `internal/persistence/sessions.go`, `internal/persistence/sqlite/sessions.go`, `internal/persistence/sqlite/queries/sessions.sql` | 999 | done 2026-12-18 |
-| A5 identity keys, credits, resolution | `internal/domain/{keys,search,credits,resolve}/` | 1,281 | not done |
+| A5 identity keys, credits, resolution | `internal/domain/{keys,search,credits,resolve}/` | 1,281 | done 2026-12-20 |
 | A6 listens, local time, timeframes, guest periods | `internal/domain/{listen,time,timeframe,errs}/` (`time/zoneinfo.zip` is generated data), `internal/services/period/` | 1,204 | not done |
 | A7 ingest and catalog writes | `internal/services/ingest/`, `internal/persistence/{listens,names,bulk}.go`, `internal/persistence/sqlite/{listens,names,bulk,catalog}.go`, `internal/persistence/sqlite/queries/{listens,names,catalog}.sql` | 1,630 | not done |
 | A8 ListenBrainz export import | `internal/lbexport/`, `internal/services/importexport/`, `internal/persistence/imports.go`, `internal/persistence/sqlite/imports.go`, `internal/persistence/sqlite/queries/imports.sql` | 1,670 | not done |
@@ -3580,7 +3580,7 @@ defined on 2026-12-18.
 
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 6 of 18 areas finished (A1 and A2 on 2026-12-20, coverage manifests complete); A3, A5, A6, A7, A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1 and A2 findings come from reading the code: none is reproduced by a failing test yet.
+- Bug review: 8 of 18 areas finished (A1, A2, A3 and A5 on 2026-12-20, coverage manifests complete); A6, A7, A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3 and A5 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed); neither area met a recorded finding in a new or worse form.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
@@ -3601,12 +3601,28 @@ defined on 2026-12-18.
 | A2 HTTP core | `OPTIONS *` is answered by net/http itself: no security headers, request id or access log line (`internal/api/server.go:31`; fix together with the ServeMux finding) | minor | 45 |
 | A2 HTTP core | A malformed query (`limit=%zz`, or a `;`) is silently dropped instead of a 400 (`internal/api/validate.go:358`) | minor | 45 |
 | A2 HTTP core | A response write that fails after it started is logged as a completed 200, not `aborted=true` (`internal/api/problem.go:119`) | minor | 35 |
+| A3 HTTP handlers and the auth gate | `GET /api/settings` reads the settings before the rebuild status: while a timezone change ends, one answer can carry the old zone with `timezoneRebuild` `ok` for the new one, and the web client, which polls only while it is running, keeps the old zone (`internal/api/settings.go:24`) | minor | 55 |
+| A3 HTTP handlers and the auth gate | `POST /api/syncs` with a leap second (`"from":"2026-12-31T23:59:60Z"`, also `to`) gets a 400 that names no field (`path` empty, rule `invalid`) (`internal/api/syncs.go:26`; the mapping is `binding.go:57`) | minor | 50 |
+| A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`) | minor | 45 |
+| A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`) | minor | 30 |
 | A4 auth, passwords, sessions | none | — | — |
+| A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) | major | 80 |
+| A5 identity keys, credits, resolution | A guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) | major | 70 |
+| A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; a fix changes key output (ADR-0010: version bump or owner decision) (`internal/domain/keys/feat.go:128`) | minor | 80 |
+| A5 identity keys, credits, resolution | An artist separator with a no-break space or an invisible character (`A,\u00a0B`) doesn't split (`internal/domain/credits/split.go:132`; ADR-0008 lists the separators literally, and M2's review dropped it at 25) | minor | 25 |
 | A12 settings, timezone | none | — | — |
 | W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
 | W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 |
+
+### Handoff (2026-12-20)
+
+- **Done:** the results moved here from R1; the 18 area definitions; open question 41 (pending, not implemented);
+  areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5). No code changed.
+- **Next:** areas A6 to A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above. Fixes come after
+  the review, each starting with its failing test.
+- **Open for the owner:** question 41; whether the A5 dash fix may change key output (ADR-0010).
 
 ## R1 Release readiness and repo cleanup
 
