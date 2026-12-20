@@ -20,8 +20,9 @@ var (
 )
 
 // stripFeats removes feat. parts from cleaned title s and returns what is left and each part's raw text in title
-// order: every top-level bracket group that holds a feat. part, and every top-level unbracketed one, which runs to
-// the end, the next dashed tail or the next bracket of the original title. "with" is never a feat. (ADR-0010).
+// order: every top-level bracket group that holds a feat. part (an unclosed one runs to the end of the title), and
+// every top-level unbracketed one, which runs to the end, the next dashed tail or the next bracket of the original
+// title. "with" is never a feat. (ADR-0010).
 // Removed parts are blanked in place, so the words around a part stay apart. The work is linear in len(s).
 func stripFeats(s string) (rest string, feats []string) {
 	b, feats := blankFeats(s, false)
@@ -207,10 +208,11 @@ func stops(s string) []int {
 	return st
 }
 
-// group is a bracket group's [from, to) span, brackets included, and the widths of its brackets.
+// group is a bracket group's [from, to) span, brackets included, and the widths of its brackets. An unclosed group
+// runs to the end of s, its close width 0.
 type group struct{ from, to, open, close int }
 
-// topGroups returns s's top-level bracket groups. An unclosed group ends the scan.
+// topGroups returns s's top-level bracket groups, an unclosed one last: it runs to the end of s.
 func topGroups(s string) []group {
 	var out []group
 	depth, start, open := 0, 0, 0
@@ -230,6 +232,9 @@ func topGroups(s string) []group {
 			}
 		}
 		i += max(w, 1)
+	}
+	if depth > 0 {
+		out = append(out, group{start, len(s), open, 0})
 	}
 	return out
 }

@@ -127,6 +127,14 @@ var featForms = []struct {
 	{"Song （feat. A）feat. X", "song", []string{"A", "X"}, "Song"},
 	{"Song （Live）", "song （live）", nil, "Song （Live）"},
 	{"（feat. X） - Song", "song", []string{"X"}, "Song"},
+	// An unclosed bracket that opens a feat. part runs to the end of the title.
+	{"Song (feat. X", "song", []string{"X"}, "Song"},
+	{"Song [ft. X - Remix", "song", []string{"X - Remix"}, "Song"},
+	{"Song (Live) (feat. X", "song (live)", []string{"X"}, "Song (Live)"},
+	{"Song （feat. X", "song", []string{"X"}, "Song"},
+	{"Song (feat. X (Y)", "song", []string{"X (Y)"}, "Song"},
+	{"Song (Mix", "song (mix", nil, "Song (Mix"},
+	{"(feat. X", "(feat. x", nil, ""}, // nothing else: the key falls back, a guest sees "Untitled track"
 }
 
 func TestFeatForms(t *testing.T) {
