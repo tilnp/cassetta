@@ -3837,7 +3837,7 @@ Slices:
       credited as Alpha (primary) and Hush; the same as an `artist_names` entry, and as `release_artist_name` (the
       album artist is Alpha). Tests in `internal/domain/credits/` and `internal/domain/resolve/`. Fails today: one
       artist named `Alpha (feat. Hush)`.
-- [ ] Artist names end to end: with Hush hidden, a guest sees Hush in none of the three top lists (the A11 finding's
+- [x] Artist names end to end: with Hush hidden, a guest sees Hush in none of the three top lists (the A11 finding's
       case, a `services/stats` test). Fails today.
 - [ ] Question 44: golden cases "Little Feat" (an artist name, one credited artist) and "A Feat of Strength" (a title:
       key and guest title unchanged). They pass today and pin that the new parser leaves them alone.
