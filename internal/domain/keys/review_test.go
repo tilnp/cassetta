@@ -116,6 +116,11 @@ var featForms = []struct {
 	{"Live at Ft.Worth", "live at ft.worth", nil, "Live at Ft.Worth"},
 	{"Song (ft.X)", "song (ft.x)", nil, "Song (ft.X)"},
 	{"Song featuring.X", "song featuring.x", nil, "Song featuring.X"},
+	// A part right after a removed one: an unbracketed part may follow a closing bracket, not only a space.
+	{"Song (feat. A)feat. X", "song", []string{"A", "X"}, "Song"},
+	{"Song [ft. A]ft. X - Remix", "song (remix)", []string{"A", "X"}, "Song - Remix"},
+	{"Song (Live)featuring X", "song (live)", []string{"X"}, "Song (Live)"},
+	{"Songfeat. X", "songfeat. x", nil, "Songfeat. X"}, // a letter before it: a word, not a part
 }
 
 func TestFeatForms(t *testing.T) {

@@ -10,8 +10,9 @@ var (
 	// featGroup is the trimmed content of a bracketed feat. part: "feat. X", "feat.X", "feat X", "ft. X" or
 	// "featuring X". Only "feat." may run into the name: "ft.X" ("Ft.Worth") and "featuringX" are words.
 	featGroup = regexp.MustCompile(`(?is)^(?:feat\.\s*|(?:feat|ft\.|featuring)\s+)(\S.*)$`)
-	// featInline starts an unbracketed feat. part: " feat. X", " feat.X", " ft. X" or " featuring X".
-	featInline = regexp.MustCompile(`(?i) (?:feat\.|ft\. |featuring )`)
+	// featInline starts an unbracketed feat. part: "feat. X", "feat.X", "ft. X" or "featuring X" after a space, or
+	// after a closing bracket (a part right after a removed one: "(feat. A)feat. X").
+	featInline = regexp.MustCompile(`(?i)[ )\]](?:feat\.|ft\. |featuring )`)
 	// featLeading starts an unbracketed feat. part at the start of a title, for display only (WithoutFeats,
 	// question 32): "feat. X", "feat.X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key
 	// ignores it (ADR-0010: an unbracketed part follows a word).
@@ -51,6 +52,9 @@ func blankFeats(s string, leading bool) (b []byte, feats []string) {
 		}
 	}
 	for _, m := range featInline.FindAllStringIndex(s, -1) {
+		if s[m[0]] != ' ' {
+			m[0]++ // the closing bracket stays
+		}
 		if m[0] < end || depth[m[0]] != 0 {
 			continue
 		}
