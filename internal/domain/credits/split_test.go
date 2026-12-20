@@ -224,3 +224,15 @@ func TestOverrideKeepsAFeatPart(t *testing.T) {
 		t.Errorf("Artists = %v (%v), want the override", got, src)
 	}
 }
+
+// A part inside a part is split off too, at any depth: no credited name holds a featured artist's.
+func TestSplitNestedFeatParts(t *testing.T) {
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Alpha (feat. Beta (feat. Hush))":   {"Alpha", "Beta", "Hush"},
+		"Alpha (feat. Beta [ft. Hush & C])": {"Alpha", "Beta", "Hush", "C"},
+	})
+	r := credits.DefaultRules()
+	if got := r.TitleFeats([]string{"A (feat. B (feat. Hush))"}); !slices.Equal(got, []string{"A", "B", "Hush"}) {
+		t.Errorf("TitleFeats = %q, want [A B Hush]", got)
+	}
+}

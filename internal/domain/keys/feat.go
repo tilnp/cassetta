@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 var (
@@ -31,9 +32,9 @@ func stripFeats(s string) (rest string, feats []string) {
 	return clean(rest), feats
 }
 
-// cutFeats returns s without its feat. parts and the dashes they leave dangling (render), and each part's name, its
-// text trimmed, in title order. It works on any string, cleaned or not (WithoutFeats keeps the submitted spelling).
-// The parts (ADR-0010, amendments of 2026-12-20):
+// cutFeats returns s without its feat. parts and the dashes they leave dangling (render), and each part's name in
+// title order. It works on any string, cleaned or not (WithoutFeats keeps the submitted spelling). The parts (ADR-0010,
+// amendments of 2026-12-20):
 //   - a bracket group at any depth whose content starts with a feat. word (featWord); one never closed runs to the
 //     end of s;
 //   - an unbracketed part at any depth (featInline), which runs to the next bracket, opening or closing, the next
@@ -42,8 +43,10 @@ func stripFeats(s string) (rest string, feats []string) {
 //     unbracketed one.
 //
 // An unbracketed part whose name is a bracket group ("feat. (X)") takes that group, and a name that is one whole
-// group loses its brackets: "X". A part inside another is part of it. A part that names nobody is no part. The work
-// is linear in len(s).
+// group loses its brackets: "X". A part that names nobody is no part. Parts nest: one inside another is removed with
+// it and named on its own, so "(feat. A (feat. B))" names A and B, and no name holds another part. A part's name is
+// the text it holds outside its own parts, trimmed, the spaces around them as render leaves them. The work is linear
+// in len(s).
 func cutFeats(s string, leading bool) (rest string, feats []string) {
 	type cand struct {
 		from, to, nameFrom, nameTo int
@@ -72,43 +75,117 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], true})
 	}
 	slices.SortStableFunc(cands, func(x, y cand) int { return x.from - y.from })
-	removed := make([]bool, len(s))
-	var spans [][2]int
-	end := 0 // a part covers every later one that starts inside it
+	// The parts as a tree, in title order: stack holds the parts that contain the current one, innermost last.
+	type node struct {
+		from, to, nameFrom, nameTo int
+		children                   [][2]int // the spans of the parts directly inside it
+	}
+	var nodes []node
+	var stack []int
+	var top [][2]int // the outermost parts' spans
+	trimEnd := spaceTrimmedEnds(s)
 	for _, c := range cands {
-		if c.from < end {
-			continue
+		for len(stack) > 0 && nodes[stack[len(stack)-1]].to <= c.from {
+			stack = stack[:len(stack)-1]
 		}
-		from, to := trimSpan(s, c.nameFrom, c.nameTo)
+		from := c.nameTo - len(strings.TrimLeftFunc(s[c.nameFrom:c.nameTo], unicode.IsSpace))
+		to := max(from, trimEnd[c.nameTo])
 		if g, ok := opens[c.to]; ok && from == to && c.unbracketed {
 			c.to, from, to = g.to, g.from, g.to // "feat. (X)": the part takes the group
 		}
 		if g, ok := opens[from]; ok && g.to == to {
-			from, to = trimSpan(s, g.from+g.open, g.to-g.close) // a name that is one whole group: "(X)" is "X"
+			inner := g.to - g.close // a name that is one whole group names what the group holds
+			if inner-len(strings.TrimLeftFunc(s[g.from+g.open:inner], unicode.IsSpace)) >= trimEnd[inner] {
+				continue
+			}
 		}
 		if from == to {
-			continue
+			continue // names nobody
 		}
-		name := s[from:to]
-		for i := c.from; i < c.to; i++ {
-			removed[i] = true
+		if p := len(stack) - 1; p >= 0 && (c.from < nodes[stack[p]].nameFrom || c.to > nodes[stack[p]].to) {
+			continue // the part it starts in matched it already ("  feat. X"), or it isn't inside that part
 		}
-		spans = append(spans, [2]int{c.from, c.to})
-		feats = append(feats, name)
-		end = c.to
+		if len(stack) > 0 {
+			parent := &nodes[stack[len(stack)-1]]
+			parent.children = append(parent.children, [2]int{c.from, c.to})
+		} else {
+			top = append(top, [2]int{c.from, c.to})
+		}
+		stack = append(stack, len(nodes))
+		nodes = append(nodes, node{c.from, c.to, from, to, nil})
 	}
-	if len(spans) == 0 {
+	if len(top) == 0 {
 		return s, nil
 	}
-	dropAdjacentDashes(s, removed, spans)
+	for _, n := range nodes {
+		from, to := n.nameFrom, n.nameTo
+		if g, ok := opens[from]; ok && g.to == to && (len(n.children) == 0 || n.children[0] != [2]int{from, to}) {
+			from, to = g.from+g.open, g.to-g.close // a name that is one whole group, not a part: "(X)" is "X"
+		}
+		if name := renderHoles(s, from, to, n.children); name != "" {
+			feats = append(feats, name)
+		}
+	}
+	removed := make([]bool, len(s))
+	for _, sp := range top {
+		for i := sp[0]; i < sp[1]; i++ {
+			removed[i] = true
+		}
+	}
+	dropAdjacentDashes(s, removed, top)
 	return render(s, removed), feats
 }
 
-// trimSpan is the [from, to) span of s without its leading and trailing white space.
-func trimSpan(s string, from, to int) (int, int) {
-	t := strings.TrimLeftFunc(s[from:to], unicode.IsSpace)
-	from = to - len(t)
-	return from, from + len(strings.TrimRightFunc(t, unicode.IsSpace))
+// spaceTrimmedEnds returns, for each index i of s (and len(s)), the end of the last rune before i that isn't white
+// space, or 0: s[from:i] without its trailing white space ends at max(from, it).
+func spaceTrimmedEnds(s string) []int {
+	ends := make([]int, len(s)+1)
+	end := 0
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		for j := i; j < i+size; j++ {
+			ends[j] = end
+		}
+		if !unicode.IsSpace(r) {
+			end = i + size
+		}
+		i += size
+	}
+	ends[len(s)] = end
+	return ends
+}
+
+// renderHoles is s[from:to] without the holes (spans inside it, in order), trimmed: as in render, a hole and the
+// spaces around it become one space, or nothing after an opening bracket or before a closing one.
+func renderHoles(s string, from, to int, holes [][2]int) string {
+	var b strings.Builder
+	last, cut := -1, false // last: where the text written so far ends in s
+	write := func(i, j int) {
+		if cut {
+			for i < j && s[i] == ' ' {
+				i++
+			}
+		}
+		if i >= j { // a hole can run past a trimmed name's end, over its trailing spaces
+			return
+		}
+		if cut && last >= 0 && !opensBefore(s, last) && !closesAt(s, i) {
+			b.WriteByte(' ')
+		}
+		b.WriteString(s[i:j])
+		last, cut = j, false
+	}
+	at := from
+	for _, h := range holes {
+		end := h[0]
+		for end > at && s[end-1] == ' ' {
+			end--
+		}
+		write(at, end)
+		at, cut = h[1], true
+	}
+	write(at, to)
+	return strings.TrimSpace(b.String())
 }
 
 // render is s without its removed bytes. Each run of spaces and removed bytes that holds a removed one becomes one
