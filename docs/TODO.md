@@ -3839,7 +3839,7 @@ Slices:
       artist named `Alpha (feat. Hush)`.
 - [x] Artist names end to end: with Hush hidden, a guest sees Hush in none of the three top lists (the A11 finding's
       case, a `services/stats` test). Fails today.
-- [ ] Question 44: golden cases "Little Feat" (an artist name, one credited artist) and "A Feat of Strength" (a title:
+- [x] Question 44: golden cases "Little Feat" (an artist name, one credited artist) and "A Feat of Strength" (a title:
       key and guest title unchanged). They pass today and pin that the new parser leaves them alone.
 - [ ] Question 48 (A14b, deferred, confidence 40): `golden.NeedsEscape` escapes U+2212 MINUS SIGN (a dash to the
       fold) and U+201A (looks like ","), before the re-pin adds such inputs. Test: `NeedsEscape` of each is true and
