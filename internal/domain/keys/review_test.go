@@ -108,6 +108,14 @@ var featForms = []struct {
 	{"Song ( feat. X )", "song", []string{"X"}, "Song"},
 	{"Song [ ft. X]", "song", []string{"X"}, "Song"},
 	{"Song (  featuring X  ) (Live)", "song (live)", []string{"X"}, "Song (Live)"},
+	// No space after "feat." (after "ft." and "featuring" one is still needed: "Ft.Worth", "Featuringly").
+	{"Song feat.X", "song", []string{"X"}, "Song"},
+	{"Song (feat.X)", "song", []string{"X"}, "Song"},
+	{"Song [Feat.X & Y] - Remix", "song (remix)", []string{"X & Y"}, "Song - Remix"},
+	{"feat.X", "feat.x", nil, ""}, // leading: display only (question 32)
+	{"Live at Ft.Worth", "live at ft.worth", nil, "Live at Ft.Worth"},
+	{"Song (ft.X)", "song (ft.x)", nil, "Song (ft.X)"},
+	{"Song featuring.X", "song featuring.x", nil, "Song featuring.X"},
 }
 
 func TestFeatForms(t *testing.T) {

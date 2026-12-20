@@ -23,7 +23,8 @@ func TestWithoutFeats(t *testing.T) {
 		{"Don’t Stop (feat. X)", "Don’t Stop"},       // the submitted apostrophe kept
 		{"Song—Title (feat. X)", "Song—Title"},
 		// A part the raw title hides (a format character after "feat.") is still removed, in the cleaned form.
-		{"Don’t Stop (feat.\u200b X)", "Don't Stop"},
+		{"Don’t Stop (feat\u200b. X)", "Don't Stop"},
+		{"Don’t Stop (feat.\u200b X)", "Don’t Stop"}, // "feat." runs into the name: the raw title's part is found
 		{"Song (feat.\u00a0X)", "Song"},
 		// A dash variant the raw title's dash rule doesn't know is dropped with the part, in the cleaned form.
 		{"Song \u2010 (feat. X)", "Song"},
