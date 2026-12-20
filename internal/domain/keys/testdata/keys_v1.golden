@@ -88,3 +88,19 @@
 {"in":"A Feat of Strength","track":"a feat of strength","release":"a feat of strength"}
 {"in":"Little Feat","track":"little feat","release":"little feat"}
 {"in":"Song feat Hidden","track":"song feat hidden","release":"song feat hidden"}
+{"in":"Song ( feat. X )","track":"song","feats":["X"],"release":"song ( feat. x )"}
+{"in":"Song feat.X","track":"song","feats":["X"],"release":"song feat.x"}
+{"in":"Song (feat.X)","track":"song","feats":["X"],"release":"song (feat.x)"}
+{"in":"Song (feat. A)feat. X","track":"song","feats":["A","X"],"release":"song (feat. a)feat. x"}
+{"in":"Song （feat. X）","track":"song","feats":["X"],"release":"song （feat. x）"}
+{"in":"Song (feat. X","track":"song","feats":["X"],"release":"song (feat. x"}
+{"in":"Song (Remix feat. X)","track":"song (remix)","feats":["X"],"release":"song (remix feat. x)"}
+{"in":"Song [Club Mix ft. X] (Live)","track":"song (club mix) (live)","feats":["X"],"release":"song [club mix ft. x] (live)"}
+{"in":"Song feat. (X)","track":"song","feats":["X"],"release":"song feat. (x)"}
+{"in":"Song (feat. (X))","track":"song","feats":["X"],"release":"song (feat. (x))"}
+{"in":"(feat. X) - (feat. Y) - Song","track":"song","feats":["X","Y"],"release":"(feat. x) - (feat. y) - song"}
+{"in":"(feat. X) \u2212 (feat. Y) \u2212 Song","track":"song","feats":["X","Y"],"release":"(feat. x) - (feat. y) - song"}
+{"in":"(feat. X) - (feat. Y) - (feat. Z) - Song","track":"song","feats":["X","Y","Z"],"release":"(feat. x) - (feat. y) - (feat. z) - song"}
+{"in":"Live at Ft.Worth","track":"live at ft.worth","release":"live at ft.worth"}
+{"in":"Songfeat. X","track":"songfeat. x","release":"songfeat. x"}
+{"in":"Alpha (feat. Hush)","track":"alpha","feats":["Hush"],"release":"alpha (feat. hush)"}
