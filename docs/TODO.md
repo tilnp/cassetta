@@ -3779,7 +3779,7 @@ Decided in this plan (the owner can overturn them in the PR review):
   names the fix.
 - A fresh `bug-reviewer` re-reviews each PR's changed areas before that PR opens, not once at the end.
 
-#### 1. `fix/a5-keys` (Opus; `/security-review`: guest visibility)
+#### 1. `fix/a5-keys` (Opus; `/security-review`: guest visibility) — done, [PR #15](https://github.com/tilnp/cassetta/pull/15)
 
 Opus because the parser's grammar for the new forms is a design choice inside ADR-0010's amendments: where an
 unclosed or nested part ends, what of `(Remix feat. X)` stays, and how an artist name's feat. part fits ADR-0008's
@@ -3868,6 +3868,8 @@ Handoff (2026-12-21):
   (nested parts' names), fixed with its own tests; `FuzzFeats` added. Golden tables re-pinned, key version 1.
 - **Not done, by the owner's instruction for this session:** `/code-review`, `/security-review` (guest visibility)
   and the fresh `bug-reviewer` re-review (step 7). They run before this PR is merged; their result goes here.
+- **PR:** [#15](https://github.com/tilnp/cassetta/pull/15), 17 commits and this one; `make check` and
+  `make docker-test` green.
 - **Next:** the owner's review of this PR; then PR 2, `fix/pre-push-gate`, from `main`.
 - **Open questions:** none.
 
