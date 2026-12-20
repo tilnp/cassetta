@@ -1,6 +1,10 @@
 package keys_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/keys"
+)
 
 // Regression tests for the M2 branch review (docs/TODO.md, M2 review).
 
@@ -91,4 +95,26 @@ func TestOnlyAdjacentDashGoes(t *testing.T) {
 		{in: "Song - (feat. X) - (feat. Y)", key: "song", feats: []string{"X", "Y"}},
 		{in: "Song - (feat. X)(feat. Y)", key: "song", feats: []string{"X", "Y"}},
 	})
+}
+
+// The feat. forms the parser missed (iteration 1 review, area A5): each is stripped from the key, credited, and
+// dropped from a guest's title (ADR-0010 amendment of 2026-12-20, every feat. fix in the shared parser).
+var featForms = []struct {
+	in, key string
+	feats   []string
+	shown   string // WithoutFeats
+}{
+	// A space after the opening bracket (and before the closing one).
+	{"Song ( feat. X )", "song", []string{"X"}, "Song"},
+	{"Song [ ft. X]", "song", []string{"X"}, "Song"},
+	{"Song (  featuring X  ) (Live)", "song (live)", []string{"X"}, "Song (Live)"},
+}
+
+func TestFeatForms(t *testing.T) {
+	for _, f := range featForms {
+		checkTrack(t, []trackCase{{in: f.in, key: f.key, feats: f.feats}})
+		if got := keys.WithoutFeats(f.in); got != f.shown {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", f.in, got, f.shown)
+		}
+	}
 }
