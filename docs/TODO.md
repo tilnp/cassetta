@@ -3553,8 +3553,8 @@ Lines are what a reviewer reads.
 | A7 ingest and catalog writes | `internal/services/ingest/`, `internal/persistence/{listens,names,bulk}.go`, `internal/persistence/sqlite/{listens,names,bulk,catalog}.go`, `internal/persistence/sqlite/queries/{listens,names,catalog}.sql` | 1,630 | done 2026-12-20 |
 | A8 ListenBrainz export import | `internal/lbexport/`, `internal/services/importexport/`, `internal/persistence/imports.go`, `internal/persistence/sqlite/imports.go`, `internal/persistence/sqlite/queries/imports.sql` | 1,670 | done 2026-12-20 |
 | A9 sync service, job lock | `internal/services/lbsync/`, `internal/joblock/` | 1,287 | done 2026-12-20 |
-| A10 outbound HTTP, LB client and fake, sync persistence | `internal/{outbound,lbclient,lbfake}/`, `internal/persistence/{syncs,staging}.go`, `internal/persistence/sqlite/{syncs,staging}.go`, `internal/persistence/sqlite/queries/{syncs,staging}.sql` | 1,573 | not done |
-| A11 stats | `internal/services/stats/`, `internal/persistence/stats.go`, `internal/persistence/sqlite/stats.go`, `internal/persistence/sqlite/queries/stats.sql` | 1,078 | not done |
+| A10 outbound HTTP, LB client and fake, sync persistence | `internal/{outbound,lbclient,lbfake}/`, `internal/persistence/{syncs,staging}.go`, `internal/persistence/sqlite/{syncs,staging}.go`, `internal/persistence/sqlite/queries/{syncs,staging}.sql` | 1,573 | done 2026-12-20 |
+| A11 stats | `internal/services/stats/`, `internal/persistence/stats.go`, `internal/persistence/sqlite/stats.go`, `internal/persistence/sqlite/queries/stats.sql` | 1,078 | done 2026-12-20 |
 | A12 settings, timezone | `internal/services/{settings,timezone}/`, `internal/gen/tzdata/`, `internal/persistence/{settings,accounts}.go`, `internal/persistence/sqlite/{settings,accounts}.go`, `internal/persistence/sqlite/queries/{settings,accounts}.sql` | 1,042 | done 2026-12-18 |
 | A13 persistence core, migrations, check, cleanup | `internal/persistence/{persistence,tx,check,cleanup}.go`, `internal/persistence/sqlite/{open,migrate,tx,store,errors,check,cleanup}.go`, `internal/persistence/sqlite/migrations/`, `internal/persistence/sqlite/queries/{check,cleanup}.sql`, `internal/persistence/sqlite/sqlc.yaml` | 1,165 | not done |
 | A14 tooling, lint rules, build, image | `internal/archtest/` and `internal/buildtest/` (tests included, `testdata/` not), `internal/synth/`, `internal/testutil/golden/`, `Makefile`, `Dockerfile`, `.dockerignore`, `.golangci.yml`, `.githooks/`, `scripts/docker-test.sh`, `web/embed.go` | 2,684 | not done |
@@ -3580,7 +3580,7 @@ defined on 2026-12-18.
 
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 12 of 18 areas finished (A1, A2, A3 and A5 to A9 on 2026-12-20, coverage manifests complete; A8 and A9 are under 2,000 lines, so one reviewer each, no split); A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3 and A5 to A9 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
+- Bug review: 14 of 18 areas finished (A1, A2, A3 and A5 to A11 on 2026-12-20, coverage manifests complete; A8 to A11 are under 2,000 lines, so one reviewer each, no split); A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3 and A5 to A11 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
@@ -3626,6 +3626,16 @@ defined on 2026-12-18.
 | A9 sync service, job lock | A successful full sync can stay `running` until the next restart marks it failed: the 30 s deadline for storing the outcome starts before the request for LB's listen-count, whose retries alone wait 30 s (a 5xx on every try, or one request LB doesn't answer). The listens are stored, but the run's outcome and counts aren't; until then `/readyz` shows the sync before it and the next incremental sync starts from an older bound. ADR-0017: the run stays ok and unreconciled (`internal/services/lbsync/job.go:96`, `:116`, `:125`; M6's review dropped only the slow-`ANALYZE` form; one root cause with the A8 finding on `importexport/job.go:71`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | major | 92 |
 | A9 sync service, job lock | If the host clock is ahead when the server starts and is then corrected, scheduled syncs stop without a log line until the clock reaches the old time or the server restarts: the hourly clock check never plans again, against ADR-0017 ("a clock change is caught") (`internal/services/lbsync/scheduler.go:148`, `:159`; M6's review dropped it below 50) | minor | 50 |
 | A9 sync service, job lock | Without an import, one empty page from LB in the middle of the first sync ends it as ok, and incremental syncs never fetch the older history; only a full sync does. ADR-0017 ends a walk at an empty page, so it may be an accepted limit (`internal/services/lbsync/job.go:168`) | minor | 25 |
+| A10 outbound HTTP, LB client and fake, sync persistence | One listen in an LB page with a lone surrogate escape, invalid UTF-8 or a duplicate member name fails the whole page as `upstream` instead of being counted as `malformed`, so every sync that reaches it fails until LB changes it (major if LB ever sends one, not checked; ADR-0017 is ambiguous: the body is also "decoded strictly") (`internal/lbclient/listens.go:47`) | minor | 35 |
+| A10 outbound HTTP, LB client and fake, sync persistence | The fake's `ListenJSON` drops the whole `mbid_mapping` when only `ArtistMBIDs` or `CAAReleaseMBID` is set, so a test of such a re-mapping would test nothing (tests and `e2e` builds only) (`internal/lbfake/lbfake.go:257`) | minor | 35 |
+| A10 outbound HTTP, LB client and fake, sync persistence | After five 429s the last one's `X-RateLimit-Reset-In` is forgotten (unless it also says `X-RateLimit-Remaining: 0`), so a sync started right after asks again inside the window (`internal/lbclient/listens.go:102`) | minor | 30 |
+| A10 outbound HTTP, LB client and fake, sync persistence | An `X-RateLimit-Reset-In` beyond int64, or fractional, counts as absent instead of being capped at 60 s or rounded up (`internal/lbclient/listens.go:170`) | minor | 20 |
+| A10 outbound HTTP, LB client and fake, sync persistence | A full sync's first request has no `max_ts`; if LB reads that as "now" (not checked), stored listens dated in the future count as vanished and up to max(10, 1 %) of them are deleted (`internal/lbclient/listens.go:35`) | minor | 20 |
+| A10 outbound HTTP, LB client and fake, sync persistence | A page over 16 MiB (1,000 listens in a row of about 17 KB each) is always asked for again at the same size, so every sync that crosses it fails; ADR-0017 sets the cap, so it may be an accepted limit (`internal/lbclient/listens.go:214`) | minor | 15 |
+| A11 stats | **Guest data exposure:** a guest sees a hidden artist named inside another artist's name: `Alpha (feat. Hush)`, `Alpha [feat. Hush]` or `Alpha feat Hush` as `artist_name`, without `artist_names`, doesn't split (the separators need spaces on both sides), stays one shown artist, and its name goes out as stored in all three top lists; only titles lose feat. parts. Not covered by the A5 leak's fix. By ADR-0008 the string is one artist, which the admin can hide, so whether guests' artist names are filtered too is the owner's decision (`internal/services/stats/stats.go:243`, `:218`) | minor | 35 |
+| A11 stats | The average daily plays of a current calendar period or a custom range that includes today count the plays of later days (a listen dated in the future) but not those days, so the average is too high (`internal/services/stats/streaks.go:88`, `:59`) | minor | 25 |
+| A11 stats | Top artists and top releases read the page and the total outside one transaction: while an import or sync commits in between, one answer can have a total that doesn't fit its page; admin only, the next request is right (`internal/persistence/sqlite/stats.go:29`, `:122`) | minor | 20 |
+| A11 stats | A timezone change that commits between the read of the zone and the statistic's gives one answer with the old zone's range on the new local times; the next request is right (`internal/services/stats/stats.go:107`) | minor | 15 |
 | A12 settings, timezone | none | — | — |
 | W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
 | W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
@@ -3683,12 +3693,13 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
 
 - **Done:** the results moved here from R1; the 18 area definitions; open question 41 (since answered, above);
   areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5); then A6 and A7
-  the same way: 7 findings, 1 of them major (A7); then A8 and A9: 9 findings, 1 of them major (A9); the owner's
-  decisions (above). The A5 hidden-artist leak is marked as security. No code changed.
-- **Next:** areas A10, A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
+  the same way: 7 findings, 1 of them major (A7); then A8 and A9: 9 findings, 1 of them major (A9); then A10 and
+  A11: 10 findings, all minor and below confidence 50; the owner's decisions (above). The A5 hidden-artist leak is marked as security. No code changed.
+- **Next:** areas A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
   lines: split it into two reviewers by package and record the split there). Fixes come after the review, in separate
   PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
-- **Open for the owner:** nothing: question 41 and the A5 dash fix (question 42) were answered on 2026-12-20.
+- **Open for the owner:** whether guests' artist names also lose feat. parts (the first A11 finding; pending, not
+  implemented). Questions 41 and 42 were answered on 2026-12-20.
 
 ## R1 Release readiness and repo cleanup
 
