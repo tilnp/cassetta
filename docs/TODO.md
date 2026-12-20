@@ -23,7 +23,8 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M7 | Stats API | 1 | done | #8 |
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
-| I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fixes next | |
+| I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
+| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | todo | |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -3583,101 +3584,104 @@ A14a the lint rules, A14b the rest.
 ### Status (2026-12-20): review complete
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
 - **Bug review complete (2026-12-20): all 19 areas** (the 18 defined, A14 split into A14a and A14b) reviewed by one fresh `bug-reviewer` each, coverage manifests complete; no area over 2,000 lines, so no further split. **89 findings: 0 critical, 5 major, 84 minor**; 33 at confidence 50 or more (all 5 major and 28 minor); A4 and A12 had none. One is marked security (the A5 hidden-artist leak, major). W2's reviewer first read four of its nine ADRs only in part, then read them in full and re-checked the area (one more finding). The findings come from reading the code: none has a failing test in the repo yet (the first three A5 findings were reproduced with throwaway tests on 2026-12-20, not committed). Recorded findings met again only in new places (W2: the W3a aria finding, in the sign-in form), not in worse forms; W2's missing guest access hint is the planned docs item, not a finding. W3b's port collision finding bears on the planned pre-push worktree check.
+- **Fix phase planned (2026-12-20):** 40 findings in 10 PRs (the 33 at confidence 50 or more, 5 the owner accepted
+  below it, 2 the owner placed in a planned PR); the other 49 are deferred to GitHub issues in R1. See "Fix phase
+  plan" below; open questions 45 to 49.
 
 ### Findings
-| Area | Finding | Severity | Confidence |
-|---|---|---|---|
-| A1 startup, CLI, config, health | `CASSETTA_TRUSTED_PROXIES` accepts an IPv4-mapped CIDR (`::ffff:10.0.0.0/104`) that never matches, so the proxy isn't trusted and all clients share one login backoff (`internal/config/config.go:209`) **Accepted (owner, 2026-12-20)** for fixing despite its confidence | minor | 45 |
-| A1 startup, CLI, config, health | `serve` on a database migrated by a newer version (image rolled back) still seeds settings, cleans up, syncs and imports with the old SQL, only `/readyz` is 503; **Decided (owner, 2026-12-20): it refuses to start (ADR-0029)**, fix phase (`cmd/cassetta/main.go:218`) | minor | 40 |
-| A1 startup, CLI, config, health | `healthcheck` with `CASSETTA_LISTEN_ADDR=[::]:8080` dials only `[::1]`, so a container without IPv6 loopback is reported unhealthy (`cmd/cassetta/healthcheck.go:61`) | minor | 40 |
-| A1 startup, CLI, config, health | SIGTERM during startup (e.g. in a migration) logs an error and exits 1 instead of a clean stop (`cmd/cassetta/main.go:101`) | minor | 40 |
-| A1 startup, CLI, config, health | `serve`, `healthcheck` and `version` silently ignore extra arguments: `serve --listen-addr 127.0.0.1:9090` listens on the default address on all interfaces (`cmd/cassetta/main.go:68`; also `fakelb_e2e.go:32`) | minor | 40 |
-| A1 startup, CLI, config, health | A client that hangs up on `/readyz` is logged as a "not ready" warning and a 503, not as an aborted request (`internal/services/health/health.go:66`) | minor | 35 |
-| A1 startup, CLI, config, health | Ctrl-C at the `hash-password` prompt leaves the terminal without echo (`cmd/cassetta/hashpassword.go:85`) | minor | 30 |
-| A1 startup, CLI, config, health | `hash-password` on a terminal silently cuts a password over 4,095 bytes, so the hash can be of a truncated password (`cmd/cassetta/hashpassword.go:69`) | minor | 25 |
-| A1 startup, CLI, config, health | `cassetta check` writes to an empty database file or one in rollback-journal mode (switches it to WAL), though it promises only to read (`cmd/cassetta/check.go:41`) | minor | 25 |
-| A2 HTTP core | `CONNECT host:443` gets the ServeMux's text/plain 404 and `GET *` its empty 400, not problem+json (`internal/api/router.go:17`) | minor | 90 |
-| A2 HTTP core | An admin's `PUT /api/settings/guest-access` with a huge `timeframes` array (about 500,000 invalid items, under 1 MiB) costs O(n²) work and a 400 of tens of MB (`internal/api/validate.go:143`) | minor | 75 |
-| A2 HTTP core | An unclean path of an operation with a path parameter (`//api/syncs/5`) gets a 400 instead of the redirect; also `/api/imports/{id}` (`internal/api/validate.go:64`) | minor | 70 |
-| A2 HTTP core | The request method is logged as sent, whatever its text and length (up to about 1 MiB), without sign-in (`internal/api/accesslog.go:56`; also `problem.go:114`, `:122`, `:134`, `recover.go:28`) | minor | 50 |
-| A2 HTTP core | `OPTIONS *` is answered by net/http itself: no security headers, request id or access log line (`internal/api/server.go:31`; fix together with the ServeMux finding) | minor | 45 |
-| A2 HTTP core | A malformed query (`limit=%zz`, or a `;`) is silently dropped instead of a 400 (`internal/api/validate.go:358`) | minor | 45 |
-| A2 HTTP core | A response write that fails after it started is logged as a completed 200, not `aborted=true` (`internal/api/problem.go:119`) | minor | 35 |
-| A3 HTTP handlers and the auth gate | `GET /api/settings` reads the settings before the rebuild status: while a timezone change ends, one answer can carry the old zone with `timezoneRebuild` `ok` for the new one, and the web client, which polls only while it is running, keeps the old zone (`internal/api/settings.go:24`) | minor | 55 |
-| A3 HTTP handlers and the auth gate | `POST /api/syncs` with a leap second (`"from":"2026-12-31T23:59:60Z"`, also `to`) gets a 400 that names no field (`path` empty, rule `invalid`) (`internal/api/syncs.go:26`; the mapping is `binding.go:57`) | minor | 50 |
-| A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`). **Decided (owner, 2026-12-20): on is right; fix the spec** (fix phase) | minor | 45 |
-| A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`) | minor | 30 |
-| A4 auth, passwords, sessions | none | — | — |
-| A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 |
-| A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 |
-| A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; **decided (owner, 2026-12-20): fix it, still key version 1 (ADR-0010 amendment)**, in `fix/a5-keys` (`internal/domain/keys/feat.go:128`) | minor | 80 |
-| A5 identity keys, credits, resolution | An artist separator with a no-break space or an invisible character (`A,\u00a0B`) doesn't split (`internal/domain/credits/split.go:132`; ADR-0008 lists the separators literally, and M2's review dropped it at 25) | minor | 25 |
-| A6 listens, local time, timeframes, guest periods | With the heatmap off for guests, one visit can still isolate a single day by subtracting two allowed periods: on 2026-12-31 the month minus the last 30 days is the plays of 1 December, and the last 365 days against a year work the same way; with `week` also on, a month minus its whole weeks does it for past months. ADR-0012 says single days are hidden from a single visit; the API accepts the calendar kinds outside Rewind too. **Accepted, docs fix (owner, 2026-12-20):** ADR-0012 corrected (amendment 2026-12-20); a hint in the guest access settings follows (fix phase) (`internal/services/period/period.go:79`) | minor | 55 |
-| A6 listens, local time, timeframes, guest periods | A `guest_timeframes` setting of JSON `null` (a hand edit or a future restore) reads as an empty list (a guest gets a 403, the viewer an empty list) instead of failing as malformed with a logged 500, as the boolean guest settings do (`internal/services/period/period.go:97`; also `internal/services/settings/read.go:72`) | minor | 35 |
-| A6 listens, local time, timeframes, guest periods | A blank but not empty `release_artist_name` (`" "`) keeps `release_artist_names` from being used, so the release is filed under the primary artist (`internal/domain/listen/lbjson.go:130`) | minor | 30 |
-| A6 listens, local time, timeframes, guest periods | In a zone that skipped a date (Pacific/Apia, 2011-12-30) a streak breaks across the day that never existed and averages count it; ADR-0014 doesn't mention skipped dates (`internal/domain/timeframe/spec.go:177`, used by `internal/services/stats/streaks.go`) | minor | 20 |
-| A7 ingest and catalog writes | Import memory isn't bounded: a display-name recount loads every distinct spelling of an entity into memory, so an export with thousands of differently spelled, near 1 MiB titles of one track (about 2 GiB uncompressed, small when zipped) grows the heap with the whole import until the container is killed (`internal/services/ingest/names.go:36`, `internal/persistence/sqlite/names.go:12`; the same for releases, credited names and album artists in `queries/names.sql`, and for `ReleaseInputs` in `queries/listens.sql:48`, on a sync only) Planned in `fix/import-hardening` | major | 70 |
-| A7 ingest and catalog writes | Every batch with a non-winning spelling of an entity recounts all its stored listens, so an import costs O(listens² / batch size) for a much-played entity with two spellings: estimated at 10 to 15 extra minutes for 1M listens of one artist, track and release, while the job lock is held; `make bench` has no spelling variants (`internal/services/ingest/names.go:31`, `:86`; similar per release in `compilation.go:17`) Planned in `fix/import-hardening` | minor | 50 |
-| A7 ingest and catalog writes | Re-resolving a listen compares its old and new credit lists in O(n²) without checking for cancellation (100,000 names: about 5 × 10⁹ comparisons), inside the write transaction (`internal/services/ingest/ingest.go:337`) Planned in `fix/import-hardening` | minor | 20 |
-| A8 ListenBrainz export import | The import's outcome shares one 30 s deadline with the `ANALYZE` before it: if `ANALYZE` uses it up (a very slow disk; 1.1 s at 1M listens on the development machine), storing the outcome fails and isn't retried, so a successful import stays `running` until the next restart marks it failed (`internal/services/importexport/job.go:71`; one root cause with the A9 finding on `lbsync/job.go:96`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | minor | 60 |
-| A8 ListenBrainz export import | An upload cut off after 0 to 3 bytes is answered as "not a zip" (400 `zip`): a client that hung up isn't logged as an aborted request, and a half-closed one doesn't get the 400 `read` (`internal/services/importexport/upload.go:30`) | minor | 60 |
-| A8 ListenBrainz export import | A shutdown doesn't end an upload still being received: it waits the full 8 s, cuts the connection without an answer and exits 1; ADR-0018 promises the immediate 503 only for the lock wait (`internal/services/importexport/upload.go:55`) | minor | 25 |
-| A8 ListenBrainz export import | An entry name with a C1 control character (U+0080 to U+009F) is accepted, though ADR-0018 refuses control characters; no known harm, names are never used as paths or logged (`internal/lbexport/entries.go:63`) | minor | 25 |
-| A8 ListenBrainz export import | A process killed between the last batch and the end of `ANALYZE` leaves old statistics: importing the same export again inserts nothing and so skips `ANALYZE`, and the startup cleanup doesn't run it; charts may be slower (not measured) (`internal/services/importexport/job.go:73`, `cleanup.go:51`) | minor | 25 |
-| A8 ListenBrainz export import | A panic in the warm-up, `ANALYZE` or the outcome's write after an import ends the server: only the import itself is recovered; no input that causes one is known (`internal/services/importexport/job.go:120`) | minor | 10 |
-| A9 sync service, job lock | A successful full sync can stay `running` until the next restart marks it failed: the 30 s deadline for storing the outcome starts before the request for LB's listen-count, whose retries alone wait 30 s (a 5xx on every try, or one request LB doesn't answer). The listens are stored, but the run's outcome and counts aren't; until then `/readyz` shows the sync before it and the next incremental sync starts from an older bound. ADR-0017: the run stays ok and unreconciled (`internal/services/lbsync/job.go:96`, `:116`, `:125`; M6's review dropped only the slow-`ANALYZE` form; one root cause with the A8 finding on `importexport/job.go:71`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | major | 92 |
-| A9 sync service, job lock | If the host clock is ahead when the server starts and is then corrected, scheduled syncs stop without a log line until the clock reaches the old time or the server restarts: the hourly clock check never plans again, against ADR-0017 ("a clock change is caught") (`internal/services/lbsync/scheduler.go:148`, `:159`; M6's review dropped it below 50) | minor | 50 |
-| A9 sync service, job lock | Without an import, one empty page from LB in the middle of the first sync ends it as ok, and incremental syncs never fetch the older history; only a full sync does. ADR-0017 ends a walk at an empty page, so it may be an accepted limit (`internal/services/lbsync/job.go:168`) | minor | 25 |
-| A10 outbound HTTP, LB client and fake, sync persistence | One listen in an LB page with a lone surrogate escape, invalid UTF-8 or a duplicate member name fails the whole page as `upstream` instead of being counted as `malformed`, so every sync that reaches it fails until LB changes it (major if LB ever sends one, not checked; ADR-0017 is ambiguous: the body is also "decoded strictly") (`internal/lbclient/listens.go:47`) **Accepted (owner, 2026-12-20)** despite its confidence: skip it, log it, count it (ADR-0017 amendment) | minor | 35 |
-| A10 outbound HTTP, LB client and fake, sync persistence | The fake's `ListenJSON` drops the whole `mbid_mapping` when only `ArtistMBIDs` or `CAAReleaseMBID` is set, so a test of such a re-mapping would test nothing (tests and `e2e` builds only) (`internal/lbfake/lbfake.go:257`) | minor | 35 |
-| A10 outbound HTTP, LB client and fake, sync persistence | After five 429s the last one's `X-RateLimit-Reset-In` is forgotten (unless it also says `X-RateLimit-Remaining: 0`), so a sync started right after asks again inside the window (`internal/lbclient/listens.go:102`) | minor | 30 |
-| A10 outbound HTTP, LB client and fake, sync persistence | An `X-RateLimit-Reset-In` beyond int64, or fractional, counts as absent instead of being capped at 60 s or rounded up (`internal/lbclient/listens.go:170`) | minor | 20 |
-| A10 outbound HTTP, LB client and fake, sync persistence | A full sync's first request has no `max_ts`; if LB reads that as "now" (not checked), stored listens dated in the future count as vanished and up to max(10, 1 %) of them are deleted (`internal/lbclient/listens.go:35`) | minor | 20 |
-| A10 outbound HTTP, LB client and fake, sync persistence | A page over 16 MiB (1,000 listens in a row of about 17 KB each) is always asked for again at the same size, so every sync that crosses it fails; ADR-0017 sets the cap, so it may be an accepted limit (`internal/lbclient/listens.go:214`) | minor | 15 |
-| A11 stats | **Guest data exposure:** a guest sees a hidden artist named inside another artist's name: `Alpha (feat. Hush)`, `Alpha [feat. Hush]` or `Alpha feat Hush` as `artist_name`, without `artist_names`, doesn't split (the separators need spaces on both sides), stays one shown artist, and its name goes out as stored in all three top lists; only titles lose feat. parts. Not covered by the A5 leak's fix. By ADR-0008 the string is one artist, which the admin can hide, so whether guests' artist names are filtered too is the owner's decision (`internal/services/stats/stats.go:243`, `:218`) **Decided (owner, 2026-12-20): split such names into separate credited artists** with the shared parser (ADR-0008 amendment), in `fix/a5-keys` | minor | 35 |
-| A11 stats | The average daily plays of a current calendar period or a custom range that includes today count the plays of later days (a listen dated in the future) but not those days, so the average is too high (`internal/services/stats/streaks.go:88`, `:59`) | minor | 25 |
-| A11 stats | Top artists and top releases read the page and the total outside one transaction: while an import or sync commits in between, one answer can have a total that doesn't fit its page; admin only, the next request is right (`internal/persistence/sqlite/stats.go:29`, `:122`) | minor | 20 |
-| A11 stats | A timezone change that commits between the read of the zone and the statistic's gives one answer with the old zone's range on the new local times; the next request is right (`internal/services/stats/stats.go:107`) | minor | 15 |
-| A12 settings, timezone | none | — | — |
-| A13 persistence core, migrations, check, cleanup | Removing an unused artist costs a full scan of `credits`, `tracks` and `releases` (no index on `credits.primary_artist_id`, `tracks.artist_id`, `releases.artist_id`), twice: `ArtistUsed`'s EXISTS and SQLite's RESTRICT check on the DELETE. O(unused artists × catalog size) inside the write transaction under the job lock; estimated (not measured) at seconds for a sync swap that leaves hundreds of artists unused, minutes for an account deletion of thousands; no bench deletes artists (`internal/persistence/sqlite/queries/cleanup.sql:16`, `cleanup.go:205`; `migrations/00001_init.sql:24`, `:33`, `:78`) | minor | 35 |
-| A13 persistence core, migrations, check, cleanup | Migration 00003 drops and recreates `listens_track` without `ANALYZE`; dropping an index clears its `sqlite_stat1` rows, so on a database that had statistics the new index has only SQLite's default estimate and the planner may prefer it for short ranges and the heatmap until the next import or full sync (ADR-0003, ADR-0013); plan change not verified (`internal/persistence/sqlite/migrations/00003_listens_track_credit.sql:6`) | minor | 25 |
-| A14a lint rules | The layer test lists packages with `go list` without build tags, so files behind a constraint (the `e2e` files, e.g. `internal/lbclient/endpoint_e2e.go`) are ignored: an e2e-tagged file in `internal/api` importing `internal/persistence`, or in a domain package importing a service, passes; `bin/cassetta-e2e` is built and run by `make check` (ADR-0002) (`internal/archtest/archtest_test.go:37`; also `checkDomain`'s Deps, `archtest.go:87`) | minor | 85 |
-| A14a lint rules | `zones-only-in-domain-time` matches only the identifier `time.Local`: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` use the host's zone and pass (no such use today) (ADR-0014) (`internal/archtest/fold.go:70`) | minor | 60 |
-| A14a lint rules | cfcheck scans file contents only, not paths: a tracked or untracked file named with a raw Cf (a bidi override or zero-width space) passes (ADR-0023) (`internal/archtest/formatchars.go:54`) | minor | 35 |
-| A14a lint rules | The rules scan fixed directories: the layer test lists only `./cmd/... ./internal/...`, so `web/embed.go` (package `web`, imported by `cmd/cassetta`) could import `internal/persistence/sqlite` unchecked; the fold and zone lints walk only `cmd/`, `internal/`, `web/`, so a Go package in a new top-level directory would escape them (latent) (`internal/archtest/fold.go:102`, `archtest_test.go:37`) | minor | 30 |
-| A14a lint rules | cfcheck and the Go-literal check read the working tree, not the index or the commits pushed: a committed raw Cf removed only in the working tree (or a partly staged file) passes the pre-push `make check`; `RepoFiles`' doc claims commit coverage; the pre-commit hook doesn't run cfcheck (`internal/archtest/formatchars.go:83`, `goliterals.go:54`; root cause arguably in the hooks, A14b) | minor | 30 |
-| A14a lint rules | The fold lint forbids only the `x/text` packages ADR-0010 names: `x/text/collate` with `IgnoreCase`, `x/text/search` or `x/net/idna` mapping profiles derive folded comparison keys outside `internal/domain/keys` and pass; ADR-0010's list is explicit, so extending it is the owner's call (`internal/archtest/fold.go:29`) | minor | 20 |
-| A14b build, hooks, image, test helpers | The pre-push hook runs `make check` on the working tree, not on the commits pushed: code that needs an untracked or unstaged file passes and the pushed commit doesn't build; so does `git push origin other-branch` or `HEAD~2:refs/heads/x`. The general, worse form of the A14a cfcheck finding: every check in the gate (CLAUDE.md Rules, ADR-0023, ADR-0026) (`.githooks/pre-push:10`) | major | 70 |
-| A14b build, hooks, image, test helpers | The pre-commit hook builds its file list with `--name-only` without `-z` and uses it unquoted: a staged name with a space or non-ASCII characters (quoted by `core.quotePath`) is never searched for the predecessor reference, a `:(` name is read as pathspec magic and its exit 128 counts as no match; the same skips Go lint (`\.go$`) and prettier, eslint and typecheck (`^web/`), and a name like `web/--write` reaches prettier as an option; `make refcheck` at pre-push still catches the content (`.githooks/pre-commit:49`; `:53`, `:59`, `:63`, `:67`) | minor | 85 |
-| A14b build, hooks, image, test helpers | A staged type change (a tracked symlink replaced by a 2 MiB binary file) skips the pre-commit hook: its file list uses `--diff-filter=ACMR` without T, so a commit of only that change exits before the size and binary loop (which does list T); with other files staged it still skips the reference, lint and prettier checks (ADR-0026) (`.githooks/pre-commit:7`) | minor | 75 |
-| A14b build, hooks, image, test helpers | `docker-test.sh`'s check that `serve` refuses to start without `CASSETTA_ADMIN_PASSWORD_HASH` runs the container in the foreground with no timeout: on that very regression the server serves forever and `make docker-test` hangs instead of failing (ADR-0015, ADR-0024) (`scripts/docker-test.sh:37`) | minor | 70 |
-| A14b build, hooks, image, test helpers | `make sqlc-check` doesn't see an orphaned generated file: `sqlc diff` compares only the files it would generate and `sqlc generate` deletes nothing, so after removing `queries/cleanup.sql` the stale `sqlcgen/cleanup.sql.go` still compiles, runs and passes `make check`; `TestSQLCCheckFailsWhenStale` only appends a query (ADR-0003) (`Makefile:73`, `internal/buildtest/sqlc_test.go:24`) | minor | 60 |
-| A14b build, hooks, image, test helpers | `web/embed.go` is never format-checked, linted or vetted: `.golangci.yml`'s formatter exclusion `web/` (an unanchored regex, which also matches any later path containing `web/` or `local/`) skips it, and lint and vet run only on `./cmd/... ./internal/...`; node_modules is skipped by golangci-lint anyway. A new form of the A14a finding on the layer test (`.golangci.yml:8`, `:13`, `:20`) | minor | 55 |
-| A14b build, hooks, image, test helpers | The commit-msg hook doesn't check commit messages for the predecessor reference, and neither does `make refcheck` (files and paths only), though CLAUDE.md forbids it in commits (`.githooks/commit-msg:1`, `Makefile:80`) | minor | 45 |
-| A14b build, hooks, image, test helpers | The commit-msg hook accepts any subject starting with `Merge `, `Revert `, `fixup! ` or `squash! ` without the format and 72-character checks: it goes by the text, not by a real merge or git's `Revert "…"` form, and fixup!/squash! commits can reach `main` with a rebase merge (ADR-0026) (`.githooks/commit-msg:5`) | minor | 40 |
-| A14b build, hooks, image, test helpers | `golden.NeedsEscape` covers Pd, Pi, Pf and a few code points: U+2212 MINUS SIGN (Sm, a dash to `keys/fold.go:111`) or U+201A (Ps) is written raw into a golden table, looks like `-` or `,` in a diff and passes the no-raw check; latent until the `fix/a5-keys` re-pin adds such inputs (`internal/testutil/golden/escape.go:41`) | minor | 40 |
-| A14b build, hooks, image, test helpers | `make refcheck` passes without scanning when git fails (no `.git`, a `safe.directory` refusal, a broken index): exit 128 inside the `if` reads as no match (`Makefile:80`) | minor | 30 |
-| A14b build, hooks, image, test helpers | `docker-test.sh` leaves a stopped container behind when `docker cp` fails or the script is interrupted between `docker create` and `docker rm`: the cleanup trap is installed only later (`scripts/docker-test.sh:25`, `:33`) | minor | 30 |
-| A14b build, hooks, image, test helpers | `make check` never compiles the release configuration (default tags, `CGO_ENABLED=0`): go-test uses cgo and e2e-bin adds `-tags e2e`, so a `//go:build !cgo` file that doesn't compile passes until `make docker-test`; latent (`Makefile:43`) | minor | 20 |
-| W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
-| W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
-| W2 web sign-in, setup, settings, import, error pages | A failed full or range sync stopped by the vanished guard shows "5,000 removed" above "Failed: … nothing changed": the run's `vanished` counts the listens that would have gone (spec), but the counts line reads it as removed (ADR-0017) (`web/src/features/settings/SyncCard.tsx:48`) | minor | 70 |
-| W2 web sign-in, setup, settings, import, error pages | A manual sync before setup is done (no current account, 409) says "Another job is running … Try again when it ends", which never helps; an upload's 409 for no current account or a changed account says the same of uploads (`web/src/features/settings/SyncCard.tsx:79`; also `import/ImportSection.tsx:62`) | minor | 60 |
-| W2 web sign-in, setup, settings, import, error pages | "Schedule saved." stays after the admin changes the choices again without saving, so an unsaved choice reads as saved; `GuestAccessCard` clears it on a change; "Sync started." likewise stays after the run ended or failed (`web/src/features/settings/ScheduleForm.tsx:64`; also `SyncCard.tsx:131`) | minor | 60 |
-| W2 web sign-in, setup, settings, import, error pages | `/login?next=%2Flogin` keeps the admin on the sign-in form after a successful sign-in: `safeNext` accepts `/login` and the mounted page's redirect is skipped once `login.isSuccess` (`web/src/features/auth/LoginPage.tsx:16`, `next.ts:4`) | minor | 50 |
-| W2 web sign-in, setup, settings, import, error pages | A 400 on saving the schedule whose field error isn't `/intervalHours` (path `""`, rule `read` or `required`) shows nothing: the generic message needs an empty error list (`web/src/features/settings/ScheduleForm.tsx:25`) | minor | 45 |
-| W2 web sign-in, setup, settings, import, error pages | The sign-in error isn't linked to the password field (no `aria-invalid` or `aria-describedby`); a new place for the W3a aria finding (`web/src/features/auth/SignInForm.tsx:73`) | minor | 40 |
-| W2 web sign-in, setup, settings, import, error pages | One failed poll of the settings during a timezone rebuild replaces the card with the error view, which stops the polling; after "Try again" the end of the rebuild isn't noticed, so statistics and the viewer aren't invalidated; a failed background refetch also drops an unsaved guest access or schedule form (`web/src/features/settings/SettingsPage.tsx:77`, `TimezoneCard.tsx:45`) | minor | 35 |
-| W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 |
-| W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 |
-| W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 |
-| W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 |
-| W3b web top lists, styles, e2e config | Top lists never refresh while the overview stays open: their query key has neither `today` nor the generation and nothing refetches them, so a rolling timeframe keeps yesterday's window after midnight and a scheduled sync's listens don't show until a remount (ADR-0014); the same for the totals, streaks and heatmap (`web/src/features/home/TopList.tsx:78`; also `HomePage.tsx:29`) | minor | 50 |
-| W3b web top lists, styles, e2e config | The e2e servers inherit the caller's environment: a `CASSETTA_ADMIN_PASSWORD_HASH_FILE` exported in the shell (e.g. after sourcing `.env`) makes `cassetta-e2e serve` refuse its config and the gate times out; `CASSETTA_TIMEZONE` changes the zone the tests assert against (`e2e/playwright.config.ts:71`) | minor | 40 |
-| W3b web top lists, styles, e2e config | A double click on "Show more top tracks" on a wide screen (1920 px) closes the dialog it just opened: the second click lands on the new backdrop (`web/src/features/home/TopModal.tsx:122`) | minor | 35 |
-| W3b web top lists, styles, e2e config | The Docker smoke test checks the counts as substrings: "New listens30" or "Plays300" also pass (`e2e/docker/smoke.spec.ts:37`; also `:40`, `:53`) | minor | 30 |
-| W3b web top lists, styles, e2e config | Fixed e2e ports (18080, 18081) make two gate runs on one machine collide, e.g. the planned pre-push worktree check next to a `make check` in the main checkout; it fails loudly, never passes wrongly (`e2e/playwright.config.ts:12`) | minor | 30 |
-| W3b web top lists, styles, e2e config | A cover placeholder's initials can be up to four letters (`ß` uppercases to `SS`) or half a grapheme (a flag); cosmetic, `aria-hidden` (`web/src/features/home/TopList.tsx:96`) | minor | 25 |
+| Area | Finding | Severity | Confidence | Fix phase |
+|---|---|---|---|---|
+| A1 startup, CLI, config, health | `CASSETTA_TRUSTED_PROXIES` accepts an IPv4-mapped CIDR (`::ffff:10.0.0.0/104`) that never matches, so the proxy isn't trusted and all clients share one login backoff (`internal/config/config.go:209`) **Accepted (owner, 2026-12-20)** for fixing despite its confidence | minor | 45 | `fix/startup-config` (6) |
+| A1 startup, CLI, config, health | `serve` on a database migrated by a newer version (image rolled back) still seeds settings, cleans up, syncs and imports with the old SQL, only `/readyz` is 503; **Decided (owner, 2026-12-20): it refuses to start (ADR-0029)**, fix phase (`cmd/cassetta/main.go:218`) | minor | 40 | `fix/startup-config` (6) |
+| A1 startup, CLI, config, health | `healthcheck` with `CASSETTA_LISTEN_ADDR=[::]:8080` dials only `[::1]`, so a container without IPv6 loopback is reported unhealthy (`cmd/cassetta/healthcheck.go:61`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A1 startup, CLI, config, health | SIGTERM during startup (e.g. in a migration) logs an error and exits 1 instead of a clean stop (`cmd/cassetta/main.go:101`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A1 startup, CLI, config, health | `serve`, `healthcheck` and `version` silently ignore extra arguments: `serve --listen-addr 127.0.0.1:9090` listens on the default address on all interfaces (`cmd/cassetta/main.go:68`; also `fakelb_e2e.go:32`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A1 startup, CLI, config, health | A client that hangs up on `/readyz` is logged as a "not ready" warning and a 503, not as an aborted request (`internal/services/health/health.go:66`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A1 startup, CLI, config, health | Ctrl-C at the `hash-password` prompt leaves the terminal without echo (`cmd/cassetta/hashpassword.go:85`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A1 startup, CLI, config, health | `hash-password` on a terminal silently cuts a password over 4,095 bytes, so the hash can be of a truncated password (`cmd/cassetta/hashpassword.go:69`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A1 startup, CLI, config, health | `cassetta check` writes to an empty database file or one in rollback-journal mode (switches it to WAL), though it promises only to read (`cmd/cassetta/check.go:41`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A2 HTTP core | `CONNECT host:443` gets the ServeMux's text/plain 404 and `GET *` its empty 400, not problem+json (`internal/api/router.go:17`) | minor | 90 | `fix/http-core` (5) |
+| A2 HTTP core | An admin's `PUT /api/settings/guest-access` with a huge `timeframes` array (about 500,000 invalid items, under 1 MiB) costs O(n²) work and a 400 of tens of MB (`internal/api/validate.go:143`) | minor | 75 | `fix/http-core` (5) |
+| A2 HTTP core | An unclean path of an operation with a path parameter (`//api/syncs/5`) gets a 400 instead of the redirect; also `/api/imports/{id}` (`internal/api/validate.go:64`) | minor | 70 | `fix/http-core` (5) |
+| A2 HTTP core | The request method is logged as sent, whatever its text and length (up to about 1 MiB), without sign-in (`internal/api/accesslog.go:56`; also `problem.go:114`, `:122`, `:134`, `recover.go:28`) | minor | 50 | `fix/http-core` (5) |
+| A2 HTTP core | `OPTIONS *` is answered by net/http itself: no security headers, request id or access log line (`internal/api/server.go:31`; fix together with the ServeMux finding) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A2 HTTP core | A malformed query (`limit=%zz`, or a `;`) is silently dropped instead of a 400 (`internal/api/validate.go:358`) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A2 HTTP core | A response write that fails after it started is logged as a completed 200, not `aborted=true` (`internal/api/problem.go:119`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A3 HTTP handlers and the auth gate | `GET /api/settings` reads the settings before the rebuild status: while a timezone change ends, one answer can carry the old zone with `timezoneRebuild` `ok` for the new one, and the web client, which polls only while it is running, keeps the old zone (`internal/api/settings.go:24`) | minor | 55 | `fix/http-core` (5) |
+| A3 HTTP handlers and the auth gate | `POST /api/syncs` with a leap second (`"from":"2026-12-31T23:59:60Z"`, also `to`) gets a 400 that names no field (`path` empty, rule `invalid`) (`internal/api/syncs.go:26`; the mapping is `binding.go:57`) | minor | 50 | `fix/http-core` (5) |
+| A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`). **Decided (owner, 2026-12-20): on is right; fix the spec** (fix phase) | minor | 45 | `fix/http-core` (5) |
+| A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A4 auth, passwords, sessions | none | — | — | — |
+| A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
+| A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 | `fix/a5-keys` (1) |
+| A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; **decided (owner, 2026-12-20): fix it, still key version 1 (ADR-0010 amendment)**, in `fix/a5-keys` (`internal/domain/keys/feat.go:128`) | minor | 80 | `fix/a5-keys` (1) |
+| A5 identity keys, credits, resolution | An artist separator with a no-break space or an invisible character (`A,\u00a0B`) doesn't split (`internal/domain/credits/split.go:132`; ADR-0008 lists the separators literally, and M2's review dropped it at 25) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A6 listens, local time, timeframes, guest periods | With the heatmap off for guests, one visit can still isolate a single day by subtracting two allowed periods: on 2026-12-31 the month minus the last 30 days is the plays of 1 December, and the last 365 days against a year work the same way; with `week` also on, a month minus its whole weeks does it for past months. ADR-0012 says single days are hidden from a single visit; the API accepts the calendar kinds outside Rewind too. **Accepted, docs fix (owner, 2026-12-20):** ADR-0012 corrected (amendment 2026-12-20); a hint in the guest access settings follows (fix phase) (`internal/services/period/period.go:79`) | minor | 55 | `fix/web-views` (10) |
+| A6 listens, local time, timeframes, guest periods | A `guest_timeframes` setting of JSON `null` (a hand edit or a future restore) reads as an empty list (a guest gets a 403, the viewer an empty list) instead of failing as malformed with a logged 500, as the boolean guest settings do (`internal/services/period/period.go:97`; also `internal/services/settings/read.go:72`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A6 listens, local time, timeframes, guest periods | A blank but not empty `release_artist_name` (`" "`) keeps `release_artist_names` from being used, so the release is filed under the primary artist (`internal/domain/listen/lbjson.go:130`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A6 listens, local time, timeframes, guest periods | In a zone that skipped a date (Pacific/Apia, 2011-12-30) a streak breaks across the day that never existed and averages count it; ADR-0014 doesn't mention skipped dates (`internal/domain/timeframe/spec.go:177`, used by `internal/services/stats/streaks.go`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A7 ingest and catalog writes | Import memory isn't bounded: a display-name recount loads every distinct spelling of an entity into memory, so an export with thousands of differently spelled, near 1 MiB titles of one track (about 2 GiB uncompressed, small when zipped) grows the heap with the whole import until the container is killed (`internal/services/ingest/names.go:36`, `internal/persistence/sqlite/names.go:12`; the same for releases, credited names and album artists in `queries/names.sql`, and for `ReleaseInputs` in `queries/listens.sql:48`, on a sync only) Planned in `fix/import-hardening` | major | 70 | `fix/import-hardening` (4) |
+| A7 ingest and catalog writes | Every batch with a non-winning spelling of an entity recounts all its stored listens, so an import costs O(listens² / batch size) for a much-played entity with two spellings: estimated at 10 to 15 extra minutes for 1M listens of one artist, track and release, while the job lock is held; `make bench` has no spelling variants (`internal/services/ingest/names.go:31`, `:86`; similar per release in `compilation.go:17`) Planned in `fix/import-hardening` | minor | 50 | `fix/import-hardening` (4) |
+| A7 ingest and catalog writes | Re-resolving a listen compares its old and new credit lists in O(n²) without checking for cancellation (100,000 names: about 5 × 10⁹ comparisons), inside the write transaction (`internal/services/ingest/ingest.go:337`) Planned in `fix/import-hardening` | minor | 20 | `fix/import-hardening` (4) |
+| A8 ListenBrainz export import | The import's outcome shares one 30 s deadline with the `ANALYZE` before it: if `ANALYZE` uses it up (a very slow disk; 1.1 s at 1M listens on the development machine), storing the outcome fails and isn't retried, so a successful import stays `running` until the next restart marks it failed (`internal/services/importexport/job.go:71`; one root cause with the A9 finding on `lbsync/job.go:96`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | minor | 60 | `fix/job-finalization` (3) |
+| A8 ListenBrainz export import | An upload cut off after 0 to 3 bytes is answered as "not a zip" (400 `zip`): a client that hung up isn't logged as an aborted request, and a half-closed one doesn't get the 400 `read` (`internal/services/importexport/upload.go:30`) | minor | 60 | `fix/import-hardening` (4) |
+| A8 ListenBrainz export import | A shutdown doesn't end an upload still being received: it waits the full 8 s, cuts the connection without an answer and exits 1; ADR-0018 promises the immediate 503 only for the lock wait (`internal/services/importexport/upload.go:55`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A8 ListenBrainz export import | An entry name with a C1 control character (U+0080 to U+009F) is accepted, though ADR-0018 refuses control characters; no known harm, names are never used as paths or logged (`internal/lbexport/entries.go:63`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A8 ListenBrainz export import | A process killed between the last batch and the end of `ANALYZE` leaves old statistics: importing the same export again inserts nothing and so skips `ANALYZE`, and the startup cleanup doesn't run it; charts may be slower (not measured) (`internal/services/importexport/job.go:73`, `cleanup.go:51`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A8 ListenBrainz export import | A panic in the warm-up, `ANALYZE` or the outcome's write after an import ends the server: only the import itself is recovered; no input that causes one is known (`internal/services/importexport/job.go:120`) | minor | 10 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A9 sync service, job lock | A successful full sync can stay `running` until the next restart marks it failed: the 30 s deadline for storing the outcome starts before the request for LB's listen-count, whose retries alone wait 30 s (a 5xx on every try, or one request LB doesn't answer). The listens are stored, but the run's outcome and counts aren't; until then `/readyz` shows the sync before it and the next incremental sync starts from an older bound. ADR-0017: the run stays ok and unreconciled (`internal/services/lbsync/job.go:96`, `:116`, `:125`; M6's review dropped only the slow-`ANALYZE` form; one root cause with the A8 finding on `importexport/job.go:71`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | major | 92 | `fix/job-finalization` (3) |
+| A9 sync service, job lock | If the host clock is ahead when the server starts and is then corrected, scheduled syncs stop without a log line until the clock reaches the old time or the server restarts: the hourly clock check never plans again, against ADR-0017 ("a clock change is caught") (`internal/services/lbsync/scheduler.go:148`, `:159`; M6's review dropped it below 50) | minor | 50 | `fix/sync` (8) |
+| A9 sync service, job lock | Without an import, one empty page from LB in the middle of the first sync ends it as ok, and incremental syncs never fetch the older history; only a full sync does. ADR-0017 ends a walk at an empty page, so it may be an accepted limit (`internal/services/lbsync/job.go:168`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A10 outbound HTTP, LB client and fake, sync persistence | One listen in an LB page with a lone surrogate escape, invalid UTF-8 or a duplicate member name fails the whole page as `upstream` instead of being counted as `malformed`, so every sync that reaches it fails until LB changes it (major if LB ever sends one, not checked; ADR-0017 is ambiguous: the body is also "decoded strictly") (`internal/lbclient/listens.go:47`) **Accepted (owner, 2026-12-20)** despite its confidence: skip it, log it, count it (ADR-0017 amendment) | minor | 35 | `fix/sync` (8) |
+| A10 outbound HTTP, LB client and fake, sync persistence | The fake's `ListenJSON` drops the whole `mbid_mapping` when only `ArtistMBIDs` or `CAAReleaseMBID` is set, so a test of such a re-mapping would test nothing (tests and `e2e` builds only) (`internal/lbfake/lbfake.go:257`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A10 outbound HTTP, LB client and fake, sync persistence | After five 429s the last one's `X-RateLimit-Reset-In` is forgotten (unless it also says `X-RateLimit-Remaining: 0`), so a sync started right after asks again inside the window (`internal/lbclient/listens.go:102`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A10 outbound HTTP, LB client and fake, sync persistence | An `X-RateLimit-Reset-In` beyond int64, or fractional, counts as absent instead of being capped at 60 s or rounded up (`internal/lbclient/listens.go:170`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A10 outbound HTTP, LB client and fake, sync persistence | A full sync's first request has no `max_ts`; if LB reads that as "now" (not checked), stored listens dated in the future count as vanished and up to max(10, 1 %) of them are deleted (`internal/lbclient/listens.go:35`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A10 outbound HTTP, LB client and fake, sync persistence | A page over 16 MiB (1,000 listens in a row of about 17 KB each) is always asked for again at the same size, so every sync that crosses it fails; ADR-0017 sets the cap, so it may be an accepted limit (`internal/lbclient/listens.go:214`) | minor | 15 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A11 stats | **Guest data exposure:** a guest sees a hidden artist named inside another artist's name: `Alpha (feat. Hush)`, `Alpha [feat. Hush]` or `Alpha feat Hush` as `artist_name`, without `artist_names`, doesn't split (the separators need spaces on both sides), stays one shown artist, and its name goes out as stored in all three top lists; only titles lose feat. parts. Not covered by the A5 leak's fix. By ADR-0008 the string is one artist, which the admin can hide, so whether guests' artist names are filtered too is the owner's decision (`internal/services/stats/stats.go:243`, `:218`) **Decided (owner, 2026-12-20): split such names into separate credited artists** with the shared parser (ADR-0008 amendment), in `fix/a5-keys` | minor | 35 | `fix/a5-keys` (1) |
+| A11 stats | The average daily plays of a current calendar period or a custom range that includes today count the plays of later days (a listen dated in the future) but not those days, so the average is too high (`internal/services/stats/streaks.go:88`, `:59`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A11 stats | Top artists and top releases read the page and the total outside one transaction: while an import or sync commits in between, one answer can have a total that doesn't fit its page; admin only, the next request is right (`internal/persistence/sqlite/stats.go:29`, `:122`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A11 stats | A timezone change that commits between the read of the zone and the statistic's gives one answer with the old zone's range on the new local times; the next request is right (`internal/services/stats/stats.go:107`) | minor | 15 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A12 settings, timezone | none | — | — | — |
+| A13 persistence core, migrations, check, cleanup | Removing an unused artist costs a full scan of `credits`, `tracks` and `releases` (no index on `credits.primary_artist_id`, `tracks.artist_id`, `releases.artist_id`), twice: `ArtistUsed`'s EXISTS and SQLite's RESTRICT check on the DELETE. O(unused artists × catalog size) inside the write transaction under the job lock; estimated (not measured) at seconds for a sync swap that leaves hundreds of artists unused, minutes for an account deletion of thousands; no bench deletes artists (`internal/persistence/sqlite/queries/cleanup.sql:16`, `cleanup.go:205`; `migrations/00001_init.sql:24`, `:33`, `:78`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A13 persistence core, migrations, check, cleanup | Migration 00003 drops and recreates `listens_track` without `ANALYZE`; dropping an index clears its `sqlite_stat1` rows, so on a database that had statistics the new index has only SQLite's default estimate and the planner may prefer it for short ranges and the heatmap until the next import or full sync (ADR-0003, ADR-0013); plan change not verified (`internal/persistence/sqlite/migrations/00003_listens_track_credit.sql:6`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14a lint rules | The layer test lists packages with `go list` without build tags, so files behind a constraint (the `e2e` files, e.g. `internal/lbclient/endpoint_e2e.go`) are ignored: an e2e-tagged file in `internal/api` importing `internal/persistence`, or in a domain package importing a service, passes; `bin/cassetta-e2e` is built and run by `make check` (ADR-0002) (`internal/archtest/archtest_test.go:37`; also `checkDomain`'s Deps, `archtest.go:87`) | minor | 85 | `fix/lint-coverage` (7) |
+| A14a lint rules | `zones-only-in-domain-time` matches only the identifier `time.Local`: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` use the host's zone and pass (no such use today) (ADR-0014) (`internal/archtest/fold.go:70`) | minor | 60 | `fix/lint-coverage` (7) |
+| A14a lint rules | cfcheck scans file contents only, not paths: a tracked or untracked file named with a raw Cf (a bidi override or zero-width space) passes (ADR-0023) (`internal/archtest/formatchars.go:54`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14a lint rules | The rules scan fixed directories: the layer test lists only `./cmd/... ./internal/...`, so `web/embed.go` (package `web`, imported by `cmd/cassetta`) could import `internal/persistence/sqlite` unchecked; the fold and zone lints walk only `cmd/`, `internal/`, `web/`, so a Go package in a new top-level directory would escape them (latent) (`internal/archtest/fold.go:102`, `archtest_test.go:37`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14a lint rules | cfcheck and the Go-literal check read the working tree, not the index or the commits pushed: a committed raw Cf removed only in the working tree (or a partly staged file) passes the pre-push `make check`; `RepoFiles`' doc claims commit coverage; the pre-commit hook doesn't run cfcheck (`internal/archtest/formatchars.go:83`, `goliterals.go:54`; root cause arguably in the hooks, A14b) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14a lint rules | The fold lint forbids only the `x/text` packages ADR-0010 names: `x/text/collate` with `IgnoreCase`, `x/text/search` or `x/net/idna` mapping profiles derive folded comparison keys outside `internal/domain/keys` and pass; ADR-0010's list is explicit, so extending it is the owner's call (`internal/archtest/fold.go:29`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14b build, hooks, image, test helpers | The pre-push hook runs `make check` on the working tree, not on the commits pushed: code that needs an untracked or unstaged file passes and the pushed commit doesn't build; so does `git push origin other-branch` or `HEAD~2:refs/heads/x`. The general, worse form of the A14a cfcheck finding: every check in the gate (CLAUDE.md Rules, ADR-0023, ADR-0026) (`.githooks/pre-push:10`) | major | 70 | `fix/pre-push-gate` (2) |
+| A14b build, hooks, image, test helpers | The pre-commit hook builds its file list with `--name-only` without `-z` and uses it unquoted: a staged name with a space or non-ASCII characters (quoted by `core.quotePath`) is never searched for the predecessor reference, a `:(` name is read as pathspec magic and its exit 128 counts as no match; the same skips Go lint (`\.go$`) and prettier, eslint and typecheck (`^web/`), and a name like `web/--write` reaches prettier as an option; `make refcheck` at pre-push still catches the content (`.githooks/pre-commit:49`; `:53`, `:59`, `:63`, `:67`) | minor | 85 | `fix/pre-push-gate` (2) |
+| A14b build, hooks, image, test helpers | A staged type change (a tracked symlink replaced by a 2 MiB binary file) skips the pre-commit hook: its file list uses `--diff-filter=ACMR` without T, so a commit of only that change exits before the size and binary loop (which does list T); with other files staged it still skips the reference, lint and prettier checks (ADR-0026) (`.githooks/pre-commit:7`) | minor | 75 | `fix/pre-push-gate` (2) |
+| A14b build, hooks, image, test helpers | `docker-test.sh`'s check that `serve` refuses to start without `CASSETTA_ADMIN_PASSWORD_HASH` runs the container in the foreground with no timeout: on that very regression the server serves forever and `make docker-test` hangs instead of failing (ADR-0015, ADR-0024) (`scripts/docker-test.sh:37`) | minor | 70 | `fix/pre-push-gate` (2) |
+| A14b build, hooks, image, test helpers | `make sqlc-check` doesn't see an orphaned generated file: `sqlc diff` compares only the files it would generate and `sqlc generate` deletes nothing, so after removing `queries/cleanup.sql` the stale `sqlcgen/cleanup.sql.go` still compiles, runs and passes `make check`; `TestSQLCCheckFailsWhenStale` only appends a query (ADR-0003) (`Makefile:73`, `internal/buildtest/sqlc_test.go:24`) | minor | 60 | `fix/lint-coverage` (7) |
+| A14b build, hooks, image, test helpers | `web/embed.go` is never format-checked, linted or vetted: `.golangci.yml`'s formatter exclusion `web/` (an unanchored regex, which also matches any later path containing `web/` or `local/`) skips it, and lint and vet run only on `./cmd/... ./internal/...`; node_modules is skipped by golangci-lint anyway. A new form of the A14a finding on the layer test (`.golangci.yml:8`, `:13`, `:20`) | minor | 55 | `fix/lint-coverage` (7) |
+| A14b build, hooks, image, test helpers | The commit-msg hook doesn't check commit messages for the predecessor reference, and neither does `make refcheck` (files and paths only), though CLAUDE.md forbids it in commits (`.githooks/commit-msg:1`, `Makefile:80`) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14b build, hooks, image, test helpers | The commit-msg hook accepts any subject starting with `Merge `, `Revert `, `fixup! ` or `squash! ` without the format and 72-character checks: it goes by the text, not by a real merge or git's `Revert "…"` form, and fixup!/squash! commits can reach `main` with a rebase merge (ADR-0026) (`.githooks/commit-msg:5`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14b build, hooks, image, test helpers | `golden.NeedsEscape` covers Pd, Pi, Pf and a few code points: U+2212 MINUS SIGN (Sm, a dash to `keys/fold.go:111`) or U+201A (Ps) is written raw into a golden table, looks like `-` or `,` in a diff and passes the no-raw check; latent until the `fix/a5-keys` re-pin adds such inputs (`internal/testutil/golden/escape.go:41`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14b build, hooks, image, test helpers | `make refcheck` passes without scanning when git fails (no `.git`, a `safe.directory` refusal, a broken index): exit 128 inside the `if` reads as no match (`Makefile:80`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14b build, hooks, image, test helpers | `docker-test.sh` leaves a stopped container behind when `docker cp` fails or the script is interrupted between `docker create` and `docker rm`: the cleanup trap is installed only later (`scripts/docker-test.sh:25`, `:33`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14b build, hooks, image, test helpers | `make check` never compiles the release configuration (default tags, `CGO_ENABLED=0`): go-test uses cgo and e2e-bin adds `-tags e2e`, so a `//go:build !cgo` file that doesn't compile passes until `make docker-test`; latent (`Makefile:43`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 | `fix/web-session` (9) |
+| W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 | `fix/web-session` (9) |
+| W2 web sign-in, setup, settings, import, error pages | A failed full or range sync stopped by the vanished guard shows "5,000 removed" above "Failed: … nothing changed": the run's `vanished` counts the listens that would have gone (spec), but the counts line reads it as removed (ADR-0017) (`web/src/features/settings/SyncCard.tsx:48`) | minor | 70 | `fix/web-views` (10) |
+| W2 web sign-in, setup, settings, import, error pages | A manual sync before setup is done (no current account, 409) says "Another job is running … Try again when it ends", which never helps; an upload's 409 for no current account or a changed account says the same of uploads (`web/src/features/settings/SyncCard.tsx:79`; also `import/ImportSection.tsx:62`) | minor | 60 | `fix/web-views` (10) |
+| W2 web sign-in, setup, settings, import, error pages | "Schedule saved." stays after the admin changes the choices again without saving, so an unsaved choice reads as saved; `GuestAccessCard` clears it on a change; "Sync started." likewise stays after the run ended or failed (`web/src/features/settings/ScheduleForm.tsx:64`; also `SyncCard.tsx:131`) | minor | 60 | `fix/web-views` (10) |
+| W2 web sign-in, setup, settings, import, error pages | `/login?next=%2Flogin` keeps the admin on the sign-in form after a successful sign-in: `safeNext` accepts `/login` and the mounted page's redirect is skipped once `login.isSuccess` (`web/src/features/auth/LoginPage.tsx:16`, `next.ts:4`) | minor | 50 | `fix/web-session` (9) |
+| W2 web sign-in, setup, settings, import, error pages | A 400 on saving the schedule whose field error isn't `/intervalHours` (path `""`, rule `read` or `required`) shows nothing: the generic message needs an empty error list (`web/src/features/settings/ScheduleForm.tsx:25`) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W2 web sign-in, setup, settings, import, error pages | The sign-in error isn't linked to the password field (no `aria-invalid` or `aria-describedby`); a new place for the W3a aria finding (`web/src/features/auth/SignInForm.tsx:73`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W2 web sign-in, setup, settings, import, error pages | One failed poll of the settings during a timezone rebuild replaces the card with the error view, which stops the polling; after "Try again" the end of the rebuild isn't noticed, so statistics and the viewer aren't invalidated; a failed background refetch also drops an unsaved guest access or schedule form (`web/src/features/settings/SettingsPage.tsx:77`, `TimezoneCard.tsx:45`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 | `fix/web-views` (10) |
+| W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 | `fix/web-views` (10) |
+| W3b web top lists, styles, e2e config | Top lists never refresh while the overview stays open: their query key has neither `today` nor the generation and nothing refetches them, so a rolling timeframe keeps yesterday's window after midnight and a scheduled sync's listens don't show until a remount (ADR-0014); the same for the totals, streaks and heatmap (`web/src/features/home/TopList.tsx:78`; also `HomePage.tsx:29`) | minor | 50 | `fix/web-views` (10) |
+| W3b web top lists, styles, e2e config | The e2e servers inherit the caller's environment: a `CASSETTA_ADMIN_PASSWORD_HASH_FILE` exported in the shell (e.g. after sourcing `.env`) makes `cassetta-e2e serve` refuse its config and the gate times out; `CASSETTA_TIMEZONE` changes the zone the tests assert against (`e2e/playwright.config.ts:71`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3b web top lists, styles, e2e config | A double click on "Show more top tracks" on a wide screen (1920 px) closes the dialog it just opened: the second click lands on the new backdrop (`web/src/features/home/TopModal.tsx:122`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3b web top lists, styles, e2e config | The Docker smoke test checks the counts as substrings: "New listens30" or "Plays300" also pass (`e2e/docker/smoke.spec.ts:37`; also `:40`, `:53`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3b web top lists, styles, e2e config | Fixed e2e ports (18080, 18081) make two gate runs on one machine collide, e.g. the planned pre-push worktree check next to a `make check` in the main checkout; it fails loudly, never passes wrongly (`e2e/playwright.config.ts:12`) | minor | 30 | `fix/pre-push-gate` (2) |
+| W3b web top lists, styles, e2e config | A cover placeholder's initials can be up to four letters (`ß` uppercases to `SS`) or half a grapheme (a flag); cosmetic, `aria-hidden` (`web/src/features/home/TopList.tsx:96`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
 
 ### Owner decisions (2026-12-20)
 
@@ -3709,65 +3713,386 @@ A14a the lint rules, A14b the rest.
   clean checkout of the pushed commits (a `git worktree`).
 - The two findings accepted below the confidence of 50 (ADR-0023) still start with a failing test.
 
-### Fix phase: PRs planned so far
+### Fix phase plan (2026-12-20)
 
-Nothing here is implemented yet. Each fix is a slice: failing test → fix → `make check` green.
+Planned on 2026-12-20 from the findings above; nothing is implemented yet. It replaces the two lists that were here
+("PRs planned so far" and "docs items"): each of their items is in one of the PRs below.
 
-- [ ] **`fix/a5-keys`**: the two `domain/keys/feat.go` findings and the A11 one on artist names. All under the ADR-0010
-      pre-v0.1.0 exception: key version 1, golden table re-pinned.
-  - [ ] Hidden-artist leak (security, major): the shared parser recognises every feat. form in the finding, so the key,
-        the credits and a guest's titles change together. Test: each form in the finding, through `keys.Track`, the
-        credited artists, `WithoutFeats` and a guest's top tracks; golden table re-pinned.
-  - [ ] Dash bug: `(feat. X) - (feat. Y) - Song` has the key of `Song`, and a guest sees `Song`; still key version 1,
-        golden table re-pinned. Test: two and three leading parts, each dash variant, a dash of the title's own kept.
-  - [ ] Feat. parts in artist names (the A11 finding): "Alpha (feat. Hush)" is credited as Alpha and Hush. Test: the
-        bracketed forms as `artist_name`, an `artist_names` entry and `release_artist_name`; with Hush hidden, a guest
-        sees the name in none of the three top lists. If the fix-phase plan finds it too large, it gets its own PR,
-        still before v0.1.0.
-  - [ ] Unbracketed "feat" without a dot (question 44): no split, in artist names or titles. Test: golden cases
-        "Little Feat" (an artist name, one credited artist) and "A Feat of Strength" (a title, key and guest title
-        unchanged).
-- [ ] **`fix/import-hardening`**: input limits and cancellation for the four findings where a crafted or unusual export
-      makes an import slow or large. The limits are set in the fix-phase plan (ADR-0018 in the same change).
-  - [ ] A5, slow import (major): long `artist_names` and `mbid_mapping.artists` lists (`domain/credits/credit.go:31`).
-        Test: a listen line at the limits resolves in bounded time, and a canceled import stops inside it.
-  - [ ] A7, unbounded import memory (major): the display-name recount (`services/ingest/names.go:36`). Test: many long
-        spellings of one track keep the heap within a fixed bound.
-  - [ ] A7, two-spellings slowdown (minor): the recount per batch (`services/ingest/names.go:31`). Test: the rows a
-        batch reads don't grow with the listens already stored; `make bench` gets a spelling variant.
-  - [ ] A7, re-resolving with a huge artist list (minor): the O(n²) comparison (`services/ingest/ingest.go:337`). Test:
-        a list at the limit compares in bounded time, and cancellation ends it.
-- [ ] **An undecodable LB listen** (the A10 finding, `lbclient/listens.go:47`), in the PR for A10's area: skip it, log
-      it without its content, count it as `malformed` in the sync status. Test: a fake LB page with a lone surrogate
-      escape, invalid UTF-8 or a duplicate member name in one listen → the sync is ok, the other listens are stored, the
-      run's status counts one rejection, and the log line has no submitted value.
-- [ ] **IPv4-mapped trusted proxies** (the A1 finding, `config.go:209`), in the PR for A1's area. Test: with
-      `::ffff:10.0.0.0/104`, a client behind a proxy in 10.0.0.0/8 gets its own login backoff, or startup refuses the
-      value; the plan picks one.
-- [ ] **`fix/job-finalization`**: the A8 finding (`importexport/job.go:71`, `ANALYZE` leaves an import `running`) and
-      the A9 one (`lbsync/job.go:96`, a sync stays `running`) share one root cause: the timeout for storing a job's
-      outcome also covers the follow-up work. Tests: an import whose `ANALYZE`, and a full sync whose listen-count
-      request, outlasts the deadline still store their outcome.
-- [ ] **`serve` refuses a newer schema** (ADR-0029, the A1 finding), in the PR for A1's area. Test: a database one
-      version ahead → exit 1, both versions in the log line, no data changed; the same and an older version start.
-- [ ] **Pre-push hook checks the pushed commits** (the A14b major, `.githooks/pre-push:10`), in the PR for A14b's
-      area: the hook runs the checks on a clean checkout of each pushed commit range's tip (a temporary
-      `git worktree`), not on the working tree; CI replaces it as the real gate in R1. Test: `TestPrePushHook` with an
-      untracked file the code needs, and with `git push origin other-branch`: both fail the push.
+**Scope: 40 findings and one docs item.**
 
-### Fix phase: docs items
+- The 33 findings at confidence 50 or more.
+- The 5 the owner accepted below 50: A1 IPv4-mapped trusted proxies (45), A1 a newer schema (40, ADR-0029), A3 the
+  spec's guest heatmap default (45), A10 an undecodable LB listen (35), A11 feat. parts in artist names (35).
+- 2 below 50 that the owner put into a planned PR: A7 re-resolving with a huge artist list (20, in
+  `fix/import-hardening`) and W3b's fixed e2e ports (30, with the pre-push fix).
+- The docs item `docs/deploy.md`, upgrading (ADR-0029). Question 44's golden cases go with `fix/a5-keys`.
 
-Done after the review, with the fixes (Handoff, below):
+The other 49 findings are marked in the table's last column: "deferred: becomes a GitHub issue in R1 (needs
+verification)". None of them has a failing test yet, so each issue starts at step 5 of the procedure: a test that
+reproduces it, or it is dropped as a false positive. Question 48 asks about five of them that sit on the same lines
+as a planned fix.
 
-- [ ] **API spec, guest heatmap default** (the A3 finding): `docs/api/openapi.yaml` says the heatmap is on for guests
-      on a new installation; the `AuthorizeHeatmap` comment too. Done when neither says off and `make check` passes.
-- [ ] **Hint in the guest access settings** (the A6 finding): one short sentence that turning off Day (the
-      overview's or Rewind's) removes that timeframe for guests, but a day's activity can still be worked out by
-      comparing periods (ADR-0012 amendment 2026-12-20);
-      `docs/design.md` (Guest access) in the same change. Test: `GuestAccessCard.test.tsx` finds the hint.
-- [ ] **`docs/deploy.md`, upgrading** (ADR-0029): stop Cassetta and copy the database before an upgrade (with
-      `cassetta.db-wal` if it is still there), and how to go back: the old image with that copy. The file doesn't exist
-      yet: this item creates it with that section, and R1 writes the rest. README links to it. Done when both are in.
+**Rules for every fix PR** (CLAUDE.md: bug review steps 5 to 8, Workflow, Session scope):
+
+- Branched from `main`, one PR at a time: the next branch starts once the previous PR is merged. Each opened PR
+  pauses for the owner's review.
+- The first commit re-checks the PR's slices against its ADRs and docs/schema.md and fixes them here. Every slice
+  names its test and its done criterion.
+- Each finding is a slice: the failing test first (seen to fail), then the fix, then the whole suite and `make check`
+  green, one commit, push, tick it here. Then search for the same pattern elsewhere; every further instance is a
+  slice with its own test.
+- Before opening the PR: `/code-review` on the diff, `/security-review` where the PR says so, `make docker-test`, and
+  a fresh `bug-reviewer` on the changed areas (step 7). Repeat until a pass has no critical or major finding at
+  confidence 50 or more (step 8), and record the result under the PR here.
+- The commit estimates include the plan commit, the review fixes and the closing bookkeeping commit. All are well
+  under 80 (`git rev-list --count main..HEAD` before opening).
+- Model: Sonnet, unless the PR says Opus because the implementer has a design decision to make within the ADRs.
+
+**Order.** Security and majors first, then the minors by risk:
+
+| # | Branch | Findings | Severity | Commits (est.) | Model | Waits for |
+|---|---|---|---|---|---|---|
+| 1 | `fix/a5-keys` | A5 hidden-artist leak, A5 dash, A11 artist names | 1 major (security), 2 minor | 20–25 | Opus | – |
+| 2 | `fix/pre-push-gate` | A14b pre-push, W3b e2e ports, A14b pre-commit ×2, A14b `docker-test.sh` hang | 1 major, 4 minor | 12–15 | Opus | question 46 |
+| 3 | `fix/job-finalization` | A9 a full sync stays `running`, A8 `ANALYZE` uses up the deadline | 1 major, 1 minor | 5–7 | Sonnet | – |
+| 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload | 2 major, 3 minor | 15–20 | Opus | question 45 (only if limits) |
+| 5 | `fix/http-core` | A2 ×4, A3 ×3 | 7 minor | 10–12 | Sonnet | – |
+| 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies; `docs/deploy.md` | 2 minor, docs | 7–9 | Sonnet | – |
+| 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go` | 4 minor | 7–9 | Sonnet | – |
+| 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 6–8 | Sonnet | – |
+| 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 5–7 | Sonnet | – |
+| 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint | 7 minor | 9–12 | Sonnet | questions 47, 49 (one slice each) |
+
+About 95 to 125 commits in all. `fix/pre-push-gate` comes second, before the other majors, because every later PR
+is pushed through its gate; if question 46 is still open by then, `fix/job-finalization` goes first. A PR waiting for
+a question starts with its other slices and leaves the waiting slice for last.
+
+Decided in this plan (the owner can overturn them in the PR review):
+
+- The grouping and the order above. `fix/a5-keys` stays one PR: the artist-name split shares the parser and the
+  golden re-pin (the ADR-0008 amendment allowed a PR of its own).
+- The A8 short upload goes into `fix/import-hardening` (the same service and upload path).
+- `fix/import-hardening` first fixes the algorithms (no O(n × m) or O(n²) work, no list of every spelling in memory).
+  A new import limit comes only with question 45's answer.
+- IPv4-mapped trusted proxies: startup refuses them, with a message to write the IPv4 form; the slice left the choice
+  between refusing and translating to the plan. Refusing is one rule, rewrites nothing silently, and the message
+  names the fix.
+- A fresh `bug-reviewer` re-reviews each PR's changed areas before that PR opens, not once at the end.
+
+#### 1. `fix/a5-keys` (Opus; `/security-review`: guest visibility)
+
+Opus because the parser's grammar for the new forms is a design choice inside ADR-0010's amendments: where an
+unclosed or nested part ends, what of `(Remix feat. X)` stays, and how an artist name's feat. part fits ADR-0008's
+source order.
+
+Findings:
+
+- A5 hidden-artist leak, major, security, 70 (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`).
+- A5 dash after two leading feat. parts, minor, 80 (`internal/domain/keys/feat.go:128`).
+- A11 a feat. part in an artist name, minor, 35, owner-accepted (`internal/services/stats/stats.go:243`, `:218`; the
+  fix is in `internal/domain/credits/`).
+- Question 44's golden cases (not a finding).
+
+Slices:
+
+- [ ] Plan check against ADR-0008, -0009, -0010 and -0012 (the 2026-12-20 amendments) and docs/schema.md.
+- [ ] The leak, one slice per form: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested
+      or later part `(Remix feat. X)`, `feat.X`, `(feat. A)feat. X`, `feat. (X)`. Tests in
+      `internal/domain/keys/{track,display}_test.go`: `keys.Track` gives the plain title's key and returns X as a
+      feat. name, and `WithoutFeats` drops X. Fails today: the key keeps the part, X isn't returned, the guest title
+      keeps X.
+- [ ] The leak end to end: with X hidden, a guest's top tracks show no title or credit with X for any of the forms
+      (a `services/stats` test with the guest viewer). Fails today.
+- [ ] The dash: `(feat. X) - (feat. Y) - Song`, also with three leading parts and each dash variant the keys accept,
+      has the key of `Song` and a guest sees `Song`; a dash that is the title's own stays. Fails today: the key is
+      `- song`.
+- [ ] Artist names: `Alpha (feat. Hush)` and `Alpha [feat. Hush]` as `artist_name` without `artist_names` are
+      credited as Alpha (primary) and Hush; the same as an `artist_names` entry, and as `release_artist_name` (the
+      album artist is Alpha). Tests in `internal/domain/credits/` and `internal/domain/resolve/`. Fails today: one
+      artist named `Alpha (feat. Hush)`.
+- [ ] Artist names end to end: with Hush hidden, a guest sees Hush in none of the three top lists (the A11 finding's
+      case, a `services/stats` test). Fails today.
+- [ ] Question 44: golden cases "Little Feat" (an artist name, one credited artist) and "A Feat of Strength" (a title:
+      key and guest title unchanged). They pass today and pin that the new parser leaves them alone.
+- [ ] The golden table re-pinned (`internal/domain/keys/testdata/`); the commit lists each changed row and why. Key
+      version stays 1.
+- [ ] Pattern search: every caller of the feat. parser (`credits.TitleFeats`, `keys.TrackDisplay`, the release title
+      filter for guests) checked against the new forms, each gap a slice with its own test.
+
+Docs: the status lines of ADR-0008 and ADR-0010 say implemented; the amendments already say what changes.
+
+#### 2. `fix/pre-push-gate` (Opus)
+
+Opus because of the hook's design: a temporary `git worktree` per pushed tip, its dependencies (question 46), its
+cleanup after a failure or Ctrl-C, and free e2e ports that Playwright's workers agree on.
+
+Findings:
+
+- A14b the pre-push hook checks the working tree, not the pushed commits, major, 70 (`.githooks/pre-push:10`).
+- W3b fixed e2e ports, minor, 30, owner-placed (`e2e/playwright.config.ts:12`).
+- A14b the pre-commit file list without `-z`, minor, 85 (`.githooks/pre-commit:49`; `:53`, `:59`, `:63`, `:67`).
+- A14b a staged type change skips the pre-commit checks, minor, 75 (`.githooks/pre-commit:7`).
+- A14b `docker-test.sh` hangs on the regression it checks, minor, 70 (`scripts/docker-test.sh:37`).
+
+Slices:
+
+- [ ] Plan check against ADR-0023, ADR-0026 and R1's CI item.
+- [ ] Free e2e ports: without `E2E_PORT` and `E2E_LB_PORT`, a run picks free ports once and its workers inherit them
+      (as `E2E_DATA_DIR` is now). Test: with 18080 and 18081 held by another listener, `make e2e` passes. Fails
+      today: the servers can't bind.
+- [ ] Pre-push checks the pushed commits: `internal/buildtest/prepush_test.go` with code that needs an untracked file,
+      with `git push origin other-branch` from a branch whose working tree passes, and with
+      `HEAD~2:refs/heads/x`; each fails the push, a clean push still passes, and the temporary worktree is gone after
+      a failure. Fails today: all three pass.
+- [ ] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
+- [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with non-ASCII
+      characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go and web
+      checks. Fails today.
+- [ ] Pre-commit and a type change: a tracked symlink replaced by a 2 MiB binary file, staged alone, is refused.
+      Fails today.
+- [ ] `docker-test.sh`: the check that `serve` refuses to start without the admin hash has a timeout. Test (a fake
+      `docker` on `PATH` whose container never exits): the script fails within the timeout. Fails today: it hangs.
+
+Docs: an ADR-0023 amendment (the pre-push hook runs `make check` on a clean checkout of each pushed tip, until CI in
+R1); CLAUDE.md's Commands and Rules lines on the hook, in the same change.
+
+#### 3. `fix/job-finalization` (Sonnet)
+
+Findings, with one root cause: the 30 s deadline for storing a job's outcome (`finishTimeout`) starts before the
+follow-up work (`ANALYZE`, LB's listen-count request), which can use it up.
+
+- A9 a successful full sync stays `running`, major, 92 (`internal/services/lbsync/job.go:96`, `:116`, `:125`).
+- A8 an import whose `ANALYZE` uses up the deadline stays `running`, minor, 60
+  (`internal/services/importexport/job.go:71`).
+
+Slices:
+
+- [ ] Plan check against ADR-0013, -0017 and -0018.
+- [ ] Sync: a full sync whose listen-count request outlasts the deadline (the fake LB answers 5xx every time, or
+      never) still stores its outcome as ok and unreconciled, with its counts
+      (`internal/services/lbsync/reconcile_test.go`; a shorter deadline through the service's options if needed).
+      Fails today: the run stays `running`.
+- [ ] Sync: an `AfterBulkWrite` that blocks until its context ends; the outcome is still stored. Fails today.
+- [ ] Import: the same for `ANALYZE` (`internal/services/importexport/job_test.go`). Fails today.
+- [ ] Pattern search: every other deadline that covers a follow-up step and a final write (warm-ups, the startup
+      cleanup and rebuild).
+
+Docs: none expected; ADR-0017 already says the run stays ok and unreconciled.
+
+#### 4. `fix/import-hardening` (Opus; `/security-review`: import)
+
+Opus because of the design: bounded memory and a recount whose cost doesn't grow with the stored listens, without
+counter columns (ADR-0013), and whether any new limit is needed (question 45).
+
+Findings:
+
+- A5 one listen line costs O(n × m) in the never-split suggestions, major, 80
+  (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`).
+- A7 the display-name recount loads every spelling, so import memory isn't bounded, major, 70
+  (`internal/services/ingest/names.go:36`; `internal/persistence/sqlite/names.go:12`; `queries/names.sql`;
+  `queries/listens.sql:48`).
+- A7 every batch with a non-winning spelling recounts all the entity's listens, minor, 50
+  (`internal/services/ingest/names.go:31`, `:86`; `compilation.go:17`).
+- A7 re-resolving compares credit lists in O(n²) without checking for cancellation, minor, 20, owner-placed
+  (`internal/services/ingest/ingest.go:337`).
+- A8 an upload cut off after 0 to 3 bytes is answered as "not a zip", minor, 60
+  (`internal/services/importexport/upload.go:30`).
+
+Slices:
+
+- [ ] Plan check against ADR-0008, -0013, -0018 and -0025 and docs/schema.md; question 45's answer applied.
+- [ ] Suggestions in O(n + m): a listen with 2,000 `artist_names` and 2,000 `mbid_mapping.artists` entries resolves
+      within a fixed bound (`internal/domain/credits/credit_test.go`, like `keys/perf_test.go`; 1.1 s today); the
+      same for many title feat. parts. The suggestions are unchanged (existing tests). Fails today.
+- [ ] Cancellation: a canceled import of many such lines ends within a fixed bound
+      (`internal/services/importexport/job_test.go`). Fails today.
+- [ ] The display-name winner without every spelling in memory (picked in SQL, or streamed), one slice each for
+      tracks, releases, credited names, album artists and `ReleaseInputs` (sync). Test: many long spellings of one
+      entity keep the heap's growth under a fixed bound (`internal/services/ingest/names_test.go`), and the winner
+      is unchanged. Fails today.
+- [ ] The recount's cost: the rows a batch's recount reads don't grow with the listens already stored (a counting
+      store in `names_test.go`), and the display names after an import are the same as today's. Fails today.
+      `make bench` gets spelling variants and keeps its ingest floor.
+- [ ] Re-resolving: a credit list of 100,000 names compares in bounded time, and a cancellation ends it
+      (`internal/services/ingest/ingest_test.go`). Fails today.
+- [ ] Short upload: a body of 0 to 3 bytes cut off by a hang-up is an aborted request at info level (ADR-0025); a
+      half-closed one gets the 400 `read`, not `zip` (`internal/services/importexport/upload_test.go`,
+      `internal/api/upload_test.go`). Fails today.
+
+Docs: ADR-0018, the spec and README only if question 45 adds limits; CLAUDE.md's `make bench` line if the bench
+changes.
+
+#### 5. `fix/http-core` (Sonnet; `/security-review`: HTTP)
+
+Findings:
+
+- A2 `CONNECT host:443` gets the ServeMux's text/plain 404 and `GET *` its empty 400, minor, 90
+  (`internal/api/router.go:17`).
+- A2 a huge invalid `timeframes` array costs O(n²) and a 400 of tens of MB, minor, 75
+  (`internal/api/validate.go:143`).
+- A2 an unclean path with a path parameter (`//api/syncs/5`) gets a 400 instead of the redirect, minor, 70
+  (`internal/api/validate.go:64`).
+- A2 the request method is logged as sent, minor, 50 (`internal/api/accesslog.go:56`; `problem.go:114`, `:122`,
+  `:134`; `recover.go:28`).
+- A3 `GET /api/settings` reads the settings before the rebuild status, minor, 55 (`internal/api/settings.go:24`).
+- A3 a leap second gets a 400 that names no field, minor, 50 (`internal/api/syncs.go:26`; `binding.go:57`).
+- A3 the spec says the guest heatmap is off on a new installation, minor, 45, owner-accepted
+  (`docs/api/openapi.yaml:684`; the `AuthorizeHeatmap` comment in `internal/services/period/period.go`).
+
+Slices:
+
+- [ ] Plan check against ADR-0004, -0014, -0020 and -0025.
+- [ ] `CONNECT` and `GET *` get problem+json (404, 400) with the security headers, a request id and an access log
+      line (`internal/api/server_test.go`). Fails today.
+- [ ] A 1 MiB `timeframes` array of invalid items: validation in linear time and a 400 of bounded size; the cap on
+      the listed errors goes into the spec first (`internal/api/validate_test.go`). Fails today.
+- [ ] `//api/syncs/5` and `//api/imports/5` get the redirect, as paths without a parameter do
+      (`internal/api/validate_test.go`). Fails today.
+- [ ] An unknown or overlong method is logged as a fixed token, in the access log, problem and recover lines. Test:
+      the log line of a request with a 1 MiB method is short and doesn't contain it
+      (`internal/api/accesslog_test.go`). Fails today.
+- [ ] Settings: the rebuild status is read before the settings, or both in one read. Test: a store that ends the
+      rebuild between the two reads never gives the old zone with `ok` (`internal/api/settings_test.go`). Fails
+      today.
+- [ ] A leap second in `from` or `to` gets a 400 with the path `/from` or `/to` (`internal/api/syncs_test.go`).
+      Fails today.
+- [ ] Spec: `docs/api/openapi.yaml` and the `AuthorizeHeatmap` comment say the guest heatmap is on by default. Done
+      when neither says off and `make check` passes.
+
+Docs: `docs/api/openapi.yaml` (the heatmap default, the error list's cap).
+
+#### 6. `fix/startup-config` (Sonnet; `/security-review`: auth, since trusted proxies key the login backoff)
+
+Findings:
+
+- A1 `serve` on a database with a newer schema, minor, 40, owner-decided (ADR-0029) (`cmd/cassetta/main.go:218`).
+- A1 IPv4-mapped trusted proxies never match, minor, 45, owner-accepted (`internal/config/config.go:209`).
+- The docs item `docs/deploy.md`, upgrading (ADR-0029).
+
+Slices:
+
+- [ ] Plan check against ADR-0015, -0021, -0024 and -0029.
+- [ ] A newer schema: `serve` on a database one migration ahead exits 1 before any write; its one error line names
+      both versions and no path; the settings and tables are unchanged (`cmd/cassetta/main_test.go`). Fails today.
+- [ ] The same version and an older one still start (the older one migrated). Passes today; written with the change.
+- [ ] Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write
+      the IPv4 form (`10.0.0.0/8`) (`internal/config/config_test.go`). Fails today: accepted.
+- [ ] `docs/deploy.md` with an upgrading section: stop Cassetta, copy the database (with `cassetta.db-wal` if it is
+      still there), upgrade; going back means the old image with that copy (ADR-0029). The file is new; R1 writes the
+      rest. README links to it. Done when both are in.
+
+Docs: ADR-0029's status says implemented; `docs/deploy.md`; README; ADR-0024 if it lists the trusted proxies' rules.
+
+#### 7. `fix/lint-coverage` (Sonnet)
+
+Findings:
+
+- A14a the layer test ignores build-tagged files, minor, 85 (`internal/archtest/archtest_test.go:37`;
+  `archtest.go:87`).
+- A14a the zone lint misses `t.Local()` and `time.Now().Location()`, minor, 60 (`internal/archtest/fold.go:70`).
+- A14b `make sqlc-check` doesn't see an orphaned generated file, minor, 60 (`Makefile:73`;
+  `internal/buildtest/sqlc_test.go:24`).
+- A14b `web/embed.go` is never format-checked, linted or vetted, minor, 55 (`.golangci.yml:8`, `:13`, `:20`).
+
+Slices:
+
+- [ ] Plan check against ADR-0002, -0003, -0014 and -0023.
+- [ ] The layer test with build tags: an `e2e`-tagged fixture file in an api package that imports persistence fails
+      it (`internal/archtest/`). Fails today.
+- [ ] The zone lint: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` fail it
+      (`internal/archtest/zones_test.go`). Fails today.
+- [ ] `sqlc-check`: a query file removed while its generated file stays fails `make sqlc-check`
+      (`TestSQLCCheckFailsWhenStale` gains the case). Fails today.
+- [ ] `web/embed.go` formatted, linted and vetted, the formatter exclusion anchored. Test: a misformatted
+      `web/embed.go` fails the check (`internal/buildtest/`). Fails today.
+
+Docs: CLAUDE.md's golangci-lint command if its package list changes.
+
+#### 8. `fix/sync` (Sonnet; `/security-review`: outbound HTTP)
+
+Findings:
+
+- A10 one undecodable listen fails its whole LB page, minor, 35, owner-accepted (`internal/lbclient/listens.go:47`;
+  ADR-0017 amendment of 2026-12-20).
+- A9 scheduled syncs stop after the host clock is corrected backwards, minor, 50
+  (`internal/services/lbsync/scheduler.go:148`, `:159`).
+
+Slices:
+
+- [ ] Plan check against ADR-0017, -0020 and -0025.
+- [ ] A listen with a lone surrogate escape in an LB page: the sync is ok, the other listens are stored, the run
+      counts one `malformed`, and the log line has no submitted value or decoder text
+      (`internal/lbclient/listens_test.go`, an `lbsync` test with `lbfake`). Fails today: the page fails as
+      `upstream`.
+- [ ] The same with invalid UTF-8, and with a duplicate member name. Fails today.
+- [ ] A body that isn't an LB page is still `upstream` (passes today; pinned).
+- [ ] The clock: planned with the clock ahead, then set back, the hourly check plans again and logs it, and the next
+      scheduled sync runs (`internal/services/lbsync/scheduler_test.go`, a fake clock). Fails today.
+
+Docs: ADR-0017's amendment says implemented.
+
+#### 9. `fix/web-session` (Sonnet)
+
+Findings:
+
+- W1 an upload that gets a 401 shows "Something went wrong", not the sign-in page, minor, 75
+  (`web/src/api/upload.ts:53`; the 401 handling in `web/src/api/query.ts:11` sees only queries and mutations).
+- W1 with / open after the session expires, the page keeps the admin view over guest data, minor, 50
+  (`web/src/api/viewer.ts`, `session.ts`).
+- W2 `/login?next=%2Flogin` keeps the admin on the sign-in form, minor, 50
+  (`web/src/features/auth/LoginPage.tsx:16`, `next.ts:4`).
+
+Slices:
+
+- [ ] Plan check against ADR-0005 and ADR-0015.
+- [ ] An upload's 401 switches to the guest role and the sign-in page, as any other 401
+      (`web/src/features/import/ImportSection.test.tsx`). Fails today.
+- [ ] An expired session with / open: the next refetch (the viewer's, every minute or on focus) turns the page to
+      the guest view (`web/src/api/staleSession.test.tsx`). Fails today. A client change only: if it needs the API
+      to change (a role in the viewer, a 401 for a stale cookie), stop and ask (spec first, ADR-0015).
+- [ ] `next=/login` isn't a safe next; after signing in the admin lands on / (`web/src/features/auth/next.test.ts`,
+      `LoginPage.test.tsx`). Fails today.
+
+Docs: none expected.
+
+#### 10. `fix/web-views` (Sonnet)
+
+Findings:
+
+- W2 a sync stopped by the vanished guard shows "5,000 removed", minor, 70
+  (`web/src/features/settings/SyncCard.tsx:48`).
+- W2 a 409 before setup says another job is running, minor, 60 (`web/src/features/settings/SyncCard.tsx:79`;
+  `import/ImportSection.tsx:62`); question 49.
+- W2 "Schedule saved." stays after an unsaved change, minor, 60 (`web/src/features/settings/ScheduleForm.tsx:64`;
+  `SyncCard.tsx:131`).
+- W3a the heatmap tooltip stays on the hovered day while arrow keys move focus, minor, 70
+  (`web/src/features/home/Heatmap.tsx:242`).
+- W3b the top-25 dialog closes when a press starts inside it and ends over the scrim, minor, 60
+  (`web/src/features/home/TopModal.tsx:122`).
+- W3b top lists never refresh while the overview stays open, minor, 50 (`web/src/features/home/TopList.tsx:78`;
+  `HomePage.tsx:29`); question 47.
+- A6 the guest access hint, minor, 55, owner-decided (`web/src/features/settings/GuestAccessCard.tsx`;
+  `docs/design.md`, Guest access).
+
+Slices:
+
+- [ ] Plan check against ADR-0005, -0012, -0014 and -0017, and docs/design.md.
+- [ ] Vanished: a failed run's `vanished` reads as what would have been removed, not as removed
+      (`SyncCard.test.tsx`). Fails today.
+- [ ] "Schedule saved." and "Sync started." go when the form changes or the run ends (`ScheduleForm.test.tsx`,
+      `SyncCard.test.tsx`). Fails today.
+- [ ] The tooltip follows the active day under arrow keys (`Heatmap.test.tsx`). Fails today.
+- [ ] The dialog stays open when a press starts inside and ends on the scrim; a click on the scrim still closes it
+      (`TopModal.test.tsx`). Fails today.
+- [ ] The guest access hint: one sentence that turning off Day (the overview's or Rewind's) removes that timeframe
+      for guests, but a day's activity can still be worked out by comparing periods (ADR-0012 amendment of
+      2026-12-20); docs/design.md in the same change. Test: `GuestAccessCard.test.tsx` finds the hint. Fails today.
+- [ ] The 409 message, as question 49 decides (`SyncCard.test.tsx`, `ImportSection.test.tsx`). Fails today.
+- [ ] Top lists refresh, as question 47 decides: at least past midnight (`today` in the query keys). Test: with the
+      viewer's `today` moved on, the top lists, totals, streaks and heatmap are asked again (`TopList.test.tsx`,
+      `HomePage.test.tsx`). Fails today.
+
+Docs: docs/design.md (the hint; the refresh rule).
 
 M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's plan below).
 
@@ -3780,14 +4105,20 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
 - **Then (2026-12-20):** question 44 and the CI plan decided (above, and R1); W2 reviewed (8 findings, all minor,
   3 at confidence 50 or more) and W3b (7 findings, all minor, 2 at 50 or more). **The review is complete**; totals in
   the status above.
-- **Next:** the fix phase: plan the PRs for the remaining findings at confidence 50 or more (and the two accepted
+- **Next (then; planned since, above):** the fix phase: plan the PRs for the remaining findings at confidence 50 or more (and the two accepted
   below it), grouped by area, each fix starting with its failing test (step 5 of the procedure). A13 was reviewed on
   2026-12-20: 2 findings, both minor and below confidence 50; A14a the same day: 6 findings, all minor, two at
   confidence 50 or more (the layer test misses build-tagged files; the zone lint misses `.Local()`); A14b the same
   day: 12 findings, 1 major (the pre-push hook checks the working tree, not the commits pushed), 6 at confidence 50
   or more. Fixes come after the review, in separate
   PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
-- **Open for the owner:** none. Questions 41 to 44 were answered on 2026-12-20.
+- **Open for the owner (then):** none. Questions 41 to 44 were answered on 2026-12-20.
+- **Then (2026-12-20, fix phase planning):** the fix phase planned (above): scope, 10 PRs in order with their
+  findings, failing tests, docs, commit estimates and models; every finding's PR or deferral in the table's last
+  column. No code changed. This branch's PR (to `main`) carries the review and the plan.
+- **Next:** once this branch is merged, PR 1, `fix/a5-keys` (Opus), from `main`.
+- **Open for the owner:** questions 45 to 49 (below). None blocks PR 1; 46 blocks PR 2's hook slice, 45 only a limit
+  in PR 4, 47 and 49 one slice each of PR 10, 48 nothing (its findings stay deferred unless the owner adds them).
 
 ## R1 Release readiness and repo cleanup
 
@@ -3894,7 +4225,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13); the owner answered them on 2026-12-13.
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13); the owner answered them on 2026-12-13. Questions 45 to 49 come from planning the iteration 1 fix phase (2026-12-20).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -3944,3 +4275,8 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 42 | The A5 dash fix changes key output: `(feat. X) - (feat. Y) - Song` gets the key of `Song` instead of `- song`. Keys are stored (`track_keys`, which `listens.track_id` depends on), ADR-0010/0028 ask for a version bump and `cassetta rebuild`, and that command only arrives with M11a. How are existing keys recomputed? | Not at all: key version 1 stays, the golden table is re-pinned; nothing is deployed and no database needs keeping (as question 23). A pre-v0.1.0 exception; from v0.1.0 on ADR-0010/0028 apply as written (owner, 2026-12-20; ADR-0010 amendment). Fixed in `fix/a5-keys` | settled |
 | 43 | By ADR-0008 "Alpha (feat. Hush)" as an artist name is one artist, so a guest sees Hush's name though Hush is hidden. Should artist names lose their feat. parts too? | Yes: split into separate credited artists by the parser titles use, under the pre-v0.1.0 exception (owner, 2026-12-20; ADR-0008 and ADR-0010 amendments). Planned in `fix/a5-keys`, or in its own PR before v0.1.0 | settled |
 | 44 | The A11 finding also names `Alpha feat Hush`: unbracketed, without a dot. The shared parser reads "feat" without a dot only inside brackets ("(feat X)"). Should " feat " split unbracketed too, in artist names only or in titles as well? | No: an unbracketed "feat" without a dot splits neither artist names nor titles (false positives such as "Little Feat" or "A Feat of Strength"); only "feat." and the bracketed forms split. Rare real cases are fixed with M11's edits (owner, 2026-12-20). Golden cases for both examples in `fix/a5-keys` | settled |
+| 45 | `fix/import-hardening` fixes the algorithms (suggestions in O(n + m), the display-name winner without every spelling in memory, a recount that doesn't grow with the stored listens, a map for re-resolving). Is that enough, or should new fixed limits (ADR-0018) also cap a listen's lists (`artist_names`, `mbid_mapping.artists`, feat. parts per title), and if so, at what size, and is a listen over it rejected (counted as malformed) or cut? | Open. Without an answer the PR adds no limit; its bound tests show whether one is needed | open |
+| 46 | `fix/pre-push-gate` runs `make check` on a clean `git worktree` of each pushed tip. That checkout has no `web/node_modules` or `e2e/node_modules`. Install them there with `npm ci` on every push (exact lockfiles, slower: minutes per push), or reuse the main checkout's when the lockfiles are the same as the pushed commit's (faster, but not a fully clean checkout)? | Open | open |
+| 47 | The overview's top lists, totals, streaks and heatmap are never asked again while the page stays open (W3b, confidence 50). How often should they refresh: (a) only when `today` changes (rolling windows move at midnight), (b) also when the window regains focus, (c) also every minute like the viewer (cheap: the cache is keyed by `db_generation`), or (d) when the API reports a new generation (a spec change)? | Open | open |
+| 48 | Five deferred findings sit on the same lines as a planned fix. Fix them in that PR (each with its failing test, ADR-0023), or leave them as R1 issues? A2 `OPTIONS *` answered by net/http (45; with the `CONNECT` fix, `fix/http-core`); W3b a double click closes the dialog it opened (35; `TopModal.tsx:122`, `fix/web-views`); W3b the e2e servers inherit the caller's environment (40; `e2e/playwright.config.ts`, `fix/pre-push-gate`); A14b `golden.NeedsEscape` misses U+2212 and U+201A (40; before the re-pin in `fix/a5-keys`); A14a cfcheck reads the working tree (30; the pushed-commits hook in `fix/pre-push-gate` covers its push half) | Open. Default: they stay deferred | open |
+| 49 | A 409 from a manual sync or an upload is one generic problem (ADR-0025), so the web client can't tell "another job is running" from "setup isn't done" or "the account changed" (W2, confidence 60). Fix it in the client only (a message that covers every cause, or one picked from what the client knows, e.g. that setup isn't done), or give these 409s problem types of their own (ADR-0025 amendment, spec first)? | Open | open |
