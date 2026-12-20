@@ -1,6 +1,7 @@
 package stats_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -297,6 +298,43 @@ func TestFeatFormsNeverNameAHiddenArtistToGuests(t *testing.T) {
 			if !slices.ContainsFunc(e.Credit, func(a persistence.CreditedArtist) bool { return a.Name == "Hidden" && a.Hidden }) {
 				t.Errorf("the admin's %q credits %+v, want Hidden among them", e.Name, e.Credit)
 			}
+		}
+	}
+}
+
+// An artist name with a feat. part is two artists (ADR-0008 amendment of 2026-12-20, area A11): with the featured one
+// hidden, a guest sees it in none of the three top lists; the main artist stays charted, and the admin's track
+// credit keeps the hidden one.
+func TestArtistNameFeatNeverNamesAHiddenArtistToGuests(t *testing.T) {
+	f := newFixture(t)
+	f.add(
+		f.play("2025-03-01 10:00", "Alpha (feat. Hush)", "Song", "Album"),
+		f.play("2025-03-01 10:05", "Alpha [feat. Hush]", "Song", "Album"),
+		f.play("2025-03-02 10:00", "Hush", "Own", "Own Album"),
+	)
+	f.hide("artists", "Hush")
+	for _, role := range []string{"guest", "admin"} {
+		ctx := t.Context()
+		if role == "admin" {
+			ctx = admin(t)
+		}
+		var seen []string
+		for _, top := range []func(context.Context, stats.Query) (stats.Chart, error){
+			f.svc.TopArtists, f.svc.TopTracks, f.svc.TopReleases,
+		} {
+			c, err := top(ctx, allTime)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen = append(seen, credits(c)...)
+			seen = append(seen, entries(c)...)
+		}
+		want := []string{"Alpha: ", "1 Alpha 2", "Song: Alpha", "1 Alpha/Song 2", "Album: ", "1 Alpha/Album 2"}
+		if role == "admin" {
+			want[2] = "Song: Alpha, Hush*"
+		}
+		if !slices.Equal(seen, want) {
+			t.Errorf("%s sees %q, want %q", role, seen, want)
 		}
 	}
 }
