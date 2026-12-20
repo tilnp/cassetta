@@ -23,7 +23,9 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 		"deep feat. groups": func() string {
 			return keys.Track(strings.Repeat("(feat. ", 120_000) + "x" + strings.Repeat(")", 120_000)).Key
 		},
-		"many unclosed": func() string { return keys.Track("A" + strings.Repeat(" (feat. a", 100_000)).Key },
+		"many unclosed":      func() string { return keys.Track("A" + strings.Repeat(" (feat. a", 100_000)).Key },
+		"many leading parts": func() string { return keys.Track(strings.Repeat("(feat. a) - ", 90_000) + "Song").Key },
+		"many dashed parts":  func() string { return keys.Track("Song" + strings.Repeat(" - (feat. a)", 90_000)).Key },
 		"many nested inline": func() string {
 			return keys.Track("A" + strings.Repeat(" (b feat. c", 100_000) + strings.Repeat(")", 100_000)).Key
 		},
