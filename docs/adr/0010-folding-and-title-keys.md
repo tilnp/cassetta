@@ -2,8 +2,9 @@
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
   2026-12-06 after the key report (see [Amendment](#amendment-2026-12-06)), 2026-12-08 (see
-  [Amendment](#amendment-2026-12-08-long-runs-of-combining-marks)) and 2026-12-20 (see
-  [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception))
+  [Amendment](#amendment-2026-12-08-long-runs-of-combining-marks)) and twice on 2026-12-20 (see
+  [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception) and
+  [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser))
 - **Date:** 2026-12-04
 
 ## Context
@@ -141,3 +142,21 @@ Owner decision on the iteration 1 review (area A5, open question 42). The code c
 - **From v0.1.0 on** this ADR and ADR-0028 apply as written: any change to key output bumps `keys.Version` and goes
   through `cassetta rebuild`. Ingest refuses a catalog of another key version, so no such change can ship before
   that command exists (M11a).
+
+## Amendment (2026-12-20): every feat. fix in the shared parser
+
+Owner decision on the iteration 1 review (areas A5 and A11). It extends the pre-v0.1.0 exception above from the dash
+titles to every feat.-parsing fix in `fix/a5-keys`. The code changes in the fix phase.
+
+- **One parser.** The feat. forms the parser misses today, which show a guest a hidden artist's name, are fixed in the
+  parser that keys, credits and display share, not in a filter for guests only. A form it recognises is stripped from
+  the track title key, credited (ADR-0008) and removed from a guest's titles (ADR-0012) alike.
+- **The forms** are those of the A5 finding (docs/TODO.md, "Iteration 1 review"): fullwidth brackets, a space after the
+  opening bracket, an unclosed bracket, a nested or later part, no space after "feat.", a part right after a removed
+  one, and a bracketed name.
+- **Artist names** go through the same parser: "Alpha (feat. Hush)" is credited as Alpha and Hush (ADR-0008,
+  amendment of the same day).
+- **What changes:** the track title keys, credits and guest titles of such spellings. This replaces the previous
+  amendment's "the feat. names credited don't change", which holds for the dash fix alone.
+- **Still key version 1**, on the same terms: no version bump, no recompute of stored keys or credits, the golden
+  table re-pinned in the same change. From v0.1.0 on any change to key output bumps `keys.Version`.

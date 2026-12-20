@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); split
   order changed 2026-12-06 (see [Amendment](#amendment-2026-12-06-the-submitted-name-decides)); LB names only
-  suggested (see [Amendment](#amendment-2026-12-06-lb-names-are-suggestions))
+  suggested (see [Amendment](#amendment-2026-12-06-lb-names-are-suggestions)); feat. parts in artist names 2026-12-20
+  (see [Amendment](#amendment-2026-12-20-feat-parts-in-artist-names))
 - **Date:** 2026-12-04
 
 ## Context
@@ -114,3 +115,15 @@ artists as one name ("Klangkarussell, GIVVEN", "zaichkou888, VØJ, IVOXYGEN, HXP
   (`["CARSTN feat. H. Kenneth"]` → CARSTN, H. Kenneth). `" & "` is not a separator, so `["01099, Zachi &
   Trettmann"]` → 01099, Zachi & Trettmann. An entry being split is scanned for never-split suggestions like the
   artist field.
+
+## Amendment (2026-12-20): feat. parts in artist names
+
+Owner decision on the iteration 1 review (area A11, open question 43). "Alpha (feat. Hush)" as an artist name matched
+no separator, so it stayed one artist, and hiding Hush still showed a guest the name.
+
+- **A feat. part in an artist name is split off** by the parser that reads titles (ADR-0010, amendment of the same
+  day): "Alpha (feat. Hush)" is credited as Alpha and Hush, two separate artists, Alpha the primary one.
+- **Credits change, for everyone**, not only what a guest sees: each artist has its own plays and can be hidden.
+- **Pre-v0.1.0 exception:** key version 1 stays and stored credits aren't recomputed (ADR-0010).
+- The code changes in the fix phase, in `fix/a5-keys`, or in a PR of its own if the plan finds it too large; either
+  way before v0.1.0.
