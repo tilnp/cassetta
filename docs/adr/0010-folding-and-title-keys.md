@@ -1,7 +1,9 @@
 # 0010. Folding and title keys (key version 1)
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
-  2026-12-06 after the key report (see [Amendment](#amendment-2026-12-06))
+  2026-12-06 after the key report (see [Amendment](#amendment-2026-12-06)), 2026-12-08 (see
+  [Amendment](#amendment-2026-12-08-long-runs-of-combining-marks)) and 2026-12-20 (see
+  [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception))
 - **Date:** 2026-12-04
 
 ## Context
@@ -121,3 +123,21 @@ of the run.
   - Two escaped golden rows.
 - **Passwords** handle the same case the other way: ADR-0015 refuses such a password.
 
+## Amendment (2026-12-20): dashes after leading feat. parts, a pre-v0.1.0 exception
+
+Owner decision on the iteration 1 review (area A5, open question 42). The code changes in the fix phase.
+
+- **The rule:** when a title starts with feat. parts, the dash after **each** of them goes with it, not only the one
+  after the first. `(feat. X) - (feat. Y) - Song` has the key of `Song`; it had the key `- song`. A dash that is the
+  title's own stays.
+- **What changes:** the track title key of titles that start with two or more feat. parts, each followed by a dash, and
+  the title a guest sees for them. Artist and release keys, and the feat. names credited, don't change.
+- **Pre-v0.1.0 exception:** this stays **key version 1**. The key output changes without a version bump and without
+  `cassetta rebuild`, because nothing is deployed and no database needs keeping (as for question 23, 2026-12-08). The
+  golden table is re-pinned in the same change.
+- **No recompute on upgrade:** keys are stored in `track_keys`, and `listens.track_id` points at the track a key chose.
+  A database made before the fix keeps such a title's old track, apart from the plain title's, until it is created
+  anew with a fresh import.
+- **From v0.1.0 on** this ADR and ADR-0028 apply as written: any change to key output bumps `keys.Version` and goes
+  through `cassetta rebuild`. Ingest refuses a catalog of another key version, so no such change can ship before
+  that command exists (M11a).
