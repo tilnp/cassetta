@@ -3912,10 +3912,20 @@ Slices:
       same for many title feat. parts. The suggestions are unchanged (existing tests). Fails today.
 - [ ] Cancellation: a canceled import of many such lines ends within a fixed bound
       (`internal/services/importexport/job_test.go`). Fails today.
-- [ ] The display-name winner without every spelling in memory (picked in SQL, or streamed), one slice each for
-      tracks, releases, credited names, album artists and `ReleaseInputs` (sync). Test: many long spellings of one
-      entity keep the heap's growth under a fixed bound (`internal/services/ingest/names_test.go`), and the winner
-      is unchanged. Fails today.
+- [ ] The display-name winner with memory that doesn't grow with the number of distinct spellings. Owner,
+      2026-12-20: the A7 major is fixed only if peak memory stays bounded for a worst-case import within both caps
+      (the 10,240-byte listen and the 4 GiB total: about 400,000 distinct spellings of one entity, each near the cap).
+      Bound it in the algorithm, not by a lower limit: the winner is picked in SQL (`GROUP BY` spelling with a
+      `LIMIT 1`, ties as today) or streamed row by row keeping the best so far, never a slice or map of all
+      spellings. One slice each for tracks, releases, credited names, album artists and `ReleaseInputs` (sync).
+      Tests, per slice (`internal/services/ingest/names_test.go`): (1) the winner and its tie rules are unchanged
+      (existing cases, and a table of ties); (2) memory is flat in the number of spellings: the same import with N
+      and with 8 × N distinct spellings of one entity, each ~10 KiB, measured as the peak live heap (a sampled
+      `runtime.MemStats.HeapInuse` after a forced GC at every batch, the peak taken), and the 8 × N peak exceeds the
+      N peak by less than a fixed constant (a few MiB), not by a factor; fails today (it grows about linearly).
+      (3) `make bench` (tag `bench`) gets a worst-case run: distinct max-size spellings streamed up to the
+      4 GiB total, import heap ≤ 64 MiB as the bench's existing bound says. The bound test counts the heap of the
+      whole import path, so a second copy of the spellings elsewhere (the batch, the staging rows) fails it too.
 - [ ] The recount's cost: the rows a batch's recount reads don't grow with the listens already stored (a counting
       store in `names_test.go`), and the display names after an import are the same as today's. Fails today.
       `make bench` gets spelling variants and keeps its ingest floor.
