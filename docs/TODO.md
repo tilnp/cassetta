@@ -3534,10 +3534,6 @@ Playwright tests), `make docker-test` green on 723ed5a. No API change; phones an
 The end-of-iteration-1 full-area review (CLAUDE.md, "Bug and code review procedure"), branch
 `chore/iteration-1-review`: findings only, no fixes yet. The results follow below.
 
-## R1 Release readiness and repo cleanup
-
-Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 review and before iteration 2.
-
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
 - Bug review: 6 of 18 areas finished (A1 and A2 on 2026-12-20, coverage manifests complete); A3, A5, A6, A7, A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1 and A2 findings come from reading the code: none is reproduced by a failing test yet.
@@ -3567,6 +3563,10 @@ Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 
 | W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 |
+
+## R1 Release readiness and repo cleanup
+
+Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 review and before iteration 2.
 
 - [ ] **Tracking in GitHub issues.** From then on, one issue per open finding, task or idea; labels `bug`,
       `security`, `feature`, `docs`, `chore`; one GitHub milestone per iteration. docs/TODO.md keeps only the plan
