@@ -3534,6 +3534,50 @@ Playwright tests), `make docker-test` green on 723ed5a. No API change; phones an
 The end-of-iteration-1 full-area review (CLAUDE.md, "Bug and code review procedure"), branch
 `chore/iteration-1-review`: findings only, no fixes yet. The results follow below.
 
+### Areas
+
+The 18 areas with what each covers, taken from the 2026-12-18 session's reviewer prompts and checked on 2026-12-20
+against the tracked files and the graphify graph (built at 761e38a; no code has changed since): every hand-written
+source file is in exactly one area, except the one listed below the table. A directory means its non-test files;
+A14 also includes the test files of `archtest` and `buildtest`, because their rules live there. `{a,b}` lists files.
+Lines are what a reviewer reads.
+
+| Area | Covers | Lines | Review |
+|---|---|---|---|
+| A1 startup, CLI, config, health | `cmd/cassetta/`, `internal/config/`, `internal/version/`, `internal/services/{health,check,setup}/`, `internal/api/{health,setup}.go` | 1,332 | done 2026-12-20 |
+| A2 HTTP core | `internal/api/{accesslog,binding,clientip,handler,headers,problem,recover,requestid,router,server,spa,strictjson,validate}.go` | 1,515 | done 2026-12-20 |
+| A3 HTTP handlers and the auth gate | `internal/api/{gate,imports,session,settings,stats,syncs,timezone,upload,viewer}.go` | 929 | not done |
+| A4 auth, passwords, sessions | `internal/services/auth/`, `internal/domain/{password,access,account}/`, `internal/ratelimit/`, `internal/persistence/sessions.go`, `internal/persistence/sqlite/sessions.go`, `internal/persistence/sqlite/queries/sessions.sql` | 999 | done 2026-12-18 |
+| A5 identity keys, credits, resolution | `internal/domain/{keys,search,credits,resolve}/` | 1,281 | not done |
+| A6 listens, local time, timeframes, guest periods | `internal/domain/{listen,time,timeframe,errs}/` (`time/zoneinfo.zip` is generated data), `internal/services/period/` | 1,204 | not done |
+| A7 ingest and catalog writes | `internal/services/ingest/`, `internal/persistence/{listens,names,bulk}.go`, `internal/persistence/sqlite/{listens,names,bulk,catalog}.go`, `internal/persistence/sqlite/queries/{listens,names,catalog}.sql` | 1,630 | not done |
+| A8 ListenBrainz export import | `internal/lbexport/`, `internal/services/importexport/`, `internal/persistence/imports.go`, `internal/persistence/sqlite/imports.go`, `internal/persistence/sqlite/queries/imports.sql` | 1,670 | not done |
+| A9 sync service, job lock | `internal/services/lbsync/`, `internal/joblock/` | 1,287 | not done |
+| A10 outbound HTTP, LB client and fake, sync persistence | `internal/{outbound,lbclient,lbfake}/`, `internal/persistence/{syncs,staging}.go`, `internal/persistence/sqlite/{syncs,staging}.go`, `internal/persistence/sqlite/queries/{syncs,staging}.sql` | 1,573 | not done |
+| A11 stats | `internal/services/stats/`, `internal/persistence/stats.go`, `internal/persistence/sqlite/stats.go`, `internal/persistence/sqlite/queries/stats.sql` | 1,078 | not done |
+| A12 settings, timezone | `internal/services/{settings,timezone}/`, `internal/gen/tzdata/`, `internal/persistence/{settings,accounts}.go`, `internal/persistence/sqlite/{settings,accounts}.go`, `internal/persistence/sqlite/queries/{settings,accounts}.sql` | 1,042 | done 2026-12-18 |
+| A13 persistence core, migrations, check, cleanup | `internal/persistence/{persistence,tx,check,cleanup}.go`, `internal/persistence/sqlite/{open,migrate,tx,store,errors,check,cleanup}.go`, `internal/persistence/sqlite/migrations/`, `internal/persistence/sqlite/queries/{check,cleanup}.sql`, `internal/persistence/sqlite/sqlc.yaml` | 1,165 | not done |
+| A14 tooling, lint rules, build, image | `internal/archtest/` and `internal/buildtest/` (tests included, `testdata/` not), `internal/synth/`, `internal/testutil/golden/`, `Makefile`, `Dockerfile`, `.dockerignore`, `.golangci.yml`, `.githooks/`, `scripts/docker-test.sh`, `web/embed.go` | 2,684 | not done |
+| W1 web API layer and shell | `web/src/api/` (not `schema.d.ts`, generated), `web/src/components/`, `web/src/{main,App,AppRoutes}.tsx`, `web/src/{bootstrap,theme,format}.ts`, `web/index.html`, `web/vite.config.ts` | 1,426 | done 2026-12-18 |
+| W2 web sign-in, setup, settings, import, error pages | `web/src/features/{auth,setup,settings,import,errors}/` | 1,511 | not done |
+| W3a web overview | `web/src/features/home/{HomePage,TimeframePicker,StatsBlock,Heatmap}.tsx`, `web/src/timeframes.ts` | 1,205 | done 2026-12-18 |
+| W3b web top lists, styles, e2e config | `web/src/features/home/{TopList,TopModal}.tsx`, `web/src/styles/index.css`, `e2e/playwright.config.ts`, `e2e/playwright.docker.config.ts`, `e2e/docker/smoke.spec.ts` | 903 | not done |
+
+Files in no area:
+
+- **Source:** `internal/bench/doc.go` (a package comment only; the rest of `internal/bench/` is tests).
+- **Spec:** `docs/api/openapi.yaml`, read by A2 (validation, problem types) and A3 (the operations) as their contract.
+- **Generated:** `internal/api/gen/gen.go` (config `oapi-codegen.yaml`), `internal/persistence/sqlite/sqlcgen/`,
+  `web/src/api/schema.d.ts`.
+- **Test code:** every other `*_test.go` and `*.test.ts(x)`, `internal/*/testdata/`, `internal/domain/*/testdata/`,
+  `web/src/test/`, `e2e/tests/`.
+- **Tool configuration and lockfiles:** `go.mod`, `go.sum`, `tools/go.{mod,sum}`, `web/eslint.config.js`,
+  `{web,e2e}/{package.json,package-lock.json,tsconfig.json,.prettierrc.json,.prettierignore}`, `.env.example`,
+  `.gitattributes`, `.gitignore`, `.graphifyignore`, `.claude/`.
+
+A14 (2,684 lines), A8, A7 and A10 are over the procedure's 1,500 lines (A2 and W2 by 15 lines or fewer); kept as
+defined on 2026-12-18.
+
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
 - Bug review: 6 of 18 areas finished (A1 and A2 on 2026-12-20, coverage manifests complete); A3, A5, A6, A7, A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1 and A2 findings come from reading the code: none is reproduced by a failing test yet.
