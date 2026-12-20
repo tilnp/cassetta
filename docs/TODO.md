@@ -3634,12 +3634,13 @@ defined on 2026-12-18.
 
 ### Owner decisions (2026-12-20)
 
-- **Single days (A6): accepted.** Turning off the day view hides the per-day page; it doesn't guarantee that a single
-  day can't be derived by differencing periods (ADR-0012 amendment 2026-12-20).
-- **Guest defaults: heatmap on, day view off.** Checked in the code, both match, so no new finding: the seed
-  (`internal/services/settings/seed.go:33`) and the settings form's fallback turn the heatmap on;
-  `timeframe.DefaultGuestKinds` (`internal/domain/timeframe/timeframe.go:34`) has neither `day` nor `last-24-hours`.
-
+- **Single days (A6): accepted.** The "day view" is the overview's "Day" timeframe (the last 24 hours) in the guest
+  timeframes setting; Rewind's "Day" period (M10) follows the same rule. Turning either off removes that timeframe for
+  guests; it doesn't guarantee that a single day can't be derived by differencing periods (ADR-0012 amendment
+  2026-12-20, corrected the same day).
+- **Guest defaults: heatmap on, "Day" off** (both the overview's and Rewind's). Checked in the code, both match, so no
+  new finding: the seed (`internal/services/settings/seed.go:33`) and the settings form's fallback turn the heatmap on;
+  `timeframe.DefaultGuestKinds` (`internal/domain/timeframe/timeframe.go:34`) has neither `last-24-hours` nor `day`.
 - **A newer schema (question 41): `serve` refuses to start**, with an error naming both schema versions and no
   override flag (ADR-0029).
 - **The A5 dash bug (question 42): fixed now**, in one PR with the hidden-artist leak. Key version 1 stays, existing
@@ -3664,8 +3665,9 @@ Done after the review, with the fixes (Handoff, below):
 
 - [ ] **API spec, guest heatmap default** (the A3 finding): `docs/api/openapi.yaml` says the heatmap is on for guests
       on a new installation; the `AuthorizeHeatmap` comment too. Done when neither says off and `make check` passes.
-- [ ] **Hint in the guest access settings** (the A6 finding): one short sentence that turning off Day hides the
-      per-day page, but a day's activity can still be worked out by comparing periods (ADR-0012 amendment 2026-12-20);
+- [ ] **Hint in the guest access settings** (the A6 finding): one short sentence that turning off Day (the
+      overview's or Rewind's) removes that timeframe for guests, but a day's activity can still be worked out by
+      comparing periods (ADR-0012 amendment 2026-12-20);
       `docs/design.md` (Guest access) in the same change. Test: `GuestAccessCard.test.tsx` finds the hint.
 - [ ] **`docs/deploy.md`, upgrading** (ADR-0029): stop Cassetta and copy the database before an upgrade (with
       `cassetta.db-wal` if it is still there), and how to go back: the old image with that copy. The file doesn't exist
