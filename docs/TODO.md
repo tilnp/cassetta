@@ -3549,8 +3549,8 @@ Lines are what a reviewer reads.
 | A3 HTTP handlers and the auth gate | `internal/api/{gate,imports,session,settings,stats,syncs,timezone,upload,viewer}.go` | 929 | done 2026-12-20 |
 | A4 auth, passwords, sessions | `internal/services/auth/`, `internal/domain/{password,access,account}/`, `internal/ratelimit/`, `internal/persistence/sessions.go`, `internal/persistence/sqlite/sessions.go`, `internal/persistence/sqlite/queries/sessions.sql` | 999 | done 2026-12-18 |
 | A5 identity keys, credits, resolution | `internal/domain/{keys,search,credits,resolve}/` | 1,281 | done 2026-12-20 |
-| A6 listens, local time, timeframes, guest periods | `internal/domain/{listen,time,timeframe,errs}/` (`time/zoneinfo.zip` is generated data), `internal/services/period/` | 1,204 | not done |
-| A7 ingest and catalog writes | `internal/services/ingest/`, `internal/persistence/{listens,names,bulk}.go`, `internal/persistence/sqlite/{listens,names,bulk,catalog}.go`, `internal/persistence/sqlite/queries/{listens,names,catalog}.sql` | 1,630 | not done |
+| A6 listens, local time, timeframes, guest periods | `internal/domain/{listen,time,timeframe,errs}/` (`time/zoneinfo.zip` is generated data), `internal/services/period/` | 1,204 | done 2026-12-20 |
+| A7 ingest and catalog writes | `internal/services/ingest/`, `internal/persistence/{listens,names,bulk}.go`, `internal/persistence/sqlite/{listens,names,bulk,catalog}.go`, `internal/persistence/sqlite/queries/{listens,names,catalog}.sql` | 1,630 | done 2026-12-20 |
 | A8 ListenBrainz export import | `internal/lbexport/`, `internal/services/importexport/`, `internal/persistence/imports.go`, `internal/persistence/sqlite/imports.go`, `internal/persistence/sqlite/queries/imports.sql` | 1,670 | not done |
 | A9 sync service, job lock | `internal/services/lbsync/`, `internal/joblock/` | 1,287 | not done |
 | A10 outbound HTTP, LB client and fake, sync persistence | `internal/{outbound,lbclient,lbfake}/`, `internal/persistence/{syncs,staging}.go`, `internal/persistence/sqlite/{syncs,staging}.go`, `internal/persistence/sqlite/queries/{syncs,staging}.sql` | 1,573 | not done |
@@ -3580,7 +3580,7 @@ defined on 2026-12-18.
 
 ### Status (2026-12-18)
 - Security review, whole codebase (3 scans: auth/HTTP, import/outbound/sync, SQL/stats/web): no findings at confidence ≥ 8. Below the bar: public /readyz shows when the last sync ran and whether it succeeded.
-- Bug review: 8 of 18 areas finished (A1, A2, A3 and A5 on 2026-12-20, coverage manifests complete); A6, A7, A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3 and A5 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed); neither area met a recorded finding in a new or worse form.
+- Bug review: 10 of 18 areas finished (A1, A2, A3, A5, A6 and A7 on 2026-12-20, coverage manifests complete); A8, A9, A10, A11, A13, A14, W2, W3b not reviewed (cut off by the usage limit, coverage incomplete — redo with fresh reviewers). The A1, A2, A3, A5, A6 and A7 findings come from reading the code: none has a failing test in the repo yet. The first three A5 findings were reproduced with throwaway tests on 2026-12-20 (not committed). No area met a recorded finding in a new or worse form.
 
 ### Findings
 | Area | Finding | Severity | Confidence |
@@ -3607,9 +3607,16 @@ defined on 2026-12-18.
 | A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`) | minor | 30 |
 | A4 auth, passwords, sessions | none | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) | major | 80 |
-| A5 identity keys, credits, resolution | A guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) | major | 70 |
+| A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) | major | 70 |
 | A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; a fix changes key output (ADR-0010: version bump or owner decision) (`internal/domain/keys/feat.go:128`) | minor | 80 |
 | A5 identity keys, credits, resolution | An artist separator with a no-break space or an invisible character (`A,\u00a0B`) doesn't split (`internal/domain/credits/split.go:132`; ADR-0008 lists the separators literally, and M2's review dropped it at 25) | minor | 25 |
+| A6 listens, local time, timeframes, guest periods | With the heatmap off for guests, one visit can still isolate a single day by subtracting two allowed periods: on 2026-12-31 the month minus the last 30 days is the plays of 1 December, and the last 365 days against a year work the same way; with `week` also on, a month minus its whole weeks does it for past months. ADR-0012 says single days are hidden from a single visit; the API accepts the calendar kinds outside Rewind too. Accept it (and correct the ADR) or restrict the kinds: the owner's decision (`internal/services/period/period.go:79`) | minor | 55 |
+| A6 listens, local time, timeframes, guest periods | A `guest_timeframes` setting of JSON `null` (a hand edit or a future restore) reads as an empty list (a guest gets a 403, the viewer an empty list) instead of failing as malformed with a logged 500, as the boolean guest settings do (`internal/services/period/period.go:97`; also `internal/services/settings/read.go:72`) | minor | 35 |
+| A6 listens, local time, timeframes, guest periods | A blank but not empty `release_artist_name` (`" "`) keeps `release_artist_names` from being used, so the release is filed under the primary artist (`internal/domain/listen/lbjson.go:130`) | minor | 30 |
+| A6 listens, local time, timeframes, guest periods | In a zone that skipped a date (Pacific/Apia, 2011-12-30) a streak breaks across the day that never existed and averages count it; ADR-0014 doesn't mention skipped dates (`internal/domain/timeframe/spec.go:177`, used by `internal/services/stats/streaks.go`) | minor | 20 |
+| A7 ingest and catalog writes | Import memory isn't bounded: a display-name recount loads every distinct spelling of an entity into memory, so an export with thousands of differently spelled, near 1 MiB titles of one track (about 2 GiB uncompressed, small when zipped) grows the heap with the whole import until the container is killed (`internal/services/ingest/names.go:36`, `internal/persistence/sqlite/names.go:12`; the same for releases, credited names and album artists in `queries/names.sql`, and for `ReleaseInputs` in `queries/listens.sql:48`, on a sync only) | major | 70 |
+| A7 ingest and catalog writes | Every batch with a non-winning spelling of an entity recounts all its stored listens, so an import costs O(listens² / batch size) for a much-played entity with two spellings: estimated at 10 to 15 extra minutes for 1M listens of one artist, track and release, while the job lock is held; `make bench` has no spelling variants (`internal/services/ingest/names.go:31`, `:86`; similar per release in `compilation.go:17`) | minor | 50 |
+| A7 ingest and catalog writes | Re-resolving a listen compares its old and new credit lists in O(n²) without checking for cancellation (100,000 names: about 5 × 10⁹ comparisons), inside the write transaction (`internal/services/ingest/ingest.go:337`) | minor | 20 |
 | A12 settings, timezone | none | — | — |
 | W1 web API layer and shell | An upload that gets a 401 shows "Something went wrong" instead of the sign-in page | minor | 75 |
 | W1 web API layer and shell | With / open after the session expires, the page keeps the admin view while the data turns to guest data | minor | 50 |
@@ -3619,10 +3626,13 @@ defined on 2026-12-18.
 ### Handoff (2026-12-20)
 
 - **Done:** the results moved here from R1; the 18 area definitions; open question 41 (pending, not implemented);
-  areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5). No code changed.
-- **Next:** areas A6 to A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above. Fixes come after
-  the review, each starting with its failing test.
-- **Open for the owner:** question 41; whether the A5 dash fix may change key output (ADR-0010).
+  areas A3 and A5 reviewed by one fresh `bug-reviewer` each: 8 findings, 2 of them major (both A5); then A6 and A7
+  the same way: 7 findings, 1 of them major (A7). The A5 hidden-artist leak is marked as security. No code changed.
+- **Next:** areas A8 to A11, A13, A14, W2 and W3b, with fresh reviewers and the definitions above (A14 is over 2,000
+  lines: split it into two reviewers by package and record the split there). Fixes come after the review, in separate
+  PRs grouped by area (CLAUDE.md, Workflow), each starting with its failing test.
+- **Open for the owner:** question 41; whether the A5 dash fix may change key output (ADR-0010); whether one
+  visit isolating a single day (A6) is accepted or restricted (ADR-0012).
 
 ## R1 Release readiness and repo cleanup
 
