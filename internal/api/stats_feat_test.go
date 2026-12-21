@@ -38,6 +38,8 @@ var hiddenFeatListens = [][3]string{
 	// A repeated feat. word (A5 re-review).
 	{"Visible", "Eighteen feat. feat. Hidden", "Eighteen feat. feat. Hidden"},
 	{"Visible", "Nineteen (feat. ft. Hidden)", "Nineteen (feat. ft. Hidden)"},
+	{"Visible", "Twenty-three (feat.feat.Hidden)", "Twenty-three (feat.feat.Hidden)"},
+	{"Alpha feat.feat.Hidden", "Twenty-four", "LP 24"},
 	// A separator at a name's edge (A5 re-review).
 	{"Visible", "Twenty (feat. Hidden & (feat. Other))", "Twenty (feat. Hidden & (feat. Other))"},
 	{"Alpha feat. Hidden, ", "Twenty-one", "LP 21"},

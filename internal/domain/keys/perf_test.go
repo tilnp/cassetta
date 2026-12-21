@@ -50,6 +50,9 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 		"bracketed names after parts": func() string {
 			return keys.WithoutFeats("A" + strings.Repeat(" feat. a feat. (b)", 60_000))
 		},
+		"a chain of feat. words": func() string {
+			return keys.WithoutFeats("Song feat." + strings.Repeat("feat.", 200_000) + "X (" + strings.Repeat("feat.", 10_000))
+		},
 		"many bracket tags": func() string { return keys.Release("A" + strings.Repeat(" (Deluxe)", 110_000)) },
 	}
 	for name, f := range cases {
