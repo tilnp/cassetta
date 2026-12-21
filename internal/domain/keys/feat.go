@@ -1,6 +1,7 @@
 package keys
 
 import (
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -8,16 +9,43 @@ import (
 	"unicode/utf8"
 )
 
-var (
-	// featInline starts an unbracketed feat. part: "feat. X", "feat.X", "ft. X" or "featuring X" after a space, or
-	// after a closing bracket (a part right after a removed one: "(feat. A)feat. X"). The space "ft." and
-	// "featuring" need is checked apart (inlineWord), so that it can start the next part: "ft. ft. X".
-	featInline = regexp.MustCompile(`(?i)(?:[ )\]]|）|］)(?:feat\.|ft\.|featuring)`)
-	// featLeading starts an unbracketed feat. part at the start of a title, for display only (WithoutFeats,
-	// question 32): "feat. X", "feat.X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key
-	// ignores it (ADR-0010: an unbracketed part follows a word).
-	featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring )`)
-)
+// featLeading starts an unbracketed feat. part at the start of a title, for display only (WithoutFeats, question
+// 32): "feat. X", "feat.X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key ignores it
+// (ADR-0010: an unbracketed part follows a word).
+var featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring )`)
+
+// featInline returns where each unbracketed feat. part may start, in order: [i, j) holds a space or a closing
+// bracket (a part right after a removed one: "(feat. A)feat. X"), then "feat.", "ft." or "featuring" in any case,
+// as the regexp `(?i)(?:[ )\]]|）|］)(?:feat\.|ft\.|featuring)` finds them. The space "ft." and "featuring" need is
+// checked apart, so that it can start the next part: "ft. ft. X". Not a regexp: a title may hold a hundred thousand.
+func featInline(s string) [][2]int {
+	var out [][2]int
+	for i := 0; i < len(s); {
+		w := 0
+		switch {
+		case s[i] == ' ' || s[i] == ')' || s[i] == ']':
+			w = 1
+		case strings.HasPrefix(s[i:], "）") || strings.HasPrefix(s[i:], "］"):
+			w = len("）")
+		}
+		if w > 0 {
+			t := s[i+w:]
+			for _, word := range []string{"feat.", "ft.", "featuring"} {
+				if len(t) >= len(word) && strings.EqualFold(t[:len(word)], word) {
+					out = append(out, [2]int{i, i + w + len(word)})
+					i += w + len(word)
+					w = 0
+					break
+				}
+			}
+			if w == 0 {
+				continue
+			}
+		}
+		i++
+	}
+	return out
+}
 
 // featWord returns the end of the feat. word that starts a bracketed feat. part, the group's content with its leading
 // spaces trimmed, or -1: "feat. X", "feat.X", "feat X", "ft. X" or "featuring X", in any case. Only "feat." may run
@@ -80,29 +108,49 @@ const (
 // the text it holds outside its own parts, trimmed, the spaces around them as render leaves them. The work is linear
 // in len(s).
 func cutFeats(s string, mode featMode) (rest string, feats []string) {
+	if len(s) >= math.MaxInt32 {
+		return s, nil // never: an import line is at most 1 MiB (ADR-0018); offsets are kept in 4 bytes
+	}
+	// Offsets are int32 (off) and every list is allocated once, so a title of a million brackets or parts keeps the
+	// parser's memory a small multiple of its length (ADR-0018).
 	type cand struct {
-		from, to, nameFrom, nameTo int
-		wordFrom                   int // where its feat. word starts; the word ends at nameFrom
+		from, to, nameFrom, nameTo int32
+		wordFrom                   int32 // where its feat. word starts; the word ends at nameFrom
 		unbracketed                bool
 	}
-	var cands []cand
 	gs := groups(s)
 	opens := func(i int) (group, bool) { return gs.at(i) } // the group whose opening bracket is at s[i]
-	for k := range gs.list {
-		g := gs.get(k)
+	// featGroup returns where a group's trimmed content and its feat. word start, and where the word ends, if it is a
+	// bracketed part.
+	featGroup := func(g group) (start, end int, ok bool) {
 		content := s[g.from+g.open : g.to-g.close]
 		trimmed := strings.TrimLeft(content, " \t\n\v\f\r\u00a0")
-		start := g.from + g.open + len(content) - len(trimmed)
-		if end := featWord(trimmed); end >= 0 {
-			cands = append(cands, cand{g.from, g.to, start + end, g.to - g.close, start, false})
+		start = g.from + g.open + len(content) - len(trimmed)
+		if e := featWord(trimmed); e >= 0 {
+			return start, start + e, true
+		}
+		return 0, 0, false
+	}
+	n := 0
+	for k := range gs.list {
+		if _, _, ok := featGroup(gs.get(k)); ok {
+			n++
+		}
+	}
+	inline := featInline(s)
+	cands := make([]cand, 0, n+len(inline)+1)
+	for k := range gs.list {
+		g := gs.get(k)
+		if start, end, ok := featGroup(g); ok {
+			cands = append(cands, cand{off(g.from), off(g.to), off(end), off(g.to - g.close), off(start), false})
 		}
 	}
 	stop := stops(s)
 	enclosing := gs.enclosing() // forName: where the group an unbracketed part is in ends
 	if m := featLeading.FindStringIndex(s); mode == forDisplay && m != nil {
-		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], m[0], true})
+		cands = append(cands, cand{off(m[0]), stop[m[1]], off(m[1]), stop[m[1]], off(m[0]), true})
 	}
-	for _, m := range featInline.FindAllStringIndex(s, -1) {
+	for _, m := range inline {
 		word := m[0] + 1 // after the space
 		if _, w := bracketAt(s, m[0]); w > 0 {
 			m[0] += w // the closing bracket stays
@@ -113,35 +161,36 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		}
 		end := stop[m[1]]
 		if mode == forName {
-			end = enclosing(m[1])
+			end = off(enclosing(m[1]))
 		}
-		cands = append(cands, cand{m[0], end, m[1], end, word, true})
+		cands = append(cands, cand{off(m[0]), end, off(m[1]), end, off(word), true})
 	}
-	slices.SortStableFunc(cands, func(x, y cand) int { return x.from - y.from })
+	slices.SortStableFunc(cands, func(x, y cand) int { return int(x.from) - int(y.from) })
 	// The parts as a tree, in title order: stack holds the parts that contain the current one, innermost last.
 	type node struct {
-		from, to, nameFrom, nameTo int
-		wordEnd                    int // where its feat. word ends
+		from, to, nameFrom, nameTo int32
+		wordEnd                    int32 // where its feat. word ends
 		unbracketed                bool
-		children                   []int // the parts directly inside it, by index
+		children                   []int32 // the parts directly inside it, by index
 	}
-	var nodes []node
-	var stack []int
-	var top []int // the outermost parts
+	nodes := make([]node, 0, len(cands))
+	var stack []int32
+	var top []int32 // the outermost parts
 	trimEnd := spaceTrimmedEnds(s)
 	for _, c := range cands {
 		for len(stack) > 0 && nodes[stack[len(stack)-1]].to <= c.from {
 			stack = stack[:len(stack)-1]
 		}
-		from := c.nameTo - len(strings.TrimLeftFunc(s[c.nameFrom:c.nameTo], unicode.IsSpace))
-		to := max(from, trimEnd[c.nameTo])
-		stopped := c.to // where an unbracketed part stopped, before it takes a group
-		if g, ok := opens(c.to); ok && from == to && c.unbracketed {
-			c.to, from, to = g.to, g.from, g.to // "feat. (X)": the part takes the group
+		cTo, nameFrom, nameTo := int(c.to), int(c.nameFrom), int(c.nameTo)
+		from := nameTo - len(strings.TrimLeftFunc(s[nameFrom:nameTo], unicode.IsSpace))
+		to := max(from, int(trimEnd[nameTo]))
+		stopped := cTo // where an unbracketed part stopped, before it takes a group
+		if g, ok := opens(cTo); ok && from == to && c.unbracketed {
+			cTo, from, to = g.to, g.from, g.to // "feat. (X)": the part takes the group
 		}
 		if g, ok := opens(from); ok && g.to == to {
 			inner := g.to - g.close // a name that is one whole group names what the group holds
-			if inner-len(strings.TrimLeftFunc(s[g.from+g.open:inner], unicode.IsSpace)) >= trimEnd[inner] {
+			if inner-len(strings.TrimLeftFunc(s[g.from+g.open:inner], unicode.IsSpace)) >= int(trimEnd[inner]) {
 				continue
 			}
 		}
@@ -154,38 +203,41 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		// A part that took a group past the end of the unbracketed parts it is in, which stopped at that group's
 		// bracket, ends them with it: "feat. A feat. (X)" is one part, A, holding another, X. Any other part that
 		// runs past the one it starts in isn't inside it, and is no part.
+		to32 := off(cTo)
 		q := len(stack) - 1
-		for q >= 0 && nodes[stack[q]].to < c.to && nodes[stack[q]].unbracketed && nodes[stack[q]].to == stopped {
+		for q >= 0 && nodes[stack[q]].to < to32 && nodes[stack[q]].unbracketed && int(nodes[stack[q]].to) == stopped {
 			q--
 		}
-		if q >= 0 && nodes[stack[q]].to < c.to {
+		if q >= 0 && nodes[stack[q]].to < to32 {
 			continue
 		}
 		for _, k := range stack[q+1:] {
-			nodes[k].to, nodes[k].nameTo = c.to, c.to
+			nodes[k].to, nodes[k].nameTo = to32, to32
 		}
+		k := off(len(nodes))
 		if len(stack) > 0 {
 			parent := &nodes[stack[len(stack)-1]]
-			parent.children = append(parent.children, len(nodes))
+			parent.children = append(parent.children, k)
 		} else {
-			top = append(top, len(nodes))
+			top = append(top, k)
 		}
-		stack = append(stack, len(nodes))
-		nodes = append(nodes, node{c.from, c.to, from, to, c.nameFrom, c.unbracketed, nil})
+		stack = append(stack, k)
+		nodes = append(nodes, node{c.from, to32, off(from), off(to), c.nameFrom, c.unbracketed, nil})
 	}
 	if len(top) == 0 {
 		return s, nil
 	}
-	span := func(k int) [2]int { return [2]int{nodes[k].from, nodes[k].to} }
-	spans := func(ks []int) [][2]int {
+	span := func(k int32) [2]int { return [2]int{int(nodes[k].from), int(nodes[k].to)} }
+	spans := func(ks []int32) [][2]int {
 		out := make([][2]int, len(ks))
 		for i, k := range ks {
 			out[i] = span(k)
 		}
 		return out
 	}
+	feats = make([]string, 0, len(nodes))
 	for _, n := range nodes {
-		from, to := n.nameFrom, n.nameTo
+		from, to := int(n.nameFrom), int(n.nameTo)
 		if g, ok := opens(from); ok && g.to == to && (len(n.children) == 0 || span(n.children[0]) != [2]int{from, to}) {
 			from, to = g.from+g.open, g.to-g.close // a name that is one whole group, not a part: "(X)" is "X"
 		}
@@ -204,18 +256,26 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 	return render(s, removed), feats
 }
 
+// off is an offset into a string cutFeats reads, which it keeps below math.MaxInt32.
+func off(i int) int32 {
+	if i < 0 || i > math.MaxInt32 {
+		return math.MaxInt32 // never: cutFeats reads no longer string
+	}
+	return int32(i)
+}
+
 // spaceTrimmedEnds returns, for each index i of s (and len(s)), the end of the last rune before i that isn't white
 // space, or 0: s[from:i] without its trailing white space ends at max(from, it).
-func spaceTrimmedEnds(s string) []int {
-	ends := make([]int, len(s)+1)
-	end := 0
+func spaceTrimmedEnds(s string) []int32 {
+	ends := make([]int32, len(s)+1)
+	end := int32(0)
 	for i := 0; i < len(s); {
 		r, size := utf8.DecodeRuneInString(s[i:])
 		for j := i; j < i+size; j++ {
 			ends[j] = end
 		}
 		if !unicode.IsSpace(r) {
-			end = i + size
+			end = off(i + size)
 		}
 		i += size
 	}
@@ -307,12 +367,12 @@ func closesAt(s string, i int) bool {
 func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 	n := len(s)
 	gap := func(i int) bool { return removed[i] || s[i] == ' ' }
-	next := make([]int, n+1) // next[i]: the first index at or after i that is no gap, or n
-	next[n] = n
+	next := make([]int32, n+1) // next[i]: the first index at or after i that is no gap, or n
+	next[n] = off(n)
 	for i := n - 1; i >= 0; i-- {
 		next[i] = next[i+1]
 		if !gap(i) {
-			next[i] = i
+			next[i] = off(i)
 		}
 	}
 	// dashEnding returns the start of a dash word whose last byte is at i.
@@ -340,18 +400,18 @@ func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 			removed[i] = true
 		}
 	}
-	var kept []int // the bytes before the current part that are no gap, in order
+	var kept []int32 // the bytes before the current part that are no gap, in order
 	at := 0
 	for _, sp := range spans {
 		for ; at < sp[0]; at++ {
 			if !gap(at) {
-				kept = append(kept, at)
+				kept = append(kept, off(at))
 			}
 		}
 		at = sp[1]
 		// What follows the part. It can be a dash an earlier leading part removed ("(feat. X)(feat. Y) - Song"): then
 		// this part is leading too, and removing that dash again changes nothing.
-		r := next[sp[1]]
+		r := int(next[sp[1]])
 		_, rightDash := dashStarting(r)
 		if len(kept) == 0 {
 			if end, ok := dashStarting(r); ok {
@@ -359,10 +419,10 @@ func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 			}
 			continue
 		}
-		l := kept[len(kept)-1]
+		l := int(kept[len(kept)-1])
 		if start, ok := dashEnding(l); ok && (r == n || rightDash) {
 			remove(start, l+1)
-			for len(kept) > 0 && kept[len(kept)-1] >= start {
+			for len(kept) > 0 && int(kept[len(kept)-1]) >= start {
 				kept = kept[:len(kept)-1]
 			}
 		}
@@ -396,17 +456,17 @@ func bracketAt(s string, i int) (kind, width int) {
 
 // stops returns, for each index i of s (and len(s)), the first index ≥ i where an unbracketed feat. part ends: a
 // bracket, opening or closing, or a dash separator, else len(s).
-func stops(s string) []int {
-	st := make([]int, len(s)+1)
-	st[len(s)] = len(s)
+func stops(s string) []int32 {
+	st := make([]int32, len(s)+1)
+	st[len(s)] = off(len(s))
 	for i := len(s) - 1; i >= 0; i-- {
 		st[i] = st[i+1]
 		if kind, _ := bracketAt(s, i); kind != 0 {
-			st[i] = i
+			st[i] = off(i)
 		}
 		for _, d := range dashes {
 			if strings.HasPrefix(s[i:], d) {
-				st[i] = i
+				st[i] = off(i)
 			}
 		}
 	}
@@ -424,38 +484,42 @@ type groupList struct {
 	list []packedGroup
 }
 
-// packedGroup is a group in 24 bytes: its brackets' widths are read from s.
+// packedGroup is a group in 12 bytes: its brackets' widths are read from s.
 type packedGroup struct {
-	from, to int
+	from, to int32
 	closed   bool
 }
 
 func (gs groupList) get(k int) group {
 	g := gs.list[k]
-	_, open := bracketAt(gs.s, g.from)
+	from, to := int(g.from), int(g.to)
+	_, open := bracketAt(gs.s, from)
 	closeWidth := 0
 	if g.closed {
 		closeWidth = 1
-		if c := gs.s[g.to-1]; c != ')' && c != ']' {
+		if c := gs.s[to-1]; c != ')' && c != ']' {
 			closeWidth = len("）") // fullwidth
 		}
 	}
-	return group{g.from, g.to, open, closeWidth}
+	return group{from, to, open, closeWidth}
 }
 
 // enclosing returns a function that gives, for positions asked in increasing order, where the innermost group holding
 // s[i] ends, its closing bracket excluded, or len(s) when none holds it. One sweep over the groups, so the work stays
 // linear.
 func (gs groupList) enclosing() func(i int) int {
-	var stack []int // by index
+	var stack []int32 // by index; allocated once, when first asked
 	next := 0
-	end := func(k int) int { g := gs.get(k); return g.to - g.close }
+	end := func(k int32) int { g := gs.get(int(k)); return g.to - g.close }
 	return func(i int) int {
-		for ; next < len(gs.list) && gs.list[next].from < i; next++ {
-			for len(stack) > 0 && end(stack[len(stack)-1]) <= gs.list[next].from {
+		if stack == nil {
+			stack = make([]int32, 0, len(gs.list))
+		}
+		for ; next < len(gs.list) && int(gs.list[next].from) < i; next++ {
+			for len(stack) > 0 && end(stack[len(stack)-1]) <= int(gs.list[next].from) {
 				stack = stack[:len(stack)-1] // ended before this one opens
 			}
-			stack = append(stack, next)
+			stack = append(stack, off(next))
 		}
 		for len(stack) > 0 && end(stack[len(stack)-1]) <= i {
 			stack = stack[:len(stack)-1]
@@ -469,7 +533,7 @@ func (gs groupList) enclosing() func(i int) int {
 
 // at returns the group whose opening bracket is at s[i], if any.
 func (gs groupList) at(i int) (group, bool) {
-	k, ok := slices.BinarySearchFunc(gs.list, i, func(g packedGroup, i int) int { return g.from - i })
+	k, ok := slices.BinarySearchFunc(gs.list, i, func(g packedGroup, i int) int { return int(g.from) - i })
 	if !ok {
 		return group{}, false
 	}
@@ -492,18 +556,18 @@ func groups(s string) groupList {
 		return groupList{s: s}
 	}
 	out := make([]packedGroup, 0, n)
-	open := make([]int, 0, n) // the groups still open, innermost last, by their index in out
+	open := make([]int32, 0, n) // the groups still open, innermost last, by their index in out
 	for i := 0; i < len(s); {
 		kind, w := bracketAt(s, i)
 		switch kind {
 		case opening:
-			open = append(open, len(out))
-			out = append(out, packedGroup{from: i, to: len(s)})
+			open = append(open, off(len(out)))
+			out = append(out, packedGroup{from: off(i), to: off(len(s))})
 		case closing:
 			if n := len(open); n > 0 {
 				g := &out[open[n-1]]
 				open = open[:n-1]
-				g.to, g.closed = i+w, true
+				g.to, g.closed = off(i+w), true
 			}
 		}
 		i += max(w, 1)
