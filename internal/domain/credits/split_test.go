@@ -282,3 +282,34 @@ func TestSplitUnbracketedPartInAName(t *testing.T) {
 		"Alpha (Beta feat. Hush) Cee":  {"Alpha (Beta) Cee", "Hush"},
 	})
 }
+
+// TestCreditManyPartsBoundedWork: a title of many feat. parts, each named apart, with a long LB list still credits
+// in bounded time; the LB names are read once per credit, not once per part or submitter entry (ADR-0018; A5
+// re-review: 20,000 parts and 9,000 LB names took minutes while the import held the job lock).
+func TestCreditManyPartsBoundedWork(t *testing.T) {
+	parts := keys.Track("a" + strings.Repeat(" feat. b", 20_000)).Feats
+	entries := make([]string, 20_000)
+	for i := range entries {
+		entries[i] = "b"
+	}
+	var mb []credits.MBArtist
+	for i := range 9_000 {
+		mb = append(mb, credits.MBArtist{CreditName: "a" + strings.Repeat("x", i%50) + ", b"})
+	}
+	done := make(chan credits.Credit, 2)
+	go func() {
+		r := credits.DefaultRules()
+		done <- r.Credit("a", nil, mb, parts)
+		done <- r.Credit("a", entries, mb, nil)
+	}()
+	for range 2 {
+		select {
+		case got := <-done:
+			if len(got.Artists) == 0 {
+				t.Errorf("Credit = %+v, want artists", got)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("Credit of 20,000 parts or entries with 9,000 LB names did not finish within 10 s")
+		}
+	}
+}
