@@ -100,11 +100,12 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 	// The parts as a tree, in title order: stack holds the parts that contain the current one, innermost last.
 	type node struct {
 		from, to, nameFrom, nameTo int
-		children                   [][2]int // the spans of the parts directly inside it
+		unbracketed                bool
+		children                   []int // the parts directly inside it, by index
 	}
 	var nodes []node
 	var stack []int
-	var top [][2]int // the outermost parts' spans
+	var top []int // the outermost parts
 	trimEnd := spaceTrimmedEnds(s)
 	for _, c := range cands {
 		for len(stack) > 0 && nodes[stack[len(stack)-1]].to <= c.from {
@@ -112,6 +113,7 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		}
 		from := c.nameTo - len(strings.TrimLeftFunc(s[c.nameFrom:c.nameTo], unicode.IsSpace))
 		to := max(from, trimEnd[c.nameTo])
+		stopped := c.to // where an unbracketed part stopped, before it takes a group
 		if g, ok := opens(c.to); ok && from == to && c.unbracketed {
 			c.to, from, to = g.to, g.from, g.to // "feat. (X)": the part takes the group
 		}
@@ -124,37 +126,59 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		if from == to {
 			continue // names nobody
 		}
-		if p := len(stack) - 1; p >= 0 && (c.from < nodes[stack[p]].nameFrom || c.to > nodes[stack[p]].to) {
-			continue // the part it starts in matched it already ("  feat. X"), or it isn't inside that part
+		if p := len(stack) - 1; p >= 0 && c.from < nodes[stack[p]].nameFrom {
+			continue // the part it starts in matched it already ("  feat. X")
+		}
+		// A part that took a group past the end of the unbracketed parts it is in, which stopped at that group's
+		// bracket, ends them with it: "feat. A feat. (X)" is one part, A, holding another, X. Any other part that
+		// runs past the one it starts in isn't inside it, and is no part.
+		q := len(stack) - 1
+		for q >= 0 && nodes[stack[q]].to < c.to && nodes[stack[q]].unbracketed && nodes[stack[q]].to == stopped {
+			q--
+		}
+		if q >= 0 && nodes[stack[q]].to < c.to {
+			continue
+		}
+		for _, k := range stack[q+1:] {
+			nodes[k].to, nodes[k].nameTo = c.to, c.to
 		}
 		if len(stack) > 0 {
 			parent := &nodes[stack[len(stack)-1]]
-			parent.children = append(parent.children, [2]int{c.from, c.to})
+			parent.children = append(parent.children, len(nodes))
 		} else {
-			top = append(top, [2]int{c.from, c.to})
+			top = append(top, len(nodes))
 		}
 		stack = append(stack, len(nodes))
-		nodes = append(nodes, node{c.from, c.to, from, to, nil})
+		nodes = append(nodes, node{c.from, c.to, from, to, c.unbracketed, nil})
 	}
 	if len(top) == 0 {
 		return s, nil
 	}
+	span := func(k int) [2]int { return [2]int{nodes[k].from, nodes[k].to} }
+	spans := func(ks []int) [][2]int {
+		out := make([][2]int, len(ks))
+		for i, k := range ks {
+			out[i] = span(k)
+		}
+		return out
+	}
 	for _, n := range nodes {
 		from, to := n.nameFrom, n.nameTo
-		if g, ok := opens(from); ok && g.to == to && (len(n.children) == 0 || n.children[0] != [2]int{from, to}) {
+		if g, ok := opens(from); ok && g.to == to && (len(n.children) == 0 || span(n.children[0]) != [2]int{from, to}) {
 			from, to = g.from+g.open, g.to-g.close // a name that is one whole group, not a part: "(X)" is "X"
 		}
-		if name := renderHoles(s, from, to, n.children); name != "" {
+		if name := renderHoles(s, from, to, spans(n.children)); name != "" {
 			feats = append(feats, name)
 		}
 	}
+	topSpans := spans(top)
 	removed := make([]bool, len(s))
-	for _, sp := range top {
+	for _, sp := range topSpans {
 		for i := sp[0]; i < sp[1]; i++ {
 			removed[i] = true
 		}
 	}
-	dropAdjacentDashes(s, removed, top)
+	dropAdjacentDashes(s, removed, topSpans)
 	return render(s, removed), feats
 }
 

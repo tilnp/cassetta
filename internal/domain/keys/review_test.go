@@ -221,3 +221,28 @@ func TestNestedFeatParts(t *testing.T) {
 		}
 	}
 }
+
+// TestBracketedNameAfterAnotherPart: "feat. (X)" right after another unbracketed part takes its group, and the part
+// it follows ends with it, so X is credited, cut from the title and never left in another's name (A5 re-review:
+// the inner part ran past the outer one's end at the bracket and was dropped, leaving "(X)" in a guest's title).
+func TestBracketedNameAfterAnotherPart(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song feat. A feat. (X)", key: "song", feats: []string{"A", "X"}},
+		{in: "Song feat. A ft. [X] (Live)", key: "song (live)", feats: []string{"A", "X"}},
+		{in: "Song (Remix feat. A feat. (X))", key: "song (remix)", feats: []string{"A", "X"}},
+		{in: "Song feat. A feat. B feat. (X)", key: "song", feats: []string{"A", "B", "X"}},
+	})
+	for _, tc := range []struct{ in, want string }{
+		{"Song feat. A feat. (X)", "Song"},
+		{"Song (Remix feat. A feat. (X))", "Song (Remix)"},
+		{"feat. A feat. (X)", ""}, // a leading part: nothing left
+		{"Featuring A, feat. [X] - Song", "Song"},
+	} {
+		if got := keys.WithoutFeats(tc.in); got != tc.want {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	if rest, feats := keys.NameFeats("Alpha feat. Beta feat. (Hush)"); rest != "Alpha" || !slices.Equal(feats, []string{"Beta", "Hush"}) {
+		t.Errorf("NameFeats = %q, %q; want Alpha, [Beta Hush]", rest, feats)
+	}
+}
