@@ -33,6 +33,28 @@ func statsHandler(t *testing.T) http.Handler {
 // statsHandlerStore is statsHandler with its store, for a test that changes a setting.
 func statsHandlerStore(t *testing.T) (http.Handler, *sqlite.Store) {
 	t.Helper()
+	return statsAPI(t, "Hush", func(tz *time.Location) []domainlisten.Raw {
+		l := func(ts int64, artist, track, release string, names ...string) domainlisten.Raw {
+			return domainlisten.Raw{
+				ListenedAt: json.Number(strconv.FormatInt(ts, 10)), RecordingMSID: "msid-" + strconv.FormatInt(ts, 10),
+				ArtistName: artist, TrackName: track, ReleaseName: release, ArtistNames: names, DurationMS: 200_000,
+			}
+		}
+		jan1 := time.Date(2025, 1, 1, 12, 0, 0, 0, tz).Unix()
+		return []domainlisten.Raw{
+			l(jan1, "Alpha & Hush", "Duet", "LP", "Alpha", "Hush"),
+			l(jan1+86_400, "Alpha & Hush", "Duet", "LP", "Alpha", "Hush"),
+			l(jan1+2*86_400, "Alpha", "Solo", "LP"),
+			l(jan1+4*86_400, "Beta", "Other", ""),
+			l(jan1+5*86_400, "Hush", "Secret", "Hidden LP"),
+		}
+	})
+}
+
+// statsAPI is the API over the real stats service for the account "rob" in Europe/Ljubljana, with the listens
+// imported and the artist named hidden, the clock at 2025-06-15 14:00 there.
+func statsAPI(t *testing.T, hidden string, listens func(tz *time.Location) []domainlisten.Raw) (http.Handler, *sqlite.Store) {
+	t.Helper()
 	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -53,24 +75,11 @@ func statsHandlerStore(t *testing.T) (http.Handler, *sqlite.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l := func(ts int64, artist, track, release string, names ...string) domainlisten.Raw {
-		return domainlisten.Raw{
-			ListenedAt: json.Number(strconv.FormatInt(ts, 10)), RecordingMSID: "msid-" + strconv.FormatInt(ts, 10),
-			ArtistName: artist, TrackName: track, ReleaseName: release, ArtistNames: names, DurationMS: 200_000,
-		}
-	}
-	jan1 := time.Date(2025, 1, 1, 12, 0, 0, 0, tz).Unix()
 	if _, err := ingest.NewService(store, slog.New(slog.DiscardHandler)).IngestBatch(t.Context(), acct.ID,
-		domainlisten.OriginExport, []domainlisten.Raw{
-			l(jan1, "Alpha & Hush", "Duet", "LP", "Alpha", "Hush"),
-			l(jan1+86_400, "Alpha & Hush", "Duet", "LP", "Alpha", "Hush"),
-			l(jan1+2*86_400, "Alpha", "Solo", "LP"),
-			l(jan1+4*86_400, "Beta", "Other", ""),
-			l(jan1+5*86_400, "Hush", "Secret", "Hidden LP"),
-		}); err != nil {
+		domainlisten.OriginExport, listens(tz)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Write.ExecContext(t.Context(), "UPDATE artists SET visibility = 1 WHERE name = 'Hush'"); err != nil {
+	if _, err := db.Write.ExecContext(t.Context(), "UPDATE artists SET visibility = 1 WHERE name = ?", hidden); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)
@@ -78,7 +87,6 @@ func statsHandlerStore(t *testing.T) (http.Handler, *sqlite.Store) {
 	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Stats: svc}), store
 }
 
-// getStats sends a GET as the admin or a guest, checks the answer against the spec and decodes a 200's body.
 func getStats(t *testing.T, h http.Handler, target string, asAdmin bool, out any) int {
 	t.Helper()
 	r := newReq(t, http.MethodGet, target, nil)
