@@ -13,13 +13,15 @@ import (
 func TestCutFeatsBoundedMemory(t *testing.T) {
 	const limit = 64 << 20
 	for name, s := range map[string]string{
-		"opening brackets":       strings.Repeat("(", 1<<20),
-		"a part in every group":  strings.Repeat("(", 1<<20-16) + " feat. x",
-		"parts in every group":   strings.Repeat("( feat. x", 1<<17),
-		"closed part groups":     strings.Repeat("(feat. x) ", 1<<17),
-		"inline parts":           "a" + strings.Repeat(" feat. b", 1<<17),
-		"dense inline parts":     strings.Repeat(" ft.", 1<<18),
-		"a chain of feat. words": "a feat." + strings.Repeat("feat.", 209_000),
+		"opening brackets":        strings.Repeat("(", 1<<20),
+		"a part in every group":   strings.Repeat("(", 1<<20-16) + " feat. x",
+		"parts in every group":    strings.Repeat("( feat. x", 1<<17),
+		"closed part groups":      strings.Repeat("(feat. x) ", 1<<17),
+		"inline parts":            "a" + strings.Repeat(" feat. b", 1<<17),
+		"dense inline parts":      strings.Repeat(" ft.", 1<<18),
+		"a chain of feat. words":  "a feat." + strings.Repeat("feat.", 209_000),
+		"chains in spaced groups": "a" + strings.Repeat("( "+strings.Repeat("feat.", 40), (1<<20)/202),
+		"chains after spaces":     "a" + strings.Repeat(" feat.feat.feat.feat.feat.feat.feat.feat.(", 1<<20/42),
 	} {
 		for _, mode := range []featMode{forKey, forDisplay, forName} {
 			var before, after runtime.MemStats
