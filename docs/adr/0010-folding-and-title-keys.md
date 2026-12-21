@@ -168,9 +168,19 @@ titles to every feat.-parsing fix in `fix/a5-keys`. Implemented 2026-12-21 (`fix
     to the end of the title.
   - An unbracketed part (" feat.", " ft. ", " featuring ") may follow a space or a closing bracket, at any depth, and
     runs to the next bracket, opening or closing, or dashed tail: `(Remix feat. X)` keeps `(Remix)`. "feat" without
-    a dot never splits, bracketed only (question 44).
-  - A part whose name is a bracket group (`feat. (X)`) takes it, and the name loses its brackets.
+    a dot never splits, bracketed only (question 44). A feat. word that starts a part's name is a part of its own:
+    "Song feat. feat. X" names X, and so does "Song feat.feat.X" ("feat." runs into the next word too). In an artist
+    name (ADR-0008) the part runs on to the end of its group or of the name instead, as the " feat. " separator
+    does: a name has no tails. So does one inside a bracketed part, or inside a group a part takes as its name
+    (next item), which hold names too: "Song (feat. A ft. B (Live))" and "Song feat. (A ft. B (Live))" name A and
+    "B (Live)".
+  - A part whose name is a bracket group (`feat. (X)`) takes it, and the name loses its brackets. The unbracketed
+    parts it follows, which stopped at that bracket, end with it: "Song feat. A feat. (X)" names A and X.
   - Parts nest: a part inside another is removed with it and named apart ("(feat. A (feat. B))" names A and B).
   - A removed part and the spaces around it vanish after an opening bracket, before a closing one and at either end;
     elsewhere they become one space.
-  - The work stays linear in the title (`TestHugeTitlesAreLinear`); `FuzzFeats` checks that no input panics.
+  - The work stays linear in the title (`TestHugeTitlesAreLinear`) and the parser's memory a small multiple of it
+    (`TestCutFeatsBoundedMemory`, ADR-0018); for that a title or name over 64 KiB, no real one, keeps its submitted
+    spelling only without parts: with them it is shown cleaned, parsed once. `FuzzFeats` checks that no input
+    panics. From the PR's review: the sentences on a repeated feat. word, an artist name, a part inside a bracketed
+    one and the parts a bracketed name follows, and the memory bound.
