@@ -269,3 +269,16 @@ func TestSplitSeparatorAtANameEdge(t *testing.T) {
 		}
 	}
 }
+
+// TestSplitUnbracketedPartInAName: in an artist name an unbracketed feat. part runs to the name's end, or to the end
+// of the group it is in, as the " feat. " separator does (ADR-0008); a title's tails ("(Live)", " - Remix") aren't
+// a name's. A5 re-review: the title grammar left "Alpha (Live)" as the primary artist.
+func TestSplitUnbracketedPartInAName(t *testing.T) {
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Alpha ft. Hush (Live)":        {"Alpha", "Hush (Live)"},
+		"Alpha feat. Hush - Beta":      {"Alpha", "Hush - Beta"},
+		"Alpha feat. Hush (feat. Cee)": {"Alpha", "Hush", "Cee"},
+		"Alpha feat.Hush (UK)":         {"Alpha", "Hush (UK)"},
+		"Alpha (Beta feat. Hush) Cee":  {"Alpha (Beta) Cee", "Hush"},
+	})
+}

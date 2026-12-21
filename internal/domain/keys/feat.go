@@ -51,9 +51,18 @@ func featWord(t string) int {
 // stripFeats removes feat. parts from cleaned title s and returns what is left, cleaned, and each part's name in
 // title order (cutFeats). "with" is never a feat. (ADR-0010).
 func stripFeats(s string) (rest string, feats []string) {
-	rest, feats = cutFeats(s, false)
+	rest, feats = cutFeats(s, forKey)
 	return clean(rest), feats
 }
+
+// featMode is what the parser reads a string for: a title's key, the title a guest sees, or an artist name.
+type featMode int
+
+const (
+	forKey     featMode = iota
+	forDisplay          // a leading unbracketed part is one too (question 32)
+	forName             // an unbracketed part runs past a title's tails, as the " feat. " separator does (ADR-0008)
+)
 
 // cutFeats returns s without its feat. parts and the dashes they leave dangling (render), and each part's name in
 // title order. It works on any string, cleaned or not (WithoutFeats keeps the submitted spelling). The parts (ADR-0010,
@@ -61,16 +70,16 @@ func stripFeats(s string) (rest string, feats []string) {
 //   - a bracket group at any depth whose content starts with a feat. word (featWord); one never closed runs to the
 //     end of s;
 //   - an unbracketed part at any depth (featInline), which runs to the next bracket, opening or closing, the next
-//     dashed tail or the end of s;
-//   - with leading (for display only, never for a key), a featLeading part at the start, which runs like an
-//     unbracketed one.
+//     dashed tail or the end of s; forName, only to the next closing bracket or the end of s, since an artist name
+//     has no tails: "Alpha ft. Hush (Live)" names "Hush (Live)";
+//   - forDisplay (never for a key), a featLeading part at the start, which runs like an unbracketed one.
 //
 // An unbracketed part whose name is a bracket group ("feat. (X)") takes that group, and a name that is one whole
 // group loses its brackets: "X". A part that names nobody is no part. Parts nest: one inside another is removed with
 // it and named on its own, so "(feat. A (feat. B))" names A and B, and no name holds another part. A part's name is
 // the text it holds outside its own parts, trimmed, the spaces around them as render leaves them. The work is linear
 // in len(s).
-func cutFeats(s string, leading bool) (rest string, feats []string) {
+func cutFeats(s string, mode featMode) (rest string, feats []string) {
 	type cand struct {
 		from, to, nameFrom, nameTo int
 		wordFrom                   int // where its feat. word starts; the word ends at nameFrom
@@ -89,7 +98,8 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		}
 	}
 	stop := stops(s)
-	if m := featLeading.FindStringIndex(s); leading && m != nil {
+	enclosing := gs.enclosing() // forName: where the group an unbracketed part is in ends
+	if m := featLeading.FindStringIndex(s); mode == forDisplay && m != nil {
 		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], m[0], true})
 	}
 	for _, m := range featInline.FindAllStringIndex(s, -1) {
@@ -101,7 +111,11 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		if m[1]-word != len("feat.") && (m[1] == len(s) || s[m[1]] != ' ') {
 			continue // "ft." and "featuring" need a space: "Ft.Worth"
 		}
-		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], word, true})
+		end := stop[m[1]]
+		if mode == forName {
+			end = enclosing(m[1])
+		}
+		cands = append(cands, cand{m[0], end, m[1], end, word, true})
 	}
 	slices.SortStableFunc(cands, func(x, y cand) int { return x.from - y.from })
 	// The parts as a tree, in title order: stack holds the parts that contain the current one, innermost last.
@@ -427,6 +441,30 @@ func (gs groupList) get(k int) group {
 		}
 	}
 	return group{g.from, g.to, open, closeWidth}
+}
+
+// enclosing returns a function that gives, for positions asked in increasing order, where the innermost group holding
+// s[i] ends, its closing bracket excluded, or len(s) when none holds it. One sweep over the groups, so the work stays
+// linear.
+func (gs groupList) enclosing() func(i int) int {
+	var stack []int // by index
+	next := 0
+	end := func(k int) int { g := gs.get(k); return g.to - g.close }
+	return func(i int) int {
+		for ; next < len(gs.list) && gs.list[next].from < i; next++ {
+			for len(stack) > 0 && end(stack[len(stack)-1]) <= gs.list[next].from {
+				stack = stack[:len(stack)-1] // ended before this one opens
+			}
+			stack = append(stack, next)
+		}
+		for len(stack) > 0 && end(stack[len(stack)-1]) <= i {
+			stack = stack[:len(stack)-1]
+		}
+		if len(stack) == 0 {
+			return len(gs.s)
+		}
+		return end(stack[len(stack)-1])
+	}
 }
 
 // at returns the group whose opening bracket is at s[i], if any.
