@@ -180,8 +180,8 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 	}
 	own := len(starts) // the chained starts follow
 	var leading []int
-	if m := featLeading.FindStringIndex(s); mode == forDisplay && m != nil {
-		leading = m
+	if mode == forDisplay { // only a guest's title has one; a name's parts each run the parser
+		leading = featLeading.FindStringIndex(s)
 	}
 	// A word run into another starts a part there too ("feat.feat.X"), which may run into the next. They are
 	// counted first, so each list is allocated once.
