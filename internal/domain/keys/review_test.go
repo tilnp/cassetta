@@ -246,3 +246,35 @@ func TestBracketedNameAfterAnotherPart(t *testing.T) {
 		t.Errorf("NameFeats = %q, %q; want Alpha, [Beta Hush]", rest, feats)
 	}
 }
+
+// TestRepeatedFeatWord: a feat. word that starts a part's name is a part of its own, so its name is credited, not
+// "feat. X" (A5 re-review: guests saw an artist "feat. Hidden" with Hidden hidden). The space before it ends the
+// word before it, which the duplicate check took for the same word; and " ft. " took its following space, so the
+// next " ft. " never matched.
+func TestRepeatedFeatWord(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song (feat. feat. Hidden)", key: "song", feats: []string{"Hidden"}},
+		{in: "Song (feat. ft. Hidden)", key: "song", feats: []string{"Hidden"}},
+		{in: "Song (featuring feat. Hidden)", key: "song", feats: []string{"Hidden"}},
+		{in: "Song feat. feat. Hidden", key: "song", feats: []string{"Hidden"}},
+		{in: "Song ft. ft. Hidden", key: "song", feats: []string{"Hidden"}},
+		{in: "Song featuring featuring Hidden", key: "song", feats: []string{"Hidden"}},
+		{in: "Song feat. feat. (Hidden)", key: "song", feats: []string{"Hidden"}},
+		// Still one word, one part.
+		{in: "Song ( feat. Hidden )", key: "song", feats: []string{"Hidden"}},
+		{in: "Song ft.Worth", key: "song ft.worth"},
+	})
+	for _, in := range []string{"Song (feat. feat. Hidden)", "Song ft. ft. Hidden", "Song featuring featuring Hidden"} {
+		if got := keys.WithoutFeats(in); got != "Song" {
+			t.Errorf("WithoutFeats(%q) = %q, want Song", in, got)
+		}
+	}
+	for _, in := range []string{"feat. feat. Hidden", "  feat. Hidden", "featuring ft. Hidden"} {
+		if got := keys.WithoutFeats(in); got != "" {
+			t.Errorf("WithoutFeats(%q) = %q, want nothing", in, got)
+		}
+	}
+	if rest, feats := keys.NameFeats("Alpha feat. feat. Hush"); rest != "Alpha" || !slices.Equal(feats, []string{"Hush"}) {
+		t.Errorf("NameFeats = %q, %q; want Alpha, [Hush]", rest, feats)
+	}
+}

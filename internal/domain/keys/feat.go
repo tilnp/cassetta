@@ -10,8 +10,9 @@ import (
 
 var (
 	// featInline starts an unbracketed feat. part: "feat. X", "feat.X", "ft. X" or "featuring X" after a space, or
-	// after a closing bracket (a part right after a removed one: "(feat. A)feat. X").
-	featInline = regexp.MustCompile(`(?i)(?:[ )\]]|）|］)(?:feat\.|ft\. |featuring )`)
+	// after a closing bracket (a part right after a removed one: "(feat. A)feat. X"). The space "ft." and
+	// "featuring" need is checked apart (inlineWord), so that it can start the next part: "ft. ft. X".
+	featInline = regexp.MustCompile(`(?i)(?:[ )\]]|）|］)(?:feat\.|ft\.|featuring)`)
 	// featLeading starts an unbracketed feat. part at the start of a title, for display only (WithoutFeats,
 	// question 32): "feat. X", "feat.X" or "featuring X". Not "ft.", so "Ft. Lauderdale" stays a title; the key
 	// ignores it (ADR-0010: an unbracketed part follows a word).
@@ -72,6 +73,7 @@ func stripFeats(s string) (rest string, feats []string) {
 func cutFeats(s string, leading bool) (rest string, feats []string) {
 	type cand struct {
 		from, to, nameFrom, nameTo int
+		wordFrom                   int // where its feat. word starts; the word ends at nameFrom
 		unbracketed                bool
 	}
 	var cands []cand
@@ -83,23 +85,29 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		trimmed := strings.TrimLeft(content, " \t\n\v\f\r\u00a0")
 		start := g.from + g.open + len(content) - len(trimmed)
 		if end := featWord(trimmed); end >= 0 {
-			cands = append(cands, cand{g.from, g.to, start + end, g.to - g.close, false})
+			cands = append(cands, cand{g.from, g.to, start + end, g.to - g.close, start, false})
 		}
 	}
 	stop := stops(s)
 	if m := featLeading.FindStringIndex(s); leading && m != nil {
-		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], true})
+		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], m[0], true})
 	}
 	for _, m := range featInline.FindAllStringIndex(s, -1) {
+		word := m[0] + 1 // after the space
 		if _, w := bracketAt(s, m[0]); w > 0 {
 			m[0] += w // the closing bracket stays
+			word = m[0]
 		}
-		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], true})
+		if m[1]-word != len("feat.") && (m[1] == len(s) || s[m[1]] != ' ') {
+			continue // "ft." and "featuring" need a space: "Ft.Worth"
+		}
+		cands = append(cands, cand{m[0], stop[m[1]], m[1], stop[m[1]], word, true})
 	}
 	slices.SortStableFunc(cands, func(x, y cand) int { return x.from - y.from })
 	// The parts as a tree, in title order: stack holds the parts that contain the current one, innermost last.
 	type node struct {
 		from, to, nameFrom, nameTo int
+		wordEnd                    int // where its feat. word ends
 		unbracketed                bool
 		children                   []int // the parts directly inside it, by index
 	}
@@ -126,8 +134,8 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		if from == to {
 			continue // names nobody
 		}
-		if p := len(stack) - 1; p >= 0 && c.from < nodes[stack[p]].nameFrom {
-			continue // the part it starts in matched it already ("  feat. X")
+		if p := len(stack) - 1; p >= 0 && c.wordFrom < nodes[stack[p]].wordEnd {
+			continue // the same feat. word, which the part it starts in matched already: "( feat. X )", "  feat. X"
 		}
 		// A part that took a group past the end of the unbracketed parts it is in, which stopped at that group's
 		// bracket, ends them with it: "feat. A feat. (X)" is one part, A, holding another, X. Any other part that
@@ -149,7 +157,7 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 			top = append(top, len(nodes))
 		}
 		stack = append(stack, len(nodes))
-		nodes = append(nodes, node{c.from, c.to, from, to, c.unbracketed, nil})
+		nodes = append(nodes, node{c.from, c.to, from, to, c.nameFrom, c.unbracketed, nil})
 	}
 	if len(top) == 0 {
 		return s, nil
