@@ -130,4 +130,7 @@ no separator, so it stayed one artist, and hiding Hush still showed a guest the 
   the never-split list, then the parts' names, split like a title's feat. part (the separators and " & "), deduped by
   fold: "Alpha (feat. Hush), Beta" is Alpha, Beta, Hush. This holds for the raw artist string, each entry of the
   submitter's list and the release artist (the album artist of "Alpha (feat. Hush)" is Alpha). An override still
-  replaces splitting. A name with nothing left once its parts are off stays one artist.
+  replaces splitting. A name with nothing left once its parts are off stays one artist. From the PR's review: in a
+  name an unbracketed part runs to the end of its group or of the name, as the " feat. " separator did ("Alpha ft.
+  Hush (Live)" is Alpha and "Hush (Live)", not "Alpha (Live)" and Hush); and a separator at the edge of a part's
+  name, or ending what is left, still separates ("Alpha feat. Hush, " is Alpha and Hush, not "Hush,").

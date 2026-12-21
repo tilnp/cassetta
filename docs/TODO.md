@@ -3866,12 +3866,105 @@ Handoff (2026-12-21):
   A5 dash after leading parts, A11 feat. parts in artist names; question 44's golden cases; question 48's
   `golden.NeedsEscape` (U+2212, U+201A), reproduced by a failing test. The pattern search found one more gap
   (nested parts' names), fixed with its own tests; `FuzzFeats` added. Golden tables re-pinned, key version 1.
-- **Not done, by the owner's instruction for this session:** `/code-review`, `/security-review` (guest visibility)
-  and the fresh `bug-reviewer` re-review (step 7). They run before this PR is merged; their result goes here.
-- **PR:** [#15](https://github.com/tilnp/cassetta/pull/15), 17 commits and this one; `make check` and
-  `make docker-test` green.
+- **PR:** [#15](https://github.com/tilnp/cassetta/pull/15); `make check` and `make docker-test` green.
+
+Reviews (2026-12-21, a later session; bug review steps 5 to 8):
+
+- **Run:** `/code-review` on the branch (6 findings), `/security-review` (guest visibility; 3 findings, 1 at 8/10),
+  and fresh `bug-reviewer` passes on the area (keys `feat.go`, `display.go`, `track.go`, `title.go`, `release.go`,
+  `fold.go`; credits `split.go`, `artists.go`, `credit.go`; `stats.go`'s guest path), each with a complete coverage
+  manifest. Pass 1: 1 major (80), 5 minor. Pass 2: 1 major (70), 1 minor (75), 3 minor below 50. Pass 3: 1 major
+  (75), 2 minor below 50. Pass 4: 1 major (65), 1 minor (50). Pass 5: no critical or major; 3 minor (70, 60, 55),
+  all memory, and 2 below 50 (about 2.3 million random titles and names found no hidden artist shown to a guest).
+  Pass 6 (the fixes since pass 5): no critical or major, outputs unchanged against the code before them (2.2 million
+  random inputs); 2 minor (85, 75), memory, and 1 below 50.
+  Pass 7 (the last two fixes): no critical or major, none at 50 or above that they introduced; outputs unchanged
+  (2 million Split comparisons over five rule sets, 300,000 titles), the new memory rows failing on the code before.
+- **Verified through the guest API**, not only the parser: `internal/api/stats_feat_test.go` (first commit of the
+  review) ingests every form, the seven A5 ones, nesting, the A11 artist names and each form found since, hides the
+  artist and checks that no guest response body of top artists, tracks or releases names it, with every entry still
+  listed and the admin's tracks all crediting it. Fails on main (all three lists leak).
+- **Accepted and fixed** (each a failing test, then the fix, one commit, `make check` green on push):
+  - Parser memory (`/code-review`): 1 MiB of "(" took 494 MiB (main 18); then, by the pattern search, titles with
+    parts 98 to 258 MiB; then dense " ft." parts 70 MiB (pass 2, measured). Now at most 48 MiB, peak live 30 to
+    36 MiB (`TestHugeTitlesBoundedMemory`, `TestCutFeatsBoundedMemory`). Under `-race` the per-group and per-match
+    regexps allocated gigabytes (pooled machines are dropped), so `featWord` and `featInline` are scanners, each
+    checked against its old regexp. `TestHugeTitlesAreLinear` under `-race`: 8 s (24 s before, 4.6 s on main).
+  - "Song feat. A feat. (X)" (pass 1 major 80, `/security-review`): X uncredited and left in a guest's title, or
+    "(X)" in the title while X was credited; the parts the group follows now end with it.
+  - "Song feat. feat. Hidden" (pass 1, 60; `/code-review`; `/security-review`; also on main): an artist "feat.
+    Hidden" shown to guests; a repeated word is a part. Then "feat.feat.Hidden" (pass 2 major 70): a word run into
+    "feat." starts a part.
+  - A separator at a feat. name's edge (`/security-review` 8/10, `/code-review`): "Alpha feat. Hush, " credited
+    "Hush,", "(feat. Hidden & (feat. Other))" "Hidden &" (regressions from main). The pattern search found the same
+    at the end of an artist name's rest ("Beta,").
+  - An artist name's unbracketed part stopped at a title's tails (`/code-review`): "Alpha ft. Hush (Live)" made the
+    primary artist "Alpha (Live)" (main: Alpha). In a name it runs to its group's or the name's end; then pass 2's
+    off-by-one (75): "Alpha (Beta feat.) Gamma" ran past its bracket.
+  - An unbracketed part inside a bracketed one stopped at a title's tail (pass 3 major 75, a regression):
+    "Song (feat. Hidden ft. Other (Live))" credited an artist "Hidden (Live)" (main: Hidden, "Other (Live)"). It
+    now ends at its group's end, as in a name.
+  - A group a part takes as its name (pass 4 major 65): "Song feat. (Hidden ft. Other (Live))" credited
+    "Hidden (Live)"; such a group holds names, as a bracketed part does.
+  - The parser's memory on chained words (pass 4, 50; pass 5, 70): "feat." repeated, each run into the next, 87 MiB;
+    then "( feat.feat.X" groups, whose chain was followed twice, 69 MiB under `-race`. The chained starts are counted
+    first and each chain followed once.
+  - The leading-part regexp ran in every mode (pass 5, 60): crediting a title of 81,513 parts parses each part's name,
+    792 MiB under `-race` (main 70); it runs for a guest's title only, 82 MiB
+    (`TestTitleFeatsManyPartsBoundedMemory`).
+  - `credits.Split` on a 1 MiB artist name (pass 5, 55): 111 to 240 MiB (main 42 to 51), the name cleaned and folded
+    four times, the never-split names read for every part, a name ending in a space parsed twice. `clean` collapses
+    spaces in one copy (checked against the old `Join(FieldsFunc)`), the never-split names are read once, the raw
+    cut is skipped when the name differs from its cleaned form only in white space (3 million random inputs, no
+    difference). 9 to 53 MiB (`TestSplitHugeNameBoundedMemory`).
+  - A title or name that isn't clean was cut twice (pass 6, 85): one format character, dash variant or non-NFC
+    spelling in front of a 1 MiB title of parts, 97 to 111 MiB under `-race`. A string over 64 KiB, no real title,
+    now keeps its spelling only without parts; with them it is shown cleaned, once parsed
+    (`TestWithoutFeatsHugeTitleCleaned`).
+  - `credits.Split` on a 1 MiB name of distinct artists ending in a part (pass 6, 75): 104 MiB (main 62), its names
+    folded and deduplicated twice; now one list, each name folded once (2 million random names and four rule sets,
+    the same artists), and the parser's stack of kept bytes sized once.
+  - Never-split suggestions read LB's names once per part (pass 1, 55): 20,000 parts and 9,000 LB names took
+    2 min 25 s per listen; now once per credit (0.7 s).
+- **Rejected** (reported, not fixed; the owner may overrule):
+  - A never-split entry that holds a feat. word ("Alpha feat. Hush") no longer keeps a name whole, and the LB
+    suggestion can offer one (`/code-review`; pass 1 at 30): the amendment takes parts off first. Below 50: LB's
+    names are single artists' credit names, which don't hold " feat. ", and an override still keeps a name whole.
+    **Question for the owner:** should a never-split entry win over a feat. part in a name?
+  - A name with a bracketed artist inside a part: "(feat. (X) & Y)" credits "(X)", "feat. ((X))" "(X)",
+    "Alpha feat. (Hidden), Beta" "(Hidden)" (`/code-review` nit; pass 1 at 40, pass 2 at 30; same on main): the
+    grammar unwraps only a name that is one whole group, and `review_test.go` pins it.
+  - A bracketed part with text after it inside another: "(feat. Hidden (feat. Other) Remix)" credits "Hidden Remix"
+    (pass 3, about 40; main credited "Hidden (feat. Other) Remix", which named Hidden too).
+  - The edge padding with an admin's word separator such as " x " (pass 3, 35): "(feat. Malcolm X)" would credit
+    "Malcolm". Latent: the separators are a setting with no way to change them yet; the default ones need a
+    punctuation mark or a word that can't end a name. To revisit when the separators become editable.
+  - "Song (feat. feat Hidden)", a dotless second word (pass 3, 25; same on main): "feat" without a dot is a part only
+    at a group's start (question 44).
+  - "Song (Remix - feat. X)" keys "song (remix -)" (pass 1, 40): the dash rule covers a part that ends the title,
+    not one that ends a group. Below 50.
+  - "Alpha•feat. Hidden" credits "feat. Hidden" (pass 2, 30; same on main): "•" isn't a space before the word.
+  - Leading forms such as "feat. - Hush" or "Song ft. ]Hush" that main stripped by accident (`/security-review`,
+    dismissed by it): they credit nobody, so no hidden artist is named.
+  - "Song feat. (Other) & Hidden" keys "song & hidden", credits Other, a guest sees "Song & Hidden" (pass 5, 35;
+    "Song feat. Other & (Hidden)" the same on main): by the grammar, a part that names nobody before a group takes
+    only the group. Below 50.
+  - An artist name that is nothing but parts, "(feat. Hidden) ft. Other" (pass 5, 30): it stays whole, as ADR-0008
+    says, then the " ft. " separator splits it, crediting "(feat. Hidden)" and Other. Contrived; below 50.
+  - `TitleFeats` builds a splitter for every part (pass 6, 40): 78 MiB under `-race` for 81,513 parts (main 273), the
+    never-split list being three names that can't be edited yet. Below 50.
+  - `credits.Split` on 1 MiB of short distinct names (pass 7, 55): 66 to 69 MiB, its lists grown by copies. Not from
+    this PR: main takes 68 to 84 MiB on them, and PR 4's per-listen limit (question 45, 10,240 bytes) makes it moot.
+    Building a splitter per `artist_names` entry (pass 7, 35) is the same family, mostly as on main.
+  - Not a defect, a question for the owner: CJK brackets (`【feat. X】`, `〔〕`) aren't brackets to the parser, so X is
+    neither credited nor removed.
+- **`FuzzFeats`** costs `make check` nothing (its seeds run in 0.04 s); fuzzing it ran 1 to 2.5 million inputs
+  after each parser fix, no failure. The memory and linearity tests take the keys package from 6 s to 34 s under
+  `-race` (credits 23 s to 30 s), but the packages run in parallel: the whole Go suite takes 52 s, main 54 s, so
+  `make check` and the pre-push hook are no slower.
+- **Commits:** 39 on the branch with this one, under the 80 limit; `make check` green on every push.
 - **Next:** the owner's review of this PR; then PR 2, `fix/pre-push-gate`, from `main`.
-- **Open questions:** none.
+- **Open questions:** the never-split question above; CJK brackets.
 
 #### 2. `fix/pre-push-gate` (Opus)
 
