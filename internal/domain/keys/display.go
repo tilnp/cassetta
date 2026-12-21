@@ -34,11 +34,15 @@ func NameFeats(name string) (rest string, feats []string) {
 // s's result once cleaned (the raw s hides a part behind a format character or a non-ASCII space, or leaves a dash
 // variant dangling), the cleaned result is returned. Without parts it is s as is.
 func withoutParts(s string, mode featMode) (string, []string) {
-	rest, feats := cutFeats(clean(s), mode)
+	c := clean(s)
+	rest, feats := cutFeats(c, mode)
 	if len(feats) == 0 {
 		return s, nil
 	}
 	cleaned := strings.Join(strings.Fields(rest), " ")
+	if c == s {
+		return cleaned, feats // the raw cut would be the same
+	}
 	raw, _ := cutFeats(s, mode)
 	if raw := strings.Join(strings.Fields(raw), " "); clean(raw) == cleaned {
 		return raw, feats

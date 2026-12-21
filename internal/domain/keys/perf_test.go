@@ -65,7 +65,8 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 
 // TestHugeTitlesBoundedMemory: the feat. parser's memory stays a small multiple of a title's length, so a 1 MiB
 // import line made of brackets can't take hundreds of MiB (ADR-0018; the A5 re-review measured 494 MiB for 1 MiB of
-// "(", every group kept at any depth). Counted as bytes allocated, which is deterministic; nothing runs alongside, as
+// "(", every group kept at any depth, and 98 MiB with one part inside them all; main: 18 and 21 MiB). The parser
+// alone, on inputs that cost the rest of the key more: TestCutFeatsBoundedMemory. Counted as bytes allocated, which is deterministic; nothing runs alongside, as
 // the package's tests aren't parallel.
 func TestHugeTitlesBoundedMemory(t *testing.T) {
 	const limit = 64 << 20
@@ -73,6 +74,7 @@ func TestHugeTitlesBoundedMemory(t *testing.T) {
 		"opening brackets":           strings.Repeat("(", 1<<20),
 		"fullwidth opening brackets": strings.Repeat("（", 1<<18),
 		"square brackets":            strings.Repeat("[", 1<<20),
+		"a part in every group":      strings.Repeat("(", 1<<20-16) + " feat. x",
 	} {
 		for fn, f := range map[string]func(){
 			"Track":        func() { keys.Track(s) },

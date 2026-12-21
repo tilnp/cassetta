@@ -3,6 +3,8 @@ package keys
 import (
 	"math/rand/v2"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -35,6 +37,28 @@ func TestFeatWordIsItsRegexp(t *testing.T) {
 	for _, s := range cases {
 		if got, w := featWord(s), want(s); got != w {
 			t.Fatalf("featWord(%q) = %d, the regexp reads %d", s, got, w)
+		}
+	}
+}
+
+// TestFeatInlineIsItsRegexp: featInline finds exactly what the regexp it replaced found, on random text built from
+// the words, the brackets and the spaces around them.
+func TestFeatInlineIsItsRegexp(t *testing.T) {
+	re := regexp.MustCompile(`(?i)(?:[ )\]]|）|］)(?:feat\.|ft\.|featuring)`)
+	r := rand.New(rand.NewPCG(3, 4)) //nolint:gosec // a fixed seed for test input, no secret
+	pieces := []string{" ", ")", "]", "）", "］", "(", "feat", "FEAT", ".", "ft", "Ft", "uring", "x", "é", "\u00a0"}
+	for range 100_000 {
+		var b strings.Builder
+		for range r.IntN(12) {
+			b.WriteString(pieces[r.IntN(len(pieces))])
+		}
+		s := b.String()
+		var want [][2]int
+		for _, m := range re.FindAllStringIndex(s, -1) {
+			want = append(want, [2]int{m[0], m[1]})
+		}
+		if got := featInline(s); !slices.Equal(got, want) {
+			t.Fatalf("featInline(%q) = %v, the regexp finds %v", s, got, want)
 		}
 	}
 }
