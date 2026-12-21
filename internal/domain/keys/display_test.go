@@ -92,3 +92,28 @@ func TestNameFeats(t *testing.T) {
 		}
 	}
 }
+
+// TestNameFeatsRunToTheNamesEnd: in an artist name an unbracketed part runs to the name's end or its group's, not
+// to a title's tails (ADR-0008's " feat. " separator; A5 re-review).
+func TestNameFeatsRunToTheNamesEnd(t *testing.T) {
+	for _, tc := range []struct {
+		in, rest string
+		feats    []string
+	}{
+		{"Alpha ft. Hush (Live)", "Alpha", []string{"Hush (Live)"}},
+		{"Alpha feat. Hush - Beta", "Alpha", []string{"Hush - Beta"}},
+		{"Alpha feat. Hush (feat. Cee)", "Alpha", []string{"Hush", "Cee"}},
+		{"Alpha (Beta feat. Hush) Cee", "Alpha (Beta) Cee", []string{"Hush"}},
+		{"Alpha (Beta feat. Hush (UK)) Cee", "Alpha (Beta) Cee", []string{"Hush (UK)"}},
+		{"Alpha (feat. Hush", "Alpha", []string{"Hush"}},
+	} {
+		rest, feats := keys.NameFeats(tc.in)
+		if rest != tc.rest || !slices.Equal(feats, tc.feats) {
+			t.Errorf("NameFeats(%q) = %q, %q; want %q, %q", tc.in, rest, feats, tc.rest, tc.feats)
+		}
+	}
+	// A title still stops at its tails.
+	if k := keys.Track("Song feat. Hush (Live)"); k.Key != "song (live)" || !slices.Equal(k.Feats, []string{"Hush"}) {
+		t.Errorf("Track = %+v, want song (live), [Hush]", k)
+	}
+}
