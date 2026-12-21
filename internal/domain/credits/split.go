@@ -38,10 +38,12 @@ func DefaultRules() Rules {
 // isn't parsed for feat. parts again, which keeps the work linear.
 func (r Rules) Split(raw string) []string {
 	rest, feats := keys.NameFeats(raw)
-	names := r.splitSeparators(rest)
 	if len(feats) == 0 {
-		return names
+		return r.splitSeparators(rest)
 	}
+	// What is left has its spaces collapsed, so a separator that ended raw lost its trailing space: "Alpha (feat.
+	// Hush), Beta, " leaves "Alpha, Beta,". Not at the start, where a leading "feat. A" stays a name.
+	names := r.splitSeparators(rest + " ")
 	fr := r.featRules()
 	for _, f := range feats {
 		names = append(names, fr.splitSeparators(edged(f))...)

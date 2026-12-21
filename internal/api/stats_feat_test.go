@@ -41,6 +41,7 @@ var hiddenFeatListens = [][3]string{
 	// A separator at a name's edge (A5 re-review).
 	{"Visible", "Twenty (feat. Hidden & (feat. Other))", "Twenty (feat. Hidden & (feat. Other))"},
 	{"Alpha feat. Hidden, ", "Twenty-one", "LP 21"},
+	{"Alpha (feat. Other), Hidden, ", "Twenty-two", "LP 22"},
 	// The A11 forms in an artist name; the release artist is the album artist.
 	{"Alpha (feat. Hidden)", "Twelve", "LP 12"},
 	{"Alpha [feat. Hidden]", "Thirteen", "LP 13"},

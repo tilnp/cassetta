@@ -252,6 +252,10 @@ func TestSplitSeparatorAtANameEdge(t *testing.T) {
 		"Alpha feat. Hush ft. ":            {"Alpha", "Hush"},
 		"Alpha (feat. Hush & (feat. Cee))": {"Alpha", "Hush", "Cee"},
 		"Alpha (feat. (feat. Cee) & Hush)": {"Alpha", "Hush", "Cee"},
+		// What is left once the parts are off ends where a separator lost its trailing space too.
+		"Alpha (feat. Hush), Beta, ":      {"Alpha", "Beta", "Hush"},
+		"Alpha (feat. Hush), Beta feat. ": {"Alpha", "Beta", "Hush"},
+		"feat. Alpha (feat. Hush)":        {"feat. Alpha", "Hush"}, // a leading part is no part in a name
 	})
 	r := credits.DefaultRules()
 	for title, want := range map[string][]string{
