@@ -82,6 +82,10 @@ func TestHugeTitlesBoundedMemory(t *testing.T) {
 		"square brackets":            strings.Repeat("[", 1<<20),
 		"a part in every group":      strings.Repeat("(", 1<<20-16) + " feat. x",
 		"chains in spaced groups":    "a" + strings.Repeat("( "+strings.Repeat("feat.", 40), (1<<20)/202),
+		// Not clean: a format character, a dash variant, a non-NFC spelling (pass 6, parsed twice).
+		"a part in every group, not clean": "\u200b" + strings.Repeat("(", 1<<20-19) + " feat. x",
+		"parts in every group, not clean":  "\u2013" + strings.Repeat("( feat. x", 1<<17-1),
+		"dense parts, not clean":           "e\u0301" + strings.Repeat(" ft.", 1<<18-1),
 	} {
 		for fn, f := range map[string]func(){
 			"Track":        func() { keys.Track(s) },
