@@ -45,8 +45,8 @@ var hiddenFeatListens = [][3]string{
 	{"Alpha feat. Hidden, ", "Twenty-one", "LP 21"},
 	{"Alpha (feat. Other), Hidden, ", "Twenty-two", "LP 22"},
 	// The A11 forms in an artist name; the release artist is the album artist.
-	{"Alpha (feat. Hidden)", "Twelve (feat. Hidden ft. Other (Live))", "LP 12"}, // and a tail inside a part
-	{"Alpha [feat. Hidden]", "Thirteen", "LP 13"},
+	{"Alpha (feat. Hidden)", "Twelve (feat. Hidden ft. Other (Live))", "LP 12"},   // and a tail inside a part
+	{"Alpha [feat. Hidden]", "Thirteen feat. (Hidden ft. Other (Live))", "LP 13"}, // and a tail in a taken group
 	{"Alpha （feat. Hidden）", "Fourteen", "LP 14"},
 	{"Alpha (feat. Beta (feat. Hidden))", "Fifteen", "LP 15"},
 }
