@@ -9,10 +9,6 @@ import (
 )
 
 var (
-	// featWord starts a bracketed feat. part, the group's content with its leading spaces trimmed: "feat. X",
-	// "feat.X", "feat X", "ft. X" or "featuring X". Only "feat." may run into the name: "ft.X" ("Ft.Worth") and
-	// "featuringX" are words.
-	featWord = regexp.MustCompile(`(?i)^(?:feat\.|(?:feat|ft\.|featuring)\s)`)
 	// featInline starts an unbracketed feat. part: "feat. X", "feat.X", "ft. X" or "featuring X" after a space, or
 	// after a closing bracket (a part right after a removed one: "(feat. A)feat. X").
 	featInline = regexp.MustCompile(`(?i)(?:[ )\]]|）|］)(?:feat\.|ft\. |featuring )`)
@@ -22,8 +18,34 @@ var (
 	featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring )`)
 )
 
-// featWordWindow bounds the text featWord reads: its longest match, "featuring" and a space, fits.
-const featWordWindow = 16
+// featWord returns the end of the feat. word that starts a bracketed feat. part, the group's content with its leading
+// spaces trimmed, or -1: "feat. X", "feat.X", "feat X", "ft. X" or "featuring X", in any case. Only "feat." may run
+// into the name: "ft.X" ("Ft.Worth") and "featuringX" are words. The space after the others is an ASCII one
+// (\t, \n, \f, \r or " ", as the regexp `(?i)^(?:feat\.|(?:feat|ft\.|featuring)\s)` reads it). Not a regexp, since
+// it runs for every group of a title, and a group may be one of a million.
+func featWord(t string) int {
+	spaced := func(word string) bool {
+		if len(t) <= len(word) || !strings.EqualFold(t[:len(word)], word) {
+			return false
+		}
+		switch t[len(word)] {
+		case '\t', '\n', '\f', '\r', ' ':
+			return true
+		}
+		return false
+	}
+	switch {
+	case len(t) >= len("feat.") && strings.EqualFold(t[:len("feat.")], "feat."):
+		return len("feat.")
+	case spaced("feat"):
+		return len("feat ")
+	case spaced("ft."):
+		return len("ft. ")
+	case spaced("featuring"):
+		return len("featuring ")
+	}
+	return -1
+}
 
 // stripFeats removes feat. parts from cleaned title s and returns what is left, cleaned, and each part's name in
 // title order (cutFeats). "with" is never a feat. (ADR-0010).
@@ -54,14 +76,14 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 	}
 	var cands []cand
 	gs := groups(s)
-	opens := make(map[int]group, len(gs)) // each group by its opening bracket
-	for _, g := range gs {
-		opens[g.from] = g
+	opens := func(i int) (group, bool) { return gs.at(i) } // the group whose opening bracket is at s[i]
+	for k := range gs.list {
+		g := gs.get(k)
 		content := s[g.from+g.open : g.to-g.close]
 		trimmed := strings.TrimLeft(content, " \t\n\v\f\r\u00a0")
 		start := g.from + g.open + len(content) - len(trimmed)
-		if m := featWord.FindStringIndex(trimmed[:min(len(trimmed), featWordWindow)]); m != nil {
-			cands = append(cands, cand{g.from, g.to, start + m[1], g.to - g.close, false})
+		if end := featWord(trimmed); end >= 0 {
+			cands = append(cands, cand{g.from, g.to, start + end, g.to - g.close, false})
 		}
 	}
 	stop := stops(s)
@@ -90,10 +112,10 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 		}
 		from := c.nameTo - len(strings.TrimLeftFunc(s[c.nameFrom:c.nameTo], unicode.IsSpace))
 		to := max(from, trimEnd[c.nameTo])
-		if g, ok := opens[c.to]; ok && from == to && c.unbracketed {
+		if g, ok := opens(c.to); ok && from == to && c.unbracketed {
 			c.to, from, to = g.to, g.from, g.to // "feat. (X)": the part takes the group
 		}
-		if g, ok := opens[from]; ok && g.to == to {
+		if g, ok := opens(from); ok && g.to == to {
 			inner := g.to - g.close // a name that is one whole group names what the group holds
 			if inner-len(strings.TrimLeftFunc(s[g.from+g.open:inner], unicode.IsSpace)) >= trimEnd[inner] {
 				continue
@@ -119,7 +141,7 @@ func cutFeats(s string, leading bool) (rest string, feats []string) {
 	}
 	for _, n := range nodes {
 		from, to := n.nameFrom, n.nameTo
-		if g, ok := opens[from]; ok && g.to == to && (len(n.children) == 0 || n.children[0] != [2]int{from, to}) {
+		if g, ok := opens(from); ok && g.to == to && (len(n.children) == 0 || n.children[0] != [2]int{from, to}) {
 			from, to = g.from+g.open, g.to-g.close // a name that is one whole group, not a part: "(X)" is "X"
 		}
 		if name := renderHoles(s, from, to, n.children); name != "" {
@@ -349,30 +371,72 @@ func stops(s string) []int {
 // runs to the end of s, its close width 0.
 type group struct{ from, to, open, close int }
 
+// groupList holds s's bracket groups compactly, ordered by their opening bracket: a title may hold a million groups
+// (a 1 MiB line of brackets), and the parser's memory stays a small multiple of the title's (ADR-0018).
+type groupList struct {
+	s    string
+	list []packedGroup
+}
+
+// packedGroup is a group in 24 bytes: its brackets' widths are read from s.
+type packedGroup struct {
+	from, to int
+	closed   bool
+}
+
+func (gs groupList) get(k int) group {
+	g := gs.list[k]
+	_, open := bracketAt(gs.s, g.from)
+	closeWidth := 0
+	if g.closed {
+		closeWidth = 1
+		if c := gs.s[g.to-1]; c != ')' && c != ']' {
+			closeWidth = len("）") // fullwidth
+		}
+	}
+	return group{g.from, g.to, open, closeWidth}
+}
+
+// at returns the group whose opening bracket is at s[i], if any.
+func (gs groupList) at(i int) (group, bool) {
+	k, ok := slices.BinarySearchFunc(gs.list, i, func(g packedGroup, i int) int { return g.from - i })
+	if !ok {
+		return group{}, false
+	}
+	return gs.get(k), true
+}
+
 // groups returns s's bracket groups at any depth, ordered by their opening bracket. A closing bracket closes the
 // innermost open group, of either kind; one with no group open closes nothing. A group never closed runs to the end
 // of s.
-func groups(s string) []group {
-	var out, open []group
+func groups(s string) groupList {
+	n := 0 // the opening brackets, so the lists are allocated once
+	for i := 0; i < len(s); {
+		kind, w := bracketAt(s, i)
+		if kind == opening {
+			n++
+		}
+		i += max(w, 1)
+	}
+	if n == 0 {
+		return groupList{s: s}
+	}
+	out := make([]packedGroup, 0, n)
+	open := make([]int, 0, n) // the groups still open, innermost last, by their index in out
 	for i := 0; i < len(s); {
 		kind, w := bracketAt(s, i)
 		switch kind {
 		case opening:
-			open = append(open, group{from: i, open: w})
+			open = append(open, len(out))
+			out = append(out, packedGroup{from: i, to: len(s)})
 		case closing:
 			if n := len(open); n > 0 {
-				g := open[n-1]
+				g := &out[open[n-1]]
 				open = open[:n-1]
-				g.to, g.close = i+w, w
-				out = append(out, g)
+				g.to, g.closed = i+w, true
 			}
 		}
 		i += max(w, 1)
 	}
-	for _, g := range open {
-		g.to = len(s)
-		out = append(out, g)
-	}
-	slices.SortFunc(out, func(x, y group) int { return x.from - y.from })
-	return out
+	return groupList{s, out}
 }
