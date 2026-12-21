@@ -521,7 +521,7 @@ func (gs groupList) enclosing() func(i int) int {
 			}
 			stack = append(stack, off(next))
 		}
-		for len(stack) > 0 && end(stack[len(stack)-1]) <= i {
+		for len(stack) > 0 && end(stack[len(stack)-1]) < i { // a group whose closing bracket is at s[i] still holds it
 			stack = stack[:len(stack)-1]
 		}
 		if len(stack) == 0 {

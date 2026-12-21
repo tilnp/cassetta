@@ -280,6 +280,7 @@ func TestSplitUnbracketedPartInAName(t *testing.T) {
 		"Alpha feat. Hush (feat. Cee)": {"Alpha", "Hush", "Cee"},
 		"Alpha feat.Hush (UK)":         {"Alpha", "Hush (UK)"},
 		"Alpha (Beta feat. Hush) Cee":  {"Alpha (Beta) Cee", "Hush"},
+		"Alpha (Beta feat.) Gamma":     {"Alpha (Beta feat.) Gamma"},
 	})
 }
 
