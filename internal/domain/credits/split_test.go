@@ -343,14 +343,20 @@ func TestTitleFeatsManyPartsBoundedMemory(t *testing.T) {
 
 // TestSplitHugeNameBoundedMemory: a 1 MiB artist name with feat. parts splits in bytes allocated a small multiple of
 // it, as without them (ADR-0018; A5 re-review pass 5: 156 to 240 MiB, the name cleaned and folded four times and the
-// never-split names folded again for every part; main 42 to 51 MiB).
+// never-split names folded again for every part; main 42 to 51 MiB; pass 6: distinct names folded and deduplicated
+// twice, 104 MiB, main 62).
 func TestSplitHugeNameBoundedMemory(t *testing.T) {
 	const limit = 64 << 20
+	var distinct strings.Builder
+	for i := 0; distinct.Len() < 1<<20-16; i++ {
+		distinct.WriteString("b" + strconv.Itoa(i) + ", ")
+	}
 	for name, s := range map[string]string{
-		"words and a part":     strings.Repeat("a ", 1<<19-5) + "(feat. x)",
-		"artists with parts":   strings.Repeat("a, b (feat. c) ", (1<<20)/15),
-		"unbracketed parts":    "a" + strings.Repeat(" feat. b", 1<<17),
-		"words without a part": strings.Repeat("a ", 1<<19),
+		"distinct names and a part": distinct.String() + "(feat. x)",
+		"words and a part":          strings.Repeat("a ", 1<<19-5) + "(feat. x)",
+		"artists with parts":        strings.Repeat("a, b (feat. c) ", (1<<20)/15),
+		"unbracketed parts":         "a" + strings.Repeat(" feat. b", 1<<17),
+		"words without a part":      strings.Repeat("a ", 1<<19),
 	} {
 		r := credits.DefaultRules()
 		var before, after runtime.MemStats

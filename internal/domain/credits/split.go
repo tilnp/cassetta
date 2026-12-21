@@ -43,12 +43,14 @@ func (r Rules) Split(raw string) []string {
 	}
 	// What is left has its spaces collapsed, so a separator that ended raw lost its trailing space: "Alpha (feat.
 	// Hush), Beta, " leaves "Alpha, Beta,". Not at the start, where a leading "feat. A" stays a name.
-	names := r.splitter().split(rest + " ")
-	fs := r.featRules().splitter() // once, not for every part: a name may hold thousands
+	// Every split adds to one list, each name folded once: a name may hold thousands of artists and parts.
+	d := newDeduper()
+	r.splitter().splitInto(&d, rest+" ")
+	fs := r.featRules().splitter() // once, not for every part
 	for _, f := range feats {
-		names = append(names, fs.split(edged(f))...)
+		fs.splitInto(&d, edged(f))
 	}
-	return dedupe(names)
+	return d.out
 }
 
 // edged is a feat. part's name with a space at either end. The name is trimmed, and a part may have been cut from
@@ -79,8 +81,19 @@ func (r Rules) splitter() splitter {
 
 // split is Split without the feat. parts: raw split on the separators, never-split names kept whole.
 func (sp splitter) split(raw string) []string {
+	d := newDeduper()
+	sp.splitInto(&d, raw)
+	if len(d.out) > 0 {
+		return d.out
+	}
+	return []string{strings.TrimSpace(raw)}
+}
+
+// splitInto adds raw's names, split as split does, to d. When none is a name, raw trimmed is one, unless it is
+// blank.
+func (sp splitter) splitInto(d *deduper, raw string) {
 	segs := sp.r.segments(raw)
-	var parts []string
+	named := false
 	for i := 0; i < len(segs); {
 		end := i
 		for j := i + 1; j < min(len(segs), i+sp.span); j++ {
@@ -88,13 +101,34 @@ func (sp splitter) split(raw string) []string {
 				end = j
 			}
 		}
-		parts = append(parts, raw[segs[i][0]:segs[end][1]])
+		named = d.add(raw[segs[i][0]:segs[end][1]]) || named
 		i = end + 1
 	}
-	if names := dedupe(parts); len(names) > 0 {
-		return names
+	if !named {
+		d.add(raw)
 	}
-	return []string{strings.TrimSpace(raw)}
+}
+
+// deduper collects names trimmed, without empty ones, keeping the first of each identity fold.
+type deduper struct {
+	out  []string
+	seen map[string]bool
+}
+
+func newDeduper() deduper { return deduper{seen: map[string]bool{}} }
+
+// add adds n trimmed unless its fold is empty or seen, and returns whether it is a name (a fold not empty).
+func (d *deduper) add(n string) bool {
+	n = strings.TrimSpace(n)
+	k := keys.Fold(n)
+	if k == "" {
+		return false
+	}
+	if !d.seen[k] {
+		d.seen[k] = true
+		d.out = append(d.out, n)
+	}
+	return true
 }
 
 // maxLBNameParts bounds the LB names that are suggested: a name of more parts is ignored, so a crafted LB list
