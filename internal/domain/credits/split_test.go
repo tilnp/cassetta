@@ -230,6 +230,7 @@ func TestSplitNestedFeatParts(t *testing.T) {
 	checkSplit(t, credits.DefaultRules(), map[string][]string{
 		"Alpha (feat. Beta (feat. Hush))":   {"Alpha", "Beta", "Hush"},
 		"Alpha (feat. Beta [ft. Hush & C])": {"Alpha", "Beta", "Hush", "C"},
+		"Alpha feat. Beta feat. (Hush)":     {"Alpha", "Beta", "Hush"}, // a bracketed name after another part
 	})
 	r := credits.DefaultRules()
 	if got := r.TitleFeats([]string{"A (feat. B (feat. Hush))"}); !slices.Equal(got, []string{"A", "B", "Hush"}) {

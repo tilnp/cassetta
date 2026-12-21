@@ -17,7 +17,7 @@ func FuzzFeats(f *testing.F) {
 	}
 	for _, s := range []string{
 		"  feat. Hidden", "Song feat. ()", "(feat. (feat. X))", "Song feat. A feat. B", "a feat. b\u00a0\u00a0(x)",
-		"(feat. X) - (feat. Y) - Song", "Song (feat. A [Remix feat. B] & C)", "（feat. X", "x)feat. y]", "feat.(",
+		"(feat. X) - (feat. Y) - Song", "Song (feat. A [Remix feat. B] & C)", "（feat. X", "x)feat. y]", "feat.(", "Song feat. A feat. (X)", "feat. A feat. (X) feat. [Y]",
 	} {
 		f.Add(s)
 	}

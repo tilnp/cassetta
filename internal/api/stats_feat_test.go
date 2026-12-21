@@ -31,6 +31,10 @@ var hiddenFeatListens = [][3]string{
 	{"Visible", "Nine (feat. Other (feat. Hidden))", "Nine (feat. Other (feat. Hidden))"},
 	{"Visible", "Ten [Club Mix ft. Other （feat.Hidden）]", "Ten [Club Mix ft. Other （feat.Hidden）]"},
 	{"Visible", "(feat. Other) - (feat. Hidden) - Eleven", "(feat. Other) - (feat. Hidden) - Eleven"},
+	// A bracketed name after another part (A5 re-review).
+	{"Visible", "Sixteen feat. Other feat. (Hidden)", "Sixteen feat. Other feat. (Hidden)"},
+	{"Visible", "feat. Other feat. (Hidden)", "feat. Other feat. (Hidden)"},
+	{"Alpha feat. Beta feat. (Hidden)", "Seventeen", "LP 17"},
 	// The A11 forms in an artist name; the release artist is the album artist.
 	{"Alpha (feat. Hidden)", "Twelve", "LP 12"},
 	{"Alpha [feat. Hidden]", "Thirteen", "LP 13"},
