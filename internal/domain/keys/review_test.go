@@ -297,6 +297,11 @@ func TestUnbracketedPartInsideABracketedOne(t *testing.T) {
 		{in: "Song (feat. Hidden ft. Other - Remix)", key: "song", feats: []string{"Hidden", "Other - Remix"}},
 		{in: "Song (feat. Hidden ft. Other (Live", key: "song", feats: []string{"Hidden", "Other (Live"}},
 		{in: "Song [feat. Hidden featuring Other [Live]] (Remix)", key: "song (remix)", feats: []string{"Hidden", "Other [Live]"}},
+		// A group a part takes as its name holds names too (fourth re-review).
+		{in: "Song feat. (Hidden ft. Other (Live))", key: "song", feats: []string{"Hidden", "Other (Live)"}},
+		{in: "Song feat. (Hidden ft. Other - Remix)", key: "song", feats: []string{"Hidden", "Other - Remix"}},
+		{in: "Song feat. [Hidden ft. Other [Live]] (Edit)", key: "song (edit)", feats: []string{"Hidden", "Other [Live]"}},
+		{in: "Song feat. A feat. (Hidden ft. Other (Live))", key: "song", feats: []string{"A", "Hidden", "Other (Live)"}},
 		// Outside a part a title keeps its tails.
 		{in: "Song feat. Hidden ft. Other (Live)", key: "song (live)", feats: []string{"Hidden", "Other"}},
 		{in: "Song (Remix feat. A (Live))", key: "song (remix (live))", feats: []string{"A"}},

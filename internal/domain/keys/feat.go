@@ -218,8 +218,9 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		cands = append(cands, cand{off(leading[0]), stop[leading[1]], off(leading[1]), stop[leading[1]], off(leading[0]), true})
 	}
 	// Inside a bracketed part all is names, so an unbracketed part there ends as in an artist name, at the end of its
-	// group, not at a title's tail: "(feat. Hidden ft. Other (Live))" names Hidden and "Other (Live)". The bracketed
-	// parts come first in cands, by their opening bracket; they nest or are apart, so a start is inside one when one
+	// group, not at a title's tail: "(feat. Hidden ft. Other (Live))" names Hidden and "Other (Live)". So does one
+	// inside a group a part takes as its name ("feat. (Hidden ft. Other (Live))"). The bracketed parts come first in
+	// cands, by their opening bracket; they and the taken groups nest or are apart, so a start is inside one when one
 	// that opened before it ends after it.
 	bracketed := cands[:n]
 	next, reach := 0, 0
@@ -230,6 +231,8 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		end := stop[st.name]
 		if mode == forName || st.word < reach {
 			end = off(enclosing(st.name))
+		} else if g, ok := opens(int(end)); ok && strings.TrimLeftFunc(s[st.name:end], unicode.IsSpace) == "" {
+			reach = max(reach, g.to) // it names nobody before the group, so it takes it (below)
 		}
 		cands = append(cands, cand{off(st.from), end, off(st.name), end, off(st.word), true})
 	}
