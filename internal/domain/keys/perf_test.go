@@ -1,6 +1,7 @@
 package keys_test
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +52,33 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 		case <-done:
 		case <-time.After(10 * time.Second):
 			t.Fatalf("%s: no key within 10 s", name)
+		}
+	}
+}
+
+// TestHugeTitlesBoundedMemory: the feat. parser's memory stays a small multiple of a title's length, so a 1 MiB
+// import line made of brackets can't take hundreds of MiB (ADR-0018; the A5 re-review measured 494 MiB for 1 MiB of
+// "(", every group kept at any depth). Counted as bytes allocated, which is deterministic; nothing runs alongside, as
+// the package's tests aren't parallel.
+func TestHugeTitlesBoundedMemory(t *testing.T) {
+	const limit = 64 << 20
+	for name, s := range map[string]string{
+		"opening brackets":           strings.Repeat("(", 1<<20),
+		"fullwidth opening brackets": strings.Repeat("（", 1<<18),
+		"square brackets":            strings.Repeat("[", 1<<20),
+	} {
+		for fn, f := range map[string]func(){
+			"Track":        func() { keys.Track(s) },
+			"WithoutFeats": func() { keys.WithoutFeats(s) },
+			"NameFeats":    func() { keys.NameFeats(s) },
+		} {
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			f()
+			runtime.ReadMemStats(&after)
+			if n := after.TotalAlloc - before.TotalAlloc; n > limit {
+				t.Errorf("%s of %s allocates %d MiB, want at most %d MiB", fn, name, n>>20, limit>>20)
+			}
 		}
 	}
 }
