@@ -1,7 +1,5 @@
 package keys
 
-import "strings"
-
 // WithoutFeats is a title (a track's or a release's) without its feat. parts, the parts Track strips for crediting: the
 // form a guest sees, so a title never names an artist the credit leaves out (ADR-0012 amendment). The submitted
 // spelling is kept where it can be (withoutParts). Unlike the key, it also drops a leading unbracketed "feat." or
@@ -39,12 +37,15 @@ func withoutParts(s string, mode featMode) (string, []string) {
 	if len(feats) == 0 {
 		return s, nil
 	}
-	cleaned := strings.Join(strings.Fields(rest), " ")
-	if c == s {
-		return cleaned, feats // the raw cut would be the same
+	cleaned := collapseSpaces(rest)
+	if c == s || collapseSpaces(s) == c {
+		// The raw s differs from the cleaned one in its white space at most, which raw's collapse turns back into the
+		// cleaned s's: a raw cut that cleans to cleaned is cleaned. Not cut again, so a name ending in a space isn't
+		// parsed twice (A5 re-review pass 5).
+		return cleaned, feats
 	}
 	raw, _ := cutFeats(s, mode)
-	if raw := strings.Join(strings.Fields(raw), " "); clean(raw) == cleaned {
+	if raw := collapseSpaces(raw); clean(raw) == cleaned {
 		return raw, feats
 	}
 	return cleaned, feats

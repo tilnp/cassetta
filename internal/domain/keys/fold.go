@@ -42,7 +42,44 @@ func clean(s string) string {
 		}
 		return r
 	}, s)
-	return strings.Join(strings.FieldsFunc(s, unicode.IsSpace), " ")
+	return collapseSpaces(s)
+}
+
+// collapseSpaces is s trimmed, each run of white space one ASCII space. Without a list of its words, so a word-heavy
+// name costs one copy, and none when s is collapsed already.
+func collapseSpaces(s string) string {
+	collapsed, space := true, true // a space at the start isn't collapsed
+	for _, r := range s {
+		if unicode.IsSpace(r) {
+			if space || r != ' ' {
+				collapsed = false
+				break
+			}
+			space = true
+		} else {
+			space = false
+		}
+	}
+	if collapsed && !space || s == "" {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	gap := false
+	for i := 0; i < len(s); {
+		r, w := utf8.DecodeRuneInString(s[i:])
+		if unicode.IsSpace(r) {
+			gap = b.Len() > 0
+		} else {
+			if gap {
+				b.WriteByte(' ')
+				gap = false
+			}
+			b.WriteString(s[i : i+w])
+		}
+		i += w
+	}
+	return b.String()
 }
 
 // lower lower-cases s, maps final sigma to sigma (as case folding does: "ΣΊΣΥΦΟΣ" and "Σίσυφος" are one word) and

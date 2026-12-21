@@ -39,14 +39,14 @@ func DefaultRules() Rules {
 func (r Rules) Split(raw string) []string {
 	rest, feats := keys.NameFeats(raw)
 	if len(feats) == 0 {
-		return r.splitSeparators(rest)
+		return r.splitter().split(rest)
 	}
 	// What is left has its spaces collapsed, so a separator that ended raw lost its trailing space: "Alpha (feat.
 	// Hush), Beta, " leaves "Alpha, Beta,". Not at the start, where a leading "feat. A" stays a name.
-	names := r.splitSeparators(rest + " ")
-	fr := r.featRules()
+	names := r.splitter().split(rest + " ")
+	fs := r.featRules().splitter() // once, not for every part: a name may hold thousands
 	for _, f := range feats {
-		names = append(names, fr.splitSeparators(edged(f))...)
+		names = append(names, fs.split(edged(f))...)
 	}
 	return dedupe(names)
 }
@@ -56,24 +56,35 @@ func (r Rules) Split(raw string) []string {
 // back, the separator still separates: "Hush," and "Hush &" are Hush (A5 re-review).
 func edged(name string) string { return " " + name + " " }
 
-// splitSeparators is Split without the feat. parts: raw split on the separators, never-split names kept whole.
-func (r Rules) splitSeparators(raw string) []string {
-	segs := r.segments(raw)
-	// A never-split name spans at most as many parts as its longest entry has, so the look-ahead is bounded by
-	// that, which keeps the work linear in the input even for a huge string.
-	never := map[string]bool{}
-	span := 0
+// splitter splits on a rule set's separators, its never-split names read once (r.splitter).
+type splitter struct {
+	r     Rules
+	never map[string]bool // the never-split names' folds
+	span  int             // the most parts a never-split name has
+}
+
+// splitter reads r's never-split names for split. A never-split name spans at most as many parts as its longest
+// entry has, so split's look-ahead is bounded by that, which keeps the work linear in the input even for a huge
+// string.
+func (r Rules) splitter() splitter {
+	sp := splitter{r: r, never: map[string]bool{}}
 	for _, n := range r.NeverSplit {
 		if k := keys.Fold(n); k != "" {
-			never[k] = true
-			span = max(span, len(r.segments(n)))
+			sp.never[k] = true
+			sp.span = max(sp.span, len(r.segments(n)))
 		}
 	}
+	return sp
+}
+
+// split is Split without the feat. parts: raw split on the separators, never-split names kept whole.
+func (sp splitter) split(raw string) []string {
+	segs := sp.r.segments(raw)
 	var parts []string
 	for i := 0; i < len(segs); {
 		end := i
-		for j := i + 1; j < min(len(segs), i+span); j++ {
-			if never[keys.Fold(raw[segs[i][0]:segs[j][1]])] {
+		for j := i + 1; j < min(len(segs), i+sp.span); j++ {
+			if sp.never[keys.Fold(raw[segs[i][0]:segs[j][1]])] {
 				end = j
 			}
 		}
