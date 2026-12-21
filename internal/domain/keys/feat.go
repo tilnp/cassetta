@@ -29,22 +29,40 @@ func featInline(s string) [][2]int {
 			w = len("）")
 		}
 		if w > 0 {
-			t := s[i+w:]
-			for _, word := range []string{"feat.", "ft.", "featuring"} {
-				if len(t) >= len(word) && strings.EqualFold(t[:len(word)], word) {
-					out = append(out, [2]int{i, i + w + len(word)})
-					i += w + len(word)
-					w = 0
-					break
-				}
-			}
-			if w == 0 {
+			if n := inlineWord(s[i+w:]); n > 0 {
+				out = append(out, [2]int{i, i + w + n})
+				i += w + n
 				continue
 			}
 		}
 		i++
 	}
 	return out
+}
+
+// inlineWord returns the length of the word an unbracketed feat. part starts with at the start of t, "feat.", "ft."
+// or "featuring" in any case, or 0. Whether "ft." and "featuring" have their space is checked apart.
+func inlineWord(t string) int {
+	for _, word := range []string{"feat.", "ft.", "featuring"} {
+		if len(t) >= len(word) && strings.EqualFold(t[:len(word)], word) {
+			return len(word)
+		}
+	}
+	return 0
+}
+
+// runsIntoAWord reports whether the feat. word s[from:to] is "feat.", which may run into the name, and another feat.
+// word starts right after it: "feat.feat.X" is a part naming a part naming X, as "feat. feat. X" is. It returns
+// where that word ends.
+func runsIntoAWord(s string, from, to int) (int, bool) {
+	if to-from != len("feat.") || !strings.EqualFold(s[from:to], "feat.") {
+		return 0, false
+	}
+	n := inlineWord(s[to:])
+	if n == 0 || n != len("feat.") && (to+n == len(s) || s[to+n] != ' ') {
+		return 0, false // "ft." and "featuring" need a space
+	}
+	return to + n, true
 }
 
 // featWord returns the end of the feat. word that starts a bracketed feat. part, the group's content with its leading
@@ -137,19 +155,10 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 			n++
 		}
 	}
+	// The unbracketed parts' starts: where the part starts, its feat. word and its name.
+	type start struct{ from, word, name int }
 	inline := featInline(s)
-	cands := make([]cand, 0, n+len(inline)+1)
-	for k := range gs.list {
-		g := gs.get(k)
-		if start, end, ok := featGroup(g); ok {
-			cands = append(cands, cand{off(g.from), off(g.to), off(end), off(g.to - g.close), off(start), false})
-		}
-	}
-	stop := stops(s)
-	enclosing := gs.enclosing() // forName: where the group an unbracketed part is in ends
-	if m := featLeading.FindStringIndex(s); mode == forDisplay && m != nil {
-		cands = append(cands, cand{off(m[0]), stop[m[1]], off(m[1]), stop[m[1]], off(m[0]), true})
-	}
+	starts := make([]start, 0, len(inline))
 	for _, m := range inline {
 		word := m[0] + 1 // after the space
 		if _, w := bracketAt(s, m[0]); w > 0 {
@@ -159,11 +168,53 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		if m[1]-word != len("feat.") && (m[1] == len(s) || s[m[1]] != ' ') {
 			continue // "ft." and "featuring" need a space: "Ft.Worth"
 		}
-		end := stop[m[1]]
-		if mode == forName {
-			end = off(enclosing(m[1]))
+		starts = append(starts, start{m[0], word, m[1]})
+	}
+	var leading []int
+	if m := featLeading.FindStringIndex(s); mode == forDisplay && m != nil {
+		leading = m
+	}
+	// A word run into another starts a part there too ("feat.feat.X"), which may run into the next.
+	var chained []start
+	chain := func(from, to int) {
+		for {
+			end, ok := runsIntoAWord(s, from, to)
+			if !ok {
+				return
+			}
+			chained = append(chained, start{to, to, end})
+			from, to = to, end
 		}
-		cands = append(cands, cand{off(m[0]), end, off(m[1]), end, off(word), true})
+	}
+	cands := make([]cand, 0, n+len(starts)+1)
+	for k := range gs.list {
+		g := gs.get(k)
+		if start, end, ok := featGroup(g); ok {
+			cands = append(cands, cand{off(g.from), off(g.to), off(end), off(g.to - g.close), off(start), false})
+			chain(start, end)
+		}
+	}
+	if leading != nil {
+		chain(leading[1]-len("feat."), leading[1])
+	}
+	for _, st := range starts {
+		chain(st.word, st.name)
+	}
+	if len(chained) > 0 {
+		starts = append(starts, chained...)
+		slices.SortFunc(starts, func(x, y start) int { return x.from - y.from })
+	}
+	stop := stops(s)
+	enclosing := gs.enclosing() // forName: where the group an unbracketed part is in ends
+	if leading != nil {
+		cands = append(cands, cand{off(leading[0]), stop[leading[1]], off(leading[1]), stop[leading[1]], off(leading[0]), true})
+	}
+	for _, st := range starts {
+		end := stop[st.name]
+		if mode == forName {
+			end = off(enclosing(st.name))
+		}
+		cands = append(cands, cand{off(st.from), end, off(st.name), end, off(st.word), true})
 	}
 	slices.SortStableFunc(cands, func(x, y cand) int { return int(x.from) - int(y.from) })
 	// The parts as a tree, in title order: stack holds the parts that contain the current one, innermost last.

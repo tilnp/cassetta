@@ -260,6 +260,13 @@ func TestRepeatedFeatWord(t *testing.T) {
 		{in: "Song ft. ft. Hidden", key: "song", feats: []string{"Hidden"}},
 		{in: "Song featuring featuring Hidden", key: "song", feats: []string{"Hidden"}},
 		{in: "Song feat. feat. (Hidden)", key: "song", feats: []string{"Hidden"}},
+		// "feat." runs into the name, so the word after it starts a part too (second re-review).
+		{in: "Song (feat.feat.Hidden)", key: "song", feats: []string{"Hidden"}},
+		{in: "Song feat.feat.Hidden", key: "song", feats: []string{"Hidden"}},
+		{in: "Song feat.feat.feat.Hidden", key: "song", feats: []string{"Hidden"}},
+		{in: "Song (feat.ft. Hidden)", key: "song", feats: []string{"Hidden"}},
+		{in: "Song (feat.featuring Hidden)", key: "song", feats: []string{"Hidden"}},
+		{in: "Song (feat.ft.Worth)", key: "song", feats: []string{"ft.Worth"}}, // "ft." needs its space
 		// Still one word, one part.
 		{in: "Song ( feat. Hidden )", key: "song", feats: []string{"Hidden"}},
 		{in: "Song ft.Worth", key: "song ft.worth"},
@@ -269,12 +276,14 @@ func TestRepeatedFeatWord(t *testing.T) {
 			t.Errorf("WithoutFeats(%q) = %q, want Song", in, got)
 		}
 	}
-	for _, in := range []string{"feat. feat. Hidden", "  feat. Hidden", "featuring ft. Hidden"} {
+	for _, in := range []string{"feat. feat. Hidden", "  feat. Hidden", "featuring ft. Hidden", "feat.feat.Hidden"} {
 		if got := keys.WithoutFeats(in); got != "" {
 			t.Errorf("WithoutFeats(%q) = %q, want nothing", in, got)
 		}
 	}
-	if rest, feats := keys.NameFeats("Alpha feat. feat. Hush"); rest != "Alpha" || !slices.Equal(feats, []string{"Hush"}) {
-		t.Errorf("NameFeats = %q, %q; want Alpha, [Hush]", rest, feats)
+	for _, in := range []string{"Alpha feat. feat. Hush", "Alpha feat.feat.Hush", "Alpha (feat.feat.Hush)"} {
+		if rest, feats := keys.NameFeats(in); rest != "Alpha" || !slices.Equal(feats, []string{"Hush"}) {
+			t.Errorf("NameFeats(%q) = %q, %q; want Alpha, [Hush]", in, rest, feats)
+		}
 	}
 }
