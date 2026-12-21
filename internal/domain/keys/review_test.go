@@ -287,3 +287,21 @@ func TestRepeatedFeatWord(t *testing.T) {
 		}
 	}
 }
+
+// TestUnbracketedPartInsideABracketedOne: inside a bracketed part all is names, so an unbracketed part there runs to
+// the end of its group, as in an artist name, not to a title's tail; the tail stays with its name (third re-review:
+// "(feat. Hidden ft. Other (Live))" credited an artist "Hidden (Live)", main Hidden and "Other (Live)").
+func TestUnbracketedPartInsideABracketedOne(t *testing.T) {
+	checkTrack(t, []trackCase{
+		{in: "Song (feat. Hidden ft. Other (Live))", key: "song", feats: []string{"Hidden", "Other (Live)"}},
+		{in: "Song (feat. Hidden ft. Other - Remix)", key: "song", feats: []string{"Hidden", "Other - Remix"}},
+		{in: "Song (feat. Hidden ft. Other (Live", key: "song", feats: []string{"Hidden", "Other (Live"}},
+		{in: "Song [feat. Hidden featuring Other [Live]] (Remix)", key: "song (remix)", feats: []string{"Hidden", "Other [Live]"}},
+		// Outside a part a title keeps its tails.
+		{in: "Song feat. Hidden ft. Other (Live)", key: "song (live)", feats: []string{"Hidden", "Other"}},
+		{in: "Song (Remix feat. A (Live))", key: "song (remix (live))", feats: []string{"A"}},
+	})
+	if got := keys.WithoutFeats("Song (feat. Hidden ft. Other (Live)) - Edit"); got != "Song - Edit" {
+		t.Errorf("WithoutFeats = %q, want Song - Edit", got)
+	}
+}

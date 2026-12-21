@@ -53,6 +53,9 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 		"a chain of feat. words": func() string {
 			return keys.WithoutFeats("Song feat." + strings.Repeat("feat.", 200_000) + "X (" + strings.Repeat("feat.", 10_000))
 		},
+		"inline parts inside a bracketed one": func() string {
+			return keys.Track("Song (feat. a" + strings.Repeat(" ft. b (x)", 90_000) + ")").Key
+		},
 		"many bracket tags": func() string { return keys.Release("A" + strings.Repeat(" (Deluxe)", 110_000)) },
 	}
 	for name, f := range cases {

@@ -217,9 +217,18 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 	if leading != nil {
 		cands = append(cands, cand{off(leading[0]), stop[leading[1]], off(leading[1]), stop[leading[1]], off(leading[0]), true})
 	}
+	// Inside a bracketed part all is names, so an unbracketed part there ends as in an artist name, at the end of its
+	// group, not at a title's tail: "(feat. Hidden ft. Other (Live))" names Hidden and "Other (Live)". The bracketed
+	// parts come first in cands, by their opening bracket; they nest or are apart, so a start is inside one when one
+	// that opened before it ends after it.
+	bracketed := cands[:n]
+	next, reach := 0, 0
 	for _, st := range starts {
+		for ; next < len(bracketed) && int(bracketed[next].from) < st.word; next++ {
+			reach = max(reach, int(bracketed[next].to))
+		}
 		end := stop[st.name]
-		if mode == forName {
+		if mode == forName || st.word < reach {
 			end = off(enclosing(st.name))
 		}
 		cands = append(cands, cand{off(st.from), end, off(st.name), end, off(st.word), true})
