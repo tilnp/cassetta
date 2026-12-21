@@ -2,6 +2,7 @@ package keys_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/keys"
@@ -119,5 +120,25 @@ func TestNameFeatsRunToTheNamesEnd(t *testing.T) {
 	// A title still stops at its tails.
 	if k := keys.Track("Song feat. Hush (Live)"); k.Key != "song (live)" || !slices.Equal(k.Feats, []string{"Hush"}) {
 		t.Errorf("Track = %+v, want song (live), [Hush]", k)
+	}
+}
+
+// A title longer than 64 KiB, no real one, keeps its submitted spelling only without feat. parts: with them it is
+// shown cleaned, parsed once, so its memory stays bounded (ADR-0018; A5 re-review pass 6). Up to it the spelling stays.
+func TestWithoutFeatsHugeTitleCleaned(t *testing.T) {
+	for _, tc := range []struct {
+		n    int
+		want string
+	}{
+		{64<<10 - len("Don’t  (feat. X)"), "Don’t"},
+		{64<<10 - len("Don’t  (feat. X)") + 1, "Don't"},
+	} {
+		pad := strings.Repeat("a", tc.n)
+		if got, want := keys.WithoutFeats(pad+" Don’t (feat. X)"), pad+" "+tc.want; got != want {
+			t.Errorf("WithoutFeats of a %d-byte title ends %q, want %q", len(pad)+len(" Don’t (feat. X)"), got[len(pad):], want[len(pad):])
+		}
+	}
+	if s := strings.Repeat("a", 1<<20) + " Don’t"; keys.WithoutFeats(s) != s {
+		t.Error("WithoutFeats of a huge title without parts changed it, want it as is")
 	}
 }
