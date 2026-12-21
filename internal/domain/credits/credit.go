@@ -53,13 +53,13 @@ func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts
 	}
 }
 
-// TitleFeats splits a title's raw feat. parts into names: the separators plus " & ", with the never-split list
-// applied, deduped by fold. No parts, or only blank ones, give nil.
+// TitleFeats splits a title's raw feat. parts into names: the separators plus " & ", also at a part's edge (edged),
+// with the never-split list applied, deduped by fold. No parts, or only blank ones, give nil.
 func (r Rules) TitleFeats(parts []string) []string {
 	fr := r.featRules()
 	var names []string
 	for _, p := range parts {
-		names = append(names, fr.Split(p)...)
+		names = append(names, fr.Split(edged(p))...)
 	}
 	return dedupe(names)
 }

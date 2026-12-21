@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/keys"
 )
 
 func checkSplit(t *testing.T, r credits.Rules, cases map[string][]string) {
@@ -235,5 +236,32 @@ func TestSplitNestedFeatParts(t *testing.T) {
 	r := credits.DefaultRules()
 	if got := r.TitleFeats([]string{"A (feat. B (feat. Hush))"}); !slices.Equal(got, []string{"A", "B", "Hush"}) {
 		t.Errorf("TitleFeats = %q, want [A B Hush]", got)
+	}
+}
+
+// TestSplitSeparatorAtANameEdge: a feat. part's name is trimmed, and where a part was cut from it, so a separator at
+// its edge has lost its outer space; it still separates (A5 re-review: "Hush," and "Hidden &" were artists of their
+// own, shown to guests with Hush or Hidden hidden; main split them).
+func TestSplitSeparatorAtANameEdge(t *testing.T) {
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Alpha feat. Hush, ":               {"Alpha", "Hush"},
+		"Alpha, Beta feat. Hush, ":         {"Alpha", "Beta", "Hush"},
+		"Alpha ft. Hush, ":                 {"Alpha", "Hush"},
+		"Alpha featuring Hush, ":           {"Alpha", "Hush"},
+		"Alpha feat. Hush feat. ":          {"Alpha", "Hush"},
+		"Alpha feat. Hush ft. ":            {"Alpha", "Hush"},
+		"Alpha (feat. Hush & (feat. Cee))": {"Alpha", "Hush", "Cee"},
+		"Alpha (feat. (feat. Cee) & Hush)": {"Alpha", "Hush", "Cee"},
+	})
+	r := credits.DefaultRules()
+	for title, want := range map[string][]string{
+		"Song (feat. Hidden & (feat. Other))": {"Hidden", "Other"},
+		"Song (feat. Hidden, (feat. Other))":  {"Hidden", "Other"},
+		"Song (feat. (feat. Other) & Hidden)": {"Hidden", "Other"},
+		"Song (feat. Hush, )":                 {"Hush"},
+	} {
+		if got := r.TitleFeats(keys.Track(title).Feats); !slices.Equal(got, want) {
+			t.Errorf("TitleFeats of %q = %q, want %q", title, got, want)
+		}
 	}
 }

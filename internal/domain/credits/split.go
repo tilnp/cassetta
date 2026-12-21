@@ -44,10 +44,15 @@ func (r Rules) Split(raw string) []string {
 	}
 	fr := r.featRules()
 	for _, f := range feats {
-		names = append(names, fr.splitSeparators(f)...)
+		names = append(names, fr.splitSeparators(edged(f))...)
 	}
 	return dedupe(names)
 }
+
+// edged is a feat. part's name with a space at either end. The name is trimmed, and a part may have been cut from
+// it ("Hush & (feat. Cee)" names "Hush &" and "Cee"), so a separator at its edge has lost its outer space; with it
+// back, the separator still separates: "Hush," and "Hush &" are Hush (A5 re-review).
+func edged(name string) string { return " " + name + " " }
 
 // splitSeparators is Split without the feat. parts: raw split on the separators, never-split names kept whole.
 func (r Rules) splitSeparators(raw string) []string {
