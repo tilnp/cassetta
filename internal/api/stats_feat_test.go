@@ -38,6 +38,9 @@ var hiddenFeatListens = [][3]string{
 	// A repeated feat. word (A5 re-review).
 	{"Visible", "Eighteen feat. feat. Hidden", "Eighteen feat. feat. Hidden"},
 	{"Visible", "Nineteen (feat. ft. Hidden)", "Nineteen (feat. ft. Hidden)"},
+	// A separator at a name's edge (A5 re-review).
+	{"Visible", "Twenty (feat. Hidden & (feat. Other))", "Twenty (feat. Hidden & (feat. Other))"},
+	{"Alpha feat. Hidden, ", "Twenty-one", "LP 21"},
 	// The A11 forms in an artist name; the release artist is the album artist.
 	{"Alpha (feat. Hidden)", "Twelve", "LP 12"},
 	{"Alpha [feat. Hidden]", "Thirteen", "LP 13"},
