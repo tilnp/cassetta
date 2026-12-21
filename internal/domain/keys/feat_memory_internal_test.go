@@ -18,6 +18,7 @@ func TestCutFeatsBoundedMemory(t *testing.T) {
 		"parts in every group":  strings.Repeat("( feat. x", 1<<17),
 		"closed part groups":    strings.Repeat("(feat. x) ", 1<<17),
 		"inline parts":          "a" + strings.Repeat(" feat. b", 1<<17),
+		"dense inline parts":    strings.Repeat(" ft.", 1<<18),
 	} {
 		for _, mode := range []featMode{forKey, forDisplay, forName} {
 			var before, after runtime.MemStats

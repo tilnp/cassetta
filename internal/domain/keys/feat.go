@@ -19,7 +19,16 @@ var featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring )`)
 // as the regexp `(?i)(?:[ )\]]|）|］)(?:feat\.|ft\.|featuring)` finds them. The space "ft." and "featuring" need is
 // checked apart, so that it can start the next part: "ft. ft. X". Not a regexp: a title may hold a hundred thousand.
 func featInline(s string) [][2]int {
-	var out [][2]int
+	// Counted first, so the list is allocated once: a title may hold a quarter of a million (" ft." × 2^18).
+	n := 0
+	scanInline(s, func(int, int) { n++ })
+	out := make([][2]int, 0, n)
+	scanInline(s, func(from, to int) { out = append(out, [2]int{from, to}) })
+	return out
+}
+
+// scanInline calls found with each of featInline's matches, in order.
+func scanInline(s string, found func(from, to int)) {
 	for i := 0; i < len(s); {
 		w := 0
 		switch {
@@ -30,14 +39,13 @@ func featInline(s string) [][2]int {
 		}
 		if w > 0 {
 			if n := inlineWord(s[i+w:]); n > 0 {
-				out = append(out, [2]int{i, i + w + n})
+				found(i, i+w+n)
 				i += w + n
 				continue
 			}
 		}
 		i++
 	}
-	return out
 }
 
 // inlineWord returns the length of the word an unbracketed feat. part starts with at the start of t, "feat.", "ft."
@@ -225,7 +233,7 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		children                   []int32 // the parts directly inside it, by index
 	}
 	nodes := make([]node, 0, len(cands))
-	var stack []int32
+	stack := make([]int32, 0, len(cands))
 	var top []int32 // the outermost parts
 	trimEnd := spaceTrimmedEnds(s)
 	for _, c := range cands {
