@@ -204,8 +204,20 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		if leading != nil {
 			follow(leading[1]-len("feat."), leading[1])
 		}
+		// A start whose word a bracketed or the leading part begins with ("( feat.feat.X") has its chain already.
+		k := 0
 		for _, st := range starts[:own:own] {
-			follow(st.word, st.name)
+			same := leading != nil && st.word == leading[1]-len("feat.") && st.name == leading[1]
+			for ; !same && k < len(gs.list); k++ {
+				start, end, ok := featGroup(gs.get(k))
+				if ok && start >= st.word {
+					same = start == st.word && end == st.name
+					break
+				}
+			}
+			if !same {
+				follow(st.word, st.name)
+			}
 		}
 	}
 	chained := 0
