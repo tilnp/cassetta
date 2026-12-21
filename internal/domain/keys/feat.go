@@ -178,39 +178,49 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 		}
 		starts = append(starts, start{m[0], word, m[1]})
 	}
+	own := len(starts) // the chained starts follow
 	var leading []int
 	if m := featLeading.FindStringIndex(s); mode == forDisplay && m != nil {
 		leading = m
 	}
-	// A word run into another starts a part there too ("feat.feat.X"), which may run into the next.
-	var chained []start
-	chain := func(from, to int) {
-		for {
-			end, ok := runsIntoAWord(s, from, to)
-			if !ok {
-				return
+	// A word run into another starts a part there too ("feat.feat.X"), which may run into the next. They are
+	// counted first, so each list is allocated once.
+	chains := func(found func(start)) {
+		follow := func(from, to int) {
+			for {
+				end, ok := runsIntoAWord(s, from, to)
+				if !ok {
+					return
+				}
+				found(start{to, to, end})
+				from, to = to, end
 			}
-			chained = append(chained, start{to, to, end})
-			from, to = to, end
 		}
+		for k := range gs.list {
+			if start, end, ok := featGroup(gs.get(k)); ok {
+				follow(start, end)
+			}
+		}
+		if leading != nil {
+			follow(leading[1]-len("feat."), leading[1])
+		}
+		for _, st := range starts[:own:own] {
+			follow(st.word, st.name)
+		}
+	}
+	chained := 0
+	chains(func(start) { chained++ })
+	if chained > 0 {
+		starts = slices.Grow(starts, chained)
+		chains(func(st start) { starts = append(starts, st) })
+		slices.SortFunc(starts, func(x, y start) int { return x.from - y.from })
 	}
 	cands := make([]cand, 0, n+len(starts)+1)
 	for k := range gs.list {
 		g := gs.get(k)
 		if start, end, ok := featGroup(g); ok {
 			cands = append(cands, cand{off(g.from), off(g.to), off(end), off(g.to - g.close), off(start), false})
-			chain(start, end)
 		}
-	}
-	if leading != nil {
-		chain(leading[1]-len("feat."), leading[1])
-	}
-	for _, st := range starts {
-		chain(st.word, st.name)
-	}
-	if len(chained) > 0 {
-		starts = append(starts, chained...)
-		slices.SortFunc(starts, func(x, y start) int { return x.from - y.from })
 	}
 	stop := stops(s)
 	enclosing := gs.enclosing() // forName: where the group an unbracketed part is in ends
