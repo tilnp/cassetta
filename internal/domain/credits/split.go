@@ -96,39 +96,50 @@ func (r Rules) SplitSuggestions(raw string, mb []MBArtist) []string {
 	if len(dedupe(r.Overrides[raw])) > 0 {
 		return nil
 	}
-	return r.suggest(raw, lbNames(mb))
+	return r.suggest(raw, r.lbIndex(lbNames(mb)))
 }
 
-// suggest returns, in LB's first spelling and in order of appearance, the LB names of 2 to maxLBNameParts parts
-// that appear in raw as whole separator-delimited parts (by identity fold) and that the never-split list doesn't
-// hold yet. They never change a split: the admin decides (ADR-0008 amendment of 2026-12-06).
-func (r Rules) suggest(raw string, lbNames []string) []string {
+// lbIndex is what suggest looks for under one set of rules: LB's names of 2 to maxLBNameParts parts that the
+// never-split list doesn't hold yet, by identity fold in LB's first spelling, and the most parts one has. Built once
+// per credit, so the work doesn't grow with the parts or entries times the LB names (ADR-0018).
+type lbIndex struct {
+	names map[string]string
+	span  int
+}
+
+func (r Rules) lbIndex(lbNames []string) lbIndex {
 	never := map[string]bool{}
 	for _, n := range r.NeverSplit {
 		never[keys.Fold(n)] = true
 	}
-	lb := map[string]string{}
-	span := 0
+	idx := lbIndex{names: map[string]string{}}
 	for _, n := range lbNames {
 		parts := len(r.segments(n))
 		if parts < 2 || parts > maxLBNameParts {
 			continue
 		}
 		if k := keys.Fold(n); k != "" && !never[k] {
-			if _, ok := lb[k]; !ok {
-				lb[k] = strings.TrimSpace(n)
+			if _, ok := idx.names[k]; !ok {
+				idx.names[k] = strings.TrimSpace(n)
 			}
-			span = max(span, parts)
+			idx.span = max(idx.span, parts)
 		}
 	}
-	if len(lb) == 0 {
+	return idx
+}
+
+// suggest returns, in LB's first spelling and in order of appearance, the LB names (idx, built with the same
+// rules) that appear in raw as whole separator-delimited parts (by identity fold). They never change a split: the
+// admin decides (ADR-0008 amendment of 2026-12-06).
+func (r Rules) suggest(raw string, idx lbIndex) []string {
+	if len(idx.names) == 0 {
 		return nil
 	}
 	segs := r.segments(raw)
 	var out []string
 	for i := range segs {
-		for j := i + 1; j < min(len(segs), i+span); j++ {
-			if n, ok := lb[keys.Fold(raw[segs[i][0]:segs[j][1]])]; ok {
+		for j := i + 1; j < min(len(segs), i+idx.span); j++ {
+			if n, ok := idx.names[keys.Fold(raw[segs[i][0]:segs[j][1]])]; ok {
 				out = append(out, n)
 			}
 		}

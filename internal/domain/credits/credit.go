@@ -24,17 +24,22 @@ func (r Rules) Credit(raw string, artistNames []string, mb []MBArtist, featParts
 	artists, src := r.Artists(raw, artistNames, mb)
 	feats := r.TitleFeats(featParts)
 	var suggestions []string
+	names := lbNames(mb)
 	switch src {
 	case SourceSeparators:
 		suggestions = r.SplitSuggestions(raw, mb)
 	case SourceSubmitter:
+		idx := r.lbIndex(names)
 		for _, n := range artistNames {
-			suggestions = append(suggestions, r.suggest(n, lbNames(mb))...)
+			suggestions = append(suggestions, r.suggest(n, idx)...)
 		}
 	}
-	fr := r.featRules()
-	for _, p := range featParts {
-		suggestions = append(suggestions, fr.suggest(p, lbNames(mb))...)
+	if len(featParts) > 0 {
+		fr := r.featRules()
+		idx := fr.lbIndex(names)
+		for _, p := range featParts {
+			suggestions = append(suggestions, fr.suggest(p, idx)...)
+		}
 	}
 	ids := MBIDs(mb)
 	seen := map[string]bool{}
