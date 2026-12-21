@@ -1,0 +1,110 @@
+package api_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/access"
+	domainlisten "github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/services/settings"
+)
+
+// hiddenFeatListens are the feat. forms that once named a hidden artist to a guest (areas A5 and A11; ADR-0012):
+// artist, track and release, the hidden artist always "Hidden". Each track is a song of its own, so each is a top
+// track and its release a top release.
+var hiddenFeatListens = [][3]string{
+	// The A5 forms in a title (and a release title).
+	{"Visible", "One （feat. Hidden）", "One （feat. Hidden）"},
+	{"Visible", "Two ( feat. Hidden )", "Two ( feat. Hidden )"},
+	{"Visible", "Three (feat. Hidden", "Three (feat. Hidden"},
+	{"Visible", "Four (Remix feat. Hidden)", "Four (Remix feat. Hidden)"},
+	{"Visible", "Five (Mix (feat. Hidden))", "Five (Mix (feat. Hidden))"},
+	{"Visible", "Six feat.Hidden", "Six feat.Hidden"},
+	{"Visible", "Seven (feat. Other)feat. Hidden", "Seven (feat. Other)feat. Hidden"},
+	{"Visible", "Eight feat. (Hidden)", "Eight feat. (Hidden)"},
+	// Nesting, and the forms combined.
+	{"Visible", "Nine (feat. Other (feat. Hidden))", "Nine (feat. Other (feat. Hidden))"},
+	{"Visible", "Ten [Club Mix ft. Other （feat.Hidden）]", "Ten [Club Mix ft. Other （feat.Hidden）]"},
+	{"Visible", "(feat. Other) - (feat. Hidden) - Eleven", "(feat. Other) - (feat. Hidden) - Eleven"},
+	// The A11 forms in an artist name; the release artist is the album artist.
+	{"Alpha (feat. Hidden)", "Twelve", "LP 12"},
+	{"Alpha [feat. Hidden]", "Thirteen", "LP 13"},
+	{"Alpha （feat. Hidden）", "Fourteen", "LP 14"},
+	{"Alpha (feat. Beta (feat. Hidden))", "Fifteen", "LP 15"},
+}
+
+// hiddenName matches the hidden artist's name in any case.
+var hiddenName = regexp.MustCompile(`(?i)hidden`)
+
+// TestStatsFeatFormsNeverNameAHiddenArtistToGuests: through the API a guest's top artists, tracks and releases
+// name the hidden artist nowhere in the response body, whatever feat. form names it (ADR-0012; areas A5 and A11),
+// and every entry is still listed; the admin's tracks all credit it.
+func TestStatsFeatFormsNeverNameAHiddenArtistToGuests(t *testing.T) {
+	h, store := statsAPI(t, "Hidden", func(tz *time.Location) []domainlisten.Raw {
+		jan1 := time.Date(2025, 1, 1, 12, 0, 0, 0, tz).Unix()
+		raws := []domainlisten.Raw{{ // the hidden artist's own track, so it is an artist of its own
+			ListenedAt: json.Number(strconv.FormatInt(jan1, 10)), RecordingMSID: "msid-own",
+			ArtistName: "Hidden", TrackName: "Own", ReleaseName: "Own LP",
+		}}
+		for i, l := range hiddenFeatListens {
+			ts := strconv.FormatInt(jan1+int64(i+1)*3_600, 10)
+			raws = append(raws, domainlisten.Raw{
+				ListenedAt: json.Number(ts), RecordingMSID: "msid-" + ts,
+				ArtistName: l[0], TrackName: l[1], ReleaseName: l[2], DurationMS: 200_000,
+			})
+		}
+		return raws
+	})
+	// Up to 25 entries for a guest, so none is cut off by the top-10 cap.
+	if _, err := settings.NewService(store).SetGuestAccess(access.WithRole(t.Context(), access.Admin),
+		settings.GuestAccessInput{Timeframes: []string{"all-time"}, Heatmap: new(true), ShowMore: new(true)}); err != nil {
+		t.Fatal(err)
+	}
+	get := func(op string, asAdmin bool) []byte {
+		t.Helper()
+		r := newReq(t, http.MethodGet, "/api/stats/"+op+"?timeframe=all-time&limit=25", nil)
+		if asAdmin {
+			r = asAdminReq(r)
+		}
+		rec := serve(t, h, r)
+		validateResponse(t, r, rec)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d", op, rec.Code)
+		}
+		return rec.Body.Bytes()
+	}
+	for _, op := range []string{"top-artists", "top-tracks", "top-releases"} {
+		if body := get(op, false); hiddenName.Match(body) {
+			t.Errorf("a guest's %s names the hidden artist: %s", op, body)
+		}
+	}
+	var tracks struct {
+		Tracks []struct {
+			Name   string
+			Credit []struct{ Name string }
+		}
+	}
+	if err := json.Unmarshal(get("top-tracks", false), &tracks); err != nil {
+		t.Fatal(err)
+	}
+	if len(tracks.Tracks) != len(hiddenFeatListens) {
+		t.Errorf("a guest sees %d tracks, want %d", len(tracks.Tracks), len(hiddenFeatListens))
+	}
+	if err := json.Unmarshal(get("top-tracks", true), &tracks); err != nil {
+		t.Fatal(err)
+	}
+	// The hidden artist's own track is out of the charts for the admin too (ADR-0012).
+	if len(tracks.Tracks) != len(hiddenFeatListens) {
+		t.Errorf("the admin sees %d tracks, want %d", len(tracks.Tracks), len(hiddenFeatListens))
+	}
+	for _, tr := range tracks.Tracks {
+		if !slices.ContainsFunc(tr.Credit, func(a struct{ Name string }) bool { return a.Name == "Hidden" }) {
+			t.Errorf("the admin's %q credits %+v, want the hidden artist among them", tr.Name, tr.Credit)
+		}
+	}
+}
