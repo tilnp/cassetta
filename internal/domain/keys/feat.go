@@ -493,8 +493,19 @@ func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 			removed[i] = true
 		}
 	}
-	var kept []int32 // the bytes before the current part that are no gap, in order
-	at := 0
+	// kept: the bytes before the current part that are no gap, in order. Sized once by those before the last part
+	// (the dashes removed below only make more gaps), so a long title isn't copied as the list grows.
+	most, at := 0, 0
+	for _, sp := range spans {
+		for ; at < sp[0]; at++ {
+			if !gap(at) {
+				most++
+			}
+		}
+		at = max(at, sp[1])
+	}
+	kept := make([]int32, 0, most)
+	at = 0
 	for _, sp := range spans {
 		for ; at < sp[0]; at++ {
 			if !gap(at) {
