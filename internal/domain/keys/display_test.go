@@ -106,6 +106,10 @@ func TestNameFeatsRunToTheNamesEnd(t *testing.T) {
 		{"Alpha (Beta feat. Hush) Cee", "Alpha (Beta) Cee", []string{"Hush"}},
 		{"Alpha (Beta feat. Hush (UK)) Cee", "Alpha (Beta) Cee", []string{"Hush (UK)"}},
 		{"Alpha (feat. Hush", "Alpha", []string{"Hush"}},
+		// A part that names nobody before its group closes is no part (second re-review: it ran on past the bracket).
+		{"Alpha (Beta feat.) Gamma", "Alpha (Beta feat.) Gamma", nil},
+		{"Alpha (Beta feat.)", "Alpha (Beta feat.)", nil},
+		{"Alpha (Beta feat. ) Gamma", "Alpha (Beta feat. ) Gamma", nil},
 	} {
 		rest, feats := keys.NameFeats(tc.in)
 		if rest != tc.rest || !slices.Equal(feats, tc.feats) {
