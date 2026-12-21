@@ -1,7 +1,9 @@
 package credits_test
 
 import (
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -312,5 +314,29 @@ func TestCreditManyPartsBoundedWork(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatal("Credit of 20,000 parts or entries with 9,000 LB names did not finish within 10 s")
 		}
+	}
+}
+
+// TestTitleFeatsManyPartsBoundedMemory: a 1 MiB title of 81,513 feat. parts is credited in bytes allocated a small
+// multiple of it, under -race too (ADR-0018; A5 re-review pass 5: 792 MiB under -race, the leading-part regexp run
+// for every part's name, its pooled machine dropped each time; main 70 MiB).
+func TestTitleFeatsManyPartsBoundedMemory(t *testing.T) {
+	const limit = 128 << 20
+	var b strings.Builder
+	b.WriteString("a")
+	for i := 0; b.Len() < 1<<20-16; i++ {
+		b.WriteString(" feat. b" + strconv.Itoa(i))
+	}
+	parts := keys.Track(b.String()).Feats
+	r := credits.DefaultRules()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got := r.TitleFeats(parts)
+	runtime.ReadMemStats(&after)
+	if len(got) != len(parts) {
+		t.Errorf("TitleFeats of %d parts = %d names, want one each", len(parts), len(got))
+	}
+	if n := after.TotalAlloc - before.TotalAlloc; n > limit {
+		t.Errorf("TitleFeats of %d parts allocates %d MiB, want at most %d MiB", len(parts), n>>20, limit>>20)
 	}
 }
