@@ -4104,7 +4104,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
       `internal/buildtest/golangci_test.go` holds golangci-lint's lock for 8 s.
 - [x] Pre-commit runs on bash 3.2, macOS's default (owner decision, 2026-12-22): a `read -d ''` loop instead of
       `mapfile -d` (major, 95). Test: a lint of the hooks and scripts for bash 4 constructs, in `make check`.
-- [ ] Pre-push runs on bash 3.2: no empty array expanded under `set -u` (major, 90). Test: `make hooks-bash32`, the
+- [x] Pre-push runs on bash 3.2: no empty array expanded under `set -u` (major, 90). Test: `make hooks-bash32`, the
       hook tests in a bash 3.2 container, part of `make docker-test`.
 - [ ] Pre-commit fails when `git diff` fails, instead of passing with nothing checked (minor, 55). Test: a stub `git`.
 - [ ] A symlink staged under `web/` isn't passed to prettier, which refuses one (major, 80). Test: `precommit_test.go`.

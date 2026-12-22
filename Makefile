@@ -35,7 +35,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 .PHONY: help check test fmt build gen tzdata hooks refcheck cfcheck sqlc-check \
         go-build go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
-        e2e e2e-bin e2e-check docker docker-test web-src-names bench
+        e2e e2e-bin e2e-check docker docker-test hooks-bash32 web-src-names bench
 
 help: ## List the targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
@@ -151,5 +151,13 @@ e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests, and their hel
 docker: ## Build the Docker image cassetta:dev
 	docker build --build-arg VERSION=dev -t cassetta:dev .
 
-docker-test: $(E2E_DEPS) ## Build the image and check it: non-root, static, HEALTHCHECK, healthy on an empty /data, the Playwright smoke (needs Docker)
+# The git hooks and scripts run on bash 3.2, macOS's default (owner decision, 2026-12-22): their tests, as a static
+# binary, in a container whose bash is 3.2.
+hooks-bash32: ## Run the hook and script tests on bash 3.2 (needs Docker)
+	CGO_ENABLED=0 go test -c -o bin/buildtest.test ./internal/buildtest
+	docker build --quiet -t cassetta:bash32 - < scripts/bash32.Dockerfile >/dev/null
+	docker run --rm -v "$(CURDIR)":/src:ro -w /src/internal/buildtest cassetta:bash32 \
+	  /src/bin/buildtest.test -test.run '^Test(PreCommit|PrePush|DockerTest)'
+
+docker-test: $(E2E_DEPS) hooks-bash32 ## Build the image and check it: non-root, static, HEALTHCHECK, healthy on an empty /data, the Playwright smoke; the hook tests on bash 3.2 (needs Docker)
 	scripts/docker-test.sh
