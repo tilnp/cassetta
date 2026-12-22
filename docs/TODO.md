@@ -4121,11 +4121,12 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
       `TestPrePushChecksEachTipOnce`.
 - [x] Only the tip of each pushed ref is checked, not every commit in the range: pinned by a test, and said so in the
       ADR amendment and the docs (minor, 80).
-- [ ] The hook tests pass with a temp directory behind a symlink, macOS's default (minor, 85).
-- [ ] Tests for behaviours whose removal no test noticed (minor, 75): each freshness condition, the `GIT_*` variables,
-      a `git grep` error, docker-test's exit code 0 and its cleanup.
+- [x] The hook tests pass with a temp directory behind a symlink, macOS's default (minor, 85): fixed by the move to the
+      cache directory, which every pre-push test now reaches through a symlink.
+- [x] Tests for hook behaviours whose removal no test noticed (minor, 75): each freshness condition, the `GIT_*`
+      variables, a `git grep` error, each signal's trap. Each was checked by breaking the hook.
 - [ ] `docker-test.sh` leaves no container or volume of its `docker create` behind (minor, 70 and 60; older than this
-      PR). Test: `dockertest_test.go`.
+      PR). Test: `dockertest_test.go`, which also covers the refusal check's exit code 0 and its cleanup.
 - [ ] Docs: ADR-0023 amendment, README, handoff; `make docker-test`; PR description.
 
 Handoff (2026-12-22):
