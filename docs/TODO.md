@@ -3611,7 +3611,7 @@ A14a the lint rules, A14b the rest.
 | A3 HTTP handlers and the auth gate | `POST /api/syncs` with a leap second (`"from":"2026-12-31T23:59:60Z"`, also `to`) gets a 400 that names no field (`path` empty, rule `invalid`) (`internal/api/syncs.go:26`; the mapping is `binding.go:57`) | minor | 50 | `fix/http-core` (5) |
 | A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`). **Decided (owner, 2026-12-20): on is right; fix the spec** (fix phase) | minor | 45 | `fix/http-core` (5) |
 | A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`). The delay is reproduced and fixed in `fix/import-hardening` (4) | minor | 30 | the lost answer deferred: becomes a GitHub issue in R1 (needs verification) |
-| A3 HTTP handlers and the auth gate | A JSON body that stalls (a guest's `POST /api/session` is enough) holds a shutdown up for the full 8 s, and `serve` exits 1; uploads get an immediate 503 since `fix/import-hardening` (reproduced in its review, older than it) | minor | 60 | open: the owner places it (PR 5 touches the same code) |
+| A3 HTTP handlers and the auth gate | A JSON body that stalls (a guest's `POST /api/session` is enough) holds a shutdown up for the full 8 s, and `serve` exits 1; uploads get an immediate 503 since `fix/import-hardening` (reproduced in its review, older than it) | minor | 60 | `fix/http-core` (5) (owner, 2026-12-22) |
 | A4 auth, passwords, sessions | none | — | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 | `fix/a5-keys` (1) |
@@ -3624,6 +3624,7 @@ A14a the lint rules, A14b the rest.
 | A7 ingest and catalog writes | Import memory isn't bounded: a display-name recount loads every distinct spelling of an entity into memory, so an export with thousands of differently spelled, near 1 MiB titles of one track (about 2 GiB uncompressed, small when zipped) grows the heap with the whole import until the container is killed (`internal/services/ingest/names.go:36`, `internal/persistence/sqlite/names.go:12`; the same for releases, credited names and album artists in `queries/names.sql`, and for `ReleaseInputs` in `queries/listens.sql:48`, on a sync only) Planned in `fix/import-hardening` | major | 70 | `fix/import-hardening` (4) |
 | A7 ingest and catalog writes | Every batch with a non-winning spelling of an entity recounts all its stored listens, so an import costs O(listens² / batch size) for a much-played entity with two spellings: estimated at 10 to 15 extra minutes for 1M listens of one artist, track and release, while the job lock is held; `make bench` has no spelling variants (`internal/services/ingest/names.go:31`, `:86`; similar per release in `compilation.go:17`) Planned in `fix/import-hardening` | minor | 50 | `fix/import-hardening` (4) |
 | A7 ingest and catalog writes | Re-resolving a listen compares its old and new credit lists in O(n²) without checking for cancellation (100,000 names: about 5 × 10⁹ comparisons), inside the write transaction (`internal/services/ingest/ingest.go:337`) Planned in `fix/import-hardening` | minor | 20 | `fix/import-hardening` (4) |
+| A7 ingest and catalog writes | A crafted batch holds the one writer for over ten seconds: about 800 listens that each credit 1,240 artists of their own fill one transaction (measured 13 to 17 s a batch, for as many batches as the export has). Reads, `/readyz` and the 409 of a second job answer at once. Every other write waits for the batch to end: signing in and out, the sync schedule and the guest access took 13.6 s and then succeeded. What fails meanwhile is the update of a session's last-seen time, given up after 1 s and logged, so each admin request while it is due takes 1 s longer; an expired session's deletion has the same limit (not measured). The recount of one name with very many long spellings is one transaction too, so it can hold the writer longer (not measured); an answer that waits over 60 s, the write timeout, is lost (`internal/services/ingest/ingest.go`, `IngestTx`; `recount.go`, `recountSome`; `internal/services/auth/auth.go`, `touchTimeout`) | minor | 100 | deferred: becomes a GitHub issue in R1 (owner, 2026-12-22; reproduced) |
 | A8 ListenBrainz export import | The import's outcome shares one 30 s deadline with the `ANALYZE` before it: if `ANALYZE` uses it up (a very slow disk; 1.1 s at 1M listens on the development machine), storing the outcome fails and isn't retried, so a successful import stays `running` until the next restart marks it failed (`internal/services/importexport/job.go:71`; one root cause with the A9 finding on `lbsync/job.go:96`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | minor | 60 | `fix/job-finalization` (3) |
 | A8 ListenBrainz export import | An upload cut off after 0 to 3 bytes is answered as "not a zip" (400 `zip`): a client that hung up isn't logged as an aborted request, and a half-closed one doesn't get the 400 `read` (`internal/services/importexport/upload.go:30`) | minor | 60 | `fix/import-hardening` (4) |
 | A8 ListenBrainz export import | A shutdown doesn't end an upload still being received: it waits the full 8 s, cuts the connection without an answer and exits 1; ADR-0018 promises the immediate 503 only for the lock wait (`internal/services/importexport/upload.go:55`) | minor | 25 | reproduced and fixed in `fix/import-hardening` (4), slice 11 |
@@ -3758,12 +3759,25 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 2 | `fix/pre-push-gate` | A14b pre-push, W3b e2e ports, A14b pre-commit ×2, A14b `docker-test.sh` hang | 1 major, 4 minor | 12–15 | Opus | question 46 |
 | 3 | `fix/job-finalization` | A9 a full sync stays `running`, A8 `ANALYZE` uses up the deadline | 1 major, 1 minor | 7–9 | Sonnet | – |
 | 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload, the 10,240-byte listen limit, the total-size cap check | 2 major, 3 minor | 26–37 | Opus | question 45 (decided) |
-| 5 | `fix/http-core` | A2 ×4, A3 ×3 | 7 minor | 10–12 | Sonnet | – |
+| 5 | `fix/http-core` | A2 ×4, A3 ×4 | 8 minor | 11–14 | Sonnet | – |
 | 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies; `docs/deploy.md` | 2 minor, docs | 7–9 | Sonnet | – |
 | 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go` | 4 minor | 7–9 | Sonnet | – |
 | 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 6–8 | Sonnet | – |
 | 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 5–7 | Sonnet | – |
 | 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025) | 7 minor | 11–14 | Sonnet | questions 47, 49 (decided) |
+
+Done (a PR's closing commit ticks its box):
+
+- [x] 1. `fix/a5-keys`, [#15](https://github.com/tilnp/cassetta/pull/15)
+- [x] 2. `fix/pre-push-gate`, [#16](https://github.com/tilnp/cassetta/pull/16)
+- [x] 3. `fix/job-finalization`, [#17](https://github.com/tilnp/cassetta/pull/17)
+- [x] 4. `fix/import-hardening`, [#18](https://github.com/tilnp/cassetta/pull/18)
+- [ ] 5. `fix/http-core`
+- [ ] 6. `fix/startup-config`
+- [ ] 7. `fix/lint-coverage`
+- [ ] 8. `fix/sync`
+- [ ] 9. `fix/web-session`
+- [ ] 10. `fix/web-views`
 
 About 95 to 125 commits in all. `fix/pre-push-gate` comes second, before the other majors, because every later PR
 is pushed through its gate; A PR waiting for
@@ -4395,7 +4409,7 @@ Review (2026-12-22):
   The re-review found only minor ones, so no further pass (ADR-0023).
 - **Dropped:** a number or `null` spelled differently by LB and an export could change the size verdict (20): nothing shows that
   LB spells them differently.
-- **Not fixed, older than this PR:** a stalled JSON body holds a shutdown up for 8 s (60, in the table above).
+- **Not fixed, older than this PR:** a stalled JSON body holds a shutdown up for 8 s (60, in the table above; PR 5).
 
 Handoff (2026-12-22):
 
@@ -4406,12 +4420,15 @@ Handoff (2026-12-22):
   queued; the restart recounted them, and importing again gave the same names.
 - **`make bench`, all of it, passes** (some of it while tests ran): 12,052 listens/s ingested, 11,640 with the bounded caches
   (floor 10,000); the import of 1M listens peaks at 6 MiB of Go heap; every stats query is within its budget with
-  migration 00005; the 4 GiB import again: 5 min 42 s, 24 MiB. `make docker-test` passes.
+  migration 00005; the 4 GiB import again: 5 min 42 s, 24 MiB of Go heap, and **a peak RSS of 94 MiB** for
+  the whole process (`VmHWM`; 35 MiB before the import; 85 MiB in the first run). It may grow by 256 MiB at most
+  (`maxImportRSS`). `make docker-test` passes.
 - **Behaviour to know about:** an import stays `running` while its names are recounted, about 5 s for 1M listens. Over 1,000
-  listens over the limit fail an import. One crafted batch can still hold the writer for over ten seconds.
-- **PR:** [#18](https://github.com/tilnp/cassetta/pull/18), 29 commits with this one, under the 80 limit.
+  listens over the limit fail an import. One crafted batch can still hold the writer for over ten seconds, and
+  other writes, such as a sign-in, wait for it (deferred to R1, in the findings table).
+- **PR:** [#18](https://github.com/tilnp/cassetta/pull/18), 30 commits, under the 80 limit.
 - **Next:** the owner's review of this PR; then PR 5, `fix/http-core`, from `main`.
-- **Open question:** where the stalled JSON body at a shutdown goes. PR 5 fits: it is the same code.
+- **Open questions:** none. The stalled JSON body at a shutdown goes into PR 5 (owner, 2026-12-22).
 
 #### 5. `fix/http-core` (Sonnet; `/security-review`: HTTP)
 
@@ -4429,6 +4446,11 @@ Findings:
 - A3 a leap second gets a 400 that names no field, minor, 50 (`internal/api/syncs.go:26`; `binding.go:57`).
 - A3 the spec says the guest heatmap is off on a new installation, minor, 45, owner-accepted
   (`docs/api/openapi.yaml:684`; the `AuthorizeHeatmap` comment in `internal/services/period/period.go`).
+- A3 a JSON body that stalls holds a shutdown up for 8 s, and `serve` exits 1, minor, 60 (`StrictJSON` in
+  `internal/api`; found in PR 4's review).
+
+Owner, 2026-12-22: the stalled JSON body is handled like an upload (ADR-0018, "an upload at shutdown"): it stops at once
+when the server is told to stop, with a 503, and the exit is clean.
 
 Slices:
 
@@ -4447,6 +4469,10 @@ Slices:
       today.
 - [ ] A leap second in `from` or `to` gets a 400 with the path `/from` or `/to` (`internal/api/syncs_test.go`).
       Fails today.
+- [ ] A JSON body still being received at a shutdown gets an immediate 503 and `serve` exits 0. Test: `POST /api/session`
+      without a session, stalled and trickling, then SIGTERM (`cmd/cassetta`, as `TestServeAnswersAnUploadAtShutdown`).
+      Fails today: 8 s, exit 1. Check a body refused before it is read (a guest's 401 on an admin route) as well: net/http
+      may go on reading it the same way. Needs a short ADR amendment.
 - [ ] Spec: `docs/api/openapi.yaml` and the `AuthorizeHeatmap` comment say the guest heatmap is on by default. Done
       when neither says off and `make check` passes.
 

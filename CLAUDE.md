@@ -150,7 +150,8 @@ its input exclusions are in `.graphifyignore`.)
   GitHub rebase-merge is limited to 100 commits per PR. Before opening or extending a PR, check
   `git rev-list --count main..HEAD`; keep PRs under 80 commits and split work into several PRs instead. Review
   findings are fixed in separate PRs grouped by area, not on the review branch; those PRs are not milestones, but the
-  commit limit applies to them too.
+  commit limit applies to them too. The closing commit ticks the PR's checkbox in docs/TODO.md, not only its status
+  line.
 - **Staging:** never `git add -A` or `git add .`; stage explicit paths only, and check `git status` before every
   commit.
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
