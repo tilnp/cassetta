@@ -4039,30 +4039,44 @@ Findings:
 - A14b a staged type change skips the pre-commit checks, minor, 75 (`.githooks/pre-commit:7`).
 - A14b `docker-test.sh` hangs on the regression it checks, minor, 70 (`scripts/docker-test.sh:37`).
 
-Slices:
+Slices (plan check, 2026-12-22: the tests below replace two the plan named; a Go test that runs the 47 s
+`make e2e` inside `make check` is too slow, and a fake `npm` would test a second copy of the Makefile's install
+recipe):
 
-- [ ] Plan check against ADR-0023, ADR-0026 and R1's CI item.
-- [ ] Free e2e ports: without `E2E_PORT` and `E2E_LB_PORT`, a run picks free ports once and its workers inherit them
-      (as `E2E_DATA_DIR` is now). Test: with 18080 and 18081 held by another listener, `make e2e` passes. Fails
-      today: the servers can't bind.
-- [ ] Pre-push checks the pushed commits: `internal/buildtest/prepush_test.go` with code that needs an untracked file,
-      with `git push origin other-branch` from a branch whose working tree passes, and with
-      `HEAD~2:refs/heads/x`; each fails the push, a clean push still passes, and the temporary worktree is gone after
-      a failure. Fails today: all three pass.
-- [ ] Worktree dependencies: the hook links or copies `node_modules` from the main checkout when the lockfile's hash
-      equals the pushed commit's, else runs `npm ci` in the worktree. Test (`prepush_test.go`, a fake `npm`): a
-      matching hash runs no `npm ci`; a changed lockfile runs it. Fails today: no worktree.
+- [x] Plan check against ADR-0023, ADR-0026 and R1's CI item: the hook is the gate until R1's CI; ADR-0023 gets the
+      amendment, ADR-0026 needs none (it names only the pre-commit hook's rules).
+- [ ] Free e2e ports: without `E2E_PORT` and `E2E_LB_PORT`, the Playwright config picks two free ports once and puts
+      them in the environment, so its workers inherit them (as `E2E_DATA_DIR` is now). Test: `e2e/ports.test.ts`
+      (`node --test`, a new `test:unit` script that `make e2e-check` runs): with 18080 and 18081 held by a listener,
+      the ports picked are free and differ; set ones are kept and nothing is picked. Fails today: no picker. Done
+      when green, and a manual `make e2e` with 18080 and 18081 held passes (fails on `main`).
+- [ ] The e2e servers don't inherit `CASSETTA_*` (W3b, deferred, confidence 40, question 48): a test loads the
+      config with `CASSETTA_ADMIN_PASSWORD_HASH_FILE` and `CASSETTA_TIMEZONE` set and merges each server's
+      environment as Playwright does (`{...process.env, ...env}`): neither is left. Fails today.
+- [ ] Pre-push checks the pushed commits: `internal/buildtest/prepush_test.go`, real `git push` runs to a bare
+      remote with a stub `make` that runs a committed gate script: code that needs an untracked file, a committed
+      failure fixed only in the working tree (A14a's push half, deferred, confidence 30, question 48),
+      `git push origin other-branch` from a branch whose working tree passes, and `HEAD~2:refs/heads/x`; each fails
+      the push, a clean push still passes, `make check` runs in a temporary worktree, and the worktree is gone after
+      a failure and after Ctrl-C (SIGINT). Fails today: all four pass.
+- [ ] Worktree dependencies: the hook copies `web/node_modules` and `e2e/node_modules` from the checkout it runs in
+      when that copy is fresh (its `.package-lock.json` newer than its lockfile) and the lockfile's hash equals the
+      pushed commit's; else it copies nothing and `make check`'s own rule runs `npm ci`. Test (`prepush_test.go`,
+      the stub `make` records what it finds): a matching hash finds `node_modules` fresh for make; a changed lockfile
+      or a stale copy finds none. Fails today: no worktree.
 - [ ] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
-- [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with non-ASCII
-      characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go and web
-      checks. Fails today.
+- [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with
+      non-ASCII characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go
+      and web checks (stub `make`, `go`, `npx`, `npm` record their arguments). Fails today.
 - [ ] Pre-commit and a type change: a tracked symlink replaced by a 2 MiB binary file, staged alone, is refused.
       Fails today.
-- [ ] `docker-test.sh`: the check that `serve` refuses to start without the admin hash has a timeout. Test (a fake
-      `docker` on `PATH` whose container never exits): the script fails within the timeout. Fails today: it hangs.
+- [ ] `docker-test.sh`: the check that `serve` refuses to start without the admin hash runs the container detached
+      and fails when it still runs after a timeout (`DOCKER_TEST_REFUSAL_TIMEOUT`, default 30 s). Test
+      (`internal/buildtest/dockertest_test.go`, a fake `docker` and `go` on `PATH`, the container never exits): the
+      script fails within the timeout and names the reason. Fails today: it hangs.
 
 Docs: an ADR-0023 amendment (the pre-push hook runs `make check` on a clean checkout of each pushed tip, until CI in
-R1); CLAUDE.md's Commands and Rules lines on the hook, in the same change.
+R1); CLAUDE.md's Commands and Rules lines on the hook, README and docs/architecture.md, in the same change.
 
 #### 3. `fix/job-finalization` (Sonnet)
 
