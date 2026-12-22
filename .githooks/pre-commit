@@ -28,7 +28,7 @@ allowed_binary() {
   for a in "${binary_allowlist[@]}"; do [ "$a" = "$1" ] && return 0; done
   return 1
 }
-rejected=0
+rejected=0 go_staged=0 web=() code=()
 git diff --cached --raw -z --no-abbrev --no-renames --diff-filter=AMT >"$list"
 while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
   read -r _ mode _ blob _ <<<"$meta" # ":old_mode new_mode old_blob new_blob status"
@@ -38,6 +38,13 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
     echo "pre-commit: $path: $size bytes, over the 1 MiB limit"; rejected=1
   elif ! allowed_binary "$path" && (($(git cat-file blob "$blob" | tr -d '\000' | wc -c) != size)); then
     echo "pre-commit: $path: binary (a NUL byte)"; rejected=1
+  fi
+  # What the Go and web checks below get. ./: a name that starts with "-" is a path, not an option. Not a symlink
+  # (120000): prettier refuses one named on its command line, and its target is checked as itself.
+  if [[ "$path" =~ \.go$|(^|/)go\.(mod|sum)$|^\.golangci\.yml$ ]]; then go_staged=1; fi
+  if [[ "$path" == web/* && "$mode" != 120000 ]]; then
+    web+=("./${path#web/}")
+    if [[ "$path" =~ \.(ts|tsx|js|jsx)$ ]]; then code+=("./${path#web/}"); fi
   fi
 done <"$list"
 if ((rejected)); then
@@ -58,15 +65,6 @@ case $rc in
   1) ;;
   *) echo "pre-commit: git grep failed ($rc)"; exit 1 ;;
 esac
-
-go_staged=0 web=() code=()
-for f in "${staged[@]}"; do
-  [[ "$f" =~ \.go$|(^|/)go\.(mod|sum)$|^\.golangci\.yml$ ]] && go_staged=1
-  if [[ "$f" == web/* ]]; then
-    web+=("./${f#web/}") # ./: a name that starts with "-" is a path, not an option
-    [[ "$f" =~ \.(ts|tsx|js|jsx)$ ]] && code+=("./${f#web/}")
-  fi
-done
 
 if ((go_staged)); then
   make -s web/dist/index.html # the Go code embeds the web bundle

@@ -173,11 +173,9 @@ func TestPreCommitChecksNamesAsPaths(t *testing.T) {
 			gitIn(t, repo, "--literal-pathspecs", "add", "--", name)
 		}
 	}
-	run := func(t *testing.T, files map[string][]byte) (out string, calls []string, err error) {
+	runIn := func(t *testing.T, repo string) (out string, calls []string, err error) {
 		t.Helper()
-		repo, stubs := t.TempDir(), t.TempDir()
-		gitIn(t, repo, "init", "-q")
-		stageLiteral(t, repo, files)
+		stubs := t.TempDir()
 		log := filepath.Join(stubs, "calls")
 		for _, name := range []string{"make", "go", "npx", "npm"} {
 			stub := "#!/usr/bin/env bash\n{ printf '%s' " + name + "; printf ' [%s]' \"$@\"; echo; } >> '" + log + "'\n"
@@ -194,6 +192,13 @@ func TestPreCommitChecksNamesAsPaths(t *testing.T) {
 			calls = strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 		}
 		return string(b), calls, err
+	}
+	run := func(t *testing.T, files map[string][]byte) (out string, calls []string, err error) {
+		t.Helper()
+		repo := t.TempDir()
+		gitIn(t, repo, "init", "-q")
+		stageLiteral(t, repo, files)
+		return runIn(t, repo)
 	}
 
 	for _, name := range []string{"a b.txt", nonASCII + ".txt", ":(boom).txt", "web/--write"} {
@@ -234,6 +239,37 @@ func TestPreCommitChecksNamesAsPaths(t *testing.T) {
 		want := []string{
 			"npx [prettier] [--check] [--ignore-unknown] [./--write] [./:(boom).ts] [./a b.ts] [./" + nonASCII + ".ts]",
 			"npx [eslint] [--max-warnings=0] [--no-warn-ignored] [./:(boom).ts] [./a b.ts] [./" + nonASCII + ".ts]",
+			"npm [run] [-s] [typecheck]",
+		}
+		if strings.Join(calls, "\n") != strings.Join(want, "\n") {
+			t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))
+		}
+	})
+
+	// prettier exits 2 on a symlink named on its command line, though `make check`'s `prettier --check .` skips it, and
+	// the Makefile supports linked sources: a staged symlink is left out, new or in place of a file (a type change).
+	t.Run("a symlink under web", func(t *testing.T) {
+		repo := t.TempDir()
+		gitIn(t, repo, "init", "-q")
+		stageLiteral(t, repo, map[string][]byte{"web/replaced.ts": []byte("export {};\n")})
+		gitIn(t, repo, "commit", "-q", "--no-verify", "-m", "x")
+		if err := os.Remove(filepath.Join(repo, "web", "replaced.ts")); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"replaced.ts", "new.ts"} {
+			if err := os.Symlink("target.ts", filepath.Join(repo, "web", name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		stageLiteral(t, repo, map[string][]byte{"web/target.ts": []byte("export {};\n")})
+		gitIn(t, repo, "add", "--", "web")
+		out, calls, err := runIn(t, repo)
+		if err != nil {
+			t.Fatalf("hook: %v\n%s", err, out)
+		}
+		want := []string{
+			"npx [prettier] [--check] [--ignore-unknown] [./target.ts]",
+			"npx [eslint] [--max-warnings=0] [--no-warn-ignored] [./target.ts]",
 			"npm [run] [-s] [typecheck]",
 		}
 		if strings.Join(calls, "\n") != strings.Join(want, "\n") {
