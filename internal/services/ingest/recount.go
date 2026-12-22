@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -122,4 +123,52 @@ func recount(ctx context.Context, tx persistence.Tx, rules credits.Rules, v pers
 		return recountCompilation(ctx, tx, rules, v.ID)
 	}
 	return false, fmt.Errorf("ingest: unknown stale value %q", v.What) // the table's CHECK lists them all
+}
+
+// Locker is the global job lock (joblock.Lock).
+type Locker interface {
+	TryAcquire() (release func() error, err error)
+}
+
+// RecountAtStartup recounts what a job that was killed or cut off by a shutdown left in the queue, if anything, under
+// the job lock. While another job holds it, it waits delay(n) after the n-th try; that job recounts at its own end, so
+// there may be nothing left by then. It returns when the queue is empty, when a recount failed (logged; the next job or
+// start tries again) or when ctx ends.
+func (s *Service) RecountAtStartup(ctx context.Context, lock Locker, delay func(tries int) time.Duration) {
+	for tries := 1; ; tries++ {
+		err := s.recountLeftovers(ctx, lock)
+		switch {
+		case err == nil || ctx.Err() != nil:
+			return
+		case !errors.Is(err, errs.ErrBusy):
+			s.log.WarnContext(ctx, "recounting names at startup failed", "err", err.Error())
+			return
+		}
+		s.log.InfoContext(ctx, "names left to recount: waiting for another job to end", "tries", tries)
+		t := time.NewTimer(delay(tries))
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// recountLeftovers recounts under the job lock if anything is queued.
+func (s *Service) recountLeftovers(ctx context.Context, lock Locker) (err error) {
+	var queued []persistence.Stale
+	if err := s.store.Write(ctx, func(tx persistence.Tx) error {
+		var err error
+		queued, err = tx.NextStale(ctx, persistence.Stale{}, 1)
+		return err
+	}); err != nil || len(queued) == 0 {
+		return err
+	}
+	release, err := lock.TryAcquire()
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	return s.Recount(ctx)
 }
