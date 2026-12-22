@@ -256,8 +256,8 @@ func (s *Service) clearRunning(id int64) {
 func (s *Service) Wait() { s.jobs.Wait() }
 
 // Close refuses every later import (errs.ErrUnavailable), interrupts a running one (it fails as interrupted: the
-// batches it stored stay, and importing the export again completes it, ADR-0006), ends a wait for the job lock
-// (errs.ErrUnavailable) and waits for them. serve calls it when the HTTP shutdown begins, and again before it closes
+// batches it stored stay, and importing the export again completes it, ADR-0006; one that has stored them all keeps its
+// outcome, see run), ends a wait for the job lock (errs.ErrUnavailable) and waits for them. serve calls it when the HTTP shutdown begins, and again before it closes
 // the database: a second call only waits.
 func (s *Service) Close() {
 	s.mu.Lock()
