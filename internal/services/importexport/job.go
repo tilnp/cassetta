@@ -61,9 +61,9 @@ const finishTimeout = 30 * time.Second
 
 // run imports the archive (ADR-0018): a verify pass reads every line under every limit before anything is written,
 // then the ingest pass stores the listens in batches through IngestBatch as an export, storing the progress after
-// each. Then it refreshes the planner's statistics if anything was inserted, records the outcome, deletes the
-// upload and releases the job lock, whatever happened. A shutdown cuts off all but the last three. It reports whether listens were stored and the import wasn't
-// interrupted, so the totals are warmed once the next upload is let in.
+// each. Then it refreshes the planner's statistics if anything was inserted, records the outcome, deletes the upload
+// and releases the job lock, whatever happened. A shutdown cuts off all but the last three. It reports whether
+// listens were stored and the import wasn't interrupted, so the totals are warmed once the next upload is let in.
 func (s *Service) run(ctx context.Context, j job) (stored bool) {
 	start := s.opts.Now()
 	report := persistence.ImportProgress{Rejected: map[listen.Reason]int64{}}
