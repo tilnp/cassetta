@@ -217,7 +217,7 @@ func TestEachReleaseInput(t *testing.T) {
 		if got, err := read(1, 99, fail); !errors.Is(err, fail) || len(got) != 1 {
 			t.Fatalf("fn failed on the first: %d, %v", len(got), err)
 		}
-		if err := tx.SetCompilation(t.Context(), 1, true); err != nil { // the connection is free again
+		if _, err := tx.SetCompilation(t.Context(), 1, true); err != nil { // the connection is free again
 			t.Fatal(err)
 		}
 	})

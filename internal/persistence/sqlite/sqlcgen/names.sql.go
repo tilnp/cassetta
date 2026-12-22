@@ -68,7 +68,7 @@ func (q *Queries) ReleaseArtist(ctx context.Context, id int64) (int64, error) {
 	return artist_id, err
 }
 
-const setArtistName = `-- name: SetArtistName :exec
+const setArtistName = `-- name: SetArtistName :execrows
 UPDATE artists SET name = ?1 WHERE id = ?2 AND name_locked = 0 AND name != ?1
 `
 
@@ -77,12 +77,15 @@ type SetArtistNameParams struct {
 	ID   int64
 }
 
-func (q *Queries) SetArtistName(ctx context.Context, arg SetArtistNameParams) error {
-	_, err := q.db.ExecContext(ctx, setArtistName, arg.Name, arg.ID)
-	return err
+func (q *Queries) SetArtistName(ctx context.Context, arg SetArtistNameParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setArtistName, arg.Name, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
-const setReleaseTitle = `-- name: SetReleaseTitle :exec
+const setReleaseTitle = `-- name: SetReleaseTitle :execrows
 UPDATE releases SET title = ?1 WHERE id = ?2 AND title_locked = 0 AND title != ?1
 `
 
@@ -91,12 +94,15 @@ type SetReleaseTitleParams struct {
 	ID    int64
 }
 
-func (q *Queries) SetReleaseTitle(ctx context.Context, arg SetReleaseTitleParams) error {
-	_, err := q.db.ExecContext(ctx, setReleaseTitle, arg.Title, arg.ID)
-	return err
+func (q *Queries) SetReleaseTitle(ctx context.Context, arg SetReleaseTitleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setReleaseTitle, arg.Title, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
-const setTrackTitle = `-- name: SetTrackTitle :exec
+const setTrackTitle = `-- name: SetTrackTitle :execrows
 UPDATE tracks SET title = ?1 WHERE id = ?2 AND title_locked = 0 AND title != ?1
 `
 
@@ -105,9 +111,12 @@ type SetTrackTitleParams struct {
 	ID    int64
 }
 
-func (q *Queries) SetTrackTitle(ctx context.Context, arg SetTrackTitleParams) error {
-	_, err := q.db.ExecContext(ctx, setTrackTitle, arg.Title, arg.ID)
-	return err
+func (q *Queries) SetTrackTitle(ctx context.Context, arg SetTrackTitleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setTrackTitle, arg.Title, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const winningAlbumArtist = `-- name: WinningAlbumArtist :one

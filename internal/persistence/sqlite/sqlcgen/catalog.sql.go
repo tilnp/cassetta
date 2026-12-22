@@ -253,7 +253,7 @@ func (q *Queries) ReleaseByKey(ctx context.Context, arg ReleaseByKeyParams) (Rel
 	return i, err
 }
 
-const setCompilation = `-- name: SetCompilation :exec
+const setCompilation = `-- name: SetCompilation :execrows
 UPDATE releases SET is_compilation = ?1
 WHERE id = ?2 AND is_compilation != ?1
 `
@@ -263,9 +263,12 @@ type SetCompilationParams struct {
 	ID            int64
 }
 
-func (q *Queries) SetCompilation(ctx context.Context, arg SetCompilationParams) error {
-	_, err := q.db.ExecContext(ctx, setCompilation, arg.IsCompilation, arg.ID)
-	return err
+func (q *Queries) SetCompilation(ctx context.Context, arg SetCompilationParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setCompilation, arg.IsCompilation, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const trackByKey = `-- name: TrackByKey :one

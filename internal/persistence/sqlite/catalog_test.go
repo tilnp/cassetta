@@ -106,7 +106,7 @@ func TestTracksAndReleases(t *testing.T) {
 		if err != nil || rel.Name != "Album" || rel.IsCompilation {
 			t.Fatalf("CreateRelease = %+v, %v", rel, err)
 		}
-		if err := tx.SetCompilation(t.Context(), rel.ID, true); err != nil {
+		if changed, err := tx.SetCompilation(t.Context(), rel.ID, true); err != nil || !changed {
 			t.Fatal(err)
 		}
 		got, found, err := tx.ReleaseByKey(t.Context(), a.ID, "album")

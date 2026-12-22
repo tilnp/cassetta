@@ -155,7 +155,7 @@ func (r *resolver) release(res resolve.Release) (*persistence.Release, error) {
 		}
 	}
 	if res.IsCompilation && !rel.IsCompilation {
-		if err := r.tx.SetCompilation(r.ctx, rel.ID, true); err != nil {
+		if _, err := r.tx.SetCompilation(r.ctx, rel.ID, true); err != nil {
 			return nil, err
 		}
 		rel.IsCompilation = true

@@ -43,7 +43,7 @@ INSERT INTO releases (artist_id, title, is_compilation, created_at) VALUES (?, ?
 -- name: AddReleaseKey :exec
 INSERT INTO release_keys (scope_artist_id, key, release_id) VALUES (?, ?, ?);
 
--- name: SetCompilation :exec
+-- name: SetCompilation :execrows
 UPDATE releases SET is_compilation = sqlc.arg(is_compilation)
 WHERE id = sqlc.arg(id) AND is_compilation != sqlc.arg(is_compilation);
 

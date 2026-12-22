@@ -59,15 +59,17 @@ func TestWinningSpelling(t *testing.T) {
 			t.Error("an unknown kind was accepted")
 		}
 		for _, k := range []persistence.Kind{persistence.KindArtist, persistence.KindTrack, persistence.KindRelease} {
-			if err := tx.SetDisplayName(t.Context(), k, 1, "New"); err != nil {
-				t.Fatal(err)
+			for _, want := range []bool{true, false} { // the second time it is that name already
+				if changed, err := tx.SetDisplayName(t.Context(), k, 1, "New"); err != nil || changed != want {
+					t.Fatalf("%s: changed %v, %v; want %v", k, changed, err, want)
+				}
 			}
 		}
 	})
 	exec(t, db, `UPDATE tracks SET title_locked = 1, title = 'Locked'`)
 	inTx(t, s, func(tx persistence.Tx) {
-		if err := tx.SetDisplayName(t.Context(), persistence.KindTrack, 1, "Other"); err != nil {
-			t.Fatal(err)
+		if changed, err := tx.SetDisplayName(t.Context(), persistence.KindTrack, 1, "Other"); err != nil || changed {
+			t.Fatalf("a locked title: changed %v, %v", changed, err)
 		}
 	})
 	got := queryStrings(t, db, `SELECT (SELECT name FROM artists WHERE id = 1) || (SELECT title FROM releases WHERE id = 1) ||

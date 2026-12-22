@@ -23,6 +23,6 @@ type NamesTx interface {
 	ReleaseArtist(ctx context.Context, releaseID int64) (int64, error)
 	// ArtistIsCredited reports whether a credit of the artist has listens: then WinningSpelling names it.
 	ArtistIsCredited(ctx context.Context, artistID int64) (bool, error)
-	// SetDisplayName sets an entity's display name unless the admin locked it.
-	SetDisplayName(ctx context.Context, kind Kind, id int64, name string) error
+	// SetDisplayName sets an entity's display name unless the admin locked it; it reports whether that changed it.
+	SetDisplayName(ctx context.Context, kind Kind, id int64, name string) (changed bool, err error)
 }
