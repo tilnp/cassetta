@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/lbfake"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 )
@@ -126,6 +127,27 @@ func TestRunReportsRejections(t *testing.T) {
 	}
 	if got.Status != persistence.ImportOK || got.Listens != 8 || got.Inserted != 1 || !reflect.DeepEqual(got.Rejected, want) {
 		t.Fatalf("job = %+v; want 8 read, 1 inserted, rejected %v (1 duplicate)", got, want)
+	}
+}
+
+// A listen whose submitted part is over 10,240 bytes, which ListenBrainz never accepted, is skipped and counted as
+// malformed (question 45); one of exactly 10,240 bytes, and any mapping, is imported.
+func TestRunSkipsAListenOverTheLimit(t *testing.T) {
+	f := newFixture(t)
+	mapping := `{"recording_mbid":"` + strings.Repeat("m", 100_000) + `"}`
+	j := f.openJob(t, exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": {
+		string(lbfake.SizedListen(1678376068, "at", "A", "At", listen.MaxSubmittedBytes, "")),
+		string(lbfake.SizedListen(1678376069, "over", "A", "Over", listen.MaxSubmittedBytes+1, "")),
+		string(lbfake.SizedListen(1678376070, "mapped", "A", "Mapped", listen.MaxSubmittedBytes, mapping)),
+	}}))
+	f.svc.run(t.Context(), j)
+	got := f.job(t, j.id)
+	want := map[listen.Reason]int64{listen.ReasonMalformed: 1}
+	if got.Status != persistence.ImportOK || got.Listens != 3 || got.Inserted != 2 || !reflect.DeepEqual(got.Rejected, want) {
+		t.Fatalf("job = %+v; want 3 read, 2 inserted, rejected %v", got, want)
+	}
+	if n := f.count(t, "SELECT count(*) FROM listens WHERE recording_msid IN ('at', 'mapped')"); n != 2 {
+		t.Fatalf("%d of the two listens within the limit stored", n)
 	}
 }
 

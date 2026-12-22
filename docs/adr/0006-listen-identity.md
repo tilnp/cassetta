@@ -98,3 +98,9 @@ can lag by days, so the two-sided check above flagged most full syncs of an acti
 
 Both the mismatch flag and `lbBehind` are derived from the stored `lb_count`, `local_count` and `rejected`; no
 column was added.
+
+## Amendment (2026-12-22): a listen's size
+
+A listen whose submitted part is over 10,240 bytes, ListenBrainz's own limit, is refused and counted as `malformed`, in an
+import and in a sync; `mbid_mapping` doesn't count towards the size. ADR-0018's amendment of the same day defines how it is
+measured.

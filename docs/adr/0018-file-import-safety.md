@@ -130,3 +130,20 @@ starts right before the write, and it outlives a shutdown; `ANALYZE` has its own
 so the outcome is stored within Docker's default 10 s stop grace period. An import whose `ANALYZE` fails or is canceled
 is still ok, but the statistics stay old until the next `ANALYZE`; importing the same export again inserts nothing and
 doesn't run it (accepted limit, ADR-0017's amendment of the same day).
+
+## Amendment (2026-12-22): a listen's size
+
+A line may be 1 MiB, so one listen could carry a name, or lists of names, a hundred times longer than any real one, and
+everything stored or computed from a listen had to cope with that. ListenBrainz refuses a submission over 10,240 bytes
+(`MAX_LISTEN_SIZE`, "Maximum overall listen size in bytes, to prevent egregious spamming",
+[its API documentation](https://listenbrainz.readthedocs.io/en/latest/users/api/core.html)), so no listen it holds is
+larger. Owner decision (question 45): **a listen whose submitted part is over 10,240 bytes is refused**, in an import and
+in a sync, which share the decoder (`listen.DecodeLB`).
+
+- **Measured** is what the user submitted: `track_metadata` with only `artist_name`, `track_name`, `release_name` and
+  `additional_info`, as compact JSON in UTF-8 without optional escapes, so white space and `\u` escapes, which differ
+  between an export and the API, don't change the verdict. `mbid_mapping`, which LB adds, doesn't count: only the 1 MiB
+  line limit (a sync: the 16 MiB page) bounds it.
+- **Such a listen is malformed** (owner, 2026-12-22): skipped, counted under `malformed` and paged by in a sync like any
+  other malformed listen (ADR-0017). More than 1,000 of them fail an import.
+- The owner's export has none over the limit: 65,848 listens, the largest submitted part 1,846 bytes.

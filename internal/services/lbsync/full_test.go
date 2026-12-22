@@ -13,6 +13,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/lbfake"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 )
@@ -85,6 +86,34 @@ func TestFullSyncCountsRejections(t *testing.T) {
 	}
 	if run.Status != persistence.SyncOK || run.Fetched != 6 || run.Inserted != 2 || !maps.Equal(run.Rejected, want) {
 		t.Fatalf("run %+v, want rejected %v", run, want)
+	}
+}
+
+// A listen whose submitted part is over 10,240 bytes, which ListenBrainz never accepted, is skipped and counted as
+// malformed (question 45), in every mode; one of exactly 10,240 bytes, and any mapping, is stored.
+func TestSyncSkipsAListenOverTheLimit(t *testing.T) {
+	from, to := testNow.Add(-10*day), testNow
+	for name, req := range map[string]Request{
+		"incremental": {Mode: persistence.SyncIncremental},
+		"full":        {Mode: persistence.SyncFull},
+		"range":       {Mode: persistence.SyncRange, From: &from, To: &to},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			mapping := `{"recording_mbid":"` + strings.Repeat("m", 100_000) + `"}`
+			f.fake.Add("rob",
+				lbfake.SizedListen(testNow.Add(-3*day).Unix(), "at", "A", "At", listen.MaxSubmittedBytes, ""),
+				lbfake.SizedListen(testNow.Add(-2*day).Unix(), "over", "A", "Over", listen.MaxSubmittedBytes+1, ""),
+				lbfake.SizedListen(testNow.Add(-day).Unix(), "mapped", "A", "Mapped", listen.MaxSubmittedBytes, mapping))
+			run := f.sync(t, req)
+			want := map[listen.Reason]int64{listen.ReasonMalformed: 1}
+			if run.Status != persistence.SyncOK || run.Fetched != 3 || run.Inserted != 2 || !maps.Equal(run.Rejected, want) {
+				t.Fatalf("run %+v, want 3 fetched, 2 inserted, rejected %v", run, want)
+			}
+			if got := sqlStrings(t, f.db, "SELECT recording_msid FROM listens ORDER BY listened_at"); !slices.Equal(got, []string{"at", "mapped"}) {
+				t.Fatalf("stored %q", got)
+			}
+		})
 	}
 }
 
