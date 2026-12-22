@@ -3930,12 +3930,7 @@ Reviews (2026-12-21, a later session; bug review steps 5 to 8):
   - A never-split entry that holds a feat. word ("Alpha feat. Hush") no longer keeps a name whole, and the LB
     suggestion can offer one (`/code-review`; pass 1 at 30): the amendment takes parts off first. Below 50: LB's
     names are single artists' credit names, which don't hold " feat. ", and an override still keeps a name whole.
-    **Question for the owner:** should a never-split entry win over a feat. part in a name?
-  - A name with a bracketed artist inside a part: "(feat. (X) & Y)" credits "(X)", "feat. ((X))" "(X)",
-    "Alpha feat. (Hidden), Beta" "(Hidden)" (`/code-review` nit; pass 1 at 40, pass 2 at 30; same on main): the
-    grammar unwraps only a name that is one whole group, and `review_test.go` pins it.
-  - A bracketed part with text after it inside another: "(feat. Hidden (feat. Other) Remix)" credits "Hidden Remix"
-    (pass 3, about 40; main credited "Hidden (feat. Other) Remix", which named Hidden too).
+    **Decided (owner, 2026-12-22): the feat. part wins**, as implemented; question closed.
   - The edge padding with an admin's word separator such as " x " (pass 3, 35): "(feat. Malcolm X)" would credit
     "Malcolm". Latent: the separators are a setting with no way to change them yet; the default ones need a
     punctuation mark or a word that can't end a name. To revisit when the separators become editable.
@@ -3943,12 +3938,8 @@ Reviews (2026-12-21, a later session; bug review steps 5 to 8):
     at a group's start (question 44).
   - "Song (Remix - feat. X)" keys "song (remix -)" (pass 1, 40): the dash rule covers a part that ends the title,
     not one that ends a group. Below 50.
-  - "Alpha•feat. Hidden" credits "feat. Hidden" (pass 2, 30; same on main): "•" isn't a space before the word.
   - Leading forms such as "feat. - Hush" or "Song ft. ]Hush" that main stripped by accident (`/security-review`,
     dismissed by it): they credit nobody, so no hidden artist is named.
-  - "Song feat. (Other) & Hidden" keys "song & hidden", credits Other, a guest sees "Song & Hidden" (pass 5, 35;
-    "Song feat. Other & (Hidden)" the same on main): by the grammar, a part that names nobody before a group takes
-    only the group. Below 50.
   - An artist name that is nothing but parts, "(feat. Hidden) ft. Other" (pass 5, 30): it stays whole, as ADR-0008
     says, then the " ft. " separator splits it, crediting "(feat. Hidden)" and Other. Contrived; below 50.
   - `TitleFeats` builds a splitter for every part (pass 6, 40): 78 MiB under `-race` for 81,513 parts (main 273), the
@@ -3957,14 +3948,54 @@ Reviews (2026-12-21, a later session; bug review steps 5 to 8):
     this PR: main takes 68 to 84 MiB on them, and PR 4's per-listen limit (question 45, 10,240 bytes) makes it moot.
     Building a splitter per `artist_names` entry (pass 7, 35) is the same family, mostly as on main.
   - Not a defect, a question for the owner: CJK brackets (`【feat. X】`, `〔〕`) aren't brackets to the parser, so X is
-    neither credited nor removed.
+    neither credited nor removed. **Decided (owner, 2026-12-22): `【】`, `〔〕` and `［］` are brackets** (`「」`, `『』`
+    are quotes, not brackets); fixed below.
+- **Accepted limits** (owner, 2026-12-22; ADR-0010, "Known limits"): for a malformed or contrived title or name,
+  hiding an artist is best effort; the well-formed feat. forms are guaranteed. Reported, not fixed:
+  - "Song feat. (Other) & Hidden" keys "song & hidden", credits Other, a guest sees "Song & Hidden" (pass 5, 35;
+    "Song feat. Other & (Hidden)" the same on main): by the grammar, a part that names nobody before a group takes
+    only the group.
+  - "Alpha•feat. Hidden" credits "feat. Hidden" (pass 2, 30; same on main): "•" isn't a space before the word.
+  - A bracketed part with text after it inside another: "(feat. Hidden (feat. Other) Remix)" credits "Hidden Remix"
+    (pass 3, about 40; main credited "Hidden (feat. Other) Remix", which named Hidden too).
+  - A name with a bracketed artist inside a part: "(feat. (X) & Y)" credits "(X)", "feat. ((X))" "(X)",
+    "Alpha feat. (Hidden), Beta" "(Hidden)" (`/code-review` nit; pass 1 at 40, pass 2 at 30; same on main): the
+    grammar unwraps only a name that is one whole group, and `review_test.go` pins it.
 - **`FuzzFeats`** costs `make check` nothing (its seeds run in 0.04 s); fuzzing it ran 1 to 2.5 million inputs
   after each parser fix, no failure. The memory and linearity tests take the keys package from 6 s to 34 s under
   `-race` (credits 23 s to 30 s), but the packages run in parallel: the whole Go suite takes 52 s, main 54 s, so
   `make check` and the pre-push hook are no slower.
 - **Commits:** 39 on the branch with this one, under the 80 limit; `make check` green on every push.
 - **Next:** the owner's review of this PR; then PR 2, `fix/pre-push-gate`, from `main`.
-- **Open questions:** the never-split question above; CJK brackets.
+- **Open questions:** the never-split question above; CJK brackets. Both decided by the owner on 2026-12-22 (below).
+
+Owner decisions (2026-12-22), a later session on the same branch:
+
+- Never-split vs a feat. part in an artist name: the feat. part wins (as implemented); question closed.
+- CJK brackets: `【】`, `〔〕` and `［］` are brackets for feat. parts; `「」` and `『』` are quotes, not brackets.
+- ADR-0010 records the known limits: for malformed or contrived titles hiding an artist is best effort, the
+  well-formed feat. forms are guaranteed; the four leak cases above are accepted limits, not rejected findings.
+- A title or name over 64 KiB shown cleaned when it has parts: accepted.
+
+Slices:
+
+- [x] Plan check against ADR-0010's grammar (brackets nest together, a closer closes the innermost of any kind; to
+      the feat. parser only, not to tag groups) and ADR-0012: `［］` is a bracket already, `【】` and `〔〕` are new.
+      Every place that knows the bracket set is in `internal/domain/keys/feat.go` (`bracketAt`, `scanInline`,
+      `opensBefore`, `groupList.get`); `title.go`'s tag groups stay ASCII. docs/schema.md: no change.
+- [ ] The guest-API test runs its listens in chunks of at most 25 (the guest's top-list cap with `guest_show_more`),
+      so new forms don't push entries past the cap. Test: `TestStatsFeatFormsNeverNameAHiddenArtistToGuests` stays
+      green with every entry listed per chunk. No behaviour change.
+- [ ] CJK brackets: `【feat. X】`, `〔ft. X〕`, unclosed `【feat. X`, `【feat. A】feat. X`, `feat.【X】`, nested in
+      another kind (`(Remix 〔feat. X〕)`, `【Mix ［feat. X］】`) and leading `【feat. X】 - Song` have the plain
+      title's key, credit X and a guest doesn't see X; `「feat. X」` and `『feat. X』` stay as they are; `【Live】` is no
+      tag group. Tests: `featForms` (`internal/domain/keys/review_test.go`), golden rows (re-pinned, key version 1),
+      `credits.Split` of `Alpha 【feat. Hush】` and `Alpha 〔feat. Hush〕`, and the guest-API test with the forms in a
+      title, a release title and an artist name. Fails today: the key keeps the part, X isn't credited, a guest's
+      response names Hidden.
+- [ ] ADR-0010: a "Known limits" section (the four cases); ADR-0008/0010 grammar sentences list the new brackets.
+- [ ] `/code-review` over this session's commits; accepted findings fixed test-first; `make check`, `make
+      docker-test`, push, PR description and handoff.
 
 #### 2. `fix/pre-push-gate` (Opus)
 
