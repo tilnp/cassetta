@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -19,8 +20,7 @@ import (
 // the admin's password hash never exits (the regression the check is for); exit0: it exits, but with 0; cpfail: docker
 // cp fails; else it exits 1 and names the variable. The run with the hash (-e) fails, which ends the script after the
 // refusal check; unhealthy: it starts, but its health check fails. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
-// only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm takes half a second, after it has
-// made that file.
+// only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
 const fakeDocker = `#!/usr/bin/env bash
 args=" $* "
 container() { # the container of create and run: --name, else cid
@@ -31,7 +31,7 @@ container() { # the container of create and run: --name, else cid
 case "$1" in
   build) ;;
   rm)
-    if [ -n "${FAKE_DOCKER_SLOW_RM:-}" ] && [[ "$args" == *-refusal* ]]; then : > "$FAKE_DOCKER_SLOW_RM"; sleep 0.5; fi
+    if [ -n "${FAKE_DOCKER_SLOW_RM:-}" ] && [[ "$args" == *-refusal* ]]; then "$FAKE_DOCKER_SLOW_RM" || exit; fi
     for a in "$@"; do
       case "$a" in rm | -*) continue ;; esac
       rm -f "$FAKE_DOCKER_STATE/$a"
@@ -58,6 +58,30 @@ case "$1" in
   *) exit 1 ;;
 esac
 `
+
+// TestMain: the fake docker's rm runs this binary as slowRM.
+func TestMain(m *testing.M) {
+	if started := os.Getenv("SLOW_RM_STARTED"); started != "" {
+		os.Exit(slowRM(started))
+	}
+	os.Exit(m.Run())
+}
+
+// slowRM is the start of a docker rm: it makes the file, then takes half a second. As the real client does, it stops on
+// SIGINT and SIGTERM, also when it was started with them ignored.
+func slowRM(started string) int {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	if err := os.WriteFile(started, nil, 0o600); err != nil {
+		return 1
+	}
+	select {
+	case <-stop:
+		return 130
+	case <-time.After(500 * time.Millisecond):
+		return 0
+	}
+}
 
 // dockerTest is scripts/docker-test.sh with a fake docker and go. It runs from a copy in a temporary repository, so it
 // writes nothing into this one, and in a process group of its own.
@@ -153,7 +177,11 @@ func TestDockerTestCleansUpAfterASignal(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 			cleaning := filepath.Join(t.TempDir(), "cleaning")
-			cmd, state := dockerTest(ctx, t, "hang", "FAKE_DOCKER_SLOW_RM="+cleaning)
+			self, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd, state := dockerTest(ctx, t, "hang", "FAKE_DOCKER_SLOW_RM="+self, "SLOW_RM_STARTED="+cleaning)
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out
 			startWithSignals(t, cmd)
