@@ -12,8 +12,12 @@ import (
 // ErrArchive too.
 var ErrNested = fmt.Errorf("%w: a nested archive", ErrArchive)
 
-// cancelEvery is how many lines, blank ones included, Walk reads between checks of its context.
-const cancelEvery = 256
+// cancelEvery and cancelBytes are how many lines, blank ones included, and how many bytes of them Walk reads at most
+// between checks of its context: a line of the longest length can take as long to decode as thousands of others.
+const (
+	cancelEvery = 256
+	cancelBytes = 256 << 10
+)
 
 // Walk calls fn with every non-blank line of the listen entries (listens/**/*.jsonl), in archive order, in one pass
 // bounded by the limits: uncompressed bytes per entry and in total, and the line length. A line is valid only

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -256,6 +257,43 @@ func TestRunEnforcesTheUncompressedTotal(t *testing.T) {
 	}
 	if got := NewService(nil, nil, nil, Options{}).opts.Limits.MaxTotalBytes; got != 4<<30 {
 		t.Fatalf("the service's limit is %d bytes unless set, want 4 GiB", got)
+	}
+}
+
+// cancelInBatch cancels the job shortly after its first batch started.
+type cancelInBatch struct {
+	Ingester
+	cancel func()
+}
+
+func (c *cancelInBatch) IngestBatch(ctx context.Context, account int64, origin listen.Origin, batch []listen.Raw) (ingest.Result, error) {
+	time.AfterFunc(20*time.Millisecond, c.cancel)
+	return c.Ingester.IngestBatch(ctx, account, origin, batch)
+}
+
+// A line of 1 MiB whose mapping lists 300,000 artists is the slowest to decode and credit. A shutdown ends an import
+// of such lines within Docker's 10 s of grace, also in the middle of a batch.
+func TestAShutdownEndsAnImportOfDenseLines(t *testing.T) {
+	dense := `{"artists":[` + strings.TrimSuffix(strings.Repeat("{},", 300_000), ",") + `]}`
+	lines := make([]string, 4)
+	for i := range lines {
+		lines[i] = string(lbfake.SizedListen(1678376068+int64(i), fmt.Sprint("m", i), "A & B feat. C", "T", 8000, dense))
+	}
+	f := newFixture(t, func(o *Options) { o.BatchSize = DefaultBatchSize })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	canceled := make(chan time.Time, 1)
+	f.svc.ingester = &cancelInBatch{Ingester: f.svc.ingester, cancel: sync.OnceFunc(func() {
+		canceled <- time.Now()
+		cancel()
+	})}
+	j := f.openJob(t, exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": lines}))
+	f.svc.run(ctx, j)
+	if took := time.Since(<-canceled); took > 5*time.Second {
+		t.Fatalf("the import ended %v after the shutdown, want within 5 s", took)
+	}
+	if got := f.job(t, j.id); got.Status != persistence.ImportFailed || got.Error != ClassInterrupted {
+		t.Fatalf("job = %+v, want interrupted", got)
 	}
 }
 

@@ -146,6 +146,27 @@ func (c *countingReaderAt) ReadAt(p []byte, off int64) (int, error) {
 	return n, err
 }
 
+// The lines read between two checks of the context are bounded in bytes too: 255 lines of 1 MiB, each decoded, would
+// take longer than a shutdown has.
+func TestWalkStopsAmongLongLinesWhenCanceled(t *testing.T) {
+	const size = 1 << 20
+	b := buildZip(t, entry{name: "listens/1.jsonl", data: strings.Repeat(strings.Repeat("x", size-1)+"\n", 20), method: zip.Deflate})
+	a, err := open(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	n := 0
+	err = a.Walk(ctx, func([]byte) error {
+		n++
+		cancel()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || n > 2 {
+		t.Fatalf("Walk = %v after %d lines of 1 MiB; want canceled after at most 2", err, n)
+	}
+}
+
 // A canceled walk stops within a bounded number of lines, blank ones included, and reports the cancellation even
 // when it came with the last line: an entry of blank lines is no way past a shutdown.
 func TestWalkStopsAmongBlankLinesWhenCanceled(t *testing.T) {
