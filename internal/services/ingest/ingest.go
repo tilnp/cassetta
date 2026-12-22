@@ -1,11 +1,13 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"time"
 
@@ -73,8 +75,7 @@ func (s *Service) IngestTx(ctx context.Context, tx persistence.Tx, accountID int
 	}
 	b := &batchRun{
 		ctx: ctx, tx: tx, cfg: cfg, account: accountID, origin: origin, res: &res,
-		r: newResolver(ctx, tx, s.now()), dirty: map[entityRef]bool{}, credited: map[int64]bool{},
-		reresolved: map[int64]bool{},
+		r: newResolver(ctx, tx, s.now()), stale: map[persistence.Stale]bool{}, credited: map[int64]bool{},
 	}
 	for _, raw := range batch {
 		if err := b.add(raw); err != nil {
@@ -87,19 +88,19 @@ func (s *Service) IngestTx(ctx context.Context, tx persistence.Tx, accountID int
 	return res, nil
 }
 
-// finish cleans up what the batch left and recounts what it changed: orphans and stale MBIDs of re-resolved
-// listens, compilation flags, excluded bits and display names; then marks the statistics changed.
+// finish cleans up what the batch left: orphans and stale MBIDs of re-resolved listens, and the excluded bits. The
+// display names and compilation flags it may have made stale are queued for the job's recount (Recount): recounting them
+// here would read all their listens in every batch. Then it marks the statistics changed.
 func (b *batchRun) finish() error {
 	if _, err := b.tx.CleanUp(b.ctx, b.touched); err != nil {
-		return err
-	}
-	if err := b.recomputeCompilations(); err != nil {
 		return err
 	}
 	if err := b.tx.RecomputeExcluded(b.ctx, b.written); err != nil {
 		return err
 	}
-	if err := refreshNames(b.ctx, b.tx, b.cfg.rules, b.dirty); err != nil {
+	if err := b.tx.QueueStale(b.ctx, slices.SortedFunc(maps.Keys(b.stale), func(x, y persistence.Stale) int {
+		return cmp.Or(cmp.Compare(x.What, y.What), cmp.Compare(x.ID, y.ID))
+	})); err != nil {
 		return err
 	}
 	if b.res.Inserted+b.res.Updated+b.removed > 0 {
@@ -177,12 +178,16 @@ type batchRun struct {
 	r       *resolver
 	written []int64 // listens inserted or re-resolved
 
-	dirty    map[entityRef]bool // entities whose display name needs a recount
-	credited map[int64]bool     // ArtistIsCredited, cached for the batch
+	stale    map[persistence.Stale]bool // names and compilation flags to recount
+	credited map[int64]bool             // ArtistIsCredited, cached for the batch
 
-	reresolved map[int64]bool      // releases with a re-resolved or removed listen: is_compilation is recomputed
-	touched    persistence.Touched // the old and new entities of re-resolved or removed listens, for the cleanup
-	removed    int                 // listens RemoveTx deleted
+	touched persistence.Touched // the old and new entities of re-resolved or removed listens, for the cleanup
+	removed int                 // listens RemoveTx deleted
+}
+
+// queue marks a value for the recount.
+func (b *batchRun) queue(what persistence.StaleWhat, id int64) {
+	b.stale[persistence.Stale{What: what, ID: id}] = true
 }
 
 // add stores one listen, or counts it as rejected or a duplicate. A sync copy of a stored listen whose LB mapping
@@ -253,7 +258,7 @@ func (b *batchRun) reresolve(id int64, m listen.Mapping, columns persistence.Map
 		return err
 	}
 	if ids.ReleaseID != 0 {
-		b.reresolved[ids.ReleaseID] = true
+		b.queue(persistence.StaleCompilation, ids.ReleaseID)
 	}
 	b.touch(sub.Resolution)
 	b.touch(ids)
@@ -287,13 +292,13 @@ func (b *batchRun) entities(in resolve.Input, releaseGroupMBID string) (persiste
 		if err != nil {
 			return persistence.Resolution{}, err
 		}
-		b.observe(persistence.KindArtist, e, a.Name)
+		b.observe(persistence.StaleArtistName, e, a.Name)
 	}
-	b.observe(persistence.KindTrack, track, res.Track.Title)
+	b.observe(persistence.StaleTrackTitle, track, res.Track.Title)
 	ids := persistence.Resolution{TrackID: track.ID, CreditID: creditID}
 	if rel != nil {
 		ids.ReleaseID = rel.ID
-		b.observe(persistence.KindRelease, rel.Entity, res.Release.Title)
+		b.observe(persistence.StaleRelease, rel.Entity, res.Release.Title)
 		album, err := b.r.artist(res.Release.AlbumArtist)
 		if err != nil {
 			return persistence.Resolution{}, err
@@ -311,16 +316,16 @@ func (b *batchRun) entities(in resolve.Input, releaseGroupMBID string) (persiste
 // can have changed since the insert, and incremental must equal rebuilt (ADR-0028).
 func (b *batchRun) moved(old, now persistence.Resolution) error {
 	if old.TrackID != now.TrackID {
-		b.dirty[entityRef{persistence.KindTrack, old.TrackID}] = true
+		b.queue(persistence.StaleTrackTitle, old.TrackID)
 	}
 	if old.ReleaseID != 0 && old.ReleaseID != now.ReleaseID {
-		b.dirty[entityRef{persistence.KindRelease, old.ReleaseID}] = true
-		b.reresolved[old.ReleaseID] = true
+		b.queue(persistence.StaleRelease, old.ReleaseID)
+		b.queue(persistence.StaleCompilation, old.ReleaseID)
 		album, err := b.tx.ReleaseArtist(b.ctx, old.ReleaseID)
 		if err != nil {
 			return err
 		}
-		b.dirty[entityRef{persistence.KindArtist, album}] = true
+		b.queue(persistence.StaleArtistName, album)
 	}
 	if old.CreditID == now.CreditID {
 		return nil
@@ -335,7 +340,7 @@ func (b *batchRun) moved(old, now persistence.Resolution) error {
 	}
 	for _, a := range before {
 		if !slices.Contains(after, a) {
-			b.dirty[entityRef{persistence.KindArtist, a.ArtistID}] = true
+			b.queue(persistence.StaleArtistName, a.ArtistID)
 		}
 	}
 	return nil

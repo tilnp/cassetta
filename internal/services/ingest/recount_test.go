@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -254,5 +255,80 @@ func TestRecountAtStartupStopsOnShutdown(t *testing.T) {
 	f.svc.RecountAtStartup(ctx, &fakeLock{busy: 99}, func(int) time.Duration { cancel(); return time.Hour })
 	if len(queue(t, f)) == 0 || strings.Contains(f.log.String(), `"level":"WARN"`) {
 		t.Fatalf("queue %q, log %s; want it kept, no warning", queue(t, f), f.log)
+	}
+}
+
+// recountReads counts the reads whose cost grows with the listens stored: an entity's spellings, a release's inputs.
+type recountReads struct {
+	persistence.Writer
+	reads map[string]int // per value read
+}
+
+func (c *recountReads) Write(ctx context.Context, fn func(persistence.Tx) error) error {
+	return c.Writer.Write(ctx, func(tx persistence.Tx) error { return fn(countingTx{tx, c.reads}) })
+}
+
+type countingTx struct {
+	persistence.Tx
+	reads map[string]int
+}
+
+func (c countingTx) WinningSpelling(ctx context.Context, kind persistence.Kind, id int64) (string, bool, error) {
+	c.reads[fmt.Sprint(kind, id)]++
+	return c.Tx.WinningSpelling(ctx, kind, id)
+}
+
+func (c countingTx) WinningAlbumArtist(ctx context.Context, id int64, rules credits.Rules) (string, bool, error) {
+	c.reads[fmt.Sprint("album artist", id)]++
+	return c.Tx.WinningAlbumArtist(ctx, id, rules)
+}
+
+func (c countingTx) EachReleaseInput(ctx context.Context, id int64, fn func(persistence.ReleaseInput) (bool, error)) error {
+	c.reads[fmt.Sprint("inputs", id)]++
+	return c.Tx.EachReleaseInput(ctx, id, fn)
+}
+
+// A batch only queues what it made stale (A7): it reads no spelling and no release input, however often the batches
+// spell an entity in two ways, or re-map or remove its listens. The recount reads each value once.
+func TestBatchesQueueInsteadOfRecounting(t *testing.T) {
+	f := newFixture(t)
+	reads := map[string]int{}
+	svc := NewService(&recountReads{f.store, reads}, f.svc.log)
+	var ids []int64
+	for i := range int64(20) {
+		upper := withRelease(rawListen(10*i+1, "a", "AIR", "ONE"), "MOON", "VA")
+		lower := withRelease(rawListen(10*i+2, "b", "air", "one"), "moon", "va")
+		if _, err := svc.IngestBatch(t.Context(), 1, listen.OriginAPI, []listen.Raw{upper, lower}); err != nil {
+			t.Fatal(err)
+		}
+		upper.Mapping.RecordingMBID = mbidRec
+		if res, err := svc.IngestBatch(t.Context(), 1, listen.OriginAPI, []listen.Raw{upper}); err != nil || res.Updated != 1 {
+			t.Fatalf("re-map: %+v, %v", res, err)
+		}
+	}
+	if err := f.store.Write(t.Context(), func(tx persistence.Tx) error {
+		ids = append(ids, 1, 3) // two of the "AIR" listens
+		_, err := svc.RemoveTx(t.Context(), countingTx{tx, reads}, ids)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(reads) != 0 {
+		t.Fatalf("the batches read %v", reads)
+	}
+	want := []string{"artist_name 1", "artist_name 2", "is_compilation 1", "release_title 1", "track_title 1"}
+	if got := queue(t, f); !slices.Equal(got, want) {
+		t.Fatalf("queue %q, want %q", got, want)
+	}
+	if err := svc.Recount(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for what, n := range reads {
+		if n != 1 {
+			t.Errorf("%s was read %d times, want once", what, n)
+		}
+	}
+	if got, want := names(t, f), []string{"artist air", "artist va", "release moon", "track one"}; len(reads) != 6 || !slices.Equal(got, want) {
+		t.Fatalf("reads %v, names %q; want %q", reads, got, want)
 	}
 }

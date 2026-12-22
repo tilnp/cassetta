@@ -26,7 +26,8 @@ noise that doesn't change the song: remaster tags, featured-artist parts, editio
 - **Release title key** strips bracketed or dashed edition labels: Deluxe, Super Deluxe, Expanded, Remastered or
   Remaster (+ year), Anniversary, Special, Collector's, Bonus Track Version.
 - If stripping leaves nothing, the unstripped fold is used ("Remastered" as a whole title stays).
-- The displayed name is the most-played raw spelling (or an admin rename).
+- The displayed name is the most-played raw spelling (or an admin rename). It is recounted at the end of the job that
+  stored or removed listens, not per batch, so it can be out of date while a job runs (amended 2026-12-22, ADR-0018).
 - Artists parsed from a stripped feat. part are credited (ADR-0008).
 - A **golden table** of examples (including non-English titles, nested brackets, whole-title tags) pins version 1.
 - **SearchFold** is separate: identity fold + diacritics removed, used only for search (ADR-0027).

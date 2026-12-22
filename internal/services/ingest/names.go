@@ -1,10 +1,7 @@
 package ingest
 
 import (
-	"cmp"
 	"context"
-	"maps"
-	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -16,27 +13,11 @@ import (
 //
 // A track's spellings are its listens' track_name, a release's their release_name, an artist's its credited
 // names, each counted once per listen of its credit; an artist credited nowhere (an album artist only) takes the
-// first artist of its releases' release_artist_name. Only entities whose batch brought another spelling, or that
-// lost listens, are recounted, so a batch never scans the listens of every entity it touches.
-
-// entityRef names a catalog entity.
-type entityRef struct {
-	kind persistence.Kind
-	id   int64
-}
-
-// refreshNames recounts the spellings of each entity in dirty and stores the winner as its display name.
-func refreshNames(ctx context.Context, tx persistence.Tx, rules credits.Rules, dirty map[entityRef]bool) error {
-	refs := slices.SortedFunc(maps.Keys(dirty), func(a, b entityRef) int {
-		return cmp.Or(cmp.Compare(a.kind, b.kind), cmp.Compare(a.id, b.id))
-	})
-	for _, ref := range refs {
-		if _, err := recountName(ctx, tx, rules, ref.kind, ref.id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+// first artist of its releases' release_artist_name.
+//
+// A batch counts nothing: it queues an entity it spelled otherwise than its current name, or that lost listens, and
+// Recount counts it once at the end of the job. An entity that isn't queued has its winning spelling: another listen of
+// that spelling only makes it win by more. So names are right whenever the queue is empty.
 
 // recountName stores an entity's winning spelling as its display name and reports whether that changed it.
 func recountName(ctx context.Context, tx persistence.Tx, rules credits.Rules, kind persistence.Kind, id int64) (bool, error) {
@@ -55,17 +36,17 @@ func recountName(ctx context.Context, tx persistence.Tx, rules credits.Rules, ki
 	return tx.SetDisplayName(ctx, kind, id, name)
 }
 
-// observe marks e for a recount when a listen spells it otherwise than its current name.
-func (b *batchRun) observe(kind persistence.Kind, e persistence.Entity, spelling string) {
+// observe queues e's name for a recount when a listen spells it otherwise.
+func (b *batchRun) observe(what persistence.StaleWhat, e persistence.Entity, spelling string) {
 	if !e.Locked && spelling != e.Name {
-		b.dirty[entityRef{kind, e.ID}] = true
+		b.queue(what, e.ID)
 	}
 }
 
-// observeAlbumArtist marks an album artist for a recount when it is spelled otherwise and credited nowhere: a
+// observeAlbumArtist queues an album artist's name for a recount when it is spelled otherwise and credited nowhere: a
 // credited artist is named by its credits alone.
 func (b *batchRun) observeAlbumArtist(e persistence.Entity, spelling string) error {
-	if e.Locked || spelling == e.Name || b.dirty[entityRef{persistence.KindArtist, e.ID}] {
+	if e.Locked || spelling == e.Name || b.stale[persistence.Stale{What: persistence.StaleArtistName, ID: e.ID}] {
 		return nil
 	}
 	credited, ok := b.credited[e.ID]
@@ -77,7 +58,7 @@ func (b *batchRun) observeAlbumArtist(e persistence.Entity, spelling string) err
 		b.credited[e.ID] = credited
 	}
 	if !credited {
-		b.dirty[entityRef{persistence.KindArtist, e.ID}] = true
+		b.queue(persistence.StaleArtistName, e.ID)
 	}
 	return nil
 }

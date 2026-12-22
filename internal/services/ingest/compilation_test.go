@@ -64,17 +64,19 @@ func TestCompilationReresolved(t *testing.T) {
 	}
 }
 
-// TestCompilationBadStoredList: a stored mb_artists that is not a list fails the batch, which changes nothing.
+// TestCompilationBadStoredList: a stored mb_artists that is not a list fails the release's recount, not the batch that
+// queued it; the flag stays as it was.
 func TestCompilationBadStoredList(t *testing.T) {
 	f := newFixture(t)
 	f.ingest(t, 1, listen.OriginAPI, vaListen(1, "a", true), vaListen(2, "b", false))
 	sqlExec(t, f.db, `UPDATE listens SET mb_artists = '{"x":1}' WHERE recording_msid = 'b'`)
-	before := listenRows(t, f.db)
-	remap := vaListen(1, "a", false)
-	if _, err := f.svc.IngestBatch(t.Context(), 1, listen.OriginAPI, []listen.Raw{remap}); err == nil {
-		t.Fatal("IngestBatch accepted a release whose stored list is broken")
+	if res, err := f.svc.IngestBatch(t.Context(), 1, listen.OriginAPI, []listen.Raw{vaListen(1, "a", false)}); err != nil || res.Updated != 1 {
+		t.Fatalf("IngestBatch = %+v, %v; want 1 updated", res, err)
 	}
-	if !slices.Equal(before, listenRows(t, f.db)) || !slices.Equal(compilation(t, f), []string{"Mix 1"}) {
-		t.Fatal("the failed batch changed the database")
+	if err := f.svc.Recount(t.Context()); err == nil {
+		t.Fatal("the recount accepted a broken stored list")
+	}
+	if got := compilation(t, f); !slices.Equal(got, []string{"Mix 1"}) {
+		t.Fatalf("compilations %q, want the flag kept", got)
 	}
 }
