@@ -7,6 +7,10 @@ cd "$(git rev-parse --show-toplevel)"
 
 image=cassetta:docker-test
 name=cassetta-docker-test-$$
+binary=$name-binary refusal=$name-refusal
+# -v: each container has an anonymous volume, the image's /data.
+cleanup() { docker rm -f -v "$name" "$binary" "$refusal" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
 fail() { echo "docker-test: FAIL: $*" >&2; exit 1; }
 
 docker build --quiet --build-arg VERSION=docker-test -t "$image" . >/dev/null
@@ -22,16 +26,12 @@ healthcheck=$(docker image inspect -f '{{json .Config.Healthcheck}}' "$image")
 [[ "$healthcheck" == *healthcheck* ]] || fail "no HEALTHCHECK running cassetta healthcheck (got $healthcheck)"
 echo "docker-test: ok: HEALTHCHECK defined"
 
-cid=$(docker create "$image")
+docker create --name "$binary" "$image" >/dev/null
 mkdir -p bin
-docker cp -q "$cid:/cassetta" bin/cassetta-docker-test
-docker rm "$cid" >/dev/null
+docker cp -q "$binary:/cassetta" bin/cassetta-docker-test
+docker rm -v "$binary" >/dev/null
 go version -m bin/cassetta-docker-test | grep -qE '^\s+build\s+CGO_ENABLED=0$' || fail "the binary is not static"
 echo "docker-test: ok: static binary (CGO_ENABLED=0)"
-
-refusal=$name-refusal
-cleanup() { docker rm -f -v "$name" "$refusal" >/dev/null 2>&1 || true; }
-trap cleanup EXIT
 
 # ADR-0015: without the admin's password hash the server refuses to start and names the variable. The container runs
 # detached, with a deadline: on that very regression the server serves forever, which must fail the check, not hang

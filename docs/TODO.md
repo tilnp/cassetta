@@ -4091,7 +4091,7 @@ recipe):
       and fails when it still runs after a timeout (`DOCKER_TEST_REFUSAL_TIMEOUT`, default 30 s). Test
       (`internal/buildtest/dockertest_test.go`, a fake `docker` and `go` on `PATH`, the container never exits): the
       script fails within the timeout and names the reason. Fails today: it hangs. Done: green
-      (`TestDockerTestRefusalCheckHasATimeout`, also the passing refusal); `make docker-test` passes.
+      (`TestDockerTestScript`, also the passing refusal); `make docker-test` passes.
 
 - [x] Docs: an ADR-0023 amendment (the pre-push hook runs `make check` on a clean checkout of each pushed tip, until
       CI in R1); CLAUDE.md's Commands and Rules lines on the hook and its ADR digest row, README (`make hooks`, `make
@@ -4125,7 +4125,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
       cache directory, which every pre-push test now reaches through a symlink.
 - [x] Tests for hook behaviours whose removal no test noticed (minor, 75): each freshness condition, the `GIT_*`
       variables, a `git grep` error, each signal's trap. Each was checked by breaking the hook.
-- [ ] `docker-test.sh` leaves no container or volume of its `docker create` behind (minor, 70 and 60; older than this
+- [x] `docker-test.sh` leaves no container or volume of its `docker create` behind (minor, 70 and 60; older than this
       PR). Test: `dockertest_test.go`, which also covers the refusal check's exit code 0 and its cleanup.
 - [ ] Docs: ADR-0023 amendment, README, handoff; `make docker-test`; PR description.
 
