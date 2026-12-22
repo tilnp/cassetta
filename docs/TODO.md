@@ -4132,7 +4132,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
 Second review slices (2026-12-22: `/code-review`, `/security-review` and fresh `bug-reviewer` passes over the review
 slices' commits; one finding per commit, its test first; numbers in brackets are the confidence):
 
-- [ ] `make hooks-bash32` builds its test binary for the container (Linux, Docker's architecture), not for the host: on
+- [x] `make hooks-bash32` builds its test binary for the container (Linux, Docker's architecture), not for the host: on
       macOS `make docker-test` couldn't start (major, 80). Test: `makefile_test.go`, a stub `go` records its target.
 - [ ] Pre-push reads the pushed object by its place from the end of the line: a source with spaces
       (`HEAD^{/b 0 c}`) shifted the fields, so a commit was pushed unchecked or a good push was refused (minor, 80).
