@@ -24,7 +24,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
-| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 and 2 merged) | #15, #16 |
+| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 and 2 merged, 3 open) | #15, #16, #17 |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -4186,7 +4186,7 @@ Handoff (2026-12-22):
 - **Next:** the owner's review of this PR; then PR 3, `fix/job-finalization`, from `main`.
 - **Open questions:** none.
 
-#### 3. `fix/job-finalization` (Sonnet; `/security-review`: import)
+#### 3. `fix/job-finalization` (Sonnet; `/security-review`: import) — done, [PR #17](https://github.com/tilnp/cassetta/pull/17)
 
 Findings, with one root cause: the 30 s deadline for storing a job's outcome (`finishTimeout`) starts before the
 follow-up work (`ANALYZE`, clearing the staging, LB's listen-count request), which can use it up.
@@ -4243,6 +4243,7 @@ Handoff (2026-12-22):
   5.5 minutes if LB hangs on every try (ADR-0017's retries, as before); it then ends as ok. A shutdown now cancels
   `ANALYZE`, so statistics can stay old until the next one (accepted, ADR-0017; the deferred A8 finding above has the
   wider trigger). An interrupted full or range sync leaves its staging to the next start's cleanup.
+- **PR:** [#17](https://github.com/tilnp/cassetta/pull/17), 10 commits with this one, under the 80 limit.
 - **Next:** the owner's review of this PR; then PR 4, `fix/import-hardening`, from `main`.
 - **Open questions:** none.
 
