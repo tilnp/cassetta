@@ -4145,6 +4145,11 @@ slices' commits; one finding per commit, its test first; numbers in brackets are
 - [x] The hook tests pass when SIGHUP is ignored on entry (`nohup git push`) (minor, 85). Test: a case that ignores it.
 - [x] A test notices when the reused `node_modules` look stale to make (minor, 75). Checked by breaking the hook.
 - [x] A test notices when `docker-test.sh` leaves its main container behind (minor, 70). Checked by breaking the script.
+- [x] From the second `bug-reviewer` pass: a second Ctrl-C doesn't reach the cleanup's `docker rm`, whose client handles
+      signals even when they are ignored (minor, 75). Test: `dockertest_test.go`, an rm that does the same.
+- [ ] A test notices when `docker rm` without `-v` leaves a volume before the final cleanup (minor, 80). Checked by
+      breaking the script.
+- [ ] The gate's worktree is complete when the checkout is sparse (minor, 55). Test: `prepush_test.go`.
 - [ ] Docs: ADR-0023 amendment, handoff; `make docker-test`; PR description.
 
 Handoff (2026-12-22):

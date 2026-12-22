@@ -8,11 +8,12 @@ cd "$(git rev-parse --show-toplevel)"
 image=cassetta:docker-test
 name=cassetta-docker-test-$$
 binary=$name-binary refusal=$name-refusal
-# -v: each container has an anonymous volume, the image's /data. The cleanup and its docker rm ignore the signals: a
-# second Ctrl-C must not stop it halfway.
+# -v: each container has an anonymous volume, the image's /data. A second Ctrl-C must not stop the
+# cleanup halfway: the script ignores it, and docker rm, whose client handles the signals even when they are ignored,
+# runs as a job (set -m), in a process group of its own that the terminal doesn't signal.
 cleanup() {
   trap '' INT TERM HUP
-  docker rm -f -v "$name" "$binary" "$refusal" >/dev/null 2>&1 || true
+  (set -m; docker rm -f -v "$name" "$binary" "$refusal" </dev/null >/dev/null 2>&1 & wait) || true
 }
 trap cleanup EXIT
 trap 'trap "" INT TERM HUP; exit 130' INT
