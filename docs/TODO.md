@@ -4000,8 +4000,26 @@ Slices:
 - [x] ADR-0010: a "Known limits" section (the four cases); ADR-0008/0010 grammar sentences list the new brackets.
       Done: ADR-0010's amendment of 2026-12-22 (guaranteed vs best effort, the four cases), its grammar's bracket
       line (in the CJK commit), the CLAUDE.md digest row. ADR-0008 names no bracket set: no change.
-- [ ] `/code-review` over this session's commits; accepted findings fixed test-first; `make check`, `make
-      docker-test`, push, PR description and handoff.
+- [x] `/code-review` over this session's commits; accepted findings fixed test-first; `make check`, `make
+      docker-test`, push, PR description and handoff. Done: `/code-review` on `e6a649c..HEAD` found no important
+      findings, so nothing to fix; `make check` green on every push, `make docker-test` passes.
+
+Handoff (2026-12-22):
+
+- **Done:** the owner's four decisions. The never-split question is closed (a feat. part wins, as implemented). `【】`
+  and `〔〕` are brackets to the feat. parser (`［］` already were); `「」` and `『』` stay quotes, pinned by tests. Each
+  new form was seen to fail first in `TestFeatForms`, the golden table (six rows added, none changed, key version 1),
+  `TestSplitFeatParts` and the guest-API test, which now runs in chunks of the 25-entry guest cap (two chunks, 30
+  forms). ADR-0010 has a "Known limits" amendment (well-formed forms guaranteed, malformed ones best effort, the four
+  cases), the four cases are accepted limits above, and the CLAUDE.md digest row says so. The 64 KiB cleaned
+  spelling is accepted as implemented.
+- **Review:** `/code-review` over this session's commits only: no important findings. No `/security-review` or
+  fresh `bug-reviewer` pass was run on them (not asked for in this session; the change is the bracket set in one
+  function family, covered through the guest API).
+- **PR:** [#15](https://github.com/tilnp/cassetta/pull/15), description updated; 44 commits with this one, under the
+  80 limit.
+- **Next:** the owner's review of PR #15; then PR 2, `fix/pre-push-gate`, from `main`.
+- **Open questions:** none.
 
 #### 2. `fix/pre-push-gate` (Opus)
 
