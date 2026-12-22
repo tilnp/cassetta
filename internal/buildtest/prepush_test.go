@@ -268,46 +268,109 @@ func TestPrePushChecksThePushedCommits(t *testing.T) {
 	}
 }
 
-// TestPrePushCleansUpAfterCtrlC: Ctrl-C (SIGINT to the foreground process group) during `make check` stops the hook
-// and removes its worktree.
-func TestPrePushCleansUpAfterCtrlC(t *testing.T) {
-	p := newPrePush(t)
-	p.commit(t, "slow", map[string]string{"gate.sh": "echo started > " + p.calls + ".started\nsleep 60\n"})
+// started is the hook run by itself, as git push runs it, in a process group of its own.
+type started struct {
+	cmd  *exec.Cmd
+	out  bytes.Buffer
+	done chan struct{} // closed when it has exited
+}
+
+// start runs the hook for a push of main and waits until its make check runs: gate.sh is committed as the gate, after
+// a line that tells it has started.
+func (p *prePush) start(t *testing.T, gate string) *started {
+	t.Helper()
+	p.commit(t, "gate", map[string]string{"gate.sh": "echo started > '" + p.calls + ".started'\n" + gate + "\n"})
 	head := strings.TrimSpace(gitOut(t, p.repo, "rev-parse", "HEAD"))
-	cmd := exec.CommandContext(t.Context(), filepath.Join(p.hooks, "pre-push"), "origin", p.remote)
-	cmd.Dir = p.repo
-	cmd.Env = p.env
-	cmd.Stdin = strings.NewReader("refs/heads/main " + head + " refs/heads/main " + strings.Repeat("0", len(head)) + "\n")
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
+	s := &started{done: make(chan struct{})}
+	s.cmd = exec.CommandContext(t.Context(), filepath.Join(p.hooks, "pre-push"), "origin", p.remote)
+	s.cmd.Dir = p.repo
+	s.cmd.Env = p.env
+	s.cmd.Stdin = strings.NewReader("refs/heads/main " + head + " refs/heads/main " + strings.Repeat("0", len(head)) + "\n")
+	s.cmd.Stdout, s.cmd.Stderr = &s.out, &s.out
+	s.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := s.cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		if _, err := os.Stat(p.calls + ".started"); err == nil {
-			break
+	t.Cleanup(func() { _ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL) })
+	go func() { _ = s.cmd.Wait(); close(s.done) }()
+	waitFor(t, p.calls+".started")
+	return s
+}
+
+// waitFor waits until the file exists.
+func waitFor(t *testing.T, path string) {
+	t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(path); err == nil {
+			return
 		}
 		if time.Now().After(deadline) {
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			t.Fatalf("make check didn't start:\n%s", out.String())
+			t.Fatalf("%s didn't appear", path)
 		}
 	}
-	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
+}
+
+// signal sends sig to the hook's process group, as the terminal does.
+func (s *started) signal(t *testing.T, sig syscall.Signal) {
+	t.Helper()
+	if err := syscall.Kill(-s.cmd.Process.Pid, sig); err != nil {
 		t.Fatal(err)
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+}
+
+// wait returns the hook's exit code.
+func (s *started) wait(t *testing.T) int {
+	t.Helper()
 	select {
-	case err := <-done:
-		if err == nil {
-			t.Errorf("the hook passed after Ctrl-C:\n%s", out.String())
-		}
+	case <-s.done:
+		return s.cmd.ProcessState.ExitCode()
 	case <-time.After(30 * time.Second):
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		t.Fatalf("the hook didn't stop on Ctrl-C:\n%s", out.String())
+		t.Fatal("the hook didn't stop")
+		return 0
 	}
-	p.assertCleanedUp(t)
+}
+
+// TestPrePushCleansUpAfterASignal: Ctrl-C (SIGINT to the foreground process group), SIGTERM or a closed terminal
+// (SIGHUP) during `make check` stops the hook and removes its worktree, and a second one during that cleanup doesn't
+// cut it short. A stub rm makes the cleanup last long enough to signal it.
+func TestPrePushCleansUpAfterASignal(t *testing.T) {
+	rm, err := exec.LookPath("rm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name          string
+		first, second syscall.Signal // second 0: none
+		want          int            // the exit code: 128 + the first signal
+	}{
+		{"INT", syscall.SIGINT, 0, 130},
+		{"TERM", syscall.SIGTERM, 0, 143},
+		{"HUP", syscall.SIGHUP, 0, 129},
+		{"INT then INT", syscall.SIGINT, syscall.SIGINT, 130},
+		{"INT then TERM", syscall.SIGINT, syscall.SIGTERM, 130},
+		{"INT then HUP", syscall.SIGINT, syscall.SIGHUP, 130},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newPrePush(t)
+			cleaning := p.calls + ".cleaning"
+			if c.second != 0 {
+				stub := "#!/usr/bin/env bash\necho x > '" + cleaning + "'\nsleep 0.5\nexec '" + rm + "' \"$@\"\n"
+				if err := os.WriteFile(filepath.Join(filepath.Dir(p.calls), "rm"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
+					t.Fatal(err)
+				}
+			}
+			s := p.start(t, "sleep 60")
+			s.signal(t, c.first)
+			if c.second != 0 {
+				waitFor(t, cleaning)
+				s.signal(t, c.second)
+			}
+			if got := s.wait(t); got != c.want {
+				t.Errorf("exit code %d, want %d\n%s", got, c.want, s.out.String())
+			}
+			p.assertCleanedUp(t)
+		})
+	}
 }
 
 func gitOut(t *testing.T, repo string, args ...string) string {
