@@ -1,6 +1,8 @@
 package api_test
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"io"
 	"net"
@@ -120,5 +122,60 @@ func TestRunReturnsServeError(t *testing.T) {
 	_ = ln.Close()
 	if err := api.Run(t.Context(), api.NewHTTPServer(http.NotFoundHandler(), nil), ln, time.Second); err == nil {
 		t.Fatal("Run on a closed listener = nil, want an error")
+	}
+}
+
+// The request targets net/http and the ServeMux answer themselves, in plain text or with an empty body, get our own
+// answers: security headers, a request id and one access log line (ADR-0020, ADR-0025). The asterisk-form is only for
+// OPTIONS (RFC 9112 section 3.2.4).
+func TestRequestTargetsOutsideTheRoutes(t *testing.T) {
+	for _, c := range []struct {
+		request string
+		want    int
+	}{
+		{"CONNECT example.com:443", http.StatusNotFound},
+		{"GET *", http.StatusBadRequest},
+		{"POST *", http.StatusBadRequest},
+	} {
+		t.Run(c.request, func(t *testing.T) {
+			var log bytes.Buffer
+			srv := api.NewHTTPServer(api.NewHandler(api.Options{Auth: &fakeAuth{}, Logger: testLogger(&log)}), nil)
+			ln := listen(t)
+			served := make(chan struct{})
+			go func() { defer close(served); _ = srv.Serve(ln) }()
+			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", ln.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+			if _, err := io.WriteString(conn, c.request+" HTTP/1.1\r\nHost: cassetta.test\r\nConnection: close\r\n\r\n"); err != nil {
+				t.Fatal(err)
+			}
+			resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = srv.Shutdown(t.Context()) // the request has ended: its log line is written
+			<-served
+			if resp.StatusCode != c.want {
+				t.Errorf("status %d, want %d", resp.StatusCode, c.want)
+			}
+			if resp.Header.Get("Content-Security-Policy") == "" || resp.Header.Get("X-Request-Id") == "" {
+				t.Errorf("no security headers or request id: %v", resp.Header)
+			}
+			lines := logLines(t, &log)
+			if len(lines) != 1 || lines[0]["msg"] != "request" || lines[0]["status"] != float64(c.want) {
+				t.Errorf("log lines %v, want one request line with status %d", lines, c.want)
+			}
+			if p := decodeProblem(t, resp.Header, body); p.Status != c.want {
+				t.Errorf("problem %+v", p)
+			}
+		})
 	}
 }
