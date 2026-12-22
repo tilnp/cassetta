@@ -157,7 +157,7 @@ func (s *Service) importRecovered(ctx context.Context, j job, report *persistenc
 
 // importArchive runs the two passes.
 func (s *Service) importArchive(ctx context.Context, j job, report *persistence.ImportProgress) error {
-	total, err := s.verify(ctx, j.archive)
+	total, err := s.verify(ctx, j)
 	if err != nil {
 		return err
 	}
@@ -168,18 +168,26 @@ func (s *Service) importArchive(ctx context.Context, j job, report *persistence.
 }
 
 // verify walks every listen line and decodes it, writing nothing: every limit and the malformed-line cap hold for the
-// whole archive before the first listen is stored. It returns the number of lines.
-func (s *Service) verify(ctx context.Context, a *lbexport.Archive) (int64, error) {
-	var total, malformed int64
-	err := a.Walk(ctx, func(line []byte) error {
+// whole archive before the first listen is stored. It returns the number of lines. The malformed ones it read are
+// logged in one line: how many, and how many of them are only over the size limit, never anything of theirs (ADR-0020).
+func (s *Service) verify(ctx context.Context, j job) (int64, error) {
+	var total, malformed, overLimit int64
+	err := j.archive.Walk(ctx, func(line []byte) error {
 		total++
 		if _, err := listen.DecodeLB(line); err != nil {
+			if errors.Is(err, listen.ErrOverLimit) {
+				overLimit++
+			}
 			if malformed++; malformed > s.opts.MaxMalformed {
 				return errTooManyMalformed
 			}
 		}
 		return nil
 	})
+	if malformed > 0 {
+		s.opts.Logger.WarnContext(ctx, "malformed listens in the export", "job", j.id, "malformed", malformed,
+			"overLimit", overLimit)
+	}
 	return total, err
 }
 

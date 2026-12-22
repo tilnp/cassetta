@@ -151,6 +151,41 @@ func TestRunSkipsAListenOverTheLimit(t *testing.T) {
 	}
 }
 
+// The listens an import skips are logged in one line, however many: how many are malformed, how many of those are over
+// the size limit, and nothing of theirs. An import without any logs no such line.
+func TestRunLogsTheSkippedListensOnce(t *testing.T) {
+	const secret = "s3cr3t"
+	lines := []string{line(1678376068, "A", "T")}
+	for i := range 997 {
+		lines = append(lines, fmt.Sprintf(`{"recording_msid": %d, "track_metadata": {"artist_name": %q}}`, i, secret))
+	}
+	for i := range int64(3) {
+		lines = append(lines, string(lbfake.SizedListen(1678376069+i, "msid-"+secret, secret, secret, listen.MaxSubmittedBytes+1, "")))
+	}
+	f := newFixture(t)
+	j := f.openJob(t, exportZip(t, "rob", map[string][]string{"listens/2023/3.jsonl": lines}))
+	f.svc.run(t.Context(), j)
+	if got := f.job(t, j.id); got.Status != persistence.ImportOK || got.Rejected[listen.ReasonMalformed] != 1000 {
+		t.Fatalf("job = %+v, want ok, 1,000 malformed", got)
+	}
+	const msg = `"msg":"malformed listens in the export"`
+	if n := strings.Count(f.log.String(), msg); n != 1 {
+		t.Fatalf("%d log lines for the skipped listens, want 1:\n%s", n, f.log)
+	}
+	if !strings.Contains(f.log.String(), msg+fmt.Sprintf(`,"job":%d,"malformed":1000,"overLimit":3}`, j.id)) {
+		t.Fatalf("the line lacks the counts:\n%s", f.log)
+	}
+	if strings.Contains(f.log.String(), secret) || strings.Contains(f.log.String(), "xxx") {
+		t.Fatalf("the log quotes a listen:\n%s", f.log)
+	}
+
+	clean := newFixture(t)
+	clean.svc.run(t.Context(), clean.openJob(t, sample(t)))
+	if strings.Contains(clean.log.String(), msg) {
+		t.Fatalf("a clean import logs skipped listens:\n%s", clean.log)
+	}
+}
+
 // The verify pass reads the whole archive before anything is written: a problem in the last file fails the import
 // with no listen stored (ADR-0018).
 func TestRunVerifiesBeforeWriting(t *testing.T) {
