@@ -478,3 +478,58 @@ func TestAShutdownBeforeTheFirstRead(t *testing.T) {
 		}
 	}
 }
+
+// Any answer, not only an upload's, is sent at once and its connection closed when the request's body hasn't been read to
+// its end (ADR-0020): net/http would wait for the rest first, until the read deadline.
+func TestARefusedBodyIsAnsweredAtOnce(t *testing.T) {
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
+	url := uploadServer(t, h, 10*time.Second)
+	guest := jsonPost(t, "/api/syncs", "")
+	noCSRF := jsonPost(t, "/api/session", "")
+	noCSRF.Header.Del(api.CSRFHeader)
+	for name, c := range map[string]struct {
+		r    *http.Request
+		want string
+	}{
+		"not signed in":       {guest, " 401 "},
+		"no CSRF header":      {noCSRF, " 403 "},
+		"unknown path":        {jsonPost(t, "/api/nope", ""), " 404 "},
+		"a body nobody reads": {newReq(t, http.MethodGet, "/livez", nil), " 200 "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := overAndStall(t, url, c.r, 4); !strings.Contains(got, c.want) {
+				t.Errorf("answered %q, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+// A body that was read to its end keeps the connection, whatever the answer.
+func TestABodyThatWasReadKeepsTheConnection(t *testing.T) {
+	url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}}), 10*time.Second)
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	answers := bufio.NewReader(conn)
+	for i, c := range []struct {
+		body string
+		want int
+	}{{`{"password":"right"}`, 200}, {`{`, 400}, {`{"password":"right"}`, 200}} {
+		if _, err := fmt.Fprintf(conn, "POST /api/session HTTP/1.1\r\nHost: cassetta.test\r\nContent-Type: application/json\r\n"+
+			"%s: 1\r\nContent-Length: %d\r\n\r\n%s", api.CSRFHeader, len(c.body), c.body); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.ReadResponse(answers, nil)
+		if err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != c.want || resp.Close {
+			t.Fatalf("request %d: %d, closed %v; want %d on a kept connection", i, resp.StatusCode, resp.Close, c.want)
+		}
+	}
+}
