@@ -127,7 +127,7 @@ func TestRunReturnsServeError(t *testing.T) {
 
 // The request targets net/http and the ServeMux answer themselves, in plain text or with an empty body, get our own
 // answers: security headers, a request id and one access log line (ADR-0020, ADR-0025). The asterisk-form is only for
-// OPTIONS (RFC 9112 section 3.2.4).
+// OPTIONS (RFC 9112 section 3.2.4), which keeps the empty 200 net/http gives it.
 func TestRequestTargetsOutsideTheRoutes(t *testing.T) {
 	for _, c := range []struct {
 		request string
@@ -136,6 +136,7 @@ func TestRequestTargetsOutsideTheRoutes(t *testing.T) {
 		{"CONNECT example.com:443", http.StatusNotFound},
 		{"GET *", http.StatusBadRequest},
 		{"POST *", http.StatusBadRequest},
+		{"OPTIONS *", http.StatusOK},
 	} {
 		t.Run(c.request, func(t *testing.T) {
 			var log bytes.Buffer
@@ -172,6 +173,12 @@ func TestRequestTargetsOutsideTheRoutes(t *testing.T) {
 			lines := logLines(t, &log)
 			if len(lines) != 1 || lines[0]["msg"] != "request" || lines[0]["status"] != float64(c.want) {
 				t.Errorf("log lines %v, want one request line with status %d", lines, c.want)
+			}
+			if c.want == http.StatusOK {
+				if len(body) != 0 {
+					t.Errorf("body %q, want none", body)
+				}
+				return
 			}
 			if p := decodeProblem(t, resp.Header, body); p.Status != c.want {
 				t.Errorf("problem %+v", p)
