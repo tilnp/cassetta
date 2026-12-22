@@ -318,3 +318,26 @@ func gitOut(t *testing.T, repo string, args ...string) string {
 	}
 	return string(out)
 }
+
+// TestPrePushIsReadWholeBeforeItRuns: bash reads a script as it runs it, and the hook lives in the working tree, so an
+// edit to .githooks/pre-push during a push (the gate takes minutes) must not change what the running hook does. The
+// gate here appends a line to the hook while it runs.
+func TestPrePushIsReadWholeBeforeItRuns(t *testing.T) {
+	p := newPrePush(t)
+	copied := filepath.Join(p.hooks, "pre-push")
+	data, err := os.ReadFile(filepath.Join("..", "..", ".githooks", "pre-push"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(copied); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(copied, data, 0o700); err != nil { //nolint:gosec // an executable copy of the hook
+		t.Fatal(err)
+	}
+	p.commit(t, "edit the hook", map[string]string{"gate.sh": "echo 'echo the edit ran >&2; exit 3' >> '" + copied + "'\n"})
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	p.assertCleanedUp(t)
+}

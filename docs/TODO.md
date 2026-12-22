@@ -4068,10 +4068,10 @@ recipe):
       the stub `make` records what it finds): a matching hash finds `node_modules` fresh for make; a changed lockfile
       or a stale copy finds none. Fails today: no worktree. Done: green (`TestPrePushReusesNodeModules`); a real push without
       the copy ran `npm ci` in the worktree and passed.
-- [ ] The hook is read whole before it runs: bash reads a script as it runs it, and the hook lives in the working
+- [x] The hook is read whole before it runs: bash reads a script as it runs it, and the hook lives in the working
       tree, so editing `.githooks/pre-push` during a push broke that push with a syntax error (seen on this branch).
       Test (`prepush_test.go`, a copy of the hook that the gate rewrites mid-run): the push still passes. Fails
-      today.
+      today. Done: green (`TestPrePushIsReadWholeBeforeItRuns`; the body is one function called on the last line).
 - [ ] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
 - [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with
       non-ASCII characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go
