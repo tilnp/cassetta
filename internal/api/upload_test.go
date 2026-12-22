@@ -298,7 +298,8 @@ func TestUploadTimeouts(t *testing.T) {
 }
 
 // overAndStall sends r chunked, its one chunk size bytes, then stalls with the connection open, and returns the
-// status line the server answers within a second.
+// status line the server answers within a second. The server must then hang up soon: a connection it goes on reading
+// holds a shutdown up.
 func overAndStall(t *testing.T, url string, r *http.Request, size int) string {
 	t.Helper()
 	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
@@ -318,9 +319,14 @@ func overAndStall(t *testing.T, url string, r *http.Request, size int) string {
 		t.Fatal(err)
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(time.Second))
-	line, err := bufio.NewReader(conn).ReadString('\n')
+	answer := bufio.NewReader(conn)
+	line, err := answer.ReadString('\n')
 	if err != nil {
 		return err.Error()
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, err := io.Copy(io.Discard, answer); errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("the connection is still open 2 s after the answer %q", strings.TrimSpace(line))
 	}
 	return strings.TrimSpace(line)
 }
