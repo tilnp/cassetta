@@ -128,4 +128,5 @@ An import's outcome shared one 30 s deadline with the `ANALYZE` before it, so a 
 the next restart failed it. Owner decision, as for a sync (ADR-0017): storing the outcome has a deadline of its own that
 starts right before the write, and it outlives a shutdown; `ANALYZE` has its own 30 s and a shutdown cancels it at once,
 so the outcome is stored within Docker's default 10 s stop grace period. An import whose `ANALYZE` fails or is canceled
-is still ok; the statistics are refreshed by the next bulk operation (ADR-0003).
+is still ok, but the statistics stay old until the next `ANALYZE`; importing the same export again inserts nothing and
+doesn't run it (accepted limit, ADR-0017's amendment of the same day).
