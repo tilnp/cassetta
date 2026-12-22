@@ -24,7 +24,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
-| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 and 2 merged, 3 open) | #15, #16, #17 |
+| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 to 3 merged, 4 in progress) | #15, #16, #17 |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -3756,7 +3756,7 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 1 | `fix/a5-keys` | A5 hidden-artist leak, A5 dash, A11 artist names | 1 major (security), 2 minor | 20–25 | Opus | – |
 | 2 | `fix/pre-push-gate` | A14b pre-push, W3b e2e ports, A14b pre-commit ×2, A14b `docker-test.sh` hang | 1 major, 4 minor | 12–15 | Opus | question 46 |
 | 3 | `fix/job-finalization` | A9 a full sync stays `running`, A8 `ANALYZE` uses up the deadline | 1 major, 1 minor | 7–9 | Sonnet | – |
-| 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload, the 10,240-byte listen limit, the total-size cap check | 2 major, 3 minor | 18–23 | Opus | question 45 (decided) |
+| 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload, the 10,240-byte listen limit, the total-size cap check | 2 major, 3 minor | 26–37 | Opus | question 45 (decided) |
 | 5 | `fix/http-core` | A2 ×4, A3 ×3 | 7 minor | 10–12 | Sonnet | – |
 | 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies; `docs/deploy.md` | 2 minor, docs | 7–9 | Sonnet | – |
 | 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go` | 4 minor | 7–9 | Sonnet | – |
@@ -4266,53 +4266,77 @@ Findings:
 - A8 an upload cut off after 0 to 3 bytes is answered as "not a zip", minor, 60
   (`internal/services/importexport/upload.go:30`).
 
-Slices:
+Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, whole suite and `make check`, commit):
 
-- [ ] Plan check against ADR-0008, -0013, -0018 and -0025 and docs/schema.md; question 45's answer applied (owner,
-      2026-12-20, question 45: one limit, LB's documented `MAX_LISTEN_SIZE` of 10,240 bytes, cited in ADR-0018,
-      measured on `track_metadata` as submitted (compact JSON without `mbid_mapping` and the other fields LB adds
-      later); no per-field or artist-list limit).
-- [ ] Suggestions in O(n + m): a listen with 2,000 `artist_names` and 2,000 `mbid_mapping.artists` entries resolves
-      within a fixed bound (`internal/domain/credits/credit_test.go`, like `keys/perf_test.go`; 1.1 s today); the
-      same for many title feat. parts. The suggestions are unchanged (existing tests). Fails today.
-- [ ] Cancellation: a canceled import of many such lines ends within a fixed bound
-      (`internal/services/importexport/job_test.go`). Fails today.
-- [ ] The display-name winner with memory that doesn't grow with the number of distinct spellings. Owner,
-      2026-12-20: the A7 major is fixed only if peak memory stays bounded for a worst-case import within both caps
-      (the 10,240-byte listen and the 4 GiB total: about 400,000 distinct spellings of one entity, each near the cap).
-      Bound it in the algorithm, not by a lower limit: the winner is picked in SQL (`GROUP BY` spelling with a
-      `LIMIT 1`, ties as today) or streamed row by row keeping the best so far, never a slice or map of all
-      spellings. One slice each for tracks, releases, credited names, album artists and `ReleaseInputs` (sync).
-      Tests, per slice (`internal/services/ingest/names_test.go`): (1) the winner and its tie rules are unchanged
-      (existing cases, and a table of ties); (2) memory is flat in the number of spellings: the same import with N
-      and with 8 × N distinct spellings of one entity, each ~10 KiB, measured as the peak live heap (a sampled
-      `runtime.MemStats.HeapInuse` after a forced GC at every batch, the peak taken), and the 8 × N peak exceeds the
-      N peak by less than a fixed constant (a few MiB), not by a factor; fails today (it grows about linearly).
-      (3) `make bench` (tag `bench`) gets a worst-case run: distinct max-size spellings streamed up to the
-      4 GiB total, import heap ≤ 64 MiB as the bench's existing bound says. The bound test counts the heap of the
-      whole import path, so a second copy of the spellings elsewhere (the batch, the staging rows) fails it too.
-- [ ] The recount's cost: the rows a batch's recount reads don't grow with the listens already stored (a counting
-      store in `names_test.go`), and the display names after an import are the same as today's. Fails today.
-      `make bench` gets spelling variants and keeps its ingest floor.
-- [ ] Re-resolving: a credit list of 100,000 names compares in bounded time, and a cancellation ends it
-      (`internal/services/ingest/ingest_test.go`). Fails today.
-- [ ] Short upload: a body of 0 to 3 bytes cut off by a hang-up is an aborted request at info level (ADR-0025); a
-      half-closed one gets the 400 `read`, not `zip` (`internal/services/importexport/upload_test.go`,
+- [x] 1. Plan check against ADR-0003, -0006, -0008, -0010, -0013, -0017, -0018, -0025 and -0028 and docs/schema.md; the
+      owner's export measured again (below).
+- [ ] 2a. The 10,240-byte listen limit (question 45), import and sync. `listen.DecodeLB`, the one decoder of both,
+      refuses a listen whose submitted `track_metadata` is over it: the compact JSON of `artist_name`, `track_name`,
+      `release_name` and `additional_info`, strings in minimal escaping (an export's raw `é` and an API's `\u00e9`
+      measure the same). It counts as `malformed`. Test: 10,240 bytes passes and 10,241 is refused, in
+      `internal/domain/listen/lbjson_test.go`, an import (`importexport/job_test.go`) and an incremental and a full
+      sync (`lbsync`); a 100 KB `mbid_mapping` passes. Fails today: no limit.
+- [ ] 2b. Skipped listens are logged: one line per sync page and per import, with the counts (malformed, of them over the
+      limit), without content. Test: the line, and no submitted value in it; an import of 1,000 writes one. Fails
+      today: no line. PR 8 (A10) reuses it.
+- [ ] 3. The 4 GiB total cap (ADR-0018) is enforced while reading (`internal/lbexport/bounded.go`): pinned at the service
+      (`importexport/job_test.go`). Exactly the total imports; one byte more, over several entries, or with headers
+      that claim less, fails as `too_large` with no listen stored; the default is 4 GiB. Expected to pass today.
+- [ ] 4. A5, slow listen line and cancellation: tests of the finding's own case (2,000 × 2,000 entries, many title feats)
+      and of an import of 1 MiB lines canceled in either pass, each within a fixed bound. `9d5b9f7` (PR 1) already reads
+      LB's names once per credit, so these may pass today: then they stay as pins and A5 is closed as fixed there.
+- [ ] 5a. The display-name winner picked in SQL (`GROUP BY` the spelling, `LIMIT 1`, ties as today), tracks first. Before it:
+      check that SQLite sorts in a temp file and not in memory (`temp_store`, the compile option, the DSN, the modernc
+      default; owner, 2026-12-22); if in memory, stop and ask. Tests (`ingest/names_test.go`): the ties; and flat
+      memory: imports with 400 and with 3,200 spellings of about 10 KiB, the peak live heap (`runtime.GC`, then
+      `ReadMemStats`, in a loop) less than 8 MiB apart. Fails today (about 27 MiB apart).
+- [ ] 5b. The same for releases. 5c. The same for credited names.
+- [ ] 5d. The same for album artists, through an SQL function that is a thin wrapper around the Go credit split, no second
+      implementation of the rules (owner, 2026-12-22). Test too: it equals the Go function on every case of
+      `resolve.golden`.
+- [ ] 5e. `ReleaseInputs` streamed row by row (sync). Test: flat memory in the number of a release's inputs; the
+      compilation flag as today. Fails today.
+- [ ] 6a. Migration 00004, `stale_entities`: the queue of entities to recount, and its store methods.
+- [ ] 6b. `ingest.Service.Recount` drains it: names and compilation flags. Test: canceled halfway, the rest stays queued; the
+      generation moves only when something changed.
+- [ ] 6c. The import job calls it before storing the outcome. Test: a shutdown cancels it at once and the import ends as ok.
+- [ ] 6d. The sync job calls it, in every mode, also after a failed run that stored pages.
+- [ ] 6e. A start drains what a crash or shutdown left, under the job lock (`cmd/cassetta/main_test.go`).
+- [ ] 6f. Batches queue instead of recounting (A7, two spellings). Test: the spelling rows a batch reads don't grow with the
+      stored listens (a counting store); the property test holds with one drain at the end. Fails today.
+- [ ] 7. Re-resolving compares credit lists through a set: a credit of 100,000 names in bounded time, and a cancellation
+      ends it (`internal/services/ingest/ingest_test.go`). Fails today.
+- [ ] 8. Short upload: 0 to 3 bytes cut off by a hang-up are an aborted request at info level (ADR-0025); half-closed, the
+      400 `read`; a complete body of 0 to 3 bytes stays 400 `zip` (`importexport/upload_test.go`,
       `internal/api/upload_test.go`). Fails today.
+- [ ] 9. `make bench`: spelling variants, the recount included in the ingest rate (floor 10,000/s); a worst-case import, distinct
+      max-size spellings of one track up to 4 GiB, heap ≤ 64 MiB, the process's peak memory reported; one byte over
+      4 GiB refused. The worst case never runs in `make check` or the pre-push hook, checks the free disk space first
+      and skips with a clear message when there is too little (owner, 2026-12-22).
+- [ ] 10. Pattern search: other per-batch work that grows with the stored listens, other lists of every row.
+- [ ] 11. Same-line deferred finding, only if a test reproduces it: a shutdown doesn't end an upload being received
+      (`importexport/upload.go:55`, 25).
+- [ ] 12. Docs closing: ADR digest, `docs/architecture.md`, `docs/schema.md`, README.
 
-- [ ] Re-measure the owner's real export before relying on the limit (`local/listenbrainz_tilnp_1796421579.zip`; a
-      throwaway script, nothing committed): measured once on 2026-12-20, 65,848 listens, largest submitted part 1,846
-      bytes, 0 over the cap. If any listen is over the cap at that point, stop and ask the owner.
-- [ ] A listen whose submitted `track_metadata` is over 10,240 bytes is skipped, logged without its content and
-      counted in the import and sync status, like A10's undecodable listen. Test: one listen of 10,240 bytes passes,
-      one of 10,241 is skipped and counted, on import and on sync; the mapping fields don't count (a listen with a
-      large `mbid_mapping` passes); the log line has no content. Fails today: no limit.
-- [ ] Total uncompressed zip size: check that the 4 GiB cap (ADR-0018) is enforced as the plan says, counted while
-      reading; add a cap only if it isn't. Test: a stream past the total aborts the import with no write. Passes
-      today if the cap holds; otherwise fails.
+**Measured (2026-12-22), the owner's real export:** 65,848 listens, 0 undecodable, the largest submitted part 1,846 bytes, 0
+over the 10,240-byte limit.
 
-Docs: ADR-0018 (the limit, citing LB's docs), the spec (the status counter) and README; CLAUDE.md's `make bench` line if the bench
-changes.
+**Checked (2026-12-22), SQLite's temp storage** (slice 5a): the driver is built with `SQLITE_TEMP_STORE=1`, `temp_store` is 0 on
+our connections, so sorts go to a temp file. A `GROUP BY` over 100,000 spellings of 9.9 KB wrote a 945 MiB file while the
+process's peak memory stayed at 32 MiB. The file goes to `SQLITE_TMPDIR` when set, else `/var/tmp`.
+
+Owner, 2026-12-22:
+
+- **The recount moves out of the batch.** SQLite can't count a spelling without reading its rows, so a batch only queues the
+  entities it made stale (`stale_entities`, a work queue and not a counter, ADR-0013), in its own transaction, and
+  the job recounts each once at its end. The recount runs on the job's context (a shutdown cancels it; leftovers
+  drain at the next start, under the job lock like any other job), before the outcome's write, which keeps its own
+  deadline (PR 3). Names and compilation flags can be out of date while a job runs.
+- **An over-limit listen counts as `malformed`** (A10's mechanism), so more than 1,000 of them fail an import.
+- The two deferred A8 findings on `job.go` stay R1 issues, as in PR 3.
+
+Docs: ADR-0006, -0010, -0013, -0017, -0018 (the limit, citing LB's docs) and -0028, docs/schema.md, the spec (what `malformed`
+covers), README, and CLAUDE.md's digest and `make bench` line. Estimate: 26 to 37 commits.
 
 #### 5. `fix/http-core` (Sonnet; `/security-review`: HTTP)
 
