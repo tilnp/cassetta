@@ -4216,8 +4216,11 @@ Slices:
       returned in under 1 ms and the next write went through.
 - [x] Import: the same for `ANALYZE`, with a shutdown case (`internal/services/importexport/job_test.go`). Fails today.
       Done: green; ADR-0018 amended.
-- [ ] Pattern search: every other deadline that covers a follow-up step and a final write (warm-ups, the startup
-      cleanup and rebuild), and a checklist item for the pattern (CLAUDE.md, the `bug-reviewer` agent).
+- [x] Pattern search: every other deadline that covers a follow-up step and a final write (warm-ups, the startup
+      cleanup and rebuild), and a checklist item for the pattern (CLAUDE.md, the `bug-reviewer` agent). Done: no other
+      instance among the `WithTimeout`s of `internal/` and `cmd/`. Both warm-ups run after the outcome on a deadline of
+      their own, the startup cleanups and the timezone rebuild have none (no write follows the rebuild's `ANALYZE`),
+      `services/auth` has one per write.
 - [ ] Docs: when a re-review is needed (owner's rule, 2026-12-22): CLAUDE.md's review procedure, an ADR-0023
       amendment, the rules for every fix PR above.
 
