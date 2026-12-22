@@ -4144,7 +4144,7 @@ slices' commits; one finding per commit, its test first; numbers in brackets are
 - [x] A second Ctrl-C doesn't stop `docker-test.sh`'s cleanup (minor, 55). Test: `dockertest_test.go`, a slow `docker rm`.
 - [x] The hook tests pass when SIGHUP is ignored on entry (`nohup git push`) (minor, 85). Test: a case that ignores it.
 - [x] A test notices when the reused `node_modules` look stale to make (minor, 75). Checked by breaking the hook.
-- [ ] A test notices when `docker-test.sh` leaves its main container behind (minor, 70). Checked by breaking the script.
+- [x] A test notices when `docker-test.sh` leaves its main container behind (minor, 70). Checked by breaking the script.
 - [ ] Docs: ADR-0023 amendment, handoff; `make docker-test`; PR description.
 
 Handoff (2026-12-22):

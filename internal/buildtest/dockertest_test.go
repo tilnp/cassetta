@@ -18,7 +18,7 @@ import (
 // fakeDocker answers the docker commands scripts/docker-test.sh runs. FAKE_DOCKER=hang: a container started without
 // the admin's password hash never exits (the regression the check is for); exit0: it exits, but with 0; cpfail: docker
 // cp fails; else it exits 1 and names the variable. The run with the hash (-e) fails, which ends the script after the
-// refusal check. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
+// refusal check; unhealthy: it starts, but its health check fails. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
 // only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm takes half a second, after it has
 // made that file.
 const fakeDocker = `#!/usr/bin/env bash
@@ -41,7 +41,7 @@ case "$1" in
   create) container "$@"; echo cid ;;
   image) if [[ "$args" == *Config.User* ]]; then echo cassetta; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
   run)
-    if [[ "$args" == *" -e "* ]]; then echo "fake docker: no healthy run" >&2; exit 1; fi
+    if [[ "$args" == *" -e "* && "$FAKE_DOCKER" != unhealthy ]]; then echo "fake docker: no healthy run" >&2; exit 1; fi
     if [[ "$args" != *" -d "* ]]; then # in the foreground
       [ "$FAKE_DOCKER" = hang ] && exec sleep 600
       echo "CASSETTA_ADMIN_PASSWORD_HASH is required" >&2; exit 1
@@ -49,6 +49,7 @@ case "$1" in
     container "$@"; echo id ;;
   inspect)
     case "$args" in
+      *State.Health.Status*) echo unhealthy ;;
       *State.Running*) if [ "$FAKE_DOCKER" = hang ]; then echo true; else echo false; fi ;;
       *State.ExitCode*) if [ "$FAKE_DOCKER" = exit0 ]; then echo 0; else echo 1; fi ;;
       *) exit 1 ;;
@@ -107,6 +108,7 @@ func TestDockerTestScript(t *testing.T) {
 		{"exit0", "docker-test: FAIL: the server started without CASSETTA_ADMIN_PASSWORD_HASH (exit code 0)"},
 		{"cpfail", "fake docker: cp failed"},
 		{"refuse", "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"},
+		{"unhealthy", "docker-test: FAIL: the container is unhealthy"},
 	} {
 		t.Run(c.mode, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
