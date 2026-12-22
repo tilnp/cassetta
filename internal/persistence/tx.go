@@ -15,6 +15,7 @@ type Tx interface {
 	CatalogTx
 	ListenTx
 	NamesTx
+	StaleTx
 	CleanupTx
 	SettingsTx
 	SwapTx
