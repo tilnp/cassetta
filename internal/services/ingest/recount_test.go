@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
@@ -192,5 +193,66 @@ func TestRecountRecoversFromAPanic(t *testing.T) {
 	}
 	if !strings.Contains(f.log.String(), `"panic":"string"`) || len(queue(t, f)) != 1 {
 		t.Fatalf("queue %q, log %s; want the value queued and the panic logged", queue(t, f), f.log)
+	}
+}
+
+// fakeLock counts how often it was taken; it answers busy the first busy times.
+type fakeLock struct{ busy, taken, released int }
+
+func (l *fakeLock) TryAcquire() (func() error, error) {
+	if l.busy > 0 {
+		l.busy--
+		return nil, errs.ErrBusy
+	}
+	l.taken++
+	return func() error { l.released++; return nil }, nil
+}
+
+// What a crash or a shutdown left in the queue is recounted at the next start, under the job lock like any other job:
+// it waits while another job holds it. An empty queue takes no lock, so it is in no job's way.
+func TestRecountAtStartup(t *testing.T) {
+	f := newFixture(t)
+	lock := &fakeLock{busy: 2}
+	var waits []int
+	delay := func(n int) time.Duration { waits = append(waits, n); return time.Millisecond }
+	f.svc.RecountAtStartup(t.Context(), lock, delay)
+	if lock.busy != 2 || lock.taken != 0 {
+		t.Fatalf("the lock was asked for with nothing to do: %+v", lock)
+	}
+
+	f.ingest(t, 1, listen.OriginExport, rawListen(1, "a", "Air", "One"))
+	want := names(t, f)
+	misname(t, f)
+	f.svc.RecountAtStartup(t.Context(), lock, delay)
+	if got := names(t, f); !slices.Equal(got, want) || len(queue(t, f)) != 0 {
+		t.Fatalf("names %q, queue %q; want %q, none", got, queue(t, f), want)
+	}
+	if lock.taken != 1 || lock.released != 1 || !slices.Equal(waits, []int{1, 2}) {
+		t.Fatalf("lock %+v, waits %v; want it taken and released once after two waits", lock, waits)
+	}
+}
+
+// A recount that fails at startup is logged and left to the next job or start: retrying a broken value never ends.
+func TestRecountAtStartupGivesUpOnAFailure(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginAPI, vaListen(1, "a", true))
+	sqlExec(t, f.db, "UPDATE listens SET mb_artists = '{}'", "INSERT INTO stale_entities (what, entity_id) VALUES ('is_compilation', 1)")
+	lock := &fakeLock{}
+	f.svc.RecountAtStartup(t.Context(), lock, func(int) time.Duration { t.Error("retried"); return 0 })
+	if lock.taken != 1 || lock.released != 1 || !strings.Contains(f.log.String(), `"level":"WARN","msg":"recounting names at startup failed"`) {
+		t.Fatalf("lock %+v, log %s", lock, f.log)
+	}
+}
+
+// A shutdown ends the wait for the lock at once.
+func TestRecountAtStartupStopsOnShutdown(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, rawListen(1, "a", "Air", "One"))
+	misname(t, f)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.svc.RecountAtStartup(ctx, &fakeLock{busy: 99}, func(int) time.Duration { cancel(); return time.Hour })
+	if len(queue(t, f)) == 0 || strings.Contains(f.log.String(), `"level":"WARN"`) {
+		t.Fatalf("queue %q, log %s; want it kept, no warning", queue(t, f), f.log)
 	}
 }

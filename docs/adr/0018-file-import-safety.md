@@ -169,5 +169,5 @@ way read every spelling of it into memory to recount its display name (ADR-0010)
   recounted after `ANALYZE` and before the outcome is stored, also when the import failed after a batch, in transactions
   of at most 100 values or about 200 ms, so that other writers get in between. The recount has no deadline, since one
   crafted name can take minutes; it runs on the job's context, so a shutdown cancels it at once and the next start does
-  the rest. The outcome's own deadline starts after it, and neither its failure nor a panic in it changes the outcome:
+  the rest, in the background under the job lock (readiness doesn't wait for it: only names can be out of date). The outcome's own deadline starts after it, and neither its failure nor a panic in it changes the outcome:
   it is logged. An import can stay `running` while names are recounted.

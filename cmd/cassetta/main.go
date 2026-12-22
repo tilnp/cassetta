@@ -147,6 +147,7 @@ func serve(stderr io.Writer) int {
 	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
 	tzSvc.OnChange(sched.Wake)
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
+	recountDone := recountLeftovers(ctx, rulesDone, ingestSvc, lock)
 	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
@@ -160,6 +161,7 @@ func serve(stderr io.Writer) int {
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
+	<-recountDone
 	importSvc.Close() // waits: an interrupted import is recorded (failed, interrupted) before the database closes
 	sched.Close()     // waits, as the sync service does: an interrupted sync is recorded before the database closes
 	syncSvc.Close()
@@ -209,6 +211,19 @@ func ensureRules(ctx context.Context, h *health.Service, tz *timezone.Service) <
 		if tz.EnsureRulesAtStartup(ctx, timezone.StartupBackoff) == nil {
 			release()
 		}
+	}()
+	return done
+}
+
+// recountLeftovers recounts the names a job that was killed or cut off left in the queue (ADR-0010) in the background,
+// after the zone check, which needs the job lock first. Readiness doesn't wait for it: until it is done only names can be
+// out of date, as while a job runs. The channel closes when it is done or ctx ends.
+func recountLeftovers(ctx context.Context, rulesDone <-chan struct{}, s *ingest.Service, lock *joblock.Lock) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		<-rulesDone
+		s.RecountAtStartup(ctx, lock, timezone.StartupBackoff)
 	}()
 	return done
 }

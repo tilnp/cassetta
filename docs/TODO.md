@@ -4311,7 +4311,8 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       names are right when the outcome is stored; a shutdown cancels it at once and the import ends as ok, the rest still
       queued; a panic in it is an error.
 - [x] 6d. The sync job calls it, in every mode, also after a failed run that stored pages (`lbsync/recount_test.go`).
-- [ ] 6e. A start drains what a crash or shutdown left, under the job lock (`cmd/cassetta/main_test.go`).
+- [x] 6e. A start drains what a crash or shutdown left, under the job lock, in the background and without holding readiness
+      (`RecountAtStartup`; `ingest/recount_test.go`, `cmd/cassetta/recount_test.go`).
 - [ ] 6f. Batches queue instead of recounting (A7, two spellings). Test: the spelling rows a batch reads don't grow with the
       stored listens (a counting store); the property test holds with one drain at the end. Fails today.
 - [ ] 7. Re-resolving compares credit lists through a set: a credit of 100,000 names in bounded time, and a cancellation
