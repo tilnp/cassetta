@@ -8,13 +8,17 @@
 # last line, so an edit made while the gate runs (minutes) can't change what this push does.
 set -euo pipefail
 
-work="" # the current temporary worktree, removed on any exit: a pass, a failure or Ctrl-C
+work="" # the current temporary worktree, removed on any exit: a pass, a failure or a signal
 cleanup() {
   [ -n "$work" ] || return 0
+  # In a subshell that ignores the signals, and so do its commands: a second Ctrl-C must not stop it halfway.
   # The directory first: git refuses to remove a half-deleted worktree, but drops the entry of a missing one. Never
   # git worktree prune, which drops the entry of every missing worktree, the developer's on an unmounted drive too.
-  rm -rf "$work"
-  git -C "$checkout" worktree remove --force "$work" >/dev/null 2>&1 || true
+  (
+    trap '' INT TERM HUP
+    rm -rf "$work"
+    git -C "$checkout" worktree remove --force "$work" >/dev/null 2>&1 || true
+  )
   work=""
 }
 
@@ -39,9 +43,10 @@ main() {
   # at this one.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
   checkout=$PWD
-  trap cleanup EXIT
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
+  trap 'trap "" INT TERM HUP; cleanup' EXIT
+  trap 'trap "" INT TERM HUP; exit 130' INT
+  trap 'trap "" INT TERM HUP; exit 143' TERM
+  trap 'trap "" INT TERM HUP; exit 129' HUP
 
   # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>". A deletion's local
   # object is all zeros: nothing to check. A commit pushed under several names is checked once. tips is a list of
