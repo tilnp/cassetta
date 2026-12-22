@@ -162,7 +162,8 @@ way read every spelling of it into memory to recount its display name (ADR-0010)
 - **A release's compilation flag** is recomputed from its listens' inputs read one at a time.
 - **SQLite sorts in a temp file.** The driver is built with `SQLITE_TEMP_STORE=1` and `temp_store` is left at its default (a
   test pins both). Measured: a `GROUP BY` over 100,000 spellings of 9.9 KB wrote a 945 MiB file, the process's peak
-  memory at 32 MiB. The file goes to `SQLITE_TMPDIR` when that is set, else to `/var/tmp`, `/usr/tmp` or `/tmp`.
+  memory at 32 MiB. The file goes to `SQLITE_TMPDIR` when that is set, else to `/var/tmp`, `/usr/tmp` or `/tmp`;
+  the image sets it to `/data`, the volume that has to hold the database anyway.
 - **A pass checks for a shutdown every 256 lines or 256 KiB read**, whichever comes first: 256 lines alone may be 256 MiB,
   minutes of decoding.
 - **The job recounts at its end** (owner decision). What it queued (`stale_entities`: names and compilation flags) is

@@ -81,12 +81,14 @@ local/                     gitignored: plan, machine notes, deploy scripts
 compute `local_ts` (ADR-0014) and the excluded bit (ADR-0012) → insert. A duplicate (same listen identity) never
 changes its submitted columns. From an import it changes nothing at all; from a sync, if its LB mapping columns
 changed, they are updated and the listen is re-resolved through these same steps; then the entities left without
-listens are deleted, the MBIDs no listen carries any more dropped, and the compilation flag of the re-resolved
-releases recomputed (ADR-0017). At the end of the batch, entities whose batch brought another spelling get their
-display name recounted: the most-played spelling, then the one heard first, then byte order, so an incremental
-database and a rebuild agree (ADR-0010, ADR-0028). Batches of ~1,000 in one transaction through the single writer
-(15k listens/s at 1M, ADR-0013). Every write that can change a statistic bumps `db_generation`, a `settings` row
-(ADR-0013), and a bulk write ends with `AfterBulkWrite` (`ANALYZE` or `PRAGMA optimize`, ADR-0003).
+listens are deleted, the MBIDs no listen carries any more dropped, and the compilation flags of the re-resolved
+releases queued for a recount (ADR-0017). So are the names of entities the batch spelled another way or took listens from
+(`stale_entities`); at the end of the job, before its outcome is stored, `ingest.Recount` recounts each once, in short
+transactions: the most-played spelling, then the one heard first, then byte order, so an incremental database and a
+rebuild agree once the queue is empty (ADR-0010, ADR-0018, ADR-0028). What a shutdown or crash left queued, the next
+start recounts in the background under the job lock. Batches of ~1,000 in one transaction through the single writer
+(12k listens/s at 1M with the recount, ADR-0013). Every write that can change a statistic bumps `db_generation`, a
+`settings` row (ADR-0013), and a bulk write ends with `AfterBulkWrite` (`ANALYZE` or `PRAGMA optimize`, ADR-0003).
 
 **Sync** (`services/lbsync`, ADR-0017): `lbclient.Walk` pages backward through the account's listens, newest first,
 at most one request a second. An incremental sync stores each page through `IngestBatch` (origin `api`) back to the
@@ -217,6 +219,7 @@ cancellation while the client is still there stays a 500.
   change is waited for (it can outlast that), and none starts once shutdown has begun (503).
 - `/data` (volume): `cassetta.db` (+ WAL; one writer connection with `BEGIN IMMEDIATE`, a query-only read pool of
   8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
+  SQLite's own temp files for large sorts go there too (`SQLITE_TMPDIR=/data` in the image, ADR-0018).
 - Migrations: goose SQL files embedded from `internal/persistence/sqlite/migrations` (`00001_init.sql` creates the
   iteration-1 schema),
   applied by `cassetta serve` at startup; the readiness check compares the applied version (read-only query on
@@ -240,7 +243,8 @@ cancellation while the client is still there stays a 500.
   It holds no job lock while it is received: the import service's own guard admits one upload with its import at a
   time, and the job lock is taken once the upload is checked, waiting up to 20 s for another job to end.
   Before it listens, `serve` deletes the uploads a crash left there and fails their imports as interrupted; on
-  shutdown it interrupts a running import before the database closes.
+  shutdown it answers an upload still being received with a 503 and interrupts a running import before the database
+  closes.
 - Syncs run as background jobs under the job lock: `POST /api/syncs` starts one (manual, rate-limited), the
   scheduler the incremental ones (a run that finds the lock taken is recorded as skipped). Before it listens,
   `serve` fails the runs a crash left running as interrupted and clears their staging; on shutdown it stops the
