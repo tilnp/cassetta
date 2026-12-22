@@ -9,6 +9,11 @@ import { e2ePorts } from "./ports.ts";
 // `make e2e` builds bin/cassetta-e2e (-tags e2e, ADR-0020) first. The server gets a fresh, empty data directory per
 // run, created once here (workers inherit it through the environment). It is left for the OS to clear with the rest
 // of its temp directory: a few kilobytes per run.
+// Playwright starts the servers with this process's environment under their own: the caller's Cassetta config (a
+// CASSETTA_ADMIN_PASSWORD_HASH_FILE exported after sourcing .env, a CASSETTA_TIMEZONE) must not reach them.
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith("CASSETTA_")) delete process.env[name];
+}
 process.env["E2E_DATA_DIR"] ??= mkdtempSync(join(tmpdir(), "cassetta-e2e-"));
 const dataDir = process.env["E2E_DATA_DIR"];
 // The server's and the fake ListenBrainz's (`cassetta-e2e fake-lb`, an e2e build only; the server syncs with it,
