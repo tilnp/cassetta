@@ -13,7 +13,7 @@ import (
 const artistIsCredited = `-- name: ArtistIsCredited :one
 SELECT EXISTS (
   SELECT 1 FROM credit_artists ca
-  JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.credit_id = ca.credit_id
+  CROSS JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.credit_id = ca.credit_id
   WHERE ca.artist_id = ?
 )
 `
@@ -127,7 +127,7 @@ FROM (
   FROM (
     SELECT l.release_artist_name AS raw, count(*) AS plays, min(l.listened_at) AS first_heard
     FROM releases r
-    JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.release_id = r.id
+    CROSS JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.release_id = r.id
     WHERE r.artist_id = ?2 AND l.release_artist_name IS NOT NULL
     GROUP BY l.release_artist_name
   ) AS strings
@@ -157,7 +157,7 @@ func (q *Queries) WinningAlbumArtist(ctx context.Context, arg WinningAlbumArtist
 const winningCreditedName = `-- name: WinningCreditedName :one
 SELECT ca.credited_name AS spelling
 FROM credit_artists ca
-JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.credit_id = ca.credit_id
+CROSS JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.credit_id = ca.credit_id
 WHERE ca.artist_id = ?
 GROUP BY ca.credited_name
 ORDER BY count(*) DESC, min(l.listened_at), ca.credited_name
@@ -200,7 +200,9 @@ LIMIT 1
 // A name is an entity's winning spelling (ADR-0010): the most played, then the one heard first, then the bytewise
 // smallest (BINARY, as Go compares strings). One row comes back, and the sort is in a temp file, not in memory
 // (ADR-0018): an entity can have hundreds of thousands of spellings. Spellings count the listens of every account:
-// account_id IN (SELECT id FROM accounts) lets the per-entity index lead.
+// account_id IN (SELECT id FROM accounts) lets the per-entity index lead. CROSS JOIN fixes the join order (SQLite's
+// documented use of it): without planner statistics, so during a database's first import, SQLite would lead with every
+// listen of the account.
 func (q *Queries) WinningTrackSpelling(ctx context.Context, trackID int64) (string, error) {
 	row := q.db.QueryRowContext(ctx, winningTrackSpelling, trackID)
 	var spelling string

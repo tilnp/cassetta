@@ -4324,6 +4324,10 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       `TestReceiveTellsACutBodyFromAShortOne`. A half-closed client is an aborted request as well, before and after
       the magic bytes: `net/http` gets the same end of file for it as for a hang-up, so the finding's 400 `read` isn't
       possible there.
+- [x] 9a. Found by slice 9's bench, part of A7: the queries for a name (credited name, album artist) read every listen of the
+      account for each entity while the database has no planner statistics, so during its whole first import.
+      `CROSS JOIN` fixes the order. Test: the query plans (`TestNameQueriesLeadWithTheEntity`). 100,000 listens, 30 %
+      of them in a second spelling: over 60 s before, 7.4 s now.
 - [ ] 9. `make bench`: spelling variants, the recount included in the ingest rate (floor 10,000/s); a worst-case import, distinct
       max-size spellings of one track up to 4 GiB, heap ≤ 64 MiB, the process's peak memory reported; one byte over
       4 GiB refused. The worst case never runs in `make check` or the pre-push hook, checks the free disk space first
