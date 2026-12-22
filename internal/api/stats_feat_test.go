@@ -54,17 +54,28 @@ var hiddenFeatListens = [][3]string{
 // hiddenName matches the hidden artist's name in any case.
 var hiddenName = regexp.MustCompile(`(?i)hidden`)
 
+// guestTopListCap is the most entries a guest's top list holds, with guest_show_more on (ADR-0012).
+const guestTopListCap = 25
+
 // TestStatsFeatFormsNeverNameAHiddenArtistToGuests: through the API a guest's top artists, tracks and releases
 // name the hidden artist nowhere in the response body, whatever feat. form names it (ADR-0012; areas A5 and A11),
-// and every entry is still listed; the admin's tracks all credit it.
+// and every entry is still listed; the admin's tracks all credit it. The forms run in chunks of at most
+// guestTopListCap, each in a database of its own, so no entry is cut off by the cap.
 func TestStatsFeatFormsNeverNameAHiddenArtistToGuests(t *testing.T) {
+	for i, chunk := 0, 0; i < len(hiddenFeatListens); i, chunk = i+guestTopListCap, chunk+1 {
+		listens := hiddenFeatListens[i:min(i+guestTopListCap, len(hiddenFeatListens))]
+		t.Run("chunk "+strconv.Itoa(chunk), func(t *testing.T) { checkHiddenFeatListens(t, listens) })
+	}
+}
+
+func checkHiddenFeatListens(t *testing.T, listens [][3]string) {
 	h, store := statsAPI(t, "Hidden", func(tz *time.Location) []domainlisten.Raw {
 		jan1 := time.Date(2025, 1, 1, 12, 0, 0, 0, tz).Unix()
 		raws := []domainlisten.Raw{{ // the hidden artist's own track, so it is an artist of its own
 			ListenedAt: json.Number(strconv.FormatInt(jan1, 10)), RecordingMSID: "msid-own",
 			ArtistName: "Hidden", TrackName: "Own", ReleaseName: "Own LP",
 		}}
-		for i, l := range hiddenFeatListens {
+		for i, l := range listens {
 			ts := strconv.FormatInt(jan1+int64(i+1)*3_600, 10)
 			raws = append(raws, domainlisten.Raw{
 				ListenedAt: json.Number(ts), RecordingMSID: "msid-" + ts,
@@ -73,14 +84,14 @@ func TestStatsFeatFormsNeverNameAHiddenArtistToGuests(t *testing.T) {
 		}
 		return raws
 	})
-	// Up to 25 entries for a guest, so none is cut off by the top-10 cap.
+	// Up to guestTopListCap entries for a guest, so none is cut off by the top-10 cap.
 	if _, err := settings.NewService(store).SetGuestAccess(access.WithRole(t.Context(), access.Admin),
 		settings.GuestAccessInput{Timeframes: []string{"all-time"}, Heatmap: new(true), ShowMore: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	get := func(op string, asAdmin bool) []byte {
 		t.Helper()
-		r := newReq(t, http.MethodGet, "/api/stats/"+op+"?timeframe=all-time&limit=25", nil)
+		r := newReq(t, http.MethodGet, "/api/stats/"+op+"?timeframe=all-time&limit="+strconv.Itoa(guestTopListCap), nil)
 		if asAdmin {
 			r = asAdminReq(r)
 		}
@@ -105,15 +116,15 @@ func TestStatsFeatFormsNeverNameAHiddenArtistToGuests(t *testing.T) {
 	if err := json.Unmarshal(get("top-tracks", false), &tracks); err != nil {
 		t.Fatal(err)
 	}
-	if len(tracks.Tracks) != len(hiddenFeatListens) {
-		t.Errorf("a guest sees %d tracks, want %d", len(tracks.Tracks), len(hiddenFeatListens))
+	if len(tracks.Tracks) != len(listens) {
+		t.Errorf("a guest sees %d tracks, want %d", len(tracks.Tracks), len(listens))
 	}
 	if err := json.Unmarshal(get("top-tracks", true), &tracks); err != nil {
 		t.Fatal(err)
 	}
 	// The hidden artist's own track is out of the charts for the admin too (ADR-0012).
-	if len(tracks.Tracks) != len(hiddenFeatListens) {
-		t.Errorf("the admin sees %d tracks, want %d", len(tracks.Tracks), len(hiddenFeatListens))
+	if len(tracks.Tracks) != len(listens) {
+		t.Errorf("the admin sees %d tracks, want %d", len(tracks.Tracks), len(listens))
 	}
 	for _, tr := range tracks.Tracks {
 		if !slices.ContainsFunc(tr.Credit, func(a struct{ Name string }) bool { return a.Name == "Hidden" }) {
