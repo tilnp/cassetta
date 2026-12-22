@@ -4100,7 +4100,7 @@ recipe):
 Review slices (2026-12-22: `/code-review` over the PR, `/security-review`, and one fresh `bug-reviewer` pass with the
 ADR-0023 amendment; one finding per commit, its test first; numbers in brackets are the confidence):
 
-- [ ] The gate's lint waits for another golangci-lint run instead of failing after 5 s (major, 80). Test:
+- [x] The gate's lint waits for another golangci-lint run instead of failing after 5 s (major, 80). Test:
       `internal/buildtest/golangci_test.go` holds golangci-lint's lock for 8 s.
 - [ ] Pre-commit runs on bash 3.2, macOS's default (owner decision, 2026-12-22): a `read -d ''` loop instead of
       `mapfile -d` (major, 95). Test: a lint of the hooks and scripts for bash 4 constructs, in `make check`.
