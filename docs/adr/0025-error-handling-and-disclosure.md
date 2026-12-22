@@ -42,3 +42,9 @@ not logged as a 500.
   error-level line is written.
 - A cancellation while the request's context is still live is the server's own and stays the generic 500.
 - A test has a real client hang up on a login that waits for a verification slot.
+
+## Amendment (2026-12-22): a 400 lists at most 100 failures
+
+Owner decision (`fix/http-core`): a body under the 1 MiB cap can hold hundreds of thousands of invalid items, and the 400
+listed them all, tens of MB. The `errors` list now ends after 100 entries, without a marker: which of the further
+failures are left out isn't promised, and the spec says so (`maxItems`). The debug log line has the same bound.
