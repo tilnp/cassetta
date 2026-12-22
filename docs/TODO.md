@@ -3610,7 +3610,8 @@ A14a the lint rules, A14b the rest.
 | A3 HTTP handlers and the auth gate | `GET /api/settings` reads the settings before the rebuild status: while a timezone change ends, one answer can carry the old zone with `timezoneRebuild` `ok` for the new one, and the web client, which polls only while it is running, keeps the old zone (`internal/api/settings.go:24`) | minor | 55 | `fix/http-core` (5) |
 | A3 HTTP handlers and the auth gate | `POST /api/syncs` with a leap second (`"from":"2026-12-31T23:59:60Z"`, also `to`) gets a 400 that names no field (`path` empty, rule `invalid`) (`internal/api/syncs.go:26`; the mapping is `binding.go:57`) | minor | 50 | `fix/http-core` (5) |
 | A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`). **Decided (owner, 2026-12-20): on is right; fix the spec** (fix phase) | minor | 45 | `fix/http-core` (5) |
-| A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`). The delay is reproduced and fixed in `fix/import-hardening` (4) | minor | 30 | the lost answer deferred: becomes a GitHub issue in R1 (needs verification) |
+| A3 HTTP handlers and the auth gate | A JSON body that stalls (a guest's `POST /api/session` is enough) holds a shutdown up for the full 8 s, and `serve` exits 1; uploads get an immediate 503 since `fix/import-hardening` (reproduced in its review, older than it) | minor | 60 | open: the owner places it (PR 5 touches the same code) |
 | A4 auth, passwords, sessions | none | — | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 | `fix/a5-keys` (1) |
@@ -4371,6 +4372,45 @@ Owner, 2026-12-22:
 
 Docs: ADR-0006, -0010, -0013, -0017, -0018 (the limit, citing LB's docs) and -0028, docs/schema.md, the spec (what `malformed`
 covers), README, and CLAUDE.md's digest and `make bench` line. Estimate: 26 to 37 commits.
+
+Review (2026-12-22):
+
+- **Areas and passes:** `/code-review` (high) and `/security-review` on the branch diff; one fresh `bug-reviewer` for ingest
+  and names (`services/ingest`, `persistence`, migrations 00004 and 00005; ADRs 0003, 0007 to 0010, 0012, 0013, 0028) and one
+  for import, sync and startup (`importexport`, `lbexport`, `domain/listen`, `lbclient`, `lbsync`, `main.go`; ADRs 0006,
+  0017, 0018, 0020, 0021, 0023, 0025); then one fresh re-review of the fixes, since `/code-review` rated the first
+  finding important. Every manifest is complete. `/security-review`: no finding.
+- **Fixed**, each with a test that failed first:
+  - A value SQLite can't recount because of a full disk rolls the whole transaction back; the values after it were then
+    stored outside it or not recounted (97, found by both; `TestRecountGoesPastARolledBackTransaction`).
+  - A batch's caches held an entry per credited artist: 264 MiB for 800 crafted listens (minor, 75;
+    `TestABatchOfManyArtistsUsesFlatMemory`). They are emptied at 20,000 entries: 11 MiB.
+  - A refused upload was answered only once its body ended or its read deadline passed (minor, 80;
+    `TestARefusedUploadIsAnsweredAtOnce`), and so was the 503 of a shutdown just before the first read (minor, 65;
+    `TestAShutdownBeforeTheFirstRead`).
+  - From the re-review: after such an answer the connection stayed open up to 60 s and held a shutdown up, also after a
+    413 for a JSON body (minor, 85; the same tests now wait for the hang-up).
+  - From the re-review: removing vanished listens had the caches' problem, 101 MiB for 800 crafted listens (minor, 60;
+    `TestRemovingManyArtistsUsesFlatMemory`).
+  The re-review found only minor ones, so no further pass (ADR-0023).
+- **Dropped:** a number or `null` spelled differently by LB and an export could change the size verdict (20): nothing shows that
+  LB spells them differently.
+- **Not fixed, older than this PR:** a stalled JSON body holds a shutdown up for 8 s (60, in the table above).
+
+Handoff (2026-12-22):
+
+- **Done:** every slice above. A5, the three A7 findings and A8's short upload are closed, and so are A8's upload at a
+  shutdown (deferred before) and half of the deferred A3 finding on refused uploads.
+- **Checked with the owner's export:** 65,848 listens read, 0 malformed, a second import inserts 0, `cassetta check` is clean and
+  the queue empty; every artist, track and release name equals main's. An import killed at 21,000 listens left 57 values
+  queued; the restart recounted them, and importing again gave the same names.
+- **`make bench`, all of it, passes** (some of it while tests ran): 12,052 listens/s ingested, 11,640 with the bounded caches
+  (floor 10,000); the import of 1M listens peaks at 6 MiB of Go heap; every stats query is within its budget with
+  migration 00005; the 4 GiB import again: 5 min 42 s, 24 MiB. `make docker-test` passes.
+- **Behaviour to know about:** an import stays `running` while its names are recounted, about 5 s for 1M listens. Over 1,000
+  listens over the limit fail an import. One crafted batch can still hold the writer for over ten seconds.
+- **Next:** the owner's review of this PR; then PR 5, `fix/http-core`, from `main`.
+- **Open question:** where the stalled JSON body at a shutdown goes. PR 5 fits: it is the same code.
 
 #### 5. `fix/http-core` (Sonnet; `/security-review`: HTTP)
 
