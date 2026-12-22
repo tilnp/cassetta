@@ -3742,8 +3742,9 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
   green, one commit, push, tick it here. Then search for the same pattern elsewhere; every further instance is a
   slice with its own test.
 - Before opening the PR: `/code-review` on the diff, `/security-review` where the PR says so, `make docker-test`, and
-  a fresh `bug-reviewer` on the changed areas (step 7). Repeat until a pass has no critical or major finding at
-  confidence 50 or more (step 8), and record the result under the PR here.
+  one fresh `bug-reviewer` pass on the changed areas, also when the PR fixes only minor findings (owner, 2026-12-22).
+  Another pass follows only if the fixes from these reviews addressed a critical, major or security finding (steps 7
+  and 8). Record the result under the PR here.
 - The commit estimates include the plan commit, the review fixes and the closing bookkeeping commit. All are well
   under 80 (`git rev-list --count main..HEAD` before opening).
 - Model: Sonnet, unless the PR says Opus because the implementer has a design decision to make within the ADRs.
@@ -3777,7 +3778,7 @@ Decided in this plan (the owner can overturn them in the PR review):
 - IPv4-mapped trusted proxies: startup refuses them, with a message to write the IPv4 form; the slice left the choice
   between refusing and translating to the plan. Refusing is one rule, rewrites nothing silently, and the message
   names the fix.
-- A fresh `bug-reviewer` re-reviews each PR's changed areas before that PR opens, not once at the end.
+- A fresh `bug-reviewer` reviews each PR's changed areas once before that PR opens, not once at the end.
 
 #### 1. `fix/a5-keys` (Opus; `/security-review`: guest visibility) — done, [PR #15](https://github.com/tilnp/cassetta/pull/15)
 
@@ -4221,7 +4222,7 @@ Slices:
       instance among the `WithTimeout`s of `internal/` and `cmd/`. Both warm-ups run after the outcome on a deadline of
       their own, the startup cleanups and the timezone rebuild have none (no write follows the rebuild's `ANALYZE`),
       `services/auth` has one per write.
-- [ ] Docs: when a re-review is needed (owner's rule, 2026-12-22): CLAUDE.md's review procedure, an ADR-0023
+- [x] Docs: when a re-review is needed (owner's rule, 2026-12-22): CLAUDE.md's review procedure, an ADR-0023
       amendment, the rules for every fix PR above.
 
 Docs: short amendments to ADR-0017 and ADR-0018 (a shutdown skips the follow-up work), with their slices.

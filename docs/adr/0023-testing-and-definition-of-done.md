@@ -1,7 +1,7 @@
 # 0023. Testing and the definition of done
 
 - **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06)) and 2026-12-22 (see
-  [Amendment](#amendment-2026-12-22))
+  [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews))
 - **Date:** 2026-12-04
 
 ## Context
@@ -79,3 +79,13 @@ docker-test`, runs their tests on a real bash 3.2.
 
 Consequence: a push takes as long as `make check` in a fresh tree (the Go build cache is shared) plus a copy of the
 dependencies, a few seconds.
+
+## Amendment (2026-12-22): re-reviews
+
+"A review ends when a fresh pass finds no critical or major finding" asked for another pass after every round of fixes,
+also when only minor findings had been fixed. Owner decision, which replaces that sentence:
+
+- After fixes, a fresh re-review is needed only if the fix commits addressed a critical, major or security finding;
+  fixes for minor findings need only `make check`. A review ends when no such fix is left without its re-review.
+- Only the re-review changes: `/code-review`, `/security-review` where it applies and `make docker-test` stay required
+  before a PR.

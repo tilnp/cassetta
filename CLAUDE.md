@@ -62,10 +62,11 @@ when "enough" bugs were found.
    to fail, drop the finding as a false positive and note why. Unverified findings are never fixed.
 6. Fix: one finding = one slice: failing test → fix → whole suite + `make check` green → commit. Then search the
    codebase for the same pattern ("where else does this occur?") and fix every instance, each with its own test.
-7. Re-review: launch a new `bug-reviewer` subagent (fresh context, never the one that found or fixed it) on the
-   changed areas only.
-8. Repeat steps 2–7 until a fresh pass returns no critical or major finding with confidence ≥ 50 (ADR-0023 defines
-   when a finding is accepted). Record the result (areas, passes, findings, fixed, dropped) in docs/TODO.md under
+7. Re-review: After fixes, a fresh re-review is needed only if the fix commits addressed a critical, major or security
+   finding; fixes for minor findings need only `make check`. When it is needed, launch a new `bug-reviewer` subagent
+   (fresh context, never the one that found or fixed it) on the changed areas only.
+8. Repeat steps 4–7 on what the re-review finds, until step 7 asks for no further re-review (ADR-0023 defines when a
+   finding is accepted). Record the result (areas, passes, findings, fixed, dropped) in docs/TODO.md under
    the milestone.
 
 ### Checklist (every area)
@@ -202,7 +203,7 @@ its input exclusions are in `.graphifyignore`.)
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound only through `internal/outbound` (https, allowlisted host, default port, public address checked after DNS, no env proxy, redirects re-checked); fake servers only in `e2e` builds; no secrets/PII in logs; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version + startup jobs done, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test; a fresh re-review only after fixes for a critical, major or security finding. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
 | 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
