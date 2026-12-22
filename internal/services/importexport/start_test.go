@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -488,23 +490,98 @@ func TestDuplicates(t *testing.T) {
 	}
 }
 
-// A Close that begins while Start reads its upload still interrupts the import Start then starts: shutdown never
-// waits for a whole import.
+// waitClosed waits until Close has begun.
+func waitClosed(f fixture) {
+	for {
+		f.svc.mu.Lock()
+		closed := f.svc.closed
+		f.svc.mu.Unlock()
+		if closed {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+// interruptibleBody is an upload whose client has stalled: a Read waits until Interrupt, as the api's body does.
+type interruptibleBody struct {
+	head        io.Reader
+	reading     chan struct{} // closed once a Read waits
+	interrupted chan struct{}
+}
+
+func (b *interruptibleBody) Read(p []byte) (int, error) {
+	if n, err := b.head.Read(p); err == nil {
+		return n, nil
+	}
+	close(b.reading)
+	<-b.interrupted
+	return 0, os.ErrDeadlineExceeded
+}
+
+func (b *interruptibleBody) Interrupt() { close(b.interrupted) }
+
+// Close ends an upload that is still being received (owner, 2026-12-22): at once when its client has stalled, and before
+// the next bytes when it keeps sending. Start says ErrUnavailable (503), and nothing is left.
+func TestCloseEndsAnUpload(t *testing.T) {
+	for name, stalled := range map[string]bool{"stalled": true, "sending": false} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			var body io.Reader
+			if stalled {
+				b := &interruptibleBody{head: strings.NewReader("PK\x03\x04 data"), reading: make(chan struct{}), interrupted: make(chan struct{})}
+				body = b
+				go func() { <-b.reading; f.svc.Close() }()
+			} else {
+				body = readerFunc(func(p []byte) (int, error) { // endless
+					go f.svc.Close()
+					time.Sleep(time.Millisecond)
+					return copy(p, "PK\x03\x04"), nil
+				})
+			}
+			done := make(chan error, 1)
+			go func() {
+				_, err := f.svc.Start(adminCtx(t), body, false)
+				done <- err
+			}()
+			select {
+			case err := <-done:
+				if !errors.Is(err, errs.ErrUnavailable) {
+					t.Fatalf("err = %v, want ErrUnavailable", err)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("Close did not end the upload")
+			}
+			f.svc.Close()
+			refusedCleanly(t, f)
+		})
+	}
+}
+
+type readerFunc func([]byte) (int, error)
+
+func (r readerFunc) Read(p []byte) (int, error) { return r(p) }
+
+// closesFirst is a job lock that is taken only once Close has begun.
+type closesFirst struct {
+	Locker
+	f fixture
+}
+
+func (c closesFirst) TryAcquire() (func() error, error) {
+	go c.f.svc.Close()
+	waitClosed(c.f)
+	return c.Locker.TryAcquire()
+}
+
+// A Close that begins after the upload but before its import runs still interrupts the import Start then starts:
+// shutdown never waits for a whole import.
 func TestCloseDuringStartInterruptsItsImport(t *testing.T) {
 	f := newFixture(t)
 	block(t, f) // an import that ran would wait in its first batch until the test ends
-	data := sample(t)
-	pr, pw := io.Pipe()
-	type result struct {
-		job Job
-		err error
-	}
-	started := make(chan result, 1)
-	go func() {
-		j, err := f.svc.Start(adminCtx(t), pr, false)
-		started <- result{j, err}
-	}()
-	if _, err := pw.Write(data[:10]); err != nil { // Start is in receive
+	f.svc.lock = closesFirst{f.svc.lock, f}
+	j, err := f.svc.Start(adminCtx(t), bytes.NewReader(sample(t)), false)
+	if err != nil {
 		t.Fatal(err)
 	}
 	closed := make(chan struct{})
@@ -512,28 +589,13 @@ func TestCloseDuringStartInterruptsItsImport(t *testing.T) {
 		f.svc.Close()
 		close(closed)
 	}()
-	for isClosed := false; !isClosed; {
-		f.svc.mu.Lock()
-		isClosed = f.svc.closed
-		f.svc.mu.Unlock()
-		time.Sleep(time.Millisecond)
-	}
-	if _, err := pw.Write(data[10:]); err != nil {
-		t.Fatal(err)
-	}
-	_ = pw.Close()
-	r := <-started
 	select {
 	case <-closed:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Close waits for the import Start began")
 	}
-	if r.err == nil {
-		if got := f.job(t, r.job.ID); got.Status != persistence.ImportFailed || got.Error != ClassInterrupted {
-			t.Fatalf("the import: %+v, want failed as interrupted", got)
-		}
-	} else if !errors.Is(r.err, errs.ErrUnavailable) {
-		t.Fatalf("Start: %v, want a started job or ErrUnavailable", r.err)
+	if got := f.job(t, j.ID); got.Status != persistence.ImportFailed || got.Error != ClassInterrupted {
+		t.Fatalf("the import: %+v, want failed as interrupted", got)
 	}
 	if names := tmpFiles(t, f.svc.opts.TmpDir); len(names) != 0 || !f.lockFree(t) {
 		t.Fatalf("left %q, or the lock held", names)

@@ -47,3 +47,32 @@ func TestTheBodysEndMovesTheWriteDeadline(t *testing.T) {
 		t.Fatalf("a read after the end: %d, %v; write deadline moved by %v", n, err, w.write.Sub(write))
 	}
 }
+
+// Interrupt ends an upload as a passed deadline does: the read deadline moves to now and no later read moves it on. Once
+// the body has ended it changes nothing: net/http watches the connection for a hang-up then, and a deadline would look
+// like one.
+func TestInterruptAnUpload(t *testing.T) {
+	l := uploadLimits{max: 100, idle: time.Hour, total: 2 * time.Hour, check: time.Hour}
+	w := &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
+	u := newUploadBody(w, io.NopCloser(strings.NewReader("PK\x03\x04 the rest")), l)
+	if _, err := u.Read(make([]byte, 4)); err != nil {
+		t.Fatal(err)
+	}
+	u.Interrupt()
+	if w.read.After(time.Now()) {
+		t.Fatalf("the read deadline is %v away", time.Until(w.read))
+	}
+	if _, err := u.Read(make([]byte, 4)); !errors.Is(err, os.ErrDeadlineExceeded) || w.read.After(time.Now()) {
+		t.Fatalf("a read after Interrupt: %v, the deadline %v away", err, time.Until(w.read))
+	}
+
+	w = &deadlineWriter{ResponseRecorder: httptest.NewRecorder()}
+	u = newUploadBody(w, io.NopCloser(strings.NewReader("PK\x03\x04")), l)
+	if _, err := io.Copy(io.Discard, u); err != nil {
+		t.Fatal(err)
+	}
+	read := w.read
+	if u.Interrupt(); !w.read.Equal(read) {
+		t.Fatal("Interrupt moved the read deadline after the body's end")
+	}
+}

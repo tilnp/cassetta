@@ -23,8 +23,10 @@ var (
 // receive streams the upload to a new file in TmpDir (0600, the directory 0700) and returns it open for reading,
 // with its size. The magic bytes are checked first, so nothing that isn't a zip is written (ADR-0018); then at
 // most MaxUploadBytes are accepted in all (errs.ErrTooLarge past it, also when the body's own cap says so). The
-// body is never held in memory. On any failure no file is left.
+// body is never held in memory. Close ends it with errs.ErrUnavailable (see untilClose). On any failure no file is left.
 func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size int64, err error) {
+	body, stop := s.untilClose(body)
+	defer stop()
 	// Not io.ReadFull: its io.ErrUnexpectedEOF for a complete body under 4 bytes is also net/http's for one cut off.
 	head, err := io.ReadAll(io.LimitReader(body, 4))
 	if err != nil {
@@ -64,10 +66,13 @@ func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size
 }
 
 // readError is a body that couldn't be read: a 400, unless the client hung up, which its request's canceled context
-// says (ADR-0025). A read past its deadline (the api's idle or absolute upload timeout) is a 400 even then: net/http
+// says (ADR-0025), or the service is closing (errs.ErrUnavailable, a 503). A read past its deadline (the api's idle or absolute upload timeout) is a 400 even then: net/http
 // cancels the context for it too, but the client is still there to be told. The read error itself is dropped: its
 // text may hold anything.
 func readError(ctx context.Context, err error) error {
+	if errors.Is(err, errs.ErrUnavailable) {
+		return err
+	}
 	if errors.Is(err, os.ErrDeadlineExceeded) {
 		return errBadRead
 	}
@@ -76,6 +81,60 @@ func readError(ctx context.Context, err error) error {
 	}
 	return errBadRead
 }
+
+// interruptible is a body whose waiting Read another goroutine can end, as the api's uploads are.
+type interruptible interface{ Interrupt() }
+
+// untilClose reads body until Close begins: from then on every read fails with errs.ErrUnavailable, also one that waits
+// for the client if body is interruptible, so an upload of up to an hour never holds up a shutdown. The caller calls
+// stop when it is done with body, which is not touched after that.
+func (s *Service) untilClose(body io.Reader) (r io.Reader, stop func()) {
+	b, ok := body.(interruptible)
+	if !ok {
+		return closingReader{r: body, quit: s.quit}, func() {}
+	}
+	done, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		select {
+		case <-s.quit:
+			b.Interrupt()
+		case <-done:
+		}
+	}()
+	return closingReader{r: body, quit: s.quit}, func() {
+		close(done)
+		<-ended
+	}
+}
+
+// closingReader fails once quit is closed, whatever the read under way then gave.
+type closingReader struct {
+	r    io.Reader
+	quit <-chan struct{}
+}
+
+func (c closingReader) Read(p []byte) (int, error) {
+	if c.closing() {
+		return 0, errClosing
+	}
+	n, err := c.r.Read(p)
+	if err != nil && c.closing() {
+		return n, errClosing
+	}
+	return n, err
+}
+
+func (c closingReader) closing() bool {
+	select {
+	case <-c.quit:
+		return true
+	default:
+		return false
+	}
+}
+
+var errClosing = fmt.Errorf("importexport: shutting down: %w", errs.ErrUnavailable)
 
 // errWrite marks a failed write to the temp file, so io.Copy's error tells the file from the body.
 var errWrite = errors.New("importexport: write failed")

@@ -179,3 +179,11 @@ way read every spelling of it into memory to recount its display name (ADR-0010)
   in 416,512 listens of 10,240 bytes that each spell one track another way, imports in 5 min 17 s with a peak Go heap of
   20 MiB, the same as for 64 MiB of them, the process at 85 MiB and 9 GiB of disk in use. One byte more is refused in 18 s
   with nothing stored.
+
+## Amendment (2026-12-22): an upload at shutdown
+
+An upload still being received when the server was told to stop held the shutdown up for its whole 8 s; then the connection
+was cut without an answer and `serve` exited 1. Owner decision: it gets **an immediate 503**, as one that waits for the
+job lock does, whether its client has stalled or keeps sending, and the exit is clean. Its temp file is deleted; the
+client uploads the export again. The import service tells the body to stop (`Interrupt`), which moves the connection's
+read deadline to now; a body that has just ended is left alone, and the import that then starts is interrupted.

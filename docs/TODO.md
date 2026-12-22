@@ -3625,7 +3625,7 @@ A14a the lint rules, A14b the rest.
 | A7 ingest and catalog writes | Re-resolving a listen compares its old and new credit lists in O(n²) without checking for cancellation (100,000 names: about 5 × 10⁹ comparisons), inside the write transaction (`internal/services/ingest/ingest.go:337`) Planned in `fix/import-hardening` | minor | 20 | `fix/import-hardening` (4) |
 | A8 ListenBrainz export import | The import's outcome shares one 30 s deadline with the `ANALYZE` before it: if `ANALYZE` uses it up (a very slow disk; 1.1 s at 1M listens on the development machine), storing the outcome fails and isn't retried, so a successful import stays `running` until the next restart marks it failed (`internal/services/importexport/job.go:71`; one root cause with the A9 finding on `lbsync/job.go:96`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | minor | 60 | `fix/job-finalization` (3) |
 | A8 ListenBrainz export import | An upload cut off after 0 to 3 bytes is answered as "not a zip" (400 `zip`): a client that hung up isn't logged as an aborted request, and a half-closed one doesn't get the 400 `read` (`internal/services/importexport/upload.go:30`) | minor | 60 | `fix/import-hardening` (4) |
-| A8 ListenBrainz export import | A shutdown doesn't end an upload still being received: it waits the full 8 s, cuts the connection without an answer and exits 1; ADR-0018 promises the immediate 503 only for the lock wait (`internal/services/importexport/upload.go:55`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A8 ListenBrainz export import | A shutdown doesn't end an upload still being received: it waits the full 8 s, cuts the connection without an answer and exits 1; ADR-0018 promises the immediate 503 only for the lock wait (`internal/services/importexport/upload.go:55`) | minor | 25 | reproduced and fixed in `fix/import-hardening` (4), slice 11 |
 | A8 ListenBrainz export import | An entry name with a C1 control character (U+0080 to U+009F) is accepted, though ADR-0018 refuses control characters; no known harm, names are never used as paths or logged (`internal/lbexport/entries.go:63`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A8 ListenBrainz export import | A process killed between the last batch and the end of `ANALYZE` leaves old statistics: importing the same export again inserts nothing and so skips `ANALYZE`, and the startup cleanup doesn't run it; charts may be slower (not measured). Since `fix/job-finalization` a normal shutdown during an import, or during the `ANALYZE` of an import or a full or range sync, does the same: it cancels `ANALYZE` (`internal/services/importexport/job.go:73`, `cleanup.go:51`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A8 ListenBrainz export import | A panic in the warm-up, `ANALYZE` or the outcome's write after an import ends the server: only the import itself is recovered; no input that causes one is known (`internal/services/importexport/job.go:120`) | minor | 10 | deferred: becomes a GitHub issue in R1 (needs verification) |
@@ -4340,9 +4340,10 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       proves A7** (2026-12-22). It needs 12 GiB of free disk space (9 used), else it is skipped with a message; it never
       runs in `make check` or the pre-push hook (`TestCheckRunsNoBench`).
 - [ ] 10. Pattern search: other per-batch work that grows with the stored listens, other lists of every row.
-- [ ] 11. Same-line deferred finding: a shutdown doesn't end an upload being received (`importexport/upload.go:55`, 25).
-      Reproduced: serve waits 8 s, cuts the connection without an answer and exits 1. Owner, 2026-12-22: an immediate
-      503, as for the lock wait, and a clean exit.
+- [x] 11. Same-line deferred finding: a shutdown doesn't end an upload being received (`importexport/upload.go:55`, 25).
+      Reproduced: serve waited 8 s, cut the connection without an answer and exited 1. Owner, 2026-12-22: an immediate
+      503, as for the lock wait, and a clean exit (ADR-0018 amendment). Tests: `TestServeAnswersAnUploadAtShutdown`
+      (stalled and trickling, failed before), `TestCloseEndsAnUpload`, `TestInterruptAnUpload`.
 - [ ] 12. Docs closing: ADR digest, `docs/architecture.md`, `docs/schema.md`, README.
 
 **Measured (2026-12-22), the owner's real export:** 65,848 listens, 0 undecodable, the largest submitted part 1,846 bytes, 0

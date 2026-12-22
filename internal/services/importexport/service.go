@@ -112,7 +112,7 @@ type Service struct {
 
 	finishTimeout time.Duration // the finishTimeout constant; a test shortens it
 
-	quit      chan struct{} // closed when Close begins: a wait for the job lock ends
+	quit      chan struct{} // closed when Close begins: an upload and a wait for the job lock end
 	mu        sync.Mutex
 	closed    bool               // Close has begun: no import starts
 	uploading bool               // the upload guard: an upload is received or checked, or its import runs
