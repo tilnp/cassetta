@@ -4319,9 +4319,11 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
 - [x] 7. Re-resolving compares credit lists through a set (A7). The listen limit doesn't bound a credit: LB's own list isn't part
       of it. Test: two credits of 100,000 names (`TestMovedBetweenHugeCredits`, 15 s before, 50 ms now), so a
       cancellation isn't held up either.
-- [ ] 8. Short upload: 0 to 3 bytes cut off by a hang-up are an aborted request at info level (ADR-0025); half-closed, the
-      400 `read`; a complete body of 0 to 3 bytes stays 400 `zip` (`importexport/upload_test.go`,
-      `internal/api/upload_test.go`). Fails today.
+- [x] 8. An upload cut off within its magic bytes (A8) is an aborted request at info level (ADR-0025), no 400 `zip`; a
+      complete body of 0 to 3 bytes stays that 400. Tests, on a real connection too: `TestAnUploadCutOffInItsMagicBytes`,
+      `TestReceiveTellsACutBodyFromAShortOne`. A half-closed client is an aborted request as well, before and after
+      the magic bytes: `net/http` gets the same end of file for it as for a hang-up, so the finding's 400 `read` isn't
+      possible there.
 - [ ] 9. `make bench`: spelling variants, the recount included in the ingest rate (floor 10,000/s); a worst-case import, distinct
       max-size spellings of one track up to 4 GiB, heap ≤ 64 MiB, the process's peak memory reported; one byte over
       4 GiB refused. The worst case never runs in `make check` or the pre-push hook, checks the free disk space first

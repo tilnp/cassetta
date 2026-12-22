@@ -25,14 +25,12 @@ var (
 // most MaxUploadBytes are accepted in all (errs.ErrTooLarge past it, also when the body's own cap says so). The
 // body is never held in memory. On any failure no file is left.
 func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size int64, err error) {
-	head := make([]byte, 4)
-	if _, err := io.ReadFull(body, head); err != nil {
-		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
-			return nil, 0, errNotZip // shorter than the magic bytes
-		}
+	// Not io.ReadFull: its io.ErrUnexpectedEOF for a complete body under 4 bytes is also net/http's for one cut off.
+	head, err := io.ReadAll(io.LimitReader(body, 4))
+	if err != nil {
 		return nil, 0, readError(ctx, err)
 	}
-	if !lbexport.HasMagic(head) {
+	if !lbexport.HasMagic(head) { // a shorter body has none
 		return nil, 0, errNotZip
 	}
 	if err := os.MkdirAll(s.opts.TmpDir, 0o700); err != nil {

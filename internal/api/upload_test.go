@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync"
@@ -333,5 +334,81 @@ func TestOverTheCapIsAnsweredAtOnce(t *testing.T) {
 	login.Header.Set("Content-Type", "application/json")
 	if got := overAndStall(t, url, login, int(api.MaxBodyBytes)+1); !strings.HasPrefix(got, "HTTP/1.1 413") {
 		t.Errorf("a JSON body over its cap: %q within a second, want 413", got)
+	}
+}
+
+// An upload that ends within its magic bytes, against the real service and a real connection (A8): complete, it is
+// answered as no zip; cut off, it is an aborted request like any hang-up (ADR-0025), logged at info. net/http reads the
+// same end of file from a client that only closed its sending side, so that one is an aborted request too.
+func TestAnUploadCutOffInItsMagicBytes(t *testing.T) {
+	_, store, _, lock := settingsFixture(t)
+	if _, err := store.CreateAccount(t.Context(), "alice", true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name string
+		body string
+		end  func(*net.TCPConn) error // nil: the body is complete
+	}{
+		{"complete, empty", "", nil},
+		{"complete, 3 bytes", "PK\x03", nil},
+		{"hang-up after 0 bytes", "", (*net.TCPConn).Close},
+		{"hang-up after 3 bytes", "PK\x03", (*net.TCPConn).Close},
+		{"hang-up after the magic bytes", "PK\x03\x04", (*net.TCPConn).Close},
+		{"half-closed after 3 bytes", "PK\x03", (*net.TCPConn).CloseWrite},
+		{"half-closed after the magic bytes", "PK\x03\x04", (*net.TCPConn).CloseWrite},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var log bytes.Buffer
+			svc := importexport.NewService(store, nil, lock, importexport.Options{TmpDir: t.TempDir()})
+			srv := httptest.NewServer(api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: svc, Logger: testLogger(&log)}))
+			defer srv.Close()
+			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			length := len(c.body)
+			if c.end != nil {
+				length = 1000
+			}
+			r := upload(t, "", "application/zip", nil)
+			var head strings.Builder
+			fmt.Fprintf(&head, "POST /api/imports HTTP/1.1\r\nHost: cassetta.test\r\nContent-Length: %d\r\n", length)
+			if err := r.Header.Write(&head); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := io.WriteString(conn, head.String()+"\r\n"+c.body); err != nil {
+				t.Fatal(err)
+			}
+			status := ""
+			if c.end == nil {
+				_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+				if status, err = bufio.NewReader(conn).ReadString('\n'); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				time.Sleep(50 * time.Millisecond) // the handler waits for the rest of the body
+				if err := c.end(conn.(*net.TCPConn)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			srv.Close() // waits for the handler to finish
+			var request map[string]any
+			for _, l := range logLines(t, &log) {
+				if l["msg"] == "request" {
+					request = l
+				}
+			}
+			if c.end == nil {
+				if !strings.Contains(status, " 400 ") || request["aborted"] != nil {
+					t.Fatalf("answered %q, request line %v; want a 400", status, request)
+				}
+				return
+			}
+			if request == nil || request["level"] != "INFO" || request["aborted"] != true || request["status"] != float64(0) {
+				t.Fatalf("request line %v, want info, aborted, status 0", request)
+			}
+		})
 	}
 }

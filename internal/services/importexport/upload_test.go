@@ -135,6 +135,27 @@ func TestReceiveFailsCleanlyWhenTheBodyBreaks(t *testing.T) {
 	}
 }
 
+// A body cut off within the magic bytes is no zip that is too short (A8): net/http says io.ErrUnexpectedEOF for it, and
+// io.EOF only for a complete body. A client that hung up is an aborted request, as after the magic bytes (ADR-0025).
+func TestReceiveTellsACutBodyFromAShortOne(t *testing.T) {
+	s := uploadService(t, 1<<20)
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, head := range []string{"", "P", "PK", "PK\x03"} {
+		cut := func() io.Reader {
+			return io.MultiReader(strings.NewReader(head), iotest.ErrReader(io.ErrUnexpectedEOF))
+		}
+		if _, _, err := s.receive(gone, cut()); !errors.Is(err, context.Canceled) {
+			t.Errorf("%q, then a hang-up: %v, want context.Canceled", head, err)
+		}
+		_, _, err := s.receive(t.Context(), cut())
+		wantRule(t, err, "read")
+	}
+	if names := tmpFiles(t, s.opts.TmpDir); len(names) != 0 {
+		t.Fatalf("left %q", names)
+	}
+}
+
 // An upload past its read deadline (the api's idle or absolute timeout) is a 400 "read", not a hang-up, though
 // net/http cancels the request's context when the read fails: the client is still there to be told.
 func TestReceiveReportsATimedOutBody(t *testing.T) {
