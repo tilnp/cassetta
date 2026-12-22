@@ -1,6 +1,7 @@
 # 0023. Testing and the definition of done
 
-- **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06))
+- **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06)) and 2026-12-22 (see
+  [Amendment](#amendment-2026-12-22))
 - **Date:** 2026-12-04
 
 ## Context
@@ -50,3 +51,22 @@ the only reason to skip it, with `git push --no-verify`. `make check` also inclu
 Unicode format character (category Cf) in any tracked or untracked, not ignored text file, and on a raw combining mark
 (Mn, Me) or format character in a Go string or rune literal, which tests write as `\u` escapes (owner decision,
 2026-12-08; only a testdata file that needs raw text may be allowlisted).
+
+## Amendment (2026-12-22)
+
+The pre-push hook ran `make check` on the working tree, not on the commits pushed: code that needed an untracked or
+unstaged file passed, and so did a push of another branch or an older commit (`git push origin other`,
+`HEAD~2:refs/heads/x`). Until CI takes over in R1 (GitHub Actions, once the repo is public; owner decision,
+2026-12-20), the hook runs `make check` on a clean checkout of each pushed commit: a temporary `git worktree`, removed
+after a pass, a failure or Ctrl-C. A pushed deletion has nothing to check, and a commit pushed under several names is
+checked once. The hook's body is one function called on its last line, so an edit to the hook while the gate runs
+can't change that push.
+
+A fresh worktree has no `node_modules`. The checkout's `web/node_modules` and `e2e/node_modules` are copied in when
+they are fresh (installed after their lockfile and `package.json`) and their lockfile is the pushed commit's; else
+`make check` runs `npm ci` there (owner decision, 2026-12-20: faster than `npm ci` on every push, and a changed lockfile
+still gets a clean install). The e2e servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, so the
+hook's run and a `make check` in the checkout don't collide.
+
+Consequence: a push takes as long as `make check` in a fresh tree (the Go build cache is shared) plus a copy of the
+dependencies, a few seconds.
