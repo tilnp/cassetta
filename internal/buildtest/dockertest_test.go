@@ -34,6 +34,7 @@ case "$1" in
     if [ -n "${FAKE_DOCKER_SLOW_RM:-}" ] && [[ "$args" == *-refusal* ]]; then "$FAKE_DOCKER_SLOW_RM" || exit; fi
     for a in "$@"; do
       case "$a" in rm | -*) continue ;; esac
+      [ -e "$FAKE_DOCKER_STATE/$a" ] || continue # no such container: its volume, if it was left, stays
       rm -f "$FAKE_DOCKER_STATE/$a"
       if [[ "$args" == *" -v "* ]]; then rm -f "$FAKE_DOCKER_STATE/$a.volume"; fi
     done ;;
