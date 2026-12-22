@@ -87,7 +87,7 @@ const finishTimeout = 30 * time.Second
 const warmTimeout = 30 * time.Second
 
 // run runs a recorded sync and records its outcome: a failed full or range sync's staging cleared, the planner's
-// statistics refreshed if listens changed, a full sync reconciled, the counts, the status and the error class. Only
+// statistics refreshed if listens changed, the names the sync queued recounted, a full sync reconciled, the counts, the status and the error class. Only
 // storing the outcome outlives ctx: a shutdown cuts off what comes before it. It reports whether listens changed, so
 // the totals are warmed once the job lock is released.
 func (s *Service) run(ctx context.Context, j *job) (changed bool) {
@@ -118,6 +118,7 @@ func (s *Service) run(ctx context.Context, j *job) (changed bool) {
 			return s.store.AfterBulkWrite(ctx, kind)
 		})
 	}
+	s.recount(ctx, j)
 	var rec *persistence.Reconciliation
 	if err == nil && j.mode == persistence.SyncFull {
 		rec = s.reconcile(ctx, j)
@@ -139,11 +140,26 @@ func (s *Service) followUp(ctx context.Context, j *job, failed string, step func
 	sctx, cancel := context.WithTimeout(ctx, s.finishTimeout)
 	defer cancel()
 	if err := step(sctx); err != nil {
-		level := slog.LevelWarn
-		if ctx.Err() != nil {
-			level = slog.LevelInfo
-		}
-		s.opts.Logger.Log(ctx, level, failed, "run", j.id, "err", err.Error())
+		s.logFollowUp(ctx, j, failed, err)
+	}
+}
+
+// logFollowUp logs a step after the sync that failed: a warning unless a shutdown cut it off.
+func (s *Service) logFollowUp(ctx context.Context, j *job, failed string, err error) {
+	level := slog.LevelWarn
+	if ctx.Err() != nil {
+		level = slog.LevelInfo
+	}
+	s.opts.Logger.Log(ctx, level, failed, "run", j.id, "err", err.Error())
+}
+
+// recount recounts the names and compilation flags the sync queued, a failed one's stored pages too, and those of an
+// earlier job that was cut off. It has no deadline, unlike the follow-up steps: one name can have hundreds of thousands
+// of spellings (ADR-0018). A shutdown cancels it at once, and the next start does the rest. Its failure is logged as
+// theirs is.
+func (s *Service) recount(ctx context.Context, j *job) {
+	if err := s.ingester.Recount(ctx); err != nil {
+		s.logFollowUp(ctx, j, "recounting names after the sync failed", err)
 	}
 }
 
