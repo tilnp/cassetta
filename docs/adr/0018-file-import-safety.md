@@ -191,3 +191,6 @@ was cut without an answer and `serve` exited 1. Owner decision: it gets **an imm
 job lock does, whether its client has stalled or keeps sending, and the exit is clean. Its temp file is deleted; the
 client uploads the export again. The import service tells the body to stop (`Interrupt`), which moves the connection's
 read deadline to now; a body that has just ended is left alone, and the import that then starts is interrupted.
+
+An upload refused before its body has ended (401, 409, 415, 400, 503) is answered at once too, with `Connection: close`:
+to keep the connection, net/http would first wait for the rest of the body, up to the read deadline if the client stalls.
