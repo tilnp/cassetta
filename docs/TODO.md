@@ -4292,11 +4292,13 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
 - [x] 5a to 5c. The display-name winner picked in SQL (`GROUP BY` the spelling, `LIMIT 1`, ties as before) for tracks, releases
       and credited names: one method, `WinningSpelling`. SQLite's temp storage was checked first (below); a test pins it
       (`TestSortsSpillToDisk`). Tests: the ties (`TestWinningSpelling`) and flat memory
-      (`TestRecountingANameUsesFlatMemory`): with 400 and with 3,200 spellings of about 9 KiB, the peak live heap
-      (`runtime.GC`, then `ReadMemStats`, in a loop) went from 4.5 and 31 MiB to 1 MiB for both.
-- [ ] 5d. The same for album artists, through an SQL function that is a thin wrapper around the Go credit split, no second
-      implementation of the rules (owner, 2026-12-22). Test too: it equals the Go function on every case of
-      `resolve.golden`.
+      (`TestRecountingANameUsesFlatMemory`): the peak live heap (`runtime.GC`, then
+      `ReadMemStats`, in a loop) with eight times the spellings, of about 9 KiB each, is less than 3 MiB higher. Measured with
+      400 and 3,200: 4.5 and 31 MiB before, 1 MiB for both after.
+- [x] 5d. The same for album artists (`WinningAlbumArtist`), through an SQL function that is a thin wrapper around the Go
+      credit split, no second implementation of the rules (owner, 2026-12-22): it runs once per distinct string. Tests: it
+      equals the Go split on every artist string of `resolve.golden`, with the default rules, an override and no rules,
+      and gives the table's own album artists (`TestAlbumArtistFunctionIsTheGoSplit`); flat memory as above.
 - [ ] 5e. `ReleaseInputs` streamed row by row (sync). Test: flat memory in the number of a release's inputs; the
       compilation flag as today. Fails today.
 - [ ] 6a. Migration 00004, `stale_entities`: the queue of entities to recount, and its store methods.

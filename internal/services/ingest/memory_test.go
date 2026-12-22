@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
 // peakHeap runs fn and returns the most live heap it held, in bytes: the heap is read right after a garbage
-// collection, over and over, so garbage doesn't count, whenever the collector would have run. A peak between two
+// collection, every few milliseconds, so garbage doesn't count, whenever the collector would have run. A peak between two
 // reads can be missed, which hides growth but never invents any. Not for parallel tests.
 func peakHeap(fn func()) uint64 {
 	stop, done := make(chan struct{}), make(chan uint64)
@@ -25,7 +26,7 @@ func peakHeap(fn func()) uint64 {
 			case <-stop:
 				done <- peak
 				return
-			default:
+			case <-time.After(10 * time.Millisecond): // a collection holds fn up
 			}
 		}
 	}()
@@ -35,27 +36,28 @@ func peakHeap(fn func()) uint64 {
 }
 
 // heapTolerance is how far apart the peaks of a small and an eight times larger input may be and still count as flat:
-// far over the noise, far under what the larger input takes in memory (about 28 MiB).
-const heapTolerance = 8 << 20
+// far over the noise (well under 1 MiB), far under what the larger input would add in memory (9 KiB a row).
+const heapTolerance = 3 << 20
 
-// flatHeap fails unless work's peak heap is the same on 400 rows and on 3,200 of about 9 KiB each. seed fills a new
-// database with the rows, outside the measurement.
-func flatHeap(t *testing.T, seed func(t *testing.T, f fixture, rows int), work func(t *testing.T, f fixture)) {
+// flatHeap fails unless work's peak heap is the same on rows rows of about 9 KiB each and on eight times as many. seed
+// fills a new database with the rows, outside the measurement.
+func flatHeap(t *testing.T, rows int, seed func(t *testing.T, f fixture, rows int), work func(t *testing.T, f fixture)) {
 	t.Helper()
 	peak := func(rows int) uint64 {
 		f := newFixture(t)
 		seed(t, f, rows)
 		return peakHeap(func() { work(t, f) })
 	}
-	small, large := peak(400), peak(3200)
-	t.Logf("peak heap: %d KiB with 400 rows, %d KiB with 3,200", small>>10, large>>10)
+	small, large := peak(rows), peak(8*rows)
+	t.Logf("peak heap: %d KiB with %d rows, %d KiB with %d", small>>10, rows, large>>10, 8*rows)
 	if large > small+heapTolerance {
-		t.Fatalf("the peak heap grows with the rows: %d KiB with 400, %d KiB with 3,200", small>>10, large>>10)
+		t.Fatalf("the peak heap grows with the rows: %d KiB with %d, %d KiB with %d", small>>10, rows, large>>10, 8*rows)
 	}
 }
 
-// longName is an SQL expression: a name of about 9 KiB, another one for every n.
-const longName = `printf('%06d ', n) || substr(hex(zeroblob(4500)), 1, 9000)`
+// longName is an SQL expression: a name of about 9 KiB, another one for every n. Its letters take four bytes each, so
+// that the credit split, whose work is per letter, stays fast under -race.
+const longName = `printf('%06d ', n) || replace(hex(zeroblob(1125)), '0', char(66304))`
 
 // copies inserts rows copies of listen 1, each a second later than the last, with the columns in set changed: SQL
 // expressions over n, the copy's number.
@@ -88,12 +90,13 @@ func TestRecountingANameUsesFlatMemory(t *testing.T) {
 		}
 	}
 	cases := map[string]struct {
+		rows int
 		seed func(*testing.T, fixture, int)
 		next listen.Raw // spells the entity another way, which makes a batch recount it
 	}{
-		"track":   {seedColumn("track_name"), withRelease(rawListen(10_000, "next", "A", "t"), "R", "V")},
-		"release": {seedColumn("release_name"), withRelease(rawListen(10_000, "next", "A", "T"), "r", "V")},
-		"artist": {func(t *testing.T, f fixture, rows int) {
+		"track":   {200, seedColumn("track_name"), withRelease(rawListen(10_000, "next", "A", "t"), "R", "V")},
+		"release": {200, seedColumn("release_name"), withRelease(rawListen(10_000, "next", "A", "T"), "r", "V")},
+		"artist": {200, func(t *testing.T, f fixture, rows int) {
 			f.ingest(t, 1, listen.OriginExport, first)
 			sqlExec(t, f.db, fmt.Sprintf(`WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < %d)
 				INSERT INTO credits (id, raw_name, primary_artist_id, display_name)
@@ -102,10 +105,12 @@ func TestRecountingANameUsesFlatMemory(t *testing.T) {
 				 SELECT c.id, 0, c.primary_artist_id, `+longName+` FROM (SELECT id, id - 100 AS n, primary_artist_id FROM credits WHERE id > 100) c`)
 			copies(t, f.db, rows, map[string]string{"credit_id": "100 + n"})
 		}, withRelease(rawListen(10_000, "next", "a", "T"), "R", "V")},
+		// Fewer: the credit split is slow under -race.
+		"album artist": {100, seedColumn("release_artist_name"), withRelease(rawListen(10_000, "next", "A", "T"), "R", "v")},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
-			flatHeap(t, c.seed, func(t *testing.T, f fixture) { f.ingest(t, 1, listen.OriginExport, c.next) })
+			flatHeap(t, c.rows, c.seed, func(t *testing.T, f fixture) { f.ingest(t, 1, listen.OriginExport, c.next) })
 		})
 	}
 }

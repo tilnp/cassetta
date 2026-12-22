@@ -10,44 +10,6 @@ import (
 	"database/sql"
 )
 
-const albumArtistSpellings = `-- name: AlbumArtistSpellings :many
-SELECT CAST(l.release_artist_name AS TEXT) AS spelling, count(*) AS plays,
-       CAST(min(l.listened_at) AS INTEGER) AS first_heard
-FROM releases r
-JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.release_id = r.id
-WHERE r.artist_id = ? AND l.release_artist_name IS NOT NULL
-GROUP BY l.release_artist_name
-`
-
-type AlbumArtistSpellingsRow struct {
-	Spelling   string
-	Plays      int64
-	FirstHeard int64
-}
-
-func (q *Queries) AlbumArtistSpellings(ctx context.Context, artistID int64) ([]AlbumArtistSpellingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, albumArtistSpellings, artistID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []AlbumArtistSpellingsRow
-	for rows.Next() {
-		var i AlbumArtistSpellingsRow
-		if err := rows.Scan(&i.Spelling, &i.Plays, &i.FirstHeard); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const artistIsCredited = `-- name: ArtistIsCredited :one
 SELECT EXISTS (
   SELECT 1 FROM credit_artists ca
@@ -146,6 +108,41 @@ type SetTrackTitleParams struct {
 func (q *Queries) SetTrackTitle(ctx context.Context, arg SetTrackTitleParams) error {
 	_, err := q.db.ExecContext(ctx, setTrackTitle, arg.Title, arg.ID)
 	return err
+}
+
+const winningAlbumArtist = `-- name: WinningAlbumArtist :one
+
+SELECT CAST(named.name AS TEXT) AS spelling
+FROM (
+  SELECT cassetta_album_artist(strings.raw, CAST(?1 AS TEXT)) AS name, strings.plays, strings.first_heard
+  FROM (
+    SELECT l.release_artist_name AS raw, count(*) AS plays, min(l.listened_at) AS first_heard
+    FROM releases r
+    JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.release_id = r.id
+    WHERE r.artist_id = ?2 AND l.release_artist_name IS NOT NULL
+    GROUP BY l.release_artist_name
+  ) AS strings
+  LIMIT -1
+) AS named
+WHERE named.name IS NOT NULL
+GROUP BY named.name
+ORDER BY sum(named.plays) DESC, min(named.first_heard), named.name
+LIMIT 1
+`
+
+type WinningAlbumArtistParams struct {
+	Rules    string
+	ArtistID int64
+}
+
+// The album artist's names are what the credit split makes of the release artist strings (cassetta_album_artist, the Go
+// split itself). It is slow on long strings, so it runs once per distinct one: LIMIT -1 (no limit) keeps SQLite from
+// merging the subquery into the outer query, which would call it again for each use of name.
+func (q *Queries) WinningAlbumArtist(ctx context.Context, arg WinningAlbumArtistParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, winningAlbumArtist, arg.Rules, arg.ArtistID)
+	var spelling string
+	err := row.Scan(&spelling)
+	return spelling, err
 }
 
 const winningCreditedName = `-- name: WinningCreditedName :one

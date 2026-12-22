@@ -5,10 +5,8 @@ import (
 	"context"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
-	"github.com/tilnp/cassetta/internal/domain/resolve"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -38,12 +36,8 @@ func refreshNames(ctx context.Context, tx persistence.Tx, rules credits.Rules, d
 			return err
 		}
 		if ref.kind == persistence.KindArtist && !found {
-			raw, err := tx.AlbumArtistSpellings(ctx, ref.id)
-			if err != nil {
+			if name, found, err = tx.WinningAlbumArtist(ctx, ref.id, rules); err != nil {
 				return err
-			}
-			if sp := albumArtistNames(raw, rules); len(sp) > 0 {
-				name, found = pickSpelling(sp), true
 			}
 		}
 		if !found {
@@ -54,34 +48,6 @@ func refreshNames(ctx context.Context, tx persistence.Tx, rules credits.Rules, d
 		}
 	}
 	return nil
-}
-
-// albumArtistNames turns release artist strings into the album artist's spellings: the first artist of each,
-// split by the credit rules as resolution does (ADR-0009), merged when two strings start with the same name.
-func albumArtistNames(raw []persistence.Spelling, rules credits.Rules) []persistence.Spelling {
-	merged := map[string]persistence.Spelling{}
-	for _, s := range raw {
-		if resolve.Blank(s.Name) {
-			continue // a blank release artist falls back to the primary artist, a credited one
-		}
-		artists, _ := rules.Artists(s.Name, nil, nil)
-		name := artists[0].Name
-		m, ok := merged[name]
-		if !ok {
-			m = persistence.Spelling{Name: name, FirstHeard: s.FirstHeard}
-		}
-		m.Plays += s.Plays
-		m.FirstHeard = min(m.FirstHeard, s.FirstHeard)
-		merged[name] = m
-	}
-	return slices.Collect(maps.Values(merged))
-}
-
-// pickSpelling is the most-played spelling; on a tie the one heard first, then the byte-wise smallest.
-func pickSpelling(sp []persistence.Spelling) string {
-	return slices.MinFunc(sp, func(a, b persistence.Spelling) int {
-		return cmp.Or(cmp.Compare(b.Plays, a.Plays), cmp.Compare(a.FirstHeard, b.FirstHeard), strings.Compare(a.Name, b.Name))
-	}).Name
 }
 
 // observe marks e for a recount when a listen spells it otherwise than its current name.

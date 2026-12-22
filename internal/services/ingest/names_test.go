@@ -90,16 +90,18 @@ func TestDisplayNameAlbumArtistOnly(t *testing.T) {
 	}
 }
 
-// TestAlbumArtistNamesSkipBlank: a release artist string that folds to nothing (spaces, format characters) falls back
-// to the primary artist in resolution, so it lends the album artist no spelling.
-func TestAlbumArtistNamesSkipBlank(t *testing.T) {
-	got := albumArtistNames([]persistence.Spelling{
-		{Name: "  ", Plays: 9, FirstHeard: 1},
-		{Name: "\u200b\u2060", Plays: 9, FirstHeard: 1},
-		{Name: "X, Y", Plays: 1, FirstHeard: 2},
-	}, credits.DefaultRules())
-	if want := []persistence.Spelling{{Name: "X", Plays: 1, FirstHeard: 2}}; !slices.Equal(got, want) {
-		t.Fatalf("albumArtistNames = %+v, want %+v", got, want)
+// TestDisplayNameAlbumArtistSkipsBlank: a release artist string that folds to nothing (spaces, format characters) falls
+// back to the primary artist in resolution, so it lends the album artist no spelling, however often it is played.
+func TestDisplayNameAlbumArtistSkipsBlank(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(1, "a", "A", "T"), "R", "V, Y"))
+	copies(t, f.db, 3, map[string]string{"release_artist_name": "'  '"})
+	copies(t, f.db, 6, map[string]string{"release_artist_name": "char(8203, 8288)", "recording_msid": "'fmt' || n"})
+	f.ingest(t, 1, listen.OriginExport, withRelease(rawListen(100, "b", "A", "T"), "R", "v"),
+		withRelease(rawListen(101, "c", "A", "T"), "R", "v & w"), withRelease(rawListen(102, "d", "A", "T"), "R", "v, w"))
+	got := sqlStrings(t, f.db, "SELECT a.name FROM releases r JOIN artists a ON a.id = r.artist_id WHERE a.name LIKE 'v'")
+	if want := []string{"v"}; !slices.Equal(got, want) {
+		t.Fatalf("album artist %q, want %q", got, want)
 	}
 }
 
@@ -138,18 +140,6 @@ func TestRefreshNamesAfterListensAreGone(t *testing.T) {
 	}
 	if got, want := names(t, f), []string{"artist Air", "track Sexy Boy"}; !slices.Equal(got, want) {
 		t.Fatalf("after: %q, want %q", got, want)
-	}
-}
-
-func TestPickSpelling(t *testing.T) {
-	sp := []persistence.Spelling{
-		{Name: "b", Plays: 2, FirstHeard: 10},
-		{Name: "a", Plays: 2, FirstHeard: 10},
-		{Name: "c", Plays: 1, FirstHeard: 1},
-		{Name: "d", Plays: 2, FirstHeard: 11},
-	}
-	if got := pickSpelling(sp); got != "a" {
-		t.Fatalf("pickSpelling = %q, want a", got)
 	}
 }
 

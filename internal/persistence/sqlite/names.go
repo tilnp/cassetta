@@ -3,9 +3,11 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
+	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
@@ -32,14 +34,17 @@ func (t *Tx) WinningSpelling(ctx context.Context, kind persistence.Kind, id int6
 	return name, err == nil, wrap("winning spelling", err)
 }
 
-// AlbumArtistSpellings lists the release_artist_name strings of the listens of an artist's releases.
-func (t *Tx) AlbumArtistSpellings(ctx context.Context, artistID int64) ([]persistence.Spelling, error) {
-	rows, err := t.q.AlbumArtistSpellings(ctx, artistID)
-	out := make([]persistence.Spelling, 0, len(rows))
-	for _, r := range rows {
-		out = append(out, persistence.Spelling{Name: r.Spelling, Plays: r.Plays, FirstHeard: r.FirstHeard})
+// WinningAlbumArtist is the name most listens of an artist's releases give it as their album artist.
+func (t *Tx) WinningAlbumArtist(ctx context.Context, artistID int64, rules credits.Rules) (string, bool, error) {
+	doc, err := json.Marshal(rules)
+	if err != nil {
+		return "", false, wrap("winning album artist", err)
 	}
-	return out, wrap("album artist spellings", err)
+	name, err := t.q.WinningAlbumArtist(ctx, sqlcgen.WinningAlbumArtistParams{Rules: string(doc), ArtistID: artistID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return name, err == nil, wrap("winning album artist", err)
 }
 
 // SetDisplayName sets an entity's display name unless it is locked.

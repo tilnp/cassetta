@@ -39,6 +39,9 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	if !filepath.IsAbs(path) || strings.ContainsAny(path, "?#") {
 		return nil, errors.New("sqlite: the database path must be absolute and contain no '?' or '#'")
 	}
+	if err := registerFunctions(); err != nil {
+		return nil, fmt.Errorf("sqlite: register functions: %w", err)
+	}
 	// The writer begins transactions with BEGIN IMMEDIATE: it takes the write lock up front instead of failing
 	// with SQLITE_BUSY when a deferred transaction later tries to upgrade.
 	w, err := sql.Open("sqlite", path+"?"+pragmas+"&_txlock=immediate")

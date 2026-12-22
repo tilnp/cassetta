@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
@@ -20,21 +21,13 @@ func TestWinningSpelling(t *testing.T) {
 		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, release_name,
 		   release_artist_name, origin, local_ts, track_id, release_id, credit_id) VALUES
 		   (1, 50, 'm', 'a', 'T', 'r', 'a', 'api', 50, 1, 1, 2),
-		   (1, 60, 'm', 'a', 't', 'r', NULL, 'api', 60, 1, 1, 2),
+		   (1, 60, 'm', 'a', 't', 'r', 'a • c', 'api', 60, 1, 1, 2),
 		   (1, 70, 'm', 'a', 't', NULL, NULL, 'api', 70, 1, NULL, 2)`,
 		`INSERT INTO tracks (id, artist_id, title, created_at) VALUES (2, 1, 'X', 0)`,
 		// Bytewise É (c3 89) comes before é (c3 a9) and ê (c3 aa).
 		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts, track_id,
 		   credit_id) VALUES (1, 80, 'x', 'a', char(234), 'api', 80, 2, 2), (1, 80, 'y', 'a', char(201), 'api', 80, 2, 2),
 		   (1, 80, 'z', 'a', char(233), 'api', 80, 2, 2)`)
-	str := func(sp []persistence.Spelling) []string {
-		var out []string
-		for _, x := range sp {
-			out = append(out, x.Name+":"+itoa(x.Plays)+"@"+itoa(x.FirstHeard))
-		}
-		slices.Sort(out)
-		return out
-	}
 	inTx(t, s, func(tx persistence.Tx) {
 		for _, c := range []struct {
 			kind persistence.Kind
@@ -55,9 +48,12 @@ func TestWinningSpelling(t *testing.T) {
 				t.Errorf("%s %d: %q, %v, %v; want %q", c.kind, c.id, name, found, err, c.want)
 			}
 		}
-		sp, err := tx.AlbumArtistSpellings(t.Context(), 1)
-		if want := []string{"A, B:2@100", "a:1@50"}; err != nil || !slices.Equal(str(sp), want) {
-			t.Errorf("album artist spellings %q, %v; want %q", str(sp), err, want)
+		// "A, B" gives A 2 listens from 100, "a" gives a 2 from 50; a blank string names nobody.
+		for id, want := range map[int64]string{1: "a", 2: ""} {
+			name, found, err := tx.WinningAlbumArtist(t.Context(), id, credits.DefaultRules())
+			if err != nil || name != want || found != (want != "") {
+				t.Errorf("album artist %d: %q, %v, %v; want %q", id, name, found, err, want)
+			}
 		}
 		if _, _, err := tx.WinningSpelling(t.Context(), "label", 1); err == nil {
 			t.Error("an unknown kind was accepted")
