@@ -4283,9 +4283,12 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       (`importexport/job_test.go`). Exactly the total imports; one byte more, over several entries, fails as `too_large`
       with no listen stored; the default is 4 GiB. Passes on main, as expected. Headers that claim less are refused as
       `invalid_archive` (`TestBoundedReaderCatchesALyingHeader`, which was there).
-- [ ] 4. A5, slow listen line and cancellation: tests of the finding's own case (2,000 × 2,000 entries, many title feats)
-      and of an import of 1 MiB lines canceled in either pass, each within a fixed bound. `9d5b9f7` (PR 1) already reads
-      LB's names once per credit, so these may pass today: then they stay as pins and A5 is closed as fixed there.
+- [x] 4. A5, slow listen line and cancellation. The finding's O(n × m) was fixed by `9d5b9f7` (PR 1), which reads LB's names
+      once per credit, and is pinned there with 20,000 parts and 9,000 names (`TestCreditManyPartsBoundedWork`): A5 is
+      closed. New, major: a walk checked for a cancellation only every 256 lines, so an import of 200 lines of 1 MiB
+      with dense mappings ran on for 105 s after a shutdown (under -race), past Docker's 10 s of grace. It checks every
+      256 KiB read too. Tests: `TestWalkStopsAmongLongLinesWhenCanceled` (failed before),
+      `TestAShutdownEndsAnImportOfDenseLines` (the ingest pass, a pin).
 - [ ] 5a. The display-name winner picked in SQL (`GROUP BY` the spelling, `LIMIT 1`, ties as today), tracks first. Before it:
       check that SQLite sorts in a temp file and not in memory (`temp_store`, the compile option, the DSN, the modernc
       default; owner, 2026-12-22); if in memory, stop and ask. Tests (`ingest/names_test.go`): the ties; and flat
