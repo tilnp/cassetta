@@ -4,7 +4,8 @@
   2026-12-06 after the key report (see [Amendment](#amendment-2026-12-06)), 2026-12-08 (see
   [Amendment](#amendment-2026-12-08-long-runs-of-combining-marks)) and twice on 2026-12-20 (see
   [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception) and
-  [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser)), both implemented 2026-12-21 (`fix/a5-keys`)
+  [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser)), both implemented 2026-12-21 (`fix/a5-keys`),
+  and 2026-12-22 (see [Amendment](#amendment-2026-12-22-known-limits-of-the-feat-parser))
 - **Date:** 2026-12-04
 
 ## Context
@@ -186,3 +187,25 @@ titles to every feat.-parsing fix in `fix/a5-keys`. Implemented 2026-12-21 (`fix
     spelling only without parts: with them it is shown cleaned, parsed once. `FuzzFeats` checks that no input
     panics. From the PR's review: the sentences on a repeated feat. word, an artist name, a part inside a bracketed
     one and the parts a bracketed name follows, and the memory bound.
+
+## Amendment (2026-12-22): known limits of the feat. parser
+
+Owner decision on `fix/a5-keys`' review (docs/TODO.md, "Accepted limits").
+
+- **Guaranteed:** the well-formed feat. forms the grammar above describes. A part in one is stripped from the key,
+  credited (ADR-0008) and removed from a guest's titles (ADR-0012), so hiding its artist hides it from guests.
+- **Best effort:** for a malformed or contrived title or artist name, hiding an artist is best effort. The parser
+  reads such a spelling by the grammar, which may credit a name with brackets or another word on it, or leave a name
+  in the title a guest sees. Known cases, each reported in the review and not fixed:
+  - "Song feat. (Other) & Hidden": a part that names nobody before a group takes only the group, so Other is
+    credited and a guest sees "Song & Hidden".
+  - "Alpha•feat. Hidden": "•" isn't a space before the word, so no part starts; the separators split it into
+    "Alpha" and an artist "feat. Hidden".
+  - "(feat. Hidden (feat. Other) Remix)": a bracketed part with text after another part inside it credits "Hidden
+    Remix".
+  - "(feat. (X) & Y)": a name with a bracketed artist inside a part credits "(X)"; so do "feat. ((X))" and, in an
+    artist name, "Alpha feat. (Hidden), Beta" ("(Hidden)"). Only a name that is one whole group loses its brackets.
+- **Why accepted:** these spellings aren't how titles or credit names are written, each fix would add a grammar rule
+  for one contrived form, and the admin can still hide the artist the credit names, or rename the track.
+- **Changing it:** a new form found in real listens that leaks a hidden artist is a bug in the guaranteed set, fixed
+  in the parser as the forms of the 2026-12-20 amendment were.

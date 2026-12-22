@@ -29,7 +29,8 @@ var update = flag.Bool("update", false, "rewrite the golden table of the current
 // re-pinned twice by those of 2026-12-08 (nothing released yet): a combining mark in an input became an escape, with
 // key output unchanged; then two canonically equivalent spellings with more than 30 combining marks in a row, which
 // now key alike, were added. Re-pinned on 2026-12-20 under the pre-v0.1.0 exception (ADR-0010, amendments of that
-// day): the feat. parser's fixes from the iteration 1 review change key output without a version bump.
+// day): the feat. parser's fixes from the iteration 1 review change key output without a version bump. On 2026-12-22,
+// under the same exception, rows were added for the CJK brackets (owner decision of that day); none changed.
 var goldenSHA256 = map[int]string{
 	1: "3d6af946ca6e2951a559c8d7798ee99fee158ae6b5804fbe09d423fec60f451c",
 }

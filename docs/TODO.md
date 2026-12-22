@@ -3997,7 +3997,9 @@ Slices:
       at, the memory test and `FuzzFeats` gained CJK inputs (8.6 million fuzzed, no failure). Golden: six rows added
       (`【feat. X】`, `〔ft. X & Y〕 - Remix`, `［feat. X］`, `【Live】`, `「feat. X」`, `『feat. X』`), no existing row
       changed, key version 1. The guest-API test now runs in two chunks.
-- [ ] ADR-0010: a "Known limits" section (the four cases); ADR-0008/0010 grammar sentences list the new brackets.
+- [x] ADR-0010: a "Known limits" section (the four cases); ADR-0008/0010 grammar sentences list the new brackets.
+      Done: ADR-0010's amendment of 2026-12-22 (guaranteed vs best effort, the four cases), its grammar's bracket
+      line (in the CJK commit), the CLAUDE.md digest row. ADR-0008 names no bracket set: no change.
 - [ ] `/code-review` over this session's commits; accepted findings fixed test-first; `make check`, `make
       docker-test`, push, PR description and handoff.
 
