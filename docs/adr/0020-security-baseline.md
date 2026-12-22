@@ -1,7 +1,8 @@
 # 0020. Security baseline
 
 - **Status:** Accepted; amended 2026-12-08 for M6 (see
-  [Amendment](#amendment-2026-12-08-outbound-http-and-the-e2e-fake))
+  [Amendment](#amendment-2026-12-08-outbound-http-and-the-e2e-fake)) and 2026-12-22 (see
+  [Amendment](#amendment-2026-12-22-request-bodies-request-targets-and-the-logged-method))
 - **Date:** 2026-12-04
 
 ## Context
@@ -62,3 +63,22 @@ ListenBrainz API now, cover art from M12):
   for Playwright. Neither exists in the release binary, and `internal/lbfake` is linked only into tests and the e2e
   build. A default-build test sets `CASSETTA_E2E_LB_BASE_URL` and asserts the client still targets the real host
   and refuses loopback; another asserts `fake-lb` is an unknown command.
+
+## Amendment (2026-12-22): request bodies, request targets and the logged method
+
+Owner decisions from the iteration 1 fix phase (`fix/http-core`).
+
+- **A JSON body still being received when the server is told to stop** gets an immediate 503, whether its client has
+  stalled or keeps sending, and `serve` exits 0: the rule ADR-0018 sets for an upload. Before, any guest could hold the
+  shutdown up for its whole 8 s with a stalled `POST /api/session`, and `serve` exited 1.
+- **An answer never waits for a body the server doesn't want.** To keep a connection, net/http reads the rest of the
+  request's body before it sends the answer, up to the read deadline if the client stalls. So every answer to a request
+  whose body wasn't read to its end carries `Connection: close`, and the server reads on for at most 0.5 s after it, as
+  ADR-0018 set for uploads. A request whose body was read keeps its connection, whatever its status.
+- **`OPTIONS *` is a 200 with an empty body; any other method with `*` is a 400 problem.** The asterisk-form of a request
+  target "is only used for a server-wide OPTIONS request"
+  ([RFC 9112, section 3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4)), so `GET *` is a malformed request.
+  Both pass through the middleware: security headers, request id, access log line. So does a `CONNECT` to an authority
+  (`host:port`), which is a 404 problem: Cassetta is no proxy.
+- **The request method in a log line** is one of the nine standard methods, else `other`: a method is any token up to the
+  header limit (about 1 MiB), so as sent it would put a client's text into the log.
