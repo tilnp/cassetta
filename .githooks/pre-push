@@ -25,17 +25,23 @@ cleanup() {
 
 # sweep removes the worktrees of this repository's hooks that were killed (SIGKILL, a power cut), which nothing cleaned
 # up: the directory name holds the hook's process id, and a hook that still runs keeps its own. Should another process
-# have that id by now, a later push removes it.
+# have that id by now, a later push removes it. Both git's entries and the cache directory are gone through: an entry can
+# be left without its directory, and a directory without its entry.
 sweep() {
-  local line pid
+  local line dir
   while IFS= read -r line; do
-    [[ "$line" =~ ^worktree\ .*/cassetta/pre-push\.([0-9]+)\.[^/]*$ ]] || continue
-    pid=${BASH_REMATCH[1]}
-    if kill -0 "$pid" 2>/dev/null; then continue; fi
-    work=${line#worktree }
-    echo "pre-push: removing $work, left by a push that was killed"
-    cleanup
+    if [[ "$line" == worktree\ * ]]; then sweep_one "${line#worktree }"; fi
   done < <(git worktree list --porcelain)
+  for dir in "$cache"/pre-push.*; do
+    if [ -d "$dir" ]; then sweep_one "$dir"; fi
+  done
+}
+sweep_one() {
+  [[ "$1" =~ /cassetta/pre-push\.([0-9]+)\.[^/]*$ ]] || return 0
+  if kill -0 "${BASH_REMATCH[1]}" 2>/dev/null; then return 0; fi
+  work=$1
+  echo "pre-push: removing $work, left by a push that was killed"
+  cleanup
 }
 
 # reuse_deps dir tip: the worktree has no node_modules. Copy the checkout's dir/node_modules into it when they are
