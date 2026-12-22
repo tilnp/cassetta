@@ -4062,11 +4062,16 @@ recipe):
       the push, a clean push still passes, `make check` runs in a temporary worktree, and the worktree is gone after
       a failure and after Ctrl-C (SIGINT). Fails today: all four pass. Done: green (`TestPrePushChecksThePushedCommits`,
       `TestPrePushCleansUpAfterCtrlC`).
-- [ ] Worktree dependencies: the hook copies `web/node_modules` and `e2e/node_modules` from the checkout it runs in
+- [x] Worktree dependencies: the hook copies `web/node_modules` and `e2e/node_modules` from the checkout it runs in
       when that copy is fresh (its `.package-lock.json` newer than its lockfile) and the lockfile's hash equals the
       pushed commit's; else it copies nothing and `make check`'s own rule runs `npm ci`. Test (`prepush_test.go`,
       the stub `make` records what it finds): a matching hash finds `node_modules` fresh for make; a changed lockfile
-      or a stale copy finds none. Fails today: no worktree.
+      or a stale copy finds none. Fails today: no worktree. Done: green (`TestPrePushReusesNodeModules`); a real push without
+      the copy ran `npm ci` in the worktree and passed.
+- [ ] The hook is read whole before it runs: bash reads a script as it runs it, and the hook lives in the working
+      tree, so editing `.githooks/pre-push` during a push broke that push with a syntax error (seen on this branch).
+      Test (`prepush_test.go`, a copy of the hook that the gate rewrites mid-run): the push still passes. Fails
+      today.
 - [ ] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
 - [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with
       non-ASCII characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go

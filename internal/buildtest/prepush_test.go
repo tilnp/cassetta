@@ -15,10 +15,13 @@ import (
 
 // prePush is a repository whose pushes run .githooks/pre-push, with a stub `make` on PATH that stands in for the
 // real gate: `make check` runs the committed gate.sh in the directory it is run in, which fails unless lib.txt
-// exists and BROKEN doesn't.
+// exists and BROKEN doesn't. It also records what the real gate's npm rules would find in web/ and e2e/: no
+// node_modules ("none", they run npm ci), node_modules that make sees as installed after the lockfile and
+// package.json ("fresh", copied from the checkout: it holds the checkout's marker file) or older ones ("stale").
 type prePush struct {
 	repo, remote string
 	calls        string // one line per make call: its working directory and arguments
+	deps         string // one line per npm directory and make call: "web fresh", "e2e none", …
 	tmp          string // TMPDIR: where the hook's worktrees go
 	hooks        string
 	env          []string
@@ -32,8 +35,20 @@ func newPrePush(t *testing.T) *prePush {
 	}
 	p := &prePush{repo: t.TempDir(), remote: t.TempDir(), tmp: t.TempDir(), hooks: t.TempDir()}
 	stubs := t.TempDir()
-	p.calls = filepath.Join(stubs, "calls")
-	stub := "#!/usr/bin/env bash\necho \"$PWD $*\" >> " + p.calls + "\n[ \"$*\" = check ] || exit 2\nexec sh ./gate.sh\n"
+	p.calls, p.deps = filepath.Join(stubs, "calls"), filepath.Join(stubs, "deps")
+	stub := `#!/usr/bin/env bash
+echo "$PWD $*" >> ` + p.calls + `
+[ "$*" = check ] || exit 2
+for d in web e2e; do
+  stamp=$d/node_modules/.package-lock.json
+  if [ ! -e $d/node_modules ]; then s=none
+  elif [ -f $d/node_modules/marker ] && [ $stamp -nt $d/package-lock.json ] && [ $stamp -nt $d/package.json ]; then s=fresh
+  else s=stale
+  fi
+  echo "$d $s" >> ` + p.deps + `
+done
+exec sh ./gate.sh
+`
 	if err := os.WriteFile(filepath.Join(stubs, "make"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
 		t.Fatal(err)
 	}
@@ -44,8 +59,76 @@ func newPrePush(t *testing.T) *prePush {
 	gitIn(t, p.remote, "init", "-q", "--bare")
 	gitIn(t, p.repo, "init", "-q", "-b", "main")
 	gitIn(t, p.repo, "remote", "add", "origin", p.remote)
-	p.commit(t, "gate", map[string]string{"gate.sh": "test -f lib.txt && test ! -e BROKEN\n", "lib.txt": "lib\n"})
+	p.commit(t, "gate", map[string]string{
+		"gate.sh": "test -f lib.txt && test ! -e BROKEN\n", "lib.txt": "lib\n", ".gitignore": "node_modules/\n",
+		"web/package.json": "{}\n", "web/package-lock.json": "{\"web\": 1}\n",
+		"e2e/package.json": "{}\n", "e2e/package-lock.json": "{\"e2e\": 1}\n",
+	})
 	return p
+}
+
+// install puts node_modules into the checkout's dir as npm ci does, installed at the given time: a marker file
+// and npm's stamp, node_modules/.package-lock.json.
+func (p *prePush) install(t *testing.T, dir string, at time.Time) {
+	t.Helper()
+	for _, name := range []string{"marker", ".package-lock.json"} {
+		path := filepath.Join(p.repo, dir, "node_modules", name)
+		writeIn(t, p.repo, filepath.Join(dir, "node_modules", name), []byte("x\n"))
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// TestPrePushReusesNodeModules: the hook copies the checkout's web/node_modules and e2e/node_modules into the
+// worktree when they are fresh and their lockfile is the pushed commit's; else it copies nothing and make check's own
+// rule runs npm ci there (question 46).
+func TestPrePushReusesNodeModules(t *testing.T) {
+	later, earlier := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+	for _, c := range []struct {
+		name  string
+		setup func(t *testing.T, p *prePush) []string // the push's arguments
+		want  string
+	}{
+		{"the same lockfiles", func(t *testing.T, p *prePush) []string {
+			p.install(t, "web", later)
+			p.install(t, "e2e", later)
+			return []string{"main"}
+		}, "web fresh\ne2e fresh\n"},
+		{"a changed lockfile", func(t *testing.T, p *prePush) []string {
+			gitIn(t, p.repo, "switch", "-q", "-c", "other")
+			p.commit(t, "deps", map[string]string{"web/package-lock.json": "{\"web\": 2}\n"})
+			gitIn(t, p.repo, "switch", "-q", "main")
+			p.install(t, "web", later)
+			p.install(t, "e2e", later)
+			return []string{"other"}
+		}, "web none\ne2e fresh\n"},
+		{"node_modules older than the checkout's lockfile", func(t *testing.T, p *prePush) []string {
+			p.install(t, "web", earlier)
+			p.install(t, "e2e", later)
+			return []string{"main"}
+		}, "web none\ne2e fresh\n"},
+		{"no node_modules in the checkout", func(t *testing.T, p *prePush) []string {
+			p.install(t, "e2e", later)
+			return []string{"main"}
+		}, "web none\ne2e fresh\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newPrePush(t)
+			out, err := p.push(t, c.setup(t, p)...)
+			if err != nil {
+				t.Fatalf("push: %v\n%s", err, out)
+			}
+			got, err := os.ReadFile(p.deps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != c.want {
+				t.Errorf("node_modules in the worktree:\n%swant:\n%s", got, c.want)
+			}
+			p.assertCleanedUp(t)
+		})
+	}
 }
 
 // commit writes the files (an empty content deletes one) and commits them, skipping the hooks.

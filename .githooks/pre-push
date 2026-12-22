@@ -22,6 +22,20 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# reuse_deps dir tip: the worktree has no node_modules. Copy the checkout's dir/node_modules into it when they are
+# fresh as make's rule sees them (npm's stamp newer than the lockfile and package.json) and the checkout's lockfile is
+# the pushed commit's (question 46); else make check's own rule runs npm ci in the worktree.
+reuse_deps() {
+  local dir=$1 tip=$2 lock="$checkout/$1/package-lock.json" stamp="$checkout/$1/node_modules/.package-lock.json" want
+  [ -f "$lock" ] && [ -f "$stamp" ] && [ "$stamp" -nt "$lock" ] && [ "$stamp" -nt "$checkout/$dir/package.json" ] ||
+    return 0
+  want=$(git rev-parse --verify -q "$tip:$dir/package-lock.json") || return 0
+  [ "$(git hash-object -- "$lock")" = "$want" ] || return 0
+  cp -a "$checkout/$dir/node_modules" "$work/$dir/"
+  touch "$work/$dir/node_modules/.package-lock.json" # newer than the lockfile just checked out
+  echo "pre-push: $dir/node_modules copied from the checkout (the same lockfile)"
+}
+
 # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>".
 tips=()
 while read -r _ tip _ _; do
@@ -32,6 +46,8 @@ for tip in "${tips[@]}"; do
   short=$(git rev-parse --short "$tip")
   work=$(mktemp -d "${TMPDIR:-/tmp}/cassetta-pre-push.XXXXXX")
   git worktree add --quiet --detach "$work" "$tip"
+  reuse_deps web "$tip"
+  reuse_deps e2e "$tip"
   echo "pre-push: make check on $short in a clean checkout ($work)"
   if ! (cd "$work" && make check); then
     echo "pre-push: make check failed on $short; the push is blocked (see above)" >&2
