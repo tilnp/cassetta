@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "playwright test",
-    "test:unit": "node --test ports.test.ts",
+    "test:unit": "node --test \"*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

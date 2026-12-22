@@ -3677,7 +3677,7 @@ A14a the lint rules, A14b the rest.
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 | `fix/web-views` (10) |
 | W3b web top lists, styles, e2e config | Top lists never refresh while the overview stays open: their query key has neither `today` nor the generation and nothing refetches them, so a rolling timeframe keeps yesterday's window after midnight and a scheduled sync's listens don't show until a remount (ADR-0014); the same for the totals, streaks and heatmap (`web/src/features/home/TopList.tsx:78`; also `HomePage.tsx:29`) | minor | 50 | `fix/web-views` (10) |
-| W3b web top lists, styles, e2e config | The e2e servers inherit the caller's environment: a `CASSETTA_ADMIN_PASSWORD_HASH_FILE` exported in the shell (e.g. after sourcing `.env`) makes `cassetta-e2e serve` refuse its config and the gate times out; `CASSETTA_TIMEZONE` changes the zone the tests assert against (`e2e/playwright.config.ts:71`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3b web top lists, styles, e2e config | The e2e servers inherit the caller's environment: a `CASSETTA_ADMIN_PASSWORD_HASH_FILE` exported in the shell (e.g. after sourcing `.env`) makes `cassetta-e2e serve` refuse its config and the gate times out; `CASSETTA_TIMEZONE` changes the zone the tests assert against (`e2e/playwright.config.ts:71`) | minor | 40 | `fix/pre-push-gate` (2): reproduced by a failing test (question 48) |
 | W3b web top lists, styles, e2e config | A double click on "Show more top tracks" on a wide screen (1920 px) closes the dialog it just opened: the second click lands on the new backdrop (`web/src/features/home/TopModal.tsx:122`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W3b web top lists, styles, e2e config | The Docker smoke test checks the counts as substrings: "New listens30" or "Plays300" also pass (`e2e/docker/smoke.spec.ts:37`; also `:40`, `:53`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W3b web top lists, styles, e2e config | Fixed e2e ports (18080, 18081) make two gate runs on one machine collide, e.g. the planned pre-push worktree check next to a `make check` in the main checkout; it fails loudly, never passes wrongly (`e2e/playwright.config.ts:12`) | minor | 30 | `fix/pre-push-gate` (2) |
@@ -4051,9 +4051,10 @@ recipe):
       the ports picked are free and differ; set ones are kept and nothing is picked. Fails today: no picker. Done
       when green, and a manual `make e2e` with 18080 and 18081 held passes (fails on `main`). Done: green; the
       manual run passed (144 tests) with both ports held.
-- [ ] The e2e servers don't inherit `CASSETTA_*` (W3b, deferred, confidence 40, question 48): a test loads the
+- [x] The e2e servers don't inherit `CASSETTA_*` (W3b, deferred, confidence 40, question 48): a test loads the
       config with `CASSETTA_ADMIN_PASSWORD_HASH_FILE` and `CASSETTA_TIMEZONE` set and merges each server's
-      environment as Playwright does (`{...process.env, ...env}`): neither is left. Fails today.
+      environment as Playwright does (`{...process.env, ...env}`): neither is left. Fails today. Done: green
+      (`e2e/config.test.ts`); `make e2e` with both exported passes.
 - [ ] Pre-push checks the pushed commits: `internal/buildtest/prepush_test.go`, real `git push` runs to a bare
       remote with a stub `make` that runs a committed gate script: code that needs an untracked file, a committed
       failure fixed only in the working tree (A14a's push half, deferred, confidence 30, question 48),
