@@ -4141,7 +4141,7 @@ slices' commits; one finding per commit, its test first; numbers in brackets are
       directory, next to one of a running process, which stays.
 - [x] A relative `XDG_CACHE_HOME` is ignored, as the XDG specification says: the worktree was made in the checkout
       (minor, 55). Test: `prepush_test.go`.
-- [ ] A second Ctrl-C doesn't stop `docker-test.sh`'s cleanup (minor, 55). Test: `dockertest_test.go`, a slow `docker rm`.
+- [x] A second Ctrl-C doesn't stop `docker-test.sh`'s cleanup (minor, 55). Test: `dockertest_test.go`, a slow `docker rm`.
 - [ ] The hook tests pass when SIGHUP is ignored on entry (`nohup git push`) (minor, 85). Test: a case that ignores it.
 - [ ] A test notices when the reused `node_modules` look stale to make (minor, 75). Checked by breaking the hook.
 - [ ] A test notices when `docker-test.sh` leaves its main container behind (minor, 70). Checked by breaking the script.
