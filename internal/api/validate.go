@@ -140,7 +140,11 @@ type collector struct {
 	unsupported bool
 }
 
+// add notes a failure once; past errs.MaxFields it drops it, so a body of any size costs work that grows with it only.
 func (c *collector) add(path, rule string) {
+	if len(c.fields) >= errs.MaxFields {
+		return
+	}
 	f := errs.FieldError{Path: path, Rule: rule}
 	if !slices.Contains(c.fields, f) {
 		c.fields = append(c.fields, f)

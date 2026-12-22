@@ -142,7 +142,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 		if pt, ok := problemTypes[ve.Type]; ok {
 			p.Type, p.Title, p.Detail = problemTypeBase+string(ve.Type), pt.title, pt.detail
 		}
-		for _, f := range ve.Fields {
+		for _, f := range ve.Fields[:min(len(ve.Fields), errs.MaxFields)] {
 			p.Errors = append(p.Errors, fieldErrorJSON{Path: f.Path, Rule: f.Rule})
 		}
 	}

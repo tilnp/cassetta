@@ -908,6 +908,7 @@ export interface components {
         };
         /** @description A 400 that lists the failing fields and rules, never the submitted values. */
         ValidationProblem: components["schemas"]["Problem"] & {
+            /** @description The failures, at most 100; further ones are left out. */
             errors: {
                 /**
                  * @description Parameter name, or JSON pointer into the body ("" is the body itself). Only declared names

@@ -38,6 +38,9 @@ const (
 	ProblemUsernameMismatch ProblemType = "username-mismatch"
 )
 
+// MaxFields is the most failing fields a 400 and its log line list; the rest are left out (ADR-0025).
+const MaxFields = 100
+
 // ValidationError is a 400 listing the failing fields. A Type sends it as that problem type; empty, it is the
 // generic 400.
 type ValidationError struct {
@@ -45,13 +48,14 @@ type ValidationError struct {
 	Fields []FieldError
 }
 
-// Error lists the failing fields and rules (never values), for the debug log.
+// Error lists the failing fields and rules (never values), at most MaxFields of them, for the debug log.
 func (e *ValidationError) Error() string {
 	if len(e.Fields) == 0 {
 		return "validation failed"
 	}
-	parts := make([]string, len(e.Fields))
-	for i, f := range e.Fields {
+	fields := e.Fields[:min(len(e.Fields), MaxFields)]
+	parts := make([]string, len(fields))
+	for i, f := range fields {
 		parts[i] = f.Path + " " + f.Rule
 	}
 	return "validation failed: " + strings.Join(parts, ", ")

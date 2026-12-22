@@ -1486,6 +1486,8 @@ components:
           properties:
             errors:
               type: array
+              maxItems: 100
+              description: The failures, at most 100; further ones are left out.
               items:
                 type: object
                 required: [path, rule]
