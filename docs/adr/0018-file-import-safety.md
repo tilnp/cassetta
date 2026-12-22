@@ -165,3 +165,9 @@ way read every spelling of it into memory to recount its display name (ADR-0010)
   memory at 32 MiB. The file goes to `SQLITE_TMPDIR` when that is set, else to `/var/tmp`, `/usr/tmp` or `/tmp`.
 - **A pass checks for a shutdown every 256 lines or 256 KiB read**, whichever comes first: 256 lines alone may be 256 MiB,
   minutes of decoding.
+- **The job recounts at its end** (owner decision). What it queued (`stale_entities`: names and compilation flags) is
+  recounted after `ANALYZE` and before the outcome is stored, also when the import failed after a batch, in transactions
+  of at most 100 values or about 200 ms, so that other writers get in between. The recount has no deadline, since one
+  crafted name can take minutes; it runs on the job's context, so a shutdown cancels it at once and the next start does
+  the rest. The outcome's own deadline starts after it, and neither its failure nor a panic in it changes the outcome:
+  it is logged. An import can stay `running` while names are recounted.
