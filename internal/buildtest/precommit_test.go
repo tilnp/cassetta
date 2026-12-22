@@ -241,3 +241,43 @@ func TestPreCommitChecksNamesAsPaths(t *testing.T) {
 		}
 	})
 }
+
+// TestPreCommitFailsWhenGitDiffFails: the hook reads its file lists from `git diff`; when one fails, the commit is
+// refused, not passed with nothing checked. A stub git fails the Nth diff and runs the real git for the rest.
+func TestPreCommitFailsWhenGitDiffFails(t *testing.T) {
+	hook, err := filepath.Abs(filepath.Join("..", "..", ".githooks", "pre-commit"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, failing string }{
+		{"the list of names", "1"},
+		{"the list of blobs", "2"},
+		{"no failure", "none"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			repo, stubs, tmp := t.TempDir(), t.TempDir(), t.TempDir()
+			gitIn(t, repo, "init", "-q")
+			stage(t, repo, map[string][]byte{"a.txt": []byte("hello\n")})
+			stub := "#!/usr/bin/env bash\nif [ \"$1\" = diff ]; then\n  echo x >> '" + stubs + "/diffs'\n" +
+				"  if [ $(($(wc -l < '" + stubs + "/diffs'))) = " + c.failing + " ]; then echo 'fatal: stub' >&2; exit 128; fi\nfi\n" +
+				"exec '" + git + "' \"$@\"\n"
+			if err := os.WriteFile(filepath.Join(stubs, "git"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
+				t.Fatal(err)
+			}
+			cmd := exec.CommandContext(t.Context(), hook)
+			cmd.Dir = repo
+			cmd.Env = append(isolatedEnv(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"), "TMPDIR="+tmp)
+			out, err := cmd.CombinedOutput()
+			if want := c.failing != "none"; (err != nil) != want {
+				t.Errorf("hook error = %v, want refused %v\n%s", err, want, out)
+			}
+			if left, err := os.ReadDir(tmp); err != nil || len(left) > 0 {
+				t.Errorf("left in TMPDIR: %v (%v)", left, err)
+			}
+		})
+	}
+}
