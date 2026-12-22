@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR that touches
-# the image. Asserts: a non-root user, a static binary, a HEALTHCHECK, and that a container on an empty /data becomes
+# make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR.
+# Asserts: a non-root user, a static binary, a HEALTHCHECK, and that a container on an empty /data becomes
 # healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"

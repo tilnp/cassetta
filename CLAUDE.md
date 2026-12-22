@@ -115,7 +115,7 @@ SQLite, React frontend, one Docker image. Start with [README.md](README.md), [do
 make check        # the gate before every push: refcheck, cfcheck (no raw format characters in tracked or untracked, not ignored files; no raw combining marks or format characters in Go string or rune literals), Go fmt/lint/tests (-race)/govulncheck, web format/lint/types/tests/audit
 make test         # Go + web tests
 make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part of make check
-make docker-test  # build the image and check it (needs Docker): before opening every PR
+make docker-test  # build the image and check it, run the hook tests on bash 3.2 (make hooks-bash32) (needs Docker): before opening every PR
 make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB, stats p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
@@ -200,7 +200,7 @@ its input exclusions are in `.graphifyignore`.)
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound only through `internal/outbound` (https, allowlisted host, default port, public address checked after DNS, no env proxy, redirects re-checked); fake servers only in `e2e` builds; no secrets/PII in logs; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version + startup jobs done, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
 | 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |

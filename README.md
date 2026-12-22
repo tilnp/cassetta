@@ -41,13 +41,14 @@ make check      # everything that must pass before a push (the pre-push hook run
 
 | Command | What it does |
 |---|---|
-| `make check` | Reference check, format-character check (`cfcheck`: no raw format character in any file, no raw combining mark or format character in a Go literal), stale sqlc code (`sqlc-check`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
+| `make check` | Reference check, format-character check (`cfcheck`: no raw format character in any file, no raw combining mark or format character in a Go literal), stale sqlc code (`sqlc-check`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck, its helpers' unit tests and `make e2e` |
 | `make test` | Go and web tests |
 | `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`); its servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, and get none of the caller's `CASSETTA_*` variables |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
 | `make go-build` | Compile every Go package; executables go into `bin/` (a bare `go build ./cmd/...` at the root would write `./cassetta`) |
-| `make docker-test` | Build the Docker image and check it; needs Docker, run before every PR that touches the image |
+| `make docker-test` | Build the Docker image and check it, and `make hooks-bash32`; needs Docker, run before every PR |
+| `make hooks-bash32` | Run the git hooks' and scripts' tests on bash 3.2, macOS's default (needs Docker) |
 | `make gen` | Regenerate the Go server code and the web client's types (`web/src/api/schema.d.ts`) from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc), and copy the Go toolchain's tzdata (`make tzdata`); commit the result (a test and `make check` fail while it is stale, e.g. after a Go toolchain update) |
 | `make bench` | Benchmarks at 1M synthetic listens (`internal/bench`): ingest throughput (fails below 10,000 listens/s), bulk operations, and an export's import (fails over 64 MiB of Go heap); takes minutes, numbers in ADR-0013 and ADR-0018 |
 | `make help` | All targets |
