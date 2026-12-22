@@ -7,14 +7,17 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/api/gen"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
 // testSpec has operations with parameters and a body, which the real spec doesn't have yet.
@@ -428,5 +431,62 @@ func TestValidationRefusesParametersThatArentUTF8(t *testing.T) {
 		if rec := serve(t, h, newReq(t, http.MethodGet, target, nil)); rec.Code != 200 {
 			t.Errorf("GET %s = %d, want 200: %s", target, rec.Code, rec.Body.String())
 		}
+	}
+}
+
+// The spec declares the cap on a 400's list of failures (ADR-0025).
+func TestSpecDeclaresTheErrorCap(t *testing.T) {
+	spec, err := gen.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range spec.Components.Schemas["ValidationProblem"].Value.AllOf {
+		if e := s.Value.Properties["errors"]; e != nil && e.Value.MaxItems != nil && *e.Value.MaxItems == maxErrors {
+			return
+		}
+	}
+	t.Fatalf("the spec doesn't declare maxItems: %d for a ValidationProblem's errors", maxErrors)
+}
+
+const maxErrors = 100
+
+// A body with hundreds of thousands of invalid items gets a 400 of bounded size, after work that grows only with the
+// body, and a debug log line as short (ADR-0025). It took minutes and tens of MB.
+func TestAHugeInvalidListGetsASmall400(t *testing.T) {
+	var log bytes.Buffer
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Logger: testLogger(&log)})
+	r := asAdminReq(newReq(t, http.MethodPut, "/api/settings/guest-access",
+		strings.NewReader(`{"timeframes":[`+strings.Repeat("0,", 500_000)+`0],"heatmap":true,"showMore":true}`)))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set(api.CSRFHeader, "1")
+	start := time.Now()
+	rec := serve(t, h, r)
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("the 400 took %v", took)
+	}
+	if rec.Code != http.StatusBadRequest || rec.Body.Len() > 16<<10 {
+		t.Fatalf("got %d with %d bytes, want a 400 of at most 16 KiB", rec.Code, rec.Body.Len())
+	}
+	if got := problemFields(t, rec); len(got) != maxErrors {
+		t.Errorf("%d failures listed, want %d", len(got), maxErrors)
+	}
+	if log.Len() > 16<<10 {
+		t.Errorf("%d bytes logged", log.Len())
+	}
+}
+
+// A service's list of failures has the same cap.
+func TestAServicesLongListIsCutToo(t *testing.T) {
+	var log bytes.Buffer
+	ve := &errs.ValidationError{}
+	for i := range 5000 {
+		ve.Fields = append(ve.Fields, errs.FieldError{Path: "/items/" + strconv.Itoa(i), Rule: "enum"})
+	}
+	rec := serve(t, errorHandler(api.NewErrorWriter(testLogger(&log)), ve), newReq(t, http.MethodGet, "/", nil))
+	if got := problemFields(t, rec); len(got) != maxErrors || got[0] != "/items/0:enum" {
+		t.Errorf("%d failures listed, want the first %d", len(got), maxErrors)
+	}
+	if log.Len() > 16<<10 {
+		t.Errorf("%d bytes logged", log.Len())
 	}
 }
