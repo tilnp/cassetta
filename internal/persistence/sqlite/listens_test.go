@@ -1,6 +1,7 @@
 package sqlite_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -173,8 +174,8 @@ func TestRecomputeExcluded(t *testing.T) {
 	recompute() // no ids: nothing to do
 }
 
-// TestReleaseInputs: the distinct stored inputs of a release's listens, of every account.
-func TestReleaseInputs(t *testing.T) {
+// TestEachReleaseInput: the distinct stored inputs of a release's listens, of every account, until fn has enough or fails.
+func TestEachReleaseInput(t *testing.T) {
 	db := catalogFixture(t) // listens 1 (account 1) and 2 (account 2) of release 1, both 'A, B' / 'T'
 	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	exec(t, db,
@@ -183,7 +184,18 @@ func TestReleaseInputs(t *testing.T) {
 		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, release_name,
 		   origin, local_ts, track_id, release_id, credit_id) VALUES (1, 200, 'm', 'A, B', 'T', 'R', 'api', 200, 1, 1, 1)`)
 	inTx(t, s, func(tx persistence.Tx) {
-		got, err := tx.ReleaseInputs(t.Context(), 1)
+		read := func(release int64, enough int, fail error) ([]persistence.ReleaseInput, error) {
+			var got []persistence.ReleaseInput
+			err := tx.EachReleaseInput(t.Context(), release, func(in persistence.ReleaseInput) (bool, error) {
+				got = append(got, in)
+				return len(got) < enough, fail
+			})
+			slices.SortFunc(got, func(a, b persistence.ReleaseInput) int {
+				return cmp.Or(cmp.Compare(a.ReleaseArtistName, b.ReleaseArtistName), cmp.Compare(a.MBArtists, b.MBArtists))
+			})
+			return got, err
+		}
+		got, err := read(1, 99, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,10 +205,20 @@ func TestReleaseInputs(t *testing.T) {
 			{ArtistName: "A, B", TrackName: "T", ReleaseName: "R", ReleaseArtistName: "VA", MBArtists: "[]"},
 		}
 		if !slices.Equal(got, want) {
-			t.Fatalf("ReleaseInputs = %+v\nwant %+v", got, want)
+			t.Fatalf("inputs %+v\nwant %+v", got, want)
 		}
-		if got, err := tx.ReleaseInputs(t.Context(), 99); err != nil || len(got) != 0 {
+		if got, err := read(99, 99, nil); err != nil || len(got) != 0 {
 			t.Fatalf("an unknown release: %+v, %v", got, err)
+		}
+		if got, err := read(1, 1, nil); err != nil || len(got) != 1 {
+			t.Fatalf("fn had enough after one: %d, %v", len(got), err)
+		}
+		fail := errors.New("fn failed")
+		if got, err := read(1, 99, fail); !errors.Is(err, fail) || len(got) != 1 {
+			t.Fatalf("fn failed on the first: %d, %v", len(got), err)
+		}
+		if err := tx.SetCompilation(t.Context(), 1, true); err != nil { // the connection is free again
+			t.Fatal(err)
 		}
 	})
 }

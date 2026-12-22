@@ -159,6 +159,7 @@ way read every spelling of it into memory to recount its display name (ADR-0010)
 - **A display name is picked in SQL** (`GROUP BY` the spelling, the winner first, `LIMIT 1`): one row comes back.
   An album artist's names are what the credit rules make of the release artist strings: SQL calls the Go split itself
   through a registered function (`cassetta_album_artist`), so the rules exist once.
+- **A release's compilation flag** is recomputed from its listens' inputs read one at a time.
 - **SQLite sorts in a temp file.** The driver is built with `SQLITE_TEMP_STORE=1` and `temp_store` is left at its default (a
   test pins both). Measured: a `GROUP BY` over 100,000 spellings of 9.9 KB wrote a 945 MiB file, the process's peak
   memory at 32 MiB. The file goes to `SQLITE_TMPDIR` when that is set, else to `/var/tmp`, `/usr/tmp` or `/tmp`.
