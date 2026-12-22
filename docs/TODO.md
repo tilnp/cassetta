@@ -4072,7 +4072,8 @@ recipe):
       tree, so editing `.githooks/pre-push` during a push broke that push with a syntax error (seen on this branch).
       Test (`prepush_test.go`, a copy of the hook that the gate rewrites mid-run): the push still passes. Fails
       today. Done: green (`TestPrePushIsReadWholeBeforeItRuns`; the body is one function called on the last line).
-- [ ] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
+- [x] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
+      Done: green (`TestPrePushChecksEachTipOnce`).
 - [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with
       non-ASCII characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go
       and web checks (stub `make`, `go`, `npx`, `npm` record their arguments). Fails today.

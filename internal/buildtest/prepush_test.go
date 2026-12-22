@@ -341,3 +341,42 @@ func TestPrePushIsReadWholeBeforeItRuns(t *testing.T) {
 	}
 	p.assertCleanedUp(t)
 }
+
+// TestPrePushChecksEachTipOnce: a pushed deletion has nothing to check, and a commit pushed under several names is
+// checked once.
+func TestPrePushChecksEachTipOnce(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		setup     func(t *testing.T, p *prePush) []string // the push's arguments
+		wantCalls int
+	}{
+		{"a deletion", func(t *testing.T, p *prePush) []string {
+			gitIn(t, p.repo, "push", "-q", "--no-verify", "origin", "main:refs/heads/x")
+			return []string{":x"}
+		}, 0},
+		{"a deletion and a branch", func(t *testing.T, p *prePush) []string {
+			gitIn(t, p.repo, "push", "-q", "--no-verify", "origin", "main:refs/heads/x")
+			return []string{":x", "main"}
+		}, 1},
+		{"one commit under two names", func(_ *testing.T, _ *prePush) []string {
+			return []string{"main", "main:refs/heads/y"}
+		}, 1},
+		{"two commits", func(t *testing.T, p *prePush) []string {
+			gitIn(t, p.repo, "branch", "other")
+			p.commit(t, "more", map[string]string{"more.txt": "more\n"})
+			return []string{"main", "other", "main:refs/heads/y"}
+		}, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newPrePush(t)
+			out, err := p.push(t, c.setup(t, p)...)
+			if err != nil {
+				t.Fatalf("push: %v\n%s", err, out)
+			}
+			if got := len(p.makeDirs(t)); got != c.wantCalls {
+				t.Errorf("make check ran %d times, want %d\n%s", got, c.wantCalls, out)
+			}
+			p.assertCleanedUp(t)
+		})
+	}
+}

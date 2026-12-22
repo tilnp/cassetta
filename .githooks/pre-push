@@ -41,9 +41,12 @@ main() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>".
+  # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>". A deletion's local
+  # object is all zeros: nothing to check. A commit pushed under several names is checked once.
   local tips=() tip short
   while read -r _ tip _ _; do
+    [[ "$tip" =~ ^0+$ ]] && continue
+    [[ " ${tips[*]} " == *" $tip "* ]] && continue
     tips+=("$tip")
   done
 
