@@ -35,7 +35,7 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 
 ```bash
 git clone git@github.com:tilnp/cassetta.git && cd cassetta
-make hooks      # use the repo's git hooks: pre-commit checks (no file over 1 MiB or binary), Conventional Commit messages, make check before a push
+make hooks      # use the repo's git hooks: pre-commit checks (no file over 1 MiB or binary), Conventional Commit messages, make check before a push (on a clean checkout of each pushed commit)
 make check      # everything that must pass before a push (the pre-push hook runs it and blocks a failing push)
 ```
 
@@ -43,7 +43,7 @@ make check      # everything that must pass before a push (the pre-push hook run
 |---|---|
 | `make check` | Reference check, format-character check (`cfcheck`: no raw format character in any file, no raw combining mark or format character in a Go literal), stale sqlc code (`sqlc-check`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck and `make e2e` |
 | `make test` | Go and web tests |
-| `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`) |
+| `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it (part of `make check`); its servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, and get none of the caller's `CASSETTA_*` variables |
 | `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
 | `make build` | Web bundle and a static binary in `bin/cassetta` |
 | `make go-build` | Compile every Go package; executables go into `bin/` (a bare `go build ./cmd/...` at the root would write `./cassetta`) |

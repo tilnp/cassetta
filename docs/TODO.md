@@ -4066,14 +4066,14 @@ recipe):
       failure fixed only in the working tree (A14a's push half, deferred, confidence 30, question 48),
       `git push origin other-branch` from a branch whose working tree passes, and `HEAD~2:refs/heads/x`; each fails
       the push, a clean push still passes, `make check` runs in a temporary worktree, and the worktree is gone after
-      a failure and after Ctrl-C (SIGINT). Fails today: all four pass. Done: green (`TestPrePushChecksThePushedCommits`,
-      `TestPrePushCleansUpAfterCtrlC`).
+      a failure and after Ctrl-C (SIGINT). Fails today: all four pass. Done: green
+      (`TestPrePushChecksThePushedCommits`, `TestPrePushCleansUpAfterCtrlC`).
 - [x] Worktree dependencies: the hook copies `web/node_modules` and `e2e/node_modules` from the checkout it runs in
       when that copy is fresh (its `.package-lock.json` newer than its lockfile) and the lockfile's hash equals the
       pushed commit's; else it copies nothing and `make check`'s own rule runs `npm ci`. Test (`prepush_test.go`,
       the stub `make` records what it finds): a matching hash finds `node_modules` fresh for make; a changed lockfile
-      or a stale copy finds none. Fails today: no worktree. Done: green (`TestPrePushReusesNodeModules`); a real push without
-      the copy ran `npm ci` in the worktree and passed.
+      or a stale copy finds none. Fails today: no worktree. Done: green (`TestPrePushReusesNodeModules`); a real
+      push without the copy ran `npm ci` in the worktree and passed, later ones copied both.
 - [x] The hook is read whole before it runs: bash reads a script as it runs it, and the hook lives in the working
       tree, so editing `.githooks/pre-push` during a push broke that push with a syntax error (seen on this branch).
       Test (`prepush_test.go`, a copy of the hook that the gate rewrites mid-run): the push still passes. Fails
@@ -4093,8 +4093,25 @@ recipe):
       script fails within the timeout and names the reason. Fails today: it hangs. Done: green
       (`TestDockerTestRefusalCheckHasATimeout`, also the passing refusal); `make docker-test` passes.
 
-Docs: an ADR-0023 amendment (the pre-push hook runs `make check` on a clean checkout of each pushed tip, until CI in
-R1); CLAUDE.md's Commands and Rules lines on the hook, README and docs/architecture.md, in the same change.
+- [x] Docs: an ADR-0023 amendment (the pre-push hook runs `make check` on a clean checkout of each pushed tip, until
+      CI in R1); CLAUDE.md's Commands and Rules lines on the hook and its ADR digest row, README (`make hooks`, `make
+      e2e`) and docs/architecture.md, in the same change. Done.
+
+Handoff (2026-12-22):
+
+- **Done:** every slice above, each seen to fail first. Findings fixed: A14b the pre-push hook checks the working
+  tree (major, 70), A14b the pre-commit file list without `-z` (minor, 85), A14b a staged type change skips
+  pre-commit (minor, 75), A14b `docker-test.sh` hangs on its regression (minor, 70), W3b fixed e2e ports (minor, 30).
+  Question 48: W3b the e2e servers inherit `CASSETTA_*` (40) and A14a's push half (30) were reproduced by failing tests
+  and fixed; A14a's commit half (pre-commit runs no cfcheck) stays deferred, an R1 issue. Found on the way and fixed
+  test-first: an edit to the hook during a push broke that push (bash reads a script as it runs it), and the first
+  `CASSETTA_*` fix broke `make docker-test`'s smoke (fixed before the PR). Every push since the hook change ran
+  `make check` in a clean worktree: the first with `npm ci`, the rest with copied `node_modules`.
+- **Review:** none run in this session, on the owner's instruction (no `/code-review`, no `/security-review`).
+- **Note:** the pre-commit hook now needs bash 4.4 or later (`mapfile -d ''`); the hooks already needed bash.
+- **PR:** see the heading (opened with this handoff).
+- **Next:** the owner's review of this PR; then PR 3, `fix/job-finalization`, from `main`.
+- **Open questions:** none.
 
 #### 3. `fix/job-finalization` (Sonnet)
 
