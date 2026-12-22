@@ -1,13 +1,41 @@
 #!/usr/bin/env bash
-# The full gate before every push (ADR-0023): a failing `make check` blocks the push. Only a draft `WIP:` PR for
-# blocked work may skip it, with `git push --no-verify` (CLAUDE.md, Session scope).
+# The full gate before every push (ADR-0023), until CI in R1: `make check` runs on a clean checkout of each pushed
+# commit (a temporary git worktree), not on the working tree, so an untracked or unstaged file can't make a push pass,
+# and a push of another branch or an older commit is checked as itself. A failing check blocks the push. Only a draft
+# `WIP:` PR for blocked work may skip it, with `git push --no-verify` (CLAUDE.md, Session scope).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # The tests run git in temporary repositories; a repository variable inherited from the caller must not point them
 # at this one.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 
-if ! make check; then
-  echo "pre-push: make check failed; the push is blocked (see above)" >&2
-  exit 1
-fi
+checkout=$PWD
+work="" # the current temporary worktree, removed on any exit: a pass, a failure or Ctrl-C
+cleanup() {
+  [ -n "$work" ] || return 0
+  git -C "$checkout" worktree remove --force "$work" >/dev/null 2>&1 || true
+  rm -rf "$work"
+  git -C "$checkout" worktree prune
+  work=""
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>".
+tips=()
+while read -r _ tip _ _; do
+  tips+=("$tip")
+done
+
+for tip in "${tips[@]}"; do
+  short=$(git rev-parse --short "$tip")
+  work=$(mktemp -d "${TMPDIR:-/tmp}/cassetta-pre-push.XXXXXX")
+  git worktree add --quiet --detach "$work" "$tip"
+  echo "pre-push: make check on $short in a clean checkout ($work)"
+  if ! (cd "$work" && make check); then
+    echo "pre-push: make check failed on $short; the push is blocked (see above)" >&2
+    exit 1
+  fi
+  cleanup
+done
