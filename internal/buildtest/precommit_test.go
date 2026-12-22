@@ -105,6 +105,17 @@ func TestPreCommitRejectsLargeOrBinaryFiles(t *testing.T) {
 			gitIn(t, repo, "commit", "-q", "--no-verify", "-m", "x")
 			gitIn(t, repo, "mv", "old.bin", "new.bin")
 		}, []string{"new.bin: binary (a NUL byte)"}},
+		{"a tracked symlink replaced by a large binary, staged alone (a type change)", func(t *testing.T, repo string) {
+			if err := os.Symlink("target", filepath.Join(repo, "link")); err != nil {
+				t.Fatal(err)
+			}
+			gitIn(t, repo, "add", "--", "link")
+			gitIn(t, repo, "commit", "-q", "--no-verify", "-m", "x")
+			if err := os.Remove(filepath.Join(repo, "link")); err != nil {
+				t.Fatal(err)
+			}
+			stage(t, repo, map[string][]byte{"link": append(binary, text(2*mib)...)})
+		}, []string{"link: 2097161 bytes, over the 1 MiB limit"}},
 		{"untracking a committed binary", func(t *testing.T, repo string) {
 			stage(t, repo, map[string][]byte{"cassetta": binary, "big.txt": text(mib + 1)})
 			gitIn(t, repo, "commit", "-q", "--no-verify", "-m", "x")

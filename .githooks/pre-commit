@@ -4,8 +4,9 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 # The staged names, read with -z: any name (spaces, non-ASCII characters that core.quotePath would quote, a leading
-# ":(" that is pathspec magic, a leading "-") is used as it is, one array element each.
-mapfile -d '' staged < <(git diff --cached --name-only -z --diff-filter=ACMR)
+# ":(" that is pathspec magic, a leading "-") is used as it is, one array element each. T: a type change (a symlink
+# replaced by a file) is checked as the file it stages.
+mapfile -d '' staged < <(git diff --cached --name-only -z --diff-filter=ACMRT)
 ((${#staged[@]})) || exit 0
 
 # Large or binary files (owner decision, 2026-12-07; build output was committed once): a staged blob over 1 MiB, or
