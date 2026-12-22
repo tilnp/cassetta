@@ -1,71 +1,237 @@
+//go:build unix
+
 package buildtest
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
-// TestPrePushHook: .githooks/pre-push runs `make check` at the repository root and blocks the push when it fails
-// (owner decision, 2026-12-06). A stub `make` on PATH stands in for the real gate.
-func TestPrePushHook(t *testing.T) {
+// prePush is a repository whose pushes run .githooks/pre-push, with a stub `make` on PATH that stands in for the
+// real gate: `make check` runs the committed gate.sh in the directory it is run in, which fails unless lib.txt
+// exists and BROKEN doesn't.
+type prePush struct {
+	repo, remote string
+	calls        string // one line per make call: its working directory and arguments
+	tmp          string // TMPDIR: where the hook's worktrees go
+	hooks        string
+	env          []string
+}
+
+func newPrePush(t *testing.T) *prePush {
+	t.Helper()
 	hook, err := filepath.Abs(filepath.Join("..", "..", ".githooks", "pre-push"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := os.Stat(hook)
+	p := &prePush{repo: t.TempDir(), remote: t.TempDir(), tmp: t.TempDir(), hooks: t.TempDir()}
+	stubs := t.TempDir()
+	p.calls = filepath.Join(stubs, "calls")
+	stub := "#!/usr/bin/env bash\necho \"$PWD $*\" >> " + p.calls + "\n[ \"$*\" = check ] || exit 2\nexec sh ./gate.sh\n"
+	if err := os.WriteFile(filepath.Join(stubs, "make"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
+		t.Fatal(err)
+	}
+	if err := os.Symlink(hook, filepath.Join(p.hooks, "pre-push")); err != nil {
+		t.Fatal(err)
+	}
+	p.env = append(isolatedEnv(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"), "TMPDIR="+p.tmp)
+	gitIn(t, p.remote, "init", "-q", "--bare")
+	gitIn(t, p.repo, "init", "-q", "-b", "main")
+	gitIn(t, p.repo, "remote", "add", "origin", p.remote)
+	p.commit(t, "gate", map[string]string{"gate.sh": "test -f lib.txt && test ! -e BROKEN\n", "lib.txt": "lib\n"})
+	return p
+}
+
+// commit writes the files (an empty content deletes one) and commits them, skipping the hooks.
+func (p *prePush) commit(t *testing.T, msg string, files map[string]string) {
+	t.Helper()
+	for name, data := range files {
+		if data == "" {
+			gitIn(t, p.repo, "rm", "-q", "--", name)
+			continue
+		}
+		stage(t, p.repo, map[string][]byte{name: []byte(data)})
+	}
+	gitIn(t, p.repo, "commit", "-q", "--no-verify", "-m", msg)
+}
+
+// push runs git push with the hook and returns its output and error.
+func (p *prePush) push(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{
+		"-C", p.repo, "-c", "core.hooksPath=" + p.hooks,
+		"push", "-q", "origin",
+	}, args...)...)
+	cmd.Env = p.env
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// makeDirs are the directories `make` ran in, one per call, each checked to have run `make check`.
+func (p *prePush) makeDirs(t *testing.T) []string {
+	t.Helper()
+	data, err := os.ReadFile(p.calls)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dirs []string
+	for _, line := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
+		dir, args, _ := strings.Cut(line, " ")
+		if args != "check" {
+			t.Errorf("make called with %q, want check", args)
+		}
+		dirs = append(dirs, dir)
+	}
+	return dirs
+}
+
+// assertCleanedUp: every make call ran in a temporary worktree under TMPDIR, never the checkout, and no worktree or
+// temporary directory is left.
+func (p *prePush) assertCleanedUp(t *testing.T) {
+	t.Helper()
+	tmp, err := filepath.EvalSymlinks(p.tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range p.makeDirs(t) {
+		if !strings.HasPrefix(dir, tmp+string(filepath.Separator)) {
+			t.Errorf("make check ran in %s, not in a temporary worktree under %s", dir, tmp)
+		}
+	}
+	if left, err := os.ReadDir(p.tmp); err != nil || len(left) > 0 {
+		t.Errorf("left in TMPDIR: %v (%v)", left, err)
+	}
+	cmd := exec.CommandContext(t.Context(), "git", "-C", p.repo, "worktree", "list", "--porcelain")
+	cmd.Env = isolatedEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(out), "worktree "); n != 1 {
+		t.Errorf("%d worktrees left, want only the checkout:\n%s", n, out)
+	}
+}
+
+// TestPrePushChecksThePushedCommits: .githooks/pre-push runs `make check` on a clean checkout of each pushed commit
+// (a temporary git worktree), not on the working tree, and blocks the push when it fails (ADR-0023). Finding A14b
+// (the hook checked the working tree), and A14a's push half (cfcheck read the working tree).
+func TestPrePushChecksThePushedCommits(t *testing.T) {
+	info, err := os.Stat(filepath.Join("..", "..", ".githooks", "pre-push"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if info.Mode()&0o111 == 0 {
-		t.Errorf("%s is not executable", hook)
+		t.Error(".githooks/pre-push is not executable")
 	}
 	for _, c := range []struct {
-		name     string
-		makeExit string
-		wantErr  bool
+		name    string
+		setup   func(t *testing.T, p *prePush) []string // the push's arguments
+		wantErr bool
 	}{
-		{"a green check allows the push", "0", false},
-		{"a red check blocks the push", "2", true},
+		{"a passing commit is pushed", func(_ *testing.T, _ *prePush) []string {
+			return []string{"main"}
+		}, false},
+		{"code that needs an untracked file", func(t *testing.T, p *prePush) []string {
+			p.commit(t, "untrack lib", map[string]string{"lib.txt": ""})
+			writeIn(t, p.repo, "lib.txt", []byte("lib\n")) // passes here, not in the commit
+			return []string{"main"}
+		}, true},
+		{"a failure fixed only in the working tree", func(t *testing.T, p *prePush) []string {
+			p.commit(t, "break", map[string]string{"BROKEN": "x\n"})
+			if err := os.Remove(filepath.Join(p.repo, "BROKEN")); err != nil {
+				t.Fatal(err)
+			}
+			return []string{"main"}
+		}, true},
+		{"another branch than the one checked out", func(t *testing.T, p *prePush) []string {
+			gitIn(t, p.repo, "switch", "-q", "-c", "other")
+			p.commit(t, "break", map[string]string{"BROKEN": "x\n"})
+			gitIn(t, p.repo, "switch", "-q", "main")
+			return []string{"other"}
+		}, true},
+		{"an older commit", func(t *testing.T, p *prePush) []string {
+			p.commit(t, "break", map[string]string{"BROKEN": "x\n"})
+			p.commit(t, "fix", map[string]string{"BROKEN": ""})
+			p.commit(t, "more", map[string]string{"more.txt": "more\n"})
+			return []string{"HEAD~2:refs/heads/x"}
+		}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			repo, stubs := t.TempDir(), t.TempDir()
-			if out, err := exec.CommandContext(t.Context(), "git", "-C", repo, "init", "-q").CombinedOutput(); err != nil {
-				t.Fatalf("git init: %v\n%s", err, out)
-			}
-			calls := filepath.Join(stubs, "calls")
-			stub := "#!/usr/bin/env bash\necho \"$PWD $*\" >> " + calls + "\nexit " + c.makeExit + "\n"
-			if err := os.WriteFile(filepath.Join(stubs, "make"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
-				t.Fatal(err)
-			}
-			sub := filepath.Join(repo, "sub")
-			if err := os.Mkdir(sub, 0o750); err != nil {
-				t.Fatal(err)
-			}
-			cmd := exec.CommandContext(t.Context(), hook, "origin", "git@example.invalid:x.git")
-			cmd.Dir = sub
-			cmd.Env = append(os.Environ(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
-			cmd.Stdin = strings.NewReader("refs/heads/b 1111 refs/heads/b 0000\n")
-			out, err := cmd.CombinedOutput()
+			p := newPrePush(t)
+			args := c.setup(t, p)
+			out, err := p.push(t, args...)
 			if (err != nil) != c.wantErr {
-				t.Fatalf("hook error = %v, want error %v\n%s", err, c.wantErr, out)
+				t.Fatalf("push error = %v, want error %v\n%s", err, c.wantErr, out)
 			}
-			if c.wantErr && !strings.Contains(string(out), "make check failed") {
+			if c.wantErr && !strings.Contains(out, "make check failed") {
 				t.Errorf("a blocked push doesn't say why:\n%s", out)
 			}
-			got, err := os.ReadFile(calls) //nolint:gosec // a file in the test's temp dir
-			if err != nil {
-				t.Fatalf("make was not run: %v", err)
+			if got := len(p.makeDirs(t)); got != 1 {
+				t.Errorf("make check ran %d times, want 1", got)
 			}
-			root, err := filepath.EvalSymlinks(repo)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if want := root + " check\n"; string(got) != want {
-				t.Errorf("make calls = %q, want %q", got, want)
-			}
+			p.assertCleanedUp(t)
 		})
 	}
+}
+
+// TestPrePushCleansUpAfterCtrlC: Ctrl-C (SIGINT to the foreground process group) during `make check` stops the hook
+// and removes its worktree.
+func TestPrePushCleansUpAfterCtrlC(t *testing.T) {
+	p := newPrePush(t)
+	p.commit(t, "slow", map[string]string{"gate.sh": "echo started > " + p.calls + ".started\nsleep 60\n"})
+	head := strings.TrimSpace(gitOut(t, p.repo, "rev-parse", "HEAD"))
+	cmd := exec.CommandContext(t.Context(), filepath.Join(p.hooks, "pre-push"), "origin", p.remote)
+	cmd.Dir = p.repo
+	cmd.Env = p.env
+	cmd.Stdin = strings.NewReader("refs/heads/main " + head + " refs/heads/main " + strings.Repeat("0", len(head)) + "\n")
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(p.calls + ".started"); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			t.Fatalf("make check didn't start:\n%s", out.String())
+		}
+	}
+	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Errorf("the hook passed after Ctrl-C:\n%s", out.String())
+		}
+	case <-time.After(30 * time.Second):
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		t.Fatalf("the hook didn't stop on Ctrl-C:\n%s", out.String())
+	}
+	p.assertCleanedUp(t)
+}
+
+func gitOut(t *testing.T, repo string, args ...string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", repo}, args...)...)
+	cmd.Env = isolatedEnv()
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %s: %v", strings.Join(args, " "), err)
+	}
+	return string(out)
 }
