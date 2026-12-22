@@ -629,6 +629,25 @@ func TestPrePushKeepsARunningHooksWorktree(t *testing.T) {
 	p.assertCleanedUp(t)
 }
 
+// TestPrePushIgnoresARelativeCacheHome: the XDG specification says a relative XDG_CACHE_HOME is to be ignored. Used as it
+// is, it puts the worktree into the checkout, whose untracked files the gate would then find (node_modules/.bin).
+func TestPrePushIgnoresARelativeCacheHome(t *testing.T) {
+	p := newPrePush(t)
+	home := t.TempDir()
+	p.cache = filepath.Join(home, ".cache") // where assertCleanedUp wants the worktree
+	p.env = append(p.env, "HOME="+home, "XDG_CACHE_HOME=relative")
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	if got := gitOut(t, p.repo, "status", "--porcelain"); got != "" {
+		t.Errorf("the checkout's status after the push:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(p.repo, "relative")); !os.IsNotExist(err) {
+		t.Errorf("the hook made relative/ in the checkout (%v)", err)
+	}
+	p.assertCleanedUp(t)
+}
+
 // TestPrePushPassesWhenRmFails: a file that can't be deleted (a killed hook's gate that still writes) doesn't block a
 // push whose check passed, and git still removes the worktree. A stub rm fails.
 func TestPrePushPassesWhenRmFails(t *testing.T) {
