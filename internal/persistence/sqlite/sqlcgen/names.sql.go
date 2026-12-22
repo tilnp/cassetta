@@ -48,43 +48,6 @@ func (q *Queries) AlbumArtistSpellings(ctx context.Context, artistID int64) ([]A
 	return items, nil
 }
 
-const artistCreditSpellings = `-- name: ArtistCreditSpellings :many
-SELECT ca.credited_name AS spelling, count(*) AS plays, CAST(min(l.listened_at) AS INTEGER) AS first_heard
-FROM credit_artists ca
-JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.credit_id = ca.credit_id
-WHERE ca.artist_id = ?
-GROUP BY ca.credited_name
-`
-
-type ArtistCreditSpellingsRow struct {
-	Spelling   string
-	Plays      int64
-	FirstHeard int64
-}
-
-func (q *Queries) ArtistCreditSpellings(ctx context.Context, artistID int64) ([]ArtistCreditSpellingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, artistCreditSpellings, artistID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ArtistCreditSpellingsRow
-	for rows.Next() {
-		var i ArtistCreditSpellingsRow
-		if err := rows.Scan(&i.Spelling, &i.Plays, &i.FirstHeard); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const artistIsCredited = `-- name: ArtistIsCredited :one
 SELECT EXISTS (
   SELECT 1 FROM credit_artists ca
@@ -143,42 +106,6 @@ func (q *Queries) ReleaseArtist(ctx context.Context, id int64) (int64, error) {
 	return artist_id, err
 }
 
-const releaseSpellings = `-- name: ReleaseSpellings :many
-SELECT CAST(release_name AS TEXT) AS spelling, count(*) AS plays, CAST(min(listened_at) AS INTEGER) AS first_heard
-FROM listens
-WHERE account_id IN (SELECT id FROM accounts) AND release_id = ? AND release_name IS NOT NULL
-GROUP BY release_name
-`
-
-type ReleaseSpellingsRow struct {
-	Spelling   string
-	Plays      int64
-	FirstHeard int64
-}
-
-func (q *Queries) ReleaseSpellings(ctx context.Context, releaseID sql.NullInt64) ([]ReleaseSpellingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, releaseSpellings, releaseID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ReleaseSpellingsRow
-	for rows.Next() {
-		var i ReleaseSpellingsRow
-		if err := rows.Scan(&i.Spelling, &i.Plays, &i.FirstHeard); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const setArtistName = `-- name: SetArtistName :exec
 UPDATE artists SET name = ?1 WHERE id = ?2 AND name_locked = 0 AND name != ?1
 `
@@ -221,40 +148,56 @@ func (q *Queries) SetTrackTitle(ctx context.Context, arg SetTrackTitleParams) er
 	return err
 }
 
-const trackSpellings = `-- name: TrackSpellings :many
+const winningCreditedName = `-- name: WinningCreditedName :one
+SELECT ca.credited_name AS spelling
+FROM credit_artists ca
+JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.credit_id = ca.credit_id
+WHERE ca.artist_id = ?
+GROUP BY ca.credited_name
+ORDER BY count(*) DESC, min(l.listened_at), ca.credited_name
+LIMIT 1
+`
 
-SELECT track_name AS spelling, count(*) AS plays, CAST(min(listened_at) AS INTEGER) AS first_heard
+func (q *Queries) WinningCreditedName(ctx context.Context, artistID int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, winningCreditedName, artistID)
+	var spelling string
+	err := row.Scan(&spelling)
+	return spelling, err
+}
+
+const winningReleaseSpelling = `-- name: WinningReleaseSpelling :one
+SELECT CAST(release_name AS TEXT) AS spelling
+FROM listens
+WHERE account_id IN (SELECT id FROM accounts) AND release_id = ? AND release_name IS NOT NULL
+GROUP BY release_name
+ORDER BY count(*) DESC, min(listened_at), release_name
+LIMIT 1
+`
+
+func (q *Queries) WinningReleaseSpelling(ctx context.Context, releaseID sql.NullInt64) (string, error) {
+	row := q.db.QueryRowContext(ctx, winningReleaseSpelling, releaseID)
+	var spelling string
+	err := row.Scan(&spelling)
+	return spelling, err
+}
+
+const winningTrackSpelling = `-- name: WinningTrackSpelling :one
+
+SELECT track_name AS spelling
 FROM listens
 WHERE account_id IN (SELECT id FROM accounts) AND track_id = ?
 GROUP BY track_name
+ORDER BY count(*) DESC, min(listened_at), track_name
+LIMIT 1
 `
 
-type TrackSpellingsRow struct {
-	Spelling   string
-	Plays      int64
-	FirstHeard int64
-}
-
-// Spellings count the listens of every account: account_id IN (SELECT id FROM accounts) lets the per-entity index lead.
-func (q *Queries) TrackSpellings(ctx context.Context, trackID int64) ([]TrackSpellingsRow, error) {
-	rows, err := q.db.QueryContext(ctx, trackSpellings, trackID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []TrackSpellingsRow
-	for rows.Next() {
-		var i TrackSpellingsRow
-		if err := rows.Scan(&i.Spelling, &i.Plays, &i.FirstHeard); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// A name is an entity's winning spelling (ADR-0010): the most played, then the one heard first, then the bytewise
+// smallest (BINARY, as Go compares strings). One row comes back, and the sort is in a temp file, not in memory
+// (ADR-0018): an entity can have hundreds of thousands of spellings. Spellings count the listens of every account:
+// account_id IN (SELECT id FROM accounts) lets the per-entity index lead.
+func (q *Queries) WinningTrackSpelling(ctx context.Context, trackID int64) (string, error) {
+	row := q.db.QueryRowContext(ctx, winningTrackSpelling, trackID)
+	var spelling string
+	err := row.Scan(&spelling)
+	return spelling, err
 }

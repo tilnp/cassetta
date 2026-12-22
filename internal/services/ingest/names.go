@@ -33,21 +33,23 @@ func refreshNames(ctx context.Context, tx persistence.Tx, rules credits.Rules, d
 		return cmp.Or(cmp.Compare(a.kind, b.kind), cmp.Compare(a.id, b.id))
 	})
 	for _, ref := range refs {
-		sp, err := tx.Spellings(ctx, ref.kind, ref.id)
+		name, found, err := tx.WinningSpelling(ctx, ref.kind, ref.id)
 		if err != nil {
 			return err
 		}
-		if ref.kind == persistence.KindArtist && len(sp) == 0 {
+		if ref.kind == persistence.KindArtist && !found {
 			raw, err := tx.AlbumArtistSpellings(ctx, ref.id)
 			if err != nil {
 				return err
 			}
-			sp = albumArtistNames(raw, rules)
+			if sp := albumArtistNames(raw, rules); len(sp) > 0 {
+				name, found = pickSpelling(sp), true
+			}
 		}
-		if len(sp) == 0 {
+		if !found {
 			continue // no listens left: the orphan cleanup removes it
 		}
-		if err := tx.SetDisplayName(ctx, ref.kind, ref.id, pickSpelling(sp)); err != nil {
+		if err := tx.SetDisplayName(ctx, ref.kind, ref.id, name); err != nil {
 			return err
 		}
 	}

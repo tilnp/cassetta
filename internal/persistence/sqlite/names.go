@@ -2,39 +2,34 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
 
-// Spellings lists an entity's spellings over the listens of every account.
-func (t *Tx) Spellings(ctx context.Context, kind persistence.Kind, id int64) ([]persistence.Spelling, error) {
-	var out []persistence.Spelling
-	add := func(name string, plays, first int64) {
-		out = append(out, persistence.Spelling{Name: name, Plays: plays, FirstHeard: first})
-	}
+// WinningSpelling is an entity's most-played spelling over the listens of every account.
+func (t *Tx) WinningSpelling(ctx context.Context, kind persistence.Kind, id int64) (string, bool, error) {
+	var (
+		name string
+		err  error
+	)
 	switch kind {
 	case persistence.KindTrack:
-		rows, err := t.q.TrackSpellings(ctx, id)
-		for _, r := range rows {
-			add(r.Spelling, r.Plays, r.FirstHeard)
-		}
-		return out, wrap("track spellings", err)
+		name, err = t.q.WinningTrackSpelling(ctx, id)
 	case persistence.KindRelease:
-		rows, err := t.q.ReleaseSpellings(ctx, nullInt(id))
-		for _, r := range rows {
-			add(r.Spelling, r.Plays, r.FirstHeard)
-		}
-		return out, wrap("release spellings", err)
+		name, err = t.q.WinningReleaseSpelling(ctx, nullInt(id))
 	case persistence.KindArtist:
-		rows, err := t.q.ArtistCreditSpellings(ctx, id)
-		for _, r := range rows {
-			add(r.Spelling, r.Plays, r.FirstHeard)
-		}
-		return out, wrap("artist spellings", err)
+		name, err = t.q.WinningCreditedName(ctx, id)
+	default:
+		return "", false, fmt.Errorf("sqlite: spelling of an unknown kind %q", kind)
 	}
-	return nil, fmt.Errorf("sqlite: spellings of an unknown kind %q", kind)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return name, err == nil, wrap("winning spelling", err)
 }
 
 // AlbumArtistSpellings lists the release_artist_name strings of the listens of an artist's releases.

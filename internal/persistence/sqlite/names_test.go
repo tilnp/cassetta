@@ -8,7 +8,9 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
-func TestSpellings(t *testing.T) {
+// TestWinningSpelling: the most listens win, over every account; a tie goes to the spelling heard first, then to the
+// bytewise smallest (ADR-0010).
+func TestWinningSpelling(t *testing.T) {
 	db := catalogFixture(t) // listens 1 (account 1, t=100) and 2 (account 2, t=100) of track 1, release 1, credit 1
 	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	exec(t, db,
@@ -19,7 +21,12 @@ func TestSpellings(t *testing.T) {
 		   release_artist_name, origin, local_ts, track_id, release_id, credit_id) VALUES
 		   (1, 50, 'm', 'a', 'T', 'r', 'a', 'api', 50, 1, 1, 2),
 		   (1, 60, 'm', 'a', 't', 'r', NULL, 'api', 60, 1, 1, 2),
-		   (1, 70, 'm', 'a', 't', NULL, NULL, 'api', 70, 1, NULL, 2)`)
+		   (1, 70, 'm', 'a', 't', NULL, NULL, 'api', 70, 1, NULL, 2)`,
+		`INSERT INTO tracks (id, artist_id, title, created_at) VALUES (2, 1, 'X', 0)`,
+		// Bytewise É (c3 89) comes before é (c3 a9) and ê (c3 aa).
+		`INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts, track_id,
+		   credit_id) VALUES (1, 80, 'x', 'a', char(234), 'api', 80, 2, 2), (1, 80, 'y', 'a', char(201), 'api', 80, 2, 2),
+		   (1, 80, 'z', 'a', char(233), 'api', 80, 2, 2)`)
 	str := func(sp []persistence.Spelling) []string {
 		var out []string
 		for _, x := range sp {
@@ -32,24 +39,27 @@ func TestSpellings(t *testing.T) {
 		for _, c := range []struct {
 			kind persistence.Kind
 			id   int64
-			want []string
+			want string // "" for none
 		}{
-			{persistence.KindTrack, 1, []string{"T:3@50", "t:2@60"}},
-			{persistence.KindRelease, 1, []string{"R:2@100", "r:2@50"}},
-			{persistence.KindArtist, 1, []string{"A:2@100", "a:3@50"}},
-			{persistence.KindArtist, 2, []string{"B:2@100"}},
-			{persistence.KindTrack, 99, nil},
+			{persistence.KindTrack, 1, "T"},      // T 3 listens, t 2
+			{persistence.KindRelease, 1, "r"},    // R 2 listens from 100, r 2 from 50
+			{persistence.KindArtist, 1, "a"},     // A 2 listens, a 3
+			{persistence.KindArtist, 2, "B"},     // B 2 listens
+			{persistence.KindTrack, 2, "\u00c9"}, // three spellings, one listen each, at the same second
+			{persistence.KindTrack, 99, ""},
+			{persistence.KindRelease, 99, ""},
+			{persistence.KindArtist, 99, ""},
 		} {
-			sp, err := tx.Spellings(t.Context(), c.kind, c.id)
-			if err != nil || !slices.Equal(str(sp), c.want) {
-				t.Errorf("%s %d: %q, %v; want %q", c.kind, c.id, str(sp), err, c.want)
+			name, found, err := tx.WinningSpelling(t.Context(), c.kind, c.id)
+			if err != nil || name != c.want || found != (c.want != "") {
+				t.Errorf("%s %d: %q, %v, %v; want %q", c.kind, c.id, name, found, err, c.want)
 			}
 		}
 		sp, err := tx.AlbumArtistSpellings(t.Context(), 1)
 		if want := []string{"A, B:2@100", "a:1@50"}; err != nil || !slices.Equal(str(sp), want) {
 			t.Errorf("album artist spellings %q, %v; want %q", str(sp), err, want)
 		}
-		if _, err := tx.Spellings(t.Context(), "label", 1); err == nil {
+		if _, _, err := tx.WinningSpelling(t.Context(), "label", 1); err == nil {
 			t.Error("an unknown kind was accepted")
 		}
 		for _, k := range []persistence.Kind{persistence.KindArtist, persistence.KindTrack, persistence.KindRelease} {
@@ -71,7 +81,7 @@ func TestSpellings(t *testing.T) {
 	}
 }
 
-// TestArtistIsCredited: credited means a credit with listens, as Spellings counts it; an orphan credit (before the
+// TestArtistIsCredited: credited means a credit with listens, as WinningSpelling counts it; an orphan credit (before the
 // cleanup) doesn't count.
 func TestArtistIsCredited(t *testing.T) {
 	db := catalogFixture(t) // credit 1 credits artists 1 and 2 and has listens
