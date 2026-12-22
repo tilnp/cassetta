@@ -9,8 +9,8 @@ import (
 // RemoveTx deletes listens inside the caller's transaction and cleans up what they leave, as a batch does for the
 // listens it re-resolves: the entities only they used (with keys and MBIDs) and the MBIDs no listen carries any more;
 // it queues the compilation flags and display names they counted in for Recount; then it marks the statistics changed
-// (ADR-0017). It returns how many it
-// deleted; an id that names no listen is errs.ErrNotFound.
+// (ADR-0017). It cleans up in between when there is much to queue, so that memory doesn't grow with the listens'
+// artists. It returns how many it deleted; an id that names no listen is errs.ErrNotFound.
 func (s *Service) RemoveTx(ctx context.Context, tx persistence.Tx, listenIDs []int64) (int, error) {
 	if len(listenIDs) == 0 {
 		return 0, nil
@@ -31,6 +31,12 @@ func (s *Service) RemoveTx(ctx context.Context, tx persistence.Tx, listenIDs []i
 			return 0, err
 		}
 		b.removed++
+		if len(b.stale) > s.maxCached {
+			if err := b.finish(); err != nil {
+				return 0, err
+			}
+			b.touched = persistence.Touched{}
+		}
 	}
 	if err := b.finish(); err != nil {
 		return 0, err
