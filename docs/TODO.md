@@ -4149,8 +4149,8 @@ slices' commits; one finding per commit, its test first; numbers in brackets are
       signals even when they are ignored (minor, 75). Test: `dockertest_test.go`, an rm that does the same.
 - [x] A test notices when `docker rm` without `-v` leaves a volume before the final cleanup (minor, 80). Checked by
       breaking the script.
-- [ ] The gate's worktree is complete when the checkout is sparse (minor, 55). Test: `prepush_test.go`.
-- [ ] Docs: ADR-0023 amendment, handoff; `make docker-test`; PR description.
+- [x] The gate's worktree is complete when the checkout is sparse (minor, 55). Test: `prepush_test.go`.
+- [x] Docs: ADR-0023 amendment, handoff; `make docker-test`; PR description.
 
 Handoff (2026-12-22):
 
@@ -4165,12 +4165,23 @@ Handoff (2026-12-22):
 - **Review (second session):** `/code-review` over the PR (9 findings), `/security-review` (1, medium) and one fresh
   `bug-reviewer` pass (14; complete manifest, ADRs 0015, 0020, 0021, 0023, 0024 and 0026 read in full). Many
   overlap; every one with confidence ≥ 50 is fixed test-first in the review slices above, one commit each. The one
-  below 50 was a README row (corrected with the docs). No finding was dropped as a false positive. No reviewer has
-  seen the fixes: one pass was asked for.
+  below 50 was a README row (corrected with the docs). No finding was dropped as a false positive.
+- **Review of those fixes (third session, `1c4fec6..bca0eab`):** `/code-review` (4 findings), `/security-review` on the
+  worktree's location and the cleanup (none of high or medium severity) and two fresh `bug-reviewer` passes (complete
+  manifests, the same six ADRs read in full). Pass 1: 1 major, 8 minor. Pass 2, which also covered the fixes of pass 1:
+  no critical or major finding, 5 minor, so the review ends there (ADR-0023). Every one with confidence ≥ 50 is fixed in
+  the second review slices above. No reviewer has seen the last three of those.
+- **Not fixed, with the reason:** BSD `tr` refuses invalid UTF-8 in a UTF-8 locale, so pre-commit on macOS may call a
+  Latin-1 file binary (45, not reproducible here; it refuses, never passes; `LC_ALL=C` before `tr` would avoid it). A
+  push in a container with its own process ids that shares the checkout and the cache looks dead to a push on the host,
+  which removes its worktree (30-35; no such setup here, and it blocks a push, never passes one). Ctrl-C while
+  `docker create` is in flight may leave that container (30, not reproduced). From `/security-review`, not
+  vulnerabilities: the sweep removes a worktree of the developer's own named like the hook's
+  (`cassetta/pre-push.<dead process id>.<x>`), and a worktree path with a newline can name such a directory.
 - **Left as it is:** `kill <pid>` of the hook alone (not Ctrl-C, not SIGKILL) is acted on when `make check` ends, since
   bash waits for its command first; the worktree is then removed. A pushed tag of a tree or a blob is refused.
 - **Bash 3.2:** the hooks and scripts run on it (owner decision, 2026-12-22); `make hooks-bash32` checks it.
-- **PR:** [#16](https://github.com/tilnp/cassetta/pull/16), 29 commits with this one, under the 80 limit.
+- **PR:** [#16](https://github.com/tilnp/cassetta/pull/16), 42 commits with this one, under the 80 limit.
 - **Next:** the owner's review of this PR; then PR 3, `fix/job-finalization`, from `main`.
 - **Open questions:** none.
 
