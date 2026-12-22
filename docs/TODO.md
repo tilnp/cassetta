@@ -4079,8 +4079,8 @@ recipe):
       and web checks (stub `make`, `go`, `npx`, `npm` record their arguments). Fails today. Done: green
       (`TestPreCommitChecksNamesAsPaths`); web paths reach prettier and eslint as `./name`, and a `git grep` error
       fails the hook instead of passing as no match.
-- [ ] Pre-commit and a type change: a tracked symlink replaced by a 2 MiB binary file, staged alone, is refused.
-      Fails today.
+- [x] Pre-commit and a type change: a tracked symlink replaced by a 2 MiB binary file, staged alone, is refused.
+      Fails today. Done: green (a case in `TestPreCommitRejectsLargeOrBinaryFiles`); the file list includes T.
 - [ ] `docker-test.sh`: the check that `serve` refuses to start without the admin hash runs the container detached
       and fails when it still runs after a timeout (`DOCKER_TEST_REFUSAL_TIMEOUT`, default 30 s). Test
       (`internal/buildtest/dockertest_test.go`, a fake `docker` and `go` on `PATH`, the container never exits): the
