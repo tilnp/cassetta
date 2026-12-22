@@ -60,16 +60,27 @@ func streamUploads(v *Validator, l uploadLimits, ew *ErrorWriter, direct http.Ha
 	}
 }
 
-// closeUnreadUploads marks the connection of a streamed operation to be closed after the answer until its body has been
-// read to its end (uploadBody takes the mark back then). An upload refused earlier, by the gate or the service, is then
-// answered at once: to keep the connection, net/http would wait for the rest of the body before it sends a header, up
-// to the read deadline if the client stalls. It wraps the gate.
-func closeUnreadUploads(v *Validator) func(http.Handler) http.Handler {
+// unreadLinger is how long the server goes on reading the rest of a body after it has refused it: long enough for the
+// client to get the answer before the connection is cut, as net/http's own pause before such a cut.
+const unreadLinger = 500 * time.Millisecond
+
+// closeUnread ends the connection of a body that was refused before its end, instead of waiting for the rest. It marks
+// that of a streamed operation to be closed after the answer until its body has been read to its end (uploadBody takes
+// the mark back then): to keep the connection, net/http would wait for the rest before it sends a header, up to the read
+// deadline if the client stalls. And once any answer closes the connection (a JSON body over its cap does too), the
+// read deadline moves to unreadLinger from now: net/http still reads up to 256 KiB of the rest after the answer, which
+// would hold a shutdown up. It wraps the gate.
+func closeUnread(v *Validator) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if route, _, ok := v.FindRoute(r); ok && streamed(route) {
 				w.Header().Set("Connection", "close")
 			}
+			defer func() {
+				if w.Header().Get("Connection") == "close" {
+					_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(unreadLinger))
+				}
+			}()
 			next.ServeHTTP(w, r)
 		})
 	}
@@ -128,7 +139,7 @@ func (u *uploadBody) Read(p []byte) (int, error) {
 		u.mu.Lock()
 		defer u.mu.Unlock()
 		u.done = true
-		u.header.Del("Connection") // nothing is left unread (closeUnreadUploads)
+		u.header.Del("Connection") // nothing is left unread (closeUnread)
 		_ = u.rc.SetWriteDeadline(time.Now().Add(u.check + WriteTimeout))
 	}
 	return n, err

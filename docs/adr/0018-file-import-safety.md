@@ -194,3 +194,4 @@ read deadline to now; a body that has just ended is left alone, and the import t
 
 An upload refused before its body has ended (401, 409, 415, 400, 503) is answered at once too, with `Connection: close`:
 to keep the connection, net/http would first wait for the rest of the body, up to the read deadline if the client stalls.
+The server reads on for at most 0.5 s after such an answer, so that the client gets it; a stalled one holds no shutdown up.

@@ -60,7 +60,7 @@ func NewHandler(opts Options) http.Handler {
 	h := StrictJSON(MaxBodyBytes, ew)(validated)
 	h = streamUploads(v, opts.uploadLimits(), ew, validated)(h)
 	h = gate.Middleware(h)
-	h = closeUnreadUploads(v)(h)
+	h = closeUnread(v)(h)
 	h = Recover(ew)(h)
 	h = AccessLog(logger)(h)
 	h = SecurityHeaders(opts.SecureCookies)(h)
