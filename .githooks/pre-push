@@ -38,18 +38,22 @@ sweep() {
 }
 
 # reuse_deps dir tip: the worktree has no node_modules. Copy the checkout's dir/node_modules into it when they are
-# fresh as make's rule sees them (npm's stamp newer than the lockfile and package.json) and the checkout's lockfile is
-# the pushed commit's (question 46); else make check's own rule runs npm ci in the worktree.
+# fresh as make's rule sees them (npm's stamp newer than the lockfile and package.json) and both files are the pushed
+# commit's (question 46); else make check's own rule runs npm ci in the worktree, which also refuses a package.json
+# whose lockfile was forgotten.
 reuse_deps() {
-  local dir=$1 tip=$2 lock="$checkout/$1/package-lock.json" stamp="$checkout/$1/node_modules/.package-lock.json" want
-  [ -f "$lock" ] && [ -f "$stamp" ] && [ "$stamp" -nt "$lock" ] && [ "$stamp" -nt "$checkout/$dir/package.json" ] ||
-    return 0
-  want=$(git rev-parse --verify -q "$tip:$dir/package-lock.json") || return 0
-  [ "$(git hash-object -- "$lock")" = "$want" ] || return 0
+  local dir=$1 tip=$2 stamp="$checkout/$1/node_modules/.package-lock.json" name file want
+  [ -f "$stamp" ] || return 0
+  for name in package-lock.json package.json; do
+    file=$checkout/$dir/$name
+    [ -f "$file" ] && [ "$stamp" -nt "$file" ] || return 0
+    want=$(git rev-parse --verify -q "$tip:$dir/$name") || return 0
+    [ "$(git hash-object -- "$file")" = "$want" ] || return 0
+  done
   cp -a "$checkout/$dir/node_modules" "$work/$dir/"
   # Older than npm's stamp for make, whatever the file times' resolution (whole seconds for bash 3.2's -nt).
   touch -t 200001010000 "$work/$dir/package-lock.json" "$work/$dir/package.json"
-  echo "pre-push: $dir/node_modules copied from the checkout (the same lockfile)"
+  echo "pre-push: $dir/node_modules copied from the checkout (the same lockfile and package.json)"
 }
 
 main() {
