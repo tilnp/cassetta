@@ -4055,6 +4055,12 @@ recipe):
       config with `CASSETTA_ADMIN_PASSWORD_HASH_FILE` and `CASSETTA_TIMEZONE` set and merges each server's
       environment as Playwright does (`{...process.env, ...env}`): neither is left. Fails today. Done: green
       (`e2e/config.test.ts`); `make e2e` with both exported passes.
+- [x] The docker smoke keeps `CASSETTA_DOCKER_URL`: the slice above deleted every `CASSETTA_*` variable from
+      `process.env`, and `e2e/docker/smoke.spec.ts` imports the config, so `make docker-test`'s smoke lost its URL
+      (found by `make docker-test`, which `make check` doesn't run). Test: `e2e/config.test.ts` also checks that
+      loading the config leaves the process's environment alone. Done: green; each server's env now sets the
+      inherited names to undefined (left out by Node's spawn); `make docker-test` and `make e2e` with the caller's
+      variables exported pass.
 - [x] Pre-push checks the pushed commits: `internal/buildtest/prepush_test.go`, real `git push` runs to a bare
       remote with a stub `make` that runs a committed gate script: code that needs an untracked file, a committed
       failure fixed only in the working tree (A14a's push half, deferred, confidence 30, question 48),

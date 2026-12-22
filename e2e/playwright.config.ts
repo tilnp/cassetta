@@ -9,10 +9,15 @@ import { e2ePorts } from "./ports.ts";
 // `make e2e` builds bin/cassetta-e2e (-tags e2e, ADR-0020) first. The server gets a fresh, empty data directory per
 // run, created once here (workers inherit it through the environment). It is left for the OS to clear with the rest
 // of its temp directory: a few kilobytes per run.
-// Playwright starts the servers with this process's environment under their own: the caller's Cassetta config (a
-// CASSETTA_ADMIN_PASSWORD_HASH_FILE exported after sourcing .env, a CASSETTA_TIMEZONE) must not reach them.
-for (const name of Object.keys(process.env)) {
-  if (name.startsWith("CASSETTA_")) delete process.env[name];
+// Playwright starts each server with this process's environment under the server's own (`{ ...process.env, ...env }`):
+// the caller's Cassetta config (a CASSETTA_ADMIN_PASSWORD_HASH_FILE exported after sourcing .env, a CASSETTA_TIMEZONE)
+// must not reach them. Each inherited CASSETTA_ variable is undefined in the server's env, which Node's spawn leaves
+// out. process.env itself stays as it is: test files import this config too, and the docker smoke (make docker-test)
+// reads CASSETTA_DOCKER_URL.
+function serverEnv(own: Record<string, string>): Record<string, string> {
+  const inherited = Object.keys(process.env).filter((name) => name.startsWith("CASSETTA_"));
+  const unset = Object.fromEntries(inherited.map((name) => [name, undefined]));
+  return { ...unset, ...own } as Record<string, string>;
 }
 process.env["E2E_DATA_DIR"] ??= mkdtempSync(join(tmpdir(), "cassetta-e2e-"));
 const dataDir = process.env["E2E_DATA_DIR"];
@@ -66,7 +71,7 @@ export default defineConfig({
       timeout: 30_000,
       stdout: "ignore",
       stderr: "pipe",
-      env: { CASSETTA_E2E_FAKE_LB_ADDR: `127.0.0.1:${lbPort}` },
+      env: serverEnv({ CASSETTA_E2E_FAKE_LB_ADDR: `127.0.0.1:${lbPort}` }),
     },
     {
       command: "../bin/cassetta-e2e serve",
@@ -75,14 +80,14 @@ export default defineConfig({
       timeout: 30_000,
       stdout: "ignore",
       stderr: "pipe",
-      env: {
+      env: serverEnv({
         CASSETTA_ADMIN_PASSWORD_HASH: adminPasswordHash,
         CASSETTA_DATA_DIR: dataDir,
         CASSETTA_LISTEN_ADDR: `127.0.0.1:${port}`,
         CASSETTA_SECURE_COOKIES: "false",
         CASSETTA_LOG_LEVEL: "warn",
         CASSETTA_E2E_LB_BASE_URL: lbBaseURL,
-      },
+      }),
     },
   ],
 });
