@@ -145,5 +145,7 @@ in a sync, which share the decoder (`listen.DecodeLB`).
   between an export and the API, don't change the verdict. `mbid_mapping`, which LB adds, doesn't count: only the 1 MiB
   line limit (a sync: the 16 MiB page) bounds it.
 - **Such a listen is malformed** (owner, 2026-12-22): skipped, counted under `malformed` and paged by in a sync like any
-  other malformed listen (ADR-0017). More than 1,000 of them fail an import.
+  other malformed listen (ADR-0017). More than 1,000 of them fail an import. The malformed listens skipped are logged in
+  one line per import, and per page of a sync, with their number and how many are only over the limit; never their
+  content.
 - The owner's export has none over the limit: 65,848 listens, the largest submitted part 1,846 bytes.

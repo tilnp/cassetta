@@ -47,6 +47,7 @@ func (s *Service) stage(ctx context.Context, j *job) error {
 		j.copies.skip(second)
 	}
 	return s.lb.Walk(ctx, j.account.LBUsername, w, func(page []lbclient.Listen) error {
+		s.logSkipped(ctx, j.id, page)
 		batch := make([]persistence.StagedListen, 0, len(page))
 		newest, malformed := int64(math.MinInt64), []identity(nil)
 		for _, l := range page {

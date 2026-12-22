@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/listen"
@@ -112,6 +113,48 @@ func TestSyncSkipsAListenOverTheLimit(t *testing.T) {
 			}
 			if got := sqlStrings(t, f.db, "SELECT recording_msid FROM listens ORDER BY listened_at"); !slices.Equal(got, []string{"at", "mapped"}) {
 				t.Fatalf("stored %q", got)
+			}
+		})
+	}
+}
+
+// The listens a sync skips are logged in one line per page: how many are malformed, how many of those are over the size
+// limit, and nothing of theirs. A page without any logs no such line.
+func TestSyncLogsTheSkippedListensPerPage(t *testing.T) {
+	const secret = "s3cr3t"
+	for _, mode := range []Mode{persistence.SyncIncremental, persistence.SyncFull} {
+		t.Run(string(mode), func(t *testing.T) {
+			f := newFixturePaged(t, 3)
+			bad := func(ago time.Duration) []byte {
+				return fmt.Appendf(nil, `{"listened_at": %d, "recording_msid": 7, "track_metadata": {"artist_name": %q}}`,
+					testNow.Add(-ago).Unix(), secret)
+			}
+			over := func(ago time.Duration) []byte {
+				return lbfake.SizedListen(testNow.Add(-ago).Unix(), "msid-"+secret, secret, secret, listen.MaxSubmittedBytes+1, "")
+			}
+			// Pages of three, the last listen of one fetched again with the next: (a, bad, over), (over, bad, b),
+			// then the rest without any.
+			f.onLB(raw(day, "a", "A", "T"), raw(5*day, "b", "A", "T"), raw(6*day, "c", "A", "T"))
+			f.fake.Add("rob", bad(2*day), over(3*day), bad(4*day))
+			run := f.sync(t, Request{Mode: mode})
+			if run.Status != persistence.SyncOK || run.Rejected[listen.ReasonMalformed] != 3 {
+				t.Fatalf("run %+v, want ok, 3 malformed", run)
+			}
+			var got []string
+			for l := range strings.Lines(f.log.String()) {
+				if _, rest, ok := strings.Cut(l, `"msg":"malformed listens skipped",`); ok {
+					got = append(got, strings.TrimSpace(rest))
+				}
+			}
+			want := []string{
+				fmt.Sprintf(`"run":%d,"malformed":2,"overLimit":1}`, run.ID),
+				fmt.Sprintf(`"run":%d,"malformed":1,"overLimit":0}`, run.ID),
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("log lines %q, want %q", got, want)
+			}
+			if strings.Contains(f.log.String(), secret) || strings.Contains(f.log.String(), "xxx") {
+				t.Fatalf("the log quotes a listen:\n%s", f.log)
 			}
 		})
 	}

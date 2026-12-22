@@ -193,6 +193,7 @@ func (s *Service) incremental(ctx context.Context, j *job) error {
 		since = max(0, newest-int64(s.opts.Lookback/time.Second))
 	}
 	return s.lb.Walk(ctx, j.account.LBUsername, lbclient.Window{Since: since}, func(page []lbclient.Listen) error {
+		s.logSkipped(ctx, j.id, page)
 		batch := make([]listen.Raw, 0, len(page))
 		for _, l := range page {
 			j.counts.Fetched++
@@ -209,6 +210,23 @@ func (s *Service) incremental(ctx context.Context, j *job) error {
 		j.add(res.Inserted, res.Updated, res.Rejected)
 		return s.store.UpdateSyncProgress(ctx, j.id, j.counts)
 	})
+}
+
+// logSkipped logs a page's malformed listens in one line, if it has any: how many, and how many of them are only over
+// the size limit. Never anything of theirs (ADR-0020).
+func (s *Service) logSkipped(ctx context.Context, id int64, page []lbclient.Listen) {
+	malformed, overLimit := 0, 0
+	for _, l := range page {
+		if l.Malformed {
+			malformed++
+		}
+		if l.OverLimit {
+			overLimit++
+		}
+	}
+	if malformed > 0 {
+		s.opts.Logger.WarnContext(ctx, "malformed listens skipped", "run", id, "malformed", malformed, "overLimit", overLimit)
+	}
 }
 
 // add counts a batch's outcome.

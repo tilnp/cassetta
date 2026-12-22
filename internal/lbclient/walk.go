@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -12,11 +13,13 @@ import (
 )
 
 // Listen is a listen a walk yields: decoded, or Malformed when it isn't a listen object of the expected types
-// (listen.DecodeLB), to be counted as rejected. A malformed listen whose time and msid read is Identified: ListenedAt
+// (listen.DecodeLB), to be counted as rejected; OverLimit is a malformed listen that is only too large
+// (listen.ErrOverLimit). A malformed listen whose time and msid read is Identified: ListenedAt
 // and RecordingMSID are its identity (ADR-0006), else zero.
 type Listen struct {
 	Raw           listen.Raw
 	Malformed     bool
+	OverLimit     bool
 	Identified    bool
 	ListenedAt    int64
 	RecordingMSID string
@@ -125,7 +128,7 @@ func decode(b json.RawMessage) entry {
 	raw, err := listen.DecodeLB(b)
 	if err != nil { // its time, if it reads, still pages and bounds the walk
 		ts, known := listen.ListenedAtOfLB(b)
-		e := entry{Listen: Listen{Malformed: true}, ts: ts, known: known}
+		e := entry{Listen: Listen{Malformed: true, OverLimit: errors.Is(err, listen.ErrOverLimit)}, ts: ts, known: known}
 		msid := listen.RecordingMSIDOfLB(b)
 		if known && msid != "" {
 			e.Identified, e.ListenedAt, e.RecordingMSID = true, ts, msid

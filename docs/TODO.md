@@ -4276,7 +4276,7 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       measure the same). It counts as `malformed`. Test: 10,240 bytes passes and 10,241 is refused, in
       `internal/domain/listen/lbjson_test.go`, an import (`importexport/job_test.go`) and an incremental and a full
       sync (`lbsync`); a 100 KB `mbid_mapping` passes. Fails today: no limit.
-- [ ] 2b. Skipped listens are logged: one line per sync page and per import, with the counts (malformed, of them over the
+- [x] 2b. Skipped listens are logged: one line per sync page and per import, with the counts (malformed, of them over the
       limit), without content. Test: the line, and no submitted value in it; an import of 1,000 writes one. Fails
       today: no line. PR 8 (A10) reuses it.
 - [ ] 3. The 4 GiB total cap (ADR-0018) is enforced while reading (`internal/lbexport/bounded.go`): pinned at the service
