@@ -170,3 +170,27 @@ func TestRecountDoesNotHoldTheWriterForLong(t *testing.T) {
 		t.Fatalf("%d transactions for 3 slow entities, queue %q; want one each, then none", n, queue(t, f))
 	}
 }
+
+// panics is a store whose transactions meet a bug.
+type panics struct{ persistence.Writer }
+
+func (p panics) Write(ctx context.Context, fn func(persistence.Tx) error) error {
+	return p.Writer.Write(ctx, func(tx persistence.Tx) error {
+		_ = fn(tx)
+		panic("s3cr3t") // a panic value may quote a listen
+	})
+}
+
+// A panic fails the recount and nothing else: no handler's recovery is above a job. The log names it without its value.
+func TestRecountRecoversFromAPanic(t *testing.T) {
+	f := newFixture(t)
+	f.ingest(t, 1, listen.OriginExport, rawListen(1, "a", "A", "One"))
+	sqlExec(t, f.db, "INSERT INTO stale_entities (what, entity_id) VALUES ('track_title', 1)")
+	err := NewService(panics{f.store}, f.svc.log).Recount(t.Context())
+	if err == nil || strings.Contains(err.Error(), "s3cr3t") || strings.Contains(f.log.String(), "s3cr3t") {
+		t.Fatalf("err = %v, want one without the value; log %s", err, f.log)
+	}
+	if !strings.Contains(f.log.String(), `"panic":"string"`) || len(queue(t, f)) != 1 {
+		t.Fatalf("queue %q, log %s; want the value queued and the panic logged", queue(t, f), f.log)
+	}
+}

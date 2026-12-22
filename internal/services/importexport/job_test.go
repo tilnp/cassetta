@@ -361,6 +361,8 @@ func (panicking) IngestBatch(context.Context, int64, listen.Origin, []listen.Raw
 	panic("bad listen from someone")
 }
 
+func (panicking) Recount(context.Context) error { return nil }
+
 // A panic in an import fails that import as internal and cleans up after it, without taking the server down: the
 // job goroutine has no HTTP handler's recovery above it. The log has the stack, not the panic's value.
 func TestAPanicFailsTheImportOnly(t *testing.T) {
@@ -388,6 +390,8 @@ func (s stopsOnCancel) IngestBatch(ctx context.Context, _ int64, _ listen.Origin
 	<-ctx.Done()
 	return ingest.Result{}, errors.New("interrupted (9)")
 }
+
+func (stopsOnCancel) Recount(context.Context) error { return nil }
 
 // An import that a shutdown stops fails as interrupted, whatever error the write it stopped returns; that error is
 // logged.

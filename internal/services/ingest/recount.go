@@ -3,7 +3,9 @@ package ingest
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	"runtime/debug"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
@@ -20,8 +22,15 @@ const (
 // Recount recounts the display names and compilation flags the stored batches queued (stale_entities) and takes them
 // off the queue, in short transactions: a canceled one keeps what it did and leaves the rest for the next. db_generation
 // moves only when a value changed (ADR-0013). A value that can't be recounted stays queued and holds up no other; the
-// first such error is returned. The caller holds the job lock.
-func (s *Service) Recount(ctx context.Context) error {
+// first such error is returned. A panic is returned as an error: a job calls it above no handler's recovery. The caller
+// holds the job lock.
+func (s *Service) Recount(ctx context.Context) (err error) {
+	defer func() {
+		if v := recover(); v != nil { // logged without its value, which may quote a listen (ADR-0020)
+			s.log.ErrorContext(ctx, "the recount panicked", "panic", fmt.Sprintf("%T", v), "stack", string(debug.Stack()))
+			err = errPanicked
+		}
+	}()
 	var (
 		after            persistence.Stale
 		counted, changed int
@@ -43,6 +52,9 @@ func (s *Service) Recount(ctx context.Context) error {
 	}
 	return failed
 }
+
+// errPanicked is a recount that panicked: a bug.
+var errPanicked = errors.New("ingest: the recount panicked")
 
 // recounted is what one transaction of a recount did.
 type recounted struct {

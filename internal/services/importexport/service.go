@@ -26,6 +26,8 @@ type Store interface {
 // Ingester stores listens through the one ingest path (services/ingest).
 type Ingester interface {
 	IngestBatch(ctx context.Context, accountID int64, origin listen.Origin, batch []listen.Raw) (ingest.Result, error)
+	// Recount recounts the names and compilation flags the batches queued.
+	Recount(ctx context.Context) error
 }
 
 // Locker is the global job lock (joblock.Lock).

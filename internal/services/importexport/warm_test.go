@@ -39,6 +39,8 @@ func (c closesAfterStoring) IngestBatch(ctx context.Context, _ int64, _ listen.O
 	return ingest.Result{Inserted: len(b)}, nil
 }
 
+func (closesAfterStoring) Recount(context.Context) error { return nil }
+
 // importNow runs an import through Start and waits for it to end, warm-up included.
 func (f fixture) importNow(t *testing.T, data []byte) Job {
 	t.Helper()

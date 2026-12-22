@@ -4307,7 +4307,9 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
 - [x] 6b. `ingest.Service.Recount` drains it: names and compilation flags, in transactions of at most 100 values or about 200 ms,
       so that other writers get in between. Tests (`recount_test.go`): canceled halfway, the rest stays queued; the
       generation moves only when something changed; a value that can't be recounted holds up no other.
-- [ ] 6c. The import job calls it before storing the outcome. Test: a shutdown cancels it at once and the import ends as ok.
+- [x] 6c. The import job calls it before storing the outcome, also when it failed after a batch. Tests (`recount_test.go`): the
+      names are right when the outcome is stored; a shutdown cancels it at once and the import ends as ok, the rest still
+      queued; a panic in it is an error.
 - [ ] 6d. The sync job calls it, in every mode, also after a failed run that stored pages.
 - [ ] 6e. A start drains what a crash or shutdown left, under the job lock (`cmd/cassetta/main_test.go`).
 - [ ] 6f. Batches queue instead of recounting (A7, two spellings). Test: the spelling rows a batch reads don't grow with the

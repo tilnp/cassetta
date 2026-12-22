@@ -21,6 +21,8 @@ func (failingIngester) IngestBatch(context.Context, int64, listen.Origin, []list
 	return ingest.Result{}, errors.New("disk I/O error")
 }
 
+func (failingIngester) Recount(context.Context) error { return nil }
+
 // A job that fails while it writes still records the failure, deletes the upload and releases the lock.
 func TestRunCleansUpAfterAWriteFailure(t *testing.T) {
 	f := newFixture(t)

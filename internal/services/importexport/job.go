@@ -61,8 +61,8 @@ const finishTimeout = 30 * time.Second
 
 // run imports the archive (ADR-0018): a verify pass reads every line under every limit before anything is written,
 // then the ingest pass stores the listens in batches through IngestBatch as an export, storing the progress after
-// each. Then it refreshes the planner's statistics if anything was inserted, records the outcome, deletes the upload
-// and releases the job lock, whatever happened. A shutdown cuts off all but the last three. It reports whether
+// each. Then it refreshes the planner's statistics if anything was inserted, recounts the names the batches queued,
+// records the outcome, deletes the upload and releases the job lock, whatever happened. A shutdown cuts off all but the last three. It reports whether
 // listens were stored and the import wasn't interrupted, so the totals are warmed once the next upload is let in.
 func (s *Service) run(ctx context.Context, j job) (stored bool) {
 	start := s.opts.Now()
@@ -80,6 +80,7 @@ func (s *Service) run(ctx context.Context, j job) (stored bool) {
 	if report.Inserted > 0 {
 		s.refreshStatistics(ctx, j.id)
 	}
+	s.recount(ctx, j.id)
 
 	// The deadline starts here: what came before may have taken longer.
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.finishTimeout)
@@ -104,6 +105,20 @@ func (s *Service) refreshStatistics(ctx context.Context, id int64) {
 			level = slog.LevelInfo
 		}
 		s.opts.Logger.Log(ctx, level, "statistics refresh after the import failed", "job", id, "err", err.Error())
+	}
+}
+
+// recount recounts the names and compilation flags the batches queued, those of a failed import too, and of an earlier
+// job that was cut off. It has no deadline: a crafted export can give one name hundreds of thousands of spellings
+// (ADR-0018). A shutdown cancels it at once, and the next start does the rest. The listens are stored whether it fails or
+// not: it is logged as failed, a warning unless a shutdown cut it off.
+func (s *Service) recount(ctx context.Context, id int64) {
+	if err := s.ingester.Recount(ctx); err != nil {
+		level := slog.LevelWarn
+		if ctx.Err() != nil {
+			level = slog.LevelInfo
+		}
+		s.opts.Logger.Log(ctx, level, "recounting names after the import failed", "job", id, "err", err.Error())
 	}
 }
 
