@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // TestFeatWordIsItsRegexp: featWord reads exactly what the regexp it replaced read, for the words, their cases, every
@@ -59,6 +60,28 @@ func TestFeatInlineIsItsRegexp(t *testing.T) {
 		}
 		if got := featInline(s); !slices.Equal(got, want) {
 			t.Fatalf("featInline(%q) = %v, the regexp finds %v", s, got, want)
+		}
+	}
+}
+
+// TestWideBracketsAreThreeBytes: bracketAt looks for a wide bracket only at a byte 0xE3 or 0xEF, and
+// groupList.get reads a closing bracket's width from its last rune, so every wide bracket must start with one of them.
+// Each is a single rune, three bytes long, and is found by bracketAt with its kind.
+func TestWideBracketsAreThreeBytes(t *testing.T) {
+	for _, b := range wideBrackets {
+		for k, br := range b {
+			if utf8.RuneCountInString(br) != 1 || len(br) != 3 || br[0] != 0xE3 && br[0] != 0xEF {
+				t.Errorf("wide bracket %q (% x) isn't one three-byte rune starting with 0xE3 or 0xEF", br, br)
+			}
+			kind, w := bracketAt("a"+br+"b", 1)
+			if want := []int{opening, closing}[k]; kind != want || w != len(br) {
+				t.Errorf("bracketAt of %q = %d, %d; want %d, %d", br, kind, w, want, len(br))
+			}
+		}
+	}
+	for _, q := range []string{"「", "」", "『", "』", "〈", "〉", "《", "》", "｛", "｝"} {
+		if kind, _ := bracketAt(q, 0); kind != 0 {
+			t.Errorf("bracketAt(%q) = %d, want no bracket", q, kind)
 		}
 	}
 }

@@ -128,6 +128,21 @@ var featForms = []struct {
 	{"Song （feat. A）feat. X", "song", []string{"A", "X"}, "Song"},
 	{"Song （Live）", "song （live）", nil, "Song （Live）"},
 	{"（feat. X） - Song", "song", []string{"X"}, "Song"},
+	// So are the CJK lenticular and tortoise-shell brackets (owner decision 2026-12-22), nesting with the others; the
+	// corner brackets 「」 and 『』 are quotes, not brackets.
+	{"Song 【feat. X】", "song", []string{"X"}, "Song"},
+	{"Song〔ft. X〕 - Remix", "song (remix)", []string{"X"}, "Song - Remix"},
+	{"Song 【feat. A】feat. X", "song", []string{"A", "X"}, "Song"},
+	{"Song 〔feat. A〕 〔feat. X", "song", []string{"A", "X"}, "Song"},
+	{"Song feat.【X】", "song", []string{"X"}, "Song"},
+	{"Song feat. 〔X & Y〕 Remix", "song remix", []string{"X & Y"}, "Song Remix"},
+	{"Song (Remix 〔feat. X〕)", "song (remix)", []string{"X"}, "Song (Remix)"},
+	{"Song 【Mix ［feat. X］ Edit】", "song 【mix edit】", []string{"X"}, "Song 【Mix Edit】"},
+	{"Song 【Mix ft. X】 (Live)", "song 【mix】 (live)", []string{"X"}, "Song 【Mix】 (Live)"},
+	{"【feat. X】 - 〔feat. Y〕 - Song", "song", []string{"X", "Y"}, "Song"},
+	{"Song 【Live】", "song 【live】", nil, "Song 【Live】"},
+	{"Song 「feat. X」", "song 「feat. x」", nil, "Song 「feat. X」"},
+	{"Song 『feat. X』", "song 『feat. x』", nil, "Song 『feat. X』"},
 	// An unclosed bracket that opens a feat. part runs to the end of the title.
 	{"Song (feat. X", "song", []string{"X"}, "Song"},
 	{"Song [ft. X - Remix", "song", []string{"X - Remix"}, "Song"},

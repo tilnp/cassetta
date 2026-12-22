@@ -161,7 +161,9 @@ titles to every feat.-parsing fix in `fix/a5-keys`. Implemented 2026-12-21 (`fix
 - **Still key version 1**, on the same terms: no version bump, no recompute of stored keys or credits, the golden
   table re-pinned in the same change. From v0.1.0 on any change to key output bumps `keys.Version`.
 - **The grammar, as implemented** (decided in `fix/a5-keys`' plan check, docs/TODO.md):
-  - Brackets are round and square, ASCII and fullwidth (`（）［］`), nesting together; fullwidth ones are brackets to
+  - Brackets are round and square, ASCII and fullwidth (`（）［］`), and the CJK lenticular and tortoise-shell ones
+    (`【】`, `〔〕`; owner decision 2026-12-22), all nesting together: a closing bracket closes the innermost open one
+    of any kind. The corner brackets `「」` and `『』` are quotation marks, not brackets. The wide ones are brackets to
     the feat. parser only, not to tag groups.
   - A bracketed part is a group at any depth whose content, trimmed, starts with "feat.", "feat", "ft." or
     "featuring"; only "feat." may run into the name (`feat.X`), so "Ft.Worth" stays a word. A group never closed runs

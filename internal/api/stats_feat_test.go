@@ -49,6 +49,14 @@ var hiddenFeatListens = [][3]string{
 	{"Alpha [feat. Hidden]", "Thirteen feat. (Hidden ft. Other (Live))", "LP 13"}, // and a tail in a taken group
 	{"Alpha （feat. Hidden）", "Fourteen", "LP 14"},
 	{"Alpha (feat. Beta (feat. Hidden))", "Fifteen", "LP 15"},
+	// CJK brackets (owner decision 2026-12-22): in a title, a release title and an artist name.
+	{"Visible", "Twenty-five 【feat. Hidden】", "Twenty-five 【feat. Hidden】"},
+	{"Visible", "Twenty-six 〔ft. Hidden〕 - Remix", "Twenty-six 〔ft. Hidden〕"},
+	{"Visible", "Twenty-seven 【feat. Other】feat. Hidden", "Twenty-seven 【feat. Hidden"},
+	{"Visible", "Twenty-eight feat.【Hidden】", "Twenty-eight (Mix 〔feat. Hidden〕)"},
+	{"Visible", "Twenty-nine 【Mix ［feat. Hidden］】", "Twenty-nine ［feat. Hidden］"},
+	{"Alpha 【feat. Hidden】", "Thirty", "LP 30"},
+	{"Alpha〔feat. Hidden〕, Beta", "Thirty-one", "LP 31 〔feat. Hidden〕"},
 }
 
 // hiddenName matches the hidden artist's name in any case.

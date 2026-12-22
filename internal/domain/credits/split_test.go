@@ -200,6 +200,10 @@ func TestSplitFeatParts(t *testing.T) {
 		"Alpha (feat. Hush)":            {"Alpha", "Hush"},
 		"Alpha [feat. Hush]":            {"Alpha", "Hush"},
 		"Alpha （feat. Hush）":            {"Alpha", "Hush"},
+		"Alpha 【feat. Hush】":            {"Alpha", "Hush"}, // CJK brackets (owner decision 2026-12-22)
+		"Alpha〔ft. Hush〕, Beta":         {"Alpha", "Beta", "Hush"},
+		"Alpha ［feat. Hush］":            {"Alpha", "Hush"},
+		"Alpha 「feat. Hush」":            {"Alpha 「feat. Hush」"}, // corner brackets are quotes
 		"Alpha (feat. Hush & Bee)":      {"Alpha", "Hush", "Bee"},
 		"Alpha (feat. Hush), Beta":      {"Alpha", "Beta", "Hush"},
 		"Alpha feat.Hush":               {"Alpha", "Hush"},

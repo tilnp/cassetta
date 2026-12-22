@@ -15,8 +15,8 @@ import (
 var featLeading = regexp.MustCompile(`(?i)^\s*(?:feat\.|featuring )`)
 
 // featInline returns where each unbracketed feat. part may start, in order: [i, j) holds a space or a closing
-// bracket (a part right after a removed one: "(feat. A)feat. X"), then "feat.", "ft." or "featuring" in any case,
-// as the regexp `(?i)(?:[ )\]]|）|］)(?:feat\.|ft\.|featuring)` finds them. The space "ft." and "featuring" need is
+// bracket of any kind (a part right after a removed one: "(feat. A)feat. X"), then "feat.", "ft." or "featuring" in
+// any case, as the regexp `(?i)(?:[ )\]]|）|］|】|〕)(?:feat\.|ft\.|featuring)` finds them. The space "ft." and "featuring" need is
 // checked apart, so that it can start the next part: "ft. ft. X". Not a regexp: a title may hold a hundred thousand.
 func featInline(s string) [][2]int {
 	// Counted first, so the list is allocated once: a title may hold a quarter of a million (" ft." × 2^18).
@@ -31,11 +31,10 @@ func featInline(s string) [][2]int {
 func scanInline(s string, found func(from, to int)) {
 	for i := 0; i < len(s); {
 		w := 0
-		switch {
-		case s[i] == ' ' || s[i] == ')' || s[i] == ']':
+		if s[i] == ' ' {
 			w = 1
-		case strings.HasPrefix(s[i:], "）") || strings.HasPrefix(s[i:], "］"):
-			w = len("）")
+		} else if kind, width := bracketAt(s, i); kind == closing {
+			w = width
 		}
 		if w > 0 {
 			if n := inlineWord(s[i+w:]); n > 0 {
@@ -437,8 +436,11 @@ func render(s string, removed []bool) string {
 
 // opensBefore reports whether an opening bracket ends just before s[i].
 func opensBefore(s string, i int) bool {
-	for _, o := range []string{"(", "[", "（", "［"} {
-		if strings.HasSuffix(s[:i], o) {
+	if i > 0 && (s[i-1] == '(' || s[i-1] == '[') {
+		return true
+	}
+	for _, b := range wideBrackets {
+		if strings.HasSuffix(s[:i], b[0]) {
 			return true
 		}
 	}
@@ -533,12 +535,18 @@ func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 	}
 }
 
-// Brackets, to the feat. parser: round and square, ASCII and fullwidth (U+FF08, U+FF09, U+FF3B, U+FF3D), nesting
-// together. Only the parser knows the fullwidth ones: tag groups (title.go) are ASCII.
+// Brackets, to the feat. parser: round and square, ASCII and wide, all nesting together. Only the parser knows the
+// wide ones: tag groups (title.go) are ASCII.
 const (
 	opening = 1
 	closing = -1
 )
+
+// wideBrackets are the brackets beyond ASCII, as opening and closing pairs: fullwidth round and square (U+FF08,
+// U+FF09, U+FF3B, U+FF3D) and the CJK lenticular and tortoise-shell ones (U+3010, U+3011, U+3014, U+3015; owner
+// decision 2026-12-22). Not the corner brackets 「」 and 『』, which are quotation marks. Each is three bytes long and
+// starts with 0xE3 or 0xEF (TestWideBracketsAreThreeBytes).
+var wideBrackets = [...][2]string{{"（", "）"}, {"［", "］"}, {"【", "】"}, {"〔", "〕"}}
 
 // bracketAt returns whether a bracket starts at s[i] (opening, closing or 0) and its width in bytes.
 func bracketAt(s string, i int) (kind, width int) {
@@ -547,12 +555,14 @@ func bracketAt(s string, i int) (kind, width int) {
 		return opening, 1
 	case ')', ']':
 		return closing, 1
-	case 0xEF:
-		switch {
-		case strings.HasPrefix(s[i:], "（"), strings.HasPrefix(s[i:], "［"):
-			return opening, len("（")
-		case strings.HasPrefix(s[i:], "）"), strings.HasPrefix(s[i:], "］"):
-			return closing, len("）")
+	case 0xE3, 0xEF:
+		for _, b := range wideBrackets {
+			switch {
+			case strings.HasPrefix(s[i:], b[0]):
+				return opening, len(b[0])
+			case strings.HasPrefix(s[i:], b[1]):
+				return closing, len(b[1])
+			}
 		}
 	}
 	return 0, 0
@@ -600,10 +610,7 @@ func (gs groupList) get(k int) group {
 	_, open := bracketAt(gs.s, from)
 	closeWidth := 0
 	if g.closed {
-		closeWidth = 1
-		if c := gs.s[to-1]; c != ')' && c != ']' {
-			closeWidth = len("）") // fullwidth
-		}
+		_, closeWidth = utf8.DecodeLastRuneInString(gs.s[:to]) // a bracket is one rune
 	}
 	return group{from, to, open, closeWidth}
 }
