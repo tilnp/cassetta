@@ -22,9 +22,10 @@ type ListenTx interface {
 	// RecomputeExcluded sets bit 2 of each listen's excluded to whether its track, release or a credited artist
 	// is excluded (visibility 2), keeping bit 1 (ADR-0012). It is bit 2's only writer.
 	RecomputeExcluded(ctx context.Context, listenIDs []int64) error
-	// ReleaseInputs lists the distinct stored inputs of the listens of a release, of every account, for
-	// recomputing what they resolve to.
-	ReleaseInputs(ctx context.Context, releaseID int64) ([]ReleaseInput, error)
+	// EachReleaseInput calls fn with the distinct stored inputs of the listens of a release, of every account, in no
+	// particular order, until fn returns false or an error, which it returns: for recomputing what they resolve to.
+	// They are never all in memory (ADR-0018). fn must not use the transaction: its connection is reading.
+	EachReleaseInput(ctx context.Context, releaseID int64, fn func(ReleaseInput) (more bool, err error)) error
 
 	// RebuildLocalTS sets every listen's local_ts, of every account, to localTS(listened_at) (ADR-0014), writing
 	// only the rows that change; it returns how many did.

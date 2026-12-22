@@ -114,3 +114,21 @@ func TestRecountingANameUsesFlatMemory(t *testing.T) {
 		})
 	}
 }
+
+// Recomputing a release's compilation flag reads its listens' inputs one at a time (A7).
+func TestRecomputingACompilationUsesFlatMemory(t *testing.T) {
+	first := withRelease(rawListen(1, "first", "A", "T"), "R", "V")
+	flatHeap(t, 100, func(t *testing.T, f fixture, rows int) {
+		f.ingest(t, 1, listen.OriginAPI, first)
+		// Blank, each of another length: the cheapest distinct input to resolve.
+		copies(t, f.db, rows, map[string]string{
+			"release_artist_name": "substr(replace(hex(zeroblob(1500)), '0', char(12288)), 1, 3000 - n)",
+		})
+	}, func(t *testing.T, f fixture) {
+		remapped := first
+		remapped.Mapping.RecordingMBID = mbidRec
+		if res := f.ingest(t, 1, listen.OriginAPI, remapped); res.Updated != 1 {
+			t.Errorf("Result = %+v, want 1 updated", res)
+		}
+	})
+}

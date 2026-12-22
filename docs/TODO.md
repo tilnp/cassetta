@@ -4299,8 +4299,9 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       credit split, no second implementation of the rules (owner, 2026-12-22): it runs once per distinct string. Tests: it
       equals the Go split on every artist string of `resolve.golden`, with the default rules, an override and no rules,
       and gives the table's own album artists (`TestAlbumArtistFunctionIsTheGoSplit`); flat memory as above.
-- [ ] 5e. `ReleaseInputs` streamed row by row (sync). Test: flat memory in the number of a release's inputs; the
-      compilation flag as today. Fails today.
+- [x] 5e. A release's compilation flag reads its listens' inputs one at a time (`EachReleaseInput`) and stops at the first
+      that makes it one. Tests: `TestEachReleaseInput`; flat memory (`TestRecomputingACompilationUsesFlatMemory`: 1.7 and
+      7.6 MiB with 100 and 800 inputs before).
 - [ ] 6a. Migration 00004, `stale_entities`: the queue of entities to recount, and its store methods.
 - [ ] 6b. `ingest.Service.Recount` drains it: names and compilation flags. Test: canceled halfway, the rest stays queued; the
       generation moves only when something changed.

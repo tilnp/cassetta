@@ -146,20 +146,33 @@ func idList(ids []int64) string {
 	return string(append(b, ']'))
 }
 
-// ReleaseInputs lists the distinct stored inputs of a release's listens.
-func (t *Tx) ReleaseInputs(ctx context.Context, releaseID int64) ([]persistence.ReleaseInput, error) {
-	rows, err := t.q.ReleaseInputs(ctx, nullInt(releaseID))
+// releaseInputs is written here and not in queries/: sqlc's code would read every row into a slice.
+const releaseInputs = `SELECT DISTINCT artist_name, track_name, coalesce(release_name, ''), coalesce(release_artist_name, ''),
+	coalesce(artist_names, ''), coalesce(mb_artists, '')
+FROM listens
+WHERE account_id IN (SELECT id FROM accounts) AND release_id = ?`
+
+// EachReleaseInput calls fn with the distinct stored inputs of a release's listens, one at a time.
+func (t *Tx) EachReleaseInput(ctx context.Context, releaseID int64, fn func(persistence.ReleaseInput) (bool, error)) error {
+	rows, err := t.tx.QueryContext(ctx, releaseInputs, releaseID)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: release inputs: %w", err)
+		return fmt.Errorf("sqlite: release inputs: %w", err)
 	}
-	out := make([]persistence.ReleaseInput, len(rows))
-	for i, r := range rows {
-		out[i] = persistence.ReleaseInput{
-			ArtistName: r.ArtistName, TrackName: r.TrackName, ReleaseName: r.ReleaseName.String,
-			ReleaseArtistName: r.ReleaseArtistName.String, ArtistNames: r.ArtistNames.String, MBArtists: r.MbArtists.String,
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var in persistence.ReleaseInput
+		if err := rows.Scan(&in.ArtistName, &in.TrackName, &in.ReleaseName, &in.ReleaseArtistName, &in.ArtistNames,
+			&in.MBArtists); err != nil {
+			return fmt.Errorf("sqlite: release inputs: %w", err)
+		}
+		if more, err := fn(in); err != nil || !more {
+			return err
 		}
 	}
-	return out, nil
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("sqlite: release inputs: %w", err)
+	}
+	return nil
 }
 
 // chunkSize is how many rows a chunked read takes at a time. RebuildLocalTS needs chunks: the writer connection

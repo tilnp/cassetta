@@ -7,6 +7,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/resolve"
+	"github.com/tilnp/cassetta/internal/persistence"
 )
 
 // recomputeCompilations sets is_compilation of each release with a re-resolved listen: a release is a compilation
@@ -15,19 +16,15 @@ import (
 // that takes it away can clear the flag, while an insert only ever sets it (the resolver does).
 func (b *batchRun) recomputeCompilations() error {
 	for _, id := range slices.Sorted(maps.Keys(b.reresolved)) {
-		inputs, err := b.tx.ReleaseInputs(b.ctx, id)
-		if err != nil {
-			return err
-		}
 		compilation := false
-		for _, in := range inputs {
-			if compilation, err = b.isCompilation(in.ArtistName, in.TrackName, in.ArtistNames, in.ReleaseName,
-				in.ReleaseArtistName, in.MBArtists); err != nil {
-				return fmt.Errorf("ingest: release %d: %w", id, err)
-			}
-			if compilation {
-				break
-			}
+		err := b.tx.EachReleaseInput(b.ctx, id, func(in persistence.ReleaseInput) (bool, error) {
+			var err error
+			compilation, err = b.isCompilation(in.ArtistName, in.TrackName, in.ArtistNames, in.ReleaseName,
+				in.ReleaseArtistName, in.MBArtists)
+			return !compilation, err
+		})
+		if err != nil {
+			return fmt.Errorf("ingest: release %d: %w", id, err)
 		}
 		if err := b.tx.SetCompilation(b.ctx, id, compilation); err != nil {
 			return err

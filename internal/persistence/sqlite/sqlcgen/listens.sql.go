@@ -239,52 +239,6 @@ func (q *Queries) ListenTimes(ctx context.Context, arg ListenTimesParams) ([]Lis
 	return items, nil
 }
 
-const releaseInputs = `-- name: ReleaseInputs :many
-SELECT DISTINCT artist_name, artist_names, track_name, release_name, release_artist_name, mb_artists
-FROM listens
-WHERE account_id IN (SELECT id FROM accounts) AND release_id = ?
-ORDER BY artist_name, artist_names, track_name, release_name, release_artist_name, mb_artists
-`
-
-type ReleaseInputsRow struct {
-	ArtistName        string
-	ArtistNames       sql.NullString
-	TrackName         string
-	ReleaseName       sql.NullString
-	ReleaseArtistName sql.NullString
-	MbArtists         sql.NullString
-}
-
-func (q *Queries) ReleaseInputs(ctx context.Context, releaseID sql.NullInt64) ([]ReleaseInputsRow, error) {
-	rows, err := q.db.QueryContext(ctx, releaseInputs, releaseID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ReleaseInputsRow
-	for rows.Next() {
-		var i ReleaseInputsRow
-		if err := rows.Scan(
-			&i.ArtistName,
-			&i.ArtistNames,
-			&i.TrackName,
-			&i.ReleaseName,
-			&i.ReleaseArtistName,
-			&i.MbArtists,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const reresolve = `-- name: Reresolve :exec
 UPDATE listens SET
   recording_mbid = ?, release_mbid = ?, caa_release_mbid = ?, artist_mbids = ?, mb_artists = ?,
