@@ -679,6 +679,27 @@ func TestPrePushIgnoresARelativeCacheHome(t *testing.T) {
 	p.assertCleanedUp(t)
 }
 
+// TestPrePushChecksAllFilesFromASparseCheckout: git worktree add copies the checkout's sparse patterns, which leave files
+// out of the worktree and out of git grep (make refcheck). The gate checks the whole commit.
+func TestPrePushChecksAllFilesFromASparseCheckout(t *testing.T) {
+	p := newPrePush(t)
+	p.commit(t, "gate", map[string]string{
+		"docs/a.txt": "marker\n",
+		"gate.sh":    "test -f docs/a.txt && git grep -q marker -- docs && test -z \"$(git status --porcelain)\"\n",
+	})
+	gitIn(t, p.repo, "sparse-checkout", "set", "web")
+	if _, err := os.Stat(filepath.Join(p.repo, "docs")); !os.IsNotExist(err) {
+		t.Fatalf("the checkout isn't sparse (%v)", err)
+	}
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	if got := strings.TrimSpace(gitOut(t, p.repo, "sparse-checkout", "list")); got != "web" {
+		t.Errorf("the checkout's sparse patterns after the push: %q, want web", got)
+	}
+	p.assertCleanedUp(t)
+}
+
 // TestPrePushPassesWhenRmFails: a file that can't be deleted (a killed hook's gate that still writes) doesn't block a
 // push whose check passed, and git still removes the worktree. A stub rm fails.
 func TestPrePushPassesWhenRmFails(t *testing.T) {

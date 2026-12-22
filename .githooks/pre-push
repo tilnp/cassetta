@@ -102,7 +102,8 @@ main() {
   for tip in $tips; do
     short=$(git rev-parse --short "$tip")
     work=$(mktemp -d "$cache/pre-push.$$.XXXXXX")
-    git worktree add --quiet --detach "$work" "$tip"
+    # Every file, also when the checkout is sparse: its patterns would be copied into the worktree.
+    git -c core.sparseCheckout=false worktree add --quiet --detach "$work" "$tip"
     reuse_deps web "$tip"
     reuse_deps e2e "$tip"
     echo "pre-push: make check on $short in a clean checkout ($work)"
