@@ -34,6 +34,11 @@ healthcheck=$(docker image inspect -f '{{json .Config.Healthcheck}}' "$image")
 [[ "$healthcheck" == *healthcheck* ]] || fail "no HEALTHCHECK running cassetta healthcheck (got $healthcheck)"
 echo "docker-test: ok: HEALTHCHECK defined"
 
+# ADR-0018: a crafted export can make SQLite sort gigabytes in a temp file, which belongs on the data volume.
+sorts=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$image" | sed -n 's/^SQLITE_TMPDIR=//p')
+[ "$sorts" = /data ] || fail "SQLite's temp files don't go to the data volume (SQLITE_TMPDIR=\"$sorts\")"
+echo "docker-test: ok: SQLite sorts on the data volume"
+
 docker create --name "$binary" "$image" >/dev/null
 mkdir -p bin
 docker cp -q "$binary:/cassetta" bin/cassetta-docker-test

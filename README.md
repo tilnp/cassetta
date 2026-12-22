@@ -102,6 +102,7 @@ it lasts (signed-in sessions are unaffected): rate-limit `POST /api/session` at 
 | `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network (the session cookie loses `Secure` and its `__Host-` prefix; no HSTS) |
 | `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `CASSETTA_CONTACT` | (none) | Your email address or an http(s) URL, sent to ListenBrainz in the User-Agent (`cassetta/<version> (<contact>)`) so it can reach you about your requests; never logged. Unset: `cassetta/<version>` |
+| `SQLITE_TMPDIR` | `/data` in the image, else the system's | Where SQLite puts the temp files of large sorts (deleted at once); a very large import needs about as much space there as the database |
 
 ## Running
 

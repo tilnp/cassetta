@@ -40,7 +40,7 @@ case "$1" in
     done ;;
   cp) [ "$FAKE_DOCKER" = cpfail ] && { echo "fake docker: cp failed" >&2; exit 1; }; : > "${@: -1}" ;;
   create) container "$@"; echo cid ;;
-  image) if [[ "$args" == *Config.User* ]]; then echo cassetta; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
+  image) if [[ "$args" == *Config.User* ]]; then echo cassetta; elif [[ "$args" == *Config.Env* ]]; then echo SQLITE_TMPDIR=/data; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
   run)
     if [[ "$args" == *" -e "* && "$FAKE_DOCKER" != unhealthy ]]; then echo "fake docker: no healthy run" >&2; exit 1; fi
     if [[ "$args" != *" -d "* ]]; then # in the foreground
