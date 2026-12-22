@@ -34,7 +34,12 @@ func newPrePush(t *testing.T) *prePush {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &prePush{repo: t.TempDir(), remote: t.TempDir(), tmp: t.TempDir(), cache: t.TempDir(), hooks: t.TempDir()}
+	p := &prePush{repo: t.TempDir(), remote: t.TempDir(), tmp: t.TempDir(), hooks: t.TempDir()}
+	// Behind a symlink, as macOS's temp directory is: git lists its worktrees by their real path.
+	p.cache = filepath.Join(t.TempDir(), "cache")
+	if err := os.Symlink(t.TempDir(), p.cache); err != nil {
+		t.Fatal(err)
+	}
 	stubs := t.TempDir()
 	p.calls, p.deps = filepath.Join(stubs, "calls"), filepath.Join(stubs, "deps")
 	stub := `#!/usr/bin/env bash
@@ -114,11 +119,17 @@ func TestPrePushReusesNodeModules(t *testing.T) {
 			p.install(t, "e2e", later)
 			return []string{"other"}
 		}, "web none\ne2e fresh\n"},
-		{"node_modules older than the checkout's lockfile", func(t *testing.T, p *prePush) []string {
+		{"node_modules older than the checkout's lockfile (web) or package.json (e2e)", func(t *testing.T, p *prePush) []string {
 			p.install(t, "web", earlier)
-			p.install(t, "e2e", later)
+			p.install(t, "e2e", earlier)
+			long := earlier.Add(-time.Hour) // the other file of each is older than node_modules
+			for _, name := range []string{"web/package.json", "e2e/package-lock.json"} {
+				if err := os.Chtimes(filepath.Join(p.repo, name), long, long); err != nil {
+					t.Fatal(err)
+				}
+			}
 			return []string{"main"}
-		}, "web none\ne2e fresh\n"},
+		}, "web none\ne2e none\n"},
 		{"no node_modules in the checkout", func(t *testing.T, p *prePush) []string {
 			p.install(t, "e2e", later)
 			return []string{"main"}
@@ -478,6 +489,23 @@ func TestPrePushChecksEachTipOnce(t *testing.T) {
 			p.assertCleanedUp(t)
 		})
 	}
+}
+
+// TestPrePushUnsetsTheRepositoryVariables: git sets GIT_DIR for a hook run from a linked worktree, and the caller may
+// have set others. `make check`'s tests run git in temporary repositories: none may reach them.
+func TestPrePushUnsetsTheRepositoryVariables(t *testing.T) {
+	p := newPrePush(t)
+	names := []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR"}
+	p.commit(t, "gate", map[string]string{
+		"gate.sh": "for v in " + strings.Join(names, " ") + "; do eval \"[ -z \\\"\\${$v+set}\\\" ]\" || { echo \"$v is set\"; exit 1; }; done\n",
+	})
+	git := filepath.Join(p.repo, ".git")
+	p.env = append(p.env, "GIT_DIR="+git, "GIT_WORK_TREE="+p.repo, "GIT_INDEX_FILE="+filepath.Join(git, "index"),
+		"GIT_OBJECT_DIRECTORY="+filepath.Join(git, "objects"), "GIT_COMMON_DIR="+git)
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	p.assertCleanedUp(t)
 }
 
 // TestPrePushLeavesOtherWorktreesAlone: the hook removes its own worktree only. A linked worktree of the developer's
