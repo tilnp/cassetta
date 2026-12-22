@@ -28,13 +28,27 @@ GROUP BY ca.credited_name
 ORDER BY count(*) DESC, min(l.listened_at), ca.credited_name
 LIMIT 1;
 
--- name: AlbumArtistSpellings :many
-SELECT CAST(l.release_artist_name AS TEXT) AS spelling, count(*) AS plays,
-       CAST(min(l.listened_at) AS INTEGER) AS first_heard
-FROM releases r
-JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.release_id = r.id
-WHERE r.artist_id = ? AND l.release_artist_name IS NOT NULL
-GROUP BY l.release_artist_name;
+-- The album artist's names are what the credit split makes of the release artist strings (cassetta_album_artist, the Go
+-- split itself). It is slow on long strings, so it runs once per distinct one: LIMIT -1 (no limit) keeps SQLite from
+-- merging the subquery into the outer query, which would call it again for each use of name.
+
+-- name: WinningAlbumArtist :one
+SELECT CAST(named.name AS TEXT) AS spelling
+FROM (
+  SELECT cassetta_album_artist(strings.raw, CAST(sqlc.arg(rules) AS TEXT)) AS name, strings.plays, strings.first_heard
+  FROM (
+    SELECT l.release_artist_name AS raw, count(*) AS plays, min(l.listened_at) AS first_heard
+    FROM releases r
+    JOIN listens l ON l.account_id IN (SELECT id FROM accounts) AND l.release_id = r.id
+    WHERE r.artist_id = sqlc.arg(artist_id) AND l.release_artist_name IS NOT NULL
+    GROUP BY l.release_artist_name
+  ) AS strings
+  LIMIT -1
+) AS named
+WHERE named.name IS NOT NULL
+GROUP BY named.name
+ORDER BY sum(named.plays) DESC, min(named.first_heard), named.name
+LIMIT 1;
 
 -- name: ArtistIsCredited :one
 SELECT EXISTS (

@@ -1,6 +1,10 @@
 package persistence
 
-import "context"
+import (
+	"context"
+
+	"github.com/tilnp/cassetta/internal/domain/credits"
+)
 
 // NamesTx reads the spellings that decide display names and stores the chosen name (ADR-0010: the most-played
 // raw spelling, or an admin rename).
@@ -10,9 +14,9 @@ type NamesTx interface {
 	// its credited names (credit_artists.credited_name, each counted once per listen of its credit). found is false
 	// when no listen spells it. The spellings are never all in memory (ADR-0018).
 	WinningSpelling(ctx context.Context, kind Kind, id int64) (name string, found bool, err error)
-	// AlbumArtistSpellings lists the release_artist_name strings of the listens of an artist's releases, raw:
-	// the caller splits them into the album artist's name.
-	AlbumArtistSpellings(ctx context.Context, artistID int64) ([]Spelling, error)
+	// WinningAlbumArtist is WinningSpelling for an artist credited nowhere: the name most of its releases' listens
+	// give it, the first artist of each release_artist_name under the credit rules (ADR-0009).
+	WinningAlbumArtist(ctx context.Context, artistID int64, rules credits.Rules) (name string, found bool, err error)
 	// CreditArtists lists a credit's artists with their credited names, in order (MBID left empty).
 	CreditArtists(ctx context.Context, creditID int64) ([]CreditArtist, error)
 	// ReleaseArtist is a release's album artist.
@@ -21,11 +25,4 @@ type NamesTx interface {
 	ArtistIsCredited(ctx context.Context, artistID int64) (bool, error)
 	// SetDisplayName sets an entity's display name unless the admin locked it.
 	SetDisplayName(ctx context.Context, kind Kind, id int64, name string) error
-}
-
-// Spelling is one spelling of an entity's name with its plays and the time of its first listen.
-type Spelling struct {
-	Name       string
-	Plays      int64
-	FirstHeard int64 // the lowest listened_at
 }
