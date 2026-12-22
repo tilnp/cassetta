@@ -57,13 +57,13 @@ SELECT EXISTS (
   WHERE ca.artist_id = ?
 );
 
--- name: SetArtistName :exec
+-- name: SetArtistName :execrows
 UPDATE artists SET name = sqlc.arg(name) WHERE id = sqlc.arg(id) AND name_locked = 0 AND name != sqlc.arg(name);
 
--- name: SetTrackTitle :exec
+-- name: SetTrackTitle :execrows
 UPDATE tracks SET title = sqlc.arg(title) WHERE id = sqlc.arg(id) AND title_locked = 0 AND title != sqlc.arg(title);
 
--- name: SetReleaseTitle :exec
+-- name: SetReleaseTitle :execrows
 UPDATE releases SET title = sqlc.arg(title) WHERE id = sqlc.arg(id) AND title_locked = 0 AND title != sqlc.arg(title);
 
 -- name: CreditArtistNames :many

@@ -48,19 +48,22 @@ func (t *Tx) WinningAlbumArtist(ctx context.Context, artistID int64, rules credi
 }
 
 // SetDisplayName sets an entity's display name unless it is locked.
-func (t *Tx) SetDisplayName(ctx context.Context, kind persistence.Kind, id int64, name string) error {
-	var err error
+func (t *Tx) SetDisplayName(ctx context.Context, kind persistence.Kind, id int64, name string) (bool, error) {
+	var (
+		rows int64
+		err  error
+	)
 	switch kind {
 	case persistence.KindArtist:
-		err = t.q.SetArtistName(ctx, sqlcgen.SetArtistNameParams{Name: name, ID: id})
+		rows, err = t.q.SetArtistName(ctx, sqlcgen.SetArtistNameParams{Name: name, ID: id})
 	case persistence.KindTrack:
-		err = t.q.SetTrackTitle(ctx, sqlcgen.SetTrackTitleParams{Title: name, ID: id})
+		rows, err = t.q.SetTrackTitle(ctx, sqlcgen.SetTrackTitleParams{Title: name, ID: id})
 	case persistence.KindRelease:
-		err = t.q.SetReleaseTitle(ctx, sqlcgen.SetReleaseTitleParams{Title: name, ID: id})
+		rows, err = t.q.SetReleaseTitle(ctx, sqlcgen.SetReleaseTitleParams{Title: name, ID: id})
 	default:
-		return fmt.Errorf("sqlite: display name of an unknown kind %q", kind)
+		return false, fmt.Errorf("sqlite: display name of an unknown kind %q", kind)
 	}
-	return wrap("set display name", err)
+	return rows > 0, wrap("set display name", err)
 }
 
 // wrap adds context to a non-nil error.

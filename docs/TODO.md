@@ -4304,8 +4304,9 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       7.6 MiB with 100 and 800 inputs before).
 - [x] 6a. Migration 00004, `stale_entities`: the queue of the derived values to recount (artist name, track title, release
       title, compilation flag), and its store methods (`TestStaleQueue`).
-- [ ] 6b. `ingest.Service.Recount` drains it: names and compilation flags. Test: canceled halfway, the rest stays queued; the
-      generation moves only when something changed.
+- [x] 6b. `ingest.Service.Recount` drains it: names and compilation flags, in transactions of at most 100 values or about 200 ms,
+      so that other writers get in between. Tests (`recount_test.go`): canceled halfway, the rest stays queued; the
+      generation moves only when something changed; a value that can't be recounted holds up no other.
 - [ ] 6c. The import job calls it before storing the outcome. Test: a shutdown cancels it at once and the import ends as ok.
 - [ ] 6d. The sync job calls it, in every mode, also after a failed run that stored pages.
 - [ ] 6e. A start drains what a crash or shutdown left, under the job lock (`cmd/cassetta/main_test.go`).

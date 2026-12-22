@@ -62,8 +62,8 @@ type CatalogTx interface {
 	ReleaseByKey(ctx context.Context, scopeArtistID int64, key string) (Release, bool, error)
 	// CreateRelease creates a release of the album artist artistID with key, scoped to artistID.
 	CreateRelease(ctx context.Context, artistID int64, key, title string, compilation bool, now time.Time) (Release, error)
-	// SetCompilation sets or clears a release's is_compilation.
-	SetCompilation(ctx context.Context, releaseID int64, compilation bool) error
+	// SetCompilation sets or clears a release's is_compilation; it reports whether that changed it.
+	SetCompilation(ctx context.Context, releaseID int64, compilation bool) (changed bool, err error)
 
 	// AddMBID records an MBID of an entity unless it is recorded already (ADR-0007: an attribute, never a key).
 	AddMBID(ctx context.Context, kind Kind, entityID int64, mbid string) error

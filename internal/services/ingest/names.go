@@ -31,23 +31,28 @@ func refreshNames(ctx context.Context, tx persistence.Tx, rules credits.Rules, d
 		return cmp.Or(cmp.Compare(a.kind, b.kind), cmp.Compare(a.id, b.id))
 	})
 	for _, ref := range refs {
-		name, found, err := tx.WinningSpelling(ctx, ref.kind, ref.id)
-		if err != nil {
-			return err
-		}
-		if ref.kind == persistence.KindArtist && !found {
-			if name, found, err = tx.WinningAlbumArtist(ctx, ref.id, rules); err != nil {
-				return err
-			}
-		}
-		if !found {
-			continue // no listens left: the orphan cleanup removes it
-		}
-		if err := tx.SetDisplayName(ctx, ref.kind, ref.id, name); err != nil {
+		if _, err := recountName(ctx, tx, rules, ref.kind, ref.id); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// recountName stores an entity's winning spelling as its display name and reports whether that changed it.
+func recountName(ctx context.Context, tx persistence.Tx, rules credits.Rules, kind persistence.Kind, id int64) (bool, error) {
+	name, found, err := tx.WinningSpelling(ctx, kind, id)
+	if err != nil {
+		return false, err
+	}
+	if kind == persistence.KindArtist && !found {
+		if name, found, err = tx.WinningAlbumArtist(ctx, id, rules); err != nil {
+			return false, err
+		}
+	}
+	if !found {
+		return false, nil // no listens left: the orphan cleanup removes it, or did
+	}
+	return tx.SetDisplayName(ctx, kind, id, name)
 }
 
 // observe marks e for a recount when a listen spells it otherwise than its current name.

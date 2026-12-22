@@ -133,11 +133,9 @@ func (t *Tx) CreateRelease(ctx context.Context, artistID int64, key, title strin
 }
 
 // SetCompilation sets or clears a release's is_compilation.
-func (t *Tx) SetCompilation(ctx context.Context, releaseID int64, compilation bool) error {
-	if err := t.q.SetCompilation(ctx, sqlcgen.SetCompilationParams{IsCompilation: boolInt(compilation), ID: releaseID}); err != nil {
-		return fmt.Errorf("sqlite: set compilation: %w", err)
-	}
-	return nil
+func (t *Tx) SetCompilation(ctx context.Context, releaseID int64, compilation bool) (bool, error) {
+	rows, err := t.q.SetCompilation(ctx, sqlcgen.SetCompilationParams{IsCompilation: boolInt(compilation), ID: releaseID})
+	return rows > 0, wrap("set compilation", err)
 }
 
 // AddMBID records an MBID of an entity unless it is recorded already.
