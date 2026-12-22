@@ -55,26 +55,19 @@ type job struct {
 	release func() error
 }
 
-// finishTimeout bounds the bookkeeping after an import, which runs even when the import's context was canceled.
+// finishTimeout bounds storing an import's outcome and, on its own, the statistics refresh before it (see
+// refreshStatistics): neither can use up the other's time.
 const finishTimeout = 30 * time.Second
 
 // run imports the archive (ADR-0018): a verify pass reads every line under every limit before anything is written,
 // then the ingest pass stores the listens in batches through IngestBatch as an export, storing the progress after
 // each. Then it refreshes the planner's statistics if anything was inserted, records the outcome, deletes the
-// upload and releases the job lock, whatever happened. It reports whether listens were stored and the import wasn't
+// upload and releases the job lock, whatever happened. A shutdown cuts off all but the last three. It reports whether listens were stored and the import wasn't
 // interrupted, so the totals are warmed once the next upload is let in.
 func (s *Service) run(ctx context.Context, j job) (stored bool) {
 	start := s.opts.Now()
 	report := persistence.ImportProgress{Rejected: map[listen.Reason]int64{}}
 	err := s.importRecovered(ctx, j, &report)
-
-	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
-	defer cancel()
-	if report.Inserted > 0 {
-		if berr := s.store.AfterBulkWrite(bg, persistence.BulkImport); berr != nil { // the listens are stored
-			s.opts.Logger.WarnContext(bg, "statistics refresh after the import failed", "job", j.id, "err", berr.Error())
-		}
-	}
 	status, class := persistence.ImportOK, ""
 	if err != nil {
 		status, class = persistence.ImportFailed, errorClass(err)
@@ -84,12 +77,34 @@ func (s *Service) run(ctx context.Context, j job) (stored bool) {
 			class = ClassInterrupted
 		}
 	}
+	if report.Inserted > 0 {
+		s.refreshStatistics(ctx, j.id)
+	}
+
+	// The deadline starts here: what came before may have taken longer.
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.finishTimeout)
+	defer cancel()
 	if ferr := s.store.FinishImportJob(bg, j.id, status, class, report, s.opts.Now()); ferr != nil {
 		s.opts.Logger.ErrorContext(bg, "the import's outcome was not stored", "job", j.id, "err", ferr.Error())
 	}
 	s.endJob(bg, j)
 	s.logOutcome(bg, j.id, status, class, err, report, s.opts.Now().Sub(start))
 	return report.Inserted > 0 && ctx.Err() == nil
+}
+
+// refreshStatistics refreshes the planner's statistics after an import stored listens, under a deadline of its own; a
+// shutdown cancels it at once. The listens are stored whether it fails or not: it is logged as failed, a warning unless
+// a shutdown cut it off.
+func (s *Service) refreshStatistics(ctx context.Context, id int64) {
+	sctx, cancel := context.WithTimeout(ctx, s.finishTimeout)
+	defer cancel()
+	if err := s.store.AfterBulkWrite(sctx, persistence.BulkImport); err != nil {
+		level := slog.LevelWarn
+		if ctx.Err() != nil {
+			level = slog.LevelInfo
+		}
+		s.opts.Logger.Log(ctx, level, "statistics refresh after the import failed", "job", id, "err", err.Error())
+	}
 }
 
 // warmTimeout bounds the warm-up of the all-time totals after an import.

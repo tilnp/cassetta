@@ -108,6 +108,8 @@ type Service struct {
 	opts     Options
 	uploads  *ratelimit.Bucket // every upload that is read takes a token (ADR-0020)
 
+	finishTimeout time.Duration // the finishTimeout constant; a test shortens it
+
 	quit      chan struct{} // closed when Close begins: a wait for the job lock ends
 	mu        sync.Mutex
 	closed    bool               // Close has begun: no import starts
@@ -123,5 +125,6 @@ func NewService(store Store, ingester Ingester, lock Locker, opts Options) *Serv
 	return &Service{
 		store: store, ingester: ingester, lock: lock, opts: opts,
 		uploads: ratelimit.New(opts.RateBurst, opts.RateEvery, opts.Now), quit: make(chan struct{}),
+		finishTimeout: finishTimeout,
 	}
 }

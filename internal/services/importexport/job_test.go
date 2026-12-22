@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -300,5 +301,69 @@ func TestBatchesAreBoundedByDecodedSize(t *testing.T) {
 		if n > 2 {
 			t.Fatalf("batches of %v listens, want at most 2 (each holds about 48 KB decoded)", sizes.sizes)
 		}
+	}
+}
+
+// stuckStore holds up AfterBulkWrite until its context ends, then fails as the database does when a statement is
+// interrupted: with an error of its own. entered is signaled at each.
+type stuckStore struct {
+	Store
+	entered chan struct{}
+}
+
+func (s stuckStore) AfterBulkWrite(ctx context.Context, _ persistence.BulkKind) error {
+	s.entered <- struct{}{}
+	<-ctx.Done()
+	return errors.New("interrupted (9)")
+}
+
+// A slow ANALYZE doesn't take the time to store the import's outcome, and a shutdown during it cancels it at once, well
+// within Docker's default 10 s stop grace period: either way the import ends as ok with its counts, the upload deleted
+// and the lock released.
+func TestSlowStatisticsStillStoreTheOutcome(t *testing.T) {
+	for name, c := range map[string]struct {
+		finishTimeout time.Duration
+		shutdown      bool
+		level         string // of the log line on the statistics
+	}{
+		"deadline": {time.Second, false, "WARN"},
+		"shutdown": {10 * time.Second, true, "INFO"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.svc.finishTimeout = c.finishTimeout
+			stuck := stuckStore{f.svc.store, make(chan struct{}, 1)}
+			f.svc.store = stuck
+			j := f.openJob(t, sample(t))
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if c.shutdown {
+				go func() {
+					<-stuck.entered
+					cancel()
+				}()
+			}
+			begin := time.Now()
+			f.svc.run(ctx, j)
+			if took := time.Since(begin); took > 5*time.Second {
+				t.Errorf("the import took %v to end", took)
+			}
+			got := f.job(t, j.id)
+			if got.Status != persistence.ImportOK || got.Error != "" || got.Listens != 5 || got.Inserted != 4 ||
+				got.FinishedAt.IsZero() {
+				t.Errorf("job = %+v, want ok with its counts", got)
+			}
+			if _, err := os.Stat(j.file.Name()); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the upload is still there: %v", err)
+			}
+			if !f.lockFree(t) {
+				t.Error("the job lock is still held")
+			}
+			want := `"level":"` + c.level + `","msg":"statistics refresh after the import failed"`
+			if log := f.log.String(); !strings.Contains(log, want) {
+				t.Errorf("no %s: %s", want, log)
+			}
+		})
 	}
 }
