@@ -4117,7 +4117,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
 - [x] A killed hook's worktree is removed by the next push, a running push's is not (minor, 85). Test: SIGKILL.
 - [x] `node_modules` are reused only when `package.json` is the pushed commit's too (major, 75). Test:
       `TestPrePushReusesNodeModules`.
-- [ ] A commit pushed as a branch and as an annotated tag is checked once (minor, 85). Test:
+- [x] A commit pushed as a branch and as an annotated tag is checked once (minor, 85). Test:
       `TestPrePushChecksEachTipOnce`.
 - [ ] Only the tip of each pushed ref is checked, not every commit in the range: pinned by a test, and said so in the
       ADR amendment and the docs (minor, 80).

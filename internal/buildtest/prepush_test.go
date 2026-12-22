@@ -435,6 +435,10 @@ func TestPrePushChecksEachTipOnce(t *testing.T) {
 		{"one commit under two names", func(_ *testing.T, _ *prePush) []string {
 			return []string{"main", "main:refs/heads/y"}
 		}, 1},
+		{"a branch and an annotated tag on its tip", func(t *testing.T, p *prePush) []string {
+			gitIn(t, p.repo, "tag", "-a", "-m", "v1", "v1")
+			return []string{"main", "v1"}
+		}, 1},
 		{"two commits", func(t *testing.T, p *prePush) []string {
 			gitIn(t, p.repo, "branch", "other")
 			p.commit(t, "more", map[string]string{"more.txt": "more\n"})

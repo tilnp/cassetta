@@ -73,6 +73,7 @@ main() {
   local tips="" tip short cache
   while read -r _ tip _ _; do
     [[ "$tip" =~ ^0+$ ]] && continue
+    tip=$(git rev-parse --verify "$tip^{commit}") # an annotated tag's commit
     [[ " $tips " == *" $tip "* ]] && continue
     tips="$tips $tip"
   done
