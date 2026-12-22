@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
   2026-12-08 with the implementation and the owner's decisions on its review (see
-  [Amendment](#amendment-2026-12-08-the-implementation))
+  [Amendment](#amendment-2026-12-08-the-implementation)) and 2026-12-22 (see
+  [Amendment](#amendment-2026-12-22-the-outcome-and-analyze))
 - **Date:** 2026-12-04
 
 ## Context
@@ -120,3 +121,11 @@ M5 implements the decision as follows; where it is stricter than the text above,
   `CASSETTA_*` variable or setting changes them; this replaces "configurable" in the Consequences. The import
   service's options exist only so that tests can set small ones; `serve` passes none. A limit changes with a new
   release and an amendment here.
+
+## Amendment (2026-12-22): the outcome and `ANALYZE`
+
+An import's outcome shared one 30 s deadline with the `ANALYZE` before it, so a slow one left the import `running` until
+the next restart failed it. Owner decision, as for a sync (ADR-0017): storing the outcome has a deadline of its own that
+starts right before the write, and it outlives a shutdown; `ANALYZE` has its own 30 s and a shutdown cancels it at once,
+so the outcome is stored within Docker's default 10 s stop grace period. An import whose `ANALYZE` fails or is canceled
+is still ok; the statistics are refreshed by the next bulk operation (ADR-0003).
