@@ -95,6 +95,8 @@ type Service struct {
 	opts     Options
 	starts   *ratelimit.Bucket // every manual start that gets past validation takes a token (ADR-0020)
 
+	finishTimeout time.Duration // the finishTimeout constant; a test shortens it
+
 	mu      sync.Mutex
 	closed  bool                         // Close has begun: no sync starts
 	jobs    sync.WaitGroup               // running syncs; Add only under mu, while not closed
@@ -107,5 +109,6 @@ func NewService(store Store, ingester Ingester, lb LB, lock Locker, opts Options
 	return &Service{
 		store: store, ingester: ingester, lb: lb, lock: lock, opts: opts,
 		starts: ratelimit.New(opts.RateBurst, opts.RateEvery, opts.Now), running: map[int64]context.CancelFunc{},
+		finishTimeout: finishTimeout,
 	}
 }

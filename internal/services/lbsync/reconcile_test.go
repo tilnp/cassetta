@@ -1,10 +1,13 @@
 package lbsync
 
 import (
+	"context"
 	"math"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -128,5 +131,49 @@ func TestOnlyAFullSyncReconciles(t *testing.T) {
 		if strings.HasSuffix(r.Path, "/listen-count") {
 			t.Fatal("listen-count was read")
 		}
+	}
+}
+
+// slowCount answers the listen-count after wait: LB's, or err.
+type slowCount struct {
+	LB
+	wait time.Duration
+	err  error
+}
+
+func (l slowCount) ListenCount(ctx context.Context, user string) (int64, error) {
+	select {
+	case <-time.After(l.wait):
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+	if l.err != nil {
+		return 0, l.err
+	}
+	return l.LB.ListenCount(ctx, user)
+}
+
+// The listen-count's retries can take longer than storing the outcome may: the run still ends as ok with its counts,
+// reconciled if LB answered in the end.
+func TestFullSyncSlowCountStillStoresTheOutcome(t *testing.T) {
+	for name, c := range map[string]struct {
+		err        error
+		reconciled bool
+	}{
+		"failing late":   {lbclient.ErrUpstream, false},
+		"answering late": {nil, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.onLB(raw(day, "a", "A", "T"))
+			f.svc.finishTimeout = time.Second
+			f.svc.lb = slowCount{LB: f.svc.lb, wait: 1200 * time.Millisecond, err: c.err}
+			run := f.sync(t, Request{Mode: persistence.SyncFull})
+			if run.Status != persistence.SyncOK || run.Error != "" || run.Reconciled != c.reconciled || run.Mismatch ||
+				run.Fetched != 1 || run.Inserted != 1 || run.FinishedAt.IsZero() {
+				t.Fatalf("run %+v, want ok with its counts, reconciled %v", run, c.reconciled)
+			}
+		})
 	}
 }

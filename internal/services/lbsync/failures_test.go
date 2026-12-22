@@ -75,8 +75,8 @@ func TestFailureClasses(t *testing.T) {
 	}
 }
 
-// Close interrupts a running sync: a full sync stopped while it fetches fails as interrupted, its staging cleared
-// and the listens as they were.
+// Close interrupts a running sync: a full sync stopped while it fetches fails as interrupted, the listens as they were
+// and its staging cleared at the next start.
 func TestCloseInterruptsARunningSync(t *testing.T) {
 	f := newFixture(t)
 	f.importListens(t, raw(5*day, "a", "A", "T"))
@@ -96,6 +96,9 @@ func TestCloseInterruptsARunningSync(t *testing.T) {
 	stored, err := f.store.SyncRun(t.Context(), run.ID)
 	if err != nil || stored.Status != persistence.SyncFailed || stored.Error != ClassInterrupted {
 		t.Fatalf("run %+v, %v", stored, err)
+	}
+	if err := f.svc.CleanUp(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 	if after := dump(t, f.db); !slices.Equal(before, after) {
 		t.Fatalf("live data changed:\nbefore %q\nafter  %q", before, after)
@@ -146,5 +149,109 @@ func TestCleanUpLeavesAnotherProcesssRuns(t *testing.T) {
 	}
 	if run, err := f.store.SyncRun(t.Context(), id); err != nil || run.Status != persistence.SyncRunning {
 		t.Fatalf("run %+v, %v", run, err)
+	}
+}
+
+// stuckStore holds up a sync's follow-up work, AfterBulkWrite and ClearStaging, until its context ends, then fails as
+// the database does when a statement is interrupted: with an error of its own. entered is signaled at each.
+type stuckStore struct {
+	*bulkStore
+	entered chan struct{}
+}
+
+func (s stuckStore) stuck(ctx context.Context) error {
+	s.entered <- struct{}{}
+	<-ctx.Done()
+	return errors.New("interrupted (9)")
+}
+
+func (s stuckStore) AfterBulkWrite(ctx context.Context, _ persistence.BulkKind) error {
+	return s.stuck(ctx)
+}
+
+func (s stuckStore) ClearStaging(ctx context.Context, _ int64) error { return s.stuck(ctx) }
+
+// followUps are syncs that end with each follow-up step, and how the run ends.
+var followUps = map[string]struct {
+	mode     persistence.SyncMode
+	failFrom int64 // the request from which LB answers 400; 0: never
+	status   persistence.SyncStatus
+	class    string
+	inserted int64
+	log      string // the step's log line when it fails
+}{
+	"statistics after an incremental sync": {
+		persistence.SyncIncremental, 0, persistence.SyncOK, "", 3, "statistics refresh after the sync failed",
+	},
+	"statistics after a full sync": {
+		persistence.SyncFull, 0, persistence.SyncOK, "", 3, "statistics refresh after the sync failed",
+	},
+	"staging after a failed full sync": { // the first page is staged, the second request fails
+		persistence.SyncFull, 2, persistence.SyncFailed, ClassUpstream, 0, "clearing the sync's staging failed",
+	},
+}
+
+// A follow-up step that uses up its deadline doesn't take the outcome's: the run ends with its status and counts.
+func TestSlowFollowUpStillStoresTheOutcome(t *testing.T) {
+	for name, c := range followUps {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.onLB(raw(day, "a", "A", "T"), raw(2*day, "b", "B", "U"), raw(3*day, "c", "C", "V"))
+			f.flaky.failFrom.Store(c.failFrom)
+			f.svc.finishTimeout = time.Second
+			f.svc.store = stuckStore{f.store, make(chan struct{}, 1)}
+			run := f.sync(t, Request{Mode: c.mode})
+			if run.Status != c.status || run.Error != c.class || run.Inserted != c.inserted || run.Fetched == 0 ||
+				run.FinishedAt.IsZero() {
+				t.Fatalf("run %+v, want %s %q with %d inserted", run, c.status, c.class, c.inserted)
+			}
+			if !strings.Contains(f.log.String(), `"level":"WARN","msg":"`+c.log+`"`) {
+				t.Fatalf("no warning: %s", f.log)
+			}
+		})
+	}
+}
+
+// A shutdown during a follow-up step cancels it at once and the outcome is still stored, well within Docker's default
+// 10 s stop grace period: a run that had failed keeps its class. Staging left behind is cleared at the next start.
+func TestShutdownDuringAFollowUpStoresTheOutcome(t *testing.T) {
+	for name, c := range followUps {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.onLB(raw(day, "a", "A", "T"), raw(2*day, "b", "B", "U"), raw(3*day, "c", "C", "V"))
+			f.flaky.failFrom.Store(c.failFrom)
+			stuck := stuckStore{f.store, make(chan struct{}, 1)}
+			f.svc.store = stuck
+			started, err := f.svc.Start(adminCtx(t), Request{Mode: c.mode})
+			if err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-stuck.entered:
+			case <-time.After(10 * time.Second):
+				t.Fatal("the sync never reached the follow-up step")
+			}
+			begin := time.Now()
+			f.svc.Close() // returns once the job has ended
+			if took := time.Since(begin); took > 5*time.Second {
+				t.Errorf("the shutdown took %v", took)
+			}
+			run, err := f.store.SyncRun(t.Context(), started.ID)
+			if err != nil || run.Status != c.status || run.Error != c.class || run.Inserted != c.inserted ||
+				run.FinishedAt.IsZero() {
+				t.Fatalf("run %+v, %v, want %s %q with %d inserted", run, err, c.status, c.class, c.inserted)
+			}
+			if log := f.log.String(); !strings.Contains(log, `"level":"INFO","msg":"`+c.log+`"`) {
+				t.Fatalf("a shutdown is no warning: %s", log)
+			}
+			if err := f.svc.CleanUp(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if n := sqlStrings(t, f.db, "SELECT COUNT(*) || '' FROM staging_listens"); n[0] != "0" {
+				t.Fatalf("%s staged listens left after the next start's cleanup", n[0])
+			}
+		})
 	}
 }
