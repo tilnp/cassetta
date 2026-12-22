@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -576,6 +577,34 @@ func TestPrePushRemovesAKilledHooksWorktree(t *testing.T) {
 			}
 			p.assertCleanedUp(t)
 		})
+	}
+}
+
+// TestPrePushRemovesAKilledHooksDirectory: a killed hook can also leave a directory that git doesn't list as a
+// worktree: killed before git had registered it, or its entry dropped while the directory couldn't be deleted. The next
+// push removes it; a running hook's directory and anything else in the cache directory stay.
+func TestPrePushRemovesAKilledHooksDirectory(t *testing.T) {
+	p := newPrePush(t)
+	gone := exec.CommandContext(t.Context(), "true")
+	if err := gone.Run(); err != nil {
+		t.Fatal(err)
+	}
+	worktrees := filepath.Join(p.cache, "cassetta")
+	dead := "pre-push." + strconv.Itoa(gone.Process.Pid) + ".aBc123"
+	stay := []string{"pre-push." + strconv.Itoa(os.Getpid()) + ".aBc123", "pre-push.notes"}
+	for _, dir := range append([]string{dead}, stay...) {
+		writeIn(t, worktrees, filepath.Join(dir, "file.txt"), []byte("x\n"))
+	}
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(worktrees, dead)); !os.IsNotExist(err) {
+		t.Errorf("the killed hook's directory is still there (%v)", err)
+	}
+	for _, dir := range stay {
+		if _, err := os.Stat(filepath.Join(worktrees, dir, "file.txt")); err != nil {
+			t.Errorf("%s: %v", dir, err)
+		}
 	}
 }
 

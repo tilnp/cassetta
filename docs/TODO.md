@@ -4137,7 +4137,7 @@ slices' commits; one finding per commit, its test first; numbers in brackets are
 - [x] Pre-push reads the pushed object by its place from the end of the line: a source with spaces
       (`HEAD^{/b 0 c}`) shifted the fields, so a commit was pushed unchecked or a good push was refused (minor, 80).
       Test: `prepush_test.go`, both kinds.
-- [ ] A killed hook's directory that has no worktree entry is removed by the next push too (minor, 50). Test: such a
+- [x] A killed hook's directory that has no worktree entry is removed by the next push too (minor, 50). Test: such a
       directory, next to one of a running process, which stays.
 - [ ] A relative `XDG_CACHE_HOME` is ignored, as the XDG specification says: the worktree was made in the checkout
       (minor, 55). Test: `prepush_test.go`.
