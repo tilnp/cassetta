@@ -29,15 +29,27 @@ docker rm "$cid" >/dev/null
 go version -m bin/cassetta-docker-test | grep -qE '^\s+build\s+CGO_ENABLED=0$' || fail "the binary is not static"
 echo "docker-test: ok: static binary (CGO_ENABLED=0)"
 
-cleanup() { docker rm -f -v "$name" >/dev/null 2>&1 || true; }
+refusal=$name-refusal
+cleanup() { docker rm -f -v "$name" "$refusal" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-# ADR-0015: without the admin's password hash the server refuses to start and names the variable.
-set +e
-out=$(docker run --rm "$image" 2>&1)
-code=$?
-set -e
-[ "$code" -ne 0 ] || fail "the server started without CASSETTA_ADMIN_PASSWORD_HASH"
+# ADR-0015: without the admin's password hash the server refuses to start and names the variable. The container runs
+# detached, with a deadline: on that very regression the server serves forever, which must fail the check, not hang
+# it. DOCKER_TEST_REFUSAL_TIMEOUT (seconds) is for the script's own test.
+refusal_timeout=${DOCKER_TEST_REFUSAL_TIMEOUT:-30}
+docker run -d --name "$refusal" "$image" >/dev/null
+running=true
+for ((i = 0; i <= refusal_timeout; i++)); do
+  running=$(docker inspect -f '{{.State.Running}}' "$refusal")
+  [ "$running" = true ] || break
+  ((i == refusal_timeout)) || sleep 1
+done
+[ "$running" != true ] ||
+  fail "the server started without CASSETTA_ADMIN_PASSWORD_HASH (still running after ${refusal_timeout} s)"
+code=$(docker inspect -f '{{.State.ExitCode}}' "$refusal")
+out=$(docker logs "$refusal" 2>&1)
+docker rm -f -v "$refusal" >/dev/null
+[ "$code" -ne 0 ] || fail "the server started without CASSETTA_ADMIN_PASSWORD_HASH (exit code 0)"
 [[ "$out" == *CASSETTA_ADMIN_PASSWORD_HASH* ]] || fail "the refusal doesn't name CASSETTA_ADMIN_PASSWORD_HASH: $out"
 echo "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"
 

@@ -4081,10 +4081,11 @@ recipe):
       fails the hook instead of passing as no match.
 - [x] Pre-commit and a type change: a tracked symlink replaced by a 2 MiB binary file, staged alone, is refused.
       Fails today. Done: green (a case in `TestPreCommitRejectsLargeOrBinaryFiles`); the file list includes T.
-- [ ] `docker-test.sh`: the check that `serve` refuses to start without the admin hash runs the container detached
+- [x] `docker-test.sh`: the check that `serve` refuses to start without the admin hash runs the container detached
       and fails when it still runs after a timeout (`DOCKER_TEST_REFUSAL_TIMEOUT`, default 30 s). Test
       (`internal/buildtest/dockertest_test.go`, a fake `docker` and `go` on `PATH`, the container never exits): the
-      script fails within the timeout and names the reason. Fails today: it hangs.
+      script fails within the timeout and names the reason. Fails today: it hangs. Done: green
+      (`TestDockerTestRefusalCheckHasATimeout`, also the passing refusal); `make docker-test` passes.
 
 Docs: an ADR-0023 amendment (the pre-push hook runs `make check` on a clean checkout of each pushed tip, until CI in
 R1); CLAUDE.md's Commands and Rules lines on the hook, README and docs/architecture.md, in the same change.

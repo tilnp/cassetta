@@ -1,0 +1,99 @@
+//go:build unix
+
+package buildtest
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// fakeDocker answers the docker commands scripts/docker-test.sh runs. FAKE_DOCKER=hang: a container started without
+// the admin's password hash never exits (the regression the check is for); else it exits 1 and names the variable.
+// The run with the hash (-e) fails, which ends the script after the refusal check.
+const fakeDocker = `#!/usr/bin/env bash
+args=" $* "
+case "$1" in
+  build | rm) ;;
+  cp) : > "${@: -1}" ;;
+  create) echo cid ;;
+  image) if [[ "$args" == *Config.User* ]]; then echo cassetta; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
+  run)
+    if [[ "$args" == *" -e "* ]]; then echo "fake docker: no healthy run" >&2; exit 1; fi
+    if [[ "$args" != *" -d "* ]]; then # in the foreground
+      [ "$FAKE_DOCKER" = hang ] && exec sleep 600
+      echo "CASSETTA_ADMIN_PASSWORD_HASH is required" >&2; exit 1
+    fi
+    echo id ;;
+  inspect)
+    case "$args" in
+      *State.Running*) if [ "$FAKE_DOCKER" = hang ]; then echo true; else echo false; fi ;;
+      *State.ExitCode*) echo 1 ;;
+      *) exit 1 ;;
+    esac ;;
+  logs) echo "CASSETTA_ADMIN_PASSWORD_HASH is required" >&2 ;;
+  *) exit 1 ;;
+esac
+`
+
+// TestDockerTestRefusalCheckHasATimeout: scripts/docker-test.sh checks that `serve` refuses to start without
+// CASSETTA_ADMIN_PASSWORD_HASH (ADR-0015, ADR-0024). On that very regression the server serves forever: the check
+// fails within its timeout (DOCKER_TEST_REFUSAL_TIMEOUT seconds) instead of hanging. A fake docker and go stand in;
+// the script runs from a copy in a temporary repository, so it writes nothing into this one.
+func TestDockerTestRefusalCheckHasATimeout(t *testing.T) {
+	script, err := os.ReadFile(filepath.Join("..", "..", "scripts", "docker-test.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		mode, want string
+	}{
+		{"hang", "docker-test: FAIL: the server started without CASSETTA_ADMIN_PASSWORD_HASH"},
+		{"refuse", "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"},
+	} {
+		t.Run(c.mode, func(t *testing.T) {
+			repo, stubs := t.TempDir(), t.TempDir()
+			gitIn(t, repo, "init", "-q")
+			if err := os.MkdirAll(filepath.Join(repo, "scripts"), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			copied := filepath.Join(repo, "scripts", "docker-test.sh")
+			if err := os.WriteFile(copied, script, 0o700); err != nil { //nolint:gosec // an executable copy of the script
+				t.Fatal(err)
+			}
+			for name, body := range map[string]string{
+				"docker": fakeDocker,
+				"go":     "#!/usr/bin/env bash\nprintf '\\tbuild\\tCGO_ENABLED=0\\n'\n",
+			} {
+				if err := os.WriteFile(filepath.Join(stubs, name), []byte(body), 0o700); err != nil { //nolint:gosec // an executable test stub
+					t.Fatal(err)
+				}
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, copied)
+			cmd.Dir = repo
+			cmd.Env = append(isolatedEnv(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"),
+				"FAKE_DOCKER="+c.mode, "DOCKER_TEST_REFUSAL_TIMEOUT=2")
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+			cmd.WaitDelay = time.Second
+			start := time.Now()
+			out, err := cmd.CombinedOutput()
+			if ctx.Err() != nil {
+				t.Fatalf("the script hung (killed after %s):\n%s", time.Since(start).Round(time.Second), out)
+			}
+			if err == nil {
+				t.Fatalf("the script passed with a fake docker:\n%s", out)
+			}
+			if !strings.Contains(string(out), c.want) {
+				t.Errorf("output doesn't say %q:\n%s", c.want, out)
+			}
+		})
+	}
+}
