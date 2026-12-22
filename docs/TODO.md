@@ -4026,7 +4026,7 @@ Handoff (2026-12-22):
 - **Next:** the owner's review of PR #15; then PR 2, `fix/pre-push-gate`, from `main`.
 - **Open questions:** none.
 
-#### 2. `fix/pre-push-gate` (Opus)
+#### 2. `fix/pre-push-gate` (Opus) — done, [PR #16](https://github.com/tilnp/cassetta/pull/16)
 
 Opus because of the hook's design: a temporary `git worktree` per pushed tip, its dependencies (question 46, decided: reuse `web/node_modules` and `e2e/node_modules` when the lockfile's hash matches the pushed commit's, else `npm ci`), its
 cleanup after a failure or Ctrl-C, and free e2e ports that Playwright's workers agree on.
@@ -4109,7 +4109,7 @@ Handoff (2026-12-22):
   `make check` in a clean worktree: the first with `npm ci`, the rest with copied `node_modules`.
 - **Review:** none run in this session, on the owner's instruction (no `/code-review`, no `/security-review`).
 - **Note:** the pre-commit hook now needs bash 4.4 or later (`mapfile -d ''`); the hooks already needed bash.
-- **PR:** see the heading (opened with this handoff).
+- **PR:** [#16](https://github.com/tilnp/cassetta/pull/16), 13 commits with this one, under the 80 limit.
 - **Next:** the owner's review of this PR; then PR 3, `fix/job-finalization`, from `main`.
 - **Open questions:** none.
 
