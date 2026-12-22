@@ -27,7 +27,8 @@ reuse_deps() {
   want=$(git rev-parse --verify -q "$tip:$dir/package-lock.json") || return 0
   [ "$(git hash-object -- "$lock")" = "$want" ] || return 0
   cp -a "$checkout/$dir/node_modules" "$work/$dir/"
-  touch "$work/$dir/node_modules/.package-lock.json" # newer than the lockfile just checked out
+  # Older than npm's stamp for make, whatever the file times' resolution (whole seconds for bash 3.2's -nt).
+  touch -t 200001010000 "$work/$dir/package-lock.json" "$work/$dir/package.json"
   echo "pre-push: $dir/node_modules copied from the checkout (the same lockfile)"
 }
 
@@ -42,15 +43,16 @@ main() {
   trap 'exit 143' TERM
 
   # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>". A deletion's local
-  # object is all zeros: nothing to check. A commit pushed under several names is checked once.
-  local tips=() tip short
+  # object is all zeros: nothing to check. A commit pushed under several names is checked once. tips is a list of
+  # object ids in a string: bash 3.2 (macOS) refuses to expand an empty array under set -u.
+  local tips="" tip short
   while read -r _ tip _ _; do
     [[ "$tip" =~ ^0+$ ]] && continue
-    [[ " ${tips[*]} " == *" $tip "* ]] && continue
-    tips+=("$tip")
+    [[ " $tips " == *" $tip "* ]] && continue
+    tips="$tips $tip"
   done
 
-  for tip in "${tips[@]}"; do
+  for tip in $tips; do
     short=$(git rev-parse --short "$tip")
     work=$(mktemp -d "${TMPDIR:-/tmp}/cassetta-pre-push.XXXXXX")
     git worktree add --quiet --detach "$work" "$tip"
