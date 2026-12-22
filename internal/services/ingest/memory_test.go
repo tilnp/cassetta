@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
@@ -134,37 +135,75 @@ func TestRecomputingACompilationUsesFlatMemory(t *testing.T) {
 	})
 }
 
+// manyArtists are listens that each credit 1,000 artists of their own, in about 8 KiB; name formats an artist's number.
+func manyArtists(listens int, name string) []listen.Raw {
+	out := make([]listen.Raw, listens)
+	for i := range out {
+		artists := make([]string, 1000)
+		for j := range artists {
+			artists[j] = fmt.Sprintf(name, i*1000+j)
+		}
+		out[i] = rawListen(int64(i+1), name, strings.Join(artists, ", "), "T")
+	}
+	return out
+}
+
+// flatHeapOfArtists is flatHeap for listens of manyArtists: 5 of them, then 50. The caches are lowered to 2,000 entries.
+func flatHeapOfArtists(t *testing.T, seed, work func(t *testing.T, f fixture, listens int)) {
+	t.Helper()
+	peak := func(listens int) uint64 {
+		f := newFixture(t)
+		f.svc.maxCached = 2000
+		seed(t, f, listens)
+		return peakHeap(func() { work(t, f, listens) })
+	}
+	small, large := peak(5), peak(50)
+	t.Logf("peak heap: %d KiB with 5 listens, %d KiB with 50", small>>10, large>>10)
+	if large > small+heapTolerance {
+		t.Fatalf("the peak heap grows with the artists: %d KiB with 5,000, %d KiB with 50,000", small>>10, large>>10)
+	}
+}
+
 // A batch's caches don't grow with the artists its listens credit: one name of 10 KiB can list over a thousand, so the
 // bytes of a batch don't bound them. Both spellings: the second also queues every artist.
 func TestABatchOfManyArtistsUsesFlatMemory(t *testing.T) {
-	batch := func(listens int, name string) []listen.Raw {
-		out := make([]listen.Raw, listens)
-		for i := range out {
-			artists := make([]string, 1000)
-			for j := range artists {
-				artists[j] = fmt.Sprintf(name, i*1000+j)
+	flatHeapOfArtists(t, func(*testing.T, fixture, int) {}, func(t *testing.T, f fixture, listens int) {
+		for _, name := range []string{"a%d", "A%d"} {
+			if _, err := f.svc.IngestBatch(t.Context(), 1, listen.OriginExport, manyArtists(listens, name)); err != nil {
+				t.Error(err)
 			}
-			out[i] = rawListen(int64(i+1), name, strings.Join(artists, ", "), "T")
 		}
-		return out
-	}
-	peaks := map[int]uint64{}
-	for _, listens := range []int{5, 40} {
-		f := newFixture(t)
-		f.svc.maxCached = 2000
-		peaks[listens] = peakHeap(func() {
-			for _, name := range []string{"a%d", "A%d"} {
-				if _, err := f.svc.IngestBatch(t.Context(), 1, listen.OriginExport, batch(listens, name)); err != nil {
-					t.Error(err)
-				}
+		wantCounts(t, f, listens*1000, listens*1000)
+	})
+}
+
+// Nor does what a removal has to clean up and to queue.
+func TestRemovingManyArtistsUsesFlatMemory(t *testing.T) {
+	flatHeapOfArtists(t, func(t *testing.T, f fixture, listens int) {
+		f.ingest(t, 1, listen.OriginExport, manyArtists(listens, "a%d")...)
+	}, func(t *testing.T, f fixture, listens int) {
+		ids := make([]int64, listens)
+		for i := range ids {
+			ids[i] = int64(i + 1)
+		}
+		if err := f.store.Write(t.Context(), func(tx persistence.Tx) error {
+			n, err := f.svc.RemoveTx(t.Context(), tx, ids)
+			if n != listens {
+				t.Errorf("removed %d, want %d", n, listens)
 			}
-		})
-		if got := sqlStrings(t, f.db, "SELECT (SELECT COUNT(*) FROM artists) || ' ' || (SELECT COUNT(*) FROM stale_entities)"); got[0] != fmt.Sprintf("%d %[1]d", listens*1000) {
-			t.Fatalf("artists and queued values: %s, want %d of each", got[0], listens*1000)
+			return err
+		}); err != nil {
+			t.Error(err)
 		}
-	}
-	t.Logf("peak heap: %d KiB with 5 listens, %d KiB with 40", peaks[5]>>10, peaks[40]>>10)
-	if peaks[40] > peaks[5]+heapTolerance {
-		t.Fatalf("the peak heap grows with the artists: %d KiB with 5,000, %d KiB with 40,000", peaks[5]>>10, peaks[40]>>10)
+		wantCounts(t, f, 0, listens*1000+listens) // their tracks too
+	})
+}
+
+// wantCounts checks how many artists are stored and how many values are queued.
+func wantCounts(t *testing.T, f fixture, artists, queued int) {
+	t.Helper()
+	got := sqlStrings(t, f.db, "SELECT (SELECT COUNT(*) FROM artists) || ' ' || (SELECT COUNT(*) FROM stale_entities)")
+	if want := fmt.Sprintf("%d %d", artists, queued); got[0] != want {
+		t.Errorf("artists and queued values: %s, want %s", got[0], want)
 	}
 }

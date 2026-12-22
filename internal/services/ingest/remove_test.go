@@ -45,7 +45,14 @@ func (f fixture) remove(t *testing.T, ids ...int64) (int, error) {
 // TestRemoveTx: removing listens deletes what only they used (with keys and MBIDs), queues the display names
 // and compilation flags they counted for, drops the MBIDs no listen carries any more, and leaves no invariant violation (ADR-0017).
 func TestRemoveTx(t *testing.T) {
+	t.Run("cleaned up once", func(t *testing.T) { testRemoveTx(t, maxCachedEntries) })
+	t.Run("cleaned up after every listen", func(t *testing.T) { testRemoveTx(t, 1) })
+}
+
+func testRemoveTx(t *testing.T, maxCached int) {
+	t.Helper()
 	f := newFixture(t)
+	f.svc.maxCached = maxCached
 	mapped := rawListen(3, "c", "RÖYKSOPP", "EPLE")
 	mapped.Mapping.RecordingMBID = mbidRec
 	f.ingest(t, 1, listen.OriginExport,
