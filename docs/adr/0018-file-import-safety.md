@@ -149,3 +149,16 @@ in a sync, which share the decoder (`listen.DecodeLB`).
   one line per import, and per page of a sync, with their number and how many are only over the limit; never their
   content.
 - The owner's export has none over the limit: 65,848 listens, the largest submitted part 1,846 bytes.
+
+## Amendment (2026-12-22): bounded work and memory
+
+The line and batch limits bounded what a batch holds, not what it then computed: a batch that spelled an entity another
+way read every spelling of it into memory to recount its display name (ADR-0010), so an export that spells one track
+400,000 ways, 10 KiB each and within every limit, took gigabytes. Now:
+
+- **A display name is picked in SQL** (`GROUP BY` the spelling, the winner first, `LIMIT 1`): one row comes back.
+- **SQLite sorts in a temp file.** The driver is built with `SQLITE_TEMP_STORE=1` and `temp_store` is left at its default (a
+  test pins both). Measured: a `GROUP BY` over 100,000 spellings of 9.9 KB wrote a 945 MiB file, the process's peak
+  memory at 32 MiB. The file goes to `SQLITE_TMPDIR` when that is set, else to `/var/tmp`, `/usr/tmp` or `/tmp`.
+- **A pass checks for a shutdown every 256 lines or 256 KiB read**, whichever comes first: 256 lines alone may be 256 MiB,
+  minutes of decoding.

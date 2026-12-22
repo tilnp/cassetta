@@ -4289,12 +4289,11 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       with dense mappings ran on for 105 s after a shutdown (under -race), past Docker's 10 s of grace. It checks every
       256 KiB read too. Tests: `TestWalkStopsAmongLongLinesWhenCanceled` (failed before),
       `TestAShutdownEndsAnImportOfDenseLines` (the ingest pass, a pin).
-- [ ] 5a. The display-name winner picked in SQL (`GROUP BY` the spelling, `LIMIT 1`, ties as today), tracks first. Before it:
-      check that SQLite sorts in a temp file and not in memory (`temp_store`, the compile option, the DSN, the modernc
-      default; owner, 2026-12-22); if in memory, stop and ask. Tests (`ingest/names_test.go`): the ties; and flat
-      memory: imports with 400 and with 3,200 spellings of about 10 KiB, the peak live heap (`runtime.GC`, then
-      `ReadMemStats`, in a loop) less than 8 MiB apart. Fails today (about 27 MiB apart).
-- [ ] 5b. The same for releases. 5c. The same for credited names.
+- [x] 5a to 5c. The display-name winner picked in SQL (`GROUP BY` the spelling, `LIMIT 1`, ties as before) for tracks, releases
+      and credited names: one method, `WinningSpelling`. SQLite's temp storage was checked first (below); a test pins it
+      (`TestSortsSpillToDisk`). Tests: the ties (`TestWinningSpelling`) and flat memory
+      (`TestRecountingANameUsesFlatMemory`): with 400 and with 3,200 spellings of about 9 KiB, the peak live heap
+      (`runtime.GC`, then `ReadMemStats`, in a loop) went from 4.5 and 31 MiB to 1 MiB for both.
 - [ ] 5d. The same for album artists, through an SQL function that is a thin wrapper around the Go credit split, no second
       implementation of the rules (owner, 2026-12-22). Test too: it equals the Go function on every case of
       `resolve.golden`.

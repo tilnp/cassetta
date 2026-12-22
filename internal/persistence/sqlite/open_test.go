@@ -64,6 +64,24 @@ func TestPragmasOnEveryPooledConnection(t *testing.T) {
 	}
 }
 
+// Large sorts go to a temp file, never to memory (ADR-0018): picking a name sorts all its spellings, gigabytes in the
+// worst import. temp_store 0 is the compiled default, and SQLITE_TEMP_STORE=1 makes that a file.
+func TestSortsSpillToDisk(t *testing.T) {
+	db := openTemp(t)
+	for name, pool := range map[string]*sql.DB{"writer": db.Write, "reader": db.Read} {
+		var store, fileByDefault int
+		if err := pool.QueryRowContext(t.Context(), "PRAGMA temp_store").Scan(&store); err != nil {
+			t.Fatal(err)
+		}
+		if err := pool.QueryRowContext(t.Context(), "SELECT sqlite_compileoption_used('TEMP_STORE=1')").Scan(&fileByDefault); err != nil {
+			t.Fatal(err)
+		}
+		if store != 0 || fileByDefault != 1 {
+			t.Errorf("%s: temp_store %d, TEMP_STORE=1 compiled in: %d; want 0 and 1, temp files", name, store, fileByDefault)
+		}
+	}
+}
+
 func TestReadPoolIsQueryOnly(t *testing.T) {
 	db := openTemp(t)
 	if _, err := db.Read.ExecContext(t.Context(), "CREATE TABLE t (x)"); err == nil {
