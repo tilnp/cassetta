@@ -18,6 +18,8 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/importexport"
 )
 
@@ -115,6 +117,9 @@ func TestUploadIsStreamedNotValidated(t *testing.T) {
 	st := u.state()
 	if rec.Code != http.StatusAccepted || rec.Header().Get("Location") != "/api/imports/7" {
 		t.Fatalf("got %d %q %s", rec.Code, rec.Header().Get("Location"), rec.Body.String())
+	}
+	if c := rec.Header().Get("Connection"); c != "" {
+		t.Fatalf("Connection: %q after a body read to its end, want it kept", c)
 	}
 	if st.calls != 1 || st.before != 0 || st.got != len(data) || st.err != nil || !st.confirm {
 		t.Fatalf("Start: %+v; want 1 call, nothing read before it, all %d bytes by it, confirmed", st, len(data))
@@ -410,5 +415,60 @@ func TestAnUploadCutOffInItsMagicBytes(t *testing.T) {
 				t.Fatalf("request line %v, want info, aborted, status 0", request)
 			}
 		})
+	}
+}
+
+// An upload refused before its body is read to its end is answered at once and its connection closed, however little is
+// left: net/http would wait for the rest first (up to 256 KiB, until the read deadline), so a client that stalls got no
+// answer and held a shutdown up (ADR-0018). The real service, each refusal on a connection of its own.
+func TestARefusedUploadIsAnsweredAtOnce(t *testing.T) {
+	_, store, _, lock := settingsFixture(t)
+	svc := importexport.NewService(store, nil, lock, importexport.Options{TmpDir: t.TempDir()})
+	url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: svc}), 10*time.Second)
+	refused := func(name, want string, r *http.Request) {
+		t.Run(name, func(t *testing.T) {
+			if got := overAndStall(t, url, r, 4); !strings.Contains(got, want) {
+				t.Errorf("answered %q, want %s", got, want)
+			}
+		})
+	}
+	guest := newReq(t, http.MethodPost, "/api/imports", nil)
+	guest.Header.Set(api.CSRFHeader, "1")
+	guest.Header.Set("Content-Type", "application/zip")
+	refused("not signed in", " 401 ", guest)
+	refused("another media type", " 415 ", upload(t, "", "text/plain", nil))
+	refused("no account", " 409 ", upload(t, "", "application/zip", nil))
+	if _, err := store.CreateAccount(t.Context(), "alice", true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	refused("no zip", " 400 ", upload(t, "", "application/zip", nil))
+}
+
+// closingAccounts is a store in whose account lookup the service's Close begins: after Start was let in, before its
+// first read.
+type closingAccounts struct {
+	*sqlite.Store
+	svc **importexport.Service
+}
+
+func (c closingAccounts) CurrentAccount(ctx context.Context) (persistence.Account, error) {
+	go (*c.svc).Close()
+	time.Sleep(20 * time.Millisecond) // Close has begun
+	return c.Store.CurrentAccount(ctx)
+}
+
+// A shutdown that begins just before the upload's first read ends it at once too, whatever the client does.
+func TestAShutdownBeforeTheFirstRead(t *testing.T) {
+	_, store, _, lock := settingsFixture(t)
+	if _, err := store.CreateAccount(t.Context(), "alice", true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for range 20 { // the reads and Close race
+		var svc *importexport.Service
+		svc = importexport.NewService(closingAccounts{store, &svc}, nil, lock, importexport.Options{TmpDir: t.TempDir()})
+		url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: svc}), 10*time.Second)
+		if got := overAndStall(t, url, upload(t, "", "application/zip", nil), 4); !strings.Contains(got, " 503 ") {
+			t.Fatalf("answered %q, want the 503", got)
+		}
 	}
 }

@@ -100,6 +100,11 @@ func (s *Service) untilClose(body io.Reader) (r io.Reader, stop func()) {
 		case <-s.quit:
 			b.Interrupt()
 		case <-done:
+			select {
+			case <-s.quit: // both were ready: the body still has to be told, or its client holds the answer up
+				b.Interrupt()
+			default:
+			}
 		}
 	}()
 	return closingReader{r: body, quit: s.quit}, func() {
