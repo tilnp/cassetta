@@ -91,6 +91,8 @@ when "enough" bugs were found.
 - Concurrency: single writer, sync vs. import vs. Apply overlap, cancellation, goroutine leaks, data races.
 - Merges: every UNIQUE/PK collision rule (ADR-0011); edits survive rebuild (ADR-0028).
 - Resources: bounded memory, closed files/rows/bodies, timeouts on outbound HTTP.
+  Deadlines: the one for a final write (a job's outcome) starts right before it, never before follow-up work that can
+  use it up.
 - Frontend: every view state handled; no unescaped HTML; API errors surfaced, not swallowed.
 
 ### Rules
