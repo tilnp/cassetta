@@ -4119,7 +4119,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
       `TestPrePushReusesNodeModules`.
 - [x] A commit pushed as a branch and as an annotated tag is checked once (minor, 85). Test:
       `TestPrePushChecksEachTipOnce`.
-- [ ] Only the tip of each pushed ref is checked, not every commit in the range: pinned by a test, and said so in the
+- [x] Only the tip of each pushed ref is checked, not every commit in the range: pinned by a test, and said so in the
       ADR amendment and the docs (minor, 80).
 - [ ] The hook tests pass with a temp directory behind a symlink, macOS's default (minor, 85).
 - [ ] Tests for behaviours whose removal no test noticed (minor, 75): each freshness condition, the `GIT_*` variables,

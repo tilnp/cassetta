@@ -215,7 +215,7 @@ func (p *prePush) assertCleanedUp(t *testing.T) {
 	}
 }
 
-// TestPrePushChecksThePushedCommits: .githooks/pre-push runs `make check` on a clean checkout of each pushed commit
+// TestPrePushChecksThePushedCommits: .githooks/pre-push runs `make check` on a clean checkout of each pushed ref's tip
 // (a temporary git worktree), not on the working tree, and blocks the push when it fails (ADR-0023). Finding A14b
 // (the hook checked the working tree), and A14a's push half (cfcheck read the working tree).
 func TestPrePushChecksThePushedCommits(t *testing.T) {
@@ -412,6 +412,27 @@ func TestPrePushIsReadWholeBeforeItRuns(t *testing.T) {
 	p.commit(t, "edit the hook", map[string]string{"gate.sh": "echo 'echo the edit ran >&2; exit 3' >> '" + copied + "'\n"})
 	if out, err := p.push(t, "main"); err != nil {
 		t.Fatalf("push: %v\n%s", err, out)
+	}
+	p.assertCleanedUp(t)
+}
+
+// TestPrePushChecksOnlyTheTip: the gate checks the commit each pushed ref points to, not every commit in the range
+// (ADR-0023): a push of a commit that fails and the one that fixes it passes, with one check, on the tip.
+func TestPrePushChecksOnlyTheTip(t *testing.T) {
+	p := newPrePush(t)
+	gitIn(t, p.repo, "push", "-q", "--no-verify", "origin", "main")
+	p.commit(t, "break", map[string]string{"BROKEN": "x\n"})
+	p.commit(t, "fix", map[string]string{"BROKEN": ""})
+	out, err := p.push(t, "main")
+	if err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	tip := strings.TrimSpace(gitOut(t, p.repo, "rev-parse", "--short", "HEAD"))
+	if n := strings.Count(out, "pre-push: make check on "); n != 1 || !strings.Contains(out, "make check on "+tip+" ") {
+		t.Errorf("%d checks, want one, on the tip %s:\n%s", n, tip, out)
+	}
+	if got := len(p.makeDirs(t)); got != 1 {
+		t.Errorf("make check ran %d times, want 1", got)
 	}
 	p.assertCleanedUp(t)
 }

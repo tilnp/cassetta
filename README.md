@@ -35,7 +35,7 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 
 ```bash
 git clone git@github.com:tilnp/cassetta.git && cd cassetta
-make hooks      # use the repo's git hooks: pre-commit checks (no file over 1 MiB or binary), Conventional Commit messages, make check before a push (on a clean checkout of each pushed commit)
+make hooks      # use the repo's git hooks: pre-commit checks (no file over 1 MiB or binary), Conventional Commit messages, make check before a push (on a clean checkout of each pushed ref's tip)
 make check      # everything that must pass before a push (the pre-push hook runs it and blocks a failing push)
 ```
 

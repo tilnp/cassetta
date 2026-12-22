@@ -120,7 +120,7 @@ make bench        # 1M synthetic listens (internal/bench, tag bench): ingest flo
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
 make go-build     # compile every Go package, executables into bin/ (a bare `go build ./cmd/...` writes ./cassetta)
-make hooks        # once per clone: use .githooks (pre-commit checks, no file over 1 MiB or binary; Conventional Commits; pre-push runs make check on a clean worktree of each pushed commit)
+make hooks        # once per clone: use .githooks (pre-commit checks, no file over 1 MiB or binary; Conventional Commits; pre-push runs make check on a clean worktree of each pushed ref's tip)
 go test ./internal/version -run TestStringDefaultsToDev      # one Go test
 (cd web && npx vitest run src/App.test.tsx)                    # one web test file
 go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...   # pinned Go tools (tools/go.mod); not ./..., which reaches web/node_modules
@@ -136,7 +136,7 @@ its input exclusions are in `.graphifyignore`.)
 
 - **Workflow** (ADR-0026): branch per milestone (`feat/m1-walking-skeleton`, …), never commit on `main`.
   Conventional Commits, one concern each. `make check` passes before every push; the pre-push hook runs it on a
-  clean checkout (a temporary `git worktree`) of each pushed commit, not on the working tree, and blocks a failing
+  clean checkout (a temporary `git worktree`) of each pushed ref's tip, not on the working tree, and blocks a failing
   push (the only exception is a draft `WIP:` PR for blocked work, pushed with
   `git push --no-verify`, see Session scope). One PR per milestone by default, with `gh`, opened when the milestone is
   complete; then **pause** for the owner's review. A milestone that would exceed 80 commits is split by slice into
@@ -200,7 +200,7 @@ its input exclusions are in `.graphifyignore`.)
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound only through `internal/outbound` (https, allowlisted host, default port, public address checked after DNS, no env proxy, redirects re-checked); fake servers only in `e2e` builds; no secrets/PII in logs; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version + startup jobs done, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed commit (until CI in R1); plain `.githooks`; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx; details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
 | 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
