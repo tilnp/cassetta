@@ -4102,7 +4102,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
 
 - [x] The gate's lint waits for another golangci-lint run instead of failing after 5 s (major, 80). Test:
       `internal/buildtest/golangci_test.go` holds golangci-lint's lock for 8 s.
-- [ ] Pre-commit runs on bash 3.2, macOS's default (owner decision, 2026-12-22): a `read -d ''` loop instead of
+- [x] Pre-commit runs on bash 3.2, macOS's default (owner decision, 2026-12-22): a `read -d ''` loop instead of
       `mapfile -d` (major, 95). Test: a lint of the hooks and scripts for bash 4 constructs, in `make check`.
 - [ ] Pre-push runs on bash 3.2: no empty array expanded under `set -u` (major, 90). Test: `make hooks-bash32`, the
       hook tests in a bash 3.2 container, part of `make docker-test`.
@@ -4139,7 +4139,6 @@ Handoff (2026-12-22):
   `CASSETTA_*` fix broke `make docker-test`'s smoke (fixed before the PR). Every push since the hook change ran
   `make check` in a clean worktree: the first with `npm ci`, the rest with copied `node_modules`.
 - **Review:** none run in this session, on the owner's instruction (no `/code-review`, no `/security-review`).
-- **Note:** the pre-commit hook now needs bash 4.4 or later (`mapfile -d ''`); the hooks already needed bash.
 - **PR:** [#16](https://github.com/tilnp/cassetta/pull/16), 13 commits with this one, under the 80 limit.
 - **Next:** the owner's review of this PR; then PR 3, `fix/job-finalization`, from `main`.
 - **Open questions:** none.
