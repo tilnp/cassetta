@@ -3983,7 +3983,7 @@ Slices:
       the feat. parser only, not to tag groups) and ADR-0012: `［］` is a bracket already, `【】` and `〔〕` are new.
       Every place that knows the bracket set is in `internal/domain/keys/feat.go` (`bracketAt`, `scanInline`,
       `opensBefore`, `groupList.get`); `title.go`'s tag groups stay ASCII. docs/schema.md: no change.
-- [ ] The guest-API test runs its listens in chunks of at most 25 (the guest's top-list cap with `guest_show_more`),
+- [x] The guest-API test runs its listens in chunks of at most 25 (the guest's top-list cap with `guest_show_more`),
       so new forms don't push entries past the cap. Test: `TestStatsFeatFormsNeverNameAHiddenArtistToGuests` stays
       green with every entry listed per chunk. No behaviour change.
 - [ ] CJK brackets: `【feat. X】`, `〔ft. X〕`, unclosed `【feat. X`, `【feat. A】feat. X`, `feat.【X】`, nested in
