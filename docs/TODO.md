@@ -4074,9 +4074,11 @@ recipe):
       today. Done: green (`TestPrePushIsReadWholeBeforeItRuns`; the body is one function called on the last line).
 - [x] Pushing a deletion (`git push origin :x`) runs no checks; a push of several refs checks each tip once.
       Done: green (`TestPrePushChecksEachTipOnce`).
-- [ ] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with
+- [x] Pre-commit with `-z`: `internal/buildtest/precommit_test.go` with a staged name with a space, one with
       non-ASCII characters, one starting with `:(` and `web/--write`; each is checked as a path by the reference, Go
-      and web checks (stub `make`, `go`, `npx`, `npm` record their arguments). Fails today.
+      and web checks (stub `make`, `go`, `npx`, `npm` record their arguments). Fails today. Done: green
+      (`TestPreCommitChecksNamesAsPaths`); web paths reach prettier and eslint as `./name`, and a `git grep` error
+      fails the hook instead of passing as no match.
 - [ ] Pre-commit and a type change: a tracked symlink replaced by a 2 MiB binary file, staged alone, is refused.
       Fails today.
 - [ ] `docker-test.sh`: the check that `serve` refuses to start without the admin hash runs the container detached

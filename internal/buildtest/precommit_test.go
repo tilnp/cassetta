@@ -143,3 +143,90 @@ func TestPreCommitRejectsLargeOrBinaryFiles(t *testing.T) {
 		})
 	}
 }
+
+// TestPreCommitChecksNamesAsPaths: .githooks/pre-commit reads the staged names with -z and passes each one on as
+// a path: a name with a space, one with non-ASCII characters (which core.quotePath quotes in plain output), one that
+// starts with ":(" (pathspec magic) and web/--write (an option, if it reached prettier bare) are each searched for
+// the predecessor reference and reach the Go and web checks. Stub make, go, npx and npm record their arguments.
+func TestPreCommitChecksNamesAsPaths(t *testing.T) {
+	hook, err := filepath.Abs(filepath.Join("..", "..", ".githooks", "pre-commit"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := []byte("see lb-" + "wrapped\n")
+	const nonASCII = "\u00fcber"
+	stageLiteral := func(t *testing.T, repo string, files map[string][]byte) {
+		t.Helper()
+		for name, data := range files {
+			writeIn(t, repo, name, data)
+			gitIn(t, repo, "--literal-pathspecs", "add", "--", name)
+		}
+	}
+	run := func(t *testing.T, files map[string][]byte) (out string, calls []string, err error) {
+		t.Helper()
+		repo, stubs := t.TempDir(), t.TempDir()
+		gitIn(t, repo, "init", "-q")
+		stageLiteral(t, repo, files)
+		log := filepath.Join(stubs, "calls")
+		for _, name := range []string{"make", "go", "npx", "npm"} {
+			stub := "#!/usr/bin/env bash\n{ printf '%s' " + name + "; printf ' [%s]' \"$@\"; echo; } >> '" + log + "'\n"
+			if err := os.WriteFile(filepath.Join(stubs, name), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
+				t.Fatal(err)
+			}
+		}
+		cmd := exec.CommandContext(t.Context(), hook)
+		cmd.Dir = repo
+		cmd.Env = append(isolatedEnv(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+		b, err := cmd.CombinedOutput()
+		data, readErr := os.ReadFile(log) //nolint:gosec // a file in the test's temp dir
+		if readErr == nil {
+			calls = strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+		}
+		return string(b), calls, err
+	}
+
+	for _, name := range []string{"a b.txt", nonASCII + ".txt", ":(boom).txt", "web/--write"} {
+		t.Run("the reference in "+name, func(t *testing.T) {
+			out, _, err := run(t, map[string][]byte{name: ref})
+			if err == nil || !strings.Contains(out, "forbidden reference found") {
+				t.Errorf("hook error = %v, want the reference found\n%s", err, out)
+			}
+		})
+	}
+
+	for _, name := range []string{"a b.go", nonASCII + ".go", ":(boom).go"} {
+		t.Run("Go checks for "+name, func(t *testing.T) {
+			out, calls, err := run(t, map[string][]byte{name: []byte("package x\n")})
+			if err != nil {
+				t.Fatalf("hook: %v\n%s", err, out)
+			}
+			want := []string{
+				"make [-s] [web/dist/index.html]",
+				"go [tool] [-modfile=tools/go.mod] [golangci-lint] [fmt] [--diff]",
+				"go [tool] [-modfile=tools/go.mod] [golangci-lint] [run] [./cmd/...] [./internal/...]",
+			}
+			if strings.Join(calls, "\n") != strings.Join(want, "\n") {
+				t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))
+			}
+		})
+	}
+
+	t.Run("web checks", func(t *testing.T) {
+		code := []byte("export {};\n")
+		out, calls, err := run(t, map[string][]byte{
+			"web/a b.ts": code, "web/" + nonASCII + ".ts": code, "web/:(boom).ts": code, "web/--write": code,
+		})
+		if err != nil {
+			t.Fatalf("hook: %v\n%s", err, out)
+		}
+		// In git's path order: '-' < ':' < 'a' < non-ASCII.
+		want := []string{
+			"npx [prettier] [--check] [--ignore-unknown] [./--write] [./:(boom).ts] [./a b.ts] [./" + nonASCII + ".ts]",
+			"npx [eslint] [--max-warnings=0] [--no-warn-ignored] [./:(boom).ts] [./a b.ts] [./" + nonASCII + ".ts]",
+			"npm [run] [-s] [typecheck]",
+		}
+		if strings.Join(calls, "\n") != strings.Join(want, "\n") {
+			t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))
+		}
+	})
+}

@@ -3,8 +3,10 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-staged=$(git diff --cached --name-only --diff-filter=ACMR)
-[ -z "$staged" ] && exit 0
+# The staged names, read with -z: any name (spaces, non-ASCII characters that core.quotePath would quote, a leading
+# ":(" that is pathspec magic, a leading "-") is used as it is, one array element each.
+mapfile -d '' staged < <(git diff --cached --name-only -z --diff-filter=ACMR)
+((${#staged[@]})) || exit 0
 
 # Large or binary files (owner decision, 2026-12-07; build output was committed once): a staged blob over 1 MiB, or
 # one with a NUL byte anywhere, is rejected. The allowlist names binary files that may be committed; the size limit
@@ -35,24 +37,37 @@ if ((rejected)); then
 fi
 
 pattern='lb[-]wrapped|listenbrainz[-]wrapped'
-if echo "$staged" | grep -iE "$pattern" || git grep --cached -nIiE "$pattern" -- $staged; then
+if printf '%s\n' "${staged[@]}" | grep -iE "$pattern"; then
   echo "pre-commit: forbidden reference found (see above)"; exit 1
 fi
+# git grep exits 0 on a match, 1 on none, anything else on an error, which must not pass as no match.
+rc=0
+git --literal-pathspecs grep --cached -nIiE "$pattern" -- "${staged[@]}" || rc=$?
+case $rc in
+  0) echo "pre-commit: forbidden reference found (see above)"; exit 1 ;;
+  1) ;;
+  *) echo "pre-commit: git grep failed ($rc)"; exit 1 ;;
+esac
 
-if echo "$staged" | grep -qE '\.go$|(^|/)go\.(mod|sum)$|^\.golangci\.yml$'; then
+go_staged=0 web=() code=()
+for f in "${staged[@]}"; do
+  [[ "$f" =~ \.go$|(^|/)go\.(mod|sum)$|^\.golangci\.yml$ ]] && go_staged=1
+  if [[ "$f" == web/* ]]; then
+    web+=("./${f#web/}") # ./: a name that starts with "-" is a path, not an option
+    [[ "$f" =~ \.(ts|tsx|js|jsx)$ ]] && code+=("./${f#web/}")
+  fi
+done
+
+if ((go_staged)); then
   make -s web/dist/index.html # the Go code embeds the web bundle
   go tool -modfile=tools/go.mod golangci-lint fmt --diff
   go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...
 fi
 
-web=$(echo "$staged" | grep -E '^web/' | sed 's|^web/||' || true)
-if [ -n "$web" ]; then
+if ((${#web[@]})); then
   cd web
-  # shellcheck disable=SC2086 # one path per line, none with spaces
-  npx prettier --check --ignore-unknown $web
-  code=$(echo "$web" | grep -E '\.(ts|tsx|js|jsx)$' || true)
-  # shellcheck disable=SC2086
+  npx prettier --check --ignore-unknown "${web[@]}"
   # --no-warn-ignored: a staged file eslint.config.js ignores (the generated src/api/schema.d.ts) is no warning
-  [ -n "$code" ] && npx eslint --max-warnings=0 --no-warn-ignored $code
+  if ((${#code[@]})); then npx eslint --max-warnings=0 --no-warn-ignored "${code[@]}"; fi
   npm run -s typecheck
 fi
