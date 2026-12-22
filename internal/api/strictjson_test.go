@@ -1,9 +1,12 @@
 package api_test
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -21,7 +24,7 @@ func strictChain(t testing.TB, limit int64) http.Handler {
 		t.Fatal(err)
 	}
 	ew := api.NewErrorWriter(nil)
-	return api.RequestID(api.StrictJSON(limit, ew)(v.Middleware(echo)))
+	return api.RequestID(api.StrictJSON(t.Context(), limit, ew)(v.Middleware(echo)))
 }
 
 func TestStrictJSON(t *testing.T) {
@@ -288,4 +291,34 @@ func TestStrictJSONChecksEveryJSONContentType(t *testing.T) {
 			})
 		}
 	}
+}
+
+// readerFunc is a body whose every read is the function's.
+type readerFunc func(p []byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+// A body that ends just as the server begins to stop is the 503 of one still being received (ADR-0020), never an aborted
+// request; a read that fails with the server running stays the 400 "read".
+func TestStrictJSONAtAShutdown(t *testing.T) {
+	stopping, stop := context.WithCancel(t.Context())
+	defer stop()
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Stopping: stopping})
+	post := func(read readerFunc) *httptest.ResponseRecorder {
+		r := jsonPost(t, "/api/session", "")
+		r.Body, r.ContentLength = io.NopCloser(read), -1
+		return serve(t, h, r)
+	}
+	rec := post(func([]byte) (int, error) { return 0, os.ErrDeadlineExceeded })
+	if got := problemFields(t, rec); rec.Code != http.StatusBadRequest || !slices.Equal(got, []string{":read"}) {
+		t.Fatalf("a read that failed: %d %v, want the 400 read", rec.Code, got)
+	}
+	rec = post(func(p []byte) (int, error) {
+		stop()
+		return copy(p, `{"password":"right"}`), io.EOF
+	})
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("a body that ended as the server stopped: %d, want 503", rec.Code)
+	}
+	decodeProblem(t, rec.Header(), rec.Body.Bytes())
 }

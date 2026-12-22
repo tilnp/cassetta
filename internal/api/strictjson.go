@@ -2,11 +2,14 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
@@ -18,14 +21,19 @@ const MaxBodyBytes int64 = 1 << 20
 // StrictJSON reads each request body under a cap (over it: 413) and, for JSON, requires exactly one valid value
 // (invalid: 400 "parse"; anything after it: 400 "trailingData"). The body is then handed on unchanged. Unknown fields
 // are rejected by request validation: every request-body object schema sets additionalProperties: false (ADR-0020).
-func StrictJSON(limit int64, ew *ErrorWriter) func(http.Handler) http.Handler {
+// Once stopping is done (the server is shutting down), a body still being received is a 503 at once.
+func StrictJSON(stopping context.Context, limit int64, ew *ErrorWriter) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Body == nil || r.Body == http.NoBody {
 				next.ServeHTTP(w, r)
 				return
 			}
-			data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+			data, err := readBody(stopping, w, r.Body, limit)
+			if errors.Is(err, errs.ErrUnavailable) {
+				ew.Write(w, r, err)
+				return
+			}
 			if err != nil {
 				var mbe *http.MaxBytesError
 				if errors.As(err, &mbe) {
@@ -47,6 +55,24 @@ func StrictJSON(limit int64, ew *ErrorWriter) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// readBody reads body, at most limit bytes of it. When stopping is done before the body has ended, the read ends at once,
+// as one past the connection's read deadline, whether the client stalls or keeps sending, and the error is
+// errs.ErrUnavailable: no client holds a shutdown up (ADR-0020). So is that of a body that ends at that very moment: the
+// deadline may already have looked like a hang-up to net/http, which watches the connection from the body's end on.
+func readBody(stopping context.Context, w http.ResponseWriter, body io.ReadCloser, limit int64) ([]byte, error) {
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(stopping, func() {
+		defer close(interrupted)
+		_ = http.NewResponseController(w).SetReadDeadline(time.Now())
+	})
+	data, err := io.ReadAll(http.MaxBytesReader(w, body, limit))
+	if !stop() {
+		<-interrupted // it must not touch the connection after the handler
+		return nil, fmt.Errorf("api: shutting down: %w", errs.ErrUnavailable)
+	}
+	return data, err
 }
 
 // isJSON reports whether a body with this Content-Type is checked as JSON: whenever a validator or decoder could

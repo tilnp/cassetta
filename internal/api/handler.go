@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -30,7 +31,10 @@ type Options struct {
 	MaxUploadBytes    int64
 	UploadIdleTimeout time.Duration
 	UploadTimeout     time.Duration
-	SPA               fs.FS // the built frontend (web/dist); nil: unknown paths are 404
+	// Stopping is done once the server begins to shut down: request bodies still being received are then answered with a
+	// 503 (ADR-0020); nil: never. Uploads are the import service's to end (Close).
+	Stopping context.Context
+	SPA      fs.FS // the built frontend (web/dist); nil: unknown paths are 404
 }
 
 // NewHandler returns the complete HTTP handler: middleware around the router.
@@ -57,7 +61,11 @@ func NewHandler(opts Options) http.Handler {
 	// Innermost first; the request reaches them in the reverse order. The gate runs before the body is read; an
 	// upload skips StrictJSON.
 	validated := v.Middleware(Routed(mux))
-	h := StrictJSON(MaxBodyBytes, ew)(validated)
+	stopping := opts.Stopping
+	if stopping == nil {
+		stopping = context.Background()
+	}
+	h := StrictJSON(stopping, MaxBodyBytes, ew)(validated)
 	h = streamUploads(v, opts.uploadLimits(), ew, validated)(h)
 	h = gate.Middleware(h)
 	h = closeUnread(h)

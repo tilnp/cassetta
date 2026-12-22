@@ -148,13 +148,13 @@ func serve(stderr io.Writer) int {
 	tzSvc.OnChange(sched.Wake)
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
 	recountDone := recountLeftovers(ctx, rulesDone, ingestSvc, lock)
-	srv := api.NewHTTPServer(newHandler(cfg, logger, services{
+	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
 		viewer: periodSvc,
 	}), logger)
-	// Once the shutdown begins, an upload waiting for the job lock is answered (503) at once, and a running import
-	// or sync is interrupted: none holds the shutdown up.
+	// Once the shutdown begins, an upload waiting for the job lock is answered (503) at once, as a JSON body still being
+	// received is (newHandler's ctx), and a running import or sync is interrupted: none holds the shutdown up.
 	srv.RegisterOnShutdown(importSvc.Close)
 	srv.RegisterOnShutdown(func() { sched.Close(); syncSvc.Close() })
 	sched.Start()
@@ -262,8 +262,9 @@ type services struct {
 	viewer   api.ViewerService
 }
 
-// newHandler wires the services to the HTTP layer: the composition root (ADR-0002).
-func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handler {
+// newHandler wires the services to the HTTP layer: the composition root (ADR-0002). Once ctx is done, the server is
+// shutting down.
+func newHandler(ctx context.Context, cfg config.Config, logger *slog.Logger, svc services) http.Handler {
 	return api.NewHandler(api.Options{
 		Logger:         logger,
 		SecureCookies:  cfg.SecureCookies,
@@ -278,6 +279,7 @@ func newHandler(cfg config.Config, logger *slog.Logger, svc services) http.Handl
 		Syncs:          svc.syncs,
 		Stats:          svc.stats,
 		Viewer:         svc.viewer,
+		Stopping:       ctx,
 		SPA:            web.Dist(),
 	})
 }

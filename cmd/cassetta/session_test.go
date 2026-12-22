@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -207,5 +210,60 @@ func TestServeRepairsAnInvalidStoredZone(t *testing.T) {
 	waitForReady(t, addr, stderr)
 	if r := call(t, http.MethodGet, base+"/api/settings", cookie, ""); !strings.Contains(r.body, `"timezone":"Europe/Ljubljana"`) {
 		t.Fatalf("settings: %s", r.body)
+	}
+}
+
+// A JSON body still being received when serve is told to stop is answered at once with a 503, as an upload is (ADR-0020),
+// whether its client stalls or keeps sending; a body that was refused unread has its answer and holds nothing up
+// either. No sign-in is needed for any of them. Before, serve waited out its 8 s and exited 1.
+func TestServeAnswersAJSONBodyAtShutdown(t *testing.T) {
+	for _, c := range []struct {
+		name, request string
+		pause         time.Duration // between two bytes of the body
+		want          string
+	}{
+		{"stalled", "POST /api/session", time.Hour, " 503 "},
+		{"trickling", "POST /api/session", 20 * time.Millisecond, " 503 "},
+		{"refused", "PUT /api/settings/guest-access", time.Hour, " 401 "},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setServeEnv(t)
+			t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
+			addr, stderr, stopServe := startServe(t)
+			waitForReady(t, addr, stderr)
+			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			if _, err := fmt.Fprintf(conn, "%s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\n"+
+				"X-Cassetta-CSRF: 1\r\nContent-Length: 100000\r\n\r\n{", c.request, addr); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan struct{})
+			defer close(done)
+			go func() {
+				for {
+					select {
+					case <-done:
+						return
+					case <-time.After(c.pause):
+					}
+					if _, err := conn.Write([]byte(" ")); err != nil {
+						return
+					}
+				}
+			}()
+			time.Sleep(300 * time.Millisecond) // the body is being received
+			start := time.Now()
+			stopServe() // SIGTERM; fails unless serve exits 0
+			if took := time.Since(start); took > 3*time.Second {
+				t.Fatalf("serve took %v to stop", took)
+			}
+			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+			if status, err := bufio.NewReader(conn).ReadString('\n'); err != nil || !strings.Contains(status, c.want) {
+				t.Fatalf("the request got %q, %v; want%s", status, err, c.want)
+			}
+		})
 	}
 }

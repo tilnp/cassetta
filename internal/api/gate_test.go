@@ -104,7 +104,7 @@ func gated(t *testing.T, sessions api.SessionResolver, secure bool, logBuf *byte
 		t.Fatal(err)
 	}
 	g := api.NewGate(v, api.GateOptions{Sessions: sessions, SecureCookies: secure}, ew)
-	return api.RequestID(api.AccessLog(testLogger(logBuf))(g.Middleware(api.StrictJSON(api.MaxBodyBytes, ew)(v.Middleware(api.Routed(roleEcho))))))
+	return api.RequestID(api.AccessLog(testLogger(logBuf))(g.Middleware(api.StrictJSON(t.Context(), api.MaxBodyBytes, ew)(v.Middleware(api.Routed(roleEcho))))))
 }
 
 // withCookie adds a request cookie: its attributes don't travel in a request.

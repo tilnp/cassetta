@@ -275,7 +275,7 @@ func TestGuardViolationsFindsAnUnprotectedOperation(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := api.NewGate(v, api.GateOptions{Sessions: a.svc}, ew)
-	h := g.Middleware(api.StrictJSON(api.MaxBodyBytes, ew)(v.Middleware(api.Routed(roleEcho))))
+	h := g.Middleware(api.StrictJSON(t.Context(), api.MaxBodyBytes, ew)(v.Middleware(api.Routed(roleEcho))))
 	found := guardViolations(t, doc, h, a, "cassetta_session", nil)
 	if len(found) == 0 || !strings.Contains(strings.Join(found, "\n"), "GET /api/admin, no cookie: 200, want 401") {
 		t.Fatalf("an admin operation the gate thinks public: violations %q", found)
