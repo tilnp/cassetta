@@ -60,32 +60,6 @@ func streamUploads(v *Validator, l uploadLimits, ew *ErrorWriter, direct http.Ha
 	}
 }
 
-// unreadLinger is how long the server goes on reading the rest of a body after it has refused it: long enough for the
-// client to get the answer before the connection is cut, as net/http's own pause before such a cut.
-const unreadLinger = 500 * time.Millisecond
-
-// closeUnread ends the connection of a body that was refused before its end, instead of waiting for the rest. It marks
-// that of a streamed operation to be closed after the answer until its body has been read to its end (uploadBody takes
-// the mark back then): to keep the connection, net/http would wait for the rest before it sends a header, up to the read
-// deadline if the client stalls. And once any answer closes the connection (a JSON body over its cap does too), the
-// read deadline moves to unreadLinger from now: net/http still reads up to 256 KiB of the rest after the answer, which
-// would hold a shutdown up. It wraps the gate.
-func closeUnread(v *Validator) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if route, _, ok := v.FindRoute(r); ok && streamed(route) {
-				w.Header().Set("Connection", "close")
-			}
-			defer func() {
-				if w.Header().Get("Connection") == "close" {
-					_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(unreadLinger))
-				}
-			}()
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
 // checkMediaType refuses (415) a streamed body whose Content-Type is not one the operation declares.
 func checkMediaType(r *http.Request, route *routers.Route) error {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -108,12 +82,11 @@ var errUploadTimeout = fmt.Errorf("api: the upload took longer than its limit: %
 // (check), then the answer. net/http clears the read deadline itself then: its read after the body only watches for
 // the client going away.
 type uploadBody struct {
-	body   io.ReadCloser
-	rc     *http.ResponseController
-	header http.Header // the answer's
-	idle   time.Duration
-	check  time.Duration
-	end    time.Time
+	body  io.ReadCloser
+	rc    *http.ResponseController
+	idle  time.Duration
+	check time.Duration
+	end   time.Time
 
 	mu          sync.Mutex // never held during a read; guards what follows and the read deadline
 	done        bool       // the body has ended
@@ -122,7 +95,7 @@ type uploadBody struct {
 
 func newUploadBody(w http.ResponseWriter, body io.ReadCloser, l uploadLimits) *uploadBody {
 	return &uploadBody{
-		body: http.MaxBytesReader(w, body, l.max), rc: http.NewResponseController(w), header: w.Header(),
+		body: http.MaxBytesReader(w, body, l.max), rc: http.NewResponseController(w),
 		idle: l.idle, check: l.check, end: time.Now().Add(l.total),
 	}
 }
@@ -139,7 +112,6 @@ func (u *uploadBody) Read(p []byte) (int, error) {
 		u.mu.Lock()
 		defer u.mu.Unlock()
 		u.done = true
-		u.header.Del("Connection") // nothing is left unread (closeUnread)
 		_ = u.rc.SetWriteDeadline(time.Now().Add(u.check + WriteTimeout))
 	}
 	return n, err

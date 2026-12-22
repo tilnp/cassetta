@@ -131,7 +131,7 @@ percent-decoded is a 400 naming it (rule `utf8`): the validator's pattern and en
 characters, and the generated binder would pass the bytes on.
 
 Outermost first: request id → security headers (CSP, `nosniff`, referrer and opener policies, HSTS when secure
-cookies are on; ADR-0020) → access log → recover → **the gate** → strict body (1 MiB cap → 413; JSON must be exactly
+cookies are on; ADR-0020) → access log → recover → unread bodies → **the gate** → strict body (1 MiB cap → 413; JSON must be exactly
 one value, else 400) → request validation → router. Unknown JSON fields fail validation because every request-body
 object schema sets `additionalProperties: false`, which a spec lint test enforces. Headers are set before the handler
 runs, so errors and panics carry them too. The export upload (`POST /api/imports`) is streamed instead: after the
@@ -139,6 +139,10 @@ gate it skips the strict body, its `Content-Length` and size are checked against
 validation checks its media type (415) and query but never reads the body (kin-openapi would read it whole, and
 decompress a zip). Each read moves the connection's deadlines (`uploadBody`), so a large upload outlives the
 server's fixed timeouts, up to an absolute limit (ADR-0018).
+
+Between recover and the gate, `closeUnread` (`internal/api/body.go`) makes sure that no answer waits for a request body
+the server doesn't want: until the body has been read to its end, the answer carries `Connection: close`, and after it
+the server reads on for at most 0.5 s (ADR-0020). net/http would otherwise wait for the rest before it answers.
 
 The gate (`internal/api/gate.go`, ADR-0015) runs before any body is read. An `/api/` path that is no spec operation
 ends there (404, or 405 with the spec's methods), so a route registered outside the spec can't skip it; an operation
