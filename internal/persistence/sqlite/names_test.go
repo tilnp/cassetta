@@ -147,6 +147,9 @@ func TestNameQueriesLeadWithTheEntity(t *testing.T) {
 			if strings.HasPrefix(step, "SCAN l") || strings.HasSuffix(step, "(account_id=?)") {
 				t.Errorf("%s reads every listen: %s", name, step)
 			}
+			if step == "SCAN r" {
+				t.Errorf("%s reads every release: %s", name, step)
+			}
 		}
 	}
 	if checked != 5 {

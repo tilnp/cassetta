@@ -4328,6 +4328,11 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       account for each entity while the database has no planner statistics, so during its whole first import.
       `CROSS JOIN` fixes the order. Test: the query plans (`TestNameQueriesLeadWithTheEntity`). 100,000 listens, 30 %
       of them in a second spelling: over 60 s before, 7.4 s now.
+- [x] 9b. New, major, found the same way: an album artist's name was recounted by reading every release, since
+      `releases.artist_id` had no index, so an export with many album artists, each spelled two ways, took quadratic
+      time: 9 s for 16,000 of them (an 8 MB export), hours within the limits. Migration 00005 indexes the columns that
+      name an artist, also in `tracks` and `credits`, which the deletion of an unused artist scanned. Tests:
+      `TestNameQueriesLeadWithTheEntity`, `TestUnusedArtistsAreFoundByIndex`.
 - [ ] 9. `make bench`: spelling variants, the recount included in the ingest rate (floor 10,000/s); a worst-case import, distinct
       max-size spellings of one track up to 4 GiB, heap ≤ 64 MiB, the process's peak memory reported; one byte over
       4 GiB refused. The worst case never runs in `make check` or the pre-push hook, checks the free disk space first
