@@ -4129,6 +4129,24 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
       PR). Test: `dockertest_test.go`, which also covers the refusal check's exit code 0 and its cleanup.
 - [x] Docs: ADR-0023 amendment, README, handoff; `make docker-test`; PR description.
 
+Second review slices (2026-12-22: `/code-review`, `/security-review` and fresh `bug-reviewer` passes over the review
+slices' commits; one finding per commit, its test first; numbers in brackets are the confidence):
+
+- [ ] `make hooks-bash32` builds its test binary for the container (Linux, Docker's architecture), not for the host: on
+      macOS `make docker-test` couldn't start (major, 80). Test: `makefile_test.go`, a stub `go` records its target.
+- [ ] Pre-push reads the pushed object by its place from the end of the line: a source with spaces
+      (`HEAD^{/b 0 c}`) shifted the fields, so a commit was pushed unchecked or a good push was refused (minor, 80).
+      Test: `prepush_test.go`, both kinds.
+- [ ] A killed hook's directory that has no worktree entry is removed by the next push too (minor, 50). Test: such a
+      directory, next to one of a running process, which stays.
+- [ ] A relative `XDG_CACHE_HOME` is ignored, as the XDG specification says: the worktree was made in the checkout
+      (minor, 55). Test: `prepush_test.go`.
+- [ ] A second Ctrl-C doesn't stop `docker-test.sh`'s cleanup (minor, 55). Test: `dockertest_test.go`, a slow `docker rm`.
+- [ ] The hook tests pass when SIGHUP is ignored on entry (`nohup git push`) (minor, 85). Test: a case that ignores it.
+- [ ] A test notices when the reused `node_modules` look stale to make (minor, 75). Checked by breaking the hook.
+- [ ] A test notices when `docker-test.sh` leaves its main container behind (minor, 70). Checked by breaking the script.
+- [ ] Docs: ADR-0023 amendment, handoff; `make docker-test`; PR description.
+
 Handoff (2026-12-22):
 
 - **Done:** every slice above, each seen to fail first. Findings fixed: A14b the pre-push hook checks the working
