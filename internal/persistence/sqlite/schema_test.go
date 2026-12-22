@@ -49,13 +49,13 @@ func schemaNames(t *testing.T, db *sqlite.DB, kind string) []string {
 		 AND name != 'goose_db_version' ORDER BY name`, kind)
 }
 
-// TestInitSchema: migration 00001 creates exactly the iteration-1 tables and indexes of docs/schema.md.
+// TestInitSchema: the migrations create exactly the iteration-1 tables and indexes of docs/schema.md.
 func TestInitSchema(t *testing.T) {
 	db := migrated(t)
 	wantTables := []string{
 		"accounts", "artist_keys", "artists", "credit_artists", "credit_split_overrides", "credits", "entity_mbids",
-		"import_jobs", "listens", "release_keys", "releases", "sessions", "settings", "staging_listens", "sync_runs",
-		"track_keys", "tracks",
+		"import_jobs", "listens", "release_keys", "releases", "sessions", "settings", "staging_listens", "stale_entities",
+		"sync_runs", "track_keys", "tracks",
 	}
 	if got := schemaNames(t, db, "table"); !slices.Equal(got, wantTables) {
 		t.Errorf("tables:\n got %v\nwant %v", got, wantTables)

@@ -146,6 +146,11 @@ type StagingListen struct {
 	MbArtists         sql.NullString
 }
 
+type StaleEntity struct {
+	What     string
+	EntityID int64
+}
+
 type SyncRun struct {
 	ID         int64
 	AccountID  int64

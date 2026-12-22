@@ -2,7 +2,7 @@
 
 The target schema, designed up front so later features don't need a redesign. Migration `00001_init.sql` (M3,
 `internal/persistence/sqlite/migrations`) creates the iteration-1 tables below and `00002_import_progress.sql` (M5)
-adds `import_jobs.total`; later iterations add theirs in new migrations. The migrations are the source of truth and
+adds `import_jobs.total`, `00004_stale_entities.sql` adds `stale_entities`; later iterations add theirs in new migrations. The migrations are the source of truth and
 this page explains them; the later-iteration tables are still the plan. Reasons are in the ADRs referenced per table.
 
 Conventions:
@@ -236,6 +236,12 @@ CREATE TABLE import_jobs (                           -- ADR-0018
   total      INTEGER                                 -- 00002: the listens the verify pass counted (progress);
                                                      -- NULL until it is done
 );
+CREATE TABLE stale_entities (                        -- 00004: the work queue of the derived values an import or a sync
+  what      TEXT    NOT NULL CHECK (what IN ('artist_name', 'track_title', 'release_title', 'is_compilation')),
+                                                     -- may have made stale (ADR-0010, ADR-0018): queued with its
+  entity_id INTEGER NOT NULL,                        -- listens, recounted once at the end of the job; empty when no
+  PRIMARY KEY (what, entity_id)                      -- job runs. No FK: the entity may be gone by then
+) WITHOUT ROWID;
 ```
 
 ## Later iterations

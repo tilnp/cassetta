@@ -4302,7 +4302,8 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
 - [x] 5e. A release's compilation flag reads its listens' inputs one at a time (`EachReleaseInput`) and stops at the first
       that makes it one. Tests: `TestEachReleaseInput`; flat memory (`TestRecomputingACompilationUsesFlatMemory`: 1.7 and
       7.6 MiB with 100 and 800 inputs before).
-- [ ] 6a. Migration 00004, `stale_entities`: the queue of entities to recount, and its store methods.
+- [x] 6a. Migration 00004, `stale_entities`: the queue of the derived values to recount (artist name, track title, release
+      title, compilation flag), and its store methods (`TestStaleQueue`).
 - [ ] 6b. `ingest.Service.Recount` drains it: names and compilation flags. Test: canceled halfway, the rest stays queued; the
       generation moves only when something changed.
 - [ ] 6c. The import job calls it before storing the outcome. Test: a shutdown cancels it at once and the import ends as ok.
