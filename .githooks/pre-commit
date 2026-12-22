@@ -3,12 +3,18 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
+# git diff's output goes through a file, not a process substitution, whose exit status bash ignores: a failing git diff
+# must refuse the commit, not pass it with nothing checked.
+list=$(mktemp "${TMPDIR:-/tmp}/cassetta-pre-commit.XXXXXX")
+trap 'rm -f "$list"' EXIT
+
 # The staged names, read with -z: any name (spaces, non-ASCII characters that core.quotePath would quote, a leading
 # ":(" that is pathspec magic, a leading "-") is used as it is, one array element each. T: a type change (a symlink
 # replaced by a file) is checked as the file it stages. A read loop: the hooks run on bash 3.2 (macOS), which has no
 # mapfile.
 staged=()
-while IFS= read -r -d '' path; do staged+=("$path"); done < <(git diff --cached --name-only -z --diff-filter=ACMRT)
+git diff --cached --name-only -z --diff-filter=ACMRT >"$list"
+while IFS= read -r -d '' path; do staged+=("$path"); done <"$list"
 ((${#staged[@]})) || exit 0
 
 # Large or binary files (owner decision, 2026-12-07; build output was committed once): a staged blob over 1 MiB, or
@@ -23,6 +29,7 @@ allowed_binary() {
   return 1
 }
 rejected=0
+git diff --cached --raw -z --no-abbrev --no-renames --diff-filter=AMT >"$list"
 while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
   read -r _ mode _ blob _ <<<"$meta" # ":old_mode new_mode old_blob new_blob status"
   [ "$mode" = 160000 ] && continue  # a submodule: no blob in this repository
@@ -32,7 +39,7 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
   elif ! allowed_binary "$path" && (($(git cat-file blob "$blob" | tr -d '\000' | wc -c) != size)); then
     echo "pre-commit: $path: binary (a NUL byte)"; rejected=1
   fi
-done < <(git diff --cached --raw -z --no-abbrev --no-renames --diff-filter=AMT)
+done <"$list"
 if ((rejected)); then
   echo "pre-commit: large or binary files are staged (see above). Build output belongs in bin/ (gitignored)." \
     "Untrack a file with git rm --cached <path>"
