@@ -4045,11 +4045,12 @@ recipe):
 
 - [x] Plan check against ADR-0023, ADR-0026 and R1's CI item: the hook is the gate until R1's CI; ADR-0023 gets the
       amendment, ADR-0026 needs none (it names only the pre-commit hook's rules).
-- [ ] Free e2e ports: without `E2E_PORT` and `E2E_LB_PORT`, the Playwright config picks two free ports once and puts
+- [x] Free e2e ports: without `E2E_PORT` and `E2E_LB_PORT`, the Playwright config picks two free ports once and puts
       them in the environment, so its workers inherit them (as `E2E_DATA_DIR` is now). Test: `e2e/ports.test.ts`
       (`node --test`, a new `test:unit` script that `make e2e-check` runs): with 18080 and 18081 held by a listener,
       the ports picked are free and differ; set ones are kept and nothing is picked. Fails today: no picker. Done
-      when green, and a manual `make e2e` with 18080 and 18081 held passes (fails on `main`).
+      when green, and a manual `make e2e` with 18080 and 18081 held passes (fails on `main`). Done: green; the
+      manual run passed (144 tests) with both ports held.
 - [ ] The e2e servers don't inherit `CASSETTA_*` (W3b, deferred, confidence 40, question 48): a test loads the
       config with `CASSETTA_ADMIN_PASSWORD_HASH_FILE` and `CASSETTA_TIMEZONE` set and merges each server's
       environment as Playwright does (`{...process.env, ...env}`): neither is left. Fails today.

@@ -4,15 +4,17 @@ import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { e2ePorts } from "./ports.ts";
+
 // `make e2e` builds bin/cassetta-e2e (-tags e2e, ADR-0020) first. The server gets a fresh, empty data directory per
 // run, created once here (workers inherit it through the environment). It is left for the OS to clear with the rest
 // of its temp directory: a few kilobytes per run.
 process.env["E2E_DATA_DIR"] ??= mkdtempSync(join(tmpdir(), "cassetta-e2e-"));
 const dataDir = process.env["E2E_DATA_DIR"];
-const port = process.env["E2E_PORT"] ?? "18080";
+// The server's and the fake ListenBrainz's (`cassetta-e2e fake-lb`, an e2e build only; the server syncs with it,
+// never with LB) ports: E2E_PORT and E2E_LB_PORT, else free ones picked once per run (workers inherit them too).
+const { port, lbPort } = e2ePorts(process.env);
 const baseURL = `http://127.0.0.1:${port}`;
-// The fake ListenBrainz (`cassetta-e2e fake-lb`, an e2e build only): the server syncs with it, never with LB.
-const lbPort = process.env["E2E_LB_PORT"] ?? "18081";
 const lbBaseURL = `http://127.0.0.1:${lbPort}`;
 export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
 

@@ -143,9 +143,10 @@ e2e-bin: $(WEB_DIST) ## Build bin/cassetta-e2e (-tags e2e)
 e2e: e2e-bin $(E2E_DEPS) ## Playwright smoke and flow tests against bin/cassetta-e2e
 	cd $(E2E) && npx playwright test
 
-e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests
+e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests, and their helpers' unit tests
 	cd $(E2E) && npm run format:check
 	cd $(E2E) && npm run typecheck
+	cd $(E2E) && npm run -s test:unit
 
 docker: ## Build the Docker image cassetta:dev
 	docker build --build-arg VERSION=dev -t cassetta:dev .
