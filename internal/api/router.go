@@ -40,11 +40,13 @@ func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter, v *Validator)
 }
 
 // checkTarget answers the request targets the ServeMux would answer itself, not with a problem: "*", which only an
-// OPTIONS request may have (RFC 9112 section 3.2.4), is a 400, and a CONNECT to an authority ("host:443"), which has no
+// OPTIONS request may have (RFC 9112 section 3.2.4), is an empty 200 for that one and a 400 for any other, and a CONNECT to an authority ("host:443"), which has no
 // path, a 404: this is no proxy.
 func checkTarget(next http.Handler, ew *ErrorWriter) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.RequestURI == "*" && r.Method == http.MethodOptions:
+			w.WriteHeader(http.StatusOK)
 		case r.RequestURI == "*":
 			ew.WriteStatus(w, r, http.StatusBadRequest)
 		case r.Method == http.MethodConnect && r.URL.Path == "":
