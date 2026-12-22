@@ -31,6 +31,8 @@ type Ingester interface {
 	IngestBatch(ctx context.Context, accountID int64, origin listen.Origin, batch []listen.Raw) (ingest.Result, error)
 	IngestTx(ctx context.Context, tx persistence.Tx, accountID int64, origin listen.Origin, batch []listen.Raw) (ingest.Result, error)
 	RemoveTx(ctx context.Context, tx persistence.Tx, listenIDs []int64) (int, error)
+	// Recount recounts the names and compilation flags the others queued.
+	Recount(ctx context.Context) error
 }
 
 // LB reads a user's listens from ListenBrainz (lbclient.Client).
