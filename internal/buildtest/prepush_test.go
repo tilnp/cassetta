@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -319,13 +320,24 @@ func (p *prePush) start(t *testing.T, gate string) *started {
 	s.cmd.Stdin = strings.NewReader("refs/heads/main " + head + " refs/heads/main " + strings.Repeat("0", len(head)) + "\n")
 	s.cmd.Stdout, s.cmd.Stderr = &s.out, &s.out
 	s.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := s.cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
+	startWithSignals(t, s.cmd)
 	t.Cleanup(func() { _ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL) })
 	go func() { _ = s.cmd.Wait(); close(s.done) }()
 	waitFor(t, p.calls+".started")
 	return s
+}
+
+// startWithSignals starts cmd with the default action for the signals the tests send it. A signal that is ignored when
+// a process starts (SIGHUP under nohup) is ignored in its children too, and bash can't trap one; one that this process
+// handles while it starts the child is not.
+func startWithSignals(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	handled := make(chan os.Signal, 1)
+	signal.Notify(handled, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	defer signal.Stop(handled)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // waitFor waits until the file exists.
@@ -373,15 +385,21 @@ func TestPrePushCleansUpAfterASignal(t *testing.T) {
 		name          string
 		first, second syscall.Signal // second 0: none
 		want          int            // the exit code: 128 + the first signal
+		ignored       bool           // the first is ignored in the test's process, as under nohup
 	}{
-		{"INT", syscall.SIGINT, 0, 130},
-		{"TERM", syscall.SIGTERM, 0, 143},
-		{"HUP", syscall.SIGHUP, 0, 129},
-		{"INT then INT", syscall.SIGINT, syscall.SIGINT, 130},
-		{"INT then TERM", syscall.SIGINT, syscall.SIGTERM, 130},
-		{"INT then HUP", syscall.SIGINT, syscall.SIGHUP, 130},
+		{"INT", syscall.SIGINT, 0, 130, false},
+		{"TERM", syscall.SIGTERM, 0, 143, false},
+		{"HUP", syscall.SIGHUP, 0, 129, false},
+		{"HUP, the tests run under nohup", syscall.SIGHUP, 0, 129, true},
+		{"INT then INT", syscall.SIGINT, syscall.SIGINT, 130, false},
+		{"INT then TERM", syscall.SIGINT, syscall.SIGTERM, 130, false},
+		{"INT then HUP", syscall.SIGINT, syscall.SIGHUP, 130, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			if c.ignored {
+				signal.Ignore(c.first)
+				t.Cleanup(func() { signal.Reset(c.first) })
+			}
 			p := newPrePush(t)
 			cleaning := p.calls + ".cleaning"
 			if c.second != 0 {

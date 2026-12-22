@@ -154,9 +154,7 @@ func TestDockerTestCleansUpAfterASignal(t *testing.T) {
 			cmd, state := dockerTest(ctx, t, "hang", "FAKE_DOCKER_SLOW_RM="+cleaning)
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out
-			if err := cmd.Start(); err != nil {
-				t.Fatal(err)
-			}
+			startWithSignals(t, cmd)
 			waitFor(t, filepath.Join(state, "cassetta-docker-test-"+strconv.Itoa(cmd.Process.Pid)+"-refusal.volume"))
 			for i, sig := range []syscall.Signal{c.first, c.second} {
 				if i == 1 {
