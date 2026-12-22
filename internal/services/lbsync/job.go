@@ -79,42 +79,21 @@ func (s *Service) newJob(ctx context.Context, acct persistence.Account, req Requ
 	return j, nil
 }
 
-// finishTimeout bounds the bookkeeping after a sync, which runs even when the sync's context was canceled.
+// finishTimeout bounds storing a sync's outcome and, on its own, the follow-up step before it (see followUp): neither
+// can use up the other's time.
 const finishTimeout = 30 * time.Second
 
 // warmTimeout bounds the warm-up of the all-time totals after a sync.
 const warmTimeout = 30 * time.Second
 
 // run runs a recorded sync and records its outcome: a failed full or range sync's staging cleared, the planner's
-// statistics refreshed if listens changed, a full sync reconciled, the counts, the status and the error class. It
-// reports whether listens changed, so the totals are warmed once the job lock is released.
+// statistics refreshed if listens changed, a full sync reconciled, the counts, the status and the error class. Only
+// storing the outcome outlives ctx: a shutdown cuts off what comes before it. It reports whether listens changed, so
+// the totals are warmed once the job lock is released.
 func (s *Service) run(ctx context.Context, j *job) (changed bool) {
 	start := s.opts.Now()
 	j.counts.Rejected = map[listen.Reason]int64{}
 	err := s.runRecovered(ctx, j)
-
-	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
-	defer cancel()
-	kind := persistence.BulkSync
-	changed = j.counts.Inserted+j.counts.Updated > 0 // each page commits on its own
-	if j.mode != persistence.SyncIncremental {
-		// The swap is all or nothing; a refused swap's Vanished counts what it would have removed.
-		kind, changed = persistence.BulkSwap, err == nil && j.counts.Inserted+j.counts.Updated+j.counts.Vanished > 0
-		if err != nil {
-			if cerr := s.store.ClearStaging(bg, j.id); cerr != nil { // startup clears it otherwise
-				s.opts.Logger.WarnContext(bg, "clearing the sync's staging failed", "run", j.id, "err", cerr.Error())
-			}
-		}
-	}
-	if changed {
-		if berr := s.store.AfterBulkWrite(bg, kind); berr != nil { // the listens are stored
-			s.opts.Logger.WarnContext(bg, "statistics refresh after the sync failed", "run", j.id, "err", berr.Error())
-		}
-	}
-	var rec *persistence.Reconciliation
-	if err == nil && j.mode == persistence.SyncFull {
-		rec = s.reconcile(ctx, j)
-	}
 	status, class := persistence.SyncOK, ""
 	if err != nil {
 		status, class = persistence.SyncFailed, errorClass(err)
@@ -122,11 +101,50 @@ func (s *Service) run(ctx context.Context, j *job) (changed bool) {
 			class = ClassInterrupted // a shutdown cut off a request or a write, which may fail with an error of its own
 		}
 	}
+
+	kind := persistence.BulkSync
+	changed = j.counts.Inserted+j.counts.Updated > 0 // each page commits on its own
+	if j.mode != persistence.SyncIncremental {
+		// The swap is all or nothing; a refused swap's Vanished counts what it would have removed.
+		kind, changed = persistence.BulkSwap, err == nil && j.counts.Inserted+j.counts.Updated+j.counts.Vanished > 0
+		if err != nil { // CleanUp clears it at the next start otherwise
+			s.followUp(ctx, j, "clearing the sync's staging failed", func(ctx context.Context) error {
+				return s.store.ClearStaging(ctx, j.id)
+			})
+		}
+	}
+	if changed { // the listens are stored, whether this fails or not
+		s.followUp(ctx, j, "statistics refresh after the sync failed", func(ctx context.Context) error {
+			return s.store.AfterBulkWrite(ctx, kind)
+		})
+	}
+	var rec *persistence.Reconciliation
+	if err == nil && j.mode == persistence.SyncFull {
+		rec = s.reconcile(ctx, j)
+	}
+
+	// The deadline starts here: what came before may have taken longer.
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.finishTimeout)
+	defer cancel()
 	if ferr := s.store.FinishSyncRun(bg, j.id, status, class, j.counts, rec, s.opts.Now()); ferr != nil {
 		s.opts.Logger.ErrorContext(bg, "the sync's outcome was not stored", "run", j.id, "err", ferr.Error())
 	}
 	s.logOutcome(bg, j, status, class, err, s.opts.Now().Sub(start))
 	return changed
+}
+
+// followUp runs a step between a sync and its outcome under a deadline of its own; a shutdown cancels it at once. The
+// step failing doesn't change the outcome: it is logged as failed, a warning unless a shutdown cut it off.
+func (s *Service) followUp(ctx context.Context, j *job, failed string, step func(context.Context) error) {
+	sctx, cancel := context.WithTimeout(ctx, s.finishTimeout)
+	defer cancel()
+	if err := step(sctx); err != nil {
+		level := slog.LevelWarn
+		if ctx.Err() != nil {
+			level = slog.LevelInfo
+		}
+		s.opts.Logger.Log(ctx, level, failed, "run", j.id, "err", err.Error())
+	}
 }
 
 // warm fills the result cache with the all-time totals after a sync changed listens (ADR-0013), once its outcome is

@@ -4206,12 +4206,14 @@ Owner, 2026-12-22:
 Slices:
 
 - [x] Plan check against ADR-0003, -0013, -0017, -0018 and -0023.
-- [ ] Sync: the outcome is stored, with its counts, when a follow-up step outlasts the deadline: the listen-count
+- [x] Sync: the outcome is stored, with its counts, when a follow-up step outlasts the deadline: the listen-count
       request (failing late: ok and unreconciled; answering late: reconciled), `AfterBulkWrite` (full and incremental)
       and `ClearStaging` (the run fails with its own class) (`internal/services/lbsync/reconcile_test.go`,
       `failures_test.go`; a shorter deadline through an unexported field). A shutdown during `AfterBulkWrite` or
       `ClearStaging` cancels it at once and the outcome is still stored, `ok` or `failed` with its own class; the
       startup cleanup removes the staging left behind. Fails today: the run stays `running`, a shutdown waits 30 s.
+      Done: green; ADR-0017 amended. On real SQLite (1M rows, a throwaway test) a canceled `ANALYZE` or `DELETE`
+      returned in under 1 ms and the next write went through.
 - [ ] Import: the same for `ANALYZE`, with a shutdown case (`internal/services/importexport/job_test.go`). Fails today.
 - [ ] Pattern search: every other deadline that covers a follow-up step and a final write (warm-ups, the startup
       cleanup and rebuild), and a checklist item for the pattern (CLAUDE.md, the `bug-reviewer` agent).
