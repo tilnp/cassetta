@@ -470,3 +470,73 @@ func TestPrePushLeavesOtherWorktreesAlone(t *testing.T) {
 	gitIn(t, p.repo, "worktree", "remove", "--force", mine)
 	p.assertCleanedUp(t)
 }
+
+// TestPrePushRemovesAKilledHooksWorktree: nothing cleans up after SIGKILL (the OOM killer, kill -9), so the next push
+// removes what is left: the directory and its entry, also one that git had locked because it was still being made.
+func TestPrePushRemovesAKilledHooksWorktree(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		left func(t *testing.T, p *prePush, dir string) // changes what the killed hook left
+	}{
+		{"during make check", func(*testing.T, *prePush, string) {}},
+		{"while the worktree was made", func(t *testing.T, p *prePush, dir string) {
+			gitIn(t, p.repo, "worktree", "lock", "--reason", "initializing", dir)
+		}},
+		{"while it was removed", func(t *testing.T, _ *prePush, dir string) {
+			if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newPrePush(t)
+			s := p.start(t, "sleep 60")
+			s.signal(t, syscall.SIGKILL)
+			s.wait(t)
+			dir := p.makeDirs(t)[0]
+			if _, err := os.Stat(dir); err != nil {
+				t.Fatalf("the killed hook's worktree: %v", err)
+			}
+			c.left(t, p, dir)
+			p.commit(t, "pass", map[string]string{"gate.sh": "true\n"})
+			if out, err := p.push(t, "main"); err != nil {
+				t.Fatalf("push: %v\n%s", err, out)
+			}
+			p.assertCleanedUp(t)
+		})
+	}
+}
+
+// TestPrePushKeepsARunningHooksWorktree: a push next to another one that is still checking leaves that one's worktree.
+func TestPrePushKeepsARunningHooksWorktree(t *testing.T) {
+	p := newPrePush(t)
+	release := p.calls + ".release"
+	s := p.start(t, "while [ ! -e '"+release+"' ]; do sleep 0.05; done; test -f lib.txt")
+	p.commit(t, "pass", map[string]string{"gate.sh": "true\n"})
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(p.makeDirs(t)[0], "lib.txt")); err != nil {
+		t.Errorf("the running hook's worktree: %v", err)
+	}
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.wait(t); got != 0 {
+		t.Errorf("the running hook's exit code %d, want 0\n%s", got, s.out.String())
+	}
+	p.assertCleanedUp(t)
+}
+
+// TestPrePushPassesWhenRmFails: a file that can't be deleted (a killed hook's gate that still writes) doesn't block a
+// push whose check passed, and git still removes the worktree. A stub rm fails.
+func TestPrePushPassesWhenRmFails(t *testing.T) {
+	p := newPrePush(t)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(p.calls), "rm"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil { //nolint:gosec // an executable test stub
+		t.Fatal(err)
+	}
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	p.assertCleanedUp(t)
+}

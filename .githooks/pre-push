@@ -16,10 +16,25 @@ cleanup() {
   # git worktree prune, which drops the entry of every missing worktree, the developer's on an unmounted drive too.
   (
     trap '' INT TERM HUP
-    rm -rf "$work"
-    git -C "$checkout" worktree remove --force "$work" >/dev/null 2>&1 || true
+    rm -rf "$work" || echo "pre-push: some of $work could not be deleted" >&2
+    git -C "$checkout" worktree remove --force --force "$work" >/dev/null 2>&1 || true # twice: a locked one too
   )
   work=""
+}
+
+# sweep removes the worktrees of this repository's hooks that were killed (SIGKILL, a power cut), which nothing cleaned
+# up: the directory name holds the hook's process id, and a hook that still runs keeps its own. Should another process
+# have that id by now, a later push removes it.
+sweep() {
+  local line pid
+  while IFS= read -r line; do
+    [[ "$line" =~ ^worktree\ .*/cassetta/pre-push\.([0-9]+)\.[^/]*$ ]] || continue
+    pid=${BASH_REMATCH[1]}
+    if kill -0 "$pid" 2>/dev/null; then continue; fi
+    work=${line#worktree }
+    echo "pre-push: removing $work, left by a push that was killed"
+    cleanup
+  done < <(git worktree list --porcelain)
 }
 
 # reuse_deps dir tip: the worktree has no node_modules. Copy the checkout's dir/node_modules into it when they are
@@ -64,9 +79,10 @@ main() {
   cache=${XDG_CACHE_HOME:-$HOME/.cache}/cassetta
   mkdir -p "$cache"
 
+  sweep
   for tip in $tips; do
     short=$(git rev-parse --short "$tip")
-    work=$(mktemp -d "$cache/pre-push.XXXXXX")
+    work=$(mktemp -d "$cache/pre-push.$$.XXXXXX")
     git worktree add --quiet --detach "$work" "$tip"
     reuse_deps web "$tip"
     reuse_deps e2e "$tip"

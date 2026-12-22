@@ -4114,7 +4114,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
 - [x] Cleanup drops only the hook's own worktree entry: `git worktree prune` also dropped the owner's worktrees whose
       directory is missing for now, an unmounted drive (major, 90). Test: such a worktree survives a push.
 - [x] A second Ctrl-C doesn't stop the cleanup (minor, 70). Test: signals sent during it, for INT, TERM and HUP.
-- [ ] A killed hook's worktree is removed by the next push, a running push's is not (minor, 85). Test: SIGKILL.
+- [x] A killed hook's worktree is removed by the next push, a running push's is not (minor, 85). Test: SIGKILL.
 - [ ] `node_modules` are reused only when `package.json` is the pushed commit's too (major, 75). Test:
       `TestPrePushReusesNodeModules`.
 - [ ] A commit pushed as a branch and as an annotated tag is checked once (minor, 85). Test:
