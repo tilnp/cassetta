@@ -83,7 +83,7 @@ func (p *prePush) install(t *testing.T, dir string, at time.Time) {
 }
 
 // TestPrePushReusesNodeModules: the hook copies the checkout's web/node_modules and e2e/node_modules into the
-// worktree when they are fresh and their lockfile is the pushed commit's; else it copies nothing and make check's own
+// worktree when they are fresh and their lockfile and package.json are the pushed commit's; else it copies nothing and make check's own
 // rule runs npm ci there (question 46).
 func TestPrePushReusesNodeModules(t *testing.T) {
 	later, earlier := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
@@ -100,6 +100,15 @@ func TestPrePushReusesNodeModules(t *testing.T) {
 		{"a changed lockfile", func(t *testing.T, p *prePush) []string {
 			gitIn(t, p.repo, "switch", "-q", "-c", "other")
 			p.commit(t, "deps", map[string]string{"web/package-lock.json": "{\"web\": 2}\n"})
+			gitIn(t, p.repo, "switch", "-q", "main")
+			p.install(t, "web", later)
+			p.install(t, "e2e", later)
+			return []string{"other"}
+		}, "web none\ne2e fresh\n"},
+		// npm ci refuses a package.json that its lockfile doesn't match: a commit that forgot the lockfile must reach it.
+		{"a changed package.json, the lockfile forgotten", func(t *testing.T, p *prePush) []string {
+			gitIn(t, p.repo, "switch", "-q", "-c", "other")
+			p.commit(t, "deps", map[string]string{"web/package.json": "{\"a\": 1}\n"})
 			gitIn(t, p.repo, "switch", "-q", "main")
 			p.install(t, "web", later)
 			p.install(t, "e2e", later)

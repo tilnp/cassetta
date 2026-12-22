@@ -65,9 +65,9 @@ checked once. The hook's body is one function called on its last line, so an edi
 can't change that push.
 
 A fresh worktree has no `node_modules`. The checkout's `web/node_modules` and `e2e/node_modules` are copied in when
-they are fresh (installed after their lockfile and `package.json`) and their lockfile is the pushed commit's; else
+they are fresh (installed after their lockfile and `package.json`) and both files are the pushed commit's; else
 `make check` runs `npm ci` there (owner decision, 2026-12-20: faster than `npm ci` on every push, and a changed lockfile
-still gets a clean install). The e2e servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, so the
+still gets a clean install; so does a changed `package.json`, whose forgotten lockfile `npm ci` refuses). The e2e servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, so the
 hook's run and a `make check` in the checkout don't collide.
 
 Consequence: a push takes as long as `make check` in a fresh tree (the Go build cache is shared) plus a copy of the
