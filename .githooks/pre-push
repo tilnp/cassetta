@@ -90,8 +90,12 @@ main() {
 
   # The worktrees go into the user's cache directory, not /tmp: npm puts the node_modules/.bin of every parent directory
   # first on PATH, so there a node planted by another local user in /tmp/node_modules/.bin would run. Not into the
-  # checkout either: its untracked files would be found the same way.
-  cache=${XDG_CACHE_HOME:-$HOME/.cache}/cassetta
+  # checkout either: its untracked files would be found the same way. So a relative XDG_CACHE_HOME, which the XDG
+  # specification says to ignore, is ignored.
+  case ${XDG_CACHE_HOME:-} in
+    /*) cache=$XDG_CACHE_HOME/cassetta ;;
+    *) cache=$HOME/.cache/cassetta ;;
+  esac
   mkdir -p "$cache"
 
   sweep

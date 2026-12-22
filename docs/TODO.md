@@ -4139,7 +4139,7 @@ slices' commits; one finding per commit, its test first; numbers in brackets are
       Test: `prepush_test.go`, both kinds.
 - [x] A killed hook's directory that has no worktree entry is removed by the next push too (minor, 50). Test: such a
       directory, next to one of a running process, which stays.
-- [ ] A relative `XDG_CACHE_HOME` is ignored, as the XDG specification says: the worktree was made in the checkout
+- [x] A relative `XDG_CACHE_HOME` is ignored, as the XDG specification says: the worktree was made in the checkout
       (minor, 55). Test: `prepush_test.go`.
 - [ ] A second Ctrl-C doesn't stop `docker-test.sh`'s cleanup (minor, 55). Test: `dockertest_test.go`, a slow `docker rm`.
 - [ ] The hook tests pass when SIGHUP is ignored on entry (`nohup git push`) (minor, 85). Test: a case that ignores it.
