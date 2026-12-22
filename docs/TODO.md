@@ -24,7 +24,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
-| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | todo | |
+| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 and 2 merged) | #15, #16 |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -3754,7 +3754,7 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 |---|---|---|---|---|---|---|
 | 1 | `fix/a5-keys` | A5 hidden-artist leak, A5 dash, A11 artist names | 1 major (security), 2 minor | 20–25 | Opus | – |
 | 2 | `fix/pre-push-gate` | A14b pre-push, W3b e2e ports, A14b pre-commit ×2, A14b `docker-test.sh` hang | 1 major, 4 minor | 12–15 | Opus | question 46 |
-| 3 | `fix/job-finalization` | A9 a full sync stays `running`, A8 `ANALYZE` uses up the deadline | 1 major, 1 minor | 5–7 | Sonnet | – |
+| 3 | `fix/job-finalization` | A9 a full sync stays `running`, A8 `ANALYZE` uses up the deadline | 1 major, 1 minor | 7–9 | Sonnet | – |
 | 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload, the 10,240-byte listen limit, the total-size cap check | 2 major, 3 minor | 18–23 | Opus | question 45 (decided) |
 | 5 | `fix/http-core` | A2 ×4, A3 ×3 | 7 minor | 10–12 | Sonnet | – |
 | 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies; `docs/deploy.md` | 2 minor, docs | 7–9 | Sonnet | – |
@@ -4185,28 +4185,40 @@ Handoff (2026-12-22):
 - **Next:** the owner's review of this PR; then PR 3, `fix/job-finalization`, from `main`.
 - **Open questions:** none.
 
-#### 3. `fix/job-finalization` (Sonnet)
+#### 3. `fix/job-finalization` (Sonnet; `/security-review`: import)
 
 Findings, with one root cause: the 30 s deadline for storing a job's outcome (`finishTimeout`) starts before the
-follow-up work (`ANALYZE`, LB's listen-count request), which can use it up.
+follow-up work (`ANALYZE`, clearing the staging, LB's listen-count request), which can use it up.
 
-- A9 a successful full sync stays `running`, major, 92 (`internal/services/lbsync/job.go:96`, `:116`, `:125`).
+- A9 a successful full sync stays `running`, major, 92 (`internal/services/lbsync/job.go:96`, `:116`, `:125`). Found
+  in the plan check: `ClearStaging` after a failed full or range sync shares the deadline too, so a slow one leaves the
+  failed run `running`.
 - A8 an import whose `ANALYZE` uses up the deadline stays `running`, minor, 60
   (`internal/services/importexport/job.go:71`).
 
+Owner, 2026-12-22:
+
+- Only the outcome's write outlives a shutdown. The follow-up work runs on the job's context with its own deadline, so a
+  shutdown cancels it at once and the outcome is stored within `docker stop`'s default 10 s.
+- The two deferred A8 findings on these lines (a panic after the import, 10; stale statistics after a kill, 25) don't
+  join this PR (question 48): they stay R1 issues.
+
 Slices:
 
-- [ ] Plan check against ADR-0013, -0017 and -0018.
-- [ ] Sync: a full sync whose listen-count request outlasts the deadline (the fake LB answers 5xx every time, or
-      never) still stores its outcome as ok and unreconciled, with its counts
-      (`internal/services/lbsync/reconcile_test.go`; a shorter deadline through the service's options if needed).
-      Fails today: the run stays `running`.
-- [ ] Sync: an `AfterBulkWrite` that blocks until its context ends; the outcome is still stored. Fails today.
-- [ ] Import: the same for `ANALYZE` (`internal/services/importexport/job_test.go`). Fails today.
+- [x] Plan check against ADR-0003, -0013, -0017, -0018 and -0023.
+- [ ] Sync: the outcome is stored, with its counts, when a follow-up step outlasts the deadline: the listen-count
+      request (failing late: ok and unreconciled; answering late: reconciled), `AfterBulkWrite` (full and incremental)
+      and `ClearStaging` (the run fails with its own class) (`internal/services/lbsync/reconcile_test.go`,
+      `failures_test.go`; a shorter deadline through an unexported field). A shutdown during `AfterBulkWrite` or
+      `ClearStaging` cancels it at once and the outcome is still stored, `ok` or `failed` with its own class; the
+      startup cleanup removes the staging left behind. Fails today: the run stays `running`, a shutdown waits 30 s.
+- [ ] Import: the same for `ANALYZE`, with a shutdown case (`internal/services/importexport/job_test.go`). Fails today.
 - [ ] Pattern search: every other deadline that covers a follow-up step and a final write (warm-ups, the startup
-      cleanup and rebuild).
+      cleanup and rebuild), and a checklist item for the pattern (CLAUDE.md, the `bug-reviewer` agent).
+- [ ] Docs: when a re-review is needed (owner's rule, 2026-12-22): CLAUDE.md's review procedure, an ADR-0023
+      amendment, the rules for every fix PR above.
 
-Docs: none expected; ADR-0017 already says the run stays ok and unreconciled.
+Docs: short amendments to ADR-0017 and ADR-0018 (a shutdown skips the follow-up work), with their slices.
 
 #### 4. `fix/import-hardening` (Opus; `/security-review`: import)
 
