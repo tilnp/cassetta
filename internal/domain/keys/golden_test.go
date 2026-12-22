@@ -31,7 +31,7 @@ var update = flag.Bool("update", false, "rewrite the golden table of the current
 // now key alike, were added. Re-pinned on 2026-12-20 under the pre-v0.1.0 exception (ADR-0010, amendments of that
 // day): the feat. parser's fixes from the iteration 1 review change key output without a version bump.
 var goldenSHA256 = map[int]string{
-	1: "8c7e929a62d553fe1d74a606a77e03fad81ceea54e49a374de0ec88a88755a24",
+	1: "3d6af946ca6e2951a559c8d7798ee99fee158ae6b5804fbe09d423fec60f451c",
 }
 
 type goldenRow struct {

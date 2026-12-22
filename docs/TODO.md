@@ -3986,13 +3986,17 @@ Slices:
 - [x] The guest-API test runs its listens in chunks of at most 25 (the guest's top-list cap with `guest_show_more`),
       so new forms don't push entries past the cap. Test: `TestStatsFeatFormsNeverNameAHiddenArtistToGuests` stays
       green with every entry listed per chunk. No behaviour change.
-- [ ] CJK brackets: `【feat. X】`, `〔ft. X〕`, unclosed `【feat. X`, `【feat. A】feat. X`, `feat.【X】`, nested in
+- [x] CJK brackets: `【feat. X】`, `〔ft. X〕`, unclosed `【feat. X`, `【feat. A】feat. X`, `feat.【X】`, nested in
       another kind (`(Remix 〔feat. X〕)`, `【Mix ［feat. X］】`) and leading `【feat. X】 - Song` have the plain
       title's key, credit X and a guest doesn't see X; `「feat. X」` and `『feat. X』` stay as they are; `【Live】` is no
       tag group. Tests: `featForms` (`internal/domain/keys/review_test.go`), golden rows (re-pinned, key version 1),
       `credits.Split` of `Alpha 【feat. Hush】` and `Alpha 〔feat. Hush〕`, and the guest-API test with the forms in a
       title, a release title and an artist name. Fails today: the key keeps the part, X isn't credited, a guest's
-      response names Hidden.
+      response names Hidden. Done: `wideBrackets` in `feat.go` (`bracketAt`, `scanInline`, `opensBefore` read it;
+      a closing bracket's width is its rune's), `TestWideBracketsAreThreeBytes` guards the byte `bracketAt` looks
+      at, the memory test and `FuzzFeats` gained CJK inputs (8.6 million fuzzed, no failure). Golden: six rows added
+      (`【feat. X】`, `〔ft. X & Y〕 - Remix`, `［feat. X］`, `【Live】`, `「feat. X」`, `『feat. X』`), no existing row
+      changed, key version 1. The guest-API test now runs in two chunks.
 - [ ] ADR-0010: a "Known limits" section (the four cases); ADR-0008/0010 grammar sentences list the new brackets.
 - [ ] `/code-review` over this session's commits; accepted findings fixed test-first; `make check`, `make
       docker-test`, push, PR description and handoff.

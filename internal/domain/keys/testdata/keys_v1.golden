@@ -104,3 +104,9 @@
 {"in":"Live at Ft.Worth","track":"live at ft.worth","release":"live at ft.worth"}
 {"in":"Songfeat. X","track":"songfeat. x","release":"songfeat. x"}
 {"in":"Alpha (feat. Hush)","track":"alpha","feats":["Hush"],"release":"alpha (feat. hush)"}
+{"in":"Song 【feat. X】","track":"song","feats":["X"],"release":"song 【feat. x】"}
+{"in":"Song〔ft. X & Y〕 - Remix","track":"song (remix)","feats":["X & Y"],"release":"song〔ft. x & y〕 - remix"}
+{"in":"Song ［feat. X］","track":"song","feats":["X"],"release":"song ［feat. x］"}
+{"in":"Song 【Live】","track":"song 【live】","release":"song 【live】"}
+{"in":"Song 「feat. X」","track":"song 「feat. x」","release":"song 「feat. x」"}
+{"in":"Song 『feat. X』","track":"song 『feat. x』","release":"song 『feat. x』"}

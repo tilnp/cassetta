@@ -79,6 +79,8 @@ func TestHugeTitlesBoundedMemory(t *testing.T) {
 	for name, s := range map[string]string{
 		"opening brackets":           strings.Repeat("(", 1<<20),
 		"fullwidth opening brackets": strings.Repeat("（", 1<<18),
+		"CJK opening brackets":       strings.Repeat("【〔", 1<<17),
+		"CJK groups with parts":      strings.Repeat("【feat. x〕", 1<<20/len("【feat. x〕")),
 		"square brackets":            strings.Repeat("[", 1<<20),
 		"a part in every group":      strings.Repeat("(", 1<<20-16) + " feat. x",
 		"chains in spaced groups":    "a" + strings.Repeat("( "+strings.Repeat("feat.", 40), (1<<20)/202),
