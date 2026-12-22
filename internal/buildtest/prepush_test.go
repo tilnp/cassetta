@@ -90,8 +90,8 @@ func (p *prePush) install(t *testing.T, dir string, at time.Time) {
 }
 
 // TestPrePushReusesNodeModules: the hook copies the checkout's web/node_modules and e2e/node_modules into the
-// worktree when they are fresh and their lockfile and package.json are the pushed commit's; else it copies nothing and make check's own
-// rule runs npm ci there (question 46).
+// worktree when they are fresh and their lockfile and package.json are the pushed commit's; else it copies nothing and
+// make check's own rule runs npm ci there (question 46).
 func TestPrePushReusesNodeModules(t *testing.T) {
 	later, earlier := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
 	for _, c := range []struct {
@@ -102,6 +102,19 @@ func TestPrePushReusesNodeModules(t *testing.T) {
 		{"the same lockfiles", func(t *testing.T, p *prePush) []string {
 			p.install(t, "web", later)
 			p.install(t, "e2e", later)
+			return []string{"main"}
+		}, "web fresh\ne2e fresh\n"},
+		// As they are after a normal install: the files just checked out in the worktree are newer than npm's stamp.
+		{"installed an hour ago", func(t *testing.T, p *prePush) []string {
+			before := earlier.Add(-time.Hour)
+			for _, dir := range []string{"web", "e2e"} {
+				p.install(t, dir, earlier)
+				for _, name := range []string{"package.json", "package-lock.json"} {
+					if err := os.Chtimes(filepath.Join(p.repo, dir, name), before, before); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
 			return []string{"main"}
 		}, "web fresh\ne2e fresh\n"},
 		{"a changed lockfile", func(t *testing.T, p *prePush) []string {
