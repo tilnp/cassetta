@@ -60,9 +60,9 @@ unstaged file passed, and so did a push of another branch or an older commit (`g
 2026-12-20), the hook runs `make check` on a clean checkout of the tip of each pushed ref, not of every commit in the
 range (those are to be green when committed, "test first, in small slices" above): a temporary `git worktree`,
 removed after a pass, a failure or a signal (Ctrl-C, SIGTERM, a closed terminal); one left by a killed hook (SIGKILL)
-is removed by the next push. It is in the user's cache directory (`${XDG_CACHE_HOME:-~/.cache}/cassetta`), not in `/tmp`:
-npm puts the `node_modules/.bin` of every parent directory first on `PATH`, so another local user could plant a `node`
-there. A pushed deletion has nothing to check, and a commit pushed under several names is checked once (an annotated
+is removed by the next push. It holds every file, also when the checkout is sparse. It is in the user's cache directory
+(`$XDG_CACHE_HOME/cassetta`, or `~/.cache/cassetta` when that is unset or relative), not in `/tmp`: npm puts the
+`node_modules/.bin` of every parent directory first on `PATH`, so another local user could plant a `node` there. A pushed deletion has nothing to check, and a commit pushed under several names is checked once (an annotated
 tag counts as its commit). The hook's body is one function called on its last line, so an edit to the hook while the
 gate runs can't change that push.
 
