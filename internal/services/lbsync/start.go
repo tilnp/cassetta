@@ -158,8 +158,9 @@ func (s *Service) begin() error {
 func (s *Service) Wait() { s.jobs.Wait() }
 
 // Close refuses every later sync (errs.ErrUnavailable), interrupts the running one (it fails as interrupted: what
-// an incremental sync stored stays, a full or range sync's swap is all or nothing) and waits for it. serve calls it
-// when the HTTP shutdown begins, and again before it closes the database: a second call only waits.
+// an incremental sync stored stays, a full or range sync's swap is all or nothing; one already in its follow-up work
+// keeps its outcome, see run) and waits for it. serve calls it when the HTTP shutdown begins, and again before it closes
+// the database: a second call only waits.
 func (s *Service) Close() {
 	s.mu.Lock()
 	s.closed = true
