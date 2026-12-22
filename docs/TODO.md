@@ -4339,12 +4339,18 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       and 85 MiB for the process; one byte over 4 GiB refused after 18 s, nothing stored. **This is the full pass that
       proves A7** (2026-12-22). It needs 12 GiB of free disk space (9 used), else it is skipped with a message; it never
       runs in `make check` or the pre-push hook (`TestCheckRunsNoBench`).
-- [ ] 10. Pattern search: other per-batch work that grows with the stored listens, other lists of every row.
+- [x] 10. Pattern search: other per-batch work that grows with the stored listens, other lists of every row. Found and fixed: 9a
+      and 9b. Measured and kept: a sync batch that re-maps 1,000 listens cleans up and refreshes the MBIDs of what it
+      touched in 0.7 s with 100,000 listens stored and 0.9 s with 400,000; only LB can cause it, at most a page a
+      second. The multi-row queries either page (`check`, staging, the queue) or read one entity's or the admin's own
+      rows.
 - [x] 11. Same-line deferred finding: a shutdown doesn't end an upload being received (`importexport/upload.go:55`, 25).
       Reproduced: serve waited 8 s, cut the connection without an answer and exited 1. Owner, 2026-12-22: an immediate
       503, as for the lock wait, and a clean exit (ADR-0018 amendment). Tests: `TestServeAnswersAnUploadAtShutdown`
       (stalled and trickling, failed before), `TestCloseEndsAnUpload`, `TestInterruptAnUpload`.
-- [ ] 12. Docs closing: ADR digest, `docs/architecture.md`, `docs/schema.md`, README.
+- [x] 12. Docs closing: ADR digest (0010, 0013, 0017, 0018, 0028), `docs/architecture.md`, `docs/schema.md`, README. The image
+      sets `SQLITE_TMPDIR=/data`, checked by `make docker-test`; not `/data/tmp`, which exists only after the first
+      upload.
 
 **Measured (2026-12-22), the owner's real export:** 65,848 listens, 0 undecodable, the largest submitted part 1,846 bytes, 0
 over the 10,240-byte limit.
