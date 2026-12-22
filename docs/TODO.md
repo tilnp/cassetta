@@ -4248,7 +4248,7 @@ Handoff (2026-12-22):
 - **Next:** the owner's review of this PR; then PR 4, `fix/import-hardening`, from `main`.
 - **Open questions:** none.
 
-#### 4. `fix/import-hardening` (Opus; `/security-review`: import)
+#### 4. `fix/import-hardening` (Opus; `/security-review`: import) — done, [PR #18](https://github.com/tilnp/cassetta/pull/18)
 
 Opus because of the design: bounded memory and a recount whose cost doesn't grow with the stored listens, without
 counter columns (ADR-0013), and the one new limit (question 45: 10,240 bytes per listen).
@@ -4409,6 +4409,7 @@ Handoff (2026-12-22):
   migration 00005; the 4 GiB import again: 5 min 42 s, 24 MiB. `make docker-test` passes.
 - **Behaviour to know about:** an import stays `running` while its names are recounted, about 5 s for 1M listens. Over 1,000
   listens over the limit fail an import. One crafted batch can still hold the writer for over ten seconds.
+- **PR:** [#18](https://github.com/tilnp/cassetta/pull/18), 29 commits with this one, under the 80 limit.
 - **Next:** the owner's review of this PR; then PR 5, `fix/http-core`, from `main`.
 - **Open question:** where the stalled JSON body at a shutdown goes. PR 5 fits: it is the same code.
 
