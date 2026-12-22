@@ -164,6 +164,9 @@ way read every spelling of it into memory to recount its display name (ADR-0010)
   test pins both). Measured: a `GROUP BY` over 100,000 spellings of 9.9 KB wrote a 945 MiB file, the process's peak
   memory at 32 MiB. The file goes to `SQLITE_TMPDIR` when that is set, else to `/var/tmp`, `/usr/tmp` or `/tmp`;
   the image sets it to `/data`, the volume that has to hold the database anyway.
+- **A batch's caches are emptied at 20,000 entries**, and the values it queues are written then: 10 KiB of artist name can
+  list over a thousand artists, so 800 such listens held 264 MiB, however few bytes the batch had. Such a crafted batch
+  still holds the writer for over ten seconds.
 - **A pass checks for a shutdown every 256 lines or 256 KiB read**, whichever comes first: 256 lines alone may be 256 MiB,
   minutes of decoding.
 - **The job recounts at its end** (owner decision). What it queued (`stale_entities`: names and compilation flags) is

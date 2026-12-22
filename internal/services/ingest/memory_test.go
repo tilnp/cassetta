@@ -3,6 +3,7 @@ package ingest
 import (
 	"fmt"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -131,4 +132,39 @@ func TestRecomputingACompilationUsesFlatMemory(t *testing.T) {
 			t.Errorf("Result = %+v, want 1 updated", res)
 		}
 	})
+}
+
+// A batch's caches don't grow with the artists its listens credit: one name of 10 KiB can list over a thousand, so the
+// bytes of a batch don't bound them. Both spellings: the second also queues every artist.
+func TestABatchOfManyArtistsUsesFlatMemory(t *testing.T) {
+	batch := func(listens int, name string) []listen.Raw {
+		out := make([]listen.Raw, listens)
+		for i := range out {
+			artists := make([]string, 1000)
+			for j := range artists {
+				artists[j] = fmt.Sprintf(name, i*1000+j)
+			}
+			out[i] = rawListen(int64(i+1), name, strings.Join(artists, ", "), "T")
+		}
+		return out
+	}
+	peaks := map[int]uint64{}
+	for _, listens := range []int{5, 40} {
+		f := newFixture(t)
+		f.svc.maxCached = 2000
+		peaks[listens] = peakHeap(func() {
+			for _, name := range []string{"a%d", "A%d"} {
+				if _, err := f.svc.IngestBatch(t.Context(), 1, listen.OriginExport, batch(listens, name)); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+		if got := sqlStrings(t, f.db, "SELECT (SELECT COUNT(*) FROM artists) || ' ' || (SELECT COUNT(*) FROM stale_entities)"); got[0] != fmt.Sprintf("%d %[1]d", listens*1000) {
+			t.Fatalf("artists and queued values: %s, want %d of each", got[0], listens*1000)
+		}
+	}
+	t.Logf("peak heap: %d KiB with 5 listens, %d KiB with 40", peaks[5]>>10, peaks[40]>>10)
+	if peaks[40] > peaks[5]+heapTolerance {
+		t.Fatalf("the peak heap grows with the artists: %d KiB with 5,000, %d KiB with 40,000", peaks[5]>>10, peaks[40]>>10)
+	}
 }

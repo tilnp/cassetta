@@ -28,11 +28,17 @@ type Service struct {
 	store persistence.Writer
 	log   *slog.Logger
 	now   func() time.Time
+
+	maxCached int // maxCachedEntries; tests lower it
 }
+
+// maxCachedEntries is how many entries a batch's caches and its values to recount hold before they are emptied. The
+// bytes of a batch don't bound them: 10 KiB of artist name can list over a thousand artists.
+const maxCachedEntries = 20_000
 
 // NewService returns the ingest service.
 func NewService(store persistence.Writer, log *slog.Logger) *Service {
-	return &Service{store: store, log: log, now: time.Now}
+	return &Service{store: store, log: log, now: time.Now, maxCached: maxCachedEntries}
 }
 
 // Result counts what a batch did.
@@ -81,6 +87,11 @@ func (s *Service) IngestTx(ctx context.Context, tx persistence.Tx, accountID int
 		if err := b.add(raw); err != nil {
 			return Result{}, err
 		}
+		if b.r.cached()+len(b.credited)+len(b.stale) > s.maxCached {
+			if err := b.empty(); err != nil {
+				return Result{}, err
+			}
+		}
 	}
 	if err := b.finish(); err != nil {
 		return Result{}, err
@@ -98,15 +109,29 @@ func (b *batchRun) finish() error {
 	if err := b.tx.RecomputeExcluded(b.ctx, b.written); err != nil {
 		return err
 	}
-	if err := b.tx.QueueStale(b.ctx, slices.SortedFunc(maps.Keys(b.stale), func(x, y persistence.Stale) int {
-		return cmp.Or(cmp.Compare(x.What, y.What), cmp.Compare(x.ID, y.ID))
-	})); err != nil {
+	if err := b.flushStale(); err != nil {
 		return err
 	}
 	if b.res.Inserted+b.res.Updated+b.removed > 0 {
 		b.tx.StatsChanged()
 	}
 	return nil
+}
+
+// empty empties the caches, which the next listens fill again from the transaction, and queues the values to recount.
+func (b *batchRun) empty() error {
+	b.r.empty()
+	b.credited = map[int64]bool{}
+	return b.flushStale()
+}
+
+// flushStale moves the values to recount to the queue; one that is queued already stays queued once.
+func (b *batchRun) flushStale() error {
+	values := slices.SortedFunc(maps.Keys(b.stale), func(x, y persistence.Stale) int {
+		return cmp.Or(cmp.Compare(x.What, y.What), cmp.Compare(x.ID, y.ID))
+	})
+	b.stale = map[persistence.Stale]bool{}
+	return b.tx.QueueStale(b.ctx, values)
 }
 
 func (s *Service) logResult(ctx context.Context, origin listen.Origin, res Result) {
