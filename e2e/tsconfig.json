@@ -13,7 +13,8 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["playwright.config.ts", "playwright.docker.config.ts", "tests", "docker"]
+  "include": ["*.ts", "tests", "docker"]
 }
