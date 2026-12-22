@@ -2,6 +2,7 @@ package sqlite_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -110,5 +111,25 @@ func TestCleanUpKeepsKeyScopes(t *testing.T) {
 	}
 	if got := count(t, db, "artists"); got != 2 {
 		t.Fatalf("%d artists left, want 2 (1 owns release 1, 2 scopes one of its keys)", got)
+	}
+}
+
+// Deleting an unused artist reads only what names it, not every credit, track and release: a sync can orphan thousands
+// at once. That holds for the check that it is unused and for the foreign key checks of the delete.
+func TestUnusedArtistsAreFoundByIndex(t *testing.T) {
+	db := catalogFixture(t)
+	for _, c := range []struct{ table, column string }{
+		{"credits", "primary_artist_id"},
+		{"credit_artists", "artist_id"},
+		{"tracks", "artist_id"},
+		{"releases", "artist_id"},
+		{"artist_keys", "artist_id"},
+		{"track_keys", "scope_artist_id"},
+		{"release_keys", "scope_artist_id"},
+	} {
+		steps := planSteps(t, db, "SELECT 1 FROM "+c.table+" WHERE "+c.column+" = ?", 1)
+		if len(steps) != 1 || !strings.HasPrefix(steps[0], "SEARCH ") {
+			t.Errorf("%s by %s: %q, want an index", c.table, c.column, steps)
+		}
 	}
 }

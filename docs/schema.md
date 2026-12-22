@@ -2,8 +2,9 @@
 
 The target schema, designed up front so later features don't need a redesign. Migration `00001_init.sql` (M3,
 `internal/persistence/sqlite/migrations`) creates the iteration-1 tables below and `00002_import_progress.sql` (M5)
-adds `import_jobs.total`, `00004_stale_entities.sql` adds `stale_entities`; later iterations add theirs in new migrations. The migrations are the source of truth and
-this page explains them; the later-iteration tables are still the plan. Reasons are in the ADRs referenced per table.
+adds `import_jobs.total`, `00004_stale_entities.sql` adds `stale_entities` and `00005_artist_indexes.sql` the indexes on
+the columns that name an artist; later iterations add theirs in new migrations. The migrations are the source of truth
+and this page explains them; the later-iteration tables are still the plan. Reasons are in the ADRs referenced per table.
 
 Conventions:
 - Times are unix seconds (UTC) unless named `local_ts`. JSON columns are `TEXT` holding JSON. JSON that is part of a
@@ -44,6 +45,7 @@ CREATE TABLE releases (
   visibility     INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
   created_at     INTEGER NOT NULL
 );
+CREATE INDEX releases_artist ON releases(artist_id);  -- 00005: an album artist's name, an artist nothing names any more
 CREATE TABLE tracks (
   id           INTEGER PRIMARY KEY,
   artist_id    INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,     -- primary artist
@@ -52,6 +54,7 @@ CREATE TABLE tracks (
   visibility   INTEGER NOT NULL DEFAULT 0 CHECK (visibility IN (0, 1, 2)),
   created_at   INTEGER NOT NULL
 );
+CREATE INDEX tracks_artist ON tracks(artist_id);      -- 00005
 
 -- ADR-0007, ADR-0010: match keys (derived, produced by keys.Version = settings.key_version). Merges move keys.
 CREATE TABLE artist_keys (
@@ -100,6 +103,7 @@ CREATE TABLE credits (
                     CHECK (mb_match IN ('none', 'agrees', 'reordered', 'disagrees')), -- for merge suggestions
   UNIQUE (raw_name, artist_names, mb_artists, title_feats)
 );
+CREATE INDEX credits_primary_artist ON credits(primary_artist_id);  -- 00005
 CREATE TABLE credit_artists (
   credit_id     INTEGER NOT NULL REFERENCES credits ON DELETE CASCADE,
   position      INTEGER NOT NULL,

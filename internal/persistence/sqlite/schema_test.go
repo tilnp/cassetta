@@ -61,8 +61,9 @@ func TestInitSchema(t *testing.T) {
 		t.Errorf("tables:\n got %v\nwant %v", got, wantTables)
 	}
 	wantIndexes := []string{
-		"accounts_one_current", "artist_keys_artist", "credit_artists_artist", "entity_mbids_mbid", "listens_credit",
-		"listens_release", "listens_stats", "listens_track", "release_keys_release", "track_keys_track",
+		"accounts_one_current", "artist_keys_artist", "credit_artists_artist", "credits_primary_artist", "entity_mbids_mbid",
+		"listens_credit", "listens_release", "listens_stats", "listens_track", "release_keys_release", "releases_artist",
+		"track_keys_track", "tracks_artist",
 	}
 	if got := schemaNames(t, db, "index"); !slices.Equal(got, wantIndexes) {
 		t.Errorf("indexes:\n got %v\nwant %v", got, wantIndexes)
