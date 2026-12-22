@@ -4097,6 +4097,37 @@ recipe):
       CI in R1); CLAUDE.md's Commands and Rules lines on the hook and its ADR digest row, README (`make hooks`, `make
       e2e`) and docs/architecture.md, in the same change. Done.
 
+Review slices (2026-12-22: `/code-review` over the PR, `/security-review`, and one fresh `bug-reviewer` pass with the
+ADR-0023 amendment; one finding per commit, its test first; numbers in brackets are the confidence):
+
+- [ ] The gate's lint waits for another golangci-lint run instead of failing after 5 s (major, 80). Test:
+      `internal/buildtest/golangci_test.go` holds golangci-lint's lock for 8 s.
+- [ ] Pre-commit runs on bash 3.2, macOS's default (owner decision, 2026-12-22): a `read -d ''` loop instead of
+      `mapfile -d` (major, 95). Test: a lint of the hooks and scripts for bash 4 constructs, in `make check`.
+- [ ] Pre-push runs on bash 3.2: no empty array expanded under `set -u` (major, 90). Test: `make hooks-bash32`, the
+      hook tests in a bash 3.2 container, part of `make docker-test`.
+- [ ] Pre-commit fails when `git diff` fails, instead of passing with nothing checked (minor, 55). Test: a stub `git`.
+- [ ] A symlink staged under `web/` isn't passed to prettier, which refuses one (major, 80). Test: `precommit_test.go`.
+- [ ] The gate's worktree is not under a world-writable directory: npm runs a `node` planted in
+      `/tmp/node_modules/.bin` (security, medium, 80). Test: `prepush_test.go`, `make` runs under the user's cache
+      directory, not `TMPDIR`.
+- [ ] Cleanup drops only the hook's own worktree entry: `git worktree prune` also dropped the owner's worktrees whose
+      directory is missing for now, an unmounted drive (major, 90). Test: such a worktree survives a push.
+- [ ] A second Ctrl-C doesn't stop the cleanup (minor, 70). Test: signals sent during it, for INT, TERM and HUP.
+- [ ] A killed hook's worktree is removed by the next push, a running push's is not (minor, 85). Test: SIGKILL.
+- [ ] `node_modules` are reused only when `package.json` is the pushed commit's too (major, 75). Test:
+      `TestPrePushReusesNodeModules`.
+- [ ] A commit pushed as a branch and as an annotated tag is checked once (minor, 85). Test:
+      `TestPrePushChecksEachTipOnce`.
+- [ ] Only the tip of each pushed ref is checked, not every commit in the range: pinned by a test, and said so in the
+      ADR amendment and the docs (minor, 80).
+- [ ] The hook tests pass with a temp directory behind a symlink, macOS's default (minor, 85).
+- [ ] Tests for behaviours whose removal no test noticed (minor, 75): each freshness condition, the `GIT_*` variables,
+      a `git grep` error, docker-test's exit code 0 and its cleanup.
+- [ ] `docker-test.sh` leaves no container or volume of its `docker create` behind (minor, 70 and 60; older than this
+      PR). Test: `dockertest_test.go`.
+- [ ] Docs: ADR-0023 amendment, README, handoff; `make docker-test`; PR description.
+
 Handoff (2026-12-22):
 
 - **Done:** every slice above, each seen to fail first. Findings fixed: A14b the pre-push hook checks the working
