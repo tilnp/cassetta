@@ -1,7 +1,10 @@
 package sqlite_test
 
 import (
+	"os"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
@@ -113,4 +116,63 @@ func TestCreditArtistsAndReleaseArtist(t *testing.T) {
 			t.Error("ReleaseArtist of a missing release: no error")
 		}
 	})
+}
+
+// sqlcArg is an argument sqlc names.
+var sqlcArg = regexp.MustCompile(`sqlc\.arg\(\w+\)`)
+
+// No name query reads all of an account's listens for one entity. A new database has no planner statistics until its
+// first import ends, and without them SQLite would lead with the listens, so each name cost more with every listen
+// stored (A7).
+func TestNameQueriesLeadWithTheEntity(t *testing.T) {
+	queries, err := os.ReadFile("queries/names.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := catalogFixture(t)
+	checked := 0
+	for _, q := range strings.Split(string(queries), "-- name: ")[1:] {
+		name, query, _ := strings.Cut(q, "\n")
+		query, _, _ = strings.Cut(query, ";")
+		if !strings.Contains(query, "listens") {
+			continue
+		}
+		checked++
+		query = sqlcArg.ReplaceAllString(query, "?")
+		args := make([]any, strings.Count(query, "?"))
+		for i := range args {
+			args[i] = 1
+		}
+		for _, step := range planSteps(t, db, query, args...) {
+			if strings.HasPrefix(step, "SCAN l") || strings.HasSuffix(step, "(account_id=?)") {
+				t.Errorf("%s reads every listen: %s", name, step)
+			}
+		}
+	}
+	if checked != 5 {
+		t.Fatalf("checked %d queries, want 5", checked)
+	}
+}
+
+// planSteps lists the steps of a query's plan.
+func planSteps(t *testing.T, db *sqlite.DB, query string, args ...any) []string {
+	t.Helper()
+	rows, err := db.Write.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+query, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var steps []string
+	for rows.Next() {
+		var id, parent, unused int
+		var step string
+		if err := rows.Scan(&id, &parent, &unused, &step); err != nil {
+			t.Fatal(err)
+		}
+		steps = append(steps, step)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return steps
 }
