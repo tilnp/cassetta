@@ -4108,7 +4108,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
       hook tests in a bash 3.2 container, part of `make docker-test`.
 - [x] Pre-commit fails when `git diff` fails, instead of passing with nothing checked (minor, 55). Test: a stub `git`.
 - [x] A symlink staged under `web/` isn't passed to prettier, which refuses one (major, 80). Test: `precommit_test.go`.
-- [ ] The gate's worktree is not under a world-writable directory: npm runs a `node` planted in
+- [x] The gate's worktree is not under a world-writable directory: npm runs a `node` planted in
       `/tmp/node_modules/.bin` (security, medium, 80). Test: `prepush_test.go`, `make` runs under the user's cache
       directory, not `TMPDIR`.
 - [ ] Cleanup drops only the hook's own worktree entry: `git worktree prune` also dropped the owner's worktrees whose

@@ -22,7 +22,8 @@ type prePush struct {
 	repo, remote string
 	calls        string // one line per make call: its working directory and arguments
 	deps         string // one line per npm directory and make call: "web fresh", "e2e none", …
-	tmp          string // TMPDIR: where the hook's worktrees go
+	tmp          string // TMPDIR
+	cache        string // XDG_CACHE_HOME: the hook's worktrees go into its cassetta/
 	hooks        string
 	env          []string
 }
@@ -33,7 +34,7 @@ func newPrePush(t *testing.T) *prePush {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &prePush{repo: t.TempDir(), remote: t.TempDir(), tmp: t.TempDir(), hooks: t.TempDir()}
+	p := &prePush{repo: t.TempDir(), remote: t.TempDir(), tmp: t.TempDir(), cache: t.TempDir(), hooks: t.TempDir()}
 	stubs := t.TempDir()
 	p.calls, p.deps = filepath.Join(stubs, "calls"), filepath.Join(stubs, "deps")
 	stub := `#!/usr/bin/env bash
@@ -55,7 +56,8 @@ exec sh ./gate.sh
 	if err := os.Symlink(hook, filepath.Join(p.hooks, "pre-push")); err != nil {
 		t.Fatal(err)
 	}
-	p.env = append(isolatedEnv(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"), "TMPDIR="+p.tmp)
+	p.env = append(isolatedEnv(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"), "TMPDIR="+p.tmp,
+		"XDG_CACHE_HOME="+p.cache)
 	gitIn(t, p.remote, "init", "-q", "--bare")
 	gitIn(t, p.repo, "init", "-q", "-b", "main")
 	gitIn(t, p.repo, "remote", "add", "origin", p.remote)
@@ -177,21 +179,21 @@ func (p *prePush) makeDirs(t *testing.T) []string {
 	return dirs
 }
 
-// assertCleanedUp: every make call ran in a temporary worktree under TMPDIR, never the checkout, and no worktree or
-// temporary directory is left.
+// assertCleanedUp: every make call ran in a worktree under the user's cache directory, and no worktree or temporary
+// directory is left. Never the checkout, and never the temp directory: npm puts the node_modules/.bin of every parent
+// directory first on PATH, so in the world-writable /tmp another user's /tmp/node_modules/.bin/node would run.
 func (p *prePush) assertCleanedUp(t *testing.T) {
 	t.Helper()
-	tmp, err := filepath.EvalSymlinks(p.tmp)
-	if err != nil {
-		t.Fatal(err)
-	}
+	worktrees := filepath.Join(p.cache, "cassetta")
 	for _, dir := range p.makeDirs(t) {
-		if !strings.HasPrefix(dir, tmp+string(filepath.Separator)) {
-			t.Errorf("make check ran in %s, not in a temporary worktree under %s", dir, tmp)
+		if !strings.HasPrefix(dir, worktrees+string(filepath.Separator)) {
+			t.Errorf("make check ran in %s, not in a worktree under %s", dir, worktrees)
 		}
 	}
-	if left, err := os.ReadDir(p.tmp); err != nil || len(left) > 0 {
-		t.Errorf("left in TMPDIR: %v (%v)", left, err)
+	for _, dir := range []string{p.tmp, worktrees} {
+		if left, err := os.ReadDir(dir); (err != nil && !os.IsNotExist(err)) || len(left) > 0 {
+			t.Errorf("left in %s: %v (%v)", dir, left, err)
+		}
 	}
 	cmd := exec.CommandContext(t.Context(), "git", "-C", p.repo, "worktree", "list", "--porcelain")
 	cmd.Env = isolatedEnv()

@@ -58,7 +58,9 @@ The pre-push hook ran `make check` on the working tree, not on the commits pushe
 unstaged file passed, and so did a push of another branch or an older commit (`git push origin other`,
 `HEAD~2:refs/heads/x`). Until CI takes over in R1 (GitHub Actions, once the repo is public; owner decision,
 2026-12-20), the hook runs `make check` on a clean checkout of each pushed commit: a temporary `git worktree`, removed
-after a pass, a failure or Ctrl-C. A pushed deletion has nothing to check, and a commit pushed under several names is
+after a pass, a failure or Ctrl-C. It is in the user's cache directory (`${XDG_CACHE_HOME:-~/.cache}/cassetta`), not in
+`/tmp`: npm puts the `node_modules/.bin` of every parent directory first on `PATH`, so another local user could plant a
+`node` there. A pushed deletion has nothing to check, and a commit pushed under several names is
 checked once. The hook's body is one function called on its last line, so an edit to the hook while the gate runs
 can't change that push.
 
