@@ -1,8 +1,12 @@
 package ingest
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -56,5 +60,42 @@ func TestIngestTxCommits(t *testing.T) {
 	}
 	if gen, _ := f.store.DBGeneration(t.Context()); gen != 1 {
 		t.Fatalf("db_generation %d, want 1", gen)
+	}
+}
+
+// creditsTx answers CreditArtists from memory.
+type creditsTx struct {
+	persistence.Tx
+	credits map[int64][]persistence.CreditArtist
+}
+
+func (c creditsTx) CreditArtists(_ context.Context, id int64) ([]persistence.CreditArtist, error) {
+	return c.credits[id], nil
+}
+
+// A re-map between two huge credits, which LB's own list can make (it isn't part of the listen limit), compares them in
+// linear time: the swap of one listen must not hold the writer, and a shutdown, for minutes (A7).
+func TestMovedBetweenHugeCredits(t *testing.T) {
+	const n = 100_000
+	tx := creditsTx{credits: map[int64][]persistence.CreditArtist{}}
+	for i := range int64(n) {
+		name := fmt.Sprint("Artist ", i)
+		tx.credits[1] = append(tx.credits[1], persistence.CreditArtist{ArtistID: i, CreditedName: name})
+		if i%2 == 1 { // spelled differently in the new credit
+			name = fmt.Sprint("ARTIST ", i)
+		}
+		tx.credits[2] = append(tx.credits[2], persistence.CreditArtist{ArtistID: i, CreditedName: name})
+	}
+	slices.Reverse(tx.credits[2])
+	b := &batchRun{ctx: t.Context(), tx: tx, stale: map[persistence.Stale]bool{}}
+	start := time.Now()
+	if err := b.moved(persistence.Resolution{TrackID: 1, CreditID: 1}, persistence.Resolution{TrackID: 1, CreditID: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v", d)
+	}
+	if len(b.stale) != n/2 || !b.stale[persistence.Stale{What: persistence.StaleArtistName, ID: 1}] {
+		t.Fatalf("%d names queued, want the %d spelled differently", len(b.stale), n/2)
 	}
 }

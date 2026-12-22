@@ -338,8 +338,12 @@ func (b *batchRun) moved(old, now persistence.Resolution) error {
 	if err != nil {
 		return err
 	}
+	kept := make(map[persistence.CreditArtist]bool, len(after))
+	for _, a := range after {
+		kept[a] = true
+	}
 	for _, a := range before {
-		if !slices.Contains(after, a) {
+		if !kept[a] {
 			b.queue(persistence.StaleArtistName, a.ArtistID)
 		}
 	}
