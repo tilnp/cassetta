@@ -4279,9 +4279,10 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
 - [x] 2b. Skipped listens are logged: one line per sync page and per import, with the counts (malformed, of them over the
       limit), without content. Test: the line, and no submitted value in it; an import of 1,000 writes one. Fails
       today: no line. PR 8 (A10) reuses it.
-- [ ] 3. The 4 GiB total cap (ADR-0018) is enforced while reading (`internal/lbexport/bounded.go`): pinned at the service
-      (`importexport/job_test.go`). Exactly the total imports; one byte more, over several entries, or with headers
-      that claim less, fails as `too_large` with no listen stored; the default is 4 GiB. Expected to pass today.
+- [x] 3. The 4 GiB total cap (ADR-0018) is enforced while reading (`internal/lbexport/bounded.go`): pinned at the service
+      (`importexport/job_test.go`). Exactly the total imports; one byte more, over several entries, fails as `too_large`
+      with no listen stored; the default is 4 GiB. Passes on main, as expected. Headers that claim less are refused as
+      `invalid_archive` (`TestBoundedReaderCatchesALyingHeader`, which was there).
 - [ ] 4. A5, slow listen line and cancellation: tests of the finding's own case (2,000 × 2,000 entries, many title feats)
       and of an import of 1 MiB lines canceled in either pass, each within a fixed bound. `9d5b9f7` (PR 1) already reads
       LB's names once per credit, so these may pass today: then they stay as pins and A5 is closed as fixed there.

@@ -224,6 +224,41 @@ func TestRunVerifiesBeforeWriting(t *testing.T) {
 	}
 }
 
+// The limit on the uncompressed total (ADR-0018: 4 GiB) holds for the whole archive, over all its entries, before
+// anything is written: an export of exactly the limit is imported, one byte more fails it with no listen stored. The
+// limit is small here; make bench runs the real one.
+func TestRunEnforcesTheUncompressedTotal(t *testing.T) {
+	months := map[string][]string{
+		"listens/2023/3.jsonl": {line(1678376068, "A", "T1"), line(1678376069, "A", "T2")},
+		"listens/2023/4.jsonl": {line(1680000000, "A", "T3")},
+		"listens/2023/5.jsonl": {line(1683000000, "A", "T4")},
+	}
+	var total int64
+	for _, lines := range months {
+		total += int64(len(strings.Join(lines, "\n")) + 1)
+	}
+	run := func(limit int64) (persistence.ImportJob, fixture, *spy) {
+		f := newFixture(t, func(o *Options) { o.Limits = defaultLimits(); o.Limits.MaxTotalBytes = limit })
+		s := spied(&f)
+		j := f.openJob(t, exportZip(t, "rob", months))
+		f.svc.run(t.Context(), j)
+		return f.job(t, j.id), f, s
+	}
+	if got, _, _ := run(total); got.Status != persistence.ImportOK || got.Inserted != 4 {
+		t.Fatalf("exactly at the limit: job = %+v, want ok, 4 inserted", got)
+	}
+	got, f, s := run(total - 1)
+	if got.Status != persistence.ImportFailed || got.Error != ClassTooLarge || got.Counted {
+		t.Fatalf("one byte over: job = %+v, want failed %s before counting", got, ClassTooLarge)
+	}
+	if n := f.count(t, "SELECT count(*) FROM listens"); n != 0 || len(s.progress) != 0 {
+		t.Fatalf("one byte over: %d listens written, progress %v", n, s.progress)
+	}
+	if got := NewService(nil, nil, nil, Options{}).opts.Limits.MaxTotalBytes; got != 4<<30 {
+		t.Fatalf("the service's limit is %d bytes unless set, want 4 GiB", got)
+	}
+}
+
 // failSecond stores the first batch and fails every later one.
 type failSecond struct {
 	Ingester
