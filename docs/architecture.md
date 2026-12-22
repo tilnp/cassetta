@@ -219,7 +219,8 @@ cancellation while the client is still there stays a 500.
 
 - One process, one port (`CASSETTA_LISTEN_ADDR`, default `:8080`), behind a TLS reverse proxy.
   `cassetta serve` sets read-header, read, write and idle timeouts and, on SIGTERM or SIGINT, lets in-flight
-  requests finish for up to 8 s (inside Docker's 10 s stop grace period) before it exits 0. A running timezone
+  requests finish for up to 8 s (inside Docker's 10 s stop grace period) before it exits 0. A request
+  body still being received is not waited for: it gets a 503 at once (ADR-0020). A running timezone
   change is waited for (it can outlast that), and none starts once shutdown has begun (503).
 - `/data` (volume): `cassetta.db` (+ WAL; one writer connection with `BEGIN IMMEDIATE`, a query-only read pool of
   8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.

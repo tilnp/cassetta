@@ -266,7 +266,7 @@ func TestReadyzIs503WhenTheDatabaseIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHandler(cfg, slog.New(slog.DiscardHandler),
+	h := newHandler(t.Context(), cfg, slog.New(slog.DiscardHandler),
 		services{health: health.NewService(sqlite.NewStore(db, sqlite.EmbeddedMigrations()), slog.New(slog.DiscardHandler))})
 	_ = db.Close()
 
@@ -298,7 +298,7 @@ func TestServesTheEmbeddedFrontend(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	h := newHandler(config.Config{}, slog.New(slog.DiscardHandler),
+	h := newHandler(t.Context(), config.Config{}, slog.New(slog.DiscardHandler),
 		services{health: health.NewService(sqlite.NewStore(db, sqlite.EmbeddedMigrations()), slog.New(slog.DiscardHandler))})
 	for _, path := range []string{"/", "/some/deep/link"} {
 		rec := httptest.NewRecorder()
