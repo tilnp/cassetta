@@ -142,6 +142,7 @@ func TestIngestProperties(t *testing.T) {
 			return false
 		}
 		rebuilt := newFixture(t)
+		rebuilt.svc.maxCached = 1 // the caches emptied after nearly every listen: they change nothing
 		rebuilt.ingestEach(t, reshuffled(t, f.db, r))
 		if b := catalog(t, rebuilt.db); !slices.Equal(cat, b) {
 			t.Errorf("incremental and rebuilt catalogs differ:\n%s", diff(cat, b))

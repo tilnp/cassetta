@@ -38,14 +38,23 @@ type scopedKey struct {
 }
 
 func newResolver(ctx context.Context, tx persistence.Tx, now time.Time) *resolver {
-	return &resolver{
-		ctx: ctx, tx: tx, now: now,
-		artists:  map[string]persistence.Entity{},
-		credits:  map[resolve.CreditIdentity]int64{},
-		tracks:   map[scopedKey]persistence.Entity{},
-		releases: map[scopedKey]persistence.Release{},
-		mbids:    map[entityMBID]bool{},
-	}
+	r := &resolver{ctx: ctx, tx: tx, now: now}
+	r.empty()
+	return r
+}
+
+// empty forgets every cached lookup: the next ones read the transaction again.
+func (r *resolver) empty() {
+	r.artists = map[string]persistence.Entity{}
+	r.credits = map[resolve.CreditIdentity]int64{}
+	r.tracks = map[scopedKey]persistence.Entity{}
+	r.releases = map[scopedKey]persistence.Release{}
+	r.mbids = map[entityMBID]bool{}
+}
+
+// cached is how many lookups are cached.
+func (r *resolver) cached() int {
+	return len(r.artists) + len(r.credits) + len(r.tracks) + len(r.releases) + len(r.mbids)
 }
 
 // artist is the artist that a's key belongs to, created when no artist has it.
