@@ -269,6 +269,16 @@ func TestPrePushChecksThePushedCommits(t *testing.T) {
 			p.commit(t, "more", map[string]string{"more.txt": "more\n"})
 			return []string{"HEAD~2:refs/heads/x"}
 		}, true},
+		// git writes the source as it was given, spaces included, as the line's first field: a word of it must not be
+		// taken for the pushed object, here a 0 for a deletion's all-zeros id.
+		{"a source with spaces that names a failing commit", func(t *testing.T, p *prePush) []string {
+			p.commit(t, "a 0 b", map[string]string{"BROKEN": "x\n"})
+			return []string{"HEAD^{/a 0 b}:refs/heads/x"}
+		}, true},
+		{"a source with spaces that names a passing commit", func(t *testing.T, p *prePush) []string {
+			p.commit(t, "a good one", map[string]string{"more.txt": "more\n"})
+			return []string{"HEAD^{/a good one}:refs/heads/x"}
+		}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newPrePush(t)

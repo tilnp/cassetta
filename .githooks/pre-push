@@ -69,10 +69,13 @@ main() {
   trap 'trap "" INT TERM HUP; exit 129' HUP
 
   # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>". A deletion's local
-  # object is all zeros: nothing to check. A commit pushed under several names is checked once. tips is a list of
-  # object ids in a string: bash 3.2 (macOS) refuses to expand an empty array under set -u.
-  local tips="" tip short cache
-  while read -r _ tip _ _; do
+  # object is all zeros: nothing to check. A commit pushed under several names is checked once. The local object is the
+  # third field from the end: the local ref is the source as it was given, which may hold spaces ("HEAD^{/a message}").
+  # tips is a list of object ids in a string: bash 3.2 (macOS) refuses to expand an empty array under set -u.
+  local tips="" line tip short cache
+  while IFS= read -r line; do
+    tip=${line% * *}
+    tip=${tip##* }
     [[ "$tip" =~ ^0+$ ]] && continue
     tip=$(git rev-parse --verify "$tip^{commit}") # an annotated tag's commit
     [[ " $tips " == *" $tip "* ]] && continue
