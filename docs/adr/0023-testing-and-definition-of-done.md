@@ -57,18 +57,20 @@ Unicode format character (category Cf) in any tracked or untracked, not ignored 
 The pre-push hook ran `make check` on the working tree, not on the commits pushed: code that needed an untracked or
 unstaged file passed, and so did a push of another branch or an older commit (`git push origin other`,
 `HEAD~2:refs/heads/x`). Until CI takes over in R1 (GitHub Actions, once the repo is public; owner decision,
-2026-12-20), the hook runs `make check` on a clean checkout of each pushed commit: a temporary `git worktree`, removed
+2026-12-20), the hook runs `make check` on a clean checkout of the tip of each pushed ref, not of every commit in the
+range (each was green when it was committed, "test first, in small slices" above): a temporary `git worktree`, removed
 after a pass, a failure or Ctrl-C. It is in the user's cache directory (`${XDG_CACHE_HOME:-~/.cache}/cassetta`), not in
 `/tmp`: npm puts the `node_modules/.bin` of every parent directory first on `PATH`, so another local user could plant a
-`node` there. A pushed deletion has nothing to check, and a commit pushed under several names is
-checked once. The hook's body is one function called on its last line, so an edit to the hook while the gate runs
-can't change that push.
+`node` there. A pushed deletion has nothing to check, and a commit pushed under several names is checked once (an
+annotated tag counts as its commit). The hook's body is one function called on its last line, so an edit to the hook
+while the gate runs can't change that push.
 
 A fresh worktree has no `node_modules`. The checkout's `web/node_modules` and `e2e/node_modules` are copied in when
-they are fresh (installed after their lockfile and `package.json`) and both files are the pushed commit's; else
-`make check` runs `npm ci` there (owner decision, 2026-12-20: faster than `npm ci` on every push, and a changed lockfile
-still gets a clean install; so does a changed `package.json`, whose forgotten lockfile `npm ci` refuses). The e2e servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, so the
-hook's run and a `make check` in the checkout don't collide.
+they are fresh (installed after their lockfile and `package.json`) and both files are the pushed commit's; else `make
+check` runs `npm ci` there (owner decision, 2026-12-20: faster than `npm ci` on every push, and a changed lockfile
+still gets a clean install; so does a changed `package.json`, whose forgotten lockfile `npm ci` refuses). The e2e
+servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, so the hook's run and a `make check` in the
+checkout don't collide.
 
 Consequence: a push takes as long as `make check` in a fresh tree (the Go build cache is shared) plus a copy of the
 dependencies, a few seconds.
