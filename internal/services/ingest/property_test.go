@@ -92,7 +92,21 @@ func (s scenario) String() string {
 	return b.String()
 }
 
+// ingestAll stores the batches as one job does: it recounts the names once, at the end.
 func (f fixture) ingestAll(t *testing.T, s scenario) {
+	t.Helper()
+	for _, b := range s {
+		if _, err := f.svc.IngestBatch(t.Context(), b.account, b.origin, b.listens); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.svc.Recount(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ingestEach stores each batch as a job of its own, recounting after it.
+func (f fixture) ingestEach(t *testing.T, s scenario) {
 	t.Helper()
 	for _, b := range s {
 		f.ingest(t, b.account, b.origin, b.listens...)
@@ -104,7 +118,8 @@ func (f fixture) ingestAll(t *testing.T, s scenario) {
 //   - re-ingesting the stored listens, in any order and origin, changes no row (ids and db_generation included);
 //   - replaying the original batches changes no catalog row: their stale sync copies re-map listens back and forth,
 //     so a credit can come back under another id, but nothing else differs;
-//   - the catalog equals one rebuilt from the stored listens, ingested into a fresh database in another order.
+//   - the catalog equals one rebuilt from the stored listens, ingested into a fresh database in another order, with the
+//     names recounted after every batch instead of once at the end.
 func TestIngestProperties(t *testing.T) {
 	prop := func(s scenario) bool {
 		f := newFixture(t)
@@ -127,7 +142,7 @@ func TestIngestProperties(t *testing.T) {
 			return false
 		}
 		rebuilt := newFixture(t)
-		rebuilt.ingestAll(t, reshuffled(t, f.db, r))
+		rebuilt.ingestEach(t, reshuffled(t, f.db, r))
 		if b := catalog(t, rebuilt.db); !slices.Equal(cat, b) {
 			t.Errorf("incremental and rebuilt catalogs differ:\n%s", diff(cat, b))
 			return false

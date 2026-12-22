@@ -121,21 +121,22 @@ func TestFormatOnlyReleaseFields(t *testing.T) {
 	}
 }
 
-// TestRefreshNamesAfterListensAreGone: when the listens of the winning spelling go (a full-sync swap, an account
-// delete), a recount gives the name back to the remaining spelling.
-func TestRefreshNamesAfterListensAreGone(t *testing.T) {
+// TestNamesAfterListensAreGone: when the listens of the winning spelling go (a full-sync swap), a recount gives the name
+// back to the remaining spelling.
+func TestNamesAfterListensAreGone(t *testing.T) {
 	f := newFixture(t)
 	f.ingest(t, 1, listen.OriginExport, rawListen(1, "a", "Air", "Sexy Boy"))
 	f.ingest(t, 1, listen.OriginExport, rawListen(2, "b", "AIR", "SEXY BOY"), rawListen(3, "c", "AIR", "SEXY BOY"))
 	if got := names(t, f); !slices.Equal(got, []string{"artist AIR", "track SEXY BOY"}) {
 		t.Fatalf("before: %q", got)
 	}
-	sqlExec(t, f.db, "DELETE FROM listens WHERE listened_at > 1")
 	if err := f.store.Write(t.Context(), func(tx persistence.Tx) error {
-		return refreshNames(t.Context(), tx, credits.DefaultRules(), map[entityRef]bool{
-			{persistence.KindArtist, 1}: true, {persistence.KindTrack, 1}: true,
-		})
+		_, err := f.svc.RemoveTx(t.Context(), tx, []int64{2, 3})
+		return err
 	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Recount(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := names(t, f), []string{"artist Air", "track Sexy Boy"}; !slices.Equal(got, want) {

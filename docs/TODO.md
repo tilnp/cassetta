@@ -4313,8 +4313,9 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
 - [x] 6d. The sync job calls it, in every mode, also after a failed run that stored pages (`lbsync/recount_test.go`).
 - [x] 6e. A start drains what a crash or shutdown left, under the job lock, in the background and without holding readiness
       (`RecountAtStartup`; `ingest/recount_test.go`, `cmd/cassetta/recount_test.go`).
-- [ ] 6f. Batches queue instead of recounting (A7, two spellings). Test: the spelling rows a batch reads don't grow with the
-      stored listens (a counting store); the property test holds with one drain at the end. Fails today.
+- [x] 6f. Batches queue instead of recounting (A7, two spellings), and so do removals. Tests: 20 batches of one artist, track
+      and release recount none of them, the job's end each once (`TestBatchesQueueInsteadOfRecounting`; 21 times each
+      before); the property test drains once at the end, and the rebuilt catalog after every batch.
 - [ ] 7. Re-resolving compares credit lists through a set: a credit of 100,000 names in bounded time, and a cancellation
       ends it (`internal/services/ingest/ingest_test.go`). Fails today.
 - [ ] 8. Short upload: 0 to 3 bytes cut off by a hang-up are an aborted request at info level (ADR-0025); half-closed, the

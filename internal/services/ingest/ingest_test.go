@@ -63,10 +63,14 @@ func newFixture(t *testing.T) fixture {
 	return fixture{svc: svc, store: s, db: db, log: &log}
 }
 
+// ingest stores a batch and recounts what it queued, as a job of one batch does.
 func (f fixture) ingest(t *testing.T, account int64, origin listen.Origin, batch ...listen.Raw) Result {
 	t.Helper()
 	res, err := f.svc.IngestBatch(t.Context(), account, origin, batch)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Recount(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return res

@@ -30,7 +30,7 @@ at rows that no longer exist after a rebuild.
 - A rebuild never creates an entity without listens, so the incremental path must not keep one either: entities
   left with no listen after sync re-resolution or a full-sync swap are cleaned up (ADR-0016, ADR-0017).
 - Key test: after any sequence of ingests, syncs (including re-mapped listens) and edits, **incremental state equals
-  rebuilt state**.
+  rebuilt state**, once the queue of names and compilation flags to recount (`stale_entities`) is empty.
 - From M3 on, nothing may depend on entity ids surviving a rebuild (URLs use ids but tolerate a 404 after a rebuild;
   bookmarks resolve through refs where it matters).
 

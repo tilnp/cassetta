@@ -3,23 +3,11 @@ package ingest
 import (
 	"context"
 	"fmt"
-	"maps"
-	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
 	"github.com/tilnp/cassetta/internal/domain/resolve"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
-
-// recomputeCompilations sets is_compilation of each release with a re-resolved listen.
-func (b *batchRun) recomputeCompilations() error {
-	for _, id := range slices.Sorted(maps.Keys(b.reresolved)) {
-		if _, err := recountCompilation(b.ctx, b.tx, b.cfg.rules, id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 // recountCompilation sets a release's is_compilation and reports whether that changed it: a release is a compilation
 // while any of its listens resolves its album artist to Various Artists (ADR-0009). Within a release the album

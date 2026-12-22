@@ -42,8 +42,8 @@ func (f fixture) remove(t *testing.T, ids ...int64) (int, error) {
 	return n, err
 }
 
-// TestRemoveTx: removing listens deletes what only they used (with keys and MBIDs), recounts display names and
-// compilation flags, drops the MBIDs no listen carries any more, and leaves no invariant violation (ADR-0017).
+// TestRemoveTx: removing listens deletes what only they used (with keys and MBIDs), queues the display names
+// and compilation flags they counted for, drops the MBIDs no listen carries any more, and leaves no invariant violation (ADR-0017).
 func TestRemoveTx(t *testing.T) {
 	f := newFixture(t)
 	mapped := rawListen(3, "c", "RÖYKSOPP", "EPLE")
@@ -64,6 +64,12 @@ func TestRemoveTx(t *testing.T) {
 	if err != nil || n != 4 {
 		t.Fatalf("removed %d, %v", n, err)
 	}
+	if after, _ := f.store.DBGeneration(t.Context()); after != gen+1 {
+		t.Fatalf("db_generation %d → %d, want one bump", gen, after)
+	}
+	if err := f.svc.Recount(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if got, want := names(t, f), []string{
 		"artist A", "artist Röyksopp", "artist VA", "release Mix", "track Eple", "track T",
 	}; !slices.Equal(got, want) {
@@ -80,9 +86,6 @@ func TestRemoveTx(t *testing.T) {
 	}
 	if v, err := check.Run(t.Context(), f.store); err != nil || len(v) > 0 {
 		t.Fatalf("violations %+v, %v", v, err)
-	}
-	if after, _ := f.store.DBGeneration(t.Context()); after != gen+1 {
-		t.Fatalf("db_generation %d → %d, want one bump", gen, after)
 	}
 }
 
