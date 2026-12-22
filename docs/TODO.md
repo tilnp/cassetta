@@ -4003,6 +4003,12 @@ Slices:
 - [x] `/code-review` over this session's commits; accepted findings fixed test-first; `make check`, `make
       docker-test`, push, PR description and handoff. Done: `/code-review` on `e6a649c..HEAD` found no important
       findings, so nothing to fix; `make check` green on every push, `make docker-test` passes.
+- [x] `/security-review` over `e6a649c..HEAD` (guest visibility, as CLAUDE.md requires); accepted findings fixed
+      test-first. Done: no findings. The one production change (`wideBrackets` in `feat.go`) was traced through
+      keys, credits (`credits.Split`) and the guest title (`WithoutFeats`); every former fullwidth-only path now reads
+      `bracketAt` or `wideBrackets`; twelve well-formed and mixed forms with `【】`/`〔〕` (nested, adjacent, unclosed,
+      leading, a closing bracket before an inline part, invalid UTF-8 around them) credit the hidden artist and keep it
+      out of the guest title. Nothing to fix, so no code commit and no `make docker-test` rerun.
 
 Handoff (2026-12-22):
 
@@ -4013,11 +4019,10 @@ Handoff (2026-12-22):
   forms). ADR-0010 has a "Known limits" amendment (well-formed forms guaranteed, malformed ones best effort, the four
   cases), the four cases are accepted limits above, and the CLAUDE.md digest row says so. The 64 KiB cleaned
   spelling is accepted as implemented.
-- **Review:** `/code-review` over this session's commits only: no important findings. No `/security-review` or
-  fresh `bug-reviewer` pass was run on them (not asked for in this session; the change is the bracket set in one
-  function family, covered through the guest API).
+- **Review:** `/code-review` over this session's commits only: no important findings. `/security-review` over
+  `e6a649c..HEAD` (a later session, 2026-12-22): no findings, nothing to fix. No fresh `bug-reviewer` pass was run.
 - **PR:** [#15](https://github.com/tilnp/cassetta/pull/15), description updated; 44 commits with this one, under the
-  80 limit.
+  80 limit (45 after the security-review bookkeeping commit).
 - **Next:** the owner's review of PR #15; then PR 2, `fix/pre-push-gate`, from `main`.
 - **Open questions:** none.
 
