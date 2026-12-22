@@ -4227,6 +4227,25 @@ Slices:
 
 Docs: short amendments to ADR-0017 and ADR-0018 (a shutdown skips the follow-up work), with their slices.
 
+Handoff (2026-12-22):
+
+- **Done:** every slice above, each test seen to fail first. Findings fixed: A9 a successful full sync stays `running`
+  (major, 92), with the `ClearStaging` case found in the plan check, and A8 an import whose `ANALYZE` uses up the
+  deadline (minor, 60). `make docker-test` passes.
+- **Review (one area: job finalization in `services/lbsync` and `services/importexport`, one pass):** `/code-review`
+  (1 finding: the stale statistics below, an accepted limit; the ADR wording on it corrected), `/security-review` (none)
+  and one fresh `bug-reviewer` (complete manifest, ADRs 0003, 0013, 0017, 0018, 0020, 0023 and 0025 read in full): no
+  critical or major finding, 2 minor below confidence 50. No code was fixed after it, so no further pass.
+- **Not fixed:** a shutdown during a full sync's listen-count request logs "the sync is unreconciled" as a warning, not
+  at info like the other follow-up steps (`internal/services/lbsync/reconcile.go:41`, `:47`; minor, 45; older than this
+  PR, the outcome is right). The other one (30), two `Close` comments this PR made wrong, was corrected with the docs.
+- **Behaviour to know about:** a full sync stays `running` and holds the job lock while it asks LB for its count, about
+  5.5 minutes if LB hangs on every try (ADR-0017's retries, as before); it then ends as ok. A shutdown now cancels
+  `ANALYZE`, so statistics can stay old until the next one (accepted, ADR-0017; the deferred A8 finding above has the
+  wider trigger). An interrupted full or range sync leaves its staging to the next start's cleanup.
+- **Next:** the owner's review of this PR; then PR 4, `fix/import-hardening`, from `main`.
+- **Open questions:** none.
+
 #### 4. `fix/import-hardening` (Opus; `/security-review`: import)
 
 Opus because of the design: bounded memory and a recount whose cost doesn't grow with the stored listens, without
