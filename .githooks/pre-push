@@ -45,16 +45,22 @@ main() {
   # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>". A deletion's local
   # object is all zeros: nothing to check. A commit pushed under several names is checked once. tips is a list of
   # object ids in a string: bash 3.2 (macOS) refuses to expand an empty array under set -u.
-  local tips="" tip short
+  local tips="" tip short cache
   while read -r _ tip _ _; do
     [[ "$tip" =~ ^0+$ ]] && continue
     [[ " $tips " == *" $tip "* ]] && continue
     tips="$tips $tip"
   done
 
+  # The worktrees go into the user's cache directory, not /tmp: npm puts the node_modules/.bin of every parent directory
+  # first on PATH, so there a node planted by another local user in /tmp/node_modules/.bin would run. Not into the
+  # checkout either: its untracked files would be found the same way.
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/cassetta
+  mkdir -p "$cache"
+
   for tip in $tips; do
     short=$(git rev-parse --short "$tip")
-    work=$(mktemp -d "${TMPDIR:-/tmp}/cassetta-pre-push.XXXXXX")
+    work=$(mktemp -d "$cache/pre-push.XXXXXX")
     git worktree add --quiet --detach "$work" "$tip"
     reuse_deps web "$tip"
     reuse_deps e2e "$tip"
