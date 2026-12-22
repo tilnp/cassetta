@@ -231,3 +231,36 @@ func TestWebBundleRebuildsWhenASymlinkTargetChanges(t *testing.T) {
 		})
 	}
 }
+
+// TestHooksBash32BuildsForTheContainer: make hooks-bash32 runs its test binary in a Linux container, so it is built for
+// Linux and the Docker server's architecture, whatever the host (macOS is what the target is for) and the caller's
+// GOOS and GOARCH. A stub go and docker stand in.
+func TestHooksBash32BuildsForTheContainer(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is not installed")
+	}
+	stubs := t.TempDir()
+	log := filepath.Join(stubs, "target")
+	for name, body := range map[string]string{
+		"go":     `echo "$GOOS/$GOARCH $CGO_ENABLED" >> "$TARGET_LOG"`,
+		"docker": `if [ "$1" = version ]; then echo riscv64; fi`,
+	} {
+		if err := os.WriteFile(filepath.Join(stubs, name), []byte("#!/usr/bin/env bash\n"+body+"\n"), 0o700); err != nil { //nolint:gosec // an executable test stub
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TARGET_LOG", log)
+	t.Setenv("GOOS", "darwin")
+	t.Setenv("GOARCH", "arm64")
+	if out, code := makeIn(t, webFixture(t), "hooks-bash32"); code != 0 {
+		t.Fatalf("make hooks-bash32: exit code %d\n%s", code, out)
+	}
+	got, err := os.ReadFile(log) //nolint:gosec // a file in the test's temp dir
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "linux/riscv64 0\n"; string(got) != want {
+		t.Errorf("the test binary is built for %q, want %q", got, want)
+	}
+}

@@ -152,9 +152,10 @@ docker: ## Build the Docker image cassetta:dev
 	docker build --build-arg VERSION=dev -t cassetta:dev .
 
 # The git hooks and scripts run on bash 3.2, macOS's default (owner decision, 2026-12-22): their tests, as a static
-# binary, in a container whose bash is 3.2.
+# binary, in a container whose bash is 3.2. Built for the container, not for the host, which may be macOS.
 hooks-bash32: ## Run the hook and script tests on bash 3.2 (needs Docker)
-	CGO_ENABLED=0 go test -c -o bin/buildtest.test ./internal/buildtest
+	arch=$$(docker version --format '{{.Server.Arch}}'); \
+	  CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go test -c -o bin/buildtest.test ./internal/buildtest
 	docker build --quiet -t cassetta:bash32 - < scripts/bash32.Dockerfile >/dev/null
 	docker run --rm -v "$(CURDIR)":/src:ro -w /src/internal/buildtest cassetta:bash32 \
 	  /src/bin/buildtest.test -test.run '^Test(PreCommit|PrePush|DockerTest)'
