@@ -27,8 +27,10 @@ COPY --from=go /out/cassetta /cassetta
 # Owned by the nonroot user, so a fresh named or anonymous volume mounted here starts writable.
 COPY --from=go --chown=65532:65532 /out/data /data
 USER 65532:65532
+# SQLITE_TMPDIR: a large sort spills to an unlinked temp file that can need as much space as the database (ADR-0018).
 ENV CASSETTA_DATA_DIR=/data \
-    CASSETTA_LISTEN_ADDR=:8080
+    CASSETTA_LISTEN_ADDR=:8080 \
+    SQLITE_TMPDIR=/data
 EXPOSE 8080
 VOLUME /data
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
