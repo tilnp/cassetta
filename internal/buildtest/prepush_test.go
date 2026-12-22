@@ -382,3 +382,28 @@ func TestPrePushChecksEachTipOnce(t *testing.T) {
 		})
 	}
 }
+
+// TestPrePushLeavesOtherWorktreesAlone: the hook removes its own worktree only. A linked worktree of the developer's
+// whose directory is missing for now (an unmounted drive) keeps its entry, and with it its index and HEAD: a
+// repository-wide `git worktree prune` would drop it.
+func TestPrePushLeavesOtherWorktreesAlone(t *testing.T) {
+	p := newPrePush(t)
+	drive := t.TempDir()
+	mine, away := filepath.Join(drive, "mine"), filepath.Join(drive, "away")
+	gitIn(t, p.repo, "worktree", "add", "-q", "--detach", mine)
+	stage(t, mine, map[string][]byte{"staged.txt": []byte("work\n")})
+	if err := os.Rename(mine, away); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := p.push(t, "main"); err != nil {
+		t.Fatalf("push: %v\n%s", err, out)
+	}
+	if err := os.Rename(away, mine); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, mine, "status", "--porcelain"); got != "A  staged.txt\n" {
+		t.Errorf("status in the developer's worktree: %q, want its staged file", got)
+	}
+	gitIn(t, p.repo, "worktree", "remove", "--force", mine)
+	p.assertCleanedUp(t)
+}

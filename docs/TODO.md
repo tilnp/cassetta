@@ -4111,7 +4111,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
 - [x] The gate's worktree is not under a world-writable directory: npm runs a `node` planted in
       `/tmp/node_modules/.bin` (security, medium, 80). Test: `prepush_test.go`, `make` runs under the user's cache
       directory, not `TMPDIR`.
-- [ ] Cleanup drops only the hook's own worktree entry: `git worktree prune` also dropped the owner's worktrees whose
+- [x] Cleanup drops only the hook's own worktree entry: `git worktree prune` also dropped the owner's worktrees whose
       directory is missing for now, an unmounted drive (major, 90). Test: such a worktree survives a push.
 - [ ] A second Ctrl-C doesn't stop the cleanup (minor, 70). Test: signals sent during it, for INT, TERM and HUP.
 - [ ] A killed hook's worktree is removed by the next push, a running push's is not (minor, 85). Test: SIGKILL.

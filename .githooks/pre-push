@@ -11,9 +11,10 @@ set -euo pipefail
 work="" # the current temporary worktree, removed on any exit: a pass, a failure or Ctrl-C
 cleanup() {
   [ -n "$work" ] || return 0
-  git -C "$checkout" worktree remove --force "$work" >/dev/null 2>&1 || true
+  # The directory first: git refuses to remove a half-deleted worktree, but drops the entry of a missing one. Never
+  # git worktree prune, which drops the entry of every missing worktree, the developer's on an unmounted drive too.
   rm -rf "$work"
-  git -C "$checkout" worktree prune
+  git -C "$checkout" worktree remove --force "$work" >/dev/null 2>&1 || true
   work=""
 }
 
