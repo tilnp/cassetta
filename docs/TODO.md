@@ -4270,7 +4270,7 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
 
 - [x] 1. Plan check against ADR-0003, -0006, -0008, -0010, -0013, -0017, -0018, -0025 and -0028 and docs/schema.md; the
       owner's export measured again (below).
-- [ ] 2a. The 10,240-byte listen limit (question 45), import and sync. `listen.DecodeLB`, the one decoder of both,
+- [x] 2a. The 10,240-byte listen limit (question 45), import and sync. `listen.DecodeLB`, the one decoder of both,
       refuses a listen whose submitted `track_metadata` is over it: the compact JSON of `artist_name`, `track_name`,
       `release_name` and `additional_info`, strings in minimal escaping (an export's raw `é` and an API's `\u00e9`
       measure the same). It counts as `malformed`. Test: 10,240 bytes passes and 10,241 is refused, in

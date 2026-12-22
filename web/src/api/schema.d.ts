@@ -626,7 +626,9 @@ export interface components {
         Rejections: {
             /**
              * Format: int64
-             * @description Not a listen object of the expected types (not JSON, invalid UTF-8, a wrong type).
+             * @description Not a listen object of the expected types (not JSON, invalid UTF-8, a wrong type), or one whose submitted
+             *     part (the names and additional_info, not mbid_mapping) is over 10,240 bytes, ListenBrainz's own limit
+             *     (ADR-0018).
              */
             malformed: number;
             /** Format: int64 */

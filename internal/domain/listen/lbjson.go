@@ -6,6 +6,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"fmt"
 	"math"
 	"strconv"
 	"strings"
@@ -16,6 +17,14 @@ import (
 // ErrMalformed means the input is not one ListenBrainz listen object of the expected types. It never quotes the
 // input: a decoder's own error text would (ADR-0020).
 var ErrMalformed = errors.New("listen: not a ListenBrainz listen object of the expected types")
+
+// MaxSubmittedBytes bounds what a user submitted of a listen (submittedBytes): ListenBrainz's MAX_LISTEN_SIZE, over
+// which it refuses a submission, so no listen it holds is larger (ADR-0018).
+const MaxSubmittedBytes = 10_240
+
+// ErrOverLimit means a listen object of the expected types whose submitted part is over MaxSubmittedBytes. It is a
+// kind of ErrMalformed: the listen is skipped and counted as one.
+var ErrOverLimit = fmt.Errorf("%w: its submitted part is over %d bytes", ErrMalformed, MaxSubmittedBytes)
 
 // lbListen is a ListenBrainz listen as an export line and the API write it. Only the members Raw needs are named;
 // any other member is skipped (LB adds members over time, and additional_info is free-form).
@@ -54,7 +63,7 @@ type lbMBIDMapping struct {
 // DecodeLB decodes one ListenBrainz listen object (a line of an export's listens/*.jsonl; a listen of the API) into
 // a Raw, strictly (ADR-0018): the input must be exactly one JSON object in valid UTF-8 without a lone surrogate or a
 // duplicate member name, member names match exactly, and each member Raw reads has its expected type (null reads as
-// absent). Anything else is ErrMalformed. The identity rules are Validate's: a listened_at that is absent or not a
+// absent). Anything else is ErrMalformed, and ErrOverLimit when only its size is wrong. The identity rules are Validate's: a listened_at that is absent or not a
 // number is passed on as absent, to be rejected under its own reason (ADR-0006). Values are kept as sent.
 func DecodeLB(data []byte) (Raw, error) {
 	if jsontext.Value(bytes.TrimLeft(data, " \t\r\n")).Kind() != '{' {
@@ -81,7 +90,33 @@ func DecodeLB(data []byte) (Raw, error) {
 			return Raw{}, err
 		}
 	}
+	// Compact JSON is never longer than the line it comes from: a line within the limit isn't measured.
+	if len(data) > MaxSubmittedBytes && submittedBytes(data) > MaxSubmittedBytes {
+		return Raw{}, ErrOverLimit
+	}
 	return r, nil
+}
+
+// submittedBytes is the size of what a user submitted of a valid listen object: its track_metadata as compact JSON
+// with only the names and additional_info. mbid_mapping and other members are LB's own. Strings are measured without
+// optional escapes: an export writes a letter as it is where the API may escape it, and both must measure the same.
+func submittedBytes(data []byte) int {
+	var l struct {
+		TrackMetadata struct {
+			ArtistName     jsontext.Value `json:"artist_name,omitzero"`
+			TrackName      jsontext.Value `json:"track_name,omitzero"`
+			ReleaseName    jsontext.Value `json:"release_name,omitzero"`
+			AdditionalInfo jsontext.Value `json:"additional_info,omitzero"`
+		} `json:"track_metadata"`
+	}
+	if jsonv2.Unmarshal(data, &l) != nil {
+		return 0 // never reached: DecodeLB decoded it
+	}
+	b, err := jsonv2.Marshal(l.TrackMetadata)
+	if err != nil {
+		return 0 // never reached: each member is a valid JSON value
+	}
+	return len(b)
 }
 
 // ListenedAtOfLB reads only the listened_at of a listen object, for one DecodeLB refuses: its time when that is

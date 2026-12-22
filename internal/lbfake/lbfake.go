@@ -7,10 +7,12 @@ package lbfake
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
@@ -233,6 +235,18 @@ func Listen(ts int64, msid, artist, track string) []byte {
 		ListenedAt: json.Number(strconv.FormatInt(ts, 10)), RecordingMSID: msid,
 		ArtistName: artist, TrackName: track,
 	})
+}
+
+// SizedListen is a listen whose submitted track_metadata (the names and additional_info) is size bytes of compact
+// JSON, filled up by an additional_info member Cassetta doesn't read; size must hold the names. mapping is its
+// mbid_mapping, which is not part of the submitted size ("" for none).
+func SizedListen(ts int64, msid, artist, track string, size int, mapping string) []byte {
+	submitted := fmt.Sprintf(`"artist_name":%q,"track_name":%q,"additional_info":{"comment":`, artist, track)
+	submitted += `"` + strings.Repeat("x", size-len(submitted)-len(`{""}}`)) + `"}`
+	if mapping != "" {
+		submitted += `,"mbid_mapping":` + mapping
+	}
+	return fmt.Appendf(nil, `{"listened_at":%d,"recording_msid":%q,"track_metadata":{%s}}`, ts, msid, submitted)
 }
 
 // ListenJSON writes r as LB's API does; empty fields are left out, and listened_at is r.ListenedAt's literal.

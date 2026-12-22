@@ -338,3 +338,69 @@ func TestRecordingMSIDOfLB(t *testing.T) {
 		}
 	}
 }
+
+// submitted is a listen whose track_metadata is tm.
+func submitted(tm string) []byte {
+	return []byte(`{"listened_at": 1, "recording_msid": "m", "track_metadata": ` + tm + `}`)
+}
+
+// ListenBrainz refuses a submission over 10,240 bytes (its MAX_LISTEN_SIZE), so no real listen is larger. Only what
+// the user submitted counts (question 45): the mapping, which LB adds, does not, nor does how the JSON is written.
+func TestDecodeLBRefusesAListenOverTheLimit(t *testing.T) {
+	// names is a submitted part without the padding that brings it to a size.
+	const names = `{"artist_name":"A","track_name":"T","release_name":"R","additional_info":{"comment":""}}`
+	withPad := func(pad string) string { return strings.Replace(names, `""`, `"`+pad+`"`, 1) }
+	room := listen.MaxSubmittedBytes - len(names)
+	x := func(n int) string { return strings.Repeat("x", n) }
+	mapping := `, "mbid_mapping": {"recording_mbid": "` + strings.Repeat("m", 100_000) + `"}}`
+	withMapping := func(tm string) string { return strings.TrimSuffix(tm, "}") + mapping }
+	spaced := func(tm string) string { return strings.ReplaceAll(tm, `,"`, strings.Repeat(" ", 10_000)+`, "`) }
+
+	if listen.MaxSubmittedBytes != 10_240 {
+		t.Fatalf("MaxSubmittedBytes = %d, want LB's 10,240", listen.MaxSubmittedBytes)
+	}
+	cases := map[string]struct {
+		tm   string
+		over bool
+	}{
+		"at the limit":                           {withPad(x(room)), false},
+		"one byte over":                          {withPad(x(room + 1)), true},
+		"at the limit, a large mapping":          {withMapping(withPad(x(room))), false},
+		"one byte over, a large mapping":         {withMapping(withPad(x(room + 1))), true},
+		"at the limit, spaces between members":   {spaced(withPad(x(room))), false},
+		"one over, spaces between members":       {spaced(withPad(x(room + 1))), true},
+		"at the limit, two-byte letters escaped": {withPad(strings.Repeat(`\u00e9`, room/2) + x(room%2)), false},
+		"over, two-byte letters escaped":         {withPad(strings.Repeat(`\u00e9`, room/2+1)), true},
+		"at the limit, two-byte letters raw":     {withPad(strings.Repeat("\u00e9", room/2) + x(room%2)), false},
+		"over, two-byte letters raw":             {withPad(strings.Repeat("\u00e9", room/2+1)), true},
+		"a long artist name":                     {`{"artist_name":"` + x(listen.MaxSubmittedBytes) + `"}`, true},
+		"a long track name":                      {`{"track_name":"` + x(listen.MaxSubmittedBytes) + `"}`, true},
+		"a long release name":                    {`{"release_name":"` + x(listen.MaxSubmittedBytes) + `"}`, true},
+		"no submitted member":                    {`{"future":"` + x(listen.MaxSubmittedBytes) + `"}`, false},
+		"no track_metadata object":               {`null, "future":"` + x(listen.MaxSubmittedBytes) + `"`, false},
+	}
+	for name, c := range cases {
+		_, err := listen.DecodeLB(submitted(c.tm))
+		if !c.over {
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+			continue
+		}
+		if !errors.Is(err, listen.ErrOverLimit) || !errors.Is(err, listen.ErrMalformed) {
+			t.Errorf("%s: err = %v, want ErrOverLimit, a kind of ErrMalformed", name, err)
+			continue
+		}
+		if strings.Contains(err.Error(), "xxx") {
+			t.Errorf("%s: the error quotes the input", name)
+		}
+	}
+}
+
+// Only what is a listen object can be over the limit: a large line that isn't one is malformed for that reason.
+func TestDecodeLBLargeAndNotAListen(t *testing.T) {
+	_, err := listen.DecodeLB(submitted(`{"artist_name":"` + strings.Repeat("x", listen.MaxSubmittedBytes) + `","track_name":1}`))
+	if !errors.Is(err, listen.ErrMalformed) || errors.Is(err, listen.ErrOverLimit) {
+		t.Fatalf("err = %v, want ErrMalformed only", err)
+	}
+}
