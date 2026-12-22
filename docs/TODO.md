@@ -4333,13 +4333,16 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       time: 9 s for 16,000 of them (an 8 MB export), hours within the limits. Migration 00005 indexes the columns that
       name an artist, also in `tracks` and `credits`, which the deletion of an unused artist scanned. Tests:
       `TestNameQueriesLeadWithTheEntity`, `TestUnusedArtistsAreFoundByIndex`.
-- [ ] 9. `make bench`: spelling variants, the recount included in the ingest rate (floor 10,000/s); a worst-case import, distinct
-      max-size spellings of one track up to 4 GiB, heap ≤ 64 MiB, the process's peak memory reported; one byte over
-      4 GiB refused. The worst case never runs in `make check` or the pre-push hook, checks the free disk space first
-      and skips with a clear message when there is too little (owner, 2026-12-22).
+- [x] 9. `make bench`: 30 % second spellings (`synth.Config.Variants`), the recount part of the ingest rate: 12,453
+      listens/s (floor 10,000). The worst case, `TestBenchWorstCaseImport`: 4 GiB, 416,512 spellings of one track of
+      10,240 bytes each, imported in 5 min 17 s with a peak Go heap of 20 MiB (bound 64; also 20 with 64 and 512 MiB)
+      and 85 MiB for the process; one byte over 4 GiB refused after 18 s, nothing stored. **This is the full pass that
+      proves A7** (2026-12-22). It needs 12 GiB of free disk space (9 used), else it is skipped with a message; it never
+      runs in `make check` or the pre-push hook (`TestCheckRunsNoBench`).
 - [ ] 10. Pattern search: other per-batch work that grows with the stored listens, other lists of every row.
-- [ ] 11. Same-line deferred finding, only if a test reproduces it: a shutdown doesn't end an upload being received
-      (`importexport/upload.go:55`, 25).
+- [ ] 11. Same-line deferred finding: a shutdown doesn't end an upload being received (`importexport/upload.go:55`, 25).
+      Reproduced: serve waits 8 s, cuts the connection without an answer and exits 1. Owner, 2026-12-22: an immediate
+      503, as for the lock wait, and a clean exit.
 - [ ] 12. Docs closing: ADR digest, `docs/architecture.md`, `docs/schema.md`, README.
 
 **Measured (2026-12-22), the owner's real export:** 65,848 listens, 0 undecodable, the largest submitted part 1,846 bytes, 0

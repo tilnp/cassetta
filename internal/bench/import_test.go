@@ -106,6 +106,7 @@ func TestBenchImport(t *testing.T) {
 	tzSvc.Close()
 
 	cfg := synth.M0(1)
+	cfg.Variants = variants
 	exportPath := filepath.Join(dir, "export.zip")
 	timed(t, "writing the synthetic export", func() error {
 		f, err := os.Create(exportPath)

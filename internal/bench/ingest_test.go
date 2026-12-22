@@ -28,8 +28,12 @@ const minRate = 10_000
 
 const batchSize = 1_000
 
-// TestBenchIngest ingests the M0 shape's 1M listens in batches of 1,000 through IngestBatch, then times the
-// operations that run on a database that size.
+// variants is the share of listens that spell their names in another case: their names must be recounted.
+const variants = 0.3
+
+// TestBenchIngest ingests the M0 shape's 1M listens in batches of 1,000 through IngestBatch, 30 % of them in a second
+// spelling, and recounts the names at the end, as a job does: the rate includes it. Then it times the operations that
+// run on a database that size.
 func TestBenchIngest(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
@@ -52,6 +56,7 @@ func TestBenchIngest(t *testing.T) {
 	svc := ingest.NewService(store, slog.New(slog.DiscardHandler))
 
 	cfg := synth.M0(1)
+	cfg.Variants = variants
 	var (
 		batch    []listen.Raw
 		inserted int
@@ -67,7 +72,12 @@ func TestBenchIngest(t *testing.T) {
 	if len(batch) > 0 {
 		inserted += ingestBatch(ctx, t, svc, batch)
 	}
+	batches := time.Since(start)
+	if err := svc.Recount(ctx); err != nil {
+		t.Fatal(err)
+	}
 	elapsed := time.Since(start)
+	t.Logf("of it, the recount of the names at the end: %s", (elapsed - batches).Round(time.Millisecond))
 	rate := float64(inserted) / elapsed.Seconds()
 	t.Logf("ingest: %d listens in %s: %.0f listens/s (floor %d)", inserted, elapsed.Round(time.Millisecond), rate, minRate)
 	if rate < minRate {
@@ -82,12 +92,15 @@ func TestBenchIngest(t *testing.T) {
 			MBArtists:     []credits.MBArtist{{CreditName: last[i].ArtistName, JoinPhrase: " "}},
 		}
 	}
-	timed(t, "a sync batch re-mapping 1,000 listens (re-resolve, cleanup, refresh)", func() error {
+	timed(t, "a sync batch re-mapping 1,000 listens (re-resolve, cleanup, refresh, recount)", func() error {
 		res, err := svc.IngestBatch(ctx, 1, listen.OriginAPI, last)
-		if err == nil && res.Updated != len(last) {
+		if err != nil {
+			return err
+		}
+		if res.Updated != len(last) {
 			t.Errorf("re-mapped %d of %d", res.Updated, len(last))
 		}
-		return err
+		return svc.Recount(ctx)
 	})
 
 	for _, q := range []string{

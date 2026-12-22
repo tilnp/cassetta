@@ -119,7 +119,7 @@ make check        # the gate before every push: refcheck, cfcheck (no raw format
 make test         # Go + web tests
 make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part of make check
 make docker-test  # build the image and check it, run the hook tests on bash 3.2 (make hooks-bash32) (needs Docker): before opening every PR
-make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB, stats p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes
+make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB (also a crafted 4 GiB export: 12 GiB of free disk or it skips), stats p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes, never in `make check`
 make fmt          # format Go and web files in place
 make build        # web bundle + static binary in bin/
 make go-build     # compile every Go package, executables into bin/ (a bare `go build ./cmd/...` writes ./cassetta)

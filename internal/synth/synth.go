@@ -26,6 +26,9 @@ type Config struct {
 	Tracks   int
 	Releases int       // 5 % of them compilations
 	From, To time.Time // listened_at in [From, To), denser towards To
+	// Variants is the share of listens that spell their artists, track and release in another case ("ARTIST 1"): the
+	// same entities, whose display names must be recounted. The listens are otherwise the same with any share.
+	Variants float64
 }
 
 // M0 is the M0 benchmark's shape: 1M listens over 2016–2025, 8,000 artists, 12,000 credits, 40,000 tracks,
@@ -72,6 +75,7 @@ func (c Config) Listen(yield func(listen.Raw) bool) {
 	r := rand.New(rand.NewSource(c.Seed)) //nolint:gosec // test data, not security
 	cat := c.catalog(r)
 	popular := newZipf(r, 1.07, len(cat.tracks))
+	spelling := rand.New(rand.NewSource(c.Seed + 1)) //nolint:gosec // test data, not security
 	from, span := c.From.Unix(), float64(c.To.Unix()-c.From.Unix())
 	step := 1 / float64(c.Listens)
 	for i := range c.Listens {
@@ -97,10 +101,27 @@ func (c Config) Listen(yield func(listen.Raw) bool) {
 					credits.MBArtist{CreditName: cat.artists[a].name, MBID: cat.artists[a].mbid})
 			}
 		}
+		if spelling.Float64() < c.Variants {
+			respell(&l)
+		}
 		if !yield(l) {
 			return
 		}
 	}
+}
+
+// upper spells the catalog's generated names in another case, which keys alike (ADR-0010).
+var upper = strings.NewReplacer("Artist", "ARTIST", "Track", "TRACK", "Release", "RELEASE")
+
+// respell changes the case of a listen's submitted names.
+func respell(l *listen.Raw) {
+	l.ArtistName, l.TrackName = upper.Replace(l.ArtistName), upper.Replace(l.TrackName)
+	l.ReleaseName, l.ReleaseArtistName = upper.Replace(l.ReleaseName), upper.Replace(l.ReleaseArtistName)
+	names := slices.Clone(l.ArtistNames) // the catalog's, shared by listens
+	for i, n := range names {
+		names[i] = upper.Replace(n)
+	}
+	l.ArtistNames = names
 }
 
 // zipf draws indexes in [0, n) with Zipf-distributed popularity, the popular ones spread over the range (a

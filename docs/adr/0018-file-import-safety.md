@@ -169,5 +169,13 @@ way read every spelling of it into memory to recount its display name (ADR-0010)
   recounted after `ANALYZE` and before the outcome is stored, also when the import failed after a batch, in transactions
   of at most 100 values or about 200 ms, so that other writers get in between. The recount has no deadline, since one
   crafted name can take minutes; it runs on the job's context, so a shutdown cancels it at once and the next start does
-  the rest, in the background under the job lock (readiness doesn't wait for it: only names can be out of date). The outcome's own deadline starts after it, and neither its failure nor a panic in it changes the outcome:
-  it is logged. An import can stay `running` while names are recounted.
+  the rest, in the background under the job lock (readiness doesn't wait for it: only names can be out of date). The
+  outcome's own deadline starts after it, and neither its failure nor a panic in it changes the outcome: it is logged. An
+  import can stay `running` while names are recounted.
+- **What a name is recounted from is found by index**, whatever the planner knows: the queries fix their join order
+  (`CROSS JOIN`; a new database has no statistics during its first import), and migration 00005 indexes the columns that
+  name an artist.
+- **Measured** (`make bench`, `TestBenchWorstCaseImport`, development machine): the largest export the limits allow, 4 GiB
+  in 416,512 listens of 10,240 bytes that each spell one track another way, imports in 5 min 17 s with a peak Go heap of
+  20 MiB, the same as for 64 MiB of them, the process at 85 MiB and 9 GiB of disk in use. One byte more is refused in 18 s
+  with nothing stored.
