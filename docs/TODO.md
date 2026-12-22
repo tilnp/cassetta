@@ -768,7 +768,7 @@ Slices (each: test first, then green):
       tests included; the other tests load zones with `LoadZone`. Tests: the module passes; a fixture tree reports each
       use (plain, aliased, dot import, the import). Done: green (`TestModuleLoadsZonesOnlyInDomainTime`, six tests
       switched to `LoadZone`; the bug-reviewer and CLAUDE.md checklists name it)
-- [ ] `domain/time.Fingerprint(loc)` → `ZoneRules{Zone, Digest, TZData, Go}`: the digest is over the offsets this
+- [x] `domain/time.Fingerprint(loc)` → `ZoneRules{Zone, Digest, TZData, Go}`: the digest is over the offsets this
       binary gives every `listened_at` in [0, `MaxListenedAt`) (Go's own `ZoneBounds` walk, equal offsets merged),
       so a Go or tzdata update that changes no offset changes no digest; `Same` compares zone and digest. Tests:
       deterministic; Tokyo's rules under Ljubljana's name differ; a change only in the TZif footer rule (the years
@@ -777,7 +777,7 @@ Slices (each: test first, then green):
 - [x] Setting `timezone_rules` (JSON `ZoneRules`): `timezone.Set` stores it in the rebuild transaction. Tests: after
       `Set` it is `Fingerprint` of the new zone; a failed `Set` keeps the old one (`TestSetStoresTheRules`; the busy,
       failure and invalid-zone tests compare the rules too). Done: green
-- [ ] `timezone.EnsureRules(ctx)`: under the job lock, when `timezone_rules` is absent or not `Same` as the binary's
+- [x] `timezone.EnsureRules(ctx)`: under the job lock, when `timezone_rules` is absent or not `Same` as the binary's
       for the stored zone, rebuilds every `local_ts`, stores the rules and bumps `db_generation` in one transaction,
       then `AfterBulkWrite(timezone)`; otherwise writes nothing. Tests: current rules → no write, no bump, no
       ANALYZE; stale rules (listens written with other rules) → every `local_ts` equals `LocalTS`, one bump, rules
