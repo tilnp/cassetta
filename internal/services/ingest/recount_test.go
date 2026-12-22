@@ -155,6 +155,33 @@ func TestRecountGoesPastABrokenEntity(t *testing.T) {
 	}
 }
 
+// SQLite rolls the whole transaction back on some errors, a full disk or temp directory among them (here a trigger does).
+// Values that fail that way stay queued, and the others, before and after them, are recounted all the same.
+func TestRecountGoesPastARolledBackTransaction(t *testing.T) {
+	f := newFixture(t)
+	for i, track := range []string{"One", "Two", "Three", "Four", "Five"} {
+		f.ingest(t, 1, listen.OriginAPI, rawListen(int64(i+1), "m", "Air", track))
+	}
+	misname(t, f)
+	sqlExec(t, f.db, `CREATE TRIGGER full BEFORE UPDATE OF title ON tracks WHEN OLD.id IN (2, 4)
+		BEGIN SELECT RAISE(ROLLBACK, 'database or disk is full'); END`)
+	if err := f.svc.Recount(t.Context()); err == nil || !strings.Contains(err.Error(), "disk is full") {
+		t.Fatalf("err = %v, want the values' own error", err)
+	}
+	if got, want := queue(t, f), []string{"track_title 2", "track_title 4"}; !slices.Equal(got, want) {
+		t.Fatalf("queue %q, want %q", got, want)
+	}
+	sqlExec(t, f.db, "DROP TRIGGER full")
+	if err := f.svc.Recount(t.Context()); err != nil || len(queue(t, f)) != 0 {
+		t.Fatalf("the next recount: %v, queue %q", err, queue(t, f))
+	}
+	if got, want := names(t, f), []string{
+		"artist Air", "track Five", "track Four", "track One", "track Three", "track Two",
+	}; !slices.Equal(got, want) {
+		t.Fatalf("names %q, want %q", got, want)
+	}
+}
+
 // Other writers (a sign-in) get in between two transactions of a long recount: one ends once it has run for a while,
 // not only when its page is done.
 func TestRecountDoesNotHoldTheWriterForLong(t *testing.T) {

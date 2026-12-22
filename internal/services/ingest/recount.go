@@ -33,20 +33,26 @@ func (s *Service) Recount(ctx context.Context) (err error) {
 		}
 	}()
 	var (
-		after            persistence.Stale
+		after, before    persistence.Stale // before: the value a transaction failed at, until the recount is past it
 		counted, changed int
 		failed           error
 	)
 	for {
-		p, err := s.recountSome(ctx, after)
-		if err != nil {
-			return err
+		p, err := s.recountSome(ctx, after, before)
+		if f := (*failedValue)(nil); errors.As(err, &f) && ctx.Err() == nil {
+			failed, before = cmp.Or(failed, f.err), f.value
+			continue // the values before it once more, then on after it
 		}
-		counted, changed, failed = counted+p.counted, changed+p.changed, cmp.Or(failed, p.failed)
+		if err != nil {
+			return errors.Join(err, failed)
+		}
+		counted, changed = counted+p.counted, changed+p.changed
 		if p.last == after {
 			break
 		}
-		after = p.last
+		if after = p.last; after == before {
+			before = persistence.Stale{}
+		}
 	}
 	if counted > 0 {
 		s.log.InfoContext(ctx, "names recounted", "values", counted, "changed", changed)
@@ -59,13 +65,24 @@ var errPanicked = errors.New("ingest: the recount panicked")
 
 // recounted is what one transaction of a recount did.
 type recounted struct {
-	last             persistence.Stale // the last value taken; the one it started after when there was none
+	last             persistence.Stale // the last value done with; the one it started after when there was none
 	counted, changed int
-	failed           error // the first value that couldn't be recounted
 }
 
-// recountSome recounts the next values after after in one transaction.
-func (s *Service) recountSome(ctx context.Context, after persistence.Stale) (recounted, error) {
+// failedValue is a value that couldn't be recounted.
+type failedValue struct {
+	value persistence.Stale
+	err   error
+}
+
+func (f *failedValue) Error() string { return f.err.Error() }
+func (f *failedValue) Unwrap() error { return f.err }
+
+// recountSome recounts the next values after after in one transaction. A value that fails (*failedValue) ends it and
+// rolls it back: SQLite may have done so itself (a full disk), and what came after would then be stored piecemeal. The
+// caller calls it again with that value as before: it then stops there, done with it, so each value is recounted at
+// most twice for one that fails.
+func (s *Service) recountSome(ctx context.Context, after, before persistence.Stale) (recounted, error) {
 	var p recounted
 	err := s.store.Write(ctx, func(tx persistence.Tx) error {
 		p = recounted{last: after}
@@ -80,13 +97,15 @@ func (s *Service) recountSome(ctx context.Context, after persistence.Stale) (rec
 		start := s.now()
 		for _, v := range values {
 			p.last = v
+			if v == before {
+				break
+			}
 			changed, err := recount(ctx, tx, cfg.rules, v)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			if err != nil {
-				p.failed = cmp.Or(p.failed, err)
-				continue
+				return &failedValue{value: v, err: err}
 			}
 			if err := tx.DropStale(ctx, v); err != nil {
 				return err
