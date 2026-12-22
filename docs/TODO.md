@@ -4127,7 +4127,7 @@ ADR-0023 amendment; one finding per commit, its test first; numbers in brackets 
       variables, a `git grep` error, each signal's trap. Each was checked by breaking the hook.
 - [x] `docker-test.sh` leaves no container or volume of its `docker create` behind (minor, 70 and 60; older than this
       PR). Test: `dockertest_test.go`, which also covers the refusal check's exit code 0 and its cleanup.
-- [ ] Docs: ADR-0023 amendment, README, handoff; `make docker-test`; PR description.
+- [x] Docs: ADR-0023 amendment, README, handoff; `make docker-test`; PR description.
 
 Handoff (2026-12-22):
 
@@ -4139,8 +4139,15 @@ Handoff (2026-12-22):
   test-first: an edit to the hook during a push broke that push (bash reads a script as it runs it), and the first
   `CASSETTA_*` fix broke `make docker-test`'s smoke (fixed before the PR). Every push since the hook change ran
   `make check` in a clean worktree: the first with `npm ci`, the rest with copied `node_modules`.
-- **Review:** none run in this session, on the owner's instruction (no `/code-review`, no `/security-review`).
-- **PR:** [#16](https://github.com/tilnp/cassetta/pull/16), 13 commits with this one, under the 80 limit.
+- **Review (second session):** `/code-review` over the PR (9 findings), `/security-review` (1, medium) and one fresh
+  `bug-reviewer` pass (14; complete manifest, ADRs 0015, 0020, 0021, 0023, 0024 and 0026 read in full). Many
+  overlap; every one with confidence ≥ 50 is fixed test-first in the review slices above, one commit each. The one
+  below 50 was a README row (corrected with the docs). No finding was dropped as a false positive. No reviewer has
+  seen the fixes: one pass was asked for.
+- **Left as it is:** `kill <pid>` of the hook alone (not Ctrl-C, not SIGKILL) is acted on when `make check` ends, since
+  bash waits for its command first; the worktree is then removed. A pushed tag of a tree or a blob is refused.
+- **Bash 3.2:** the hooks and scripts run on it (owner decision, 2026-12-22); `make hooks-bash32` checks it.
+- **PR:** [#16](https://github.com/tilnp/cassetta/pull/16), 29 commits with this one, under the 80 limit.
 - **Next:** the owner's review of this PR; then PR 3, `fix/job-finalization`, from `main`.
 - **Open questions:** none.
 

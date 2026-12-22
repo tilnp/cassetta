@@ -58,19 +58,24 @@ The pre-push hook ran `make check` on the working tree, not on the commits pushe
 unstaged file passed, and so did a push of another branch or an older commit (`git push origin other`,
 `HEAD~2:refs/heads/x`). Until CI takes over in R1 (GitHub Actions, once the repo is public; owner decision,
 2026-12-20), the hook runs `make check` on a clean checkout of the tip of each pushed ref, not of every commit in the
-range (each was green when it was committed, "test first, in small slices" above): a temporary `git worktree`, removed
-after a pass, a failure or Ctrl-C. It is in the user's cache directory (`${XDG_CACHE_HOME:-~/.cache}/cassetta`), not in
-`/tmp`: npm puts the `node_modules/.bin` of every parent directory first on `PATH`, so another local user could plant a
-`node` there. A pushed deletion has nothing to check, and a commit pushed under several names is checked once (an
-annotated tag counts as its commit). The hook's body is one function called on its last line, so an edit to the hook
-while the gate runs can't change that push.
+range (those are to be green when committed, "test first, in small slices" above): a temporary `git worktree`,
+removed after a pass, a failure or a signal (Ctrl-C, SIGTERM, a closed terminal); one left by a killed hook (SIGKILL)
+is removed by the next push. It is in the user's cache directory (`${XDG_CACHE_HOME:-~/.cache}/cassetta`), not in `/tmp`:
+npm puts the `node_modules/.bin` of every parent directory first on `PATH`, so another local user could plant a `node`
+there. A pushed deletion has nothing to check, and a commit pushed under several names is checked once (an annotated
+tag counts as its commit). The hook's body is one function called on its last line, so an edit to the hook while the
+gate runs can't change that push.
 
 A fresh worktree has no `node_modules`. The checkout's `web/node_modules` and `e2e/node_modules` are copied in when
 they are fresh (installed after their lockfile and `package.json`) and both files are the pushed commit's; else `make
 check` runs `npm ci` there (owner decision, 2026-12-20: faster than `npm ci` on every push, and a changed lockfile
 still gets a clean install; so does a changed `package.json`, whose forgotten lockfile `npm ci` refuses). The e2e
-servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, so the hook's run and a `make check` in the
-checkout don't collide.
+servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, and golangci-lint waits for another run
+(`allow-serial-runners`), so the hook's run and a `make check` in the checkout don't collide.
+
+The hooks and scripts stay compatible with bash 3.2, macOS's default, and need no GNU coreutils (owner decision,
+2026-12-22). A test in `make check` forbids bash 4 constructs in them, and `make hooks-bash32`, part of `make
+docker-test`, runs their tests on a real bash 3.2.
 
 Consequence: a push takes as long as `make check` in a fresh tree (the Go build cache is shared) plus a copy of the
 dependencies, a few seconds.
