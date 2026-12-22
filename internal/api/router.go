@@ -16,9 +16,9 @@ var methods = []string{
 	http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
 }
 
-// newRouter registers the generated operations on a standard ServeMux, plus the fallback. v gives the body schemas
+// newRouter registers the generated operations on a standard ServeMux, plus the fallback, behind checkTarget. v gives the body schemas
 // that binding errors are reported against.
-func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter, v *Validator) *http.ServeMux {
+func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter, v *Validator) http.Handler {
 	mux := http.NewServeMux()
 	// What the validator accepted and the generated code can't bind or decode (6.0 for an integer) is a client
 	// error naming the field; a failure while responding is ours.
@@ -36,7 +36,23 @@ func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter, v *Validator)
 		ErrorHandlerFunc: clientError, // parameter binding
 	})
 	mux.Handle(fallbackPattern, fallback(mux, app, ew))
-	return mux
+	return checkTarget(mux, ew)
+}
+
+// checkTarget answers the request targets the ServeMux would answer itself, not with a problem: "*", which only an
+// OPTIONS request may have (RFC 9112 section 3.2.4), is a 400, and a CONNECT to an authority ("host:443"), which has no
+// path, a 404: this is no proxy.
+func checkTarget(next http.Handler, ew *ErrorWriter) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.RequestURI == "*":
+			ew.WriteStatus(w, r, http.StatusBadRequest)
+		case r.Method == http.MethodConnect && r.URL.Path == "":
+			ew.WriteStatus(w, r, http.StatusNotFound)
+		default:
+			next.ServeHTTP(w, r)
+		}
+	})
 }
 
 // fallback answers what no route matched: a known path with another method → 405 with Allow; an unknown /api/
