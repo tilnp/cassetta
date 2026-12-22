@@ -2,10 +2,12 @@ package main
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -269,5 +271,82 @@ func TestServeAnswersALockWaitAtShutdown(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(filepath.Join(dataDir, "tmp")); err != nil || len(entries) != 0 {
 		t.Fatalf("the temp directory after the shutdown: %v %v", entries, err)
+	}
+}
+
+// An upload still being received when serve is told to stop is answered at once with a 503 too (owner, 2026-12-22),
+// whether its client stalls or keeps sending: the shutdown doesn't wait out its timeout for it, nothing is left in the
+// temp directory, and serve exits cleanly.
+func TestServeAnswersAnUploadAtShutdown(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		pause time.Duration // between two bytes of the upload
+	}{
+		{"stalled", time.Hour},
+		{"trickling", 20 * time.Millisecond},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setServeEnv(t)
+			dataDir := t.TempDir()
+			t.Setenv("CASSETTA_DATA_DIR", dataDir)
+			db, err := openDB(t.Context(), dataDir, time.UTC)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := sqlite.NewStore(db, sqlite.EmbeddedMigrations()).CreateAccount(t.Context(), "rob", true, time.Unix(0, 0)); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			addr, stderr, stopServe := startServe(t)
+			waitForReady(t, addr, stderr)
+			cookie := login(t, "http://"+addr)
+
+			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", addr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			if _, err := fmt.Fprintf(conn, "POST /api/imports HTTP/1.1\r\nHost: %s\r\nContent-Type: application/zip\r\n"+
+				"X-Cassetta-CSRF: 1\r\nCookie: %s\r\nContent-Length: 1000000\r\n\r\nPK\x03\x04", addr, cookie); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan struct{})
+			defer close(done)
+			go func() {
+				for {
+					select {
+					case <-done:
+						return
+					case <-time.After(c.pause):
+					}
+					if _, err := conn.Write([]byte("z")); err != nil {
+						return
+					}
+				}
+			}()
+			tmp := filepath.Join(dataDir, "tmp")
+			for start := time.Now(); ; time.Sleep(10 * time.Millisecond) { // until the upload is being received
+				if entries, err := os.ReadDir(tmp); err == nil && len(entries) == 1 {
+					break
+				}
+				if time.Since(start) > 5*time.Second {
+					t.Fatal("the upload never started")
+				}
+			}
+			start := time.Now()
+			stopServe() // SIGTERM; fails unless serve exits 0
+			if took := time.Since(start); took > 3*time.Second {
+				t.Fatalf("serve took %v to stop", took)
+			}
+			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+			if status, err := bufio.NewReader(conn).ReadString('\n'); err != nil || !strings.Contains(status, " 503 ") {
+				t.Fatalf("the upload got %q, %v; want 503", status, err)
+			}
+			if entries, err := os.ReadDir(tmp); err != nil || len(entries) != 0 {
+				t.Fatalf("the temp directory after the shutdown: %v %v", entries, err)
+			}
+		})
 	}
 }

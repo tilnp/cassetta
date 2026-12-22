@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/getkin/kin-openapi/routers"
@@ -86,7 +87,10 @@ type uploadBody struct {
 	idle  time.Duration
 	check time.Duration
 	end   time.Time
-	done  bool // the body has ended
+
+	mu          sync.Mutex // never held during a read; guards what follows and the read deadline
+	done        bool       // the body has ended
+	interrupted bool
 }
 
 func newUploadBody(w http.ResponseWriter, body io.ReadCloser, l uploadLimits) *uploadBody {
@@ -97,12 +101,32 @@ func newUploadBody(w http.ResponseWriter, body io.ReadCloser, l uploadLimits) *u
 }
 
 func (u *uploadBody) Read(p []byte) (int, error) {
-	if u.done {
-		return 0, io.EOF
+	if err := u.extend(); err != nil {
+		return 0, err
 	}
+	n, err := u.body.Read(p)
+	if mbe := (*http.MaxBytesError)(nil); errors.As(err, &mbe) {
+		return n, fmt.Errorf("api: the upload is over its cap: %w", errs.ErrTooLarge)
+	}
+	if errors.Is(err, io.EOF) {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		u.done = true
+		_ = u.rc.SetWriteDeadline(time.Now().Add(u.check + WriteTimeout))
+	}
+	return n, err
+}
+
+// extend moves the connection's deadlines before a read, or says why there is none.
+func (u *uploadBody) extend() error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	now := time.Now()
-	if !now.Before(u.end) {
-		return 0, errUploadTimeout
+	switch {
+	case u.done:
+		return io.EOF
+	case u.interrupted, !now.Before(u.end):
+		return errUploadTimeout
 	}
 	deadline := now.Add(u.idle)
 	if deadline.After(u.end) {
@@ -111,15 +135,20 @@ func (u *uploadBody) Read(p []byte) (int, error) {
 	// A writer without deadlines (a test's recorder) keeps the server's own timeouts.
 	_ = u.rc.SetReadDeadline(deadline)
 	_ = u.rc.SetWriteDeadline(deadline.Add(WriteTimeout))
-	n, err := u.body.Read(p)
-	if mbe := (*http.MaxBytesError)(nil); errors.As(err, &mbe) {
-		return n, fmt.Errorf("api: the upload is over its cap: %w", errs.ErrTooLarge)
+	return nil
+}
+
+// Interrupt ends the upload from another goroutine: a read that waits for the client fails at once, as one past its
+// deadline, and so does every later one. A body that has ended stays as it is: the connection's read deadline belongs to
+// net/http by then. Only until the handler returns.
+func (u *uploadBody) Interrupt() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.done {
+		return
 	}
-	if errors.Is(err, io.EOF) {
-		u.done = true
-		_ = u.rc.SetWriteDeadline(time.Now().Add(u.check + WriteTimeout))
-	}
-	return n, err
+	u.interrupted = true
+	_ = u.rc.SetReadDeadline(time.Now())
 }
 
 func (u *uploadBody) Close() error { return u.body.Close() }

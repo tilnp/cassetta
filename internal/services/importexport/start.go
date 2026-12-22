@@ -29,7 +29,7 @@ var (
 )
 
 // Start imports the export uploaded in body (ADR-0018). Admin only (errs.ErrUnauthorized). In this order, before
-// the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun; errs.ErrBusy while
+// the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun, at any point; errs.ErrBusy while
 // another upload is received or its import runs (the upload guard: one at a time), before the body is read;
 // errs.ErrConflict without a current account; *errs.RateLimitedError past the upload rate limit, which every upload
 // that is read counts (ADR-0020); then the upload is streamed to a temp file (see receive); then the archive's
@@ -149,7 +149,7 @@ func (s *Service) acquire(ctx context.Context) (func() error, error) {
 		case <-ctx.Done():
 			return nil, fmt.Errorf("importexport: waiting for the job lock: %w", ctx.Err())
 		case <-s.quit:
-			return nil, fmt.Errorf("importexport: shutting down: %w", errs.ErrUnavailable)
+			return nil, errClosing
 		}
 	}
 }
@@ -209,7 +209,7 @@ func (s *Service) begin() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		return fmt.Errorf("importexport: shutting down: %w", errs.ErrUnavailable)
+		return errClosing
 	}
 	if s.uploading {
 		return fmt.Errorf("importexport: another upload or import: %w", errs.ErrBusy)
@@ -257,8 +257,8 @@ func (s *Service) Wait() { s.jobs.Wait() }
 
 // Close refuses every later import (errs.ErrUnavailable), interrupts a running one (it fails as interrupted: the
 // batches it stored stay, and importing the export again completes it, ADR-0006; one that has stored them all keeps its
-// outcome, see run), ends a wait for the job lock (errs.ErrUnavailable) and waits for them. serve calls it when the HTTP shutdown begins, and again before it closes
-// the database: a second call only waits.
+// outcome, see run), ends an upload being received and a wait for the job lock (errs.ErrUnavailable) and waits for them.
+// serve calls it when the HTTP shutdown begins, and again before it closes the database: a second call only waits.
 func (s *Service) Close() {
 	s.mu.Lock()
 	if !s.closed {
