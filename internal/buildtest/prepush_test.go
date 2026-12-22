@@ -37,7 +37,7 @@ func newPrePush(t *testing.T) *prePush {
 	stubs := t.TempDir()
 	p.calls, p.deps = filepath.Join(stubs, "calls"), filepath.Join(stubs, "deps")
 	stub := `#!/usr/bin/env bash
-echo "$PWD $*" >> ` + p.calls + `
+echo "$PWD $*" >> '` + p.calls + `'
 [ "$*" = check ] || exit 2
 for d in web e2e; do
   stamp=$d/node_modules/.package-lock.json
@@ -45,7 +45,7 @@ for d in web e2e; do
   elif [ -f $d/node_modules/marker ] && [ $stamp -nt $d/package-lock.json ] && [ $stamp -nt $d/package.json ]; then s=fresh
   else s=stale
   fi
-  echo "$d $s" >> ` + p.deps + `
+  echo "$d $s" >> '` + p.deps + `'
 done
 exec sh ./gate.sh
 `
