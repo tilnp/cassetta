@@ -110,6 +110,10 @@ names, MBIDs, excluded bits) in batches of 1,000.
 | `cassetta check` | 2.3 s |
 | database file | 505 MB |
 
+Since 2026-12-22 the names are recounted once at the end of a job (ADR-0018), the bench spells 30 % of the listens a second
+way and its rate includes that recount: 80.3 s, **12,453 listens/s**, 4.7 s of it the recount. The re-mapped batch with its
+recount takes 4.1 s.
+
 `make bench` fails below the floor; it isn't part of `make check` (minutes, machine-dependent). M7 adds the stats
 benchmarks to it (below).
 

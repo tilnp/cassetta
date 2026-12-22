@@ -264,3 +264,47 @@ func TestHooksBash32BuildsForTheContainer(t *testing.T) {
 		t.Errorf("the test binary is built for %q, want %q", got, want)
 	}
 }
+
+// `make check`, and so the pre-push hook, never runs a benchmark: the worst-case import alone writes many GB and takes
+// minutes (owner, 2026-12-22). `make bench` does, with a timeout it fits in. -n prints the commands make would run.
+func TestCheckRunsNoBench(t *testing.T) {
+	tests := func(target string) []string {
+		out, code := makeIn(t, webFixture(t), "-n", target)
+		if code != 0 {
+			t.Fatalf("make -n %s: exit %d\n%s", target, code, out)
+		}
+		var lines []string
+		for line := range strings.Lines(strings.ReplaceAll(out, "\\\n", " ")) {
+			if strings.Contains(line, "go test") {
+				lines = append(lines, strings.TrimSpace(line))
+			}
+		}
+		return lines
+	}
+	check := tests("check")
+	if len(check) == 0 {
+		t.Fatal("make check runs no Go tests")
+	}
+	for _, line := range check {
+		if strings.Contains(line, "bench") {
+			t.Errorf("make check runs a benchmark: %s", line)
+		}
+	}
+	bench := tests("bench")
+	if len(bench) != 1 || !strings.Contains(bench[0], "-tags bench") || !strings.Contains(bench[0], "-timeout 90m") {
+		t.Errorf("make bench runs %q, want the bench tag and a 90 minute timeout", bench)
+	}
+	files, err := filepath.Glob("../bench/*_test.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the benchmarks: %q, %v", files, err)
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f) //nolint:gosec // the repository's files
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(string(data), "//go:build bench\n") {
+			t.Errorf("%s compiles without the bench tag, so `go test ./internal/...` runs it", filepath.Base(f))
+		}
+	}
+}

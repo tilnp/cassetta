@@ -2,11 +2,14 @@ package synth
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/keys"
 	"github.com/tilnp/cassetta/internal/domain/listen"
 )
 
@@ -130,5 +133,42 @@ func TestSmallCatalogs(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatalf("%d artists: the generator doesn't finish", artists)
 		}
+	}
+}
+
+// Variants spells a share of the listens in another case, which changes nothing else, and no entity's key.
+func TestVariants(t *testing.T) {
+	c := small(3)
+	var plain []listen.Raw
+	for l := range c.Listen {
+		plain = append(plain, l)
+	}
+	c.Variants = 0.3
+	respelled, i := 0, 0
+	for l := range c.Listen {
+		p := plain[i]
+		i++
+		if l.TrackName != p.TrackName {
+			respelled++
+		}
+		for _, names := range [][2]string{
+			{l.ArtistName, p.ArtistName},
+			{l.TrackName, p.TrackName},
+			{l.ReleaseName, p.ReleaseName},
+			{l.ReleaseArtistName, p.ReleaseArtistName},
+			{strings.Join(l.ArtistNames, "|"), strings.Join(p.ArtistNames, "|")},
+		} {
+			if keys.Fold(names[0]) != keys.Fold(names[1]) {
+				t.Fatalf("%q is no spelling of %q", names[0], names[1])
+			}
+		}
+		l.ArtistName, l.TrackName, l.ReleaseName = p.ArtistName, p.TrackName, p.ReleaseName
+		l.ReleaseArtistName, l.ArtistNames = p.ReleaseArtistName, p.ArtistNames
+		if !reflect.DeepEqual(l, p) {
+			t.Fatalf("listen %d differs in more than its spelling:\n%+v\n%+v", i, l, p)
+		}
+	}
+	if i != len(plain) || respelled < i*27/100 || respelled > i*33/100 {
+		t.Fatalf("%d of %d listens respelled, want about 30 %%", respelled, i)
 	}
 }
