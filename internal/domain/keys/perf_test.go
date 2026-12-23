@@ -32,11 +32,11 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 			return keys.WithoutFeats("a" + strings.Repeat(" feat. b", 100_000) + strings.Repeat("\u00a0", 200_000) + "(x)")
 		},
 		"artist name, deep groups around parts": func() string {
-			rest, _ := keys.NameFeats(strings.Repeat("(", 300_000) + strings.Repeat(" feat. a", 60_000))
+			rest, _, _ := keys.NameFeats(strings.Repeat("(", 300_000) + strings.Repeat(" feat. a", 60_000))
 			return rest
 		},
 		"artist name, nested parts": func() string {
-			rest, _ := keys.NameFeats(strings.Repeat("A (feat. ", 100_000) + strings.Repeat(")", 100_000))
+			rest, _, _ := keys.NameFeats(strings.Repeat("A (feat. ", 100_000) + strings.Repeat(")", 100_000))
 			return rest
 		},
 		"many leading parts": func() string { return keys.Track(strings.Repeat("(feat. a) - ", 90_000) + "Song").Key },

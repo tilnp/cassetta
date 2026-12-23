@@ -71,6 +71,11 @@ func TestSplitSeparatorWhiteSpace(t *testing.T) {
 		"Alpha,\u200bBeta": {"Alpha,\u200bBeta"},
 		"Alpha,Beta":       {"Alpha,Beta"},
 	})
+	// Invisible characters in the admin's separator don't count either, and alone they are no separator.
+	checkSplit(t, credits.Rules{Separators: []string{"\u200b,\u200b "}}, map[string][]string{"Alpha, Beta": two, "Alpha,\u200b Beta": two})
+	checkSplit(t, credits.Rules{Separators: []string{"\u200b"}}, map[string][]string{"Alpha\u200bBeta": {"Alpha\u200bBeta"}})
+	// A replacement character as a separator is one in the name, not a byte of another letter.
+	checkSplit(t, credits.Rules{Separators: []string{"\ufffd"}}, map[string][]string{"Bj\u00f6rk": {"Bj\u00f6rk"}, "Alpha\ufffdBeta": two})
 	// The admin's separator may hold a no-break space itself.
 	checkSplit(t, credits.Rules{Separators: []string{",\u00a0"}}, map[string][]string{"Alpha, Beta": two})
 }
@@ -78,14 +83,16 @@ func TestSplitSeparatorWhiteSpace(t *testing.T) {
 // TestSplitInvisibleRunsBoundedWork: long runs of invisible characters inside what could be a separator are read a bounded
 // number of times.
 func TestSplitInvisibleRunsBoundedWork(t *testing.T) {
-	run := strings.Repeat("\u200b", 100_000)
+	run := strings.Repeat("\u200b", 200_000)
 	for name, raw := range map[string]string{
 		"one run":    "Alpha," + run + "Beta",
 		"every gap":  "Alpha " + strings.Join(strings.Split("feat.", ""), run) + run + " Beta",
 		"many short": strings.Repeat(" f\u200b\u200b\u200b,\u200b\u200b", 50_000),
 	} {
+		rules := credits.DefaultRules()
+		rules.Separators = append(rules.Separators, "\u200b,") // as an admin may paste it
 		done := make(chan []string, 1)
-		go func() { done <- credits.DefaultRules().Split(raw) }()
+		go func() { done <- rules.Split(raw) }()
 		select {
 		case <-done:
 		case <-time.After(10 * time.Second):
@@ -306,6 +313,10 @@ func TestSplitSeparatorAtANameEdge(t *testing.T) {
 		"Alpha (feat. Hush), Beta, ":      {"Alpha", "Beta", "Hush"},
 		"Alpha (feat. Hush), Beta feat. ": {"Alpha", "Beta", "Hush"},
 		"feat. Alpha (feat. Hush)":        {"feat. Alpha", "Hush"}, // a leading part is no part in a name
+		// Nothing but a part: one artist, whatever the part holds.
+		"(feat. Hush, Beta)": {"(feat. Hush, Beta)"},
+		"( feat. Hush)":      {"( feat. Hush)"},
+		"(\u00a0feat. Hush)": {"(\u00a0feat. Hush)"},
 	})
 	r := credits.DefaultRules()
 	for title, want := range map[string][]string{

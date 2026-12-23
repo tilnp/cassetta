@@ -87,7 +87,7 @@ func TestNameFeats(t *testing.T) {
 		{"Little Feat", "Little Feat", nil},               // question 44
 		{"Alpha feat Hush", "Alpha feat Hush", nil},       // question 44: "feat" without a dot, unbracketed
 	} {
-		rest, feats := keys.NameFeats(tc.in)
+		rest, feats, _ := keys.NameFeats(tc.in)
 		if rest != tc.rest || !slices.Equal(feats, tc.feats) {
 			t.Errorf("NameFeats(%q) = %q, %q; want %q, %q", tc.in, rest, feats, tc.rest, tc.feats)
 		}
@@ -112,7 +112,7 @@ func TestNameFeatsRunToTheNamesEnd(t *testing.T) {
 		{"Alpha (Beta feat.)", "Alpha (Beta feat.)", nil},
 		{"Alpha (Beta feat. ) Gamma", "Alpha (Beta feat. ) Gamma", nil},
 	} {
-		rest, feats := keys.NameFeats(tc.in)
+		rest, feats, _ := keys.NameFeats(tc.in)
 		if rest != tc.rest || !slices.Equal(feats, tc.feats) {
 			t.Errorf("NameFeats(%q) = %q, %q; want %q, %q", tc.in, rest, feats, tc.rest, tc.feats)
 		}
