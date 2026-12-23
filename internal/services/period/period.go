@@ -101,8 +101,8 @@ func (s *Service) guestKinds(ctx context.Context) ([]timeframe.Kind, error) {
 	return shown, nil
 }
 
-// AuthorizeHeatmap allows the admin the heatmap, and a guest only when the guest_heatmap setting is on (off by
-// default: it shows plays per day; ADR-0014 amendment 2026-12-13); a refusal is errs.ErrForbidden. It fails closed
+// AuthorizeHeatmap allows the admin the heatmap, and a guest only when the guest_heatmap setting is on (it shows
+// plays per day; on by default, ADR-0014 amendment 2026-12-14); a refusal is errs.ErrForbidden. It fails closed
 // like Authorize: a setting that is unset, malformed or not a boolean is an error (a 500) for a guest.
 func (s *Service) AuthorizeHeatmap(ctx context.Context) error {
 	if access.RoleOf(ctx) == access.Admin {
