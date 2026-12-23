@@ -321,10 +321,18 @@ type started struct {
 }
 
 // start runs the hook for a push of main and waits until its make check runs: gate.sh is committed as the gate, after
-// a line that tells it has started.
+// a line that tells it has started. The gate ends with this process, however that ends: it inherits the read end of a
+// pipe (file descriptor 3) whose write end only this process holds, and a background reader kills the hook's process
+// group when that closes. Its output goes nowhere: with the hook's, waiting for the hook would wait for it too.
 func (p *prePush) start(t *testing.T, gate string) *started {
 	t.Helper()
-	p.commit(t, "gate", map[string]string{"gate.sh": "echo started > '" + p.calls + ".started'\n" + gate + "\n"})
+	p.commit(t, "gate", map[string]string{"gate.sh": "(read -r _ <&3; kill -KILL 0) >/dev/null 2>&1 &\n" +
+		"echo started > '" + p.calls + ".started'\n" + gate + "\n"})
+	inherited, held, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = held.Close() })
 	head := strings.TrimSpace(gitOut(t, p.repo, "rev-parse", "HEAD"))
 	s := &started{done: make(chan struct{})}
 	s.cmd = exec.CommandContext(t.Context(), filepath.Join(p.hooks, "pre-push"), "origin", p.remote)
@@ -333,7 +341,9 @@ func (p *prePush) start(t *testing.T, gate string) *started {
 	s.cmd.Stdin = strings.NewReader("refs/heads/main " + head + " refs/heads/main " + strings.Repeat("0", len(head)) + "\n")
 	s.cmd.Stdout, s.cmd.Stderr = &s.out, &s.out
 	s.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	s.cmd.ExtraFiles = []*os.File{inherited}
 	startWithSignals(t, s.cmd)
+	_ = inherited.Close()
 	t.Cleanup(func() { _ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL) })
 	go func() { _ = s.cmd.Wait(); close(s.done) }()
 	waitFor(t, p.calls+".started")
@@ -711,4 +721,53 @@ func TestPrePushPassesWhenRmFails(t *testing.T) {
 		t.Fatalf("push: %v\n%s", err, out)
 	}
 	p.assertCleanedUp(t)
+}
+
+// childEnv tells TestPrePushStandInsEndWithTheTestBinary that it runs as the child, and where to write the process
+// group of the hook it starts.
+const childEnv = "CASSETTA_PREPUSH_CHILD"
+
+// TestPrePushStandInsEndWithTheTestBinary: t.Cleanup doesn't run in a test binary that is killed (go test's -timeout, the
+// pre-push hook's own SIGKILL), and the hook has a process group of its own, so a gate that waits for the test would
+// wait forever (one had run for 20 h). The test runs itself as a child that starts such a gate, and kills it.
+func TestPrePushStandInsEndWithTheTestBinary(t *testing.T) {
+	if out := os.Getenv(childEnv); out != "" {
+		s := newPrePush(t).start(t, "while :; do sleep 0.05; done")
+		if err := os.WriteFile(out+".tmp", []byte(strconv.Itoa(s.cmd.Process.Pid)), 0o600); err != nil { //nolint:gosec // the parent's temp dir
+			t.Fatal(err)
+		}
+		if err := os.Rename(out+".tmp", out); err != nil { //nolint:gosec // as above
+			t.Fatal(err)
+		}
+		select {} // until the parent kills it
+	}
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "group")
+	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$") //nolint:gosec // this test binary
+	child.Env = append(os.Environ(), childEnv+"="+pidFile, "TMPDIR="+dir)
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, pidFile)
+	data, err := os.ReadFile(pidFile) //nolint:gosec // in the test's temp dir
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := strconv.Atoi(string(data))
+	if err != nil || group <= 1 {
+		t.Fatalf("the hook's process group %q: %v", data, err)
+	}
+	t.Cleanup(func() { _ = syscall.Kill(-group, syscall.SIGKILL) })
+	if err := syscall.Kill(-group, 0); err != nil {
+		t.Fatalf("the hook doesn't run before the kill: %v", err)
+	}
+	if err := child.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = child.Wait()
+	for deadline := time.Now().Add(10 * time.Second); syscall.Kill(-group, 0) == nil; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the hook's process group outlives the killed test binary")
+		}
+	}
 }
