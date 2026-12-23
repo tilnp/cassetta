@@ -43,7 +43,7 @@ a different artist on every track; grouping a compilation by track artist splits
 
 ## Amendment (2026-12-05)
 
-The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries):
+The M2 export scan of a real ListenBrainz export (50,000 listens, a demo count: ADR-0006, March 2023 to December 2026, 47 archive entries):
 
 - No listen lacks a `release_name` (0 %, the limit to stop and ask was 10 %), so `release_id` NULL stays rare.
 - `release_artist_name` is sent on 96.6 % of listens, so the primary-artist fallback (step 3) runs for 3.4 %;

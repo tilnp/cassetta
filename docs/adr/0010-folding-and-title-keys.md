@@ -43,7 +43,7 @@ noise that doesn't change the song: remaster tags, featured-artist parts, editio
 
 ## Amendment (2026-12-05)
 
-The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries) counted the title tags (shares of all listens). Four spellings the rules above missed
+The M2 export scan of a real ListenBrainz export (50,000 listens, a demo count: ADR-0006, March 2023 to December 2026, 47 archive entries) counted the title tags (shares of all listens). Four spellings the rules above missed
 were each above 0.1 %, so the owner was asked before the key slices and decided on 2026-12-05. No key had been
 derived yet, so the rules below are still **key version 1**:
 

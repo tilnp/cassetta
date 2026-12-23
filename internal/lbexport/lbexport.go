@@ -14,7 +14,7 @@ import (
 )
 
 // Limits bound what reading an export may cost. The defaults stay far above a real export (ADR-0018 amendment:
-// 47 entries, 75.5 MB uncompressed, lines up to 2,754 bytes).
+// 47 entries, 57.3 MB uncompressed, lines up to 2,754 bytes).
 type Limits struct {
 	MaxEntries        int   // archive entries of any kind
 	MaxDirectoryBytes int64 // the central directory: archive/zip keeps each record's name, extra and comment

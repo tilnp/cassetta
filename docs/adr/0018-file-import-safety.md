@@ -40,8 +40,8 @@ traversal, huge lines, wrong file types, memory exhaustion).
 
 ## Amendment (2026-12-05)
 
-The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries) (14.2 MB compressed) stays far below half of every default, so the defaults stand:
-largest line 2,754 B (limit 1 MiB), 47 entries (limit 10,000), largest entry 5.4 MB and total 75.5 MB uncompressed
+The M2 export scan of a real ListenBrainz export (50,000 listens, a demo count: ADR-0006, March 2023 to December 2026, 47 archive entries) (10.8 MB compressed) stays far below half of every default, so the defaults stand:
+largest line 2,754 B (limit 1 MiB), 47 entries (limit 10,000), largest entry 4.1 MB and total 57.3 MB uncompressed
 (limit 4 GiB).
 
 ## Amendment (2026-12-08): the implementation
@@ -148,7 +148,7 @@ in a sync, which share the decoder (`listen.DecodeLB`).
   other malformed listen (ADR-0017). More than 1,000 of them fail an import. The malformed listens skipped are logged in
   one line per import, and per page of a sync, with their number and how many are only over the limit; never their
   content.
-- The owner's export has none over the limit: 65,848 listens, the largest submitted part 1,846 bytes.
+- The owner's export has none over the limit: 50,000 listens, the largest submitted part 1,846 bytes.
 
 ## Amendment (2026-12-22): bounded work and memory
 

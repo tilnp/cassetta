@@ -2,7 +2,7 @@ import { formatCount, formatDateTime, formatWait } from "./format";
 
 describe("formatCount", () => {
   it("groups thousands", () => {
-    expect(formatCount(66162)).toBe("66,162");
+    expect(formatCount(50240)).toBe("50,240");
     expect(formatCount(0)).toBe("0");
   });
 });

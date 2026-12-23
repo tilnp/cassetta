@@ -55,7 +55,7 @@ collaboration would become a separate "artist" and split its tracks from the sam
 
 ## Amendment (2026-12-05)
 
-The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries):
+The M2 export scan of a real ListenBrainz export (50,000 listens, a demo count: ADR-0006, March 2023 to December 2026, 47 archive entries):
 
 - Sources: the MusicBrainz list on 64.9 % of listens (more than one artist on 29.3 %); the submitter's
   `artist_names` on 22.4 % (more than one on 9.1 %). The raw `artist_name` contains `", "` on 47.2 % and `"•"` on
@@ -72,7 +72,7 @@ The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to 
 ## Amendment (2026-12-06): the submitted name decides
 
 Section 4 of the M2 key report compared, per listen, the first artist of LB's MusicBrainz list with the first artist
-of the submitted name: they differed on 1,181 of 42,739 listens with a mapping (2.76 %). The top cases were wrong
+of the submitted name: they differed on 897 of 32,450 listens with a mapping (2.76 %). The top cases were wrong
 mappings ("Cloud, Viertel 105" → Heino, "Avicii, Sandro Cavazza" → Kygo first, "MARA, VELA" → Curses!), spelling
 variants ("G\u2010Eazy") and a different order ("The Walkers, Alan Walker" → Alan Walker first). Correcting wrong
 matches is what this app is for, so the owner decided on 2026-12-06 (before any credit was derived):

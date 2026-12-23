@@ -444,11 +444,11 @@ The eight states (ADR-0005) keep their behaviour; the look:
 
   ```
   ┌──────── all-time stats (2) ────────┐ 32 ┌──────────────── Activity (3) ────────────────┐
-  │ 199,157 Minutes    65,355 Plays    │    │ Mon ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 14,848 Tracks      75.8 Average …  │    │ Wed ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 13,121 Albums      862 Days active │    │ Fri ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
-  │ 8,012 Artists      165 Longest …   │    │ Sun ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪   │
-  │                    2 Jul – 4 Dec … │    │ Current streak · 3 days      Less ▪▪▪▪▪ More │
+  │ 144,000 Minutes    48,000 Plays    │    │ Mon ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 11,200 Tracks      60.0 Average …  │    │ Wed ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 10,100 Albums      800 Days active │    │ Fri ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪ │
+  │ 6,100 Artists      120 Longest …   │    │ Sun ▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪   │
+  │                   2 Jul – 29 Oct … │    │ Current streak · 3 days      Less ▪▪▪▪▪ More │
   └────────────────────────────────────┘    └──────────────────────────────────────────────┘
                        [ Day | Week | Month | Year | All | Custom ]
   ┌─ Top artists ─┐ 24 ┌─ Top albums ──┐ 24 ┌──────────── Top tracks (the rest) ────────────┐
