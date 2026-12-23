@@ -399,7 +399,7 @@ export interface paths {
          * Plays per day
          * @description One entry per local day of the timeframe with plays, in day order (ADR-0014: a DST day is one day). Hidden
          *     entities' listens count, excluded ones don't (ADR-0012). A guest gets it only when the admin shows guests
-         *     the heatmap (403 otherwise, off on a new installation; ADR-0014); `GET /api/viewer` says whether it may.
+         *     the heatmap (403 otherwise; on for a new installation, ADR-0014); `GET /api/viewer` says whether it may.
          */
         get: operations["getHeatmap"];
         put?: never;
