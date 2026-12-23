@@ -4658,7 +4658,7 @@ Slices (each test fails first, unless it says otherwise):
       excluded (`TestLintCoversTheWebPackage`).
 - [x] 7. `schema.d.ts`: with one word of the spec changed and no `make gen`, `web/src/api/schema.test.ts` failed; reverted. The
       finding is dropped. No code.
-- [ ] 8. Hook test stand-ins end with their test binary: after a SIGKILL of the binary no process of the hook's group is left
+- [x] 8. Hook test stand-ins end with their test binary: after a SIGKILL of the binary no process of the hook's group is left
       within 10 s (`TestPrePushStandInsEndWithTheTestBinary`).
 
 Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
