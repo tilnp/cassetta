@@ -34,7 +34,7 @@ export interface paths {
         /**
          * Readiness
          * @description 200 when the database answers and its migration version matches the binary's; otherwise 503 with the same
-         *     body (not a problem). ListenBrainz is never checked: a failed sync shows in lastSync.ok, not as downtime.
+         *     body (not a problem). ListenBrainz is never checked: a failed sync is no downtime, and only the admin sees it.
          */
         get: operations["getReadyz"];
         put?: never;
@@ -474,13 +474,6 @@ export interface components {
             status: "ok" | "unavailable";
             /** @description Build version ("dev" for local builds). */
             version: string;
-            /** @description The latest finished sync that wasn't skipped; null before the first. */
-            lastSync: components["schemas"]["LastSync"] | null;
-        };
-        LastSync: {
-            /** Format: date-time */
-            at: string;
-            ok: boolean;
         };
         Session: {
             /** @enum {string} */

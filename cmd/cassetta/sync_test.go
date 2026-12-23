@@ -104,7 +104,7 @@ func pollSync(t *testing.T, url, cookie string) syncRun {
 }
 
 // The real server syncs with (a fake) ListenBrainz: the runs a crash left running fail as interrupted at startup, a
-// manual full sync stores the listens and is reconciled, and /readyz reports it. Every request to LB carries the
+// manual full sync stores the listens and is reconciled. Every request to LB carries the
 // User-Agent with CASSETTA_CONTACT, which is never logged.
 func TestServeSyncs(t *testing.T) {
 	setServeEnv(t)
@@ -155,9 +155,6 @@ func TestServeSyncs(t *testing.T) {
 	if run.Status != "ok" || run.Fetched != 2 || run.Inserted != 2 || run.Reconciliation == nil ||
 		(*run.Reconciliation)["mismatch"] != false {
 		t.Fatalf("the sync: %+v", run)
-	}
-	if r := call(t, http.MethodGet, base+"/readyz", "", ""); r.status != 200 || !strings.Contains(r.body, `"ok":true`) {
-		t.Fatalf("/readyz: %d %s", r.status, r.body)
 	}
 	// The stats service is wired: a guest's all-time totals count the synced listens (warmed by the sync).
 	if r := call(t, http.MethodGet, base+"/api/stats/totals?timeframe=all-time", "", ""); r.status != 200 ||

@@ -3,9 +3,10 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"testing"
-	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/services/health"
@@ -24,77 +25,54 @@ func init() {
 	)
 }
 
-type healthBody struct {
-	Status   string `json:"status"`
-	Version  string `json:"version"`
-	LastSync *struct {
-		At time.Time `json:"at"`
-		OK bool      `json:"ok"`
-	} `json:"lastSync"`
-}
-
-func getHealth(t *testing.T, h http.Handler, path string) (int, healthBody, map[string]json.RawMessage) {
+// getHealth reads a health endpoint, whose body anyone can read: exactly a status and a version (ADR-0021).
+func getHealth(t *testing.T, h http.Handler, path string) (code int, status, version string) {
 	t.Helper()
 	rec := serve(t, h, newReq(t, http.MethodGet, path, nil))
 	if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
 		t.Fatalf("%s Content-Type = %q, want application/json (not problem+json)", path, ct)
 	}
-	var b healthBody
-	var raw map[string]json.RawMessage
+	var b map[string]string
 	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
 		t.Fatalf("%s body %q: %v", path, rec.Body, err)
 	}
-	_ = json.Unmarshal(rec.Body.Bytes(), &raw)
-	return rec.Code, b, raw
+	if keys := slices.Sorted(maps.Keys(b)); !slices.Equal(keys, []string{"status", "version"}) {
+		t.Fatalf("%s has the keys %v, want only status and version", path, keys)
+	}
+	return rec.Code, b["status"], b["version"]
 }
 
 func TestLivezThroughGeneratedServer(t *testing.T) {
 	h := api.NewHandler(api.Options{Version: "v1.2.3"})
-	code, b, raw := getHealth(t, h, "/livez")
-	if code != 200 || b.Status != "ok" || b.Version != "v1.2.3" {
-		t.Fatalf("livez = %d %+v", code, b)
-	}
-	if _, ok := raw["lastSync"]; ok {
-		t.Fatalf("livez has lastSync: %v", raw)
+	if code, status, version := getHealth(t, h, "/livez"); code != 200 || status != "ok" || version != "v1.2.3" {
+		t.Fatalf("livez = %d %s %s", code, status, version)
 	}
 }
 
 func TestReadyzThroughGeneratedServer(t *testing.T) {
-	at := time.Date(2026, 12, 5, 6, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name   string
 		report health.Report
 		code   int
 		status string
 	}{
-		{"ready, no sync yet", health.Report{Ready: true}, 200, "ok"},
-		{"ready, failed sync", health.Report{Ready: true, LastSync: &health.LastSync{At: at, OK: false}}, 200, "ok"},
+		{"ready", health.Report{Ready: true}, 200, "ok"},
 		{"not ready", health.Report{Ready: false}, 503, "unavailable"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			h := api.NewHandler(api.Options{Version: "dev", Health: stubHealth{tc.report}})
-			code, b, raw := getHealth(t, h, "/readyz")
-			if code != tc.code || b.Status != tc.status || b.Version != "dev" {
-				t.Fatalf("readyz = %d %+v, want %d %s", code, b, tc.code, tc.status)
-			}
-			if string(raw["lastSync"]) == "" {
-				t.Fatal("lastSync missing; want null or an object")
-			}
-			if tc.report.LastSync == nil && string(raw["lastSync"]) != "null" {
-				t.Fatalf("lastSync = %s, want null", raw["lastSync"])
-			}
-			if tc.report.LastSync != nil && (b.LastSync == nil || !b.LastSync.At.Equal(at) || b.LastSync.OK) {
-				t.Fatalf("lastSync = %s", raw["lastSync"])
+			if code, status, version := getHealth(t, h, "/readyz"); code != tc.code || status != tc.status || version != "dev" {
+				t.Fatalf("readyz = %d %s %s, want %d %s", code, status, version, tc.code, tc.status)
 			}
 		})
 	}
 }
 
 func TestReadyzWithoutHealthServiceIsUnavailable(t *testing.T) {
-	code, b, _ := getHealth(t, api.NewHandler(api.Options{}), "/readyz")
-	if code != 503 || b.Status != "unavailable" {
-		t.Fatalf("readyz = %d %+v, want 503 unavailable", code, b)
+	code, status, _ := getHealth(t, api.NewHandler(api.Options{}), "/readyz")
+	if code != 503 || status != "unavailable" {
+		t.Fatalf("readyz = %d %s, want 503 unavailable", code, status)
 	}
 }
 

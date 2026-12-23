@@ -101,19 +101,6 @@ func (s *Store) SyncRuns(ctx context.Context, accountID int64, limit int) ([]per
 	return out, nil
 }
 
-// LastSync is the latest finished run that wasn't skipped.
-func (s *Store) LastSync(ctx context.Context) (persistence.SyncRun, bool, error) {
-	r, err := s.read.LastSync(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		return persistence.SyncRun{}, false, nil
-	}
-	if err != nil {
-		return persistence.SyncRun{}, false, fmt.Errorf("sqlite: last sync: %w", err)
-	}
-	run, err := syncRun(r)
-	return run, err == nil, err
-}
-
 // FailInterruptedSyncs fails every run still running.
 func (s *Store) FailInterruptedSyncs(ctx context.Context, errClass string, now time.Time) (int, error) {
 	n, err := s.writeQ.FailInterruptedSyncs(ctx, sqlcgen.FailInterruptedSyncsParams{

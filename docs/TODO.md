@@ -133,7 +133,7 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
 - [x] 3. The fixed sleeps in `services/auth` and `services/settings` ([#60](https://github.com/tilnp/cassetta/issues/60)) become a real signal
       (`testing/synctest`). Done when 200 of 200 runs under load are green. The same kind elsewhere: [#116](https://github.com/tilnp/cassetta/issues/116), in
       part 5 or 6.
-- [ ] 4. `/readyz` without `lastSync`, spec first (ADR-0021, ADR-0017). Test: the 200 and 503 bodies are exactly `status` and
+- [x] 4. `/readyz` without `lastSync`, spec first (ADR-0021, ADR-0017). Test: the 200 and 503 bodies are exactly `status` and
       `version`.
 - [ ] 5. A blank `release_artist_name` ([#63](https://github.com/tilnp/cassetta/issues/63)): a failing test in `lbjson_test.go`, then the fix, or closed as a
       false positive.

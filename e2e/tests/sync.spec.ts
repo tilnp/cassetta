@@ -30,6 +30,4 @@ test("a full sync from the settings page fetches the listens", async ({ page }) 
     inserted: 0,
     reconciliation: { lbCount: 3, localCount: 3, mismatch: false, lbBehind: 0 },
   });
-  const ready = await (await page.request.get("/readyz")).json();
-  expect(ready.lastSync).toMatchObject({ ok: true });
 });

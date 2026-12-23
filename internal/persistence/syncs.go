@@ -69,9 +69,6 @@ type SyncStore interface {
 	SyncRun(ctx context.Context, id int64) (SyncRun, error)
 	// SyncRuns lists the account's latest runs, newest first, at most limit.
 	SyncRuns(ctx context.Context, accountID int64, limit int) ([]SyncRun, error)
-	// LastSync is the latest finished run that wasn't skipped, of any account (ADR-0021); found is false before
-	// the first.
-	LastSync(ctx context.Context) (r SyncRun, found bool, err error)
 	// FailInterruptedSyncs fails every run still running with errClass (at startup: their process is gone) and
 	// returns how many.
 	FailInterruptedSyncs(ctx context.Context, errClass string, now time.Time) (int, error)
