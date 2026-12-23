@@ -3689,6 +3689,7 @@ A14a the lint rules, A14b the rest.
 | W2 web sign-in, setup, settings, import, error pages | The sign-in error isn't linked to the password field (no `aria-invalid` or `aria-describedby`); a new place for the W3a aria finding (`web/src/features/auth/SignInForm.tsx:73`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | One failed poll of the settings during a timezone rebuild replaces the card with the error view, which stops the polling; after "Try again" the end of the rebuild isn't noticed, so statistics and the viewer aren't invalidated; a failed background refetch also drops an unsaved guest access or schedule form (`web/src/features/settings/SettingsPage.tsx:77`, `TimezoneCard.tsx:45`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W2 web sign-in, setup, settings, import, error pages | A sign-out that fails after the admin has left Settings › Account (it can wait up to 30 s for the writer) says so nowhere: the error lives in the card, though ADR-0015 has the app say that it failed; the admin view staying is the only hint (`web/src/features/settings/AccountCard.tsx:28`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 9's review, needs verification) |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 | `fix/web-views` (10) |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 | `fix/web-views` (10) |
@@ -4824,6 +4825,9 @@ Slices (each one: failing test, fix, whole web suite and `make check`, commit):
 - [x] 8. From the review (50): when the first session check failed while the other answers came, `/` never asked for the session
       again, and a later "guest" kept what had been fetched as the admin. Asked again unless the role is a guest's, and the
       answers dropped (`staleSession.test.tsx`; failed before).
+- [x] 9. From the review (55, older; guest visibility, ADR-0012): a guest's page kept charts it had asked for while another tab of
+      the same browser was signed in, hidden artists included. The statistics are dropped when what the viewer may use changes
+      (owner, 2026-12-23; not by polling the session). A new day alone drops nothing (`staleSession.test.tsx`; failed before).
 
 Same-line deferred findings: none is on a line this PR changes (question 48's rule).
 

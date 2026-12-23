@@ -184,7 +184,9 @@ too, through `genericFailure`); a retry where it helps, all as `role=alert`), it
 and drops every other cached answer, since a guest's differ. An ended session does the same, noticed in two ways: a 401 from
 any request (`endSessionOn401`; the import's upload, outside the query client, calls it itself), and, unless the
 role is a guest's, a check of `GET /api/session` every minute and on focus, since the overview's requests answer a guest too. A check
-that fails keeps the page; one still running when the role changes is canceled. `/settings` is for everyone: a guest gets the display
+that fails keeps the page; one still running when the role changes is canceled. A guest's page doesn't ask for its session;
+when what the viewer may use changes (`src/api/viewer.ts`), the cached statistics go, since another tab may have signed in
+and out in between. `/settings` is for everyone: a guest gets the display
 preference (`src/theme.ts`, kept in the browser) and a sign-in link, the admin every section plus Data (the import)
 and Account (sign out); the navigation holds Home and Settings only. `RequireAdmin` sends a guest at an admin page to
 `/login?next=…` (a `next` that isn't a path of the app, or is `/login` itself, goes home); the server enforces the role anyway (ADR-0015).
