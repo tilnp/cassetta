@@ -26,15 +26,29 @@ func TestFailedWriteOfAStartedResponseIsNotA500(t *testing.T) {
 	for _, path := range []string{"/livez", "/readyz"} {
 		buf.Reset()
 		w := &brokenConn{header: http.Header{}}
-		h.ServeHTTP(w, newReq(t, http.MethodGet, path, nil))
+		func() {
+			defer func() { _ = recover() }() // http.ErrAbortHandler, for net/http
+			h.ServeHTTP(w, newReq(t, http.MethodGet, path, nil))
+		}()
+		logged := buf.String()
 		if len(w.headers) != 1 || w.headers[0] != 200 {
 			t.Errorf("%s: WriteHeader calls %v, want exactly [200]", path, w.headers)
 		}
-		if strings.Contains(buf.String(), `"level":"ERROR"`) || strings.Contains(buf.String(), `"status":500`) {
-			t.Errorf("%s: a dropped client was logged as a server error: %s", path, buf.String())
+		if strings.Contains(logged, `"level":"ERROR"`) || strings.Contains(logged, `"status":500`) {
+			t.Errorf("%s: a dropped client was logged as a server error: %s", path, logged)
 		}
-		if !strings.Contains(buf.String(), "response write failed") {
-			t.Errorf("%s: the failed write was not logged: %s", path, buf.String())
+		// The client didn't get the answer: the request is aborted, never a completed 200.
+		var request map[string]any
+		for _, l := range logLines(t, &buf) {
+			if l["msg"] == "request" {
+				request = l
+			}
+		}
+		if request["aborted"] != true || request["status"] != 200.0 || request["level"] != "INFO" {
+			t.Errorf("%s: request line %v, want info, aborted, status 200", path, request)
+		}
+		if !strings.Contains(logged, "response write failed") {
+			t.Errorf("%s: the failed write was not logged: %s", path, logged)
 		}
 	}
 }
