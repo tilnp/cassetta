@@ -52,9 +52,10 @@ export function TextField({ label, error, hint, className = "", ...input }: Fiel
   );
 }
 
-export function FormMessage({ children }: { children: ReactNode }) {
+// FormMessage is a form's error; its id ties it to the fields it is about (their aria-describedby).
+export function FormMessage({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <p role="alert" className="text-danger flex items-center gap-1.5 text-sm">
+    <p id={id} role="alert" className="text-danger flex items-center gap-1.5 text-sm">
       <AlertIcon size={16} />
       {children}
     </p>

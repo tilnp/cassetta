@@ -4910,7 +4910,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 - [x] 8. The dialog stays open when a press starts inside and ends on the scrim; a click on the scrim still closes it
       (`TopModal.test.tsx`; a real drag in `home.spec.ts`). Fails today.
 - [x] 9. A double click on "Show more" leaves the dialog open (`home.spec.ts`), only if the test fails today.
-- [ ] 10. The custom range's error is linked to its fields and marks them invalid (`TimeframePicker.test.tsx`). Fails today.
+- [x] 10. The custom range's error is linked to its fields and marks them invalid (`TimeframePicker.test.tsx`). Fails today.
 - [ ] 11. The sign-in error is linked to the password field (`LoginPage.test.tsx`), only if the test fails today.
 - [ ] 12. The guest access hint: turning off Day removes that period for guests, but a day's activity can still be worked out by
       comparing periods (ADR-0012 amendment of 2026-12-20); docs/design.md (`GuestAccessCard.test.tsx`). Fails today.

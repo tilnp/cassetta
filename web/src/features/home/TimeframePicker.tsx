@@ -18,7 +18,7 @@ import {
 const segment =
   "flex min-h-8 flex-1 items-center justify-center rounded-md px-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors md:flex-none md:px-3";
 const control =
-  "border-control-border bg-surface text-fg min-h-10 rounded-md border px-3 py-1.5 text-base md:min-h-9 md:text-sm";
+  "border-control-border bg-surface text-fg aria-invalid:border-danger min-h-10 rounded-md border px-3 py-1.5 text-base md:min-h-9 md:text-sm";
 // ROW is the picker's row (docs/design.md, Timeframe picker): the control, then the custom range to its right, centred
 // together; on phones the control takes the width and the range wraps under it.
 const ROW = "flex flex-wrap items-center justify-center gap-x-4 gap-y-2";
@@ -45,6 +45,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
   const [error, setError] = useState<string | null>(null);
   const fromId = useId();
   const toId = useId();
+  const errorId = useId();
 
   // A browser without date or month inputs shows a text box, so the values are checked here, not trusted.
   function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -67,6 +68,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
   }
 
   const type = wholeMonths ? "month" : "date";
+  const invalid = error ? ({ "aria-invalid": true, "aria-describedby": errorId } as const) : {};
   const suffix = wholeMonths ? " month" : "";
   // The form is one of the row's items; an entry error is the row's own last line, so the control never moves.
   return (
@@ -84,6 +86,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
             id={fromId}
             type={type}
             value={from}
+            {...invalid}
             onChange={(e) => {
               setFrom(e.target.value);
             }}
@@ -98,6 +101,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
             id={toId}
             type={type}
             value={to}
+            {...invalid}
             onChange={(e) => {
               setTo(e.target.value);
             }}
@@ -110,7 +114,7 @@ function CustomRow({ value, wholeMonths }: { value: CustomRange; wholeMonths: bo
       </form>
       {error && (
         <div className="flex basis-full justify-center">
-          <FormMessage>{error}</FormMessage>
+          <FormMessage id={errorId}>{error}</FormMessage>
         </div>
       )}
     </>
