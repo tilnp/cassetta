@@ -4925,7 +4925,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 - [x] 16. Review: while the browser says it is offline, a view shows that Cassetta can't be reached and a form fails at once
       (minor, 65, older than this PR); an overview refresh begun offline doesn't go out later in a hidden tab (minor, 50): one
       cause, TanStack's `networkMode` (`query.test.tsx`, `refresh.test.tsx`). Fails today.
-- [ ] 17. Review: the viewer is asked for each time the tab becomes visible, as the statistics are, so a sign-in and sign-out in
+- [x] 17. Review: the viewer is asked for each time the tab becomes visible, as the statistics are, so a sign-in and sign-out in
       another tab between two checks drops the admin's answers (minor, 50, guest visibility; `viewer.test.tsx`). Fails today.
       M11a's requirement stays: it narrows the gap, it doesn't close it.
 - [ ] 18. Review: "Sync started." doesn't come back when newer runs push the ended one off the list (minor, 55;

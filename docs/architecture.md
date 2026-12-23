@@ -166,7 +166,9 @@ the declared parameter or field and the rule.
 (`openapi-fetch` over the types `openapi-typescript` generates from the spec; it sends the CSRF header on every
 mutation) and `call`, which turns every failure into an `ApiError` (status, problem, Retry-After) or a `NetworkError`
 for TanStack Query; `viewStateOf` maps them to a view's failure states (401 unauthorized, 404 not-found, network
-offline, 409 busy, anything else error with the problem's `requestId`), and a 4xx is never retried. Styles are
+offline, 409 busy, anything else error with the problem's `requestId`), and a 4xx is never retried. Requests are sent also
+while the browser says it is offline, so a view says so and a form fails at once, instead of both waiting for the
+reconnect (`src/api/query.ts`). Styles are
 Tailwind 4 over design tokens ([design.md](design.md)): CSS variables in `src/styles/index.css`, each a
 `light-dark()` pair that the root's `color-scheme` picks (the system's, or the viewer's choice in `data-scheme`);
 Tailwind's palette is switched off, so a color utility can only name a token, and a test checks every token's WCAG
@@ -186,7 +188,7 @@ and drops every other cached answer, since a guest's differ. An ended session do
 any request (`endSessionOn401`; the import's upload, outside the query client, calls it itself), and, while the
 role is the admin's (on the overview also while it is unknown), a check of `GET /api/session` every minute and on focus, since the overview's requests answer a guest too. A check
 that fails keeps the page; one still running when the role changes is canceled. A guest's page doesn't ask for its session;
-when what the viewer may use changes (`src/api/viewer.ts`), the cached statistics go, since another tab may have signed in
+when what the viewer may use changes (`src/api/viewer.ts`, asked for every minute and each time the tab becomes visible), the cached statistics go, since another tab may have signed in
 and out in between. `/settings` is for everyone: a guest gets the display
 preference (`src/theme.ts`, kept in the browser) and a sign-in link, the admin every section plus Data (the import)
 and Account (sign out); the navigation holds Home and Settings only. `RequireAdmin` sends a guest at an admin page to
