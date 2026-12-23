@@ -7,6 +7,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"strconv"
 	"strings"
@@ -122,13 +123,11 @@ func submittedBytes(data []byte) int {
 // ListenedAtOfLB reads only the listened_at of a listen object, for one DecodeLB refuses: its time when that is
 // valid (ListenedAt), else false. A walk pages by it (ADR-0017); the listen stays malformed.
 func ListenedAtOfLB(data []byte) (int64, bool) {
-	var l struct {
-		ListenedAt jsontext.Value `json:"listened_at"`
-	}
-	if jsonv2.Unmarshal(data, &l) != nil || l.ListenedAt.Kind() != '0' {
+	v, ok := memberOf(data, "listened_at")
+	if !ok || v.Kind() != '0' {
 		return 0, false
 	}
-	ts, reason := ListenedAt(json.Number(l.ListenedAt))
+	ts, reason := ListenedAt(json.Number(v))
 	return ts, reason == Valid
 }
 
@@ -136,17 +135,47 @@ func ListenedAtOfLB(data []byte) (int64, bool) {
 // string that isn't blank (Validate's rule), else "". With ListenedAtOfLB it is the malformed listen's identity
 // (ADR-0006), which a walk deduplicates it by, since LB may send its bytes changed (ADR-0017).
 func RecordingMSIDOfLB(data []byte) string {
-	var l struct {
-		RecordingMSID jsontext.Value `json:"recording_msid"`
-	}
-	if jsonv2.Unmarshal(data, &l) != nil || l.RecordingMSID.Kind() != '"' {
+	v, ok := memberOf(data, "recording_msid")
+	if !ok || v.Kind() != '"' {
 		return ""
 	}
-	var msid string
-	if jsonv2.Unmarshal(l.RecordingMSID, &msid) != nil || strings.TrimSpace(msid) == "" {
+	var msid string // strictly: a string with invalid UTF-8 or a lone surrogate would become another msid
+	if jsonv2.Unmarshal(v, &msid) != nil || strings.TrimSpace(msid) == "" {
 		return ""
 	}
 	return msid
+}
+
+// memberOf returns the member name of the JSON object data, as sent. What DecodeLB refuses elsewhere in the object
+// (invalid UTF-8, a lone surrogate, a duplicate member) doesn't hide it; data that isn't one JSON object does, and so
+// does name occurring twice: which of the two counts is unknown.
+func memberOf(data []byte, name string) (jsontext.Value, bool) {
+	dec := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
+	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != '{' {
+		return nil, false
+	}
+	var found jsontext.Value
+	for dec.PeekKind() == '"' {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return nil, false
+		}
+		match := tok.String() == name
+		v, err := dec.ReadValue()
+		if err != nil || match && found != nil {
+			return nil, false
+		}
+		if match {
+			found = v.Clone() // v is valid only until the next read
+		}
+	}
+	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != '}' {
+		return nil, false
+	}
+	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
+		return nil, false
+	}
+	return found, found != nil
 }
 
 func (a *lbAdditionalInfo) apply(r *Raw) error {

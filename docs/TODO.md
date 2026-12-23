@@ -4722,7 +4722,7 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
 - [x] 1. Plan check against ADR-0006, -0017, -0020 and -0025 and docs/schema.md (no schema change). New: slice 2, since the
       walk pages by a malformed listen's time and both readers of it decode strictly; slice 6, since a run on the wrong clock
       stops the syncs too.
-- [ ] 2. The time and msid of an undecodable listen read (`internal/domain/listen/lbjson.go`): a lone surrogate escape, invalid
+- [x] 2. The time and msid of an undecodable listen read (`internal/domain/listen/lbjson.go`): a lone surrogate escape, invalid
       UTF-8 or a duplicate member elsewhere in it doesn't hide them; a duplicated or mangled one stays unread
       (`TestListenedAtOfLB`, `TestRecordingMSIDOfLB`). Fails today.
 - [ ] 3. A page with such a listen (`internal/lbclient/listens.go`), each of the three kinds: the page is returned, the walk yields
