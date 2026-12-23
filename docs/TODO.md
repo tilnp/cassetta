@@ -4729,7 +4729,7 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
       the listen once as malformed, and a sync in every mode is ok, stores the others, counts one `malformed` and logs PR 4's
       line without a submitted value or decoder text (`listens_test.go`, `walk_test.go`, `lbsync/full_test.go` with `lbfake`).
       Fails today as `upstream`. Everything outside a listen stays strict: `upstream` (pinned).
-- [ ] 4. The accepted limit pinned: a full sync removes a stored listen whose LB copy is undecodable, passes its count check, and
+- [x] 4. The accepted limit pinned: a full sync removes a stored listen whose LB copy is undecodable, passes its count check, and
       refuses the swap over the guard (`lbsync/full_test.go`). Test only.
 - [ ] 5. The clock set back while the scheduler waits: the hourly check plans again and logs it, and the next scheduled sync runs
       (`lbsync/scheduler_test.go`, a fake clock). Fails today.

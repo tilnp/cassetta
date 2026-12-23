@@ -65,6 +65,26 @@ func TestGuardRefusesTheSwap(t *testing.T) {
 	}
 }
 
+// The guard bounds the stored listens lost to undecodable LB copies (ADR-0017) like any others: above the threshold
+// nothing is removed.
+func TestGuardRefusesUndecodableCopies(t *testing.T) {
+	f := newFixture(t)
+	stored := listensAgo(11)
+	f.importListens(t, stored...)
+	for i, l := range stored {
+		f.fake.Add("rob", undecodable(day*time.Duration(i+1), l.RecordingMSID, "A")["lone surrogate"])
+	}
+	before := dump(t, f.db)
+	run := f.sync(t, Request{Mode: persistence.SyncFull})
+	if run.Status != persistence.SyncFailed || run.Error != ClassVanishedGuard || run.Vanished != 11 ||
+		run.Rejected[listen.ReasonMalformed] != 11 {
+		t.Fatalf("run %+v", run)
+	}
+	if after := dump(t, f.db); !slices.Equal(before, after) {
+		t.Fatalf("live data changed:\nbefore %q\nafter  %q", before, after)
+	}
+}
+
 // At the threshold the swap goes ahead.
 func TestGuardAllowsTheThreshold(t *testing.T) {
 	f := newFixture(t)
