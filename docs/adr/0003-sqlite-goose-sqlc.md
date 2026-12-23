@@ -35,4 +35,5 @@ gain; a single file under `/data` is easy to back up and move.
 - No cgo, simple cross-builds, distroless static image.
 - The pure-Go driver is about 2× slower than the cgo one on heavy aggregates (M0 spike, ADR-0013); the index design
   has to compensate.
-- `sqlc diff` and a check that generated code is up to date join `make check` when queries exist (M3).
+- `sqlc diff` and a check that generated code is up to date join `make check` when queries exist (M3). `sqlc diff` doesn't
+  see a generated file whose queries are gone, so `make sqlc-check` looks for one itself.
