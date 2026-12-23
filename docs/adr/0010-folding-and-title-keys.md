@@ -153,7 +153,7 @@ titles to every feat.-parsing fix in `fix/a5-keys`. Implemented 2026-12-21 (`fix
 - **One parser.** The feat. forms the parser misses today, which show a guest a hidden artist's name, are fixed in the
   parser that keys, credits and display share, not in a filter for guests only. A form it recognises is stripped from
   the track title key, credited (ADR-0008) and removed from a guest's titles (ADR-0012) alike.
-- **The forms** are those of the A5 finding (docs/TODO.md, "Iteration 1 review"): fullwidth brackets, a space after the
+- **The forms** are those of the A5 finding ([the iteration 1 review](../history/iteration-1-review.md)): fullwidth brackets, a space after the
   opening bracket, an unclosed bracket, a nested or later part, no space after "feat.", a part right after a removed
   one, and a bracketed name.
 - **Artist names** go through the same parser: "Alpha (feat. Hush)" is credited as Alpha and Hush (ADR-0008,
@@ -162,7 +162,7 @@ titles to every feat.-parsing fix in `fix/a5-keys`. Implemented 2026-12-21 (`fix
   amendment's "the feat. names credited don't change", which holds for the dash fix alone.
 - **Still key version 1**, on the same terms: no version bump, no recompute of stored keys or credits, the golden
   table re-pinned in the same change. From v0.1.0 on any change to key output bumps `keys.Version`.
-- **The grammar, as implemented** (decided in `fix/a5-keys`' plan check, docs/TODO.md):
+- **The grammar, as implemented** (decided in `fix/a5-keys`' plan check, [the fix phase](../history/iteration-1-fixes.md)):
   - Brackets are round and square, ASCII and fullwidth (`（）［］`), and the CJK lenticular and tortoise-shell ones
     (`【】`, `〔〕`; owner decision 2026-12-22), all nesting together: a closing bracket closes the innermost open one
     of any kind. The corner brackets `「」` and `『』` are quotation marks, not brackets. The wide ones are brackets to
@@ -191,7 +191,7 @@ titles to every feat.-parsing fix in `fix/a5-keys`. Implemented 2026-12-21 (`fix
 
 ## Amendment (2026-12-22): known limits of the feat. parser
 
-Owner decision on `fix/a5-keys`' review (docs/TODO.md, "Accepted limits").
+Owner decision on `fix/a5-keys`' review ([the fix phase](../history/iteration-1-fixes.md), "Accepted limits").
 
 - **Guaranteed:** the well-formed feat. forms the grammar above describes. A part in one is stripped from the key,
   credited (ADR-0008) and removed from a guest's titles (ADR-0012), so hiding its artist hides it from guests.

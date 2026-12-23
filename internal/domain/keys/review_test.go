@@ -7,7 +7,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/keys"
 )
 
-// Regression tests for the M2 branch review (docs/TODO.md, M2 review).
+// Regression tests for the M2 branch review (docs/history/m2-domain-core.md, Review).
 
 // A dash inside brackets is not a dashed tail.
 func TestDashInsideBrackets(t *testing.T) {
