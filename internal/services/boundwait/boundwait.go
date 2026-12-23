@@ -27,11 +27,12 @@ var (
 )
 
 // Do runs fn, which waits for something, under a context that ends after limit or once stopping is done (the server was
-// told to stop; nil: never). fn must return when its context ends; work that must not be cut off belongs after Do.
+// told to stop; nil: never). When its context ends, fn must stop waiting and return the context's error; work that must not
+// be cut off belongs after Do, or on a context of its own.
 //
-// It returns nil when fn does: what was done counts, even if the wait ended at the same moment. An fn that failed because
-// of the end is ErrLimit or ErrStopping. When ctx itself has ended (the client hung up) the error is ctx's; any other
-// error of fn is returned as it is.
+// It returns nil when fn does: what was done counts, even if the wait ended at the same moment. A wait that was
+// ended is ErrLimit or ErrStopping, or ctx's error when ctx itself has ended (the client hung up). Any other error of fn
+// is returned as it is, also after the end: a write that has the writer goes on and can fail for its own reason.
 func Do(ctx, stopping context.Context, limit time.Duration, fn func(context.Context) error) error {
 	wctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -40,15 +41,11 @@ func Do(ctx, stopping context.Context, limit time.Duration, fn func(context.Cont
 		defer context.AfterFunc(stopping, func() { cancel(ErrStopping) })()
 	}
 	err := fn(wctx)
-	if err == nil || wctx.Err() == nil {
-		return err
+	if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		return err // nil too
 	}
-	cause := context.Cause(wctx)
-	if errors.Is(cause, ErrLimit) || errors.Is(cause, ErrStopping) {
+	if cause := context.Cause(wctx); errors.Is(cause, ErrLimit) || errors.Is(cause, ErrStopping) {
 		return fmt.Errorf("%w (%v)", cause, err) //nolint:errorlint // err is a cancellation, which must not read as the client's
-	}
-	if !errors.Is(err, cause) { // a database driver may say "interrupted" instead
-		return fmt.Errorf("%w: %w", cause, err)
 	}
 	return err
 }

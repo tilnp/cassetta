@@ -15,6 +15,9 @@ var errOther = errors.New("the wait itself failed")
 // wait blocks until its context ends, as a statement that waits for the database's writer does.
 func wait(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
 
+// failLate goes on after its context's end, as a write that has the writer does, and fails for another reason.
+func failLate(ctx context.Context) error { <-ctx.Done(); return errOther }
+
 func canceled(parent context.Context) context.Context {
 	ctx, cancel := context.WithCancel(parent)
 	cancel()
@@ -39,6 +42,10 @@ func TestDo(t *testing.T) {
 		{"the client hangs up", canceled(live), live, time.Hour, wait, context.Canceled, false},
 		{"the client hangs up while stopping", canceled(live), canceled(live), time.Hour, wait, context.Canceled, false},
 		{"another error", live, live, time.Hour, func(context.Context) error { return errOther }, errOther, false},
+		// So does a failure of its own that comes after the end: a full disk is no wait that took too long, and no hang-up.
+		{"another error after the limit", live, live, time.Millisecond, failLate, errOther, false},
+		{"another error after the stop", live, canceled(live), time.Hour, failLate, errOther, false},
+		{"another error after the client hung up", canceled(live), live, time.Hour, failLate, errOther, false},
 		// What was done is done, even if the wait's end came at the same moment.
 		{
 			"done as the limit passes", live, live, time.Millisecond,
@@ -58,7 +65,7 @@ func TestDo(t *testing.T) {
 			if errors.Is(err, errs.ErrUnavailable) != c.unavailable {
 				t.Fatalf("Do = %v: ErrUnavailable is %v, want %v", err, !c.unavailable, c.unavailable)
 			}
-			if c.unavailable && errors.Is(err, context.Canceled) {
+			if !errors.Is(c.want, context.Canceled) && errors.Is(err, context.Canceled) {
 				t.Fatalf("Do = %v: it must not look like a client's hang-up", err)
 			}
 			if d := time.Since(start); d > 5*time.Second {
