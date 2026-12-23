@@ -27,7 +27,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | PRs 1 to 9 merged, 10 in review | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
 | R1 | Release readiness and repo cleanup, in six PRs | – | in progress (part 1) | |
 | M12 | Cover art proxy | 2 | todo | |
-| M9 | Backup export/import, then LB user change | 2 | todo | |
+| M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (starts once the owner has approved items in `local/rewind-ideas.md`) | 2 | todo | |
 | M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
 | Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
@@ -50,7 +50,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | Accessibility baseline, view-state model, exact skeletons | P0 | 1 | M8 | todo | |
 | Docker image | P0 | 1 | M1, M8 | in progress (M1 part done) | |
 | Backup export + import | P1 | 2 | M9 | todo | |
-| Change LB user (keep / delete) | P1 | 2 | M9 | todo | |
+| Change LB user (keep / delete) | – | later | | idea (not planned) | |
 | Rewind (any period) | P1 | 2 | M10 | todo | |
 | Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
@@ -5015,7 +5015,7 @@ the plan, stop and ask.
 
 - [ ] 1. Docs, one commit each, `make check` green:
   - [x] 1a. This plan; question 50 answered: ADR-0030, digest.
-  - [ ] 1b. The LB user change becomes an idea, not planned: out of iteration 2 and M9; ADR-0016 says so.
+  - [x] 1b. The LB user change becomes an idea, not planned: out of iteration 2 and M9; ADR-0016 says so.
   - [ ] 1c. M10's planning starts from the owner's spec.
   - [ ] 1d. The old yes/no/later decision for M10 is replaced; what the spec leaves open is listed.
   - [ ] 1e. Demo numbers replace real listen counts in docs and fixtures. Done when a search for every old number finds
@@ -5100,13 +5100,13 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
 
 1. **M12 cover art** (moved to the front, owner 2026-12-18; ADR-0022): the `e2e` build adds
    `CASSETTA_E2E_CAA_BASE_URL`.
-2. **M9 backup export/import, then the LB user change.** Backup format version 1 and a restore test; restore takes
+2. **M9 backup export/import.** Backup format version 1 and a restore test; restore takes
    the job lock, runs `ANALYZE` and bumps `db_generation` above the replaced database's (it only grows: the stats
    cache treats an older generation as a stale read, M7). From M9 on, every milestone that adds or changes a table
-   bumps the backup format version and adds a restore test from the previous version (ADR-0019). The user delete
-   removes the account's rows, then runs the orphan cleanup, which also deletes home pins and suggestion dismissals
-   that point at removed entities (ADR-0016); test: none is left behind, a dormant account keeps its catalog. The docs
-   describe restoring a backup made before the upgrade as the way back from one (ADR-0029): `docs/deploy.md`.
+   bumps the backup format version and adds a restore test from the previous version (ADR-0019). The docs
+   describe restoring a backup made before the upgrade as the way back from one (ADR-0029): `docs/deploy.md`. To check when
+   it is planned: whether restoring another user's backup during an upload reaches the problem `account-changed`, which only
+   tests reach today.
 3. **M10 Rewind.** Starts only once the owner has approved items in `local/rewind-ideas.md` (2026-12-18); what goes
    into Rewind is the owner's choice from that file (2026-12-13). Guests (owner, 2026-12-14, replacing 2026-12-13's
    shared periods): a guest's Rewind uses the guest access *Rewind periods* (calendar year, month, week, day;
@@ -5197,10 +5197,22 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
         reproduced in 2,078 repeated runs): if it shows again, keep the whole failing output, name the spec, fix it
         test first. Done when it has a named cause and fix, or a further `--repeat-each=30` run stays green.
 
-### Later: an idea, not confirmed
+### Later: ideas, not confirmed
 
 - **M13 artist, album and track detail pages (admin only)** (owner, 2026-12-18): the last milestone of the plan,
   only if the owner confirms it. Admin only like every statistics page past the overview and Rewind (ADR-0012).
+- **Changing the ListenBrainz user** (keep or delete the old one's listens; ADR-0016), moved out of iteration 2 and M9 by the
+  owner on 2026-12-23. What is already settled, for when it is planned:
+  - **Keep** (question 2): the statistics cover the one current account; the catalog is shared. A dormant account of the same
+    name is reactivated instead of answering 409 for ever.
+  - **Delete:** a typed confirmation, a backup offered first (needs M9), then the account's rows and the orphan cleanup, which
+    also deletes home pins and suggestion dismissals that point at removed entities. Tests: none is left behind; a dormant
+    account keeps its catalog.
+  - **Sync** must read the account again under the job lock, as import does (`TestStartRechecksTheAccountUnderTheLock`).
+  - `GET /api/syncs/{id}` reads a dormant account's runs too; decide whether it should.
+  - Search hides a dormant account's catalog (ADR-0027).
+  - The settings page says "Changing the account comes in a later version." (`web/src/features/settings/SettingsPage.tsx:70`):
+    no longer a promise the plan keeps. The owner decides whether the sentence goes (R1 part 2).
 
 ## Open questions
 

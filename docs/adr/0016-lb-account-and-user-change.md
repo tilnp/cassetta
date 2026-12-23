@@ -1,6 +1,6 @@
 # 0016. ListenBrainz account and user change
 
-- **Status:** Accepted
+- **Status:** Accepted; the user change itself isn't planned (amendment 2026-12-23)
 - **Date:** 2026-12-04
 
 ## Context
@@ -34,3 +34,15 @@ Listens belong to an LB user; catalog fixes (merges, renames, hides) are about m
 
 - Listen identity includes `account_id` (ADR-0006); two accounts can hold the same listen.
 - The user-change flow depends on backup export (iteration 2, M9).
+
+## Amendment (2026-12-23): the user change is an idea, not planned
+
+The owner took changing the username out of iteration 2. M9 keeps the backup only. Everything else in this record stays in
+force: one current account, `account_id` on every listen, one shared catalog, and the orphan cleanup, which sync uses. The
+two paths above stay the rules for the day it is planned, together with:
+
+- An account that is dormant under the wanted name is reactivated. Setup's 409 for an existing name must not apply to it.
+- Sync reads the account again under the job lock, as import does (`TestStartRechecksTheAccountUnderTheLock`).
+- `GET /api/syncs/{id}` answers for a dormant account's run too; whether it should is decided then.
+- Until then nothing makes an account dormant or changes the current one, so only tests reach the problem
+  `account-changed` (ADR-0025). M9 checks whether restoring another user's backup during an upload can reach it.
