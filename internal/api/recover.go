@@ -25,7 +25,7 @@ func Recover(ew *ErrorWriter) func(http.Handler) http.Handler {
 				}
 				ew.logger.LogAttrs(r.Context(), slog.LevelError, "panic",
 					slog.String("requestId", RequestIDFrom(r.Context())),
-					slog.String("method", r.Method),
+					slog.String("method", logMethod(r)),
 					slog.String("panic", fmt.Sprint(v)),
 					slog.String("stack", string(debug.Stack())),
 				)

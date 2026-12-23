@@ -111,7 +111,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 	if errors.Is(err, context.Canceled) && errors.Is(r.Context().Err(), context.Canceled) {
 		ew.logger.LogAttrs(r.Context(), slog.LevelDebug, "request canceled by the client",
 			slog.String("requestId", RequestIDFrom(r.Context())),
-			slog.String("method", r.Method),
+			slog.String("method", logMethod(r)),
 			slog.String("err", err.Error()),
 		)
 		panic(http.ErrAbortHandler)
@@ -119,7 +119,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 	if responseStarted(w) {
 		ew.logger.LogAttrs(r.Context(), slog.LevelWarn, "response write failed",
 			slog.String("requestId", RequestIDFrom(r.Context())),
-			slog.String("method", r.Method),
+			slog.String("method", logMethod(r)),
 			slog.String("err", err.Error()),
 		)
 		return
@@ -131,7 +131,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 	}
 	ew.logger.LogAttrs(r.Context(), level, "request failed",
 		slog.String("requestId", RequestIDFrom(r.Context())),
-		slog.String("method", r.Method),
+		slog.String("method", logMethod(r)),
 		slog.Int("status", status),
 		slog.String("err", err.Error()),
 	)
