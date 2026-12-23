@@ -69,7 +69,7 @@ esac
 if ((go_staged)); then
   make -s web/dist/index.html # the Go code embeds the web bundle
   go tool -modfile=tools/go.mod golangci-lint fmt --diff
-  go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...
+  go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/... ./web
 fi
 
 if ((${#web[@]})); then

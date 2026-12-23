@@ -47,8 +47,8 @@ func TestMakefileGoBuildsWriteToBin(t *testing.T) {
 			}
 		}
 	}
-	if len(lines) != 3 || !strings.Contains(lines[0], "go build -o bin/ ./cmd/... ./internal/...") {
-		t.Errorf("make -n go-build build e2e-bin runs:\n%s\nwant go-build to compile ./cmd/... ./internal/... into bin/",
+	if len(lines) != 3 || !strings.Contains(lines[0], "go build -o bin/ ./cmd/... ./internal/... ./web") {
+		t.Errorf("make -n go-build build e2e-bin runs:\n%s\nwant go-build to compile ./cmd/... ./internal/... ./web into bin/",
 			strings.Join(lines, "\n"))
 	}
 

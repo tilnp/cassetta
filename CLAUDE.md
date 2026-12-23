@@ -126,7 +126,7 @@ make go-build     # compile every Go package, executables into bin/ (a bare `go 
 make hooks        # once per clone: use .githooks (pre-commit checks, no file over 1 MiB or binary; Conventional Commits; pre-push runs make check on a clean worktree of each pushed ref's tip)
 go test ./internal/version -run TestStringDefaultsToDev      # one Go test
 (cd web && npx vitest run src/App.test.tsx)                    # one web test file
-go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/...   # pinned Go tools (tools/go.mod); not ./..., which reaches web/node_modules
+go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/... ./web   # pinned Go tools (tools/go.mod); not ./... or ./web/..., which reach web/node_modules
 ```
 
 Go 1.27 (`go.mod`; `toolchain go1.27.5` for GO-2026-6859 and GO-2026-7037 to -7052), Node 24 (`web/package.json` engines).

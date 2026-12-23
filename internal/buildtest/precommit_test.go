@@ -219,7 +219,7 @@ func TestPreCommitChecksNamesAsPaths(t *testing.T) {
 			want := []string{
 				"make [-s] [web/dist/index.html]",
 				"go [tool] [-modfile=tools/go.mod] [golangci-lint] [fmt] [--diff]",
-				"go [tool] [-modfile=tools/go.mod] [golangci-lint] [run] [./cmd/...] [./internal/...]",
+				"go [tool] [-modfile=tools/go.mod] [golangci-lint] [run] [./cmd/...] [./internal/...] [./web]",
 			}
 			if strings.Join(calls, "\n") != strings.Join(want, "\n") {
 				t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))
