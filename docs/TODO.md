@@ -3640,12 +3640,15 @@ A14a the lint rules, A14b the rest.
 | A9 sync service, job lock | A successful full sync can stay `running` until the next restart marks it failed: the 30 s deadline for storing the outcome starts before the request for LB's listen-count, whose retries alone wait 30 s (a 5xx on every try, or one request LB doesn't answer). The listens are stored, but the run's outcome and counts aren't; until then `/readyz` shows the sync before it and the next incremental sync starts from an older bound. ADR-0017: the run stays ok and unreconciled (`internal/services/lbsync/job.go:96`, `:116`, `:125`; M6's review dropped only the slow-`ANALYZE` form; one root cause with the A8 finding on `importexport/job.go:71`: the finalization timeout also covers follow-up work; fixed together in `fix/job-finalization`) | major | 92 | `fix/job-finalization` (3) |
 | A9 sync service, job lock | If the host clock is ahead when the server starts and is then corrected, scheduled syncs stop without a log line until the clock reaches the old time or the server restarts: the hourly clock check never plans again, against ADR-0017 ("a clock change is caught") (`internal/services/lbsync/scheduler.go:148`, `:159`; M6's review dropped it below 50) | minor | 50 | `fix/sync` (8) |
 | A9 sync service, job lock | Without an import, one empty page from LB in the middle of the first sync ends it as ok, and incremental syncs never fetch the older history; only a full sync does. ADR-0017 ends a walk at an empty page, so it may be an accepted limit (`internal/services/lbsync/job.go:168`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A9 sync service, job lock | A schedule or timezone change in the minutes after a suspended host wakes, before the hourly look at the clock, drops a scheduled sync that came due meanwhile: the change plans from now, and the next scheduled time runs (`internal/services/lbsync/scheduler.go:189`) | minor | 30 | deferred: becomes a GitHub issue in R1 (found in PR 8's review, needs verification) |
 | A10 outbound HTTP, LB client and fake, sync persistence | One listen in an LB page with a lone surrogate escape, invalid UTF-8 or a duplicate member name fails the whole page as `upstream` instead of being counted as `malformed`, so every sync that reaches it fails until LB changes it (major if LB ever sends one, not checked; ADR-0017 is ambiguous: the body is also "decoded strictly") (`internal/lbclient/listens.go:47`) **Accepted (owner, 2026-12-20)** despite its confidence: skip it, log it, count it (ADR-0017 amendment) | minor | 35 | `fix/sync` (8) |
 | A10 outbound HTTP, LB client and fake, sync persistence | The fake's `ListenJSON` drops the whole `mbid_mapping` when only `ArtistMBIDs` or `CAAReleaseMBID` is set, so a test of such a re-mapping would test nothing (tests and `e2e` builds only) (`internal/lbfake/lbfake.go:257`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A10 outbound HTTP, LB client and fake, sync persistence | After five 429s the last one's `X-RateLimit-Reset-In` is forgotten (unless it also says `X-RateLimit-Remaining: 0`), so a sync started right after asks again inside the window (`internal/lbclient/listens.go:102`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A10 outbound HTTP, LB client and fake, sync persistence | An `X-RateLimit-Reset-In` beyond int64, or fractional, counts as absent instead of being capped at 60 s or rounded up (`internal/lbclient/listens.go:170`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A10 outbound HTTP, LB client and fake, sync persistence | A full sync's first request has no `max_ts`; if LB reads that as "now" (not checked), stored listens dated in the future count as vanished and up to max(10, 1 %) of them are deleted (`internal/lbclient/listens.go:35`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A10 outbound HTTP, LB client and fake, sync persistence | A page over 16 MiB (1,000 listens in a row of about 17 KB each) is always asked for again at the same size, so every sync that crosses it fails; ADR-0017 sets the cap, so it may be an accepted limit (`internal/lbclient/listens.go:214`) | minor | 15 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A10 outbound HTTP, LB client and fake, sync persistence | A sync that ran ok with the host clock more than 7 days ahead counts as covering what lies between once the real time is past its start; if no sync ended ok until then and the next one fails after its first pages, incremental syncs never fetch the older rest, only a full or range sync does (`internal/persistence/sqlite/queries/syncs.sql:41`) | minor | 35 | deferred: becomes a GitHub issue in R1 (found in PR 8's review, needs verification) |
+| A10 outbound HTTP, LB client and fake, sync persistence | A username of `.` or `..` isn't escaped in LB's URL path (`url.PathEscape` keeps dots), so a server that removes dot segments reads another path; likely a 404 (`internal/lbclient/listens.go:140`) | minor | 20 | deferred: becomes a GitHub issue in R1 (found in PR 8's review, needs verification) |
 | A11 stats | **Guest data exposure:** a guest sees a hidden artist named inside another artist's name: `Alpha (feat. Hush)`, `Alpha [feat. Hush]` or `Alpha feat Hush` as `artist_name`, without `artist_names`, doesn't split (the separators need spaces on both sides), stays one shown artist, and its name goes out as stored in all three top lists; only titles lose feat. parts. Not covered by the A5 leak's fix. By ADR-0008 the string is one artist, which the admin can hide, so whether guests' artist names are filtered too is the owner's decision (`internal/services/stats/stats.go:243`, `:218`) **Decided (owner, 2026-12-20): split such names into separate credited artists** with the shared parser (ADR-0008 amendment), in `fix/a5-keys` | minor | 35 | `fix/a5-keys` (1) |
 | A11 stats | The average daily plays of a current calendar period or a custom range that includes today count the plays of later days (a listen dated in the future) but not those days, so the average is too high (`internal/services/stats/streaks.go:88`, `:59`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A11 stats | Top artists and top releases read the page and the total outside one transaction: while an import or sync commits in between, one answer can have a total that doesn't fit its page; admin only, the next request is right (`internal/persistence/sqlite/stats.go:29`, `:122`) | minor | 20 | deferred: becomes a GitHub issue in R1 (needs verification) |
@@ -4713,7 +4716,8 @@ Findings:
 Owner, 2026-12-23 (plan approved):
 
 - **The clock:** the next run is planned from the current clock and skips only the scheduled time that already ran. No tolerance.
-  The gap between two syncs then stays under two intervals.
+  The gap between two syncs over a correction then stays under three intervals. The plan had said two; the review showed
+  three, and the owner kept the rule and had the bound corrected (2026-12-23).
 - **A stored listen whose LB copy is undecodable:** the rule for every malformed listen holds. A full or range sync counts the
   copy as rejected and removes the stored listen, within the vanished guard: an accepted limit (ADR-0017).
 
@@ -4748,10 +4752,34 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
       both failed before).
 - [x] 10. From the review (80, a test gap): the clock stepped back by seconds during a run doesn't run its time twice
       (`TestSchedulerRunsAScheduledTimeOnceWhenSetBackDuringTheRun`; fails without the skip). Test only.
+- [x] 11. From the review (88): the bound on the gap corrected to three intervals, with the sequence that reaches it pinned
+      (`TestSchedulerRunsWithinThreeIntervalsOfACorrection`). Test and docs only.
 
 Same-line deferred findings: none of A9's or A10's is on a line this PR changes (question 48's rule).
 
-Estimate: 10 to 13 commits.
+Docs: ADR-0017 (the amendment of 2026-12-20 implemented, a new one of 2026-12-23), the spec's `malformed`, CLAUDE.md's digest.
+
+Review (2026-12-23):
+
+- **Areas and passes:** `/code-review` (high) and `/security-review` on the branch diff at slice 8: no finding from either. One
+  fresh `bug-reviewer` for the LB decoding (`lbclient`, `domain/listen`, `lbfake`, the sync queries; ADRs 0006, 0017, 0018, 0020,
+  0021, 0025) and one for the sync service (`lbsync`; ADRs 0006, 0014, 0017, 0020, 0023, 0025). Both manifests are complete.
+- **Findings:** 6, all minor, so no re-review (ADR-0023).
+- **Fixed:** 3, in slices 9 to 11.
+- **Deferred:** 3, all older than this PR and below 50, in the findings table (A9 a schedule change just after a suspend, A10 the
+  incremental bound after a sync with the clock ahead, A10 a username of dots); one more from slice 7 (A4, sessions).
+- **Dropped:** none.
+
+Handoff (2026-12-23):
+
+- **Done:** every slice above; both planned findings are closed, and two more of the same causes (`lastSync`, an overlong page).
+- **Behaviour to know about:** a full or range sync that failed on an undecodable listen now succeeds, and removes the stored
+  listen it is a copy of, if there is one, within the vanished guard.
+- **Next:** the owner's review of this PR; then PR 9, `fix/web-session`, from `main`.
+- **Seen, not fixed here** (another area; proposed as a PR of its own): `TestALoginWaitingForTheWriter` in `services/auth` (PR 6)
+  can fail on a busy machine, 6 of 144 runs under load. The test signs in again on a service it has already told to stop, so the
+  result depends on timing; the product is right to refuse. `make check` passes when nothing else runs.
+- **Open questions:** none.
 
 #### 9. `fix/web-session` (Sonnet)
 
