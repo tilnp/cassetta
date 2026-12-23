@@ -4816,7 +4816,7 @@ Slices (each one: failing test, fix, whole web suite and `make check`, commit):
 - [x] 4. An expired session with / open: the next check, after a minute or on focus, turns the page to the guest view and drops
       the admin's answers; a guest's page doesn't poll the session (`staleSession.test.tsx`). Fails today.
 - [x] 5. A session check answered late doesn't undo a sign-in or sign-out, nor drop the new session's answers (`staleSession.test.tsx`). Fails after slice 4.
-- [ ] 6. `next=/login`, in every spelling the router takes for it, isn't a safe next; after signing in the admin lands on /
+- [x] 6. `next=/login`, in every spelling the router takes for it, isn't a safe next; after signing in the admin lands on /
       (`web/src/features/auth/next.test.ts`, `LoginPage.test.tsx`). Fails today.
 - [ ] 7. Pattern search; docs/architecture.md.
 
