@@ -55,6 +55,7 @@ type uploader struct {
 	probe   *probe
 	hold    time.Duration // how long it works after the body, as the service checks it and waits for the job lock
 	ctxErr  error         // its context's error after that
+	refuse  error         // what Start refuses the upload with, after reading it
 }
 
 func (u *uploader) Start(ctx context.Context, body io.Reader, confirm bool) (importexport.Job, error) {
@@ -74,6 +75,9 @@ func (u *uploader) Start(ctx context.Context, body io.Reader, confirm bool) (imp
 	}
 	if err != nil {
 		return importexport.Job{}, err
+	}
+	if u.refuse != nil {
+		return importexport.Job{}, u.refuse
 	}
 	return importexport.Job{ID: 7, Status: importexport.StatusRunning, Bytes: n, CreatedAt: time.Unix(1_700_000_000, 0)}, nil
 }
@@ -421,6 +425,24 @@ func TestAnUploadCutOffInItsMagicBytes(t *testing.T) {
 				t.Fatalf("request line %v, want info, aborted, status 0", request)
 			}
 		})
+	}
+}
+
+// An upload's conflicts are of their own problem types (ADR-0025), so the client can tell which one it is.
+func TestUploadConflictsAreTyped(t *testing.T) {
+	_, store, _, lock := settingsFixture(t)
+	svc := importexport.NewService(store, nil, lock, importexport.Options{TmpDir: t.TempDir()})
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: svc})
+	rec := serve(t, h, upload(t, "", "application/zip", nil))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), problemURI("setup-required")) {
+		t.Fatalf("before setup: %d %s, want 409 setup-required", rec.Code, rec.Body)
+	}
+	for name, err := range map[string]error{"job-running": errs.ErrBusy, "account-changed": errs.ErrAccountChanged} {
+		h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: &uploader{probe: &probe{r: strings.NewReader("")}, refuse: err}})
+		rec := serve(t, h, upload(t, "", "application/zip", nil))
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), problemURI(name)) {
+			t.Errorf("%v: %d %s, want 409 %s", err, rec.Code, rec.Body, name)
+		}
 	}
 }
 

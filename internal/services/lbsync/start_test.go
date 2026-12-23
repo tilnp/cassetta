@@ -95,7 +95,7 @@ func TestStartWithoutAnAccount(t *testing.T) {
 	if _, err := f.db.Write.ExecContext(t.Context(), "UPDATE accounts SET is_current = 0"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncFull}); !errors.Is(err, errs.ErrConflict) {
+	if _, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncFull}); !errors.Is(err, errs.ErrSetupRequired) {
 		t.Fatalf("err = %v", err)
 	}
 	if n := runCount(t, f); n != "0" {

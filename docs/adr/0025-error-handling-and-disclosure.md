@@ -54,3 +54,17 @@ failures are left out isn't promised, and the spec says so (`maxItems`). The deb
 A write that fails after the response has started (the client is gone) is logged as `response write failed` at warn level
 and now also aborts the connection, as a panic at that point does: the access log's line says `aborted: true` with the
 status sent, no longer a completed 200.
+
+## Amendment (2026-12-23): conflicts with problem types of their own
+
+Owner decision (open question 49, `fix/web-views`): a 409 was one generic problem, so the web app told an admin whose setup
+wasn't done to wait for another job, which never helps.
+
+- A 4xx stays generic per status, unless the client can act on what happened. Then it is a problem type of its own, listed in
+  [problems.md](../api/problems.md) with a fixed title and detail: nothing dynamic, never a submitted value. `username-mismatch`
+  (a 400, ADR-0018) was the first.
+- The 409s with a type: `job-running` (the job lock or the upload guard is held: a sync, an import, a timezone change),
+  `setup-required` (no account to sync or import into yet) and `account-changed` (another account became current during an
+  upload). They answer the admin only, since the operations are the admin's.
+- Any other conflict stays the generic 409, such as a second setup.
+- A new type is added to the spec and problems.md first; a test compares that page with the texts the server sends.

@@ -334,8 +334,8 @@ func TestStartRechecksTheAccountUnderTheLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = pw.Close()
-	if err := <-refused; !errors.Is(err, errs.ErrConflict) {
-		t.Fatalf("err = %v, want ErrConflict", err)
+	if err := <-refused; !errors.Is(err, errs.ErrAccountChanged) {
+		t.Fatalf("err = %v, want ErrAccountChanged", err)
 	}
 	refusedCleanly(t, f)
 }

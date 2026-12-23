@@ -159,8 +159,8 @@ export interface paths {
         /**
          * Change the timezone
          * @description Rebuilds every listen's local time for the zone in the background, under the job lock (ADR-0014): 202 once
-         *     it has started; GET /api/settings shows how it goes in `timezoneRebuild`. 409 while another job (an import,
-         *     a sync, a rebuild) runs; 503 once the server is shutting down. Works while /readyz is 503, so a stored zone
+         *     it has started; GET /api/settings shows how it goes in `timezoneRebuild`. 409 `job-running` while another job
+         *     (an import, a sync, a rebuild) runs; 503 once the server is shutting down. Works while /readyz is 503, so a stored zone
          *     that isn't one can be repaired without a restart.
          */
         put: operations["setTimezone"];
@@ -229,8 +229,8 @@ export interface paths {
          * @description The body is the export zip as downloaded from ListenBrainz (`Content-Type: application/zip`, 415 otherwise),
          *     streamed to a temp file under the upload cap (413 past it: 1 GiB); the server reads no part of it into
          *     memory and does not validate it as a schema. Checked in the request, in this order, each refusal leaving
-         *     nothing behind: 503 once the server is shutting down; 409 while another upload is received or its import
-         *     runs (one at a time), or before setup, both before the body is read; 429 past the upload rate limit (5, then
+         *     nothing behind: 503 once the server is shutting down; 409 `job-running` while another upload is received or its
+         *     import runs (one at a time), or `setup-required` before setup, both before the body is read; 429 past the upload rate limit (5, then
          *     one per 10 minutes); 400 `zip` (no zip by its magic bytes), `read` (the body broke off), `archive` (a zip the
          *     import refuses: malformed, truncated, unsafe or unsupported) or `export` (no `user.json` naming a valid
          *     username); 400 of the problem type `username-mismatch` (docs/api/problems.md), naming
@@ -238,8 +238,8 @@ export interface paths {
          *     query doesn't confirm it: the same upload with `confirmUsernameMismatch=true` imports it. The upload holds no
          *     job lock while it is received, so a slow upload blocks no sync: the lock is taken once the upload is checked.
          *     While another job (a sync, a rebuild) holds it then, the request waits up to 20 s for it; if the job still
-         *     runs, the upload is refused with 409 and deleted, and it doesn't count against the rate limit. Also 409 if the
-         *     account changed during the upload.
+         *     runs, the upload is refused with 409 `job-running` and deleted, and it doesn't count against the rate limit.
+         *     Also 409 if the account changed during the upload (`account-changed`).
          *
          *     Then 202: the import runs in the background under the job lock (ADR-0017). It first reads every listen line
          *     under every limit (ADR-0018) and fails before it writes anything when one is broken: the archive
@@ -294,8 +294,8 @@ export interface paths {
          *     max(10, 1 % of the range's stored listens) (`vanishedGuard`). A full sync is then reconciled with
          *     ListenBrainz's listen-count. Only a range sync takes `from` and `to` (400 `rangeOnly` otherwise; `to` not
          *     after `from` is `afterFrom`). Checked in this order, each refusal leaving nothing behind: 400; 503 once the
-         *     server is shutting down; 409 before setup; 429 past the rate limit (5, then one per 10 minutes); 409 while
-         *     another job (an import, a sync, a rebuild) holds the job lock, which doesn't count against the rate limit.
+         *     server is shutting down; 409 `setup-required` before setup; 429 past the rate limit (5, then one per 10
+         *     minutes); 409 `job-running` while another job (an import, a sync, a rebuild) holds the job lock, which doesn't count against the rate limit.
          *
          *     Then 202: the sync runs in the background under the job lock, at most one request a second to ListenBrainz.
          *     GET /api/syncs/{id} shows how it goes.
@@ -984,7 +984,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Conflicts with the current state, e.g. another job holds the job lock. */
+        /**
+         * @description Conflicts with the current state. Of a problem type of its own (docs/api/problems.md) when the client can act
+         *     on it: `job-running`, `setup-required` or `account-changed`; else the generic problem.
+         */
         Conflict: {
             headers: {
                 [name: string]: unknown;

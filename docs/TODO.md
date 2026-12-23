@@ -4898,7 +4898,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 
 - [x] 1. Plan check against ADR-0005, -0012, -0014, -0015, -0017, -0018 and -0025, and docs/design.md. ADR-0025 is amended (slice 2). M11a's
       requirement, the R1 decision and the graphify reminders recorded.
-- [ ] 2. The 409 types, server (question 49; spec first): each type with its fixed title and detail, a plain conflict generic
+- [x] 2. The 409 types, server (question 49; spec first): each type with its fixed title and detail, a plain conflict generic
       (`problem_test.go`, `syncs_test.go`, `upload_test.go`, `settings_test.go`, `setup_test.go`, the services' tests);
       docs/api/problems.md, ADR-0025 amended. Fails today.
 - [ ] 3. The 409 types, client: a message per type, `setup-required` with a link to /setup (`SyncCard.test.tsx`,

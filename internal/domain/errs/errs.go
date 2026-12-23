@@ -5,6 +5,7 @@ package errs
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -19,6 +20,12 @@ var (
 	ErrTooLarge     = errors.New("content too large")      // 413
 	ErrUnsupported  = errors.New("unsupported media type") // 415
 	ErrUnavailable  = errors.New("unavailable")            // 503
+)
+
+// Conflicts a client can act on, each sent as a problem type of its own (ADR-0025); errors.Is finds ErrConflict in them.
+var (
+	ErrSetupRequired  = fmt.Errorf("no current account, setup isn't done: %w", ErrConflict)
+	ErrAccountChanged = fmt.Errorf("the account changed: %w", ErrConflict)
 )
 
 // FieldError is one failed validation rule. It names the field and the rule, never the submitted value.
@@ -36,6 +43,12 @@ const (
 	// ProblemUsernameMismatch is an export of another ListenBrainz user than the account's, uploaded without the
 	// confirmation that imports it anyway.
 	ProblemUsernameMismatch ProblemType = "username-mismatch"
+	// ProblemJobRunning is ErrBusy: another job holds the job lock, or another upload the upload guard.
+	ProblemJobRunning ProblemType = "job-running"
+	// ProblemSetupRequired is ErrSetupRequired: there is no account to import into or to sync yet.
+	ProblemSetupRequired ProblemType = "setup-required"
+	// ProblemAccountChanged is ErrAccountChanged: the account an upload was checked against is no longer current.
+	ProblemAccountChanged ProblemType = "account-changed"
 )
 
 // MaxFields is the most failing fields a 400 and its log line list; the rest are left out (ADR-0025).
