@@ -4928,7 +4928,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 - [x] 17. Review: the viewer is asked for each time the tab becomes visible, as the statistics are, so a sign-in and sign-out in
       another tab between two checks drops the admin's answers (minor, 50, guest visibility; `viewer.test.tsx`). Fails today.
       M11a's requirement stays: it narrows the gap, it doesn't close it.
-- [ ] 18. Review: "Sync started." doesn't come back when newer runs push the ended one off the list (minor, 55;
+- [x] 18. Review: "Sync started." doesn't come back when newer runs push the ended one off the list (minor, 55;
       `SyncCard.test.tsx`). Fails today.
 
 Docs: docs/design.md (the hint, the refresh rule), docs/architecture.md, docs/api/problems.md, ADR-0025, CLAUDE.md's digest.

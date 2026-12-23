@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import { syncsKey } from "../../api/syncs";
 import { conflict, problem, settings, syncRun, useSyncs } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
@@ -126,7 +127,9 @@ describe("SyncCard: the manual trigger", () => {
     server.use(
       http.post("/api/syncs", async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json(syncRun({ mode: "full", status: "running" }), { status: 202 });
+        const run = syncRun({ mode: "full", status: "running" });
+        useSyncs(run);
+        return HttpResponse.json(run, { status: 202 });
       }),
     );
     renderCard();
@@ -152,6 +155,26 @@ describe("SyncCard: the manual trigger", () => {
     expect(await screen.findByText("Sync started.")).toBeInTheDocument();
     expect(await runs()).toHaveTextContent("Running");
     useSyncs(ended, syncRun({ id: 4 }));
+    await waitFor(() => {
+      expect(screen.queryByText("Running")).toBeNull();
+    });
+    expect(screen.queryByText("Sync started.")).toBeNull();
+  });
+
+  it("doesn't say it again when newer runs have pushed the ended one off the list", async () => {
+    const running = syncRun({ id: 5, mode: "full", status: "running", finishedAt: null });
+    useSyncs();
+    server.use(
+      http.post("/api/syncs", () => {
+        useSyncs(running);
+        return HttpResponse.json(running, { status: 202 });
+      }),
+    );
+    const { client } = renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Full sync" }));
+    expect(await screen.findByText("Sync started.")).toBeInTheDocument();
+    useSyncs(...Array.from({ length: 10 }, (_, i) => syncRun({ id: 15 - i })));
+    await act(() => client.refetchQueries({ queryKey: syncsKey }));
     await waitFor(() => {
       expect(screen.queryByText("Running")).toBeNull();
     });
