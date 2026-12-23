@@ -533,3 +533,102 @@ func TestABodyThatWasReadKeepsTheConnection(t *testing.T) {
 		}
 	}
 }
+
+// A client that asks for the connection to be closed (HTTP/1.0 does by default, so do some proxies) gets its answer too when
+// its body is refused while it is still sending: the server reads on for a moment. net/http closes such a connection at
+// once, and the unread data makes that a reset, which can take the answer with it.
+func TestARefusedBodyOfAClosingClientIsReadOn(t *testing.T) {
+	url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, MaxUploadBytes: 1000}), 10*time.Second)
+	for name, c := range map[string]struct{ head, want string }{
+		"not signed in, Connection: close": {"POST /api/imports HTTP/1.1\r\nConnection: close", " 401 "},
+		"not signed in, HTTP/1.0":          {"POST /api/syncs HTTP/1.0", " 401 "},
+		"over the cap":                     {"POST /api/session HTTP/1.1\r\nConnection: close", " 413 "},
+		"no body in the spec":              {"DELETE /api/session HTTP/1.1\r\nConnection: close", " 204 "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+			if _, err := fmt.Fprintf(conn, "%s\r\nHost: cassetta.test\r\n%s: 1\r\nContent-Type: application/json\r\nContent-Length: 9000000\r\n\r\n%s",
+				c.head, api.CSRFHeader, strings.Repeat("z", 1_200_000)); err != nil {
+				t.Fatal(err)
+			}
+			answer := bufio.NewReader(conn)
+			status, err := answer.ReadString('\n')
+			if err != nil || !strings.Contains(status, c.want) {
+				t.Fatalf("answered %q, %v; want%s", status, err, c.want)
+			}
+			start := time.Now()
+			if _, err := io.Copy(io.Discard, answer); err != nil {
+				t.Fatalf("the connection was reset: %v", err)
+			}
+			if took := time.Since(start); took < 200*time.Millisecond || took > 2*time.Second {
+				t.Errorf("hung up %v after the answer, want about 0.5 s", took)
+			}
+		})
+	}
+}
+
+// That answer is complete at once, not only when the server stops reading on: a client that keeps sending gets all of it.
+func TestARefusalIsCompleteWhileTheServerReadsOn(t *testing.T) {
+	url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}}), 10*time.Second)
+	for _, proto := range []string{"HTTP/1.1", "HTTP/1.0"} {
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		start := time.Now()
+		if _, err := fmt.Fprintf(conn, "POST /api/imports %s\r\nHost: cassetta.test\r\nConnection: close\r\n%s: 1\r\n"+
+			"Content-Length: 900000000\r\n\r\n", proto, api.CSRFHeader); err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			for chunk := make([]byte, 1000); ; time.Sleep(5 * time.Millisecond) {
+				if _, err := conn.Write(chunk); err != nil {
+					return
+				}
+			}
+		}()
+		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", proto, err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if took := time.Since(start); err != nil || resp.StatusCode != http.StatusUnauthorized || took > 300*time.Millisecond {
+			t.Errorf("%s: %d %q, %v after %v; want the whole 401 at once", proto, resp.StatusCode, body, err, took)
+		}
+	}
+}
+
+// An answer without a length, which is complete only once the handler has returned, doesn't wait for the body either.
+func TestAnAnswerWithoutALengthDoesntWaitForTheBody(t *testing.T) {
+	url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}}), 10*time.Second)
+	for _, proto := range []string{"HTTP/1.1", "HTTP/1.0"} {
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+		start := time.Now()
+		if _, err := fmt.Fprintf(conn, "GET /livez %s\r\nHost: cassetta.test\r\nConnection: close\r\nContent-Length: 1000\r\n\r\n",
+			proto); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", proto, err)
+		}
+		_, err = io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if took := time.Since(start); err != nil || resp.StatusCode != http.StatusOK || took > 300*time.Millisecond {
+			t.Errorf("%s: %d, %v after %v; want the whole 200 at once", proto, resp.StatusCode, err, took)
+		}
+	}
+}

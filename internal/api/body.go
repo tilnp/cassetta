@@ -30,7 +30,18 @@ func closeUnread(next http.Handler) http.Handler {
 				_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(unreadLinger))
 			}
 		}()
+		// Taken now: the gate empties the request's body when its operation takes none.
+		body, closing := r.Body, r.Close && r.ContentLength > 0
 		next.ServeHTTP(w, r)
+		if closing && w.Header().Get("Connection") == "close" && complete(w, r) {
+			// The client asked for the close itself: net/http wouldn't read on, but hang up at once, and the data left
+			// unread would reset the connection and could take the answer with it. An answer without a length isn't held up
+			// for that: it ends only when the handler returns.
+			rc := http.NewResponseController(w)
+			_ = rc.Flush()
+			_ = rc.SetReadDeadline(time.Now().Add(unreadLinger))
+			_, _ = io.Copy(io.Discard, body)
+		}
 	})
 }
 
@@ -46,4 +57,14 @@ func (b *markedBody) Read(p []byte) (int, error) {
 		b.header.Del("Connection")
 	}
 	return n, err
+}
+
+// complete reports whether the answer has reached its end for the client before the handler returns: it has a length or no
+// body. Every refusal is one.
+func complete(w http.ResponseWriter, r *http.Request) bool {
+	if w.Header().Get("Content-Length") != "" || r.Method == http.MethodHead {
+		return true
+	}
+	status := sentStatus(w)
+	return status == http.StatusNoContent || status == http.StatusNotModified
 }
