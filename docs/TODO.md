@@ -3619,6 +3619,8 @@ A14a the lint rules, A14b the rest.
 | A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | **dropped, a false positive:** `web/src/api/schema.test.ts` does, since 2026-12-12; seen to fail on a changed spec in `fix/lint-coverage` (7) |
 | A14b build, hooks, image, test helpers | `TestPrePushCleansUpAfterASignal/INT_then_INT` fails when two gates run at the same time ("calls.cleaning" doesn't appear in time); alone it passes (`internal/buildtest`) | minor | 60 | deferred: becomes a GitHub issue in R1 |
 | A4 auth, passwords, sessions | A session signed in while the host clock was ahead stays valid longer than 7 days idle or 30 days by as much as the clock was ahead, once it is corrected: its stored times lie in the future (`internal/services/auth/auth.go:168`, `:181`) | minor | 35 | deferred: becomes a GitHub issue in R1 (found in PR 8's pattern search, needs verification) |
+| A4 auth, passwords, sessions | Test only, flake risk: `endedWait` sleeps a fixed 100 ms and assumes that the request is waiting for the writer by then; on a busy machine it may not be. Replace the sleep with a real signal, e.g. a store wrapper that reports when the write is reached (`internal/services/auth/writer_test.go:96`; the same sleep in `login_test.go:340` and `internal/services/settings/writer_test.go:64`) | minor | – | deferred: becomes a GitHub issue in R1 (owner, 2026-12-23) |
+| A4 auth, passwords, sessions | Security, needs the owner's decision: the idle limit slides, and the web app's own polls count as activity. ADR-0015 ends a session 7 days after its last request or 30 days after the sign-in, whichever comes first, and makes no difference between a poll and a use. A visible admin tab asks for the viewer every minute (since `fix/web-session` for the session too), which moves `last_seen_at`, so the 7-day limit never ends it, only the 30-day one does; a hidden tab doesn't poll. Decide whether background polls should refresh the last-seen time; if not, ADR-0015 is amended and the server needs a way to tell a poll from a use (`internal/services/auth/auth.go:168`, `web/src/api/viewer.ts:18`, `web/src/api/session.ts`) | – | – | deferred: becomes a GitHub issue in R1 (`security`; owner, 2026-12-23) |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 | `fix/a5-keys` (1) |
 | A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; **decided (owner, 2026-12-20): fix it, still key version 1 (ADR-0010 amendment)**, in `fix/a5-keys` (`internal/domain/keys/feat.go:128`) | minor | 80 | `fix/a5-keys` (1) |
@@ -3775,7 +3777,7 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies, A3 the wait for the writer; `docs/deploy.md` | 3 minor, docs | 15–19 | Sonnet | – |
 | 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go`, A14b hook test orphan, A14b `schema.d.ts` | 6 minor | 9–11 | Sonnet | – |
 | 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 10–13 | Opus | – |
-| 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 5–7 | Sonnet | – |
+| 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 9–11 | Sonnet | – |
 | 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025) | 7 minor | 11–14 | Sonnet | questions 47, 49 (decided) |
 
 Done (a PR's closing commit ticks its box):
@@ -4784,7 +4786,7 @@ Handoff (2026-12-23):
   core busy, old and new test side by side: 48 of 400 failed before, 0 of 400 after.
 - **Open questions:** none.
 
-#### 9. `fix/web-session` (Sonnet)
+#### 9. `fix/web-session` (`/security-review`: sessions, guest visibility)
 
 Findings:
 
@@ -4795,18 +4797,32 @@ Findings:
 - W2 `/login?next=%2Flogin` keeps the admin on the sign-in form, minor, 50
   (`web/src/features/auth/LoginPage.tsx:16`, `next.ts:4`).
 
-Slices:
+Owner, 2026-12-23 (plan approved):
 
-- [ ] Plan check against ADR-0005 and ADR-0015.
-- [ ] An upload's 401 switches to the guest role and the sign-in page, as any other 401
+- **How `/` notices:** while the cached role is the admin's, the app asks `GET /api/session` every minute and on focus, as it
+  does for the viewer, whose answer has no role. No API change. The admin view may stay for up to a minute.
+- **An upload that runs when the session ends is canceled** with the admin view: accepted. The server checks the session only
+  at the upload's start, so it would have finished before.
+- **Polls and the idle limit** (ADR-0015): not decided here; an R1 issue in the findings table (A4).
+
+Slices (each one: failing test, fix, whole web suite and `make check`, commit):
+
+- [x] 1. Plan check against ADR-0005, -0012, -0014, -0015 and -0025 (no schema, spec or ADR change). New: slice 3, since a failed
+      background check would replace a form, and slice 5, a race that slice 4 makes possible. Two R1 issues recorded (A4).
+- [ ] 2. An upload's 401 switches to the guest role and the sign-in form, as any other 401
       (`web/src/features/import/ImportSection.test.tsx`). Fails today.
-- [ ] An expired session with / open: the next refetch (the viewer's, every minute or on focus) turns the page to
-      the guest view (`web/src/api/staleSession.test.tsx`). Fails today. A client change only: if it needs the API
-      to change (a role in the viewer, a 401 for a stale cookie), stop and ask (spec first, ADR-0015).
-- [ ] `next=/login` isn't a safe next; after signing in the admin lands on / (`web/src/features/auth/next.test.ts`,
-      `LoginPage.test.tsx`). Fails today.
+- [ ] 3. A failed background session check keeps the page and what was typed; a failed first one still shows the error
+      (`web/src/api/staleSession.test.tsx`). Fails today.
+- [ ] 4. An expired session with / open: the next check, after a minute or on focus, turns the page to the guest view and drops
+      the admin's answers; a guest's page doesn't poll the session (`staleSession.test.tsx`). Fails today.
+- [ ] 5. A session check answered late doesn't undo a sign-in or sign-out (`staleSession.test.tsx`). Fails after slice 4.
+- [ ] 6. `next=/login`, in every spelling the router takes for it, isn't a safe next; after signing in the admin lands on /
+      (`web/src/features/auth/next.test.ts`, `LoginPage.test.tsx`). Fails today.
+- [ ] 7. Pattern search; docs/architecture.md.
 
-Docs: none expected.
+Same-line deferred findings: none is on a line this PR changes (question 48's rule).
+
+Docs: docs/architecture.md (the web client's session handling).
 
 #### 10. `fix/web-views` (Sonnet)
 
