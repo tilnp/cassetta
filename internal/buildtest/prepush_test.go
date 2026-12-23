@@ -377,6 +377,37 @@ func waitFor(t *testing.T, path string) {
 	}
 }
 
+// fifo makes a named pipe and holds both its ends, so that neither side's open waits for the other.
+func fifo(t *testing.T, path string) *os.File {
+	t.Helper()
+	if err := syscall.Mkfifo(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // in the test's temp dir
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+
+// waitForLine waits until something was written to the pipe, or fails once the hook has exited without it.
+func (s *started) waitForLine(t *testing.T, pipe *os.File) {
+	t.Helper()
+	got := make(chan error, 1)
+	go func() { _, err := pipe.Read(make([]byte, 1)); got <- err }()
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-s.done:
+		t.Fatalf("the hook exited with %d first\n%s", s.cmd.ProcessState.ExitCode(), s.out.String())
+	case <-time.After(time.Minute):
+		t.Fatal("neither the report nor the hook's exit came")
+	}
+}
+
 // signal sends sig to the hook's process group, as the terminal does.
 func (s *started) signal(t *testing.T, sig syscall.Signal) {
 	t.Helper()
@@ -399,7 +430,9 @@ func (s *started) wait(t *testing.T) int {
 
 // TestPrePushCleansUpAfterASignal: Ctrl-C (SIGINT to the foreground process group), SIGTERM or a closed terminal
 // (SIGHUP) during `make check` stops the hook and removes its worktree, and a second one during that cleanup doesn't
-// cut it short. A stub rm makes the cleanup last long enough to signal it.
+// cut it short: a stub rm reports that the cleanup runs and waits until the second signal has been sent. The gate execs
+// its sleep: dash drops a SIGINT that arrives while it starts a child, so `sleep 60` alone lived on in one run of ten under
+// load, and the hook, which waits for the gate, with it (issue 59).
 func TestPrePushCleansUpAfterASignal(t *testing.T) {
 	rm, err := exec.LookPath("rm")
 	if err != nil {
@@ -425,18 +458,22 @@ func TestPrePushCleansUpAfterASignal(t *testing.T) {
 				t.Cleanup(func() { signal.Reset(c.first) })
 			}
 			p := newPrePush(t)
-			cleaning := p.calls + ".cleaning"
+			var cleaning, signaled *os.File // the stub rm writes to the first, then reads from the second
 			if c.second != 0 {
-				stub := "#!/usr/bin/env bash\necho x > '" + cleaning + "'\nsleep 0.5\nexec '" + rm + "' \"$@\"\n"
+				cleaning, signaled = fifo(t, p.calls+".cleaning"), fifo(t, p.calls+".signaled")
+				stub := "#!/usr/bin/env bash\necho > '" + cleaning.Name() + "'\nread -r _ < '" + signaled.Name() + "'\nexec '" + rm + "' \"$@\"\n"
 				if err := os.WriteFile(filepath.Join(filepath.Dir(p.calls), "rm"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
 					t.Fatal(err)
 				}
 			}
-			s := p.start(t, "sleep 60")
+			s := p.start(t, "exec sleep 60")
 			s.signal(t, c.first)
 			if c.second != 0 {
-				waitFor(t, cleaning)
+				s.waitForLine(t, cleaning)
 				s.signal(t, c.second)
+				if _, err := signaled.WriteString("\n"); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if got := s.wait(t); got != c.want {
 				t.Errorf("exit code %d, want %d\n%s", got, c.want, s.out.String())

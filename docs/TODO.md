@@ -122,8 +122,9 @@ Issue: [#26](https://github.com/tilnp/cassetta/issues/26).
 
 Slices re-checked on 2026-12-23. The hook's test comes before the hook's change, which needs it reliable.
 
-- [ ] 1. `TestPrePushCleansUpAfterASignal/INT_then_INT` waits for a real signal instead of a time ([#59](https://github.com/tilnp/cassetta/issues/59)).
-      Reproduced first. Done when 200 of 200 runs under load are green. Test: `internal/buildtest/prepush_test.go`.
+- [x] 1. `TestPrePushCleansUpAfterASignal/INT_then_INT` waits for a real signal instead of a time ([#59](https://github.com/tilnp/cassetta/issues/59)).
+      Reproduced: under load the stand-in gate's shell lost the signal in one run of ten, not the hook. 200 of 200 runs under
+      load are green. Test: `internal/buildtest/prepush_test.go`.
 - [ ] 2. The pre-push gate, tests in `prepush_test.go` and `make hooks-bash32`:
   - [ ] 2a. It runs in a process group of its own; the hook ends what is left of it when `make check` has exited, or on a
         signal, and returns its status. Done when a leftover child is gone and the push ends within seconds.
