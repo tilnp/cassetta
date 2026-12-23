@@ -4599,6 +4599,8 @@ Review (2026-12-23):
 - **Fixed**, all 12: slices 12 to 19, that test in a commit of its own, and two texts (the README said "address" for a CIDR;
   the guide now says that going back brings old sessions back). Each code fix has a test that failed first. No re-review
   after slices 18 and 19: both are minor and neither is in `services/auth` or `boundwait`.
+- **After the owner's review:** a third fresh re-review, of slice 20 (ADRs 0015, 0020, 0023, 0025), manifest complete: no code
+  defect, one minor finding (two texts still said that the cleanup waits 30 s), fixed.
 - **Dropped or not fixed:** none.
 
 Handoff (2026-12-23):
@@ -4611,7 +4613,7 @@ Handoff (2026-12-23):
   - a sign-in whose previous session can't be deleted is refused (it only logged a warning before); a failed cleanup of the
     expired sessions still only logs one;
   - a write lock held by another process gives the 503 after SQLite's own 5 s, not after 30 s.
-- **PR:** [#20](https://github.com/tilnp/cassetta/pull/20), 21 commits, under the 80 limit. `make check` and `make docker-test` pass.
+- **PR:** [#20](https://github.com/tilnp/cassetta/pull/20), 24 commits, under the 80 limit. `make check` and `make docker-test` pass.
 - **Next:** the owner's review of this PR; then PR 7, `fix/lint-coverage`, from `main`.
 - **Open questions:** none.
 

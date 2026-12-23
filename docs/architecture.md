@@ -223,10 +223,11 @@ cancellation while the client is still there stays a 500.
   body still being received is not waited for: it gets a 503 at once, and an answer not sent
   after 6 s, as to a client that never reads, is cut off (ADR-0020). A running timezone
   change is waited for (it can outlast that), and none starts once shutdown has begun (503).
-- One writer means that a request's write may have to wait for a job's transaction. The sign-out, the sign-in's session writes
+- One writer means that a request's write may have to wait for a job's transaction. The sign-out, the sign-in's new session
   and the saves of the sync schedule and guest access do so through `internal/services/boundwait`: at most 30 s, and not once
   the server is told to stop, then the generic 503. Once such a write has the writer it is
-  finished (`Store.finish`), so an error means that nothing was stored. The queued sign-in's 10 s wait for a verification slot uses it too
+  finished (`Store.finish`), so an error means that nothing was stored. A sign-in then deletes the expired sessions,
+  which waits at most 1 s and only logs a failure. The queued sign-in's 10 s wait for a verification slot uses it too
   (ADR-0015).
 - `/data` (volume): `cassetta.db` (+ WAL; one writer connection with `BEGIN IMMEDIATE`, a query-only read pool of
   8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
