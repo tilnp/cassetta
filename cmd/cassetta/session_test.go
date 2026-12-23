@@ -267,3 +267,24 @@ func TestServeAnswersAJSONBodyAtShutdown(t *testing.T) {
 		})
 	}
 }
+
+// A client that sends requests and never reads the answers doesn't make serve run out of its shutdown time and exit 1
+// (ADR-0020).
+func TestServeStopsForAClientThatNeverReads(t *testing.T) {
+	setServeEnv(t)
+	t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
+	addr, stderr, stopServe := startServe(t)
+	waitForReady(t, addr, stderr)
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	for { // until both directions are full
+		_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+		if _, err := conn.Write([]byte("GET / HTTP/1.1\r\nHost: cassetta.test\r\n\r\n")); err != nil {
+			break
+		}
+	}
+	stopServe() // SIGTERM; fails unless serve exits 0
+}

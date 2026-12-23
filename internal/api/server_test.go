@@ -186,3 +186,55 @@ func TestRequestTargetsOutsideTheRoutes(t *testing.T) {
 		})
 	}
 }
+
+// A client that never reads its answer doesn't hold a shutdown up: its write is cut off before the shutdown times out,
+// while a request that takes a moment still gets its answer (ADR-0020).
+func TestRunCutsOffAStuckWrite(t *testing.T) {
+	started := make(chan struct{}, 2)
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started <- struct{}{}
+		if r.URL.Path == "/slow" {
+			time.Sleep(500 * time.Millisecond)
+			_, _ = io.WriteString(w, "done")
+			return
+		}
+		for chunk := make([]byte, 1<<20); ; {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+	})
+	ln := listen(t)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	runErr := make(chan error, 1)
+	go func() { runErr <- api.Run(ctx, api.NewHTTPServer(h, nil), ln, 4*time.Second) }()
+	dial := func(path string) net.Conn {
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(conn, "GET "+path+" HTTP/1.1\r\nHost: cassetta.test\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		<-started
+		return conn
+	}
+	stuck := dial("/")
+	defer func() { _ = stuck.Close() }()
+	slow := dial("/slow")
+	defer func() { _ = slow.Close() }()
+	stop() // as SIGTERM does
+	_ = slow.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if got, err := io.ReadAll(slow); err != nil || !bytes.HasSuffix(got, []byte("done")) {
+		t.Errorf("the slow request got %q, %v; want its answer", got, err)
+	}
+	select {
+	case err := <-runErr:
+		if err != nil {
+			t.Fatalf("Run = %v, want nil", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Run did not return after shutdown")
+	}
+}
