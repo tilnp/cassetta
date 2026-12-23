@@ -204,11 +204,14 @@ describe("the overview after the session has ended", () => {
     useAdminAnswers();
     server.use(http.get("/api/session", () => problem(500)));
     const client = await openAsAdmin();
+    // The viewer, asked for at the same moment, drops the statistics by itself; only the session's answer drops the rest.
+    client.setQueryData(["probe"], "the admin's");
     useGuestAnswers();
     act(() => {
-      window.dispatchEvent(new Event("visibilitychange")); // asks for the session, not yet for the viewer
+      window.dispatchEvent(new Event("visibilitychange"));
     });
     await expectGuestView(client);
+    expect(client.getQueryData(["probe"])).toBeUndefined();
   });
 
   // Another tab of the same browser signed in and out: this page's role was a guest's all along, but what it asked for in
