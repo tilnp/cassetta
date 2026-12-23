@@ -8,6 +8,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/password"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
 
 // Login limits (ADR-0015 amendment).
@@ -71,19 +72,22 @@ func (s *Service) check(ctx context.Context, pw string) (bool, error) {
 		s.log.ErrorContext(ctx, "no usable admin password hash is configured: every login fails")
 		return false, nil
 	}
-	wctx, cancel := context.WithTimeout(ctx, s.verifyWait)
-	defer cancel()
-	select {
-	case s.slots <- struct{}{}:
-	case <-s.stopping:
-		s.log.InfoContext(ctx, "login refused: the server is stopping")
-		return false, fmt.Errorf("auth: stopping: %w", errs.ErrUnavailable)
-	case <-wctx.Done():
-		if errors.Is(ctx.Err(), context.Canceled) {
-			return false, ctx.Err()
+	err := boundwait.Do(ctx, s.stopping, s.verifyWait, func(ctx context.Context) error {
+		select {
+		case s.slots <- struct{}{}:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
 		}
+	})
+	switch {
+	case errors.Is(err, boundwait.ErrStopping):
+		s.log.InfoContext(ctx, "login refused: the server is stopping")
+	case errors.Is(err, boundwait.ErrLimit):
 		s.log.WarnContext(ctx, "login refused: every password verification slot is busy")
-		return false, fmt.Errorf("auth: no verification slot: %w", errs.ErrUnavailable)
+	}
+	if err != nil {
+		return false, fmt.Errorf("auth: wait for a verification slot: %w", err)
 	}
 	defer func() { <-s.slots }()
 	return s.verify(pw), nil

@@ -4552,7 +4552,7 @@ Slices (each test fails first, unless it says otherwise):
       the IPv4 form (`TestIPv4MappedTrustedProxiesAreRefused`).
 - [x] 6. A sign-out whose cookie names no session never waits for the writer
       (`TestLogoutOfAnUnknownTokenDoesntWaitForTheWriter`).
-- [ ] 7. The bounded wait for a verification slot becomes a shared helper, `internal/services/boundwait`, without a change
+- [x] 7. The bounded wait for a verification slot becomes a shared helper, `internal/services/boundwait`, without a change
       in behaviour (its own tests; the sign-in's pass unchanged).
 - [ ] 8. A sign-out's wait for the writer is bounded, 503 in the spec (`TestLogoutWaitingForTheWriter`,
       `TestServerStopsWhileASignOutWaits`).
