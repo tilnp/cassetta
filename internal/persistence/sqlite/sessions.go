@@ -15,19 +15,14 @@ import (
 // Session writes never call StatsChanged: they never bump db_generation (ADR-0013).
 // Errors never include a token hash.
 
-// StartSession deletes the previous session and the expired ones and stores se, all or nothing (persistence.SessionStore).
+// StartSession deletes the previous session and stores se, both or neither (persistence.SessionStore).
 // ctx bounds only the wait for the writer (finish).
-func (s *Store) StartSession(ctx context.Context, se persistence.Session, previous []byte, x persistence.Expired) error {
+func (s *Store) StartSession(ctx context.Context, se persistence.Session, previous []byte) error {
 	return s.finish(ctx, func(ctx context.Context, t *Tx) error {
 		if previous != nil {
 			if _, err := t.q.DeleteSession(ctx, previous); err != nil {
 				return fmt.Errorf("sqlite: delete the previous session: %w", err)
 			}
-		}
-		if _, err := t.q.DeleteExpiredSessions(ctx, sqlcgen.DeleteExpiredSessionsParams{
-			Now: x.Now.Unix(), IdleCutoff: x.IdleCutoff.Unix(),
-		}); err != nil {
-			return fmt.Errorf("sqlite: delete expired sessions: %w", err)
 		}
 		err := t.q.CreateSession(ctx, sqlcgen.CreateSessionParams{
 			TokenHash: se.TokenHash, CreatedAt: se.CreatedAt.Unix(), ExpiresAt: se.ExpiresAt.Unix(),
@@ -76,6 +71,19 @@ func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) (bool, erro
 		return nil
 	})
 	return err == nil && n > 0, err
+}
+
+// DeleteExpiredSessions deletes the sessions past their absolute expiry (at or before now) or idle since idleCutoff. ctx
+// bounds only the wait for the writer (finish).
+func (s *Store) DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) error {
+	return s.finish(ctx, func(ctx context.Context, t *Tx) error {
+		if _, err := t.q.DeleteExpiredSessions(ctx, sqlcgen.DeleteExpiredSessionsParams{
+			Now: now.Unix(), IdleCutoff: idleCutoff.Unix(),
+		}); err != nil {
+			return fmt.Errorf("sqlite: delete expired sessions: %w", err)
+		}
+		return nil
+	})
 }
 
 // DeleteAllSessions deletes every session.

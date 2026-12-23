@@ -157,7 +157,7 @@ Owner decision for `fix/startup-config`. The database has one writer (ADR-0003),
 timezone rebuild) can hold it for many seconds. A sign-out waited for it without a limit, also a guest's with a made-up
 cookie, and so did a sign-in's session writes; at a shutdown that used up the server's 8 s.
 
-- **30 s, then the generic 503:** the limit for a sign-out, and one limit for all the session writes of a sign-in. Import
+- **30 s, then the generic 503:** the limit for a sign-out, and for a sign-in's new session. Import
   batches hold the writer for 13 to 17 s (measured), so 10 s would fail normal sign-ins during an import. 30 s stays under
   the server's 60 s to answer, after which the answer is lost anyway, also after the longest wait for a verification slot.
 - **At a shutdown, the 503 at once** for a request that waits then. One that comes to its write only after the stop, such as a
@@ -167,8 +167,12 @@ cookie, and so did a sign-in's session writes; at a shutdown that used up the se
   a 503 always means that nothing was stored.
 - **A write lock held by another process** (an operator's `sqlite3`) ends the wait sooner: SQLite gives up after its
   `busy_timeout` of 5 s, and the request gets the same 503. The limits above end that wait too.
-- **A sign-in's session writes are one transaction** (the previous session and the expired ones deleted, the new one stored): it
-  waits for the writer once, and a sign-in that fails ends no session.
+- **A sign-in replaces the session it came with in one transaction:** the previous session is deleted and the new one stored,
+  or neither. If the delete fails, the sign-in is refused, so it never leaves an old session of this browser that still
+  counts next to the new one; a sign-in that fails ends no session.
+- **Clearing the expired sessions away is housekeeping:** they no longer count. A sign-in does it in a transaction of its own,
+  after its new session is stored, and waits for the writer at most 1 s. A failure is only logged as a warning, never fails
+  the sign-in, and is left to the next one (owner, 2026-12-23).
 - **After a 503 to a sign-out** the session still counts and the cookie stays, so the web app says that the sign-out failed.
 - **A cookie that names no session, or an expired one:** the sign-out looks it up on the read pool and doesn't wait for the
   writer. As on every request with an expired session's cookie, deleting that row is tried for at most 1 s.

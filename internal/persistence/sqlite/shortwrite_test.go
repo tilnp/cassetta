@@ -15,7 +15,6 @@ import (
 	driver "modernc.org/sqlite"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
-	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
@@ -62,9 +61,16 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 		"StartSession": {
 			"CREATE TRIGGER during AFTER INSERT ON sessions WHEN NEW.token_hash <> x'" + hex.EncodeToString(tokenHash("a")) + "'",
 			func(ctx context.Context, s *sqlite.Store) error {
-				return s.StartSession(ctx, newSession("b", now), tokenHash("a"), persistence.Expired{})
+				return s.StartSession(ctx, newSession("b", now), tokenHash("a"))
 			},
 			"SELECT count(*) FROM sessions WHERE token_hash = x'" + hex.EncodeToString(tokenHash("b")) + "'",
+		},
+		"DeleteExpiredSessions": {
+			"CREATE TRIGGER during AFTER DELETE ON sessions",
+			func(ctx context.Context, s *sqlite.Store) error {
+				return s.DeleteExpiredSessions(ctx, now, now)
+			},
+			"SELECT count(*) = 0 FROM sessions",
 		},
 		"DeleteSession": {
 			"CREATE TRIGGER during AFTER DELETE ON sessions",
@@ -81,7 +87,7 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-			if err := s.StartSession(t.Context(), newSession("a", now), nil, persistence.Expired{}); err != nil {
+			if err := s.StartSession(t.Context(), newSession("a", now), nil); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.Write.ExecContext(t.Context(), c.trigger+callsBack); err != nil {

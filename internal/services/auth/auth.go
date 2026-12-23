@@ -24,7 +24,7 @@ const (
 	IdleTimeout     = 7 * 24 * time.Hour  // without a request
 	AbsoluteTimeout = 30 * 24 * time.Hour // after login, however active
 	TouchInterval   = time.Minute         // last_seen_at is written at most this often
-	// touchTimeout bounds a lookup's writes (a touch, an expired session's delete): one waiting longer for the
+	// touchTimeout bounds the writes a request can do without (a touch, a delete of expired sessions): one waiting longer for the
 	// writer, held by a long job, is skipped, so a request never waits for the job.
 	touchTimeout = time.Second
 )
@@ -95,24 +95,35 @@ type Issued struct {
 	ExpiresAt time.Time
 }
 
-// startSession stores a new session and returns its token; the session of the token previous ("" for none) and the expired
-// ones are deleted in the same transaction, so a sign-in that fails ends none. It waits for the database's writer at most
+// startSession stores a new session and returns its token; the session of the token previous ("" for none), which it
+// replaces, is deleted in the same transaction: a sign-in never leaves it behind, and one that fails doesn't end it. It waits for the database's writer at most
 // boundwait.WriterLimit, and not once the server is told to stop: then errs.ErrUnavailable.
 func (s *Service) startSession(ctx context.Context, previous string) (Issued, error) {
 	raw := make([]byte, tokenBytes)
 	_, _ = rand.Read(raw) // crypto/rand.Read never returns an error
-	now := s.now()
-	created := now.Truncate(time.Second)
+	created := s.now().Truncate(time.Second)
 	h := sha256.Sum256(raw)
 	se := persistence.Session{TokenHash: h[:], CreatedAt: created, ExpiresAt: created.Add(AbsoluteTimeout), LastSeenAt: created}
 	old, _ := tokenHash(previous) // nil for a token that can't be one of ours
 	err := boundwait.Write(ctx, s.stopping, s.writerWait, func(ctx context.Context) error {
-		return s.store.StartSession(ctx, se, old, persistence.Expired{Now: now, IdleCutoff: now.Add(-IdleTimeout)})
+		return s.store.StartSession(ctx, se, old)
 	})
 	if err != nil {
 		return Issued{}, fmt.Errorf("auth: start a session: %w", err)
 	}
 	return Issued{Token: tokenEncoding.EncodeToString(raw), ExpiresAt: se.ExpiresAt}, nil
+}
+
+// deleteExpired clears the expired sessions away after a sign-in. That is only housekeeping, since they no longer count: a
+// failure is logged and left to the next sign-in, and it waits for the writer no longer than a touch does.
+func (s *Service) deleteExpired(ctx context.Context) {
+	now := s.now()
+	err := boundwait.Do(ctx, s.stopping, touchTimeout, func(ctx context.Context) error {
+		return s.store.DeleteExpiredSessions(ctx, now, now.Add(-IdleTimeout))
+	})
+	if err != nil {
+		s.log.WarnContext(ctx, "expired sessions were not deleted", "err", err.Error())
+	}
 }
 
 // tokenHash is the SHA-256 of a well-formed token; ok is false for anything that can't be one of ours, which then

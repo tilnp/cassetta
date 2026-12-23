@@ -4578,6 +4578,10 @@ Slices (each test fails first, unless it says otherwise):
       on a loaded machine): the write itself says when it runs.
 - [x] 19. From the second re-review: a write lock that another process holds for the 5 s of `busy_timeout` gives the generic
       503, not a 500 (`TestAWriteWaitsForAnotherProcessOnlyAsLongAsItsContext`).
+- [x] 20. From the owner's review (2026-12-23): a sign-in whose cleanup of the expired sessions fails still succeeds, with a
+      warning; slice 14 had put the cleanup into the sign-in's transaction. One whose previous session can't be deleted is
+      still refused (`TestAFailedCleanupOfExpiredSessionsStillSignsIn`, `TestAFailedLoginKeepsThePreviousSession`,
+      `TestLoginBoundsTheCleanup`).
 
 Docs: ADR-0015 (amendment), ADR-0029, the ADR index, CLAUDE.md's digest, `docs/architecture.md`, `docs/deploy.md`, README,
 `.env.example`.
@@ -4604,7 +4608,8 @@ Handoff (2026-12-23):
 - **Behaviour to know about:**
   - a login whose password is still being verified at a shutdown has 1 s for its session writes, so it still gets its answer;
     a request that already waits for the writer gets the 503 at once;
-  - a sign-in whose cleanup of old sessions fails now fails as a whole (one transaction); it only logged a warning before;
+  - a sign-in whose previous session can't be deleted is refused (it only logged a warning before); a failed cleanup of the
+    expired sessions still only logs one;
   - a write lock held by another process gives the 503 after SQLite's own 5 s, not after 30 s.
 - **PR:** [#20](https://github.com/tilnp/cassetta/pull/20), 21 commits, under the 80 limit. `make check` and `make docker-test` pass.
 - **Next:** the owner's review of this PR; then PR 7, `fix/lint-coverage`, from `main`.

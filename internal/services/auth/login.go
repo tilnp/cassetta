@@ -27,8 +27,9 @@ var errLoginFailed = fmt.Errorf("auth: login failed: %w", errs.ErrUnauthorized)
 // a *errs.RateLimitedError and no password is checked; at most 2 verifications run at once (a login that waits more
 // than 10 s for a slot, or until the server is told to stop, gets errs.ErrUnavailable); a wrong, empty or over-long
 // password, one that can't be normalized (password.Normalize), or an unusable stored hash, is errLoginFailed. A success
-// clears the client's count, deletes the session of previous and the expired ones, and starts a new session, all in one
-// transaction (see startSession, also for its errs.ErrUnavailable). Log lines never hold the password, a token or the client.
+// clears the client's count and replaces the session of previous with a new one in one transaction (see startSession, also
+// for its errs.ErrUnavailable), then deletes the expired sessions, whose failure is only logged. Log lines never hold the
+// password, a token or the client.
 func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issued, error) {
 	if wait := s.backoff.Begin(client); wait > 0 {
 		s.log.WarnContext(ctx, "login rate limited", "retryAfterSeconds", int(wait.Round(time.Second)/time.Second))
@@ -48,6 +49,7 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 		return Issued{}, err
 	}
 	s.log.InfoContext(ctx, "admin signed in")
+	s.deleteExpired(ctx)
 	return is, nil
 }
 
