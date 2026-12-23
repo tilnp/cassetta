@@ -1,7 +1,8 @@
 # 0009. Track and release identity
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); known
-  limitation recorded 2026-12-06 (see [Consequences](#consequences))
+  limitation recorded 2026-12-06 (see [Consequences](#consequences)); amended 2026-12-23 (see
+  [Amendment](#amendment-2026-12-23-a-blank-release-artist))
 - **Date:** 2026-12-04
 
 ## Context
@@ -57,3 +58,10 @@ The M2 export scan of a real ListenBrainz export (50,000 listens, a demo count: 
 - "Various Artists" is recognised by the folded name of the album artist, or by its MBID. No source sends a
   release-artist MBID, so the album artist takes the MBID of the credited artist with the same key (the same artist
   entity), which covers the primary-artist fallback.
+
+## Amendment (2026-12-23): a blank release artist
+
+A `release_artist_name` that is blank (only spaces and invisible characters, an empty identity fold) counts as missing: the
+names of `release_artist_names` that aren't blank take its place. If there is none, the submitted value is stored as it was
+sent, and the album artist is the primary artist. No rebuild: listens imported before keep their value (no database has to be
+kept before v0.1.0).

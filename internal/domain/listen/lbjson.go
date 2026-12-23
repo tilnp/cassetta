@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/keys"
 )
 
 // ErrMalformed means the input is not one ListenBrainz listen object of the expected types. It never quotes the
@@ -178,6 +180,9 @@ func memberOf(data []byte, name string) (jsontext.Value, bool) {
 	return found, found != nil
 }
 
+// blank is resolve.Blank: only spaces and invisible characters, which name no one.
+func blank(name string) bool { return keys.Fold(name) == "" }
+
 func (a *lbAdditionalInfo) apply(r *Raw) error {
 	if a == nil {
 		return nil
@@ -191,8 +196,10 @@ func (a *lbAdditionalInfo) apply(r *Raw) error {
 		return ErrMalformed
 	}
 	r.ReleaseArtistName = a.ReleaseArtistName
-	if r.ReleaseArtistName == "" {
-		r.ReleaseArtistName = strings.Join(releaseArtists, ", ")
+	if blank(r.ReleaseArtistName) {
+		if names := slices.DeleteFunc(releaseArtists, blank); len(names) > 0 {
+			r.ReleaseArtistName = strings.Join(names, ", ")
+		}
 	}
 	r.ReleaseGroupMBID = a.ReleaseGroupMBID
 	ms, okMS := number(a.DurationMS)
