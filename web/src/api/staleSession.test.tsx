@@ -210,3 +210,81 @@ describe("the overview after the session has ended", () => {
     }
   });
 });
+
+// A check still running when the role changes was answered for the old role.
+describe("a session check answered late", () => {
+  it("doesn't undo a sign-out", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/account");
+    const account = await screen.findByRole("region", { name: "Account" });
+    let answer: (() => void) | undefined;
+    server.use(
+      http.get(
+        "/api/session",
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(HttpResponse.json({ role: "admin" }));
+            };
+          }),
+      ),
+      http.delete("/api/session", () => new HttpResponse(null, { status: 204 })),
+    );
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+    await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+    await act(async () => {
+      answer?.();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+    expect(screen.getByRole("region", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("doesn't undo a sign-in", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/account");
+    await screen.findByRole("region", { name: "Account" });
+    let answer: (() => void) | undefined;
+    server.use(
+      http.get(
+        "/api/session",
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(HttpResponse.json({ role: "guest" }));
+            };
+          }),
+      ),
+      http.delete("/api/session", () => problem(401)), // the session has ended
+      http.post("/api/session", () => HttpResponse.json({ role: "admin" })),
+    );
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await userEvent.type(await screen.findByLabelText("Password"), "correct horse battery");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("region", { name: "Account" })).toBeInTheDocument();
+    client.setQueryData(["stats", "probe"], "the new session's");
+    await act(async () => {
+      answer?.();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    expect(client.getQueryData(["stats", "probe"])).toBe("the new session's"); // nor drops its answers
+    expect(screen.getByRole("region", { name: "Account" })).toBeInTheDocument();
+  });
+});

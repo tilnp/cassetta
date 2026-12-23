@@ -22,7 +22,8 @@ function useSessionOptions() {
     queryFn: async ({ client }) => {
       const before = client.getQueryData<Schemas["Session"]>(sessionKey);
       const session = await call(api.GET("/api/session"));
-      if (before && before.role !== session.role) dropAnswers(client);
+      const current = client.getQueryData(sessionKey) === before; // else switchRole canceled this check
+      if (before && current && before.role !== session.role) dropAnswers(client);
       return session;
     },
     staleTime: Infinity,
@@ -54,8 +55,10 @@ function dropAnswers(client: QueryClient) {
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
 }
 
-// switchRole sets the session to the new role and drops the other role's answers.
+// switchRole sets the session to the new role and drops the other role's answers. A session check still running was
+// asked for the old role, so its answer no longer counts.
 export function switchRole(client: QueryClient, session: Schemas["Session"]) {
+  void client.cancelQueries({ queryKey: sessionKey });
   client.setQueryData(sessionKey, session);
   dropAnswers(client);
 }
