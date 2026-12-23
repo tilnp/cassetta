@@ -143,7 +143,7 @@ Separators don't either now:
 
 - A space in a separator matches any one white space character (a no-break, thin or ideographic space, a tab).
 - Invisible format characters (Unicode category Cf) inside a separator are skipped: a comma, a zero-width space and a space
-  separate as a comma and a space do.
+  separate as a comma and a space do. Those in a separator itself don't count either.
 - **An invisible character alone separates nothing** (owner decision): "Alpha,Beta" with a zero-width space after the comma is
   one artist, as it is without it.
 

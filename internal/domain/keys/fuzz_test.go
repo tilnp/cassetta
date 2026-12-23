@@ -40,7 +40,7 @@ func FuzzFeats(f *testing.F) {
 		}
 		check("Track", keys.Track(s).Feats)
 		_ = keys.WithoutFeats(s)
-		rest, feats := keys.NameFeats(s)
+		rest, feats, _ := keys.NameFeats(s)
 		check("NameFeats", feats)
 		if len(feats) > 0 && keys.Fold(rest) == "" {
 			t.Errorf("NameFeats(%q) = %q, %q: parts and nothing left", s, rest, feats)

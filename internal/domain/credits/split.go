@@ -34,12 +34,15 @@ func DefaultRules() Rules {
 // Split splits a raw artist string into artists. Its feat. parts come off first, by the parser titles use
 // (keys.NameFeats; ADR-0008 amendment of 2026-12-20): "Alpha (feat. Hush)" is Alpha and Hush. What is left splits
 // on the separators, keeping never-split names whole (the longest match wins); then the parts' names follow, split
-// like a title's feat. part (the separators and " & "). Names are trimmed, empty ones dropped and duplicates (by
+// like a title's feat. part (the separators and " & "). A name that is nothing but feat. parts stays one artist. Names are trimmed, empty ones dropped and duplicates (by
 // identity fold) removed, keeping the first spelling. A string that splits to nothing stays one artist, so the
 // result is never empty; for a blank string that one artist is blank (resolve rejects such listens). A part's name
 // isn't parsed for feat. parts again, which keeps the work linear.
 func (r Rules) Split(raw string) []string {
-	rest, feats := keys.NameFeats(raw)
+	rest, feats, only := keys.NameFeats(raw)
+	if only {
+		return []string{strings.TrimSpace(raw)}
+	}
 	if len(feats) == 0 {
 		return r.splitter().split(rest)
 	}
@@ -205,7 +208,8 @@ func (r Rules) segments(s string) [][2]int {
 			start = i
 			continue
 		}
-		i++
+		_, w := utf8.DecodeRuneInString(s[i:])
+		i += w
 	}
 	return append(segs, [2]int{start, len(s)})
 }
@@ -222,20 +226,19 @@ func (r Rules) separatorAt(s string, i int) int {
 // separatorLen returns the length of sep at the start of s, or 0. White space in sep is any one white space character of
 // s, and format characters inside a separator are skipped, as the identity fold sees both; but one that stands where the
 // space should be is none: "A,B" with a zero-width space after the comma is one artist (ADR-0008 amendment of
-// 2026-12-23). It looks past at most len(sep) runs of format characters, so segments stays linear.
+// 2026-12-23). Those in sep don't count either. A match never starts with one, and it looks past at most len(sep) runs of
+// them, so segments stays linear.
 func separatorLen(s, sep string) int {
 	n := 0
-	for i, want := range sep {
-		if i > 0 {
-			for {
-				r, w := utf8.DecodeRuneInString(s[n:])
-				if !unicode.Is(unicode.Cf, r) || r == want {
-					break
-				}
-				n += w
-			}
+	for _, want := range sep {
+		if unicode.Is(unicode.Cf, want) {
+			continue
 		}
 		r, w := utf8.DecodeRuneInString(s[n:])
+		for n > 0 && unicode.Is(unicode.Cf, r) {
+			n += w
+			r, w = utf8.DecodeRuneInString(s[n:])
+		}
 		if w == 0 || !matches(r, want) {
 			return 0
 		}

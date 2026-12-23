@@ -18,13 +18,16 @@ func WithoutFeats(title string) string {
 // name without them, the submitted spelling kept where it can be (withoutParts), and each part's name in order, as
 // Track returns a title's. As in a key, a leading unbracketed part isn't one; an unbracketed part runs to the name's
 // end or its group's, not to a title's tails, as the " feat. " separator does. A name that would be left with nothing
-// is returned whole, without parts, as a title key falls back to the whole title.
-func NameFeats(name string) (rest string, feats []string) {
+// is returned whole, without parts, as a title key falls back to the whole title: only is then true.
+func NameFeats(name string) (rest string, feats []string, only bool) {
 	rest, feats = withoutParts(name, forName)
-	if len(feats) == 0 || Fold(rest) == "" {
-		return name, nil
+	if len(feats) == 0 {
+		return name, nil, false
 	}
-	return rest, feats
+	if Fold(rest) == "" {
+		return name, nil, true
+	}
+	return rest, feats, false
 }
 
 // rawSpellingMax is the longest s whose parts withoutParts also cuts from the raw s to keep its spelling: a longer one,

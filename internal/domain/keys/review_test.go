@@ -230,7 +230,7 @@ func TestNestedFeatParts(t *testing.T) {
 		{"Alpha (feat. Beta (feat. Hush))", "Alpha", []string{"Beta", "Hush"}},
 		{"Alpha feat. Beta (feat. Hush)", "Alpha", []string{"Beta", "Hush"}},
 	} {
-		rest, feats := keys.NameFeats(tc.in)
+		rest, feats, _ := keys.NameFeats(tc.in)
 		if rest != tc.rest || !slices.Equal(feats, tc.feats) {
 			t.Errorf("NameFeats(%q) = %q, %q; want %q, %q", tc.in, rest, feats, tc.rest, tc.feats)
 		}
@@ -257,7 +257,7 @@ func TestBracketedNameAfterAnotherPart(t *testing.T) {
 			t.Errorf("WithoutFeats(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
-	if rest, feats := keys.NameFeats("Alpha feat. Beta feat. (Hush)"); rest != "Alpha" || !slices.Equal(feats, []string{"Beta", "Hush"}) {
+	if rest, feats, _ := keys.NameFeats("Alpha feat. Beta feat. (Hush)"); rest != "Alpha" || !slices.Equal(feats, []string{"Beta", "Hush"}) {
 		t.Errorf("NameFeats = %q, %q; want Alpha, [Beta Hush]", rest, feats)
 	}
 }
@@ -297,7 +297,7 @@ func TestRepeatedFeatWord(t *testing.T) {
 		}
 	}
 	for _, in := range []string{"Alpha feat. feat. Hush", "Alpha feat.feat.Hush", "Alpha (feat.feat.Hush)"} {
-		if rest, feats := keys.NameFeats(in); rest != "Alpha" || !slices.Equal(feats, []string{"Hush"}) {
+		if rest, feats, _ := keys.NameFeats(in); rest != "Alpha" || !slices.Equal(feats, []string{"Hush"}) {
 			t.Errorf("NameFeats(%q) = %q, %q; want Alpha, [Hush]", in, rest, feats)
 		}
 	}
