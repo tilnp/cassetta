@@ -3604,14 +3604,20 @@ A14a the lint rules, A14b the rest.
 | A2 HTTP core | An admin's `PUT /api/settings/guest-access` with a huge `timeframes` array (about 500,000 invalid items, under 1 MiB) costs O(n²) work and a 400 of tens of MB (`internal/api/validate.go:143`) | minor | 75 | `fix/http-core` (5) |
 | A2 HTTP core | An unclean path of an operation with a path parameter (`//api/syncs/5`) gets a 400 instead of the redirect; also `/api/imports/{id}` (`internal/api/validate.go:64`) | minor | 70 | `fix/http-core` (5) |
 | A2 HTTP core | The request method is logged as sent, whatever its text and length (up to about 1 MiB), without sign-in (`internal/api/accesslog.go:56`; also `problem.go:114`, `:122`, `:134`, `recover.go:28`) | minor | 50 | `fix/http-core` (5) |
-| A2 HTTP core | `OPTIONS *` is answered by net/http itself: no security headers, request id or access log line (`internal/api/server.go:31`; fix together with the ServeMux finding) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A2 HTTP core | `OPTIONS *` is answered by net/http itself: no security headers, request id or access log line (`internal/api/server.go:31`; fix together with the ServeMux finding) | minor | 45 | `fix/http-core` (5), reproduced (question 48) |
 | A2 HTTP core | A malformed query (`limit=%zz`, or a `;`) is silently dropped instead of a 400 (`internal/api/validate.go:358`) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
-| A2 HTTP core | A response write that fails after it started is logged as a completed 200, not `aborted=true` (`internal/api/problem.go:119`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A2 HTTP core | A response write that fails after it started is logged as a completed 200, not `aborted=true` (`internal/api/problem.go:119`) | minor | 35 | `fix/http-core` (5), reproduced |
 | A3 HTTP handlers and the auth gate | `GET /api/settings` reads the settings before the rebuild status: while a timezone change ends, one answer can carry the old zone with `timezoneRebuild` `ok` for the new one, and the web client, which polls only while it is running, keeps the old zone (`internal/api/settings.go:24`) | minor | 55 | `fix/http-core` (5) |
 | A3 HTTP handlers and the auth gate | `POST /api/syncs` with a leap second (`"from":"2026-12-31T23:59:60Z"`, also `to`) gets a 400 that names no field (`path` empty, rule `invalid`) (`internal/api/syncs.go:26`; the mapping is `binding.go:57`) | minor | 50 | `fix/http-core` (5) |
 | A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`). **Decided (owner, 2026-12-20): on is right; fix the spec** (fix phase) | minor | 45 | `fix/http-core` (5) |
-| A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`). The delay is reproduced and fixed in `fix/import-hardening` (4) | minor | 30 | the lost answer deferred: becomes a GitHub issue in R1 (needs verification) |
+| A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`). The delay is reproduced and fixed in `fix/import-hardening` (4) | minor | 30 | the delay: `fix/import-hardening` (4); the lost answer: `fix/http-core` (5), reproduced |
 | A3 HTTP handlers and the auth gate | A JSON body that stalls (a guest's `POST /api/session` is enough) holds a shutdown up for the full 8 s, and `serve` exits 1; uploads get an immediate 503 since `fix/import-hardening` (reproduced in its review, older than it) | minor | 60 | `fix/http-core` (5) (owner, 2026-12-22) |
+| A3 HTTP handlers and the auth gate | A sign-out (a guest's `DELETE /api/session` with any well-formed cookie is enough) waits for the writer without a limit: during a timezone rebuild of a very large database it holds a shutdown up for 8 s and `serve` exits 1; a sign-in with the right password too (`internal/services/auth/auth.go`, `endSession`; `login.go`). `serve` waits for such a rebuild anyway. Reproduced with a throwaway test in PR 5's re-review | minor | 65 | the owner decides (PR 5's handoff) |
+| A2 HTTP core | A refused client that sends `Connection: close` and `Expect: 100-continue` but doesn't wait for the 100 gets a connection reset after its answer; the answer arrived in 20 of 20 tries (`internal/api/body.go`) | minor | 50 | deferred: becomes a GitHub issue in R1 (no lost answer reproduced) |
+| A2 HTTP core | Many guest requests for uncached statistics that queue for the read connections could outlast a shutdown: nothing cancels them (`internal/api/server.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A3 HTTP handlers and the auth gate | Two timezone changes that overlap can give one answer with the new zone and the older change's status (`internal/api/settings.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | proposed for `fix/lint-coverage` (7) |
+| A14b build, hooks, image, test helpers | `TestPrePushCleansUpAfterASignal/INT_then_INT` fails when two gates run at the same time ("calls.cleaning" doesn't appear in time); alone it passes (`internal/buildtest`) | minor | 60 | deferred: becomes a GitHub issue in R1 |
 | A4 auth, passwords, sessions | none | — | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 | `fix/a5-keys` (1) |
@@ -3772,7 +3778,7 @@ Done (a PR's closing commit ticks its box):
 - [x] 2. `fix/pre-push-gate`, [#16](https://github.com/tilnp/cassetta/pull/16)
 - [x] 3. `fix/job-finalization`, [#17](https://github.com/tilnp/cassetta/pull/17)
 - [x] 4. `fix/import-hardening`, [#18](https://github.com/tilnp/cassetta/pull/18)
-- [ ] 5. `fix/http-core`
+- [x] 5. `fix/http-core`, [#19](https://github.com/tilnp/cassetta/pull/19)
 - [ ] 6. `fix/startup-config`
 - [ ] 7. `fix/lint-coverage`
 - [ ] 8. `fix/sync`
@@ -4452,31 +4458,64 @@ Findings:
 Owner, 2026-12-22: the stalled JSON body is handled like an upload (ADR-0018, "an upload at shutdown"): it stops at once
 when the server is told to stop, with a 503, and the exit is clean.
 
-Slices:
+Owner, 2026-12-22 and 2026-12-23:
 
-- [ ] Plan check against ADR-0004, -0014, -0020 and -0025.
-- [ ] `CONNECT` and `GET *` get problem+json (404, 400) with the security headers, a request id and an access log
-      line (`internal/api/server_test.go`). Fails today.
-- [ ] A 1 MiB `timeframes` array of invalid items: validation in linear time and a 400 of bounded size; the cap on
-      the listed errors goes into the spec first (`internal/api/validate_test.go`). Fails today.
-- [ ] `//api/syncs/5` and `//api/imports/5` get the redirect, as paths without a parameter do
-      (`internal/api/validate_test.go`). Fails today.
-- [ ] An unknown or overlong method is logged as a fixed token, in the access log, problem and recover lines. Test:
-      the log line of a request with a 1 MiB method is short and doesn't contain it
-      (`internal/api/accesslog_test.go`). Fails today.
-- [ ] Settings: the rebuild status is read before the settings, or both in one read. Test: a store that ends the
-      rebuild between the two reads never gives the old zone with `ok` (`internal/api/settings_test.go`). Fails
-      today.
-- [ ] A leap second in `from` or `to` gets a 400 with the path `/from` or `/to` (`internal/api/syncs_test.go`).
-      Fails today.
-- [ ] A JSON body still being received at a shutdown gets an immediate 503 and `serve` exits 0. Test: `POST /api/session`
-      without a session, stalled and trickling, then SIGTERM (`cmd/cassetta`, as `TestServeAnswersAnUploadAtShutdown`).
-      Fails today: 8 s, exit 1. Check a body refused before it is read (a guest's 401 on an admin route) as well: net/http
-      may go on reading it the same way. Needs a short ADR amendment.
-- [ ] Spec: `docs/api/openapi.yaml` and the `AuthorizeHeatmap` comment say the guest heatmap is on by default. Done
-      when neither says off and `make check` passes.
+- An answer closes the connection whenever its request's body wasn't read to its end, not only for an upload.
+- A 400 lists at most 100 failures; the rest is left out without a note.
+- `OPTIONS *` keeps its empty 200; `GET *` is a 400 (RFC 9112, section 3.2.4).
+- Two findings of the reviews, older than this PR, are fixed here too: a client that never reads its answers, and a sign-in
+  queued at a shutdown.
 
-Docs: `docs/api/openapi.yaml` (the heatmap default, the error list's cap).
+Slices (each test failed first; docs/TODO.md was edited only in the closing commit, since `fix/web-session` ran in parallel):
+
+- [x] 1. Plan check against ADR-0004, -0014, -0020 and -0025; amendments to ADR-0020 and -0025.
+- [x] 2. An unread body never delays the answer, on any route (`TestARefusedBodyIsAnsweredAtOnce`,
+      `TestABodyThatWasReadKeepsTheConnection`).
+- [x] 3. A JSON body still being received at a shutdown gets an immediate 503 and `serve` exits 0; 8.3 s and exit 1 before
+      (`TestServeAnswersAJSONBodyAtShutdown`, `TestStrictJSONAtAShutdown`).
+- [x] 4. `CONNECT` and `GET *` get problem+json (404, 400) (`TestRequestTargetsOutsideTheRoutes`).
+- [x] 5. `OPTIONS *` passes through the handler: headers, request id, log line (the same test; deferred before).
+- [x] 6. A 400 of bounded size, in linear time: over 30 s before, 1.1 s for the whole test now; `maxItems: 100` in the spec.
+- [x] 7. `//api/syncs/5` and `//api/imports/5` get the redirect (`TestUncleanPathsWithAParameter`).
+- [x] 8. A method that isn't standard is logged as `other` (`TestLogsNameOnlyKnownMethods`).
+- [x] 9. A failed response write is logged as aborted (`TestFailedWriteOfAStartedResponseIsNotA500`; deferred before).
+- [x] 10. Settings: the rebuild status is read before the settings (`TestSettingsWhileARebuildEnds`).
+- [x] 11. A leap second names `/from` or `/to` (`TestALeapSecondNamesItsField`).
+- [x] 12. The spec says the guest heatmap is on by default.
+- [x] 13. Pattern search: a page or file whose write fails is logged as aborted too (`TestFailedWriteOfAFileIsAborted`).
+- [x] 14. From the review: a client that asked for the close itself still gets its refusal, complete at once; a reset before
+      (`TestARefusedBodyOfAClosingClientIsReadOn`, `TestARefusalIsCompleteWhileTheServerReadsOn`,
+      `TestAnAnswerWithoutALengthDoesntWaitForTheBody`). It closes the rest of the deferred A3 finding on uploads.
+- [x] 15. From the review: the time to answer starts after the body (`TestASlowBodyLeavesTimeForTheAnswer`).
+- [x] 16. From the review: writes still stuck 6 s into a shutdown are cut off; 8 s and exit 1 before
+      (`TestRunCutsOffAStuckWrite`, `TestServeStopsForAClientThatNeverReads`).
+- [x] 17. From the review: a sign-in queued for a verification slot gets its 503 at once at a shutdown, ADR-0015 amendment
+      (`TestALoginWaitingForASlotAtAShutdownIsRefused`).
+- [x] 18. From the re-review: the body of a request for a page is ignored, as for an API operation that takes none
+      (`TestARefusedBodyIsAnsweredAtOnce`).
+
+Docs: ADR-0015, -0020 and -0025, CLAUDE.md's digest, `docs/architecture.md`, `docs/api/openapi.yaml`.
+
+Review (2026-12-23):
+
+- **Areas and passes:** one fresh `bug-reviewer` for routing, validation, errors and logs (ADRs 0004, 0014, 0015, 0020, 0023,
+  0025) and one for bodies and the shutdown (ADRs 0015, 0018, 0020, 0021, 0023, 0025); `/code-review` (high) and
+  `/security-review` on the branch diff; one fresh re-review of `services/auth` and the shutdown (ADRs 0015, 0018, 0020, 0021,
+  0025), since slice 17 touches the security area. Every manifest is complete. `/security-review`: no finding.
+- **Findings:** 14, all minor except two that `/code-review` rated important, both in slice 14 before it was committed.
+- **Fixed**, each with a test that failed first: slices 13 to 18; `/code-review`'s two and one of the re-review are part of
+  slice 14. No re-review after those: the re-review ran on the first two, and the rest are minor (ADR-0023).
+- **Not fixed:** the sign-out that waits for the writer (65), a reset with `Expect: 100-continue` (50), queued statistics (30),
+  two overlapping timezone changes (30), and the unchecked `schema.d.ts` (95): the findings table has all five.
+
+Handoff (2026-12-23):
+
+- **Done:** every slice above; the eight planned findings are closed, and three deferred ones.
+- **Behaviour to know about:** a request still being answered 6 s into a shutdown loses its answer (8 s before).
+- **PR:** [#19](https://github.com/tilnp/cassetta/pull/19), 19 commits, under the 80 limit. `make check` and `make docker-test` pass.
+- **Next:** the owner's review of this PR; then PR 6, `fix/startup-config`, from `main`.
+- **Open questions:** the sign-out that waits for the writer: a limit on that wait (then a 503), in PR 6, or an R1 issue?
+  And the `schema.d.ts` check: into PR 7?
 
 #### 6. `fix/startup-config` (Sonnet; `/security-review`: auth, since trusted proxies key the login backoff)
 
