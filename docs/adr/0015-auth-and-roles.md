@@ -4,7 +4,8 @@
   2026-12-13 (see [Amendment](#amendment-2026-12-13-guest-access-enforced-and-exposed)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-top-list-cap)) and 2026-12-23 (see
   [Amendment](#amendment-2026-12-23-a-queued-login-at-a-shutdown),
-  [Amendment](#amendment-2026-12-23-the-wait-for-the-databases-writer))
+  [Amendment](#amendment-2026-12-23-the-wait-for-the-databases-writer),
+  [Amendment](#amendment-2026-12-23-accepted-limits-of-the-sign-in-limiter))
 - **Date:** 2026-12-04
 
 ## Context
@@ -180,3 +181,15 @@ cookie, and so did a sign-in's session writes; at a shutdown that used up the se
   its wait without a limit: before it there is no account, so no long job.
 - **The wait for a verification slot keeps its 10 s:** it is another resource. All these waits use one helper,
   `internal/services/boundwait`.
+
+## Amendment (2026-12-23): accepted limits of the sign-in limiter
+
+Two findings of the M4 review, both at confidence 30, are accepted as limits (owner, 2026-12-23). `SECURITY.md` lists them
+with the other accepted limits once it exists (R1).
+
+- **A full client table is scanned.** While 10,000 clients are tracked, the first attempt of a new one looks through all of
+  them, under the limiter's lock, for the one to drop. Accepted because the cost is negligible: about 50 to 100 µs of CPU
+  (the review's estimate), bounded by the table's size, and no answer is wrong.
+- **The 24 hours count from the last admitted attempt.** A refused attempt doesn't extend them, so a client that kept trying
+  is forgotten up to 15 minutes (the longest wait) earlier than 24 hours after its last try. Accepted because an attacker
+  gains nothing real: a fresh start after a day of waiting.
