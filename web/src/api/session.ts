@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 
 import type { Schemas } from "./client";
 import { ApiError, call } from "./errors";
@@ -6,12 +12,31 @@ import { useApi } from "./hooks";
 
 export const sessionKey = ["session"] as const;
 
-export function useSession() {
+// useSessionOptions is the one definition of the session's query. When the answer's role isn't the cached one (the
+// session has ended on the server), every other cached answer goes first, so the page never shows the admin's answers
+// in the guest view.
+function useSessionOptions() {
   const api = useApi();
-  return useQuery({
+  return queryOptions({
     queryKey: sessionKey,
-    queryFn: () => call(api.GET("/api/session")),
+    queryFn: async ({ client }) => {
+      const before = client.getQueryData<Schemas["Session"]>(sessionKey);
+      const session = await call(api.GET("/api/session"));
+      if (before && before.role !== session.role) dropAnswers(client);
+      return session;
+    },
     staleTime: Infinity,
+  });
+}
+
+// useSession asks for the session once and, while it is the admin's, again every minute and when the window regains
+// focus, as the viewer is (viewer.ts): most of the overview's requests answer a guest too, so no 401 would tell a page
+// left open that the session has ended.
+export function useSession() {
+  return useQuery({
+    ...useSessionOptions(),
+    refetchInterval: (q) => (q.state.data?.role === "admin" ? 60_000 : false),
+    refetchOnWindowFocus: (q) => (q.state.data?.role === "admin" ? "always" : false),
   });
 }
 
@@ -19,21 +44,20 @@ export function useSession() {
 // so a page shows the same role the gate decided on. True only once the session is known to be the admin's. Request ids (ADR-0025) are shown only to the admin, who can look them up in the server log; a
 // guest, or a session not known yet, sees the generic message alone (ADR-0012 amendment 2026-12-13).
 export function useIsAdmin(): boolean {
-  const api = useApi();
-  const session = useQuery({
-    queryKey: sessionKey,
-    queryFn: () => call(api.GET("/api/session")),
-    staleTime: Infinity,
-    enabled: false,
-  });
+  const session = useQuery({ ...useSessionOptions(), enabled: false });
   return session.data?.role === "admin";
 }
 
-// After the role changes, every cached answer may differ (a guest's charts leave hidden artists out): drop them all
-// but the session itself, which is set to the new role.
+// dropAnswers drops every cached answer but the session itself: after the role changes, each may differ (a guest's
+// charts leave hidden artists out).
+function dropAnswers(client: QueryClient) {
+  client.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+}
+
+// switchRole sets the session to the new role and drops the other role's answers.
 export function switchRole(client: QueryClient, session: Schemas["Session"]) {
   client.setQueryData(sessionKey, session);
-  client.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+  dropAnswers(client);
 }
 
 // endSessionOn401: a 401 from any request means the admin session has ended on the server (idle timeout, a password

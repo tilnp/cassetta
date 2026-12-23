@@ -1,9 +1,20 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http } from "msw";
+import { http, HttpResponse } from "msw";
 
-import { problem, useSession, useSettings, useSetup, useSyncs } from "../test/handlers";
+import {
+  problem,
+  useCharts,
+  useHeatmap,
+  useSession,
+  useSettings,
+  useSetup,
+  useStreaks,
+  useSyncs,
+  useTotals,
+  useViewer,
+} from "../test/handlers";
 import { renderAt } from "../test/render";
 import { sessionKey } from "./session";
 import { viewerKey } from "./viewer";
@@ -109,4 +120,93 @@ describe("a session check that fails", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     },
   );
+});
+
+// The overview's endpoints answer a guest too, so no 401 tells the open page that the session has ended.
+describe("the overview after the session has ended", () => {
+  const chart = (name: string) =>
+    http.get("/api/stats/top-artists", () =>
+      HttpResponse.json({
+        timeframe: { kind: "all-time", first: null, last: null },
+        total: 1,
+        artists: [{ rank: 1, id: 1, name, plays: 9, durationMs: 0 }],
+      }),
+    );
+
+  const useAdminAnswers = () => {
+    useSession("admin");
+    useSetup(true);
+    useTotals({ plays: 9 });
+    useStreaks();
+    useHeatmap();
+    useCharts();
+    server.use(chart("Hidden artist"));
+  };
+
+  const useGuestAnswers = () => {
+    useSession("guest");
+    useViewer({ timeframes: ["all-time"], heatmap: false, topListLimit: 10 });
+    server.use(chart("Shown artist"));
+  };
+
+  const openAsAdmin = async () => {
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    return client;
+  };
+
+  const expectGuestView = async (client: QueryClient) => {
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    expect(screen.queryByText("Hidden artist")).toBeNull();
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+  };
+
+  it("turns to the guest view within a minute", async () => {
+    useAdminAnswers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const client = await openAsAdmin();
+      useGuestAnswers();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      await expectGuestView(client);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("turns to the guest view when the window regains focus", async () => {
+    useAdminAnswers();
+    const client = await openAsAdmin();
+    useGuestAnswers();
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expectGuestView(client);
+  });
+
+  it("doesn't ask a guest's page for its session again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let asked = 0;
+      useTotals();
+      useStreaks();
+      useHeatmap();
+      server.use(
+        http.get("/api/session", () => {
+          asked++;
+          return HttpResponse.json({ role: "guest" });
+        }),
+      );
+      renderAt("/");
+      expect(await screen.findByText("No listens yet")).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(180_000));
+      act(() => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(asked).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
