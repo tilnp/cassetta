@@ -4662,6 +4662,9 @@ Slices (each test fails first, unless it says otherwise):
       within 10 s (`TestPrePushStandInsEndWithTheTestBinary`).
 - [x] 9. From the review: slice 8's own child process ends when the test that started it is gone; it could have leaked the
       same way (the same test).
+- [x] 10. From the review (45 and 25, on slice 2's own lines, reproduced): the layer test lists the module once per build, `e2e`
+      and `bench` apart, so a file for `e2e && !bench` is seen, and the fixture covers `bench` too
+      (`TestLayerRulesSeeTaggedFiles`).
 
 Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
 

@@ -38,7 +38,10 @@ func TestLayerRulesSeeTaggedFiles(t *testing.T) {
 		archtest.RuleAPISkipsServices + ": " + m + "/internal/api imports " + m + "/internal/persistence/sqlite",
 		archtest.RuleDomainPure + ": " + m + "/internal/domain/keys imports " + m + "/internal/services/stats",
 		archtest.RuleSQLiteOnlyFromCmd + ": " + m + "/internal/api imports " + m + "/internal/persistence/sqlite",
+		archtest.RuleSQLiteOnlyFromCmd + ": " + m + "/internal/services/stats imports " + m + "/internal/persistence/sqlite",
 		archtest.RuleSQLiteOnlyFromCmd + ": " + m + "/web imports " + m + "/internal/persistence/sqlite",
+		archtest.RulePersistenceUpward + ": " + m + "/internal/persistence imports " + m + "/internal/services/stats",
+		archtest.RuleServicesUpward + ": " + m + "/internal/services/stats imports " + m + "/internal/persistence/sqlite",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Check =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -46,12 +49,12 @@ func TestLayerRulesSeeTaggedFiles(t *testing.T) {
 }
 
 // listModule runs `go list -json` over the own packages of the module in dir (not ./... or ./web/..., which reach
-// web/node_modules), once without build tags and once with the module's own: a tag adds files and leaves others out, so
-// neither run sees them all. A package is in the result once per run.
+// web/node_modules) as each build compiles them: without build tags, and with each of the module's own. A tag adds files
+// and leaves others out, so no single run sees them all. A package is in the result once per run.
 func listModule(t *testing.T, dir string) []archtest.Package {
 	t.Helper()
 	var pkgs []archtest.Package
-	for _, tags := range []string{"", "bench,e2e"} {
+	for _, tags := range []string{"", "e2e", "bench"} {
 		cmd := exec.CommandContext(t.Context(), "go", "list", "-json", "-tags", tags, "./cmd/...", "./internal/...", "./web")
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GOWORK=off")
