@@ -24,7 +24,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
-| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 to 3 merged, 4 in progress) | #15, #16, #17 |
+| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 to 5 merged, 6 in review) | #15, #16, #17, #18, #19, #20 |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
