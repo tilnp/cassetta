@@ -26,7 +26,8 @@ func TestModuleFollowsLayerRules(t *testing.T) {
 }
 
 // TestLayerRulesSeeTaggedFiles: a file behind a build constraint follows the rules too, whichever way the constraint
-// goes. testdata/layers is a module of the same path whose files break them.
+// goes, and so does the package web/, which embeds the bundle. testdata/layers is a module of the same path whose files
+// break them.
 func TestLayerRulesSeeTaggedFiles(t *testing.T) {
 	var got []string
 	for _, v := range archtest.Check(listModule(t, filepath.Join("testdata", "layers"))) {
@@ -37,20 +38,21 @@ func TestLayerRulesSeeTaggedFiles(t *testing.T) {
 		archtest.RuleAPISkipsServices + ": " + m + "/internal/api imports " + m + "/internal/persistence/sqlite",
 		archtest.RuleDomainPure + ": " + m + "/internal/domain/keys imports " + m + "/internal/services/stats",
 		archtest.RuleSQLiteOnlyFromCmd + ": " + m + "/internal/api imports " + m + "/internal/persistence/sqlite",
+		archtest.RuleSQLiteOnlyFromCmd + ": " + m + "/web imports " + m + "/internal/persistence/sqlite",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("Check =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
 
-// listModule runs `go list -json` over the own packages of the module in dir (not ./..., which reaches
+// listModule runs `go list -json` over the own packages of the module in dir (not ./... or ./web/..., which reach
 // web/node_modules), once without build tags and once with the module's own: a tag adds files and leaves others out, so
 // neither run sees them all. A package is in the result once per run.
 func listModule(t *testing.T, dir string) []archtest.Package {
 	t.Helper()
 	var pkgs []archtest.Package
 	for _, tags := range []string{"", "bench,e2e"} {
-		cmd := exec.CommandContext(t.Context(), "go", "list", "-json", "-tags", tags, "./cmd/...", "./internal/...")
+		cmd := exec.CommandContext(t.Context(), "go", "list", "-json", "-tags", tags, "./cmd/...", "./internal/...", "./web")
 		cmd.Dir = dir
 		cmd.Env = append(os.Environ(), "GOWORK=off")
 		out, err := cmd.Output()
