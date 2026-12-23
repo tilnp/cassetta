@@ -5,6 +5,8 @@ package credits
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/tilnp/cassetta/internal/domain/keys"
 )
@@ -12,7 +14,7 @@ import (
 // Rules are the admin settings that steer splitting (ADR-0008). Changing them re-splits credits through the
 // rebuild path (ADR-0028).
 type Rules struct {
-	// Separators split a raw artist string, matched case-insensitively.
+	// Separators split a raw artist string, matched case-insensitively, a space as any white space (separatorLen).
 	Separators []string
 	// NeverSplit names contain a separator but are one artist. They match by identity fold, only as whole
 	// separator-delimited parts, so "Tyler, The Creatorz" still splits.
@@ -212,11 +214,48 @@ func (r Rules) segments(s string) [][2]int {
 func (r Rules) separatorAt(s string, i int) int {
 	n := 0
 	for _, sep := range r.Separators {
-		if len(sep) > n && len(s)-i >= len(sep) && strings.EqualFold(s[i:i+len(sep)], sep) {
-			n = len(sep)
-		}
+		n = max(n, separatorLen(s[i:], sep))
 	}
 	return n
+}
+
+// separatorLen returns the length of sep at the start of s, or 0. White space in sep is any one white space character of
+// s, and format characters inside a separator are skipped, as the identity fold sees both; but one that stands where the
+// space should be is none: "A,B" with a zero-width space after the comma is one artist (ADR-0008 amendment of
+// 2026-12-23). It looks past at most len(sep) runs of format characters, so segments stays linear.
+func separatorLen(s, sep string) int {
+	n := 0
+	for i, want := range sep {
+		if i > 0 {
+			for {
+				r, w := utf8.DecodeRuneInString(s[n:])
+				if !unicode.Is(unicode.Cf, r) || r == want {
+					break
+				}
+				n += w
+			}
+		}
+		r, w := utf8.DecodeRuneInString(s[n:])
+		if w == 0 || !matches(r, want) {
+			return 0
+		}
+		n += w
+	}
+	return n
+}
+
+// matches reports whether r stands for a separator's want: any white space for white space, else the same letter in either
+// case.
+func matches(r, want rune) bool {
+	switch {
+	case r == want:
+		return true
+	case unicode.IsSpace(want):
+		return unicode.IsSpace(r)
+	case r < utf8.RuneSelf && want < utf8.RuneSelf && r|0x20 != want|0x20: // most of a name's letters, without the work below
+		return false
+	}
+	return strings.EqualFold(string(r), string(want))
 }
 
 // dedupe trims names, drops empty ones and keeps the first of each identity fold.

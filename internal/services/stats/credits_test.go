@@ -108,6 +108,23 @@ func TestTopTracksCreditForGuests(t *testing.T) {
 	}
 }
 
+// The white space after a separator can be any, with invisible characters before it: the artists are two either way, so a
+// guest sees the name of neither the hidden one nor the two together.
+func TestTopTracksCreditSplitAtAnyWhiteSpace(t *testing.T) {
+	for _, sep := range []string{",\u00a0", ",\u200b ", ",\t"} {
+		f := newFixture(t)
+		f.add(f.play("2025-03-01 10:00", "Visible"+sep+"Hidden", "Song", ""))
+		f.hide("artists", "Hidden")
+		c, err := f.svc.TopTracks(t.Context(), allTime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := credits(c); !slices.Equal(got, []string{"Song: Visible"}) {
+			t.Errorf("separator %q: credits = %q, want only Visible", sep, got)
+		}
+	}
+}
+
 // A guest's track titles leave out their feat. parts (keys.WithoutFeats), so a title doesn't name a hidden artist
 // either; the credit names the featured artists a guest may see. The admin sees the title as stored.
 func TestTopTracksTitleForGuests(t *testing.T) {

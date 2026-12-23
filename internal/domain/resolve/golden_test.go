@@ -25,7 +25,7 @@ var update = flag.Bool("update", false, "rewrite the resolution golden table fro
 // a decision (ADR-0008, ADR-0028), never a side effect.
 var goldenPath = filepath.Join("testdata", "resolve.golden")
 
-const goldenSHA256 = "5253af3c844eea0959d7f0c880f5d095b4041312bdbf98de01ece0016056ef5e"
+const goldenSHA256 = "1148bde1b095650241fd5dc234e08aae0e5e827f54bcc977a6d3d67354ee7c5f"
 
 type goldenIn struct {
 	Artist        string             `json:"artist"`
