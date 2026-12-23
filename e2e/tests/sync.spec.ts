@@ -12,11 +12,11 @@ test("a full sync from the settings page fetches the listens", async ({ page }) 
   await expect(card.getByText("No syncs yet.")).toBeVisible();
 
   await card.getByRole("button", { name: "Full sync" }).click();
-  await expect(card.getByRole("status").filter({ hasText: "Sync started." })).toBeVisible();
 
   const run = card.getByRole("list", { name: "Latest syncs" }).getByRole("listitem").first();
   await expect(run).toContainText("OK", { timeout: 15_000 });
   await expect(run).toContainText("Full");
+  await expect(card.getByText("Sync started.")).toHaveCount(0); // it said so only while the sync ran
   await expect(run).toContainText("3 fetched · 0 new · 0 updated · 0 removed");
   await expect(run).not.toContainText("check the account");
 
