@@ -12,13 +12,14 @@ binary=$name-binary refusal=$name-refusal
 # cleanup halfway: the script ignores it, and docker rm, whose client handles the signals even when they are ignored,
 # runs as a job (set -m), in a process group of its own that the terminal doesn't signal.
 cleanup() {
-  trap '' INT TERM HUP
+  trap '' INT TERM HUP QUIT
   (set -m; docker rm -f -v "$name" "$binary" "$refusal" </dev/null >/dev/null 2>&1 & wait) || true
 }
 trap cleanup EXIT
-trap 'trap "" INT TERM HUP; exit 130' INT
-trap 'trap "" INT TERM HUP; exit 143' TERM
-trap 'trap "" INT TERM HUP; exit 129' HUP
+trap 'trap "" INT TERM HUP QUIT; exit 130' INT
+trap 'trap "" INT TERM HUP QUIT; exit 143' TERM
+trap 'trap "" INT TERM HUP QUIT; exit 129' HUP
+trap 'trap "" INT TERM HUP QUIT; exit 131' QUIT
 fail() { echo "docker-test: FAIL: $*" >&2; exit 1; }
 
 docker build --quiet --build-arg VERSION=docker-test -t "$image" . >/dev/null

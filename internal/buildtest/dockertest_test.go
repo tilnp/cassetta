@@ -65,6 +65,15 @@ esac
 
 // TestMain: the fake docker runs this binary as longRun, then as slowRM.
 func TestMain(m *testing.M) {
+	if groups := os.Getenv("SLEEP_GROUPS"); groups != "" { // the pre-push tests' stub sleep reports its process group
+		f, err := os.OpenFile(groups, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // in a test's temp dir
+		if err != nil {
+			os.Exit(1)
+		}
+		_, _ = f.WriteString(strconv.Itoa(syscall.Getpgrp()) + "\n")
+		_ = f.Close()
+		os.Exit(0)
+	}
 	if started := os.Getenv("LONG_RUN_STARTED"); started != "" {
 		if _, err := os.Stat(started); err != nil {
 			longRun(started)
@@ -191,6 +200,8 @@ func TestDockerTestCleansUpAfterASignal(t *testing.T) {
 		{"INT then INT", syscall.SIGINT, syscall.SIGINT, 130},
 		{"TERM then INT", syscall.SIGTERM, syscall.SIGINT, 143},
 		{"HUP then TERM", syscall.SIGHUP, syscall.SIGTERM, 129},
+		{"QUIT then INT", syscall.SIGQUIT, syscall.SIGINT, 131},
+		{"INT then QUIT", syscall.SIGINT, syscall.SIGQUIT, 130},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
