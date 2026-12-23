@@ -4,6 +4,7 @@ package buildtest
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -729,7 +730,8 @@ const childEnv = "CASSETTA_PREPUSH_CHILD"
 
 // TestPrePushStandInsEndWithTheTestBinary: t.Cleanup doesn't run in a test binary that is killed (go test's -timeout, the
 // pre-push hook's own SIGKILL), and the hook has a process group of its own, so a gate that waits for the test would
-// wait forever (one had run for 20 h). The test runs itself as a child that starts such a gate, and kills it.
+// wait forever (one had run for 20 h). The test runs itself as a child that starts such a gate, and kills it. The child
+// must not outlive the test either: it ends when its stdin does.
 func TestPrePushStandInsEndWithTheTestBinary(t *testing.T) {
 	if out := os.Getenv(childEnv); out != "" {
 		s := newPrePush(t).start(t, "while :; do sleep 0.05; done")
@@ -739,35 +741,50 @@ func TestPrePushStandInsEndWithTheTestBinary(t *testing.T) {
 		if err := os.Rename(out+".tmp", out); err != nil { //nolint:gosec // as above
 			t.Fatal(err)
 		}
-		select {} // until the parent kills it
+		_, _ = io.Copy(io.Discard, os.Stdin) // until the parent kills it or is gone itself
+		return
 	}
-	dir := t.TempDir()
-	pidFile := filepath.Join(dir, "group")
-	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$") //nolint:gosec // this test binary
-	child.Env = append(os.Environ(), childEnv+"="+pidFile, "TMPDIR="+dir)
-	if err := child.Start(); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, pidFile)
-	data, err := os.ReadFile(pidFile) //nolint:gosec // in the test's temp dir
-	if err != nil {
-		t.Fatal(err)
-	}
-	group, err := strconv.Atoi(string(data))
-	if err != nil || group <= 1 {
-		t.Fatalf("the hook's process group %q: %v", data, err)
-	}
-	t.Cleanup(func() { _ = syscall.Kill(-group, syscall.SIGKILL) })
-	if err := syscall.Kill(-group, 0); err != nil {
-		t.Fatalf("the hook doesn't run before the kill: %v", err)
-	}
-	if err := child.Process.Kill(); err != nil {
-		t.Fatal(err)
-	}
-	_ = child.Wait()
-	for deadline := time.Now().Add(10 * time.Second); syscall.Kill(-group, 0) == nil; time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the hook's process group outlives the killed test binary")
-		}
+	for _, c := range []struct {
+		name string
+		end  func(child *exec.Cmd, stdin io.Closer) error
+	}{
+		{"the test binary is killed", func(child *exec.Cmd, _ io.Closer) error { return child.Process.Kill() }},
+		{"the test that started it is gone", func(_ *exec.Cmd, stdin io.Closer) error { return stdin.Close() }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			pidFile := filepath.Join(dir, "group")
+			child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestPrePushStandInsEndWithTheTestBinary$") //nolint:gosec // this test binary
+			child.Env = append(os.Environ(), childEnv+"="+pidFile, "TMPDIR="+dir)
+			stdin, err := child.StdinPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := child.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = child.Process.Kill(); _ = child.Wait() })
+			waitFor(t, pidFile)
+			data, err := os.ReadFile(pidFile) //nolint:gosec // in the test's temp dir
+			if err != nil {
+				t.Fatal(err)
+			}
+			group, err := strconv.Atoi(string(data))
+			if err != nil || group <= 1 {
+				t.Fatalf("the hook's process group %q: %v", data, err)
+			}
+			t.Cleanup(func() { _ = syscall.Kill(-group, syscall.SIGKILL) })
+			if err := syscall.Kill(-group, 0); err != nil {
+				t.Fatalf("the hook doesn't run before the end: %v", err)
+			}
+			if err := c.end(child, stdin); err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(10 * time.Second); syscall.Kill(-group, 0) == nil; time.Sleep(20 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("the hook's process group is still there")
+				}
+			}
+		})
 	}
 }
