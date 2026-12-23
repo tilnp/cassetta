@@ -344,6 +344,40 @@ func TestSchedulerRunsAScheduledTimeOnceWhenSetBackDuringTheRun(t *testing.T) {
 	f.noRun(t)
 }
 
+// The longest gap a correction leaves (owner, 2026-12-23; ADR-0017): set back late in the wait to before the time that ran,
+// the clock comes by it again, it is skipped, and the next one runs, under three intervals after the last.
+func TestSchedulerRunsWithinThreeIntervalsOfACorrection(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	noon := time.Date(2026, 6, 10, 12, 0, 0, 0, lj)
+	f := newSchedFixture(t, noon.Add(-time.Minute), ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}, time.Hour)
+	f.nextWait(t)
+	f.clock.Advance(noon)
+	f.mustRun(t)
+	f.nextWait(t)
+	var passed time.Duration // since the run, by the monotonic clock
+	advance := func(d time.Duration) {
+		f.clock.Advance(f.clock.Now().Add(d))
+		passed += d
+	}
+	for range 5 {
+		advance(time.Hour)
+		f.nextWait(t)
+	}
+	advance(59 * time.Minute) // 17:59
+	f.clock.SetBack(time.Date(2026, 6, 10, 6, 1, 0, 0, lj))
+	advance(time.Minute)
+	f.nextWait(t)
+	for f.clock.Now().Before(noon.Add(5 * time.Hour)) {
+		advance(time.Hour)
+		f.nextWait(t)
+	}
+	f.noRun(t)
+	advance(noon.Add(6 * time.Hour).Sub(f.clock.Now()))
+	if at, want := f.mustRun(t), noon.Add(6*time.Hour); !at.Equal(want) || passed >= 18*time.Hour {
+		t.Fatalf("ran at %v, %v after the last run; want %v, under 18 h", at, passed, want)
+	}
+}
+
 // Without a correction a recheck plans nothing again: one plan is logged per run, and the config isn't read again, so a
 // read that fails then can't lose the run.
 func TestSchedulerRecheckKeepsThePlan(t *testing.T) {
