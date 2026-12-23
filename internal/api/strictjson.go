@@ -72,6 +72,9 @@ func readBody(stopping context.Context, w http.ResponseWriter, body io.ReadClose
 		<-interrupted // it must not touch the connection after the handler
 		return nil, fmt.Errorf("api: shutting down: %w", errs.ErrUnavailable)
 	}
+	// net/http counts the time to answer from the end of the headers: a slow body would have used it up. A writer without
+	// deadlines (a test's recorder) has none to move.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(WriteTimeout))
 	return data, err
 }
 
