@@ -157,7 +157,8 @@ export function SettingsPage() {
   const [held, setHeld] = useState<{ at: number; key: string } | null>(null);
   if (login.isSuccess && held?.at !== login.submittedAt) setHeld({ at: login.submittedAt, key });
   if (section !== undefined && !KNOWN.has(section)) return <NotFoundPage />;
-  if (session.isPending || session.isError) {
+  // Only without an answer yet: a failed background check keeps the page and what was typed into it.
+  if (session.isPending || session.isLoadingError) {
     return (
       <Page title="Settings">
         {session.isPending ? (
