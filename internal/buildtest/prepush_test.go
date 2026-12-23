@@ -32,6 +32,7 @@ type prePush struct {
 	cache        string // XDG_CACHE_HOME: the hook's worktrees go into its cassetta/
 	hooks        string
 	env          []string
+	stdout       *os.File // the hook's output, when started; nil: started.out
 }
 
 func newPrePush(t *testing.T) *prePush {
@@ -369,6 +370,15 @@ func (p *prePush) start(t *testing.T, gate string) *started {
 	t.Helper()
 	p.commit(t, "gate", map[string]string{"gate.sh": "(read -r _ <&3; kill -KILL 0) >/dev/null 2>&1 &\n" +
 		"echo $$ > '" + p.calls + ".pid' && mv '" + p.calls + ".pid' '" + p.calls + ".started'\n" + gate + "\n"})
+	s := p.run(t)
+	waitFor(t, p.calls+".started")
+	s.gate = pidIn(t, p.calls+".started")
+	return s
+}
+
+// run starts the hook for a push of main, in a process group of its own.
+func (p *prePush) run(t *testing.T) *started {
+	t.Helper()
 	inherited, held, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -381,14 +391,15 @@ func (p *prePush) start(t *testing.T, gate string) *started {
 	s.cmd.Env = p.env
 	s.cmd.Stdin = strings.NewReader("refs/heads/main " + head + " refs/heads/main " + strings.Repeat("0", len(head)) + "\n")
 	s.cmd.Stdout, s.cmd.Stderr = &s.out, &s.out
+	if p.stdout != nil {
+		s.cmd.Stdout, s.cmd.Stderr = p.stdout, p.stdout
+	}
 	s.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	s.cmd.ExtraFiles = []*os.File{inherited}
 	startWithSignals(t, s.cmd)
 	_ = inherited.Close()
 	t.Cleanup(func() { _ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL) })
 	go func() { _ = s.cmd.Wait(); close(s.done) }()
-	waitFor(t, p.calls+".started")
-	s.gate = pidIn(t, p.calls+".started")
 	return s
 }
 
@@ -425,7 +436,7 @@ func assertGone(t *testing.T, what string, pid int) {
 func startWithSignals(t *testing.T, cmd *exec.Cmd) {
 	t.Helper()
 	handled := make(chan os.Signal, 1)
-	signal.Notify(handled, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	signal.Notify(handled, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer signal.Stop(handled)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -516,9 +527,11 @@ func TestPrePushCleansUpAfterASignal(t *testing.T) {
 		{"TERM", syscall.SIGTERM, 0, 143, false},
 		{"HUP", syscall.SIGHUP, 0, 129, false},
 		{"HUP, the tests run under nohup", syscall.SIGHUP, 0, 129, true},
+		{"QUIT", syscall.SIGQUIT, 0, 131, false},
 		{"INT then INT", syscall.SIGINT, syscall.SIGINT, 130, false},
 		{"INT then TERM", syscall.SIGINT, syscall.SIGTERM, 130, false},
 		{"INT then HUP", syscall.SIGINT, syscall.SIGHUP, 130, false},
+		{"INT then QUIT", syscall.SIGINT, syscall.SIGQUIT, 130, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if c.ignored {
@@ -599,6 +612,7 @@ func TestPrePushPassesASignalOnToTheGate(t *testing.T) {
 		{"INT", syscall.SIGINT, "exec sleep 60", 130, ""},
 		{"TERM", syscall.SIGTERM, "exec sleep 60", 143, ""},
 		{"HUP", syscall.SIGHUP, "exec sleep 60", 129, ""},
+		{"QUIT", syscall.SIGQUIT, "exec sleep 60", 131, ""},
 		{"a gate that cleans up", syscall.SIGINT, "trap 'sleep 0.5; echo cleaned > OUT; exit 1' INT" + loop, 130, "cleaned\n"},
 		{"a gate that ignores it", syscall.SIGINT, "trap '' INT TERM" + loop, 130, ""},
 	} {
@@ -727,14 +741,174 @@ func TestPrePushKeepsTheNewestTenLogs(t *testing.T) {
 	}
 }
 
+// TestPrePushKeepsTheNewLogOverLaterDatedOnes: the clock ran ahead when the kept logs were made.
+func TestPrePushKeepsTheNewLogOverLaterDatedOnes(t *testing.T) {
+	p := newPrePush(t)
+	for i := range 11 {
+		writeIn(t, p.cache, filepath.Join("cassetta", "logs", fmt.Sprintf("pre-push-209901%02dT000000Z-abc-1.log", i+1)), []byte("x\n"))
+	}
+	p.commit(t, "break", map[string]string{"BROKEN": "x\n"})
+	out, err := p.push(t, "main")
+	if err == nil {
+		t.Fatalf("the push went out:\n%s", out)
+	}
+	logs := p.logs(t)
+	if len(logs) != 10 || strings.Contains(logs[0], "-2099") || !strings.Contains(out, logs[0]) {
+		t.Errorf("logs %v, want ten, the new one among them\n%s", logs, out)
+	}
+}
+
+// TestPrePushWaitsForItsReader: someone who reads the output in a pager reads slower than the gate writes. Nothing of it is
+// lost, neither shown nor in the log.
+func TestPrePushWaitsForItsReader(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close() }()
+	// More than the pipe to the reader holds and less than two of them: what another pipe could still hold.
+	full := 0
+	for chunk := make([]byte, 512); ; full += len(chunk) {
+		_ = w.SetWriteDeadline(time.Now().Add(100 * time.Millisecond))
+		if _, err := w.Write(chunk); err != nil {
+			break
+		}
+	}
+	if _, err := io.ReadFull(r, make([]byte, full)); err != nil {
+		t.Fatal(err)
+	}
+	lines := full * 3 / 2 / 64
+	var want strings.Builder
+	for i := range lines {
+		fmt.Fprintf(&want, "%063d\n", i)
+	}
+	p := newPrePush(t)
+	p.stdout = w
+	s := p.start(t, "i=0; while [ $i -lt "+strconv.Itoa(lines)+" ]; do printf '%063d\\n' $i; i=$((i+1)); done\nexit 7")
+	_ = w.Close()
+	assertGone(t, "the gate", s.gate)
+	select {
+	case <-s.done:
+		t.Error("the hook ended before its output was read")
+	case <-time.After(3 * time.Second): // longer than the hook waits for anything
+	}
+	shown, err := io.ReadAll(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.wait(t); got != 7 {
+		t.Errorf("exit code %d, want 7", got)
+	}
+	if !strings.Contains(string(shown), want.String()) {
+		t.Errorf("%d bytes shown, the gate's %d are not all among them", len(shown), want.Len())
+	}
+	logs := p.logs(t)
+	if len(logs) != 1 {
+		t.Fatalf("logs %v, want one", logs)
+	}
+	if data, err := os.ReadFile(logs[0]); err != nil || string(data) != want.String() {
+		t.Errorf("the log has %d bytes (%v), want the gate's %d", len(data), err, want.Len())
+	}
+	p.assertCleanedUp(t)
+}
+
+// TestPrePushSaysThatALogIsIncomplete: as on a disk that fills up, where tee writes a part, goes on and fails at the end.
+func TestPrePushSaysThatALogIsIncomplete(t *testing.T) {
+	p := newPrePush(t)
+	stub := "#!/bin/sh\nread -r line; echo \"$line\" >\"$1\"; cat >/dev/null\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(p.calls), "tee"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
+		t.Fatal(err)
+	}
+	s := p.start(t, "echo one\necho two\nexit 7")
+	if got := s.wait(t); got != 7 {
+		t.Errorf("exit code %d, want 7", got)
+	}
+	if out := s.out.String(); strings.Contains(out, "the whole output") || !strings.Contains(out, "incomplete") {
+		t.Errorf("the hook doesn't say that the log is incomplete:\n%s", out)
+	}
+	p.assertCleanedUp(t)
+}
+
+// TestPrePushEndsWhenItCannotEndTheLog: nothing can be made or renamed beside the log any more, as on a full disk.
+func TestPrePushEndsWhenItCannotEndTheLog(t *testing.T) {
+	p := newPrePush(t)
+	s := p.start(t, "own=$(git rev-parse --absolute-git-dir)\nchmod 500 \"$own\"\necho \"$own\"\nexit 7")
+	got := s.wait(t)
+	dirs, err := filepath.Glob(filepath.Join(p.repo, ".git", "worktrees", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range dirs {
+		if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // a directory: the test's own can be deleted again
+			t.Error(err)
+		}
+	}
+	if got != 7 {
+		t.Errorf("exit code %d, want 7\n%s", got, s.out.String())
+	}
+}
+
+// TestPrePushInterruptedWithoutJobControl: a signal can come while the hook has job control on, to start the gate. What it runs
+// from then on stays in its own process group: with job control bash would hand the terminal to each command and take it
+// back, from the shell that has it by then. The hook here is a copy that sends itself the signal at that point, and the stub
+// sleep, which the hook waits with, reports its process group.
+func TestPrePushInterruptedWithoutJobControl(t *testing.T) {
+	p := newPrePush(t)
+	hook, err := os.ReadFile(filepath.Join(p.hooks, "pre-push"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ready, groups := p.calls+".ready", p.calls+".groups"
+	const off, run = "\n    set +m\n", "exec make check"
+	text := string(hook)
+	if strings.Count(text, off) != 1 || strings.Count(text, run) != 1 {
+		t.Fatal("the hook has changed: this test needs its one `set +m` in main and its one `exec make check`")
+	}
+	text = strings.Replace(text, off, "\n    until [ -e '"+ready+"' ]; do :; done; kill -INT $$"+off, 1)
+	text = strings.Replace(text, run, "trap '' INT; : >'"+ready+"'; sleep 1; exec true", 1)
+	if err := os.Remove(filepath.Join(p.hooks, "pre-push")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.hooks, "pre-push"), []byte(text), 0o700); err != nil { //nolint:gosec // an executable copy of the hook
+		t.Fatal(err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sleep, err := exec.LookPath("sleep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stub := "#!/bin/sh\n[ \"$1\" != 0.1 ] || SLEEP_GROUPS='" + groups + "' '" + self + "'\nexec '" + sleep + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(filepath.Dir(p.calls), "sleep"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
+		t.Fatal(err)
+	}
+	s := p.run(t)
+	if got := s.wait(t); got != 130 {
+		t.Errorf("exit code %d, want 130\n%s", got, s.out.String())
+	}
+	data, err := os.ReadFile(groups) //nolint:gosec // in the test's temp dir
+	if err != nil {
+		t.Fatalf("the hook didn't wait for the gate: this tests nothing (%v)", err)
+	}
+	for _, g := range strings.Fields(string(data)) {
+		if g != strconv.Itoa(s.cmd.Process.Pid) {
+			t.Errorf("a command ran in the process group %s, want the hook's, %d", g, s.cmd.Process.Pid)
+		}
+	}
+	p.assertCleanedUp(t)
+}
+
 // TestPrePushWithoutALog: a log that can't be written or kept changes nothing about the push.
 func TestPrePushWithoutALog(t *testing.T) {
+	shown := map[string]string{"can't be kept": "the gate ran", "can't be written": "tee: no space left"}
 	for name, broken := range map[string]func(t *testing.T, p *prePush){
 		"can't be kept": func(t *testing.T, p *prePush) { // a file where the directory should be
 			writeIn(t, p.cache, filepath.Join("cassetta", "logs"), []byte("x\n"))
 		},
-		"can't be written": func(t *testing.T, p *prePush) { // as tee on a full disk: it goes on and fails at the end
-			stub := "#!/bin/sh\ncat\nexit 1\n"
+		"can't be written": func(t *testing.T, p *prePush) { // as tee on a full disk: it reads on and fails at the end
+			stub := "#!/bin/sh\ncat >/dev/null\necho 'tee: no space left' >&2\nexit 1\n"
 			if err := os.WriteFile(filepath.Join(filepath.Dir(p.calls), "tee"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
 				t.Fatal(err)
 			}
@@ -745,7 +919,7 @@ func TestPrePushWithoutALog(t *testing.T) {
 				p := newPrePush(t)
 				broken(t, p)
 				s := p.start(t, "echo the gate ran\nexit "+strconv.Itoa(want))
-				if got := s.wait(t); got != want || !strings.Contains(s.out.String(), "the gate ran") {
+				if got := s.wait(t); got != want || !strings.Contains(s.out.String(), shown[name]) {
 					t.Errorf("exit code %d, want %d\n%s", got, want, s.out.String())
 				}
 				p.assertCleanedUp(t)
@@ -936,8 +1110,8 @@ func TestPrePushRemovesAKilledHooksWorktree(t *testing.T) {
 			p := newPrePush(t)
 			s := p.start(t, "sleep 60")
 			s.signal(t, syscall.SIGKILL)
-			_ = syscall.Kill(-s.gate, syscall.SIGKILL)
 			s.wait(t)
+			assertGone(t, "the gate's process group", -s.gate)
 			dir := p.makeDirs(t)[0]
 			if _, err := os.Stat(dir); err != nil {
 				t.Fatalf("the killed hook's worktree: %v", err)

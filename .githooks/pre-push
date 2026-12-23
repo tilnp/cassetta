@@ -17,14 +17,15 @@ cleanup() {
   # The directory first: git refuses to remove a half-deleted worktree, but drops the entry of a missing one. Never
   # git worktree prune, which drops the entry of every missing worktree, the developer's on an unmounted drive too.
   (
-    trap '' INT TERM HUP
+    trap '' INT TERM HUP QUIT
     rm -rf "$work" || echo "pre-push: some of $work could not be deleted" >&2
     git -C "$checkout" worktree remove --force --force "$work" >/dev/null 2>&1 || true # twice: a locked one too
   )
   work=""
 }
 
-gate="" # make check's process and its process group while they are there; "starting" until the id is known
+gate=""    # make check's process and its process group while they are there
+watcher="" # the process that ends the gate when the hook is killed (watch_hook)
 
 # until_gone TENTHS ID waits until the process, or the process group by its negative id, is gone; fails after that time.
 until_gone() {
@@ -38,56 +39,102 @@ until_gone() {
 
 # end_gate ends what is left in the gate's process group: nothing may outlive the push or hold its output open.
 end_gate() {
-  [ -n "$gate" ] || return 0
-  kill -TERM -- "-$gate" 2>/dev/null || true
-  until_gone 20 "-$gate" || kill -KILL -- "-$gate" 2>/dev/null || true
-  gate=""
+  if [ -n "$gate" ]; then
+    kill -TERM -- "-$gate" 2>/dev/null || true
+    until_gone 20 "-$gate" || kill -KILL -- "-$gate" 2>/dev/null || true
+    gate=""
+  fi
+  if [ -n "$watcher" ]; then
+    kill -KILL -- "-$watcher" 2>/dev/null || true
+    wait "$watcher" 2>/dev/null || true
+    watcher=""
+  fi
 }
 
-tee="" # the process that shows the gate's output and writes it to the log
+# watch_hook ends the gate when the hook is gone without having done it: killed with SIGKILL. The next push removes the rest.
+watch_hook() {
+  while kill -0 $$ 2>/dev/null; do sleep 1; done
+  end_gate
+  end_log || true
+}
 
-# end_log waits for tee, which ends with the last process that can write to the gate's output. One that left the gate's
-# group (a session of its own) can still hold it open: tee gets 2 s. By the job list, so also one whose id isn't in $tee yet.
-end_log() {
-  local id
-  for id in $(jobs -p); do
-    until_gone 20 "$id" || kill -KILL "$id" 2>/dev/null || true
-    wait "$id" 2>/dev/null || true
+own="" # git's own directory of the worktree, which goes with it: the running gate's pipe and log are in it, not in the
+# worktree, where make check would find them
+tee=""   # the process that writes the gate's output to the log
+shown="" # the process that shows the log as it grows (show_log)
+
+# show_log shows the log until end_log has ended it and all of it is shown, or until the hook is gone. It reads the file, not
+# the gate's pipe: however slowly someone reads the push's output (a pager), the gate and its log don't wait.
+show_log() {
+  local ended=""
+  exec 7<"$own/log"
+  while [ -z "$ended" ]; do
+    if [ -e "$own/ended" ] || ! kill -0 $$ 2>/dev/null; then ended=1; fi
+    cat <&7
+    [ -n "$ended" ] || sleep 0.2
   done
-  tee=""
 }
 
-# keep_log LOG COMMIT keeps a failed run's log, readable by its owner only, and the nine before it.
+# end_log ends the log and fails if it is incomplete. tee ends with the last process that can write to the gate's output. One
+# that left the gate's group (a session of its own) can still hold it open: tee gets 2 s, enough to write what is there.
+end_log() {
+  local status=0
+  if [ -n "$tee" ]; then
+    if until_gone 20 "$tee"; then
+      wait "$tee" 2>/dev/null || status=$?
+    else
+      kill -KILL -- "-$tee" 2>/dev/null || true
+      wait "$tee" 2>/dev/null || true
+    fi
+    tee=""
+  fi
+  # Tells show_log. By a new name for the pipe, since a full disk may refuse a new file. Never wait for a show_log that
+  # can't be told.
+  if ! mv "$own/output" "$own/ended" 2>/dev/null && [ -n "$shown" ]; then
+    kill -KILL -- "-$shown" 2>/dev/null || true
+  fi
+  return "$status"
+}
+
+# keep_log WHAT LOG COMMIT keeps a failed run's log, readable by its owner only, and the nine latest of the others.
 keep_log() {
-  local dir=$cache/logs kept
-  kept=$dir/pre-push-$(date -u +%Y%m%dT%H%M%SZ)-$2-$$.log
-  if ! { mkdir -p "$dir" && mv "$1" "$kept"; } 2>/dev/null; then
+  local dir=$cache/logs kept log
+  kept=$dir/pre-push-$(date -u +%Y%m%dT%H%M%SZ)-$3-$$.log
+  if ! { mkdir -p "$dir" && mv "$2" "$kept"; } 2>/dev/null; then
     echo "pre-push: the log could not be kept in $dir" >&2
     return 0
   fi
-  echo "pre-push: the whole output is in $kept" >&2
-  set -- "$dir"/pre-push-*.log # sorted by name, so by time
-  while [ $# -gt 10 ]; do
+  echo "pre-push: $1 is in $kept" >&2
+  set --
+  for log in "$dir"/pre-push-*.log; do # sorted by name, so by time
+    if [ "$log" != "$kept" ]; then set -- "$@" "$log"; fi
+  done
+  while [ $# -gt 9 ]; do
     rm -f -- "$1" || true
     shift
   done
 }
 
+starting="" # the job being started (tee, gate, watcher or shown), whose id its variable may not have yet
+
 # interrupted SIGNAL STATUS passes the signal on, since the terminal's Ctrl-C reaches only the hook: the gate has a process
 # group of its own. make check gets 5 s to stop: Playwright ends its browsers and servers.
 interrupted() {
-  trap "" INT TERM HUP
-  if [ "$gate" = starting ]; then # between the job's start and the line that reads its id
-    gate=$(jobs -p)
-    gate=${gate##*$'\n'}
-    if [ "$gate" = "$tee" ]; then gate=""; fi # not started yet
+  local id
+  trap "" INT TERM HUP QUIT
+  set +m # it may come while the jobs are started: the commands below stay in the hook's group
+  if [ -n "$starting" ]; then
+    id=$(jobs -p)
+    id=${id##*$'\n'} # the latest
+    if [[ " $tee $gate $watcher $shown " != *" $id "* ]]; then printf -v "$starting" %s "$id"; fi
   fi
   if [ -n "$gate" ]; then
     kill "-$1" -- "-$gate" 2>/dev/null || true
     until_gone 50 "$gate" || true
     end_gate
   fi
-  end_log
+  if [ -n "$own" ]; then end_log || true; fi
+  if [ -n "$shown" ]; then until_gone 20 "$shown" || kill -KILL -- "-$shown" 2>/dev/null || true; fi
   exit "$2"
 }
 
@@ -137,16 +184,17 @@ main() {
   # at this one.
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
   checkout=$PWD
-  trap 'trap "" INT TERM HUP; cleanup' EXIT
+  trap 'trap "" INT TERM HUP QUIT; cleanup' EXIT
   trap 'interrupted INT 130' INT
   trap 'interrupted TERM 143' TERM
   trap 'interrupted HUP 129' HUP
+  trap 'interrupted QUIT 131' QUIT
 
   # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>". A deletion's local
   # object is all zeros: nothing to check. A commit pushed under several names is checked once. The local object is the
   # third field from the end: the local ref is the source as it was given, which may hold spaces ("HEAD^{/a message}").
   # tips is a list of object ids in a string: bash 3.2 (macOS) refuses to expand an empty array under set -u.
-  local tips="" line tip short status own
+  local tips="" line tip short status output
   while IFS= read -r line; do
     tip=${line% * *}
     tip=${tip##* }
@@ -175,30 +223,39 @@ main() {
     reuse_deps web "$tip"
     reuse_deps e2e "$tip"
     echo "pre-push: make check on $short in a clean checkout ($work)"
-    # The output goes through a pipe to tee, which shows it as it comes and writes the log. Both are in git's own directory
-    # of the worktree, which goes with it: not in the worktree, where make check would find them. tee ignores the signals:
-    # the terminal's Ctrl-C reaches it, and make check still has something to say.
     own=$(git -C "$work" rev-parse --absolute-git-dir)
-    mkfifo "$own/output"
-    (trap '' INT TERM HUP; umask 077; exec tee "$own/log" <"$own/output") &
-    tee=$!
-    # In the background with job control (set -m), which gives it a process group of its own: what it leaves behind can be
-    # ended, and a signal ends the wait at once. No keyboard: a background job that reads the terminal would be stopped.
-    status=0
-    gate=starting
+    (umask 077; mkfifo "$own/output"; : >"$own/log")
+    # In the background with job control (set -m), which gives each a process group of its own: what the gate leaves behind
+    # can be ended, a signal ends the wait at once, and the terminal's Ctrl-C reaches only the hook. No keyboard: a
+    # background job that reads the terminal would be stopped.
+    status=0 output="the whole output"
     set -m
+    starting=tee
+    tee "$own/log" <"$own/output" >/dev/null &
+    tee=$!
+    starting=gate
     (cd "$work" && exec make check) </dev/null >"$own/output" 2>&1 &
     gate=$!
+    starting=watcher
+    watch_hook </dev/null >/dev/null 2>&1 &
+    watcher=$!
+    starting=shown
+    show_log </dev/null &
+    shown=$!
+    starting=""
     set +m
     wait "$gate" || status=$?
     end_gate
-    end_log
+    end_log || output="the output, incomplete,"
+    wait "$shown" 2>/dev/null || true
+    shown=""
     if [ "$status" -ne 0 ]; then
       echo "pre-push: make check failed on $short; the push is blocked (see above)" >&2
-      keep_log "$own/log" "$short"
+      keep_log "$output" "$own/log" "$short"
       exit "$status"
     fi
     cleanup
+    own=""
   done
 }
 
