@@ -21,6 +21,7 @@ import (
 // cp fails; else it exits 1 and names the variable. The run with the hash (-e) fails, which ends the script after the
 // refusal check; unhealthy: it starts, but its health check fails. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
 // only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
+// FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there.
 const fakeDocker = `#!/usr/bin/env bash
 args=" $* "
 container() { # the container of create and run: --name, else cid
@@ -47,7 +48,9 @@ case "$1" in
       [ "$FAKE_DOCKER" = hang ] && exec sleep 600
       echo "CASSETTA_ADMIN_PASSWORD_HASH is required" >&2; exit 1
     fi
-    container "$@"; echo id ;;
+    container "$@"
+    if [ -n "${FAKE_DOCKER_LONG_RUN:-}" ]; then exec "$FAKE_DOCKER_LONG_RUN"; fi
+    echo id ;;
   inspect)
     case "$args" in
       *State.Health.Status*) echo unhealthy ;;
@@ -60,12 +63,25 @@ case "$1" in
 esac
 `
 
-// TestMain: the fake docker's rm runs this binary as slowRM.
+// TestMain: the fake docker runs this binary as longRun, then as slowRM.
 func TestMain(m *testing.M) {
+	if started := os.Getenv("LONG_RUN_STARTED"); started != "" {
+		if _, err := os.Stat(started); err != nil {
+			longRun(started)
+			os.Exit(1)
+		}
+	}
 	if started := os.Getenv("SLOW_RM_STARTED"); started != "" {
 		os.Exit(slowRM(started))
 	}
 	os.Exit(m.Run())
+}
+
+// longRun is a docker run that takes long: it makes the file, then waits for a signal, which ends it.
+func longRun(started string) {
+	if err := os.WriteFile(started, nil, 0o600); err == nil {
+		time.Sleep(time.Minute)
+	}
 }
 
 // slowRM is the start of a docker rm: it makes the file, then takes half a second. As the real client does, it stops on
@@ -162,8 +178,10 @@ func assertNoContainers(t *testing.T, state string) {
 	}
 }
 
-// TestDockerTestCleansUpAfterASignal: Ctrl-C, SIGTERM or a closed terminal while a container runs removes it and its
-// volume, and a second signal during that cleanup doesn't cut it short.
+// TestDockerTestCleansUpAfterASignal: Ctrl-C, SIGTERM or a closed terminal while a container is there removes it and its
+// volume, and a second signal during that cleanup doesn't cut it short. The first one is sent while a command surely runs:
+// bash loses a SIGINT that arrives while it starts one (the new process swallows it and ends normally, so bash skips its
+// trap), which failed one run in eighty under load.
 func TestDockerTestCleansUpAfterASignal(t *testing.T) {
 	for _, c := range []struct {
 		name          string
@@ -177,16 +195,20 @@ func TestDockerTestCleansUpAfterASignal(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
-			cleaning := filepath.Join(t.TempDir(), "cleaning")
+			running, cleaning := filepath.Join(t.TempDir(), "running"), filepath.Join(t.TempDir(), "cleaning")
 			self, err := os.Executable()
 			if err != nil {
 				t.Fatal(err)
 			}
-			cmd, state := dockerTest(ctx, t, "hang", "FAKE_DOCKER_SLOW_RM="+self, "SLOW_RM_STARTED="+cleaning)
+			cmd, state := dockerTest(ctx, t, "hang", "FAKE_DOCKER_LONG_RUN="+self, "LONG_RUN_STARTED="+running,
+				"FAKE_DOCKER_SLOW_RM="+self, "SLOW_RM_STARTED="+cleaning)
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out
 			startWithSignals(t, cmd)
-			waitFor(t, filepath.Join(state, "cassetta-docker-test-"+strconv.Itoa(cmd.Process.Pid)+"-refusal.volume"))
+			waitFor(t, running)
+			if _, err := os.Stat(filepath.Join(state, "cassetta-docker-test-"+strconv.Itoa(cmd.Process.Pid)+"-refusal.volume")); err != nil {
+				t.Error(err)
+			}
 			for i, sig := range []syscall.Signal{c.first, c.second} {
 				if i == 1 {
 					waitFor(t, cleaning)
