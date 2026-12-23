@@ -23,6 +23,42 @@ cleanup() {
   work=""
 }
 
+gate="" # make check's process and its process group while they are there; "starting" until the id is known
+
+# until_gone TENTHS ID waits until the process, or the process group by its negative id, is gone; fails after that time.
+until_gone() {
+  local i=0
+  while kill -0 -- "$2" 2>/dev/null; do
+    [ "$i" -lt "$1" ] || return 1
+    i=$((i + 1))
+    sleep 0.1
+  done
+}
+
+# end_gate ends what is left in the gate's process group: nothing may outlive the push or hold its output open.
+end_gate() {
+  [ -n "$gate" ] || return 0
+  kill -TERM -- "-$gate" 2>/dev/null || true
+  until_gone 20 "-$gate" || kill -KILL -- "-$gate" 2>/dev/null || true
+  gate=""
+}
+
+# interrupted SIGNAL STATUS passes the signal on, since the terminal's Ctrl-C reaches only the hook: the gate has a process
+# group of its own. make check gets 5 s to stop: Playwright ends its browsers and servers.
+interrupted() {
+  trap "" INT TERM HUP
+  if [ "$gate" = starting ]; then # between the job's start and the line that reads its id
+    gate=$(jobs -p)
+    gate=${gate##*$'\n'}
+  fi
+  if [ -n "$gate" ]; then
+    kill "-$1" -- "-$gate" 2>/dev/null || true
+    until_gone 50 "$gate" || true
+    end_gate
+  fi
+  exit "$2"
+}
+
 # sweep removes the worktrees of this repository's hooks that were killed (SIGKILL, a power cut), which nothing cleaned
 # up: the directory name holds the hook's process id, and a hook that still runs keeps its own. Should another process
 # have that id by now, a later push removes it. Both git's entries and the cache directory are gone through: an entry can
@@ -70,15 +106,15 @@ main() {
   unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
   checkout=$PWD
   trap 'trap "" INT TERM HUP; cleanup' EXIT
-  trap 'trap "" INT TERM HUP; exit 130' INT
-  trap 'trap "" INT TERM HUP; exit 143' TERM
-  trap 'trap "" INT TERM HUP; exit 129' HUP
+  trap 'interrupted INT 130' INT
+  trap 'interrupted TERM 143' TERM
+  trap 'interrupted HUP 129' HUP
 
   # stdin: one line per pushed ref, "<local ref> <local object> <remote ref> <remote object>". A deletion's local
   # object is all zeros: nothing to check. A commit pushed under several names is checked once. The local object is the
   # third field from the end: the local ref is the source as it was given, which may hold spaces ("HEAD^{/a message}").
   # tips is a list of object ids in a string: bash 3.2 (macOS) refuses to expand an empty array under set -u.
-  local tips="" line tip short cache
+  local tips="" line tip short cache status
   while IFS= read -r line; do
     tip=${line% * *}
     tip=${tip##* }
@@ -107,9 +143,19 @@ main() {
     reuse_deps web "$tip"
     reuse_deps e2e "$tip"
     echo "pre-push: make check on $short in a clean checkout ($work)"
-    if ! (cd "$work" && make check); then
+    # In the background with job control (set -m), which gives it a process group of its own: what it leaves behind can be
+    # ended, and a signal ends the wait at once. No keyboard: a background job that reads the terminal would be stopped.
+    status=0
+    gate=starting
+    set -m
+    (cd "$work" && exec make check) </dev/null &
+    gate=$!
+    set +m
+    wait "$gate" || status=$?
+    end_gate
+    if [ "$status" -ne 0 ]; then
       echo "pre-push: make check failed on $short; the push is blocked (see above)" >&2
-      exit 1
+      exit "$status"
     fi
     cleanup
   done

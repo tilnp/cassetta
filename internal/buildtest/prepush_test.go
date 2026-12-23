@@ -317,18 +317,19 @@ func TestPrePushChecksThePushedCommits(t *testing.T) {
 // started is the hook run by itself, as git push runs it, in a process group of its own.
 type started struct {
 	cmd  *exec.Cmd
+	gate int // the gate's process, which leads a process group of its own
 	out  bytes.Buffer
 	done chan struct{} // closed when it has exited
 }
 
 // start runs the hook for a push of main and waits until its make check runs: gate.sh is committed as the gate, after
-// a line that tells it has started. The gate ends with this process, however that ends: it inherits the read end of a
-// pipe (file descriptor 3) whose write end only this process holds, and a background reader kills the hook's process
-// group when that closes. Its output goes nowhere: with the hook's, waiting for the hook would wait for it too.
+// a line that tells it has started and its process id. The gate ends with this process, however that ends: it inherits the
+// read end of a pipe (file descriptor 3) whose write end only this process holds, and a background reader kills the
+// gate's process group when that closes. Its output goes nowhere: with the hook's, waiting for the hook would wait for it too.
 func (p *prePush) start(t *testing.T, gate string) *started {
 	t.Helper()
 	p.commit(t, "gate", map[string]string{"gate.sh": "(read -r _ <&3; kill -KILL 0) >/dev/null 2>&1 &\n" +
-		"echo started > '" + p.calls + ".started'\n" + gate + "\n"})
+		"echo $$ > '" + p.calls + ".pid' && mv '" + p.calls + ".pid' '" + p.calls + ".started'\n" + gate + "\n"})
 	inherited, held, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +349,35 @@ func (p *prePush) start(t *testing.T, gate string) *started {
 	t.Cleanup(func() { _ = syscall.Kill(-s.cmd.Process.Pid, syscall.SIGKILL) })
 	go func() { _ = s.cmd.Wait(); close(s.done) }()
 	waitFor(t, p.calls+".started")
+	s.gate = pidIn(t, p.calls+".started")
 	return s
+}
+
+// pidIn reads the process id a gate wrote into the file.
+func pidIn(t *testing.T, path string) int {
+	t.Helper()
+	data, err := os.ReadFile(path) //nolint:gosec // in the test's temp dir
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || pid <= 1 {
+		t.Fatalf("process id %q in %s: %v", data, path, err)
+	}
+	return pid
+}
+
+// assertGone waits for the end of a process, or of a process group by its negative id: one that was killed is there until
+// its new parent has collected it.
+func assertGone(t *testing.T, what string, pid int) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Errorf("%s is still there", what)
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			return
+		}
+	}
 }
 
 // startWithSignals starts cmd with the default action for the signals the tests send it. A signal that is ignored when
@@ -477,6 +506,80 @@ func TestPrePushCleansUpAfterASignal(t *testing.T) {
 			}
 			if got := s.wait(t); got != c.want {
 				t.Errorf("exit code %d, want %d\n%s", got, c.want, s.out.String())
+			}
+			p.assertCleanedUp(t)
+		})
+	}
+}
+
+// TestPrePushEndsWhatTheGateLeaves: a process that make check leaves behind, here one that holds its output open, ends with
+// it, so the push neither waits for it nor leaves it running. The hook returns make check's status.
+func TestPrePushEndsWhatTheGateLeaves(t *testing.T) {
+	const ignoresTERM = `sh -c 'trap "" TERM; echo > "$0"; while :; do sleep 1; done' READY &
+echo $! > LEFT
+while [ ! -e READY ]; do sleep 0.05; done
+`
+	for _, c := range []struct {
+		name, gate string // LEFT gets the child's process id, READY is there once the child ignores the signal
+		want       int
+	}{
+		{"a passing check", "sleep 60 &\necho $! > LEFT\n", 0},
+		{"a failing check", "sleep 60 &\necho $! > LEFT\n", 7},
+		{"a child that ignores TERM", ignoresTERM, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newPrePush(t)
+			left := p.calls + ".left"
+			start := time.Now()
+			gate := strings.NewReplacer("LEFT", "'"+left+"'", "READY", "'"+p.calls+".ready'").Replace(c.gate)
+			s := p.start(t, gate+"exit "+strconv.Itoa(c.want))
+			if got := s.wait(t); got != c.want {
+				t.Errorf("exit code %d, want %d\n%s", got, c.want, s.out.String())
+			}
+			if took := time.Since(start); took > 10*time.Second {
+				t.Errorf("the push took %v", took)
+			}
+			assertGone(t, "the child", pidIn(t, left))
+			assertGone(t, "the gate's process group", -s.gate)
+			p.assertCleanedUp(t)
+		})
+	}
+}
+
+// TestPrePushPassesASignalOnToTheGate: the gate has a process group of its own, so the terminal's Ctrl-C reaches only the
+// hook, which passes the signal on and waits for the gate, but not for ever.
+func TestPrePushPassesASignalOnToTheGate(t *testing.T) {
+	const loop = "\necho > READY\nwhile :; do sleep 0.05; done"
+	for _, c := range []struct {
+		name string
+		sig  syscall.Signal
+		gate string // READY is there once its trap is set, OUT is a file it may write to
+		want int
+		out  string
+	}{
+		{"INT", syscall.SIGINT, "exec sleep 60", 130, ""},
+		{"TERM", syscall.SIGTERM, "exec sleep 60", 143, ""},
+		{"HUP", syscall.SIGHUP, "exec sleep 60", 129, ""},
+		{"a gate that cleans up", syscall.SIGINT, "trap 'sleep 0.5; echo cleaned > OUT; exit 1' INT" + loop, 130, "cleaned\n"},
+		{"a gate that ignores it", syscall.SIGINT, "trap '' INT TERM" + loop, 130, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := newPrePush(t)
+			out, ready := p.calls+".out", p.calls+".ready"
+			s := p.start(t, strings.NewReplacer("OUT", "'"+out+"'", "READY", "'"+ready+"'").Replace(c.gate))
+			if strings.Contains(c.gate, "READY") {
+				waitFor(t, ready)
+			}
+			if pgid, err := syscall.Getpgid(s.gate); err != nil || pgid != s.gate {
+				t.Errorf("the gate's process group %d (%v), want its own, %d", pgid, err, s.gate)
+			}
+			s.signal(t, c.sig)
+			if got := s.wait(t); got != c.want {
+				t.Errorf("exit code %d, want %d\n%s", got, c.want, s.out.String())
+			}
+			assertGone(t, "the gate's process group", -s.gate)
+			if got, _ := os.ReadFile(out); string(got) != c.out {
+				t.Errorf("the gate wrote %q, want %q", got, c.out)
 			}
 			p.assertCleanedUp(t)
 		})
@@ -644,6 +747,7 @@ func TestPrePushRemovesAKilledHooksWorktree(t *testing.T) {
 			p := newPrePush(t)
 			s := p.start(t, "sleep 60")
 			s.signal(t, syscall.SIGKILL)
+			_ = syscall.Kill(-s.gate, syscall.SIGKILL)
 			s.wait(t)
 			dir := p.makeDirs(t)[0]
 			if _, err := os.Stat(dir); err != nil {
