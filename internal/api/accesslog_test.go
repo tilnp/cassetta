@@ -2,7 +2,9 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -143,5 +145,70 @@ func TestAccessLogCompletedRequestIsNotAborted(t *testing.T) {
 	serve(t, h, newReq(t, http.MethodGet, "/", nil))
 	if l := logLines(t, &buf)[0]; l["aborted"] != nil {
 		t.Fatalf("log line = %v, want no aborted field", l)
+	}
+}
+
+// A method is any token of up to about 1 MiB, the client's to choose: every log line that names it has it only when it is a
+// standard one, else "other" (ADR-0020).
+func TestLogsNameOnlyKnownMethods(t *testing.T) {
+	hangUp := func(r *http.Request) *http.Request {
+		ctx, cancel := context.WithCancel(r.Context())
+		cancel()
+		return r.WithContext(ctx)
+	}
+	same := func(r *http.Request) *http.Request { return r }
+	for name, c := range map[string]struct {
+		msg     string
+		request func(*http.Request) *http.Request
+		h       func(*api.ErrorWriter) http.HandlerFunc
+	}{
+		"access log": {"request", same, func(*api.ErrorWriter) http.HandlerFunc {
+			return func(http.ResponseWriter, *http.Request) {}
+		}},
+		"error": {"request failed", same, func(ew *api.ErrorWriter) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) { ew.Write(w, r, errors.New("boom")) }
+		}},
+		"hang-up": {"request canceled by the client", hangUp, func(ew *api.ErrorWriter) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) { ew.Write(w, r, context.Canceled) }
+		}},
+		"failed write": {"response write failed", same, func(ew *api.ErrorWriter) http.HandlerFunc {
+			return func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusOK)
+				ew.Write(w, r, errors.New("broken pipe"))
+			}
+		}},
+		"panic": {"panic", same, func(*api.ErrorWriter) http.HandlerFunc {
+			return func(http.ResponseWriter, *http.Request) { panic("boom") }
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for method, want := range map[string]string{
+				strings.Repeat("SECRET", 1<<20/6): "other", "SECRET": "other", "get": "other",
+				http.MethodGet: "GET", http.MethodPatch: "PATCH", http.MethodConnect: "CONNECT", http.MethodTrace: "TRACE",
+			} {
+				var buf bytes.Buffer
+				logger := testLogger(&buf)
+				ew := api.NewErrorWriter(logger)
+				r := newReq(t, http.MethodGet, "/", nil)
+				r.Method = method
+				func() {
+					defer func() { _ = recover() }() // an aborted request
+					serve(t, api.AccessLog(logger)(api.Recover(ew)(c.h(ew))), c.request(r))
+				}()
+				if strings.Contains(buf.String(), "SECRET") || buf.Len() > 16<<10 {
+					t.Fatalf("the method reached the log (%d bytes)", buf.Len())
+				}
+				named := false
+				for _, l := range logLines(t, &buf) {
+					if l["method"] != want {
+						t.Errorf("%q line: method %v, want %s", l["msg"], l["method"], want)
+					}
+					named = named || l["msg"] == c.msg
+				}
+				if !named {
+					t.Fatalf("no %q line: %s", c.msg, buf.String())
+				}
+			}
+		})
 	}
 }

@@ -53,7 +53,7 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 				}
 				attrs := []slog.Attr{
 					slog.String("requestId", RequestIDFrom(r.Context())),
-					slog.String("method", r.Method),
+					slog.String("method", logMethod(r)),
 					slog.String("route", rt.pattern),
 					slog.Int("status", status),
 					slog.Float64("durationMs", float64(time.Since(start).Microseconds())/1000),
@@ -68,6 +68,18 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 			}()
 			next.ServeHTTP(sw, r.WithContext(context.WithValue(r.Context(), routeKey, rt)))
 		})
+	}
+}
+
+// logMethod is r's method for a log line: a standard one as it is, any other "other". A method is a token of the client's
+// choice, up to the size limit of the headers (ADR-0020).
+func logMethod(r *http.Request) string {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete,
+		http.MethodConnect, http.MethodOptions, http.MethodTrace:
+		return r.Method
+	default:
+		return "other"
 	}
 }
 
