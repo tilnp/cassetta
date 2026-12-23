@@ -177,3 +177,28 @@ func TestSyncsWithoutAServiceAre503(t *testing.T) {
 		}
 	}
 }
+
+// A leap second is a date-time to RFC 3339 but not to Go: it is refused by the validator, which names the field, not by
+// the decoder, which can't.
+func TestALeapSecondNamesItsField(t *testing.T) {
+	f := newSyncFixture(t, lbsync.Options{})
+	for body, want := range map[string]string{
+		`{"mode":"range","from":"2026-12-31T23:59:60Z","to":"2027-01-02T00:00:00Z"}`:      "/from:format",
+		`{"mode":"range","from":"2026-12-30T00:00:00Z","to":"2026-12-31T23:59:60Z"}`:      "/to:format",
+		`{"mode":"range","from":"2027-01-01T00:59:60+01:00","to":"2027-01-02T00:00:00Z"}`: "/from:format",
+		`{"mode":"range","from":"2026-02-30T00:00:00Z","to":"2027-01-02T00:00:00Z"}`:      "/from:format",
+		`{"mode":"range","from":"2026-12-30t00:00:00z","to":"2027-01-02T00:00:00Z"}`:      "/from:format",
+	} {
+		rec := f.post(t, body)
+		if got := problemFields(t, rec); rec.Code != http.StatusBadRequest || len(got) != 1 || got[0] != want {
+			t.Errorf("%s: %d %v, want a 400 %s", body, rec.Code, got, want)
+		}
+		if strings.Contains(rec.Body.String(), "2026-") {
+			t.Errorf("the answer quotes the value: %s", rec.Body)
+		}
+	}
+	if rec := f.post(t, `{"mode":"range","from":"2026-12-30T00:00:00.5+01:00","to":"2026-12-31T23:59:59Z"}`); rec.Code != http.StatusAccepted {
+		t.Errorf("a valid range: %d %s", rec.Code, rec.Body)
+	}
+	f.svc.Wait()
+}

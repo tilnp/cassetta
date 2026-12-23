@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -123,7 +124,8 @@ func (v *Validator) Middleware(next http.Handler) http.Handler {
 				MultiError:         true,
 				ExcludeRequestBody: stream,
 				// Authentication is enforced by the services (ADR-0015), not by the validator.
-				AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
+				AuthenticationFunc:      openapi3filter.NoopAuthenticationFunc,
+				SchemaValidationOptions: []openapi3.SchemaValidationOption{dateTimeFormat},
 			},
 		})
 		if err != nil {
@@ -133,6 +135,19 @@ func (v *Validator) Middleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
+
+// dateTimeFormat checks a date-time as kin-openapi does and also that Go can read it: a leap second (23:59:60) is one that
+// time.Time has no value for, and the generated decoder's error for it names no field.
+var dateTimeFormat = func() openapi3.SchemaValidationOption {
+	pattern := openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringDateTime)
+	return openapi3.WithStringFormatValidator("date-time", openapi3.NewCallbackValidator(func(s string) error {
+		if err := pattern.Validate(s); err != nil {
+			return err
+		}
+		_, err := time.Parse(time.RFC3339, s)
+		return err
+	}))
+}()
 
 // toClientError turns a validation error into a typed error that names fields and rules only. The kin-openapi error
 // is dropped, not wrapped: its text quotes the submitted values, which must not reach even the debug log (ADR-0020).
