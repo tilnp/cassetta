@@ -106,9 +106,11 @@ func (q *Queries) FinishSyncRun(ctx context.Context, arg FinishSyncRunParams) (i
 const lastSync = `-- name: LastSync :one
 SELECT id, account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
   lb_count, local_count, error
-FROM sync_runs WHERE status IN ('ok', 'failed') ORDER BY finished_at DESC, id DESC LIMIT 1
+FROM sync_runs WHERE status IN ('ok', 'failed') ORDER BY id DESC LIMIT 1
 `
 
+// Runs come one at a time, so the highest id finished last; by finished_at, a run made while the host clock was ahead
+// would hide the ones after it.
 func (q *Queries) LastSync(ctx context.Context) (SyncRun, error) {
 	row := q.db.QueryRowContext(ctx, lastSync)
 	var i SyncRun
