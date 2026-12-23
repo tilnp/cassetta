@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); split
   order changed 2026-12-06 (see [Amendment](#amendment-2026-12-06-the-submitted-name-decides)); LB names only
   suggested (see [Amendment](#amendment-2026-12-06-lb-names-are-suggestions)); feat. parts in artist names 2026-12-20
-  (see [Amendment](#amendment-2026-12-20-feat-parts-in-artist-names)), implemented 2026-12-21 (`fix/a5-keys`)
+  (see [Amendment](#amendment-2026-12-20-feat-parts-in-artist-names)), implemented 2026-12-21 (`fix/a5-keys`); white space
+  at separators 2026-12-23 (see [Amendment](#amendment-2026-12-23-white-space-at-separators))
 - **Date:** 2026-12-04
 
 ## Context
@@ -134,3 +135,17 @@ no separator, so it stayed one artist, and hiding Hush still showed a guest the 
   name an unbracketed part runs to the end of its group or of the name, as the " feat. " separator did ("Alpha ft.
   Hush (Live)" is Alpha and "Hush (Live)", not "Alpha (Live)" and Hush); and a separator at the edge of a part's
   name, or ending what is left, still separates ("Alpha feat. Hush, " is Alpha and Hush, not "Hush,").
+
+## Amendment (2026-12-23): white space at separators
+
+Scrobblers copy names from pages that use other white space than the ASCII space, and the identity fold doesn't tell them apart.
+Separators don't either now:
+
+- A space in a separator matches any one white space character (a no-break, thin or ideographic space, a tab).
+- Invisible format characters (Unicode category Cf) inside a separator are skipped: a comma, a zero-width space and a space
+  separate as a comma and a space do.
+- **An invisible character alone separates nothing** (owner decision): "Alpha,Beta" with a zero-width space after the comma is
+  one artist, as it is without it.
+
+The never-split list already compares by identity fold, so "Tyler, The Creator" stays one artist with any of these spaces. The
+key version stays 1 and nothing is recomputed: before v0.1.0 there is no database to keep (ADR-0010).

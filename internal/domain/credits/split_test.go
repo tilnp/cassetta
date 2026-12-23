@@ -50,6 +50,50 @@ func TestSplitSeparators(t *testing.T) {
 	})
 }
 
+// TestSplitSeparatorWhiteSpace: a separator's space is any white space, and invisible characters inside a separator don't
+// count, as in the identity fold; an invisible character alone is no space (ADR-0008, 2026-12-23).
+func TestSplitSeparatorWhiteSpace(t *testing.T) {
+	two := []string{"Alpha", "Beta"}
+	checkSplit(t, credits.DefaultRules(), map[string][]string{
+		"Alpha,\u00a0Beta":                     two, // no-break space
+		"Alpha,\u2009Beta":                     two, // thin space
+		"Alpha,\u3000Beta":                     two, // ideographic space
+		"Alpha,\tBeta":                         two,
+		"Alpha,\u200b Beta":                    two, // zero-width space before the space
+		"Alpha,\u200b\ufeff\u00a0Beta":         two,
+		"Alpha\u00a0feat.\u00a0Beta":           two,
+		"Alpha\u00a0FT.\u2009Beta":             two,
+		"Alpha f\u00adeaturing\u200b Beta":     two, // soft hyphen
+		"Alpha (feat. Beta\u00a0&\u00a0Gamma)": {"Alpha", "Beta", "Gamma"},
+		"Tyler,\u00a0The Creator":              {"Tyler,\u00a0The Creator"},
+		"Tyler,\u200b The Creator, Alpha":      {"Tyler,\u200b The Creator", "Alpha"},
+		// No space at all.
+		"Alpha,\u200bBeta": {"Alpha,\u200bBeta"},
+		"Alpha,Beta":       {"Alpha,Beta"},
+	})
+	// The admin's separator may hold a no-break space itself.
+	checkSplit(t, credits.Rules{Separators: []string{",\u00a0"}}, map[string][]string{"Alpha, Beta": two})
+}
+
+// TestSplitInvisibleRunsBoundedWork: long runs of invisible characters inside what could be a separator are read a bounded
+// number of times.
+func TestSplitInvisibleRunsBoundedWork(t *testing.T) {
+	run := strings.Repeat("\u200b", 100_000)
+	for name, raw := range map[string]string{
+		"one run":    "Alpha," + run + "Beta",
+		"every gap":  "Alpha " + strings.Join(strings.Split("feat.", ""), run) + run + " Beta",
+		"many short": strings.Repeat(" f\u200b\u200b\u200b,\u200b\u200b", 50_000),
+	} {
+		done := make(chan []string, 1)
+		go func() { done <- credits.DefaultRules().Split(raw) }()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s: Split did not finish within 10 s", name)
+		}
+	}
+}
+
 func TestSplitCustomSeparators(t *testing.T) {
 	r := credits.Rules{Separators: []string{" & "}}
 	checkSplit(t, r, map[string][]string{"A & B, C": {"A", "B, C"}})
