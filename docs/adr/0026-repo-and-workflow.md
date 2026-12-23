@@ -1,7 +1,7 @@
 # 0026. Repository and workflow
 
 - **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files, branch rewrites on
-  instruction; 2026-12-20: a milestone over 80 commits is split into several PRs)
+  instruction; 2026-12-20: a milestone over 80 commits is split into several PRs; 2026-12-23: tracking in GitHub issues)
 - **Date:** 2026-12-04
 
 ## Context
@@ -25,7 +25,7 @@ no CI. Deployment setups are personal.
   **draft** PR titled `WIP: …`, with the blocker and the failing check in the handoff; only such a draft may be red.
   A PR marked ready needs a green `make check`.
 - **PRs:** one per milestone by default, opened (or marked ready, if it began as a WIP draft) when the milestone
-  is complete. After that, work on the branch pauses until the owner has reviewed it; the owner merges with **rebase merge** (keeps the green slice commits for bisect); no squash, no merge commits. Work
+  is complete. After that, work on the branch pauses until the owner has reviewed it; the owner merges with **rebase merge** (keeps the green slice commits for bisect); no squash, no merge commits (since 2026-12-23 the repository allows no other method). Work
   continues from the updated `main`.
 - **A milestone over 80 commits is split** (amended 2026-12-20: GitHub rebase-merges at most 100 commits per PR): if
   the milestone would exceed 80 commits, it becomes several PRs, divided by slice and titled "<milestone> (part 1)",
@@ -34,7 +34,12 @@ no CI. Deployment setups are personal.
 - **Fix PRs for review findings** are not milestones: they are separate PRs grouped by area, under the commit limit
   in CLAUDE.md (Workflow).
 - **One session = one unit of work:** one milestone by default. A prompt may name a single TODO item; that session
-  continues on the milestone branch. Each session ends with a handoff in `docs/TODO.md`.
+  continues on the milestone branch. Each session ends with a handoff, a comment on the milestone's GitHub issue
+  (amended 2026-12-23; before, a section in `docs/TODO.md`).
+- **Tracking** (amended 2026-12-23): one GitHub issue per open finding, task or idea, with the labels `bug`, `security`,
+  `feature`, `docs` and `chore`, and one GitHub milestone per iteration. `docs/TODO.md` keeps the plan: the milestones, the
+  slices of the current one and links to the issues. Finished milestones are in `docs/history/`. What must not be public is
+  not filed (ADR-0023).
 - **Local-only files** live in the gitignored `local/` folder: the working plan, machine notes, deploy scripts and
   deploy examples (everyone has their own deploy setup, so none is committed). Secrets live in `.env` (gitignored);
   `.env.example` is committed with placeholders.

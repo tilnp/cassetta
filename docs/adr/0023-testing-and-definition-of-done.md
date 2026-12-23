@@ -1,7 +1,8 @@
 # 0023. Testing and the definition of done
 
-- **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06)) and 2026-12-22 (see
-  [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews))
+- **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06)), 2026-12-22 (see
+  [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews)) and 2026-12-23 (see
+  [Findings](#amendment-2026-12-23-findings-become-github-issues))
 - **Date:** 2026-12-04
 
 ## Context
@@ -89,3 +90,14 @@ also when only minor findings had been fixed. Owner decision, which replaces tha
   fixes for minor findings need only `make check`. A review ends when no such fix is left without its re-review.
 - Only the re-review changes: `/code-review`, `/security-review` where it applies and `make docker-test` stay required
   before a PR.
+
+## Amendment (2026-12-23): findings become GitHub issues
+
+Owner decision, with the move to GitHub issues in R1:
+
+- A finding that is neither fixed nor dropped (below confidence 50, or older than the change) gets a GitHub issue of its own,
+  marked as unverified until a failing test reproduces it. Review results are recorded in the milestone's issue, not in
+  `docs/TODO.md`.
+- **A weakness that a guest or an unauthenticated visitor can exploit is never described in public while unfixed**: not in an
+  issue, a comment, a PR or a tracked file. The owner decides whether it is fixed at once or goes into a private security
+  advisory. One that only the admin can trigger is filed openly.

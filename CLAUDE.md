@@ -14,8 +14,9 @@ TODO into small steps first, each one test → implement → green. Record the s
 - When that unit is done (all slices green, `make check` passes, pushed, docs/TODO.md updated), STOP and end the
   session. The milestone's PR opens when the whole milestone is complete, not after a single TODO item. Do not start
   the next milestone, even if it seems small or obvious.
-- Before stopping, write a short handoff in docs/TODO.md under the unit: what was done, the PR link (if any), what's
-  next, and any open question.
+- Before stopping, write a short handoff as a comment on the unit's GitHub issue (docs/TODO.md links one per milestone):
+  what was done, the PR link (if any), what's next, and any open question. The slices and their ticks stay in
+  docs/TODO.md; a task's details, its handoffs and its review results are in its issue.
 - After opening a milestone's PR, push one final commit that marks the milestone done in docs/TODO.md with the PR
   link; it becomes part of the PR, so the merge carries it to main. The next milestone's branch starts from main
   without a bookkeeping commit.
@@ -31,8 +32,8 @@ TODO into small steps first, each one test → implement → green. Record the s
   name its test and a checkable done criterion, and be small. Fix docs/TODO.md in the first commit before any code.
 - After every green slice: commit, push the branch, and tick the slice's sub-item in docs/TODO.md. Never leave more
   than one slice of work unpushed.
-- When starting or resuming: check the branch, `git status` and the docs/TODO.md handoff, run `make check`, and only
-  then continue with the first unticked slice. If there are uncommitted changes, finish that slice or discard it.
+- When starting or resuming: check the branch, `git status` and the last handoff in the milestone's issue, run
+  `make check`, and only then continue with the first unticked slice. If there are uncommitted changes, finish that slice or discard it.
   Never build on top of work you haven't verified.
 
 ## Bug and code review procedure
@@ -56,8 +57,9 @@ when "enough" bugs were found.
    The reviewer opens every relevant ADR itself, in full; this file's ADR digest is not a substitute.
 3. Coverage manifest: each subagent returns every file it read, and for each file which checklist items it checked.
    Files not read = review not done; re-run for them.
-4. Findings format (one per finding): area, file:line, checklist item, triggering input or sequence, expected vs
-   actual behaviour, severity (critical / major / minor), confidence 0–100. No style or naming opinions.
+4. Findings format (one per finding): area, file:line, checklist item, triggering input or sequence, who can trigger it
+   (unauthenticated / guest / admin / nobody from outside), expected vs actual behaviour, severity (critical / major /
+   minor), confidence 0–100. No style or naming opinions.
 5. Verify: for every finding with confidence ≥ 50, write a failing test that reproduces it. If no test can be made
    to fail, drop the finding as a false positive and note why. Unverified findings are never fixed.
 6. Fix: one finding = one slice: failing test → fix → whole suite + `make check` green → commit. Then search the
@@ -66,8 +68,14 @@ when "enough" bugs were found.
    finding; fixes for minor findings need only `make check`. When it is needed, launch a new `bug-reviewer` subagent
    (fresh context, never the one that found or fixed it) on the changed areas only.
 8. Repeat steps 4–7 on what the re-review finds, until step 7 asks for no further re-review (ADR-0023 defines when a
-   finding is accepted). Record the result (areas, passes, findings, fixed, dropped) in docs/TODO.md under
-   the milestone.
+   finding is accepted). Record the result (areas, passes, findings, fixed, dropped) as a comment on the milestone's
+   issue.
+9. Every finding that is neither fixed nor dropped becomes a GitHub issue of its own (one per finding; search for an
+   existing one first): labels (`bug`, plus `security`, `chore` or `docs` where it fits), file:line, trigger, expected vs
+   actual, severity, confidence, and "unverified" until a test reproduces it.
+   **Exception: a weakness that a guest or an unauthenticated visitor can exploit is never described in public while
+   unfixed**: not in an issue, comment, PR or tracked file. Write it to `local/held-back.md` and tell the owner, who decides:
+   fix it now, or a private security advisory. A weakness only the admin can trigger is filed openly.
 
 ### Checklist (every area)
 
@@ -205,10 +213,10 @@ its input exclusions are in `.graphifyignore`.)
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound only through `internal/outbound` (https, allowlisted host, default port, public address checked after DNS, no env proxy, redirects re-checked); fake servers only in `e2e` builds; no secrets/PII in logs, the method only as a known token (else `other`); a body still being received at a shutdown gets an immediate 503, and an answer whose request body wasn't read to its end closes the connection (read on for at most 0.5 s), and writes still stuck 6 s into a shutdown are cut off; `OPTIONS *` is 200, any other `*` 400; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version + startup jobs done, never LB); `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test; a fresh re-review only after fixes for a critical, major or security finding. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test; a fresh re-review only after fixes for a critical, major or security finding; a finding not fixed becomes a GitHub issue, but a weakness a guest or unauthenticated visitor can exploit is never described in public while unfixed. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx, a 400 lists at most 100 failures; problem types of their own, with fixed texts, only where the client can act on them (`username-mismatch`; the 409s `job-running`, `setup-required`, `account-changed`); details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
-| 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
+| 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; one GitHub issue per finding, task or idea, handoffs in the milestone's issue, slices in docs/TODO.md; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |
 | 0027 | Search: admin only (no guest search, no public-search setting, no viewer field; every operation admin by the spec's default); FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by current-account plays. |
 | 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays; incremental == rebuilt once the recount queue is empty. |
 | 0029 | `serve` refuses to start on a database with a newer schema than the binary's: checked before any write, the error names both versions, no override; rollback = the database copied, or (M9) a backup made, before the upgrade. |
