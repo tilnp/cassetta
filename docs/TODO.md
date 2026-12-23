@@ -4582,6 +4582,31 @@ Slices (each test fails first, unless it says otherwise):
 Docs: ADR-0015 (amendment), ADR-0029, the ADR index, CLAUDE.md's digest, `docs/architecture.md`, `docs/deploy.md`, README,
 `.env.example`.
 
+Review (2026-12-23):
+
+- **Areas and passes:** one fresh `bug-reviewer` for startup, configuration, migrations and the guide (ADRs 0003, 0015, 0021,
+  0023, 0024, 0029) and one for `services/auth`, `boundwait`, the settings saves and the session API (ADRs 0004, 0015, 0020,
+  0023, 0025); `/code-review` (high) and `/security-review` on the branch diff at slice 15; two fresh re-reviews of the
+  sign-in, the sign-out and the writer (ADRs 0003, 0013, 0015, 0020, 0023, 0025), after slices 12–15 and after 16–17. Every
+  manifest is complete. `/security-review`: no finding.
+- **Findings:** 12, two of them found by both `/code-review` and a `bug-reviewer`. `/code-review` rated those two important
+  (slice 14); the first re-review rated one major: a new test of slice 14 that always failed, which also blocked the push.
+  The rest are minor.
+- **Fixed**, all 12: slices 12 to 19, that test in a commit of its own, and two texts (the README said "address" for a CIDR;
+  the guide now says that going back brings old sessions back). Each code fix has a test that failed first. No re-review
+  after slices 18 and 19: both are minor and neither is in `services/auth` or `boundwait`.
+- **Dropped or not fixed:** none.
+
+Handoff (2026-12-23):
+
+- **Done:** every slice above; the three planned findings are closed, and the deferred SIGTERM one. `docs/deploy.md` was walked
+  through with real images: upgrade, a refused start, going back, a full disk and a missing copy.
+- **Behaviour to know about:**
+  - a login whose password is still being verified at a shutdown has 1 s for its session writes, so it still gets its answer;
+    a request that already waits for the writer gets the 503 at once;
+  - a sign-in whose cleanup of old sessions fails now fails as a whole (one transaction); it only logged a warning before;
+  - a write lock held by another process gives the 503 after SQLite's own 5 s, not after 30 s.
+
 #### 7. `fix/lint-coverage` (Sonnet)
 
 Findings:
