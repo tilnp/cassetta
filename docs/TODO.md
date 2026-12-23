@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (part 1 done) | #115 |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 and 2 done) | #115, #119 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -118,14 +118,14 @@ the plan, stop and ask.
 
 ### Part 2: gate and pre-release fixes (`fix/r1-gate-health`)
 
-Issue: [#26](https://github.com/tilnp/cassetta/issues/26).
+Issue: [#26](https://github.com/tilnp/cassetta/issues/26). Done: PR [#119](https://github.com/tilnp/cassetta/pull/119).
 
 Slices re-checked on 2026-12-23. The hook's test comes before the hook's change, which needs it reliable.
 
 - [x] 1. `TestPrePushCleansUpAfterASignal/INT_then_INT` waits for a real signal instead of a time ([#59](https://github.com/tilnp/cassetta/issues/59)).
       Reproduced: under load the stand-in gate's shell lost the signal in one run of ten, not the hook. 200 of 200 runs under
       load are green. Test: `internal/buildtest/prepush_test.go`.
-- [ ] 2. The pre-push gate, tests in `prepush_test.go` and `make hooks-bash32`:
+- [x] 2. The pre-push gate, tests in `prepush_test.go` and `make hooks-bash32`:
   - [x] 2a. It runs in a process group of its own; the hook ends what is left of it when `make check` has exited, or on a
         signal, and returns its status. Done when a leftover child is gone and the push ends within seconds.
   - [x] 2b. It keeps the full log of a failed run, the newest ten, and prints its path. Done when the log holds the whole output
@@ -145,7 +145,8 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
   - [x] 7b. Item 4, first half.
   - [x] 7c. Item 4, second half.
   - [x] 7d. Item 5.
-- [ ] 8. `/code-review`, `/security-review`, a fresh `bug-reviewer` pass per changed area, `make bench`, `make docker-test`, PR.
+- [x] 8. `/code-review`, `/security-review`, a fresh `bug-reviewer` pass per changed area, `make bench`, `make docker-test`, PR
+      ([#119](https://github.com/tilnp/cassetta/pull/119)). The findings that aren't fixed are #117 and #118.
 
 ### Part 3: Firefox and WebKit (`test/r1-browsers`)
 
