@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
@@ -65,20 +66,21 @@ func TestLogoutOfAnUnknownTokenDoesntWaitForTheWriter(t *testing.T) {
 	}
 }
 
-// writerWaits are the ways a request's wait for the writer ends (ADR-0015).
+// writerWaits are the ways a request's wait for the writer ends (ADR-0015), and how long after that it does.
 var writerWaits = []struct {
-	name  string
-	limit time.Duration
-	end   func(hangUp, stop context.CancelFunc)
-	want  error
+	name string
+	end  func(hangUp, stop context.CancelFunc)
+	want error
+	took time.Duration
 }{
-	{"the limit", 200 * time.Millisecond, func(_, _ context.CancelFunc) {}, errs.ErrUnavailable},
-	{"a shutdown", time.Hour, func(_, stop context.CancelFunc) { stop() }, errs.ErrUnavailable},
-	{"the client hangs up", time.Hour, func(hangUp, _ context.CancelFunc) { hangUp() }, context.Canceled},
+	{"the limit", func(_, _ context.CancelFunc) {}, errs.ErrUnavailable, boundwait.WriterLimit},
+	{"a shutdown", func(_, stop context.CancelFunc) { stop() }, errs.ErrUnavailable, 0},
+	{"the client hangs up", func(hangUp, _ context.CancelFunc) { hangUp() }, context.Canceled, 0},
 }
 
 // endedWait runs request on a service whose writer is held, ends its wait as c says and returns its error. The writer is
-// free again afterwards.
+// free again afterwards. It needs a synctest bubble, which the fixture is made in: there the request is known to wait, and
+// the limit passes on the bubble's clock.
 func (f *fixture) endedWait(t *testing.T, i int, request func(ctx context.Context, svc *auth.Service) error) error {
 	t.Helper()
 	c := writerWaits[i]
@@ -89,39 +91,43 @@ func (f *fixture) endedWait(t *testing.T, i int, request func(ctx context.Contex
 	f.svc = auth.NewService(f.store, auth.Options{
 		Hash: hashOfThePassword(t), Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
 	})
-	auth.SetWriterWait(f.svc, c.limit)
 	release := f.holdWriter(t)
 	errc := make(chan error, 1)
 	go func() { errc <- request(ctx, f.svc) }()
-	time.Sleep(100 * time.Millisecond) // it waits
-	c.end(hangUp, stop)
+	synctest.Wait()
 	select {
 	case err := <-errc:
-		release()
-		if !errors.Is(err, c.want) || errors.Is(err, context.Canceled) != errors.Is(c.want, context.Canceled) {
-			t.Errorf("got %v, want %v", err, c.want)
-		}
-		return err
-	case <-time.After(3 * time.Second):
-		release()
-		t.Errorf("the request waited on, then returned %v", <-errc)
-		return nil
+		t.Fatalf("the request returned %v without waiting for the writer", err)
+	default:
 	}
+	start := time.Now()
+	c.end(hangUp, stop)
+	err := <-errc
+	if took := time.Since(start); took != c.took {
+		t.Errorf("the wait ended after %v, want %v", took, c.took)
+	}
+	release()
+	if !errors.Is(err, c.want) || errors.Is(err, context.Canceled) != errors.Is(c.want, context.Canceled) {
+		t.Errorf("got %v, want %v", err, c.want)
+	}
+	return err
 }
 
 // A sign-out waits for the writer only up to a limit, and not once the server stops: a 503, and the session still counts.
 func TestLogoutWaitingForTheWriter(t *testing.T) {
 	for i, c := range writerWaits {
 		t.Run(c.name, func(t *testing.T) {
-			f := newFixture(t)
-			is := f.start(t)
-			_ = f.endedWait(t, i, func(ctx context.Context, svc *auth.Service) error { return svc.Logout(ctx, is.Token) })
-			if !f.exists(t, is.Token) || strings.Contains(f.log.String(), "signed out") {
-				t.Errorf("the failed sign-out ended the session or logged that it did: %s", f.log)
-			}
-			if err := auth.NewService(f.store, auth.Options{Now: f.clock.Now}).Logout(t.Context(), is.Token); err != nil || f.exists(t, is.Token) {
-				t.Errorf("a second sign-out, with the writer free, failed: %v", err)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				f := newFixture(t)
+				is := f.start(t)
+				_ = f.endedWait(t, i, func(ctx context.Context, svc *auth.Service) error { return svc.Logout(ctx, is.Token) })
+				if !f.exists(t, is.Token) || strings.Contains(f.log.String(), "signed out") {
+					t.Errorf("the failed sign-out ended the session or logged that it did: %s", f.log)
+				}
+				if err := auth.NewService(f.store, auth.Options{Now: f.clock.Now}).Logout(t.Context(), is.Token); err != nil || f.exists(t, is.Token) {
+					t.Errorf("a second sign-out, with the writer free, failed: %v", err)
+				}
+			})
 		})
 	}
 }
@@ -131,34 +137,36 @@ func TestLogoutWaitingForTheWriter(t *testing.T) {
 func TestALoginWaitingForTheWriter(t *testing.T) {
 	for i, c := range writerWaits {
 		t.Run(c.name, func(t *testing.T) {
-			f := newFixture(t)
-			previous := f.start(t)
-			var checks atomic.Int64
-			var is auth.Issued
-			_ = f.endedWait(t, i, func(ctx context.Context, svc *auth.Service) error {
-				auth.WrapVerify(svc, func(next func(string) bool) func(string) bool {
-					return func(pw string) bool { checks.Add(1); return next(pw) }
+			synctest.Test(t, func(t *testing.T) {
+				f := newFixture(t)
+				previous := f.start(t)
+				var checks atomic.Int64
+				var is auth.Issued
+				_ = f.endedWait(t, i, func(ctx context.Context, svc *auth.Service) error {
+					auth.WrapVerify(svc, func(next func(string) bool) func(string) bool {
+						return func(pw string) bool { checks.Add(1); return next(pw) }
+					})
+					var err error
+					is, err = svc.Login(ctx, client, thePassword, previous.Token)
+					return err
 				})
-				var err error
-				is, err = svc.Login(ctx, client, thePassword, previous.Token)
-				return err
+				if checks.Load() != 1 || is.Token != "" || strings.Contains(f.log.String(), "admin signed in") {
+					t.Errorf("%d checks, token issued: %v, log: %s", checks.Load(), is.Token != "", f.log)
+				}
+				if !f.exists(t, previous.Token) {
+					t.Error("the previous session ended though the sign-in failed")
+				}
+				assertNoLoginInput(t, f.log.String())
+				assertNoSecrets(t, f.log.String(), previous.Token)
+				if strings.Contains(f.log.String(), thePassword) {
+					t.Errorf("the log holds the password: %s", f.log)
+				}
+				// On a service of its own: endedWait has stopped f.svc, which may refuse any later sign-in.
+				svc := auth.NewService(f.store, auth.Options{Hash: hashOfThePassword(t), Now: f.clock.Now})
+				if _, err := svc.Login(t.Context(), client, thePassword, previous.Token); err != nil {
+					t.Errorf("a sign-in with the writer free again failed: %v", err)
+				}
 			})
-			if checks.Load() != 1 || is.Token != "" || strings.Contains(f.log.String(), "admin signed in") {
-				t.Errorf("%d checks, token issued: %v, log: %s", checks.Load(), is.Token != "", f.log)
-			}
-			if !f.exists(t, previous.Token) {
-				t.Error("the previous session ended though the sign-in failed")
-			}
-			assertNoLoginInput(t, f.log.String())
-			assertNoSecrets(t, f.log.String(), previous.Token)
-			if strings.Contains(f.log.String(), thePassword) {
-				t.Errorf("the log holds the password: %s", f.log)
-			}
-			// On a service of its own: endedWait has stopped f.svc, which may refuse any later sign-in.
-			svc := auth.NewService(f.store, auth.Options{Hash: hashOfThePassword(t), Now: f.clock.Now})
-			if _, err := svc.Login(t.Context(), client, thePassword, previous.Token); err != nil {
-				t.Errorf("a sign-in with the writer free again failed: %v", err)
-			}
 		})
 	}
 }
