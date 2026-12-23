@@ -35,7 +35,7 @@ describe("HomePage", () => {
     useSession("admin");
     useSetup(true);
     useTotals({
-      plays: 66162,
+      plays: 50240,
       durationMs: 123_456 * 60_000,
       artists: 4321,
       releases: 2100,
@@ -52,7 +52,7 @@ describe("HomePage", () => {
   it("shows the admin the all-time stats, the heatmap, the picker and the three lists", async () => {
     const asked = recordStats();
     renderAt("/");
-    const plays = await screen.findByText("66,162");
+    const plays = await screen.findByText("50,240");
     const stats = screen.getByRole("region", { name: "All time" });
     expect(stats).toContainElement(plays);
     expect(
@@ -90,7 +90,7 @@ describe("HomePage", () => {
     guestViewer(["last-30-days", "last-365-days", "all-time"]);
     const asked = recordStats();
     renderAt("/");
-    const plays = await screen.findByText("66,162");
+    const plays = await screen.findByText("50,240");
     expect(screen.getByRole("region", { name: "All time" })).toContainElement(plays);
     await screen.findAllByText("Artist 1");
     expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
@@ -108,7 +108,7 @@ describe("HomePage", () => {
     useSession("guest");
     guestViewer(["last-30-days", "all-time"]);
     renderAt("/");
-    await screen.findByText("66,162");
+    await screen.findByText("50,240");
     expect(row()).not.toHaveClass("xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]");
   });
 
@@ -239,7 +239,7 @@ describe("HomePage", () => {
     try {
       const asked = recordStats();
       renderAt("/?timeframe=last-30-days&top=artists");
-      await screen.findByText("66,162");
+      await screen.findByText("50,240");
       await within(await screen.findByRole("dialog")).findByText("Artist 3");
       await screen.findByText("Track 3");
       const once = [...asked].sort();
@@ -274,7 +274,7 @@ describe("HomePage", () => {
     guestViewer(["last-30-days", "all-time"]);
     const asked = recordStats();
     renderAt("/");
-    await screen.findByText("66,162");
+    await screen.findByText("50,240");
     await screen.findByText("Track 3");
     asked.length = 0;
     showTab(true);
@@ -288,13 +288,13 @@ describe("HomePage", () => {
   // A refresh that fails says nothing about what is shown (owner, 2026-12-23).
   it("keeps the stats, the heatmap and the lists when a refresh fails", async () => {
     const { client } = renderAt("/?timeframe=all-time");
-    await screen.findByText("66,162");
+    await screen.findByText("50,240");
     await screen.findByRole("grid", { name: /^Plays per day/ });
     for (const name of ["Artist 3", "Album 3", "Track 3"]) await screen.findByText(name);
     server.use(http.get("/api/stats/:chart", () => problem(503)));
     await failRefetch(client, ["stats"]);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("66,162")).toBeInTheDocument();
+    expect(screen.getByText("50,240")).toBeInTheDocument();
     expect(screen.getByRole("grid", { name: /^Plays per day/ })).toBeInTheDocument();
     for (const name of ["Artist 3", "Album 3", "Track 3"])
       expect(screen.getByText(name)).toBeInTheDocument();

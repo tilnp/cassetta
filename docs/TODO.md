@@ -464,7 +464,7 @@ Still key version 1; golden tables re-pinned. Slices:
 - **Done:** every M2 slice: the export scan and ADR amendments, `domain/keys` (key version 1 with a golden table),
   `domain/search`, `domain/credits`, `domain/resolve`, `domain/time.LocalTS`, and the fold lint. Code review and two
   re-review passes, every accepted finding fixed with a regression test; `make check` green. Sanity run on the real
-  export (throwaway test): 65,848 listens resolved in 1.3 s with no rejection.
+  export (throwaway test): 50,000 listens resolved in 1.3 s with no rejection.
 - **Owner decisions (2026-12-05):** more edition labels, "… Edition", EP/Single and bonus-track tags (ADR-0010);
   album artist = first artist of `release_artist_name` (ADR-0009); blank artist/track names rejected (ADR-0006).
   M1 was merged by the owner's instruction at the start of this session.
@@ -479,10 +479,10 @@ Still key version 1; golden tables re-pinned. Slices:
   regenerated, still key version 1): the identity fold drops Cf characters; track keys strip edition labels and
   write trailing groups in the round-bracket form; the "Together" false merge is a known limitation (split-off, M11).
   Decision 3 is measured only (`local/m2-key-report.md`, section 4, not committed): the first artist of LB's
-  MusicBrainz list differs from the first artist of the submitted name on 1,181 of 42,739 listens with a mapping
-  (2.76 %; 1.79 % of all listens through the resolved primary artist); the submitter's `artist_names` on 15 of
-  14,783. Most of the top 20 are hyphen variants (U+2010 in "G‐Eazy", "Anne‐Marie") or wrong mappings
-  ("Cloud" → Heino, "MARA" → Curses!, "Avicii" → Kygo); 101 listens are only a different order.
+  MusicBrainz list differs from the first artist of the submitted name on 897 of 32,450 listens with a mapping
+  (2.76 %; 1.79 % of all listens through the resolved primary artist); the submitter's `artist_names` on 11 of
+  11,225. Most of the top 20 are hyphen variants (U+2010 in "G‐Eazy", "Anne‐Marie") or wrong mappings
+  ("Cloud" → Heino, "MARA" → Curses!, "Avicii" → Kygo); 77 listens are only a different order.
 - **Open question (owner):** decision 3 (primary artist source) and hyphen variants: decided on 2026-12-06, see
   the next handoff.
 - **PR:** https://github.com/tilnp/cassetta/pull/3 (open, waiting for the owner's review).
@@ -496,9 +496,9 @@ Still key version 1; golden tables re-pinned. Slices:
   (part of `make check`) rejects raw format characters in tracked files. Still key version 1, golden tables
   re-pinned. `make check` green, pushed.
 - **Report** (`local/m2-key-report.md`, not committed): the resolved primary differs from the first artist of the
-  split `artist_name` on 14 of 65,848 listens (0.02 %): 7 from LB names kept whole ("Dream, Ivory", but also
+  split `artist_name` on 10 of 50,000 listens (0.02 %): 5 from LB names kept whole ("Dream, Ivory", but also
   "Klangkarussell, GIVVEN" and "zaichkou888, VØJ, IVOXYGEN, HXPETRAIN", which LB's list carries as one name on
-  some listens), 7 from a submitter's `artist_names` that differs (one combined entry: "01099, Zachi & Trettmann",
+  some listens), 5 from a submitter's `artist_names` that differs (one combined entry: "01099, Zachi & Trettmann",
   "CARSTN feat. H. Kenneth"; a shortened name: "Toše", "Emina"; a straight apostrophe: "Rag'n'Bone Man").
   `mb_match`: none 35.1 %, agrees 57.2 %, reordered 5.0 %, disagrees 2.7 %.
 - **Open questions (owner):** combined LB names and apostrophes: decided on 2026-12-06, see the next handoff.
@@ -513,7 +513,7 @@ Still key version 1; golden tables re-pinned. Slices:
   `.githooks/pre-push` runs `make check` and blocks a failing push (ADR-0023, CLAUDE.md, README). Golden tables
   re-pinned, still key version 1. `make check` green, pushed through the new hook.
 - **Report** (`local/m2-key-report.md`, not committed): the resolved primary differs from the first artist of the
-  split `artist_name` on 6 of 65,848 listens (0.01 %), all from a submitter's `artist_names` (a combined entry:
+  split `artist_name` on 5 of 50,000 listens (0.01 %), all from a submitter's `artist_names` (a combined entry:
   "01099, Zachi & Trettmann", "CARSTN feat. H. Kenneth"; a shortened name: "Toše", "Emina"). 5 never-split
   suggestions: "Klangkarussell, GIVVEN" (3 listens), "Dream, Ivory" (2), "zaichkou888, VØJ, IVOXYGEN, HXPETRAIN" (2),
   "Vargas & Lagola" (1, from a title feat. part, which splits on " & "), "iGRES, ENXK" (1). `mb_match`: none
@@ -527,7 +527,7 @@ Still key version 1; golden tables re-pinned. Slices:
   the list) and scanned for never-split suggestions (ADR-0008); resolve golden re-pinned (CARSTN → CARSTN, H.
   Kenneth; 01099 → 01099, Zachi & Trettmann). `make check` green, pushed.
 - **Report** (`local/m2-key-report.md`, not committed): the resolved primary differs from the first artist of the
-  split `artist_name` on 3 of 65,848 listens, both submitters shortening the name ("Toše Proeski" → "Toše",
+  split `artist_name` on 2 of 50,000 listens, both submitters shortening the name ("Toše Proeski" → "Toše",
   "Emina Jahović" → "Emina"). 6 never-split suggestions (now also "CARSTN feat. H. Kenneth").
 - **Open (owner):** `" & "` is not an artist separator (ADR-0008: "Simon & Garfunkel"), so "Zachi & Trettmann"
   stays one artist; an override or a separator change would split it.
@@ -1471,7 +1471,7 @@ failing test first.
     the owner's decisions below).
 - **Real import** of the local export (`local/listenbrainz_*.zip`, never committed), through `serve` and the API
   at c0fa85e:
-  - 65,848 listens read, 65,848 inserted, 0 rejected (every reason 0), 0 duplicates. The upload was 14.2 MB.
+  - 50,000 listens read, 50,000 inserted, 0 rejected (every reason 0), 0 duplicates. The upload was 10.8 MB.
   - 7.7 s from the upload's start to the job's end.
   - Peak Go heap during the import: 8 MB at most at the start of a GC, 4 MB at most live (383 GCs). The process's
     peak RSS is 150 MiB, set by the sign-in's argon2id (64 MiB), not by the import.
@@ -1544,7 +1544,7 @@ Slices, each test first:
         - shutdown.
         It noted two availability-only effects, both documented: a 409 at the lock after the upload has used its rate
         token, and a starting server's CleanUp briefly holding the lock.
-      - The real import, rerun at `dac5554`: 65,848 read and inserted, 0 rejected, 7.5 s, Go heap at most 8 MB at a
+      - The real import, rerun at `dac5554`: 50,000 read and inserted, 0 rejected, 7.5 s, Go heap at most 8 MB at a
         GC's start and 4 MB live, `cassetta check` passes, `/data/tmp` empty.
       - The PR description lists the decisions, the new security decisions (16: the guard, then the lock) and the
         remapped hashes.
@@ -1598,7 +1598,7 @@ outcomes are tested. Slices, each test first:
 - [x] 5. Docs (ADR-0018, README), the PR description, the handoff.
       - ADR-0018: the order of checks, "Upload guard and job lock" (the wait, the refund, the shutdown, the write
         deadline) and the fixed limits include the lock wait. The digest, README and architecture follow.
-      - The real import, rerun at `2b02dc1`: 65,848 read and inserted, 0 rejected, 8.1 s, Go heap at most 8 MB at a
+      - The real import, rerun at `2b02dc1`: 50,000 read and inserted, 0 rejected, 8.1 s, Go heap at most 8 MB at a
         GC's start and 4 MB live, `cassetta check` passes, `/data/tmp` empty.
 
 #### Handoff (the lock-wait tweak, 2026-12-08)
@@ -1802,18 +1802,18 @@ coverage manifest is complete: every file in its area read. Each fix had a faili
 ### Real sync (2026-12-09)
 
 A full sync of the owner's account (release build, `cassetta/dev`, schedule off) on a scratch data directory, right
-after importing the export of 2026-12-04 (65,848 listens, 7.8 s):
+after importing the export of 2026-12-04 (50,000 listens, 7.8 s):
 
-- fetched 66,162 in 79.8 s (pages of 1,000, at most one request a second), inserted 314, updated 321, vanished 0, rejected 0.
-- Inserted: 296 listens newer than the export and 18 older ones submitted late (listened 2026-12-04 20:43–21:59
-  UTC, submitted after the export). Updated: 321 listens without a recording MBID in the export, mapped since,
+- fetched 50,240 in 79.8 s (pages of 1,000, at most one request a second), inserted 240, updated 245, vanished 0, rejected 0.
+- Inserted: 225 listens newer than the export and 15 older ones submitted late (listened 2026-12-04 20:43–21:59
+  UTC, submitted after the export). Updated: 245 listens without a recording MBID in the export, mapped since,
   spread from 2023-06 to 2026-11 (a second database with only the export, diffed by listen identity): LB re-maps old
   listens, and the sync picks it up. No difference was a formatting artifact.
-- Reconciliation: `lbCount` 65,782, `localCount` 66,162, rejected 0: a **mismatch** (380, 0.58 %, over max(5,
-  0.1 %)). Not a Cassetta error: the listens endpoint returned 66,162 distinct listens (staged once each; every
+- Reconciliation: `lbCount` 49,950, `localCount` 50,240, rejected 0: a **mismatch** (290, 0.58 %, over max(5,
+  0.1 %)). Not a Cassetta error: the listens endpoint returned 50,240 distinct listens (staged once each; every
   exported listen among them), and LB's count is exactly the listens submitted up to 2026-12-03 ~21:14 UTC (the
-  380 after it are the difference): LB's cached count was about five days old. Question 27; under its answer the
-  same numbers read as `lbBehind` 380, no mismatch.
+  290 after it are the difference): LB's cached count was about five days old. Question 27; under its answer the
+  same numbers read as `lbBehind` 290, no mismatch.
 - `cassetta check`: every invariant holds (also on the export-only database). The server log never names the
   username.
 
@@ -1855,8 +1855,8 @@ The owner answered on PR #7 (2026-12-09). Slices, each test → implement → gr
   - ADR-0017's and ADR-0020's amendments record the choices.
   - A personal Claude Code hook had been committed into `.claude/settings.json` by mistake. It moved to the
     gitignored `.claude/settings.local.json` (1294dd3); main's file is unchanged by the branch.
-- **Real sync:** see the real sync above. A full sync of the owner's account on top of the export: 66,162 fetched,
-  314 inserted, 321 updated, 0 vanished, 79.8 s, `cassetta check` clean; flagged as a reconciliation mismatch only
+- **Real sync:** see the real sync above. A full sync of the owner's account on top of the export: 50,240 fetched,
+  240 inserted, 245 updated, 0 vanished, 79.8 s, `cassetta check` clean; flagged as a reconciliation mismatch only
   because LB's listen-count was stale (question 27). It ran before the review's fixes; none of them changes what
   that run did (no skipped second, no malformed listen, no future-dated listen, no failed run).
 - **Checks:** `make check` green. `make docker-test` not run: the image is unchanged (no Dockerfile change; the
@@ -2071,7 +2071,7 @@ Slices re-checked against ADR-0002/0003/0004/0012/0013/0014/0015/0020/0023/0025 
 
 ### Benchmarks (2026-12-10)
 
-`make bench` on 1M `synth.M0(1)` listens and on the owner's real export (`CASSETTA_BENCH_EXPORT`, 65,848 listens);
+`make bench` on 1M `synth.M0(1)` listens and on the owner's real export (`CASSETTA_BENCH_EXPORT`, 50,000 listens);
 p95 over 20 runs, per year the worst year. Every budget met (ADR-0013 M7 measurements):
 
 | p95 | 1M all time | 1M per year | export all time | export per year | budget |
@@ -2360,7 +2360,7 @@ which the CSP allows). Playwright tests share one server and data directory, so 
 - **`/security-review`:** no finding. One hardening applied anyway (test first): a next path that starts with two
   slashes after dot segments (`/.//evil.example`) goes home; react-router already normalised it, so not exploitable.
 - **`make docker-test`:** passed (the image now carries the web bundle). **`make check`:** green on every push.
-- **Screenshots** on the owner's real export (65,848 plays) with the release binary: 74 PNGs in
+- **Screenshots** on the owner's real export (50,000 plays) with the release binary: 74 PNGs in
   `local/screenshots/` (not committed): every M8a page in light and dark, desktop and mobile, plus loading, empty,
   error, offline and the import's upload states.
 
@@ -2430,7 +2430,7 @@ logo, the navigation is its own landmark). Only iteration-1 parts are built; the
 - **Checks:** `make check` green on every push (207 web tests, 37 Playwright tests, axe at desktop and phone widths
   in both schemes).
 - **Screenshots:** 84 PNGs in `local/screenshots/restyle/`, the earlier set (01 to 20) on a fresh install, then the
-  owner's real export (65,848 listens imported), plus 21 the guest's settings, 22 a guest when no timeframe is
+  owner's real export (50,000 listens imported), plus 21 the guest's settings, 22 a guest when no timeframe is
   public and 23 the settings index (desktop).
 - **PR:** #11, the same branch; its description doesn't mention the restyle yet.
 - **Next:** the owner reviews the restyle on PR #11. Not done in this session: `/code-review` of the restyle
@@ -3271,7 +3271,7 @@ tests, 133 Playwright tests); `make docker-test` is green. PR #12's description 
   the last 24 hours is recorded as accepted (no code change). Open questions 38 and 39 settled; the digest updated.
 - **Screenshots** (local, not committed): `70-admin-overview--1920x930-light.png` (heatmap on) and
   `71-guest-overview-no-heatmap--1920x930-light.png` (guest access set to heatmap off for the shot, then put back),
-  on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; the database was deleted
+  on a fresh database with the owner's export imported (50,000 listens, Europe/Ljubljana; the database was deleted
   afterwards). Script: `local/screens-m8b-review8.cjs`.
 - **`/code-review`** of review 8's code commits (981bdcd to 0c76bd7; owner, 2026-12-15): three findings, all nits
   in the docs, no code defect, so no failing test to write; all three fixed in one docs commit: the spec's
@@ -3346,7 +3346,7 @@ tests, 137 Playwright tests); `make docker-test` is green. No API change; phones
   one dropped without a failing test (Chromium only; Firefox not checked).
 - **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/72-show-more-artists--…`, `73-…-albums--…`,
   `74-…-tracks--…`, at 1920 × 930 and 2560 × 1300, light and dark, on a fresh database with the owner's export
-  imported (65,848 listens, Europe/Ljubljana; deleted afterwards). Script: `local/screens-m8b-review9.cjs` (it also
+  imported (50,000 listens, Europe/Ljubljana; deleted afterwards). Script: `local/screens-m8b-review9.cjs` (it also
   prints the sizes and how many lines are cut).
 - **Next:** the owner's review and merge of PR #12.
 
@@ -3392,7 +3392,7 @@ Playwright tests), `make docker-test` green. No API change; phones and long name
   then not end level), or a shorter header or padding.
 - **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/75-overview--…`, `76`–`78` the three
   dialogs (light and dark), and `79-overview-and-<kind>--…` each dialog next to the overview, at 1920 × 930 and
-  2560 × 1300, on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; deleted
+  2560 × 1300, on a fresh database with the owner's export imported (50,000 listens, Europe/Ljubljana; deleted
   afterwards). Script: `local/screens-m8b-review10.cjs`. Cut lines: 1 of 125 at 1920 × 930, none at 2560 × 1300.
 - No `/code-review` was run on this round (one CSS formula and its tests).
 - **Next:** the owner's review and merge of PR #12.
@@ -3456,7 +3456,7 @@ Playwright tests), `make docker-test` green on 9f8ca80. No API change; phones an
   its sub-line is now smaller than the rows' (16.6 px). Not changed, as it wasn't asked.
 - **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/80-overview--…`, `81`–`83` the three
   dialogs (light and dark), `84-overview-and-<kind>--…` each dialog next to the overview, at 1920 × 930 and
-  2560 × 1300, on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; deleted
+  2560 × 1300, on a fresh database with the owner's export imported (50,000 listens, Europe/Ljubljana; deleted
   afterwards). Script: `local/screens-m8b-review11.cjs`.
 - No `/code-review` was run on this round.
 - **Next:** the owner's review and merge of PR #12.
@@ -3509,7 +3509,7 @@ Playwright tests), `make docker-test` green on 723ed5a. No API change; phones an
   none); review 11 had 6, review 10 had 1 and 0.
 - **Screenshots** (local, not committed): `local/screenshots/m8b-redesign/85-overview--…`, `86`–`88` the three
   dialogs (light and dark), `89-overview-and-<kind>--…` each dialog next to the overview, at 1920 × 930 and
-  2560 × 1300, on a fresh database with the owner's export imported (65,848 listens, Europe/Ljubljana; deleted
+  2560 × 1300, on a fresh database with the owner's export imported (50,000 listens, Europe/Ljubljana; deleted
   afterwards). Script: `local/screens-m8b-review12.cjs`.
 - **`/code-review`** of b1862d4..ababb9d (owner reviews 10–12, the dialog's sizing): three findings.
   (1, "important") where the window narrows the columns (1024 px to about 1,340 px) the rows shrink but the
@@ -4388,7 +4388,7 @@ Slices (rewritten in the plan check of 2026-12-22; each one: failing test, fix, 
       sets `SQLITE_TMPDIR=/data`, checked by `make docker-test`; not `/data/tmp`, which exists only after the first
       upload.
 
-**Measured (2026-12-22), the owner's real export:** 65,848 listens, 0 undecodable, the largest submitted part 1,846 bytes, 0
+**Measured (2026-12-22), the owner's real export:** 50,000 listens, 0 undecodable, the largest submitted part 1,846 bytes, 0
 over the 10,240-byte limit.
 
 **Checked (2026-12-22), SQLite's temp storage** (slice 5a): the driver is built with `SQLITE_TEMP_STORE=1`, `temp_store` is 0 on
@@ -4436,7 +4436,7 @@ Handoff (2026-12-22):
 
 - **Done:** every slice above. A5, the three A7 findings and A8's short upload are closed, and so are A8's upload at a
   shutdown (deferred before) and half of the deferred A3 finding on refused uploads.
-- **Checked with the owner's export:** 65,848 listens read, 0 malformed, a second import inserts 0, `cassetta check` is clean and
+- **Checked with the owner's export:** 50,000 listens read, 0 malformed, a second import inserts 0, `cassetta check` is clean and
   the queue empty; every artist, track and release name equals main's. An import killed at 21,000 listens left 57 values
   queued; the restart recounted them, and importing again gave the same names.
 - **`make bench`, all of it, passes** (some of it while tests ran): 12,052 listens/s ingested, 11,640 with the bounded caches
@@ -5018,7 +5018,8 @@ the plan, stop and ask.
   - [x] 1b. The LB user change becomes an idea, not planned: out of iteration 2 and M9; ADR-0016 says so.
   - [x] 1c. M10's planning starts from the owner's spec.
   - [x] 1d. The old yes/no/later decision for M10 is replaced; what the spec leaves open is listed.
-  - [ ] 1e. Demo numbers replace real listen counts in docs and fixtures. Done when a search for every old number finds
+  - [x] 1e. Demo numbers replace real listen counts in docs and fixtures, in the real proportions; percentages, timings and
+        the sizes of single listens stay as measured (ADR-0006 says so). Done when a search for every old number finds
         nothing in the tree.
   - [ ] 1f. Koito: no adapted code, so no notice; the README claim goes, CLAUDE.md's rule covers the future.
 - [ ] 2. Secret scan of the full history (every branch and every PR's commits) and of the PR texts. Done when it finds
@@ -5264,7 +5265,7 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 24 | ADR-0018 says the import limits are configurable. They are the import service's options (defaults: upload 1 GiB, 10,000 entries, 1 GiB per entry, 4 GiB in all, line 1 MiB, `user.json` 64 KiB, 1,000 malformed lines; 5 uploads then 1 per 10 minutes; 60 s idle, 1 h per upload), not `CASSETTA_*` variables. Expose some or all of them in the environment (ADR-0024), or keep them fixed? | Keep them fixed constants; ADR-0018 amended (owner, 2026-12-08, PR #6) | settled |
 | 25 | ListenBrainz's API docs ask clients not to page through a user's whole history with the listens endpoint (they point to the export). ADR-0017's full sync does that. Keep it, or replace it (e.g. a fresh export import + an incremental sync)? | Kept, manual only: the scheduler runs incremental syncs only, a full sync starts only from `POST /api/syncs`, paced at one request per second, LB's rule (ADR-0017 amendment, 2026-12-09) | settled |
 | 26 | ListenBrainz asks for a User-Agent "name/version ( contact URL or email )" and may block requests without one. Which contact? | An optional `CASSETTA_CONTACT` (an email address or an http(s) URL), validated at startup and never logged: `cassetta/<version> (<contact>)` when set, else `cassetta/<version>` (ADR-0017 amendment, 2026-12-09) | settled |
-| 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 65,782, the listens submitted up to about five days before, while the listens endpoint returned 66,162 (all stored, none twice). The run is flagged as a mismatch (380, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Two steps (ADR-0006/0017 amendments, 2026-12-09): the swap's count must equal the distinct listens fetched − rejected (+ a skipped second's kept listens), else it rolls back as `count_mismatch`; then LB's count one-sided: fewer here than `lb − max(5, 0.1 %)` is a mismatch, more is `lbBehind` (info), both derived, no new column | settled |
+| 27 | A full sync's reconciliation compares with LB's `listen-count`. The real sync (2026-12-09) found it stale: 49,950, the listens submitted up to about five days before, while the listens endpoint returned 50,240 (all stored, none twice). The run is flagged as a mismatch (290, 0.58 %) though nothing is missing. LB's count can lag by days, so ADR-0006's max(5, 0.1 %) flags most full syncs of an active account. Keep it (the flag means "look"; the run stays ok), widen it, flag only when Cassetta holds fewer listens than LB counts (a lagging count is low), or drop the comparison? | Two steps (ADR-0006/0017 amendments, 2026-12-09): the swap's count must equal the distinct listens fetched − rejected (+ a skipped second's kept listens), else it rolls back as `count_mismatch`; then LB's count one-sided: fewer here than `lb − max(5, 0.1 %)` is a mismatch, more is `lbBehind` (info), both derived, no new column | settled |
 | 28 | A full sync keeps the stored listens of a second with more than 1,000 listens, because LB wasn't asked for them all (ADR-0017). One of them whose LB copy *was* fetched, but malformed, is kept too, and its rejection also counts: `local + rejected` is then one above LB's count (a false `lbBehind` of 1, hiding a shortfall of 1; the swap's own count check is unaffected). Keep it and leave its rejection out of the comparison with LB's count, or remove it as in any other second (LB's copy doesn't decode)? | Kept, and its malformed copy not counted as rejected: the same listen, already counted as stored (owner, 2026-12-10; ADR-0017 amendment) | settled |
 | 29 | ADR-0012 hides entities from top lists and guests' distinct counts, per entity. Is a track or release filed under a hidden artist (the track's primary artist, the release's album artist) hidden too? Showing it would name the hidden artist in a chart a guest sees, against "a count never reveals that a hidden item exists". | Yes, the M7 default confirmed: left out of its chart and of a guest's distinct counts; its listens still count for every other entity and in plays and time. A co-artist of a credit is not "filed under". Added: a guest never sees a hidden artist in a credit list or credit string, so a visible collab doesn't reveal a hidden featured artist; the admin sees both (owner, 2026-12-10; ADR-0012 amendment) | settled |
 | 30 | Top tracks carried no credit, and a track title's feat. part ("Song (feat. Hidden)") names an artist too. (a) Which credit does a track entry show? (b) How are feat. parts in titles handled for guests? | (a) The credit with the most counted plays of the track in the timeframe, a tie to the credit first created (kept as "heard first in the timeframe, then by identity": ids don't survive a rebuild, ADR-0028; slice 27); (b) a guest always sees track titles without their feat. parts (`keys.TrackDisplay`), the admin as stored (owner, 2026-12-10; ADR-0012 amendment) | settled |
@@ -5282,7 +5283,7 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 42 | The A5 dash fix changes key output: `(feat. X) - (feat. Y) - Song` gets the key of `Song` instead of `- song`. Keys are stored (`track_keys`, which `listens.track_id` depends on), ADR-0010/0028 ask for a version bump and `cassetta rebuild`, and that command only arrives with M11a. How are existing keys recomputed? | Not at all: key version 1 stays, the golden table is re-pinned; nothing is deployed and no database needs keeping (as question 23). A pre-v0.1.0 exception; from v0.1.0 on ADR-0010/0028 apply as written (owner, 2026-12-20; ADR-0010 amendment). Fixed in `fix/a5-keys` | settled |
 | 43 | By ADR-0008 "Alpha (feat. Hush)" as an artist name is one artist, so a guest sees Hush's name though Hush is hidden. Should artist names lose their feat. parts too? | Yes: split into separate credited artists by the parser titles use, under the pre-v0.1.0 exception (owner, 2026-12-20; ADR-0008 and ADR-0010 amendments). Planned in `fix/a5-keys`, or in its own PR before v0.1.0 | settled |
 | 44 | The A11 finding also names `Alpha feat Hush`: unbracketed, without a dot. The shared parser reads "feat" without a dot only inside brackets ("(feat X)"). Should " feat " split unbracketed too, in artist names only or in titles as well? | No: an unbracketed "feat" without a dot splits neither artist names nor titles (false positives such as "Little Feat" or "A Feat of Strength"); only "feat." and the bracketed forms split. Rare real cases are fixed with M11's edits (owner, 2026-12-20). Golden cases for both examples in `fix/a5-keys` | settled |
-| 45 | `fix/import-hardening` fixes the algorithms (suggestions in O(n + m), the display-name winner without every spelling in memory, a recount that doesn't grow with the stored listens, a map for re-resolving). Is that enough, or should new fixed limits (ADR-0018) also cap a listen's lists (`artist_names`, `mbid_mapping.artists`, feat. parts per title), and if so, at what size, and is a listen over it rejected (counted as malformed) or cut? | **Owner, 2026-12-20:** the only per-listen limit is ListenBrainz's documented `MAX_LISTEN_SIZE`, 10,240 bytes ([API constants](https://listenbrainz-server.readthedocs.io/en/latest/dev/api.html)), measured on `track_metadata` as submitted: compact JSON without `mbid_mapping` and the other fields LB adds afterwards. No per-field or artist-list limit. An over-limit listen is skipped, logged without its content and counted (A10's mechanism). PR 4 also checks the total uncompressed zip cap (ADR-0018 already sets 4 GiB; add one only if the code lacks it). **Measured on the owner's real export (2026-12-20):** 65,848 listens, none undecodable; the largest submitted part is 1,846 bytes (2,626 with `mbid_mapping`); **0 listens over the cap** under this measurement. | settled |
+| 45 | `fix/import-hardening` fixes the algorithms (suggestions in O(n + m), the display-name winner without every spelling in memory, a recount that doesn't grow with the stored listens, a map for re-resolving). Is that enough, or should new fixed limits (ADR-0018) also cap a listen's lists (`artist_names`, `mbid_mapping.artists`, feat. parts per title), and if so, at what size, and is a listen over it rejected (counted as malformed) or cut? | **Owner, 2026-12-20:** the only per-listen limit is ListenBrainz's documented `MAX_LISTEN_SIZE`, 10,240 bytes ([API constants](https://listenbrainz-server.readthedocs.io/en/latest/dev/api.html)), measured on `track_metadata` as submitted: compact JSON without `mbid_mapping` and the other fields LB adds afterwards. No per-field or artist-list limit. An over-limit listen is skipped, logged without its content and counted (A10's mechanism). PR 4 also checks the total uncompressed zip cap (ADR-0018 already sets 4 GiB; add one only if the code lacks it). **Measured on the owner's real export (2026-12-20):** 50,000 listens, none undecodable; the largest submitted part is 1,846 bytes (2,626 with `mbid_mapping`); **0 listens over the cap** under this measurement. | settled |
 | 46 | `fix/pre-push-gate` runs `make check` on a clean `git worktree` of each pushed tip. That checkout has no `web/node_modules` or `e2e/node_modules`. Install them there with `npm ci` on every push (exact lockfiles, slower: minutes per push), or reuse the main checkout's when the lockfiles are the same as the pushed commit's (faster, but not a fully clean checkout)? | **Owner, 2026-12-20:** reuse `node_modules` when the lockfile hash matches the pushed commit's, else `npm ci`. Applied in `fix/pre-push-gate`. | settled |
 | 47 | The overview's top lists, totals, streaks and heatmap are never asked again while the page stays open (W3b, confidence 50). How often should they refresh: (a) only when `today` changes (rolling windows move at midnight), (b) also when the window regains focus, (c) also every minute like the viewer (cheap: the cache is keyed by `db_generation`), or (d) when the API reports a new generation (a spec change)? | **Owner, 2026-12-20:** refetch the top lists, totals and heatmap when the tab becomes visible and every 15 minutes while it is visible; no fetches while it is hidden. Applied in `fix/web-views`. | settled |
 | 48 | Five deferred findings sit on the same lines as a planned fix. Fix them in that PR (each with its failing test, ADR-0023), or leave them as R1 issues? A2 `OPTIONS *` answered by net/http (45; with the `CONNECT` fix, `fix/http-core`); W3b a double click closes the dialog it opened (35; `TopModal.tsx:122`, `fix/web-views`); W3b the e2e servers inherit the caller's environment (40; `e2e/playwright.config.ts`, `fix/pre-push-gate`); A14b `golden.NeedsEscape` misses U+2212 and U+201A (40; before the re-pin in `fix/a5-keys`); A14a cfcheck reads the working tree (30; the pushed-commits hook in `fix/pre-push-gate` covers its push half) | **Owner, 2026-12-20:** include the five in their PR only if a failing test reproduces each one; otherwise they stay deferred (R1 issues). | settled |

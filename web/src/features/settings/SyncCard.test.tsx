@@ -71,12 +71,12 @@ describe("SyncCard: the latest runs", () => {
     useSyncs(
       syncRun({
         mode: "full",
-        reconciliation: { lbCount: 65782, localCount: 66162, mismatch: false, lbBehind: 380 },
+        reconciliation: { lbCount: 49950, localCount: 50240, mismatch: false, lbBehind: 290 },
       }),
     );
     renderCard();
     const list = await runs();
-    expect(list).toHaveTextContent("ListenBrainz's count is 380 behind; it catches up on its own.");
+    expect(list).toHaveTextContent("ListenBrainz's count is 290 behind; it catches up on its own.");
     expect(list).not.toHaveTextContent("check the account");
   });
 

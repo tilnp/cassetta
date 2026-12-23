@@ -134,7 +134,7 @@ function Tiles({
   return (
     <>
       {stats.map(({ label, value, dates, button, gapBefore }) => (
-        // The label is first in the DOM ("Plays 66,162" to a screen reader) and shows after the figure.
+        // The label is first in the DOM ("Plays 50,240" to a screen reader) and shows after the figure.
         <div
           key={label}
           className={`flex min-w-0 flex-col md:flex-row md:flex-wrap md:items-baseline md:gap-x-2 ${

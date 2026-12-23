@@ -168,7 +168,7 @@ over every listen of the range and the page tracks' listens for the vote. Going 
 5 rules out. A later change to these queries re-runs the bench.
 
 `TestBenchStatsExport` runs the same on a real ListenBrainz export (`CASSETTA_BENCH_EXPORT`, kept in `local/`) of
-65,848 listens, imported through the import service; reported, not enforced:
+50,000 listens (a demo count: ADR-0006), imported through the import service; reported, not enforced:
 
 | p95, real export | All time | Per year (worst) |
 |---|---|---|

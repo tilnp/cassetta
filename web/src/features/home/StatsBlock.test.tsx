@@ -17,7 +17,7 @@ function streaks(over: Partial<Schemas["Streaks"]> = {}): Schemas["Streaks"] {
 }
 
 const t = totals({
-  plays: 66162,
+  plays: 50240,
   durationMs: (123_456 * 60 + 30) * 1000,
   artists: 4321,
   releases: 2100,
@@ -71,7 +71,7 @@ describe("StatsBlock", () => {
     ]);
     // The list is the grid, at every width.
     expect(lists[0]).toHaveAttribute("data-stats-layout");
-    expect(tile("Plays")).toHaveTextContent(/^66,162$/);
+    expect(tile("Plays")).toHaveTextContent(/^50,240$/);
     expect(tile("Tracks")).toHaveTextContent(/^9,876$/);
     expect(tile("Albums")).toHaveTextContent(/^2,100$/);
     expect(tile("Artists")).toHaveTextContent(/^4,321$/);
@@ -79,7 +79,7 @@ describe("StatsBlock", () => {
     expect(tile("Longest streak")).toHaveTextContent(/^12 days$/);
     expect(tile("Average daily plays")).toHaveTextContent(/^37.3$/);
     expect(dates()).toHaveTextContent(/^3 Mar 2025 – 14 Mar 2025$/);
-    // The figure shows before its label (the label is first in the DOM, so a screen reader hears "Plays 66,162").
+    // The figure shows before its label (the label is first in the DOM, so a screen reader hears "Plays 50,240").
     expect(tile("Plays")).toHaveClass("order-first");
     expect(region).not.toHaveTextContent("Current streak");
   });

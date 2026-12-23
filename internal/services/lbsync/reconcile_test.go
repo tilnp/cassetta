@@ -32,7 +32,7 @@ func TestMismatchThreshold(t *testing.T) {
 		{100_000, 99_899, 0, true, 0},
 		{100_000, 100_100, 0, false, 100},
 		{100_000, 100_101, 0, false, 101},
-		{65_782, 66_162, 0, false, 380}, // the real sync of 2026-12-09: LB's count was days old
+		{49_950, 50_240, 0, false, 290}, // as in the real sync of 2026-12-09: LB's count was days old
 		{100_000, 99_000, 1000, false, 0},
 		{1e16, 0, 0, true, 0}, // an absurd count from LB: d × 1000 would overflow
 		{math.MaxInt64, 0, 0, true, 0},

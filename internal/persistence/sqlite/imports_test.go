@@ -23,30 +23,30 @@ func TestImportJobLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	created := time.Unix(1_700_000_000, 0)
-	id, err := s.CreateImportJob(ctx, a.ID, 14_214_085, created)
+	id, err := s.CreateImportJob(ctx, a.ID, 10_800_000, created)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.ImportJob(ctx, id)
-	want := persistence.ImportJob{ID: id, AccountID: a.ID, Status: persistence.ImportRunning, Bytes: 14_214_085, CreatedAt: created}
+	want := persistence.ImportJob{ID: id, AccountID: a.ID, Status: persistence.ImportRunning, Bytes: 10_800_000, CreatedAt: created}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("ImportJob = %+v, %v; want %+v", got, err, want)
 	}
 
-	if err := s.SetImportTotal(ctx, id, 65_848); err != nil {
+	if err := s.SetImportTotal(ctx, id, 50_000); err != nil {
 		t.Fatal(err)
 	}
 	progress := persistence.ImportProgress{Listens: 1000, Inserted: 990, Rejected: map[listen.Reason]int64{listen.ReasonMalformed: 2}}
 	if err := s.UpdateImportProgress(ctx, id, progress); err != nil {
 		t.Fatal(err)
 	}
-	want.Total, want.Counted, want.ImportProgress = 65_848, true, progress
+	want.Total, want.Counted, want.ImportProgress = 50_000, true, progress
 	if got, err := s.ImportJob(ctx, id); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("running: %+v, %v; want %+v", got, err, want)
 	}
 
 	finished := created.Add(time.Minute)
-	final := persistence.ImportProgress{Listens: 65_848, Inserted: 65_840, Rejected: map[listen.Reason]int64{
+	final := persistence.ImportProgress{Listens: 50_000, Inserted: 49_992, Rejected: map[listen.Reason]int64{
 		listen.ReasonMalformed: 2, listen.ReasonFractional: 1,
 	}}
 	if err := s.FinishImportJob(ctx, id, persistence.ImportOK, "", final, finished); err != nil {

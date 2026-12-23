@@ -56,7 +56,9 @@ The export format (a zip with `user.json` and `listens/<year>/<month>.jsonl`, mo
 
 ## Amendment (2026-12-05)
 
-The M2 export scan of a real ListenBrainz export (65,848 listens, March 2023 to December 2026, 47 archive entries), counted per listen:
+The M2 export scan of a real ListenBrainz export (50,000 listens, March 2023 to December 2026, 47 archive entries), counted per listen
+(here and in the other documents, counts of the owner's listens are demo numbers in the real proportions; percentages,
+timings and the sizes of single listens are as measured):
 
 - Missing `recording_msid`: 0. Fractional `listened_at`: 0. Both are under the 0.1 % that would have needed the
   owner, so rejecting them stays as decided.
@@ -82,8 +84,8 @@ Rejection reasons are stored as codes, in this order (the first that applies): `
 
 ## Amendment (2026-12-09): reconciliation
 
-M6's real sync of the owner's account found LB's `listen-count` stale: 65,782, the listens submitted up to about
-five days before, while the listens endpoint returned 66,162 distinct listens, all stored. LB's count is cached and
+M6's real sync of the owner's account found LB's `listen-count` stale: 49,950, the listens submitted up to about
+five days before, while the listens endpoint returned 50,240 distinct listens, all stored. LB's count is cached and
 can lag by days, so the two-sided check above flagged most full syncs of an active account. The owner decided
 (question 27) to check a full sync in two steps instead:
 
