@@ -4932,7 +4932,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
       `SyncCard.test.tsx`). Fails today.
 - [x] 19. Re-review: "Sync started." is said also when the list can't be asked for again after the start; slice 18 had taken it
       away (minor, 60; `SyncCard.test.tsx`). Fails today.
-- [ ] 20. Re-review: the test of the session check's drop after a failed first check passed without that drop, since the viewer now
+- [x] 20. Re-review: the test of the session check's drop after a failed first check passed without that drop, since the viewer now
       drops the statistics at the same moment (50, a test gap, no defect); it checks another answer too and fails without
       the drop (`staleSession.test.tsx`).
 
