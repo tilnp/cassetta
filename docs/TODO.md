@@ -4632,24 +4632,35 @@ Findings:
 - A14b nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate,
   minor, 95, found in PR 5's review; the owner put it here (2026-12-23).
 
-Slices:
+Owner, 2026-12-23 (plan approved):
 
-- [ ] Plan check against ADR-0002, -0003, -0004, -0014 and -0023.
-- [ ] The layer test with build tags: an `e2e`-tagged fixture file in an api package that imports persistence fails
-      it (`internal/archtest/`). Fails today.
-- [ ] The zone lint: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` fail it
-      (`internal/archtest/zones_test.go`). Fails today.
-- [ ] `sqlc-check`: a query file removed while its generated file stays fails `make sqlc-check`
-      (`TestSQLCCheckFailsWhenStale` gains the case). Fails today.
-- [ ] `web/embed.go` formatted, linted and vetted, the formatter exclusion anchored. Test: a misformatted
-      `web/embed.go` fails the check (`internal/buildtest/`). Fails today.
-- [ ] Hook test stand-ins end with their test binary: a test starts a child test binary with a waiting gate, kills it
-      with SIGKILL, and no process of the hook's group is left after a few seconds (`internal/buildtest/`). Fails
-      today.
-- [ ] `schema.d.ts` against the spec: a spec change without regenerated types fails `make check`
-      (`internal/buildtest/`). Fails today.
+- `schema.d.ts`: the check exists, `web/src/api/schema.test.ts` (since 2026-12-12, run by `make check`), and the finding missed
+  it. It is dropped once a temporary spec change has been seen to fail that test; if it doesn't fail, it becomes a fix.
+- The zone lint stays syntactic: it reports every call without arguments to a method named `Local` or `Location`, whatever
+  the type. Types would need a new dependency. A time that is in the host's zone implicitly (`time.Now().Hour()`) still
+  passes: a known limit.
+- Of the deferred findings only the `web` half of A14a's "fixed directories" (30) is on a planned line; it joins if a failing
+  test reproduces it (question 48's rule).
 
-Docs: CLAUDE.md's golangci-lint command if its package list changes.
+Slices (each test fails first, unless it says otherwise):
+
+- [x] 1. Plan check against ADR-0002, -0003, -0004, -0014 and -0023.
+- [ ] 2. The layer test sees build-tagged files: in a fixture module, an `e2e` file in an api package that imports persistence,
+      one in a domain package that imports a service, and a file without the tag are all reported
+      (`TestLayerRulesSeeTaggedFiles`).
+- [ ] 3. If reproduced: the layer test sees `web/`; a fixture `web` package that imports `persistence/sqlite` is reported (the
+      same test).
+- [ ] 4. The zone lint: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` are reported; a field, a method
+      declaration and a call with arguments of those names are not (`TestCheckZoneLoadingReportsEachUse`).
+- [ ] 5. `sqlc-check` fails for a query file removed or emptied while its generated file stays, and passes again after
+      `make sqlc-gen`, which `make gen` runs (`TestSQLCCheckFailsWhenStale`).
+- [ ] 6. `web/embed.go` is formatted, linted and vetted, by the pre-commit hook too, and only the top-level `local/` is
+      excluded (`TestLintCoversTheWebPackage`).
+- [ ] 7. `schema.d.ts`: the existing test is seen to fail on a spec change; the finding is dropped. No code.
+- [ ] 8. Hook test stand-ins end with their test binary: after a SIGKILL of the binary no process of the hook's group is left
+      within 10 s (`TestPrePushStandInsEndWithTheTestBinary`).
+
+Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
 
 #### 8. `fix/sync` (Sonnet; `/security-review`: outbound HTTP)
 
