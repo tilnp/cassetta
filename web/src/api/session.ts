@@ -14,7 +14,7 @@ export const sessionKey = ["session"] as const;
 
 // useSessionOptions is the one definition of the session's query. When the answer's role isn't the cached one (the
 // session has ended on the server), every other cached answer goes first, so the page never shows the admin's answers
-// in the guest view.
+// in the guest view. So they do when the first check failed: they were asked for without knowing the role.
 function useSessionOptions() {
   const api = useApi();
   return queryOptions({
@@ -23,21 +23,22 @@ function useSessionOptions() {
       const before = client.getQueryData<Schemas["Session"]>(sessionKey);
       const session = await call(api.GET("/api/session"));
       const current = client.getQueryData(sessionKey) === before; // else switchRole canceled this check
-      if (before && current && before.role !== session.role) dropAnswers(client);
+      const unknown = !before && (client.getQueryState(sessionKey)?.errorUpdateCount ?? 0) > 0; // a check failed first
+      if (current && (unknown || (before && before.role !== session.role))) dropAnswers(client);
       return session;
     },
     staleTime: Infinity,
   });
 }
 
-// useSession asks for the session once and, while it is the admin's, again every minute and when the window regains
+// useSession asks for the session once and, unless it is a guest's, again every minute and when the window regains
 // focus, as the viewer is (viewer.ts): most of the overview's requests answer a guest too, so no 401 would tell a page
 // left open that the session has ended.
 export function useSession() {
   return useQuery({
     ...useSessionOptions(),
-    refetchInterval: (q) => (q.state.data?.role === "admin" ? 60_000 : false),
-    refetchOnWindowFocus: (q) => (q.state.data?.role === "admin" ? "always" : false),
+    refetchInterval: (q) => (q.state.data?.role === "guest" ? false : 60_000),
+    refetchOnWindowFocus: (q) => (q.state.data?.role === "guest" ? false : "always"),
   });
 }
 

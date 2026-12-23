@@ -184,6 +184,24 @@ describe("the overview after the session has ended", () => {
     await expectGuestView(client);
   });
 
+  // The page showed the admin's answers without knowing the role: the first check failed, the others went through.
+  it("asks again after a failed first check, and drops what was asked for before the answer", async () => {
+    useAdminAnswers();
+    server.use(http.get("/api/session", () => problem(500)));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const client = await openAsAdmin();
+      expect(client.getQueryData(sessionKey)).toBeUndefined();
+      client.setQueryData(["stats", "probe"], "the admin's");
+      useGuestAnswers();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      await expectGuestView(client);
+      expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("doesn't ask a guest's page for its session again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
