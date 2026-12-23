@@ -4779,7 +4779,9 @@ Handoff (2026-12-23):
 - **Next:** the owner's review of this PR; then PR 9, `fix/web-session`, from `main`.
 - **Seen, not fixed here** (another area; proposed as a PR of its own): `TestALoginWaitingForTheWriter` in `services/auth` (PR 6)
   can fail on a busy machine, 6 of 144 runs under load. The test signs in again on a service it has already told to stop, so the
-  result depends on timing; the product is right to refuse. `make check` passes when nothing else runs.
+  result depends on timing; the product is right to refuse. `make check` passes when nothing else runs. **Fixed** in
+  `fix/flaky-login-test` (test only): it signs in again on a service of its own. 200 runs each at `-race -cpu 1,4` with every
+  core busy, old and new test side by side: 48 of 400 failed before, 0 of 400 after.
 - **Open questions:** none.
 
 #### 9. `fix/web-session` (Sonnet)

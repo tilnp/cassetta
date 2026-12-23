@@ -154,7 +154,9 @@ func TestALoginWaitingForTheWriter(t *testing.T) {
 			if strings.Contains(f.log.String(), thePassword) {
 				t.Errorf("the log holds the password: %s", f.log)
 			}
-			if _, err := f.svc.Login(t.Context(), client, thePassword, previous.Token); err != nil {
+			// On a service of its own: endedWait has stopped f.svc, which may refuse any later sign-in.
+			svc := auth.NewService(f.store, auth.Options{Hash: hashOfThePassword(t), Now: f.clock.Now})
+			if _, err := svc.Login(t.Context(), client, thePassword, previous.Token); err != nil {
 				t.Errorf("a sign-in with the writer free again failed: %v", err)
 			}
 		})
