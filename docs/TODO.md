@@ -3594,7 +3594,7 @@ A14a the lint rules, A14b the rest.
 | A1 startup, CLI, config, health | `CASSETTA_TRUSTED_PROXIES` accepts an IPv4-mapped CIDR (`::ffff:10.0.0.0/104`) that never matches, so the proxy isn't trusted and all clients share one login backoff (`internal/config/config.go:209`) **Accepted (owner, 2026-12-20)** for fixing despite its confidence | minor | 45 | `fix/startup-config` (6) |
 | A1 startup, CLI, config, health | `serve` on a database migrated by a newer version (image rolled back) still seeds settings, cleans up, syncs and imports with the old SQL, only `/readyz` is 503; **Decided (owner, 2026-12-20): it refuses to start (ADR-0029)**, fix phase (`cmd/cassetta/main.go:218`) | minor | 40 | `fix/startup-config` (6) |
 | A1 startup, CLI, config, health | `healthcheck` with `CASSETTA_LISTEN_ADDR=[::]:8080` dials only `[::1]`, so a container without IPv6 loopback is reported unhealthy (`cmd/cassetta/healthcheck.go:61`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
-| A1 startup, CLI, config, health | SIGTERM during startup (e.g. in a migration) logs an error and exits 1 instead of a clean stop (`cmd/cassetta/main.go:101`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A1 startup, CLI, config, health | SIGTERM during startup (e.g. in a migration) logs an error and exits 1 instead of a clean stop (`cmd/cassetta/main.go:101`) | minor | 40 | reproduced: `fix/startup-config` (6) (question 48's rule) |
 | A1 startup, CLI, config, health | `serve`, `healthcheck` and `version` silently ignore extra arguments: `serve --listen-addr 127.0.0.1:9090` listens on the default address on all interfaces (`cmd/cassetta/main.go:68`; also `fakelb_e2e.go:32`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A1 startup, CLI, config, health | A client that hangs up on `/readyz` is logged as a "not ready" warning and a 503, not as an aborted request (`internal/services/health/health.go:66`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A1 startup, CLI, config, health | Ctrl-C at the `hash-password` prompt leaves the terminal without echo (`cmd/cassetta/hashpassword.go:85`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
@@ -4547,7 +4547,7 @@ Slices (each test fails first, unless it says otherwise):
       table is unchanged (`TestServeRefusesANewerSchema`, `TestMigrateRefusesANewerDatabase`).
 - [x] 3. The same version and an older one still start, the older one migrated
       (`TestServeStartsOnTheSameAndAnOlderSchema`). Passes before too.
-- [ ] 4. If reproduced: SIGTERM during startup exits 0 (`TestServeStoppedDuringStartupExitsZero`).
+- [x] 4. Reproduced: SIGTERM during startup exits 0 (`TestServeStoppedDuringStartupExitsZero`).
 - [ ] 5. Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write
       the IPv4 form (`TestIPv4MappedTrustedProxiesAreRefused`).
 - [ ] 6. A sign-out whose cookie names no session never waits for the writer

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -86,7 +87,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 // extraCommands are the commands of a special build: an e2e build adds fake-lb (ADR-0020); the default build none.
 var extraCommands = map[string]func(args []string, stdout, stderr io.Writer) int{}
 
-// serve runs the server until SIGTERM or SIGINT, then shuts down gracefully (exit 0).
+// serve runs the server until SIGTERM or SIGINT, then shuts down gracefully (exit 0), also while it still starts.
 func serve(stderr io.Writer) int {
 	cfg, err := config.LoadServe(config.OSSource())
 	if err != nil {
@@ -100,8 +101,7 @@ func serve(stderr io.Writer) int {
 
 	db, err := openDB(ctx, cfg.DataDir, cfg.Timezone)
 	if err != nil {
-		logger.Error("database unavailable", "err", err)
-		return 1
+		return startupFailed(ctx, logger, "database unavailable", err)
 	}
 	defer func() { _ = db.Close() }()
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
@@ -109,8 +109,7 @@ func serve(stderr io.Writer) int {
 	// Before the first request: a changed admin password hash ends every session (ADR-0015 amendment).
 	authSvc := auth.NewService(store, auth.Options{Hash: *cfg.AdminPasswordHash, Logger: logger, Stopping: ctx})
 	if err := authSvc.EnsureCredential(ctx); err != nil {
-		logger.Error("database unavailable", "err", err)
-		return 1
+		return startupFailed(ctx, logger, "database unavailable", err)
 	}
 
 	// Before the server listens and before the startup zone check takes the job lock: the uploads, imports and syncs
@@ -122,21 +121,18 @@ func serve(stderr io.Writer) int {
 	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
-		logger.Error("import cleanup failed", "err", err)
-		return 1
+		return startupFailed(ctx, logger, "import cleanup failed", err)
 	}
 	syncSvc := lbsync.NewService(store, ingestSvc, newLB(userAgent(cfg.Contact), logger), lock,
 		lbsync.Options{Warmer: statsSvc, Logger: logger})
 	if err := syncSvc.CleanUp(ctx); err != nil {
-		logger.Error("sync cleanup failed", "err", err)
-		return 1
+		return startupFailed(ctx, logger, "sync cleanup failed", err)
 	}
 
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", cfg.ListenAddr)
 	if err != nil {
-		logger.Error("listen failed", "err", err)
-		return 1
+		return startupFailed(ctx, logger, "listen failed", err)
 	}
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
 
@@ -172,6 +168,18 @@ func serve(stderr io.Writer) int {
 	}
 	logger.Info("stopped")
 	return 0
+}
+
+// startupFailed logs why a startup step failed and returns serve's exit code: 1, or 0 when serve was told to stop
+// meanwhile, which is what ends a step early then. A database with a newer schema is an error even so (ADR-0029).
+func startupFailed(ctx context.Context, logger *slog.Logger, msg string, err error) int {
+	var newer *sqlite.NewerSchemaError
+	if ctx.Err() != nil && !errors.As(err, &newer) {
+		logger.Info("stopped", "during", "startup", "err", err)
+		return 0
+	}
+	logger.Error(msg, "err", err)
+	return 1
 }
 
 // newLB is the ListenBrainz client serve syncs with: the real API through the allowlisted outbound client
