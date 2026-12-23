@@ -4654,7 +4654,7 @@ Slices (each test fails first, unless it says otherwise):
       declaration and a call with arguments of those names are not (`TestCheckZoneLoadingReportsEachUse`).
 - [x] 5. `sqlc-check` fails for a query file removed or emptied while its generated file stays, and names that file. The
       developer deletes it: `make gen` deletes nothing (`TestSQLCCheckFailsWhenStale`).
-- [ ] 6. `web/embed.go` is formatted, linted and vetted, by the pre-commit hook too, and only the top-level `local/` is
+- [x] 6. `web/embed.go` is formatted, linted and vetted, by the pre-commit hook too, and only the top-level `local/` is
       excluded (`TestLintCoversTheWebPackage`).
 - [ ] 7. `schema.d.ts`: the existing test is seen to fail on a spec change; the finding is dropped. No code.
 - [ ] 8. Hook test stand-ins end with their test binary: after a SIGKILL of the binary no process of the hook's group is left

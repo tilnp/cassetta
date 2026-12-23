@@ -5,8 +5,8 @@ SHELL := bash
 MAKEFLAGS += --no-print-directory
 
 GO_TOOL  := go tool -modfile=tools/go.mod
-# Not ./...: npm packages may ship Go code under web/node_modules, which must not be tested, linted or scanned.
-GO_PKGS  := ./cmd/... ./internal/...
+# Not ./... or ./web/...: npm packages may ship Go code under web/node_modules, which must not be tested, linted or scanned.
+GO_PKGS  := ./cmd/... ./internal/... ./web
 # The packages with files only an e2e build compiles (ADR-0020): tested and linted with the tag as well.
 E2E_GO_PKGS := ./internal/lbclient/... ./cmd/cassetta/...
 WEB      := web
