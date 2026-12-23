@@ -3616,6 +3616,7 @@ A14a the lint rules, A14b the rest.
 | A2 HTTP core | A refused client that sends `Connection: close` and `Expect: 100-continue` but doesn't wait for the 100 gets a connection reset after its answer; the answer arrived in 20 of 20 tries (`internal/api/body.go`) | minor | 50 | deferred: becomes a GitHub issue in R1 (no lost answer reproduced) |
 | A2 HTTP core | Many guest requests for uncached statistics that queue for the read connections could outlast a shutdown: nothing cancels them (`internal/api/server.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A3 HTTP handlers and the auth gate | Two timezone changes that overlap can give one answer with the new zone and the older change's status (`internal/api/settings.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| A3 HTTP handlers and the auth gate | The `job-running` problem names an upload, an import, a sync or a timezone change, but the lock can also be held by work at startup (the recount of leftover names, the timezone rules' check), so the text names jobs that aren't running (`internal/api/problem.go:60`; also `docs/api/problems.md`); the status and the advice are right | minor | 45 | deferred: becomes a GitHub issue in R1 (found in PR 10's review, below the bar) |
 | A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | **dropped, a false positive:** `web/src/api/schema.test.ts` does, since 2026-12-12; seen to fail on a changed spec in `fix/lint-coverage` (7) |
 | A14b build, hooks, image, test helpers | `TestPrePushCleansUpAfterASignal/INT_then_INT` fails when two gates run at the same time ("calls.cleaning" doesn't appear in time); alone it passes (`internal/buildtest`) | minor | 60 | deferred: becomes a GitHub issue in R1 |
 | A4 auth, passwords, sessions | A session signed in while the host clock was ahead stays valid longer than 7 days idle or 30 days by as much as the clock was ahead, once it is corrected: its stored times lie in the future (`internal/services/auth/auth.go:168`, `:181`) | minor | 35 | deferred: becomes a GitHub issue in R1 (found in PR 8's pattern search, needs verification) |
@@ -3691,8 +3692,10 @@ A14a the lint rules, A14b the rest.
 | W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | A sign-out that fails after the admin has left Settings › Account (it can wait up to 30 s for the writer) says so nowhere: the error lives in the card, though ADR-0015 has the app say that it failed; the admin view staying is the only hint (`web/src/features/settings/AccountCard.tsx:28`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 9's review, needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | A second sign-in while the role is already the admin's (a second Enter, the finding above) drops every cached answer, but the role's object stays the same, so mounted views don't ask again: skeletons stay until something else renders, on / at most a minute (`web/src/api/session.ts`, `switchRole`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 9's re-review, needs verification) |
+| W2 web sign-in, setup, settings, import, error pages | The setup form, sent without a connection, waits about 3 s for the refetches that follow and then says "Something went wrong" instead of that Cassetta can't be reached (`web/src/api/setup.ts:18`, `web/src/features/setup/SetupPage.tsx:89`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 10's review, below the bar) |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 | `fix/web-views` (10) |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 | `fix/web-views` (10) (owner, 2026-12-23) |
+| W3a web overview | A guest's open custom range keeps its text when an admin signs in in another tab (or the reverse): the inputs change between months and days and show blank until filled again (`web/src/features/home/TimeframePicker.tsx:43`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 10's review, below the bar) |
 | W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 | `fix/web-views` (10) |
 | W3b web top lists, styles, e2e config | Top lists never refresh while the overview stays open: their query key has neither `today` nor the generation and nothing refetches them, so a rolling timeframe keeps yesterday's window after midnight and a scheduled sync's listens don't show until a remount (ADR-0014); the same for the totals, streaks and heatmap (`web/src/features/home/TopList.tsx:78`; also `HomePage.tsx:29`) | minor | 50 | `fix/web-views` (10) |
 | W3b web top lists, styles, e2e config | The e2e servers inherit the caller's environment: a `CASSETTA_ADMIN_PASSWORD_HASH_FILE` exported in the shell (e.g. after sourcing `.env`) makes `cassetta-e2e serve` refuse its config and the gate times out; `CASSETTA_TIMEZONE` changes the zone the tests assert against (`e2e/playwright.config.ts:71`) | minor | 40 | `fix/pre-push-gate` (2): reproduced by a failing test (question 48) |
@@ -3700,6 +3703,8 @@ A14a the lint rules, A14b the rest.
 | W3b web top lists, styles, e2e config | The Docker smoke test checks the counts as substrings: "New listens30" or "Plays300" also pass (`e2e/docker/smoke.spec.ts:37`; also `:40`, `:53`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W3b web top lists, styles, e2e config | Fixed e2e ports (18080, 18081) make two gate runs on one machine collide, e.g. the planned pre-push worktree check next to a `make check` in the main checkout; it fails loudly, never passes wrongly (`e2e/playwright.config.ts:12`) | minor | 30 | `fix/pre-push-gate` (2) |
 | W3b web top lists, styles, e2e config | A cover placeholder's initials can be up to four letters (`ß` uppercases to `SS`) or half a grapheme (a flag); cosmetic, `aria-hidden` (`web/src/features/home/TopList.tsx:96`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3b web top lists, styles, e2e config | A click on the scrim closes nothing when the overview renders anew between press and release: the press is forgotten; a second click closes the dialog (`web/src/features/home/TopModal.tsx:124`) | minor | 35 | deferred: becomes a GitHub issue in R1 (found in PR 10's review, below the bar) |
+| W3b web top lists, styles, e2e config | A press on the scrim that is released inside the top-25 dialog closes it (`web/src/features/home/TopModal.tsx:129`) | minor | 25 | deferred: becomes a GitHub issue in R1 (found in PR 10's review, below the bar) |
 
 ### Owner decisions (2026-12-20)
 
@@ -5055,6 +5060,44 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
   - Overview animations: all-time stat numbers count up from 0 on load; heatmap squares appear column by column from
     left to right. Both skipped under prefers-reduced-motion, and they must not break the skeleton-geometry or fit
     tests.
+- **PWA** (owner, 2026-12-23): Cassetta as an app on the phone and the desktop. Not sliced yet.
+  - [ ] (a) **Installable** on mobile and desktop: a web app manifest, icons, theme colour, standalone display, and a service worker
+        as far as the browsers' install criteria ask for one (below; check them again when this starts). `index.html` has no icon,
+        manifest or theme colour today.
+  - [ ] (b) **Offline app shell:** the app opens without a network and shows a clear "server unreachable" state. This needs a
+        service worker whatever the install criteria say.
+  - [ ] (c) **Open owner decision:** whether any statistics can be viewed offline, and what the service worker may cache at all
+        (question 50). No service worker is planned before it is answered; the answer is an ADR.
+  - **Install criteria** (read 2026-12-23: [web.dev](https://web.dev/articles/install-criteria),
+    [MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable), last modified
+    2026-12-10, [Chrome](https://developer.chrome.com/blog/update-install-criteria),
+    [WebKit](https://webkit.org/blog/16993/news-from-wwdc25-web-technology-coming-this-fall-in-safari-26-beta/), 2025-06-09;
+    Edge's own page wasn't read):
+    - HTTPS, or `localhost` or `127.0.0.1` (MDN). A plain-http LAN address can't be installed from Chromium's criteria.
+    - Chromium: a manifest with `name` or `short_name`, a 192 px and a 512 px icon, `start_url`, a `display` such as
+      `standalone`, and no `prefer_related_applications: true`. A maskable icon is recommended.
+    - A service worker isn't required to install from the browser's menu (Chrome 108 on mobile, 112 on desktop). For Chrome's
+      automatic prompt the pages disagree: Chrome's post says it still needs a `fetch()` handler, web.dev's list for the prompt
+      names none. The prompt also needs a click and 30 seconds on the page.
+    - Safari needs neither a manifest nor a service worker (Home Screen on iOS, Add to Dock on macOS). Firefox on the desktop
+      doesn't install from a manifest (MDN).
+    - Without a service worker, an installed app opened offline shows Chrome's own "You are offline" page with the app's icon.
+  - **How the app caches today** (checked in the code and against a running server, 2026-12-23):
+    - **TanStack Query:** in the page's memory only, no persister (`web/src/api/query.ts`): fresh for 30 s, kept 5 minutes after the
+      last use. A reload or a closed tab loses it. A change of role drops every other cached answer (`session.ts`), a change of what
+      the viewer may use drops the statistics (`viewer.ts`).
+    - **HTTP:** every `/api` answer is `no-store` (`internal/api/router.go`). The shell (`index.html`, any page's address) is
+      `no-cache` without an `ETag` or `Last-Modified`, so it is downloaded again each time. Files under `assets/` have hashed names and
+      are `public, max-age=31536000, immutable`; any other bundle file is `no-cache` (`internal/api/spa.go`).
+    - **Browser storage:** only `localStorage` `cassetta.scheme`, the display preference (`web/src/theme.ts`), and the session's
+      HttpOnly cookie. No `sessionStorage`, IndexedDB, Cache API or service worker.
+    - **So today** no statistics are on the device once the page is closed. Offline, a page already open keeps what it shows and says
+      "Can't reach Cassetta" for anything new; opening or reloading the app gives the browser's error page.
+  - **What the decision has to weigh:** the Cache API doesn't follow `no-store`, so whatever a service worker is told to store stays on
+    the disk. Its cache belongs to the browser, not to a session: it outlives a sign-out, and the admin and a guest in the same
+    browser share it, so stored statistics could show a guest hidden artists (ADR-0012, ADR-0015). The shell names the hashed
+    files, so the two must be stored and updated together. The CSP (ADR-0020) needs no change for a manifest and a service worker from
+    the same origin.
 - **Maintenance:**
   - [ ] Timezone no-op (owner, 2026-12-15, moved from Maintenance): setting the timezone to the value it already
         has must not rebuild `local_ts`. Check both paths: the settings update (`PUT` timezone) is a no-op when the
@@ -5077,7 +5120,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13); the owner answered them on 2026-12-13. Questions 45 to 49 come from planning the iteration 1 fix phase (2026-12-20).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13); the owner answered them on 2026-12-13. Questions 45 to 49 come from planning the iteration 1 fix phase (2026-12-20). Question 50 comes from the PWA (2026-12-23).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -5132,3 +5175,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 47 | The overview's top lists, totals, streaks and heatmap are never asked again while the page stays open (W3b, confidence 50). How often should they refresh: (a) only when `today` changes (rolling windows move at midnight), (b) also when the window regains focus, (c) also every minute like the viewer (cheap: the cache is keyed by `db_generation`), or (d) when the API reports a new generation (a spec change)? | **Owner, 2026-12-20:** refetch the top lists, totals and heatmap when the tab becomes visible and every 15 minutes while it is visible; no fetches while it is hidden. Applied in `fix/web-views`. | settled |
 | 48 | Five deferred findings sit on the same lines as a planned fix. Fix them in that PR (each with its failing test, ADR-0023), or leave them as R1 issues? A2 `OPTIONS *` answered by net/http (45; with the `CONNECT` fix, `fix/http-core`); W3b a double click closes the dialog it opened (35; `TopModal.tsx:122`, `fix/web-views`); W3b the e2e servers inherit the caller's environment (40; `e2e/playwright.config.ts`, `fix/pre-push-gate`); A14b `golden.NeedsEscape` misses U+2212 and U+201A (40; before the re-pin in `fix/a5-keys`); A14a cfcheck reads the working tree (30; the pushed-commits hook in `fix/pre-push-gate` covers its push half) | **Owner, 2026-12-20:** include the five in their PR only if a failing test reproduces each one; otherwise they stay deferred (R1 issues). | settled |
 | 49 | A 409 from a manual sync or an upload is one generic problem (ADR-0025), so the web client can't tell "another job is running" from "setup isn't done" or "the account changed" (W2, confidence 60). Fix it in the client only (a message that covers every cause, or one picked from what the client knows, e.g. that setup isn't done), or give these 409s problem types of their own (ADR-0025 amendment, spec first)? | **Owner, 2026-12-20:** separate problem types for these 409s; amend ADR-0025 in that PR (spec first). Applied in `fix/web-views`. | settled |
+| 50 | The PWA (iteration 3): what, if anything, may the service worker cache (the findings are under Iteration 3)? (a) Nothing: installable only, and offline shows the browser's page. (b) The app shell only (`index.html`, its hashed files, the manifest, icons): the app opens offline and says the server can't be reached; no `/api` answer is ever stored. (c) The shell and some statistics, viewable offline: which ones, for the admin, guests or both, how old they may get, and dropped at a sign-in or sign-out. | Asked 2026-12-23. | **open** |
