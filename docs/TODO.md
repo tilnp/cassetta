@@ -4821,6 +4821,9 @@ Slices (each one: failing test, fix, whole web suite and `make check`, commit):
 - [x] 7. Pattern search, nothing new found: the upload is the only request outside the query client. The other views that a failed
       background refetch replaces are polled ones: the settings' is the deferred W2 finding, the runs' and the import job's
       keep polling, recover and hold no input. No other `next` leads back to a form. docs/architecture.md updated.
+- [x] 8. From the review (50): when the first session check failed while the other answers came, `/` never asked for the session
+      again, and a later "guest" kept what had been fetched as the admin. Asked again unless the role is a guest's, and the
+      answers dropped (`staleSession.test.tsx`; failed before).
 
 Same-line deferred findings: none is on a line this PR changes (question 48's rule).
 
