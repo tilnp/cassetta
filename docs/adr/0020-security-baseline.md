@@ -74,7 +74,9 @@ Owner decisions from the iteration 1 fix phase (`fix/http-core`).
 - **An answer never waits for a body the server doesn't want.** To keep a connection, net/http reads the rest of the
   request's body before it sends the answer, up to the read deadline if the client stalls. So every answer to a request
   whose body wasn't read to its end carries `Connection: close`, and the server reads on for at most 0.5 s after it, as
-  ADR-0018 set for uploads. A request whose body was read keeps its connection, whatever its status.
+  ADR-0018 set for uploads. That holds for a client that asked for the close itself too: hanging up at once would reset
+  the connection and could take the answer with it (every refusal; a success without a length isn't held up for it). A
+  request whose body was read keeps its connection, whatever its status.
 - **`OPTIONS *` is a 200 with an empty body; any other method with `*` is a 400 problem.** The asterisk-form of a request
   target "is only used for a server-wide OPTIONS request"
   ([RFC 9112, section 3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4)), so `GET *` is a malformed request.

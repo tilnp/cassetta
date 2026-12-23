@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -162,19 +163,22 @@ func (ew *ErrorWriter) WriteStatus(w http.ResponseWriter, r *http.Request, statu
 	writeProblem(w, newProblem(r, status))
 }
 
-// responseStarted reports whether a statusWriter in w's Unwrap chain has sent the headers.
-func responseStarted(w http.ResponseWriter) bool {
+// responseStarted reports whether the headers have been sent.
+func responseStarted(w http.ResponseWriter) bool { return sentStatus(w) != 0 }
+
+// sentStatus is the status a statusWriter in w's Unwrap chain has sent, 0 if none.
+func sentStatus(w http.ResponseWriter) int {
 	for w != nil {
 		if sw, ok := w.(*statusWriter); ok {
-			return sw.status != 0
+			return sw.status
 		}
 		u, ok := w.(interface{ Unwrap() http.ResponseWriter })
 		if !ok {
-			return false
+			return 0
 		}
 		w = u.Unwrap()
 	}
-	return false
+	return 0
 }
 
 func newProblem(r *http.Request, status int) problem {
@@ -209,6 +213,10 @@ func writeProblem(w http.ResponseWriter, p problem) {
 		// not a wrapped one.
 		h.Set("Connection", "close")
 	}
+	var body bytes.Buffer
+	_ = json.NewEncoder(&body).Encode(p) // strings and numbers: it can't fail
+	// The length makes the answer complete once it is sent, also when closeUnread reads on before the handler returns.
+	h.Set("Content-Length", strconv.Itoa(body.Len()))
 	w.WriteHeader(p.Status)
-	_ = json.NewEncoder(w).Encode(p) // the status is sent; a failed body write has no one left to tell
+	_, _ = w.Write(body.Bytes()) // the status is sent; a failed body write has no one left to tell
 }
