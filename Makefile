@@ -69,15 +69,10 @@ TZDATA_DIR := internal/domain/time
 tzdata: ## Copy the Go toolchain's zoneinfo.zip and its tzdata version into internal/domain/time
 	go run ./internal/gen/tzdata $(TZDATA_DIR)
 
-# sqlc neither compares nor deletes a generated file whose queries are gone, and it still compiles: the loop finds it.
+# sqlc diff compares only the files sqlc would generate; the test finds the others, which still compile.
 sqlc-check: ## Fail if the sqlc-generated code is stale (run make gen)
 	$(GO_TOOL) sqlc -f $(SQLC_CONFIG) diff
-	@cd "$(dir $(SQLC_CONFIG))"; for f in sqlcgen/*.go; do \
-	  if [ "$$f" = sqlcgen/db.go ] || [ "$$f" = sqlcgen/models.go ]; then continue; fi; \
-	  q=queries/$$(basename "$$f" .go); \
-	  if ! grep -qs '^-- name:' "$$q"; then \
-	    echo "sqlc-check: $$f is stale: $$q has no queries. Delete $$f"; exit 1; fi; \
-	done
+	SQLC_CONFIG="$(abspath $(SQLC_CONFIG))" go test -count=1 -run '^TestSQLCGeneratesEveryFile$$' ./internal/buildtest
 
 hooks: ## Use the repo's git hooks (.githooks/)
 	git config core.hooksPath .githooks
