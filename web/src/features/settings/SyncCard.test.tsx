@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -133,6 +133,29 @@ describe("SyncCard: the manual trigger", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Full sync" }));
     await screen.findByText("Sync started.");
     expect(body).toEqual({ mode: "full" });
+  });
+
+  it.each([
+    ["ok", syncRun({ id: 5, mode: "full" })],
+    ["failed", syncRun({ id: 5, mode: "full", status: "failed", error: "unreachable" })],
+  ])("stops saying the sync started once it has ended (%s)", async (_, ended) => {
+    const running = syncRun({ id: 5, mode: "full", status: "running", finishedAt: null });
+    useSyncs(syncRun({ id: 4 }));
+    server.use(
+      http.post("/api/syncs", () => {
+        useSyncs(running, syncRun({ id: 4 }));
+        return HttpResponse.json(running, { status: 202 });
+      }),
+    );
+    renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Full sync" }));
+    expect(await screen.findByText("Sync started.")).toBeInTheDocument();
+    expect(await runs()).toHaveTextContent("Running");
+    useSyncs(ended, syncRun({ id: 4 }));
+    await waitFor(() => {
+      expect(screen.queryByText("Running")).toBeNull();
+    });
+    expect(screen.queryByText("Sync started.")).toBeNull();
   });
 
   it("says another job is running (409)", async () => {

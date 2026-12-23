@@ -109,6 +109,9 @@ export function SyncCard({ settings, pollMs = 2000 }: Props) {
   const admin = useIsAdmin();
   const start = useStartSync();
   const zone = settings?.timezone;
+  // "Started" is said until the run it started has ended; from then on the list tells how it went.
+  const started = syncs.data?.syncs.find((run) => run.id === start.data?.id);
+  const underway = start.isSuccess && (started === undefined || started.status === "running");
   return (
     <Card title="Sync with ListenBrainz" headingId="settings-sync" id="sync">
       <div data-geometry="settings-sync-controls" className="flex flex-col gap-3">
@@ -137,7 +140,7 @@ export function SyncCard({ settings, pollMs = 2000 }: Props) {
           </Button>
         </div>
         <div className="min-h-5 text-sm" aria-live="polite">
-          {start.isSuccess && <span role="status">Sync started.</span>}
+          {underway && <span role="status">Sync started.</span>}
         </div>
         {start.isError && <FormMessage>{startFailure(start.error, admin)}</FormMessage>}
       </div>

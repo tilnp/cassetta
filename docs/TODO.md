@@ -4905,7 +4905,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
       `ImportSection.test.tsx`, `problems.test.ts`). Fails today.
 - [x] 4. Vanished: a failed run's `vanished` reads as what would have been removed (`SyncCard.test.tsx`). Fails today.
 - [x] 5. "Schedule saved." goes when a choice changes, also during the save (`ScheduleForm.test.tsx`). Fails today.
-- [ ] 6. "Sync started." goes when the run it started has ended, ok or failed (`SyncCard.test.tsx`; `sync.spec.ts`). Fails today.
+- [x] 6. "Sync started." goes when the run it started has ended, ok or failed (`SyncCard.test.tsx`; `sync.spec.ts`). Fails today.
 - [ ] 7. The tooltip follows the active day under arrow keys (`Heatmap.test.tsx`). Fails today.
 - [ ] 8. The dialog stays open when a press starts inside and ends on the scrim; a click on the scrim still closes it
       (`TopModal.test.tsx`; a real drag in `home.spec.ts`). Fails today.
