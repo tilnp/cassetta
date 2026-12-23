@@ -430,6 +430,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
   Retry.
 - **Not found / unauthorized:** a centred block in the content: a large `muted` glyph, the title, one action (home;
   sign in).
+- **A failed refresh:** the error states show only while there is nothing to show. When asking again in the background
+  fails, what is shown stays, unsaved input too (owner, 2026-12-23).
 - **Busy (409):** the error box in `warning` tone, saying what's running.
 
 ## Pages (iteration 1)

@@ -5,8 +5,15 @@ import { useEffect } from "react";
 import { useLocation } from "react-router";
 
 import { AppRoutes } from "../../AppRoutes";
-import { problem, useSession, useSettings, useSetup, useSyncs } from "../../test/handlers";
-import { renderAt } from "../../test/render";
+import {
+  problem,
+  settings,
+  useSession,
+  useSettings,
+  useSetup,
+  useSyncs,
+} from "../../test/handlers";
+import { failRefetch, renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { SCHEME_KEY } from "../../theme";
 
@@ -171,6 +178,51 @@ describe("SettingsPage for the admin", () => {
     renderAt("/settings/timezone");
     expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("keeps an unsaved choice when asking for the settings again fails", async () => {
+    const { client } = renderAt("/settings/schedule");
+    const every = () => screen.getByRole("combobox", { name: "Every" });
+    await waitFor(() => {
+      expect(every()).toBeEnabled(); // the skeleton's is disabled
+    });
+    await userEvent.selectOptions(every(), "24");
+    server.use(http.get("/api/settings", () => problem(500)));
+    await failRefetch(client, ["settings"]);
+    expect(every()).toHaveValue("24");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("follows a timezone rebuild to its end across a failed poll", async () => {
+    const rebuild = (state: "running" | "ok") =>
+      HttpResponse.json(settings({ timezoneRebuild: { state, zone: "Asia/Tokyo" } }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      server.use(http.get("/api/settings", () => rebuild("running")));
+      const { client } = renderAt("/settings/timezone");
+      await screen.findByText("Rebuilding local times for Asia/Tokyo…");
+      client.setQueryData(["stats", "probe"], "before the rebuild");
+      let failed = 0;
+      server.use(
+        http.get("/api/settings", () => {
+          failed++;
+          return problem(503);
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+      await waitFor(() => {
+        expect(failed).toBe(1);
+        expect(client.getQueryState(["settings"])?.status).toBe("error");
+      });
+      server.use(http.get("/api/settings", () => rebuild("ok")));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await screen.findByText("Timezone changed to Asia/Tokyo.")).toBeInTheDocument();
+      await waitFor(() => {
+        expect(client.getQueryState(["stats", "probe"])?.isInvalidated).toBe(true);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps signing out on Account when the settings fail", async () => {

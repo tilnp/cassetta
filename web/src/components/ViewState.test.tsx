@@ -3,7 +3,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { ApiError, NetworkError } from "../api/errors";
-import { renderAt } from "../test/render";
+import { failRefetch, renderAt } from "../test/render";
 import { EmptyState, ErrorView, IdleState, QueryView } from "./ViewState";
 
 const problem = (status: number) => ({
@@ -144,5 +144,16 @@ describe("QueryView", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("req-42");
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("items: ok")).toBeInTheDocument();
+  });
+  it("keeps the data when asking again fails", async () => {
+    const fn = vi
+      .fn<() => Promise<string[]>>()
+      .mockResolvedValueOnce(["a"])
+      .mockRejectedValueOnce(new ApiError(503, problem(503), undefined));
+    const { client } = renderAt("/", <Harness fn={fn} />);
+    expect(await screen.findByText("items: a")).toBeInTheDocument();
+    await failRefetch(client, ["harness"]);
+    expect(screen.getByText("items: a")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

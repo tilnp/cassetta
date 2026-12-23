@@ -158,7 +158,8 @@ interface QueryViewProps<T> {
 }
 
 // QueryView renders a query in the state it is in: the skeleton (busy, announced), the error view with a retry, the
-// empty state, or the content.
+// empty state, or the content. The error shows only while there is nothing to show: when asking again in the background
+// fails, the content stays.
 export function QueryView<T>({
   query,
   label,
@@ -178,7 +179,7 @@ export function QueryView<T>({
       </div>
     );
   }
-  if (query.isError) {
+  if (query.isLoadingError) {
     return <ErrorView error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (isEmpty?.(query.data) && empty !== undefined) return <>{empty}</>;

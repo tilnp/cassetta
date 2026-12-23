@@ -12,7 +12,7 @@ import {
   useTotals,
   useViewer as answerViewer,
 } from "../../test/handlers";
-import { renderAt } from "../../test/render";
+import { failRefetch, renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
 // asked records the stats operations requested, with their query.
@@ -231,6 +231,21 @@ describe("HomePage", () => {
     expect(client.getQueryState(["viewer"])?.status).toBe("error");
     expect(screen.getByRole("region", { name: "Top artists" })).toBe(region);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // A refresh that fails says nothing about what is shown (owner, 2026-12-23).
+  it("keeps the stats, the heatmap and the lists when a refresh fails", async () => {
+    const { client } = renderAt("/?timeframe=all-time");
+    await screen.findByText("66,162");
+    await screen.findByRole("grid", { name: /^Plays per day/ });
+    for (const name of ["Artist 3", "Album 3", "Track 3"]) await screen.findByText(name);
+    server.use(http.get("/api/stats/:chart", () => problem(503)));
+    await failRefetch(client, ["stats"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("66,162")).toBeInTheDocument();
+    expect(screen.getByRole("grid", { name: /^Plays per day/ })).toBeInTheDocument();
+    for (const name of ["Artist 3", "Album 3", "Track 3"])
+      expect(screen.getByText(name)).toBeInTheDocument();
   });
 
   it("shows the admin a failure with its request id, in the stats block", async () => {

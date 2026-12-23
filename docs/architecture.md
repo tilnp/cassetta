@@ -180,7 +180,8 @@ Each page's `Page` sets its one h1 and the document title. `src/components/ViewS
 (ADR-0005): `QueryView` shows a query's skeleton (inside `aria-busy`, with a `role=status` naming what loads), its
 error (`ErrorView`: unauthorized with a sign-in link back, not-found, offline, busy, 429 with Retry-After, or the
 generic error, with the request id for the admin only (`useIsAdmin`, which reads the cached session; form messages
-too, through `genericFailure`); a retry where it helps, all as `role=alert`), its empty state or its content. `src/api/session.ts` holds the role (`GET /api/session`); signing in or out sets it
+too, through `genericFailure`); a retry where it helps, all as `role=alert`; only while nothing has loaded: a failed background refresh keeps the
+content), its empty state or its content. `src/api/session.ts` holds the role (`GET /api/session`); signing in or out sets it
 and drops every other cached answer, since a guest's differ. An ended session does the same, noticed in two ways: a 401 from
 any request (`endSessionOn401`; the import's upload, outside the query client, calls it itself), and, while the
 role is the admin's (on the overview also while it is unknown), a check of `GET /api/session` every minute and on focus, since the overview's requests answer a guest too. A check
