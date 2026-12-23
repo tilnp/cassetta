@@ -21,13 +21,15 @@ func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestO
 	if s.settings == nil {
 		return nil, errs.ErrUnavailable
 	}
-	st, err := s.settings.Read(ctx)
-	if err != nil {
-		return nil, err
-	}
+	// The status first: a change that ends in between then gives its new zone, still "running", and the client asks
+	// again. The other way round the old zone would come with "ok", and the client would keep it.
 	rebuild := timezone.Status{State: timezone.StateIdle}
 	if s.timezone != nil {
 		rebuild = s.timezone.Status()
+	}
+	st, err := s.settings.Read(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out := gen.GetSettings200JSONResponse{
 		Timezone: st.Timezone, TimezoneRebuild: rebuildStatus(rebuild), GuestAccess: guestAccessOut(st.GuestAccess),
