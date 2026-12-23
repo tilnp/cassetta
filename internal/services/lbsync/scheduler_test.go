@@ -320,6 +320,30 @@ func TestSchedulerRunsAScheduledTimeOnce(t *testing.T) {
 	}
 }
 
+// Nor does one set back by a moment while the run is under way: the time that is next by the clock again just ran.
+func TestSchedulerRunsAScheduledTimeOnceWhenSetBackDuringTheRun(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	noon := time.Date(2026, 6, 10, 12, 0, 0, 0, lj)
+	clock, ran := newFakeClock(noon.Add(-time.Minute)), make(chan time.Time, 10)
+	sched := NewScheduler(func(context.Context) (ScheduleConfig, error) {
+		return ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}, nil
+	}, func(context.Context) error {
+		ran <- clock.Now()
+		clock.SetBack(clock.Now().Add(-2 * time.Second))
+		return nil
+	}, SchedulerOptions{Clock: clock, MaxWait: 48 * time.Hour})
+	sched.Start()
+	t.Cleanup(sched.Close)
+	f := schedFixture{clock: clock, ran: ran}
+	f.nextWait(t)
+	clock.Advance(noon)
+	f.mustRun(t)
+	if at, want := f.nextWait(t), noon.Add(6*time.Hour); !at.Equal(want) {
+		t.Fatalf("waits until %v, want %v", at, want)
+	}
+	f.noRun(t)
+}
+
 // Without a correction a recheck plans nothing again: one plan is logged per run, and the config isn't read again, so a
 // read that fails then can't lose the run.
 func TestSchedulerRecheckKeepsThePlan(t *testing.T) {
