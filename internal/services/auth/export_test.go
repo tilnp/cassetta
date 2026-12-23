@@ -1,9 +1,12 @@
 package auth
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // StartSession exposes startSession, which only Login calls, to the session tests.
-var StartSession = (*Service).startSession
+func StartSession(ctx context.Context, s *Service) (Issued, error) { return s.startSession(ctx, "") }
 
 // Len is how many clients b tracks.
 func (b *Backoff) Len() int {

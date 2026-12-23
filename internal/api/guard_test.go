@@ -92,7 +92,7 @@ func (a *realAuth) planted(t *testing.T, absolute bool) string {
 		se.LastSeenAt = now.Add(-auth.IdleTimeout - time.Minute)
 		se.CreatedAt = se.LastSeenAt
 	}
-	if err := a.store.CreateSession(t.Context(), se); err != nil {
+	if err := a.store.StartSession(t.Context(), se, nil, persistence.Expired{}); err != nil {
 		t.Fatal(err)
 	}
 	return base64.RawURLEncoding.EncodeToString(raw)

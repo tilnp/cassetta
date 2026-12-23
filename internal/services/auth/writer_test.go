@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/auth"
 	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
@@ -163,5 +165,27 @@ func TestALoginWaitingForTheWriter(t *testing.T) {
 func TestTheLongestSignInFitsTheWriteTimeout(t *testing.T) {
 	if sum := auth.VerifyWait + boundwait.WriterLimit; sum+10*time.Second > api.WriteTimeout {
 		t.Fatalf("a sign-in may wait %v of the server's %v to answer", sum, api.WriteTimeout)
+	}
+}
+
+// A sign-in's session writes are one transaction: when it fails, the session it came with still counts (and it waits for
+// the writer once, not once per statement).
+func TestAFailedLoginKeepsThePreviousSession(t *testing.T) {
+	f, _ := loginFixture(t, hashOfThePassword(t))
+	previous := f.start(t)
+	db, err := sqlite.Open(t.Context(), filepath.Join(f.dir, "cassetta.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := db.Write.ExecContext(t.Context(),
+		"CREATE TRIGGER refuse BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'refused'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Login(t.Context(), client, thePassword, previous.Token); err == nil {
+		t.Fatal("a sign-in whose session can't be stored succeeded")
+	}
+	if !f.exists(t, previous.Token) {
+		t.Fatal("the failed sign-in ended the previous session")
 	}
 }
