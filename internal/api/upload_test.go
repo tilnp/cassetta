@@ -482,7 +482,7 @@ func TestAShutdownBeforeTheFirstRead(t *testing.T) {
 // Any answer, not only an upload's, is sent at once and its connection closed when the request's body hasn't been read to
 // its end (ADR-0020): net/http would wait for the rest first, until the read deadline.
 func TestARefusedBodyIsAnsweredAtOnce(t *testing.T) {
-	h := api.NewHandler(api.Options{Auth: &fakeAuth{}})
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, SPA: spaFS()})
 	url := uploadServer(t, h, 10*time.Second)
 	guest := jsonPost(t, "/api/syncs", "")
 	noCSRF := jsonPost(t, "/api/session", "")
@@ -495,6 +495,8 @@ func TestARefusedBodyIsAnsweredAtOnce(t *testing.T) {
 		"no CSRF header":      {noCSRF, " 403 "},
 		"unknown path":        {jsonPost(t, "/api/nope", ""), " 404 "},
 		"a body nobody reads": {newReq(t, http.MethodGet, "/livez", nil), " 200 "},
+		"a page":              {newReq(t, http.MethodGet, "/", nil), " 200 "},
+		"no such method":      {jsonPost(t, "/stats", ""), " 405 "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := overAndStall(t, url, c.r, 4); !strings.Contains(got, c.want) {
