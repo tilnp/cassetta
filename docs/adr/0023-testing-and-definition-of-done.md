@@ -110,10 +110,14 @@ Owner decision (R1): a push never hangs on a process that `make check` leaves be
 - The hook runs `make check` in a process group of its own. When it has exited, whatever is left in the group is ended (SIGTERM,
   after 2 s SIGKILL).
 - The terminal's Ctrl-C therefore reaches only the hook. It passes a signal on, gives `make check` 5 s to stop and ends the
-  rest, then removes the worktree.
-- The gate's output is shown as it comes and also written to a file. After a failed run the file is kept as
+  rest, then removes the worktree. SIGTERM, SIGHUP and SIGQUIT are treated alike. If the hook itself is killed (SIGKILL), a
+  small watcher process ends the gate, and the next push removes the worktree.
+- The gate's output goes to a file, and the hook shows the file as it grows. A reader that pauses (a pager) holds up neither the
+  gate nor the log, and the hook waits for it at the end, so nothing is lost. After a failed run the file is kept as
   `~/.cache/cassetta/logs/pre-push-<UTC time>-<commit>-<hook's process id>.log` (under `$XDG_CACHE_HOME` if that is set),
   readable by its owner only, and the hook prints the path. The newest ten are kept. A passing run or a signal leaves none. A
-  log that can't be written or kept doesn't change the result.
-- A process that left the gate's group isn't ended. If it holds the output open, the log ends 2 s after the gate.
+  log that can't be written or kept doesn't change the result; what couldn't be written isn't shown either, and the hook
+  says that the log is incomplete.
+- A process that left the gate's group isn't ended. If it holds the output open, the log ends 2 s after the last process
+  of the group.
 - The hook returns `make check`'s status. The gate has no keyboard, and Ctrl-Z stops the hook, not the gate.
