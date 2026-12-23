@@ -29,7 +29,7 @@ Options considered: TypeScript/Node, Python, Go.
     nothing outside `internal/domain` (its packages may import each other, e.g. `resolve` uses `keys` and `credits`).
 - An architecture test (built on `go list -deps`) fails when a layer skips another, e.g. `api` importing
   `persistence/sqlite`, or a `domain` package importing anything outside `internal/domain`. It lists the module with and
-  without the build tags (`e2e`, `bench`), so files behind one follow the rules too.
+  without the build tags (`e2e`, `bench`), so files behind one follow the rules too, and so does the package `web`.
 - Logging with `log/slog` (JSON). `net/http` routing, with `chi` only if routing needs it.
 
 ## Consequences
