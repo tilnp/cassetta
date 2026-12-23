@@ -3771,7 +3771,7 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 5 | `fix/http-core` | A2 ×4, A3 ×4 | 8 minor | 11–14 | Sonnet | – |
 | 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies, A3 the wait for the writer; `docs/deploy.md` | 3 minor, docs | 15–19 | Sonnet | – |
 | 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go`, A14b hook test orphan, A14b `schema.d.ts` | 6 minor | 9–11 | Sonnet | – |
-| 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 6–8 | Sonnet | – |
+| 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 10–13 | Opus | – |
 | 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 5–7 | Sonnet | – |
 | 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025) | 7 minor | 11–14 | Sonnet | questions 47, 49 (decided) |
 
@@ -4701,7 +4701,7 @@ Handoff (2026-12-23):
 - **Next:** the owner's review of this PR; then PR 8, `fix/sync`, from `main`.
 - **Open questions:** none.
 
-#### 8. `fix/sync` (Sonnet; `/security-review`: outbound HTTP)
+#### 8. `fix/sync` (`/security-review`: outbound HTTP)
 
 Findings:
 
@@ -4710,19 +4710,37 @@ Findings:
 - A9 scheduled syncs stop after the host clock is corrected backwards, minor, 50
   (`internal/services/lbsync/scheduler.go:148`, `:159`).
 
-Slices:
+Owner, 2026-12-23 (plan approved):
 
-- [ ] Plan check against ADR-0017, -0020 and -0025.
-- [ ] A listen with a lone surrogate escape in an LB page: the sync is ok, the other listens are stored, the run
-      counts one `malformed`, and the log line has no submitted value or decoder text
-      (`internal/lbclient/listens_test.go`, an `lbsync` test with `lbfake`). Fails today: the page fails as
-      `upstream`.
-- [ ] The same with invalid UTF-8, and with a duplicate member name. Fails today.
-- [ ] A body that isn't an LB page is still `upstream` (passes today; pinned).
-- [ ] The clock: planned with the clock ahead, then set back, the hourly check plans again and logs it, and the next
-      scheduled sync runs (`internal/services/lbsync/scheduler_test.go`, a fake clock). Fails today.
+- **The clock:** the next run is planned from the current clock and skips only the scheduled time that already ran. No tolerance.
+  The gap between two syncs then stays under two intervals.
+- **A stored listen whose LB copy is undecodable:** the rule for every malformed listen holds. A full or range sync counts the
+  copy as rejected and removes the stored listen, within the vanished guard: an accepted limit (ADR-0017).
 
-Docs: ADR-0017's amendment says implemented.
+Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, whole suite and `make check`, commit):
+
+- [x] 1. Plan check against ADR-0006, -0017, -0020 and -0025 and docs/schema.md (no schema change). New: slice 2, since the
+      walk pages by a malformed listen's time and both readers of it decode strictly; slice 6, since a run on the wrong clock
+      stops the syncs too.
+- [ ] 2. The time and msid of an undecodable listen read (`internal/domain/listen/lbjson.go`): a lone surrogate escape, invalid
+      UTF-8 or a duplicate member elsewhere in it doesn't hide them; a duplicated or mangled one stays unread
+      (`TestListenedAtOfLB`, `TestRecordingMSIDOfLB`). Fails today.
+- [ ] 3. A page with such a listen (`internal/lbclient/listens.go`), each of the three kinds: the page is returned, the walk yields
+      the listen once as malformed, and a sync in every mode is ok, stores the others, counts one `malformed` and logs PR 4's
+      line without a submitted value or decoder text (`listens_test.go`, `walk_test.go`, `lbsync/full_test.go` with `lbfake`).
+      Fails today as `upstream`. Everything outside a listen stays strict: `upstream` (pinned).
+- [ ] 4. The accepted limit pinned: a full sync removes a stored listen whose LB copy is undecodable, passes its count check, and
+      refuses the swap over the guard (`lbsync/full_test.go`). Test only.
+- [ ] 5. The clock set back while the scheduler waits: the hourly check plans again and logs it, and the next scheduled sync runs
+      (`lbsync/scheduler_test.go`, a fake clock). Fails today.
+- [ ] 6. The clock set back after a run on the wrong clock: the next scheduled time runs; a step back of seconds doesn't run the
+      same one twice (pinned). Fails today.
+- [ ] 7. Pattern search: other strict decodes that one bad element fails, other waits for a stored wall-clock time.
+- [ ] 8. Docs closing: ADR-0017 (implemented; the clock rule), the spec's `malformed`, CLAUDE.md's digest.
+
+Same-line deferred findings: none of A9's or A10's is on a line this PR changes (question 48's rule).
+
+Estimate: 10 to 13 commits.
 
 #### 9. `fix/web-session` (Sonnet)
 
