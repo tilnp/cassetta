@@ -45,6 +45,7 @@ func TestCheckZoneLoadingReportsEachUse(t *testing.T) {
 		"internal/services/ingest/zone_test.go:5 uses time.LoadLocation",
 		"internal/services/stats/host.go:5 uses Local()",
 		"internal/services/stats/host.go:7 uses Location()",
+		"internal/services/stats/host.go:9 uses Local()",
 	}
 	for i := range want {
 		want[i] = archtest.RuleZonesOnlyInDomainTime + ": " + want[i]

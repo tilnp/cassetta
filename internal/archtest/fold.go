@@ -201,7 +201,7 @@ func uses(fset *token.FileSet, f *ast.File, rel string, rule useRule) []FoldUse 
 	visit = func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.CallExpr:
-			if sel, ok := x.Fun.(*ast.SelectorExpr); ok && len(x.Args) == 0 && slices.Contains(rule.methods, sel.Sel.Name) {
+			if sel, ok := ast.Unparen(x.Fun).(*ast.SelectorExpr); ok && len(x.Args) == 0 && slices.Contains(rule.methods, sel.Sel.Name) {
 				use(sel.Sel.Pos(), sel.Sel.Name+"()")
 			}
 		case *ast.SelectorExpr:

@@ -4665,6 +4665,8 @@ Slices (each test fails first, unless it says otherwise):
 - [x] 10. From the review (45 and 25, on slice 2's own lines, reproduced): the layer test lists the module once per build, `e2e`
       and `bench` apart, so a file for `e2e && !bench` is seen, and the fixture covers `bench` too
       (`TestLayerRulesSeeTaggedFiles`).
+- [x] 11. From the review (20, on slice 4's own line, reproduced): the zone lint sees `(t.Local)()` too
+      (`TestCheckZoneLoadingReportsEachUse`).
 
 Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
 
