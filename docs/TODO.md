@@ -4650,7 +4650,7 @@ Slices (each test fails first, unless it says otherwise):
       (`TestLayerRulesSeeTaggedFiles`).
 - [x] 3. Reproduced: the layer test sees `web/`; a fixture `web` package that imports `persistence/sqlite` is reported (the
       same test).
-- [ ] 4. The zone lint: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` are reported; a field, a method
+- [x] 4. The zone lint: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` are reported; a field, a method
       declaration and a call with arguments of those names are not (`TestCheckZoneLoadingReportsEachUse`).
 - [ ] 5. `sqlc-check` fails for a query file removed or emptied while its generated file stays, and passes again after
       `make sqlc-gen`, which `make gen` runs (`TestSQLCCheckFailsWhenStale`).

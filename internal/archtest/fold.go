@@ -47,7 +47,10 @@ var foldFuncs = map[string][]string{
 // RuleZonesOnlyInDomainTime forbids loading zone rules outside internal/domain/time (ADR-0014): time.LoadLocation
 // prefers $ZONEINFO and the system zoneinfo, time.Local is the host's zone, and time.LoadLocationFromTZData takes
 // rules from any bytes; domain/time.LoadZone reads the embedded copy of the toolchain's tz database. time/tzdata is
-// only LoadLocation's last fallback.
+// only LoadLocation's last fallback. t.Local() converts to the host's zone, and time.Now().Location() is that zone.
+// Known limits: without type information, every call without arguments to a method of these names is reported, whatever
+// its type, and such a method that is not called at once (time.Time.Local) is not; nor is a time that is in the host's
+// zone implicitly (time.Now().Hour(), time.Unix(…).Format(…)).
 const RuleZonesOnlyInDomainTime = "zones-only-in-domain-time"
 
 // useRule forbids some imports and package functions outside the allowed directories.
@@ -56,18 +59,26 @@ type useRule struct {
 	allowed []string            // directories relative to the module root, subdirectories included
 	imports []string            // forbidden import paths
 	funcs   map[string][]string // forbidden functions per standard package, referenced or called
+	methods []string            // names no method called without arguments may have, whatever its type
 	// importAllowed names, per forbidden import path, further directories (subdirectories included) that may
 	// import it; every other rule still applies there.
 	importAllowed map[string][]string
 }
 
 var (
-	foldRule = useRule{RuleFoldOnlyInKeys, foldAllowed, foldImports, foldFuncs, foldImportsAllowed}
+	foldRule = useRule{
+		name:          RuleFoldOnlyInKeys,
+		allowed:       foldAllowed,
+		imports:       foldImports,
+		funcs:         foldFuncs,
+		importAllowed: foldImportsAllowed,
+	}
 	zoneRule = useRule{
 		name:    RuleZonesOnlyInDomainTime,
 		allowed: []string{"internal/domain/time"},
 		imports: []string{"time/tzdata"},
 		funcs:   map[string][]string{"time": {"LoadLocation", "LoadLocationFromTZData", "Local"}},
+		methods: []string{"Local", "Location"},
 	}
 )
 
@@ -76,7 +87,7 @@ type FoldUse struct {
 	Rule string
 	File string // relative to the module root, slash-separated
 	Line int
-	Use  string // "strings.ToLower" or an import path
+	Use  string // "strings.ToLower", an import path or a method's "Local()"
 }
 
 func (u FoldUse) String() string {
@@ -87,7 +98,7 @@ func (u FoldUse) String() string {
 // internal/domain/search (RuleFoldOnlyInKeys), as checkUses does.
 func CheckFolding(root string) ([]FoldUse, error) { return checkUses(root, foldRule) }
 
-// CheckZoneLoading reports every time.LoadLocation and time/tzdata import outside internal/domain/time
+// CheckZoneLoading reports every use of the host's zone or of zone rules from elsewhere outside internal/domain/time
 // (RuleZonesOnlyInDomainTime), as checkUses does.
 func CheckZoneLoading(root string) ([]FoldUse, error) { return checkUses(root, zoneRule) }
 
@@ -189,6 +200,10 @@ func uses(fset *token.FileSet, f *ast.File, rel string, rule useRule) []FoldUse 
 	inspect := func(n ast.Node) { ast.Inspect(n, visit) }
 	visit = func(n ast.Node) bool {
 		switch x := n.(type) {
+		case *ast.CallExpr:
+			if sel, ok := x.Fun.(*ast.SelectorExpr); ok && len(x.Args) == 0 && slices.Contains(rule.methods, sel.Sel.Name) {
+				use(sel.Sel.Pos(), sel.Sel.Name+"()")
+			}
 		case *ast.SelectorExpr:
 			if id, ok := x.X.(*ast.Ident); ok {
 				if pkg, ok := local[id.Name]; ok {
