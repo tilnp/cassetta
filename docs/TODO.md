@@ -4667,6 +4667,9 @@ Slices (each test fails first, unless it says otherwise):
       (`TestLayerRulesSeeTaggedFiles`).
 - [x] 11. From the review (20, on slice 4's own line, reproduced): the zone lint sees `(t.Local)()` too
       (`TestCheckZoneLoadingReportsEachUse`).
+- [x] 12. From the review: `sqlc-check` compares with what sqlc generates, instead of looking for a query's name: it passed for
+      queries commented out under their names, and refused sqlc's other form of a name (`TestSQLCCheckFailsWhenStale`,
+      `TestSQLCGeneratesEveryFile`).
 
 Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
 
