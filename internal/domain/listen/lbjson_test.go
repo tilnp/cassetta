@@ -304,15 +304,25 @@ func TestDecodeLBRefusesMistypedMembers(t *testing.T) {
 // ListenedAtOfLB reads a valid listened_at out of a listen DecodeLB refuses, and nothing else.
 func TestListenedAtOfLB(t *testing.T) {
 	for in, want := range map[string]int64{
-		`{"listened_at": 50, "recording_msid": 7}`:     50,
-		`{"listened_at": 50.0, "track_metadata": "x"}`: 50,
-		`{"listened_at": "50"}`:                        -1,
-		`{"listened_at": 50.5}`:                        -1,
-		`{"listened_at": -1}`:                          -1,
-		`{"recording_msid": "a"}`:                      -1,
-		`{"listened_at": 50, "listened_at": 60}`:       -1, // duplicate members are refused
-		`[50]`:                                         -1,
+		`{"listened_at": 50, "recording_msid": 7}`:            50,
+		`{"listened_at": 50.0, "track_metadata": "x"}`:        50,
+		`{"listened_at": "50"}`:                               -1,
+		`{"listened_at": 50.5}`:                               -1,
+		`{"listened_at": -1}`:                                 -1,
+		`{"recording_msid": "a"}`:                             -1,
+		`{"listened_at": 50, "listened_at": 60}`:              -1, // a duplicated time is ambiguous
+		`{"listened_at": 50, "x": 1, "listened\u005fat": 50}`: -1, // the same name, escaped
+		`[50]`: -1,
 		`{"listened_at": 50, "additional_info": {"duration_ms": "1"}}`: 50,
+		// What DecodeLB refuses elsewhere in the listen, before or after it, doesn't hide it (ADR-0017).
+		`{"track_metadata": {"artist_name": "A\ud800"}, "listened_at": 50}`:       50,
+		"{\"listened_at\": 50, \"track_metadata\": {\"artist_name\": \"A\xff\"}}": 50,
+		"{\"x\xff\": 1, \"listened_at\": 50}":                                     50,
+		`{"track_metadata": {"x": 1, "x": 2}, "listened_at": 50}`:                 50,
+		`{"x": 1, "x": 2, "listened_at": 50}`:                                     50,
+		`{"track_metadata": {"listened_at": 60}, "listened_at": 50}`:              50, // only the listen's own
+		`{"listened_at": 50`:    -1, // not JSON
+		`{"listened_at": 50} 1`: -1,
 	} {
 		ts, ok := listen.ListenedAtOfLB([]byte(in))
 		if ok != (want >= 0) || ok && ts != want {
@@ -330,8 +340,15 @@ func TestRecordingMSIDOfLB(t *testing.T) {
 		`{"recording_msid": " "}`:                        "", // blank: no identity (Validate's missing_msid)
 		`{"recording_msid": null}`:                       "",
 		`{"listened_at": 50}`:                            "",
-		`{"recording_msid": "m", "recording_msid": "n"}`: "", // duplicate members are refused
+		`{"recording_msid": "m", "recording_msid": "n"}`: "", // a duplicated msid is ambiguous
 		`["m"]`: "",
+		// What DecodeLB refuses elsewhere in the listen doesn't hide it; in the msid itself it does, since a mangled msid
+		// would be another listen's identity.
+		`{"track_metadata": {"artist_name": "A\ud800"}, "recording_msid": "m"}`:         "m",
+		"{\"recording_msid\": \"m\", \"track_metadata\": {\"artist_name\": \"A\xff\"}}": "m",
+		`{"recording_msid": "m", "track_metadata": {"x": 1, "x": 2}}`:                   "m",
+		`{"recording_msid": "m\ud800"}`:                                                 "",
+		"{\"recording_msid\": \"m\xff\"}":                                               "",
 	} {
 		if got := listen.RecordingMSIDOfLB([]byte(in)); got != want {
 			t.Errorf("%s: %q, want %q", in, got, want)
