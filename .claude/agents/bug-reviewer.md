@@ -75,6 +75,7 @@ One block per finding, most severe first:
   location: <file>:<line>
   checklist: <item number and name>
   trigger: <the input or sequence of operations that exposes it>
+  who can trigger it: unauthenticated | guest | admin | nobody from outside (build, tests, tooling, host)
   expected: <what should happen, citing the ADR/schema rule where one applies>
   actual: <what the code does>
   severity: critical | major | minor
