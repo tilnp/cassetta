@@ -109,9 +109,12 @@ export function SyncCard({ settings, pollMs = 2000 }: Props) {
   const admin = useIsAdmin();
   const start = useStartSync();
   const zone = settings?.timezone;
-  // "Started" is said while the list shows the run it started as running; from then on the list tells how it went, and
-  // newer runs may push it off. (The start succeeds only once the list has been asked for again.)
-  const underway = syncs.data?.syncs.some((r) => r.id === start.data?.id && r.status === "running");
+  // "Started" is said until the list shows how the run it started went, or only newer runs, which pushed it off. A list
+  // that hasn't got to the run yet (asking again failed) doesn't take the confirmation away.
+  const list = syncs.data?.syncs ?? [];
+  const id = start.data?.id;
+  const underway =
+    id !== undefined && !list.some((r) => r.id > id || (r.id === id && r.status !== "running"));
   return (
     <Card title="Sync with ListenBrainz" headingId="settings-sync" id="sync">
       <div data-geometry="settings-sync-controls" className="flex flex-col gap-3">
