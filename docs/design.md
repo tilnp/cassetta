@@ -536,7 +536,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
   tooltip and the announcement carry the number. Its skeleton is the card with a block the grid's size.
   - **The tooltip** (owner, 2026-12-15, review 7; as in the reference): shown for the hovered square (a mouse), the
     tapped one (a phone: a tap picks the day) or the focused day (the keyboard); a tap elsewhere, the pointer
-    leaving, the focus leaving or Esc closes it (Esc until the day moves again). It floats above the page: in the
+    leaving, the focus leaving or Esc closes it (Esc until the day moves again). Whichever moved last decides: an
+    arrow key shows the focused day, also with the pointer resting on another. It floats above the page: in the
     page's body, fixed, so the card never clips it; over its square, 6 px above it (below only when there is no
     room above), centred on it but kept 8 px inside the window, placed again on scroll and resize. Two lines, 12 px,
     `fg` background and `bg` text, `shadow-float`: the date without its weekday ("4 Dec 2026", 600) and the plays
