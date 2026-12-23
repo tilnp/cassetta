@@ -2,7 +2,8 @@
 
 How Cassetta was built up to iteration 1: slices, reviews, owner decisions and handoffs, moved out of
 [docs/TODO.md](../TODO.md) on 2026-12-23. Nothing here is a plan any more. What is still open has a GitHub issue; what was
-decided is in the [ADRs](../adr/README.md).
+decided is in the [ADRs](../adr/README.md). A finding marked "becomes a GitHub issue in R1" was filed, or had been fixed by
+then, or belongs to R1 part 2 ([docs/TODO.md](../TODO.md)).
 
 - [M0: foundations](m0-foundations.md)
 - [M1: walking skeleton](m1-walking-skeleton.md)

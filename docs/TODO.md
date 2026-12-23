@@ -177,8 +177,9 @@ Issue: [#29](https://github.com/tilnp/cassetta/issues/29).
 
 Issue: [#30](https://github.com/tilnp/cassetta/issues/30).
 
-- [ ] 1. Visibility checklist: part 1's scans again, plus the issues and the Actions logs; screenshots show demo data; no
-      held-back weakness without a fix or the owner's decision.
+- [ ] 1. Visibility checklist: part 1's scans again, plus the issues and the Actions logs; screenshots show demo data.
+      **Blocks going public:** every held-back weakness (`local/held-back.md`) is fixed, or dropped as not reproducible. The
+      archive and the git history describe them, so none can stay private once the repo is public.
 - [ ] 2. `make bench` within its budgets; CHANGELOG 0.1.0; README status.
 - [ ] 3. Full graphify rebuild (`/graphify . --update --force`).
 - [ ] 4. The owner makes the repo public; branch protection, Actions settings and private vulnerability reporting right after.
