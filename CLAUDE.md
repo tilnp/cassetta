@@ -211,3 +211,4 @@ its input exclusions are in `.graphifyignore`.)
 | 0027 | Search: admin only (no guest search, no public-search setting, no viewer field; every operation admin by the spec's default); FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by current-account plays. |
 | 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays; incremental == rebuilt once the recount queue is empty. |
 | 0029 | `serve` refuses to start on a database with a newer schema than the binary's: checked before any write, the error names both versions, no override; rollback = the database copied, or (M9) a backup made, before the upgrade. |
+| 0030 | PWA (iteration 3, not built yet): the service worker caches the app shell only (`index.html`, its hashed files, manifest, icons), never an `/api` answer; offline the app opens and says the server can't be reached, no statistics. |

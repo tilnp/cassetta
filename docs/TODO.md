@@ -25,7 +25,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
 | I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | PRs 1 to 9 merged, 10 in review | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (part 1) | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
 | M10 | Rewind (starts once the owner has approved items in `local/rewind-ideas.md`) | 2 | todo | |
@@ -4992,38 +4992,104 @@ M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's p
 
 ## R1 Release readiness and repo cleanup
 
-Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 review and before iteration 2.
+Six PRs titled "R1 (part N)", each from `main` after the previous one is merged, each under 80 commits, with a pause for
+the owner's review in between. Planned and approved on 2026-12-23. A session does one part. If something doesn't match
+the plan, stop and ask.
 
-- [ ] **Tracking in GitHub issues.** From then on, one issue per open finding, task or idea; labels `bug`,
-      `security`, `feature`, `docs`, `chore`; one GitHub milestone per iteration. docs/TODO.md keeps only the plan
-      and links to the issues. CLAUDE.md's workflow (session scope, handoffs, review findings) says so in the same
-      change. Done when the labels and milestones exist, every open item here has its issue, and CLAUDE.md is updated.
-- [ ] **Versioning and releases.** SemVer and git tags; `CHANGELOG.md` (Keep a Changelog); GitHub Releases with
-      notes; a container image (e.g. ghcr.io) built and published for each release, so others can run it. Done when
-      a tag builds and publishes the image and its release notes, and the published image passes `make docker-test`'s
-      checks.
-- [ ] **License** (the owner's decision): choose and add a `LICENSE` before the repo goes public. The code adapted
-      from Koito is MIT and keeps its notice; license headers or a `NOTICE` file if the chosen license needs them.
-- [ ] **Docs for users.** README rewrite (what it is, screenshots, quick start); `docs/deploy.md` (upgrading is there since `fix/startup-config`; add a Docker and
-      compose example, reverse proxy including Nginx Proxy Manager, environment variables, backups, upgrades);
-      `docs/testing.md` (`make check`, e2e, `make docker-test`); `CONTRIBUTING.md`; `SECURITY.md` (how to report a
-      vulnerability).
-- [ ] **GitHub repo setup.** Description, topics, website, social preview; issue and PR templates; branch protection
-      on `main`.
-- [ ] **CI (GitHub Actions)**, one of the last items, right before the repo goes public: `make check` on every PR;
-      `make docker-test` only on PRs into `main`; runs on PRs only, not on every push; concurrency with
-      cancel-in-progress; Go and npm caching; standard GitHub-hosted runners only, no self-hosted runner. Branch
-      protection on `main` then requires it. Why this late: while the repo is private, the Free plan has 2,000 Actions
-      minutes a month and no branch protection; on a public repo standard runners are free. Until then the pre-push
-      hook is the gate (owner, 2026-12-20). Done when a PR shows the check and `main`'s protection requires it.
-- [ ] **Visibility checklist** before the repo goes public: no secrets or personal data anywhere in the history (scan
-      the full history, not only the tree); no references to the private predecessor project (`make refcheck` checks
-      the tree, the history scan the rest); the README's screenshots use demo data, not the owner's listens; the full
-      graphify rebuild below is done.
-- [ ] **Full graphify rebuild** (owner reminder, 2026-12-23), at the end of R1, once docs and repo are ready to go public:
-      run `/graphify . --update --force`, accepting that stale doc concepts are dropped.
-- **Decided for R1** (owner, 2026-12-23): background polls count as session activity; the 30-day absolute limit (ADR-0015) caps
-  it. No change, no issue (A4 in the findings table).
+**Owner decisions (2026-12-23):**
+
+- License: MIT. The repo goes public as it is, history included.
+- The public `/readyz` body holds only `status` and `version`.
+- M13 (detail pages) stays an idea.
+- This file's history moves to `docs/history/`.
+- `make e2e-browsers` (Firefox and WebKit) runs before every PR and in CI; `make check` stays Chromium only.
+- The NBSP separator and the blank `release_artist_name` findings are verified and fixed before v0.1.0.
+- A weakness that a guest or an unauthenticated visitor can exploit is never a public issue while unfixed: it is fixed
+  before the repo goes public or goes into a private security advisory. Admin-only weaknesses are filed openly.
+- Screenshots in `docs/images/` (PNG, at most 1 MiB) are allowed by the pre-commit hook. Docker, compose and proxy
+  examples are documentation; only personal deploy setups stay uncommitted.
+- Images for amd64 and arm64. CI runs on PRs only. The pre-push hook stays after CI exists.
+- Background polls count as session activity; the 30-day absolute limit (ADR-0015) caps it. No change, no issue.
+
+### Part 1: tracking (`chore/r1-tracking`)
+
+- [ ] 1. Docs, one commit each, `make check` green:
+  - [x] 1a. This plan; question 50 answered: ADR-0030, digest.
+  - [ ] 1b. The LB user change becomes an idea, not planned: out of iteration 2 and M9; ADR-0016 says so.
+  - [ ] 1c. M10's planning starts from the owner's spec.
+  - [ ] 1d. The old yes/no/later decision for M10 is replaced; what the spec leaves open is listed.
+  - [ ] 1e. Demo numbers replace real listen counts in docs and fixtures. Done when a search for every old number finds
+        nothing in the tree.
+  - [ ] 1f. Koito: no adapted code, so no notice; the README claim goes, CLAUDE.md's rule covers the future.
+- [ ] 2. Secret scan of the full history (every branch and every PR's commits) and of the PR texts. Done when it finds
+      nothing.
+- [ ] 3. Archive: this file's history moves to `docs/history/`, stale status rows are fixed, references repointed. Done
+      when every old line exists somewhere or is a listed status fix, links resolve, and this file is at most about 250
+      lines.
+- [ ] 4. GitHub labels (`bug`, `security`, `feature`, `docs`, `chore`), milestones (`R1`, `Iteration 2`, `Iteration 3`) and
+      one tracking issue per milestone.
+- [ ] 5. One issue per open finding, task or idea, after the owner has seen a dry run. Done when every listed item has
+      exactly one issue.
+- [ ] 6. Workflow in CLAUDE.md, ADR-0023 and ADR-0026: handoffs go in the milestone's issue, slices stay here, review
+      findings become issues, the rule for guest weaknesses. Done when every open item here links its issue.
+- [ ] 7. Repo setting: rebase merge only.
+
+### Part 2: gate and pre-release fixes (`fix/r1-gate-health`)
+
+- [ ] 1. The pre-push gate keeps the full log of a failed run and prints its path. Tests: `internal/buildtest/prepush_test.go`,
+      `make hooks-bash32`.
+- [ ] 2. Two flaky tests get a real signal instead of timing: `TestPrePushCleansUpAfterASignal/INT_then_INT` and the fixed
+      sleeps in `services/auth` and `services/settings`. Done when 200 runs under load are green.
+- [ ] 3. `/readyz` without `lastSync`, spec first (ADR-0021, ADR-0017). Test: the 200 and 503 bodies are exactly `status` and
+      `version`.
+- [ ] 4. A blank `release_artist_name`: a failing test, then the fix, or closed as a false positive.
+- [ ] 5. NBSP and invisible characters at artist separators (ADR-0008): the same way.
+- [ ] 6. The held-back weaknesses the owner chose to fix, one slice each, failing test first; dropped if not reproducible.
+
+### Part 3: Firefox and WebKit (`test/r1-browsers`)
+
+Before it starts, the owner runs `sudo npx playwright install-deps firefox webkit` in `e2e/`.
+
+- [ ] 1. `E2E_BROWSER` picks the browser for the whole suite; an unknown value fails. Test: `e2e/config.test.ts`.
+- [ ] 2. `make e2e-browsers`. Test: `internal/buildtest/makefile_test.go`.
+- [ ] 3. Firefox failures, one slice per cause.
+- [ ] 4. WebKit failures, the same way. No `test.skip` without the owner's OK.
+- [ ] 5. README, CLAUDE.md, ADR-0023. Done when it is green three times in a row.
+
+### Part 4: license and docs (`docs/r1-users`)
+
+- [ ] 1. `LICENSE` (MIT), its ADR and the README section.
+- [ ] 2. `THIRD_PARTY_NOTICES`, generated, in the image with `LICENSE`. Test: it fails when a shipped dependency is missing or
+      its license isn't allowed.
+- [ ] 3. Screenshots from made-up data in a fresh instance; the hook's exception, tested in `precommit_test.go`.
+- [ ] 4. README rewrite. Done when its quick start was followed on a clean clone.
+- [ ] 5. `docs/deploy.md`: Docker, compose, Nginx Proxy Manager, environment variables, backups, upgrades. Done when every
+      command was run.
+- [ ] 6. `docs/testing.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, issue and PR templates.
+
+### Part 5: releases and CI (`feat/r1-release-ci`)
+
+- [ ] 1. ADR: SemVer, tags, image tags, what CI and a release run, supply-chain rules.
+- [ ] 2. Multi-arch `Dockerfile` with OCI labels. Test: `internal/buildtest`.
+- [ ] 3. `docker-test.sh` tests a given image. Test: `dockertest_test.go`.
+- [ ] 4. The release guard and notes script: the tag is SemVer, on `main`, has a CHANGELOG section and isn't published yet.
+- [ ] 5. Workflow rules enforced by a test: actions pinned by full SHA, read-only permissions by default, never
+      `pull_request_target`, no PR text in scripts; `actionlint` in `make check`.
+- [ ] 6. `ci.yml`: `make check` and `make e2e-browsers` on PRs, `make docker-test` on PRs into `main`. Done when a PR shows them
+      green.
+- [ ] 7. `release.yml` on `v*` tags: build, push by digest, test that digest on both architectures, only then tag and
+      publish. It first runs in part 6.
+- [ ] 8. Docs, ADR-0023 and ADR-0026: CI is the required gate, the hook the early check.
+
+### Part 6: go public (`chore/r1-public`)
+
+- [ ] 1. Visibility checklist: part 1's scans again, plus the issues and the Actions logs; screenshots show demo data; no
+      held-back weakness without a fix or the owner's decision.
+- [ ] 2. `make bench` within its budgets; CHANGELOG 0.1.0; README status.
+- [ ] 3. Full graphify rebuild (`/graphify . --update --force`).
+- [ ] 4. The owner makes the repo public; branch protection, Actions settings and private vulnerability reporting right after.
+- [ ] 5. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when its image and prerelease appear and pass.
+- [ ] 6. After the merge: `v0.1.0`, asked again. Done when the published image passes `make docker-test`'s checks.
 
 ## Iterations 2 and 3
 
@@ -5088,8 +5154,9 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
         manifest or theme colour today.
   - [ ] (b) **Offline app shell:** the app opens without a network and shows a clear "server unreachable" state. This needs a
         service worker whatever the install criteria say.
-  - [ ] (c) **Open owner decision:** whether any statistics can be viewed offline, and what the service worker may cache at all
-        (question 50). No service worker is planned before it is answered; the answer is an ADR.
+  - **Decided** (owner, 2026-12-23, question 50; [ADR-0030](adr/0030-pwa-app-shell-only.md)): the service worker caches the app
+    shell only (`index.html`, its hashed files, the manifest, the icons). No `/api` answer is ever stored, so no statistics are
+    viewable offline.
   - **Install criteria** (read 2026-12-23: [web.dev](https://web.dev/articles/install-criteria),
     [MDN](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable), last modified
     2026-12-10, [Chrome](https://developer.chrome.com/blog/update-install-criteria),
@@ -5115,7 +5182,7 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
       HttpOnly cookie. No `sessionStorage`, IndexedDB, Cache API or service worker.
     - **So today** no statistics are on the device once the page is closed. Offline, a page already open keeps what it shows and says
       "Can't reach Cassetta" for anything new; opening or reloading the app gives the browser's error page.
-  - **What the decision has to weigh:** the Cache API doesn't follow `no-store`, so whatever a service worker is told to store stays on
+  - **Why no statistics:** the Cache API doesn't follow `no-store`, so whatever a service worker is told to store stays on
     the disk. Its cache belongs to the browser, not to a session: it outlives a sign-out, and the admin and a guest in the same
     browser share it, so stored statistics could show a guest hidden artists (ADR-0012, ADR-0015). The shell names the hashed
     files, so the two must be stored and updated together. The CSP (ADR-0020) needs no change for a manifest and a service worker from
@@ -5142,7 +5209,7 @@ from the M3 review (2026-12-07); the owner answered both on 2026-12-07. Question
 (2026-12-07); the owner answered them on 2026-12-07. Question 23 comes from the review of those decisions
 (2026-12-08); the owner answered it on 2026-12-08. Question 24 comes from M5 (2026-12-08). Questions 25 and 26 come
 from ListenBrainz's API docs, read at the start of M6 (2026-12-08). Question 27 comes from M6's real sync (2026-12-09).
-The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13); the owner answered them on 2026-12-13. Questions 45 to 49 come from planning the iteration 1 fix phase (2026-12-20). Question 50 comes from the PWA (2026-12-23).
+The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the review of those answers (2026-12-09); the owner answered it on 2026-12-10. Question 29 comes from M7 (2026-12-10); question 30 from the owner's answer to it. The owner answered both on 2026-12-10 (PR #8). Question 31 comes from the review of those slices (2026-12-10); the owner answered it on 2026-12-10. Questions 32 and 33 come from the review of slices 30 to 33 (2026-12-10); the owner answered both on 2026-12-10. Questions 34 to 36 come from the owner's review of PR #11 (2026-12-13); the owner answered them on 2026-12-13. Questions 45 to 49 come from planning the iteration 1 fix phase (2026-12-20). Question 50 comes from the PWA (2026-12-23); the owner answered it the same day (ADR-0030).
 
 | # | Question | Default / answer | Status |
 |---|---|---|---|
@@ -5197,4 +5264,4 @@ The owner answered 25 to 27 on 2026-12-09 (PR #7). Question 28 comes from the re
 | 47 | The overview's top lists, totals, streaks and heatmap are never asked again while the page stays open (W3b, confidence 50). How often should they refresh: (a) only when `today` changes (rolling windows move at midnight), (b) also when the window regains focus, (c) also every minute like the viewer (cheap: the cache is keyed by `db_generation`), or (d) when the API reports a new generation (a spec change)? | **Owner, 2026-12-20:** refetch the top lists, totals and heatmap when the tab becomes visible and every 15 minutes while it is visible; no fetches while it is hidden. Applied in `fix/web-views`. | settled |
 | 48 | Five deferred findings sit on the same lines as a planned fix. Fix them in that PR (each with its failing test, ADR-0023), or leave them as R1 issues? A2 `OPTIONS *` answered by net/http (45; with the `CONNECT` fix, `fix/http-core`); W3b a double click closes the dialog it opened (35; `TopModal.tsx:122`, `fix/web-views`); W3b the e2e servers inherit the caller's environment (40; `e2e/playwright.config.ts`, `fix/pre-push-gate`); A14b `golden.NeedsEscape` misses U+2212 and U+201A (40; before the re-pin in `fix/a5-keys`); A14a cfcheck reads the working tree (30; the pushed-commits hook in `fix/pre-push-gate` covers its push half) | **Owner, 2026-12-20:** include the five in their PR only if a failing test reproduces each one; otherwise they stay deferred (R1 issues). | settled |
 | 49 | A 409 from a manual sync or an upload is one generic problem (ADR-0025), so the web client can't tell "another job is running" from "setup isn't done" or "the account changed" (W2, confidence 60). Fix it in the client only (a message that covers every cause, or one picked from what the client knows, e.g. that setup isn't done), or give these 409s problem types of their own (ADR-0025 amendment, spec first)? | **Owner, 2026-12-20:** separate problem types for these 409s; amend ADR-0025 in that PR (spec first). Applied in `fix/web-views`. | settled |
-| 50 | The PWA (iteration 3): what, if anything, may the service worker cache (the findings are under Iteration 3)? (a) Nothing: installable only, and offline shows the browser's page. (b) The app shell only (`index.html`, its hashed files, the manifest, icons): the app opens offline and says the server can't be reached; no `/api` answer is ever stored. (c) The shell and some statistics, viewable offline: which ones, for the admin, guests or both, how old they may get, and dropped at a sign-in or sign-out. | Asked 2026-12-23. | **open** |
+| 50 | The PWA (iteration 3): what, if anything, may the service worker cache (the findings are under Iteration 3)? (a) Nothing: installable only, and offline shows the browser's page. (b) The app shell only (`index.html`, its hashed files, the manifest, icons): the app opens offline and says the server can't be reached; no `/api` answer is ever stored. (c) The shell and some statistics, viewable offline: which ones, for the admin, guests or both, how old they may get, and dropped at a sign-in or sign-out. | **Owner, 2026-12-23:** (b), the app shell only, no statistics. ADR-0030; under iteration 3's PWA entry. | settled |
