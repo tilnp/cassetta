@@ -4903,7 +4903,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
       docs/api/problems.md, ADR-0025 amended. Fails today.
 - [x] 3. The 409 types, client: a message per type, `setup-required` with a link to /setup (`SyncCard.test.tsx`,
       `ImportSection.test.tsx`, `problems.test.ts`). Fails today.
-- [ ] 4. Vanished: a failed run's `vanished` reads as what would have been removed (`SyncCard.test.tsx`). Fails today.
+- [x] 4. Vanished: a failed run's `vanished` reads as what would have been removed (`SyncCard.test.tsx`). Fails today.
 - [ ] 5. "Schedule saved." goes when a choice changes, also during the save (`ScheduleForm.test.tsx`). Fails today.
 - [ ] 6. "Sync started." goes when the run it started has ended, ok or failed (`SyncCard.test.tsx`; `sync.spec.ts`). Fails today.
 - [ ] 7. The tooltip follows the active day under arrow keys (`Heatmap.test.tsx`). Fails today.

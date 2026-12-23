@@ -40,6 +40,8 @@ const STATUS: Record<Run["status"], [string, string]> = {
 function RunItem({ run, zone }: { run: Run; zone: string | undefined }) {
   const [label, color] = STATUS[run.status];
   const rec = run.reconciliation;
+  // A failed run removed nothing: its count is what the vanished-listens guard refused to remove (ADR-0017).
+  const refused = run.status === "failed" && run.vanished > 0;
   return (
     <li className="border-border flex flex-col gap-1 border-t py-3 first:border-t-0">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -52,7 +54,8 @@ function RunItem({ run, zone }: { run: Run; zone: string | undefined }) {
       {run.status !== "skipped" && (
         <p className="text-muted text-sm tabular-nums">
           {formatCount(run.fetched)} fetched · {formatCount(run.inserted)} new ·{" "}
-          {formatCount(run.updated)} updated · {formatCount(run.vanished)} removed
+          {formatCount(run.updated)} updated · {formatCount(run.vanished)}{" "}
+          {refused ? "would have been removed" : "removed"}
         </p>
       )}
       {run.status === "skipped" && (

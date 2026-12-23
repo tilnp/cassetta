@@ -37,6 +37,16 @@ describe("SyncCard: the latest runs", () => {
     );
   });
 
+  // ADR-0017: the guard refuses the swap, so the count is of listens that are still here.
+  it("says a refused swap would have removed listens, not that it did", async () => {
+    useSyncs(syncRun({ mode: "full", status: "failed", error: "vanishedGuard", vanished: 5000 }));
+    renderCard();
+    const list = await runs();
+    expect(list).toHaveTextContent("5,000 would have been removed");
+    expect(list).not.toHaveTextContent("5,000 removed");
+    expect(list).toHaveTextContent("so nothing changed");
+  });
+
   it("explains a skipped run", async () => {
     useSyncs(syncRun({ status: "skipped", mode: "incremental" }));
     renderCard();
