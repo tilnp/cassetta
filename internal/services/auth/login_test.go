@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
@@ -317,42 +318,48 @@ func overMaxBytes(t *testing.T) string {
 // A login still waiting for a verification slot when the server is told to stop gets the 503 of a full queue at once: its
 // wait can be longer than the whole shutdown. The verifications that run finish (ADR-0015).
 func TestALoginWaitingForASlotAtAShutdownIsRefused(t *testing.T) {
-	f, _ := loginFixture(t, hashOfThePassword(t))
-	stopping, stop := context.WithCancel(t.Context())
-	defer stop()
-	f.svc = auth.NewService(f.store, auth.Options{
-		Hash: hashOfThePassword(t), Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
-	})
-	release := make(chan struct{})
-	entered := make(chan struct{}, 2)
-	auth.WrapVerify(f.svc, func(next func(string) bool) func(string) bool {
-		return func(pw string) bool { entered <- struct{}{}; <-release; return next(pw) }
-	})
-	var wg sync.WaitGroup
-	verifying := make(chan error, 2)
-	for _, c := range []string{"a", "b"} {
-		wg.Go(func() { _, err := f.svc.Login(t.Context(), c, thePassword, ""); verifying <- err })
-	}
-	<-entered
-	<-entered
-	errc := make(chan error, 1)
-	go func() { _, err := f.svc.Login(t.Context(), "c", thePassword, ""); errc <- err }()
-	time.Sleep(50 * time.Millisecond) // it waits
-	stop()
-	select {
-	case err := <-errc:
-		if !errors.Is(err, errs.ErrUnavailable) {
+	synctest.Test(t, func(t *testing.T) {
+		f, _ := loginFixture(t, hashOfThePassword(t))
+		stopping, stop := context.WithCancel(t.Context())
+		defer stop()
+		f.svc = auth.NewService(f.store, auth.Options{
+			Hash: hashOfThePassword(t), Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
+		})
+		release := make(chan struct{})
+		entered := make(chan struct{}, 2)
+		auth.WrapVerify(f.svc, func(next func(string) bool) func(string) bool {
+			return func(pw string) bool { entered <- struct{}{}; <-release; return next(pw) }
+		})
+		var wg sync.WaitGroup
+		verifying := make(chan error, 2)
+		for _, c := range []string{"a", "b"} {
+			wg.Go(func() { _, err := f.svc.Login(t.Context(), c, thePassword, ""); verifying <- err })
+		}
+		<-entered
+		<-entered
+		errc := make(chan error, 1)
+		go func() { _, err := f.svc.Login(t.Context(), "c", thePassword, ""); errc <- err }()
+		synctest.Wait()
+		select {
+		case err := <-errc:
+			t.Fatalf("Login = %v without waiting for a slot", err)
+		default:
+		}
+		start := time.Now()
+		stop()
+		if err := <-errc; !errors.Is(err, errs.ErrUnavailable) {
 			t.Errorf("Login = %v, want ErrUnavailable", err)
 		}
-	case <-time.After(2 * time.Second):
-		t.Error("the login still waits for a slot 2 s after the stop")
-	}
-	close(release)
-	wg.Wait()
-	for range 2 {
-		if err := <-verifying; err != nil {
-			t.Errorf("a verifying login failed: %v", err)
+		if took := time.Since(start); took != 0 { // on the bubble's clock
+			t.Errorf("the login still waited for a slot %v after the stop", took)
 		}
-	}
-	assertNoLoginInput(t, f.log.String())
+		close(release)
+		wg.Wait()
+		for range 2 {
+			if err := <-verifying; err != nil {
+				t.Errorf("a verifying login failed: %v", err)
+			}
+		}
+		assertNoLoginInput(t, f.log.String())
+	})
 }

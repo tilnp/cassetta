@@ -130,8 +130,9 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
         signal, and returns its status. Done when a leftover child is gone and the push ends within seconds.
   - [x] 2b. It keeps the full log of a failed run, the newest ten, and prints its path. Done when the log holds the whole output
         and no leftover process can hold the push up.
-- [ ] 3. The fixed sleeps in `services/auth` and `services/settings` ([#60](https://github.com/tilnp/cassetta/issues/60)) become a real signal
-      (`testing/synctest`). Done when 200 of 200 runs under load are green.
+- [x] 3. The fixed sleeps in `services/auth` and `services/settings` ([#60](https://github.com/tilnp/cassetta/issues/60)) become a real signal
+      (`testing/synctest`). Done when 200 of 200 runs under load are green. The same kind elsewhere: [#116](https://github.com/tilnp/cassetta/issues/116), in
+      part 5 or 6.
 - [ ] 4. `/readyz` without `lastSync`, spec first (ADR-0021, ADR-0017). Test: the 200 and 503 bodies are exactly `status` and
       `version`.
 - [ ] 5. A blank `release_artist_name` ([#63](https://github.com/tilnp/cassetta/issues/63)): a failing test in `lbjson_test.go`, then the fix, or closed as a
@@ -182,7 +183,7 @@ Issue: [#29](https://github.com/tilnp/cassetta/issues/29).
 - [ ] 5. Workflow rules enforced by a test: actions pinned by full SHA, read-only permissions by default, never
       `pull_request_target`, no PR text in scripts; `actionlint` in `make check`.
 - [ ] 6. `ci.yml`: `make check` and `make e2e-browsers` on PRs, `make docker-test` on PRs into `main`. Done when a PR shows them
-      green.
+      green. If a fixed sleep in a test flakes on the runners, [#116](https://github.com/tilnp/cassetta/issues/116) is fixed here.
 - [ ] 7. `release.yml` on `v*` tags: build, push by digest, test that digest on both architectures, only then tag and
       publish. It first runs in part 6.
 - [ ] 8. Docs, ADR-0023 and ADR-0026: CI is the required gate, the hook the early check.
@@ -195,10 +196,11 @@ Issue: [#30](https://github.com/tilnp/cassetta/issues/30).
       **Blocks going public:** every held-back weakness (`local/held-back.md`) is fixed, or dropped as not reproducible. The
       archive and the git history describe them, so none can stay private once the repo is public.
 - [ ] 2. `make bench` within its budgets; CHANGELOG 0.1.0; README status.
-- [ ] 3. Full graphify rebuild (`/graphify . --update --force`).
-- [ ] 4. The owner makes the repo public; branch protection, Actions settings and private vulnerability reporting right after.
-- [ ] 5. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when its image and prerelease appear and pass.
-- [ ] 6. After the merge: `v0.1.0`, asked again. Done when the published image passes `make docker-test`'s checks.
+- [ ] 3. The fixed sleeps in tests ([#116](https://github.com/tilnp/cassetta/issues/116)), unless part 5 fixed them. Done before v0.1.0 at the latest.
+- [ ] 4. Full graphify rebuild (`/graphify . --update --force`).
+- [ ] 5. The owner makes the repo public; branch protection, Actions settings and private vulnerability reporting right after.
+- [ ] 6. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when its image and prerelease appear and pass.
+- [ ] 7. After the merge: `v0.1.0`, asked again. Done when the published image passes `make docker-test`'s checks.
 
 ## Iterations 2 and 3
 
