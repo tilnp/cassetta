@@ -77,6 +77,16 @@ describe("GuestAccessCard", () => {
     expect(group("Rewind periods")).toHaveAccessibleDescription("Calendar periods, for Rewind.");
   });
 
+  // ADR-0012 (amendment 2026-12-20): an accepted limit, which the settings say.
+  it("says that turning off Day doesn't keep a single day secret", () => {
+    renderAt("/settings", <GuestAccessCard settings={access([])} />);
+    expect(
+      screen.getByText(
+        "Turning off Day removes that period for guests, but a single day's activity can still be worked out by comparing other periods.",
+      ),
+    ).toBeVisible();
+  });
+
   it("saves the kinds in the API's order with the details, in one request", async () => {
     const sent = captureSave();
     renderAt("/settings", <GuestAccessCard settings={access(["all-time"])} />);

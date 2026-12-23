@@ -4912,7 +4912,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 - [x] 9. A double click on "Show more" leaves the dialog open (`home.spec.ts`), only if the test fails today.
 - [x] 10. The custom range's error is linked to its fields and marks them invalid (`TimeframePicker.test.tsx`). Fails today.
 - [x] 11. The sign-in error is linked to the password field (`LoginPage.test.tsx`), only if the test fails today.
-- [ ] 12. The guest access hint: turning off Day removes that period for guests, but a day's activity can still be worked out by
+- [x] 12. The guest access hint: turning off Day removes that period for guests, but a day's activity can still be worked out by
       comparing periods (ADR-0012 amendment of 2026-12-20); docs/design.md (`GuestAccessCard.test.tsx`). Fails today.
 - [ ] 13. A failed background refresh keeps what is shown (`ViewState.test.tsx`, `HomePage.test.tsx`, `SettingsPage.test.tsx`: a
       failed poll during a timezone rebuild). Fails today.

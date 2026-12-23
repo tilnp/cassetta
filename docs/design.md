@@ -587,7 +587,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
     (calendar periods, used from M10): Year, Month, Week, Day; and **Revealing details**, each its own toggle: the
     activity heatmap (it shows plays per day; on by default), "Show more (top 25)" (off by default: without it a guest
     sees at most 10 entries per top list), and Rewind's revealing sections in M10. Day and Week in both period groups
-    say "Reveals daily listening habits." Defaults: overview All time, Year and Month; Rewind Year and Month.
+    say "Reveals daily listening habits." Under both period groups, one line says that turning off Day removes that
+    period, but a single day's activity can still be worked out by comparing other periods (ADR-0012, accepted). Defaults: overview All time, Year and Month; Rewind Year and Month.
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text
     plus icon, never colour alone).
 - **Not found:** the centred block, with a link home.
