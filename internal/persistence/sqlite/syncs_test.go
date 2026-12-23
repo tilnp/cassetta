@@ -138,6 +138,32 @@ func TestSyncRunsListAndLastSync(t *testing.T) {
 	}
 }
 
+// The latest run is the one that ran last, not the one with the latest time: a run that finished while the host clock was
+// ahead doesn't hide those after the clock was corrected.
+func TestLastSyncAfterTheClockWasSetBack(t *testing.T) {
+	ctx := t.Context()
+	s := migratedStore(t)
+	a, err := s.CreateAccount(ctx, "rob", true, time.Unix(1, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want int64
+	for _, r := range []struct {
+		at     int64
+		status persistence.SyncStatus
+	}{{9000, persistence.SyncOK}, {100, persistence.SyncFailed}} {
+		if want, err = s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncRunning, time.Unix(r.at, 0)); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.FinishSyncRun(ctx, want, r.status, "", persistence.SyncCounts{}, nil, time.Unix(r.at+10, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if last, found, err := s.LastSync(ctx); err != nil || !found || last.ID != want {
+		t.Fatalf("LastSync = %+v, %v, %v; want run %d, the failed one", last, found, err, want)
+	}
+}
+
 var _ persistence.ListenReader = (*sqlite.Store)(nil)
 
 // The incremental sync's lower bound (ADR-0017) is the newest listen a sync is known to have covered: one listened

@@ -21,9 +21,11 @@ SELECT id, account_id, mode, status, started_at, finished_at, fetched, inserted,
 FROM sync_runs WHERE account_id = ? ORDER BY id DESC LIMIT ?;
 
 -- name: LastSync :one
+-- Runs come one at a time, so the highest id finished last; by finished_at, a run made while the host clock was ahead
+-- would hide the ones after it.
 SELECT id, account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
   lb_count, local_count, error
-FROM sync_runs WHERE status IN ('ok', 'failed') ORDER BY finished_at DESC, id DESC LIMIT 1;
+FROM sync_runs WHERE status IN ('ok', 'failed') ORDER BY id DESC LIMIT 1;
 
 -- name: FailInterruptedSyncs :execrows
 UPDATE sync_runs SET status = 'failed', error = ?, finished_at = ? WHERE status = 'running';
