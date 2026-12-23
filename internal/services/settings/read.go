@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
 
 // Store is what the settings service reads and writes.
@@ -23,11 +25,23 @@ type Store interface {
 type Service struct {
 	store      Store
 	onSchedule func() // see OnScheduleChange
+	stopping   context.Context
+	writerWait time.Duration // boundwait.WriterLimit, shorter in tests
 }
 
 // NewService returns the settings service.
 func NewService(store Store) *Service {
-	return &Service{store: store}
+	return &Service{store: store, writerWait: boundwait.WriterLimit}
+}
+
+// StopWith names the context that is done once the server is told to stop: a save waiting for the database's writer is
+// then refused (errs.ErrUnavailable). Call it before the service is used.
+func (s *Service) StopWith(stopping context.Context) { s.stopping = stopping }
+
+// write runs a save, which waits for the database's writer at most boundwait.WriterLimit, and not once the server is told
+// to stop: then errs.ErrUnavailable, and nothing is stored (ADR-0015).
+func (s *Service) write(ctx context.Context, save func(context.Context) error) error {
+	return boundwait.Write(ctx, s.stopping, s.writerWait, save)
 }
 
 // Settings are what the admin sees on the settings page.
@@ -129,10 +143,12 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 	if err != nil {
 		return GuestAccess{}, fmt.Errorf("settings: %w", err)
 	}
-	if err := s.store.SetSettings(ctx, map[string]json.RawMessage{
-		persistence.SettingGuestTimeframes: kinds,
-		persistence.SettingGuestHeatmap:    mustJSON(out.Heatmap),
-		persistence.SettingGuestShowMore:   mustJSON(out.ShowMore),
+	if err := s.write(ctx, func(ctx context.Context) error {
+		return s.store.SetSettings(ctx, map[string]json.RawMessage{
+			persistence.SettingGuestTimeframes: kinds,
+			persistence.SettingGuestHeatmap:    mustJSON(out.Heatmap),
+			persistence.SettingGuestShowMore:   mustJSON(out.ShowMore),
+		})
 	}); err != nil {
 		return GuestAccess{}, fmt.Errorf("settings: store the guest access: %w", err)
 	}

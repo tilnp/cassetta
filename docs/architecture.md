@@ -223,12 +223,16 @@ cancellation while the client is still there stays a 500.
   body still being received is not waited for: it gets a 503 at once, and an answer not sent
   after 6 s, as to a client that never reads, is cut off (ADR-0020). A running timezone
   change is waited for (it can outlast that), and none starts once shutdown has begun (503).
+- One writer means that a request's write may have to wait for a job's transaction. The sign-out, the sign-in's session writes
+  and the saves of the sync schedule and guest access do so through `internal/services/boundwait`: at most 30 s, and not once
+  the server is told to stop, then the generic 503. The queued sign-in's 10 s wait for a verification slot uses it too
+  (ADR-0015).
 - `/data` (volume): `cassetta.db` (+ WAL; one writer connection with `BEGIN IMMEDIATE`, a query-only read pool of
   8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
   SQLite's own temp files for large sorts go there too (`SQLITE_TMPDIR=/data` in the image, ADR-0018).
 - Migrations: goose SQL files embedded from `internal/persistence/sqlite/migrations` (`00001_init.sql` creates the
   iteration-1 schema),
-  applied by `cassetta serve` at startup; the readiness check compares the applied version (read-only query on
+  applied by `cassetta serve` at startup, which refuses a database with a newer schema (ADR-0029); the readiness check compares the applied version (read-only query on
   `goose_db_version`) with the binary's latest.
 - Zone rules come only from the Go toolchain's tzdata, which `internal/domain/time` embeds (`make tzdata`); the host's
   zoneinfo and `$ZONEINFO` are never read (ADR-0014). After migrating, `serve` compares the stored fingerprint of

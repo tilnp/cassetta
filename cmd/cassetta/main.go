@@ -139,6 +139,7 @@ func serve(stderr io.Writer) int {
 	healthSvc := health.NewService(store, logger)
 	tzSvc := timezone.NewService(store, lock, logger) // one: a change wakes the startup check
 	settingsSvc := settings.NewService(store)
+	settingsSvc.StopWith(ctx)
 	sched := lbsync.NewScheduler(syncConfig(settingsSvc), syncSvc.RunScheduled, lbsync.SchedulerOptions{Logger: logger})
 	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
 	tzSvc.OnChange(sched.Wake)
