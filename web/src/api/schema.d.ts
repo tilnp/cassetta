@@ -650,12 +650,12 @@ export interface components {
             mode: "incremental" | "full" | "range";
             /**
              * Format: date-time
-             * @description A range sync's first instant (inclusive); only a range sync takes it, and needs it.
+             * @description A range sync's first instant (inclusive), no leap second; only a range sync takes it, and needs it.
              */
             from?: string;
             /**
              * Format: date-time
-             * @description A range sync's end (exclusive), after from; only a range sync takes it, and needs it.
+             * @description A range sync's end (exclusive), after from, no leap second; only a range sync takes it, and needs it.
              */
             to?: string;
         };
@@ -929,7 +929,7 @@ export interface components {
                  *     range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
                  *     timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
                  *     "notBeforeFrom" (a custom timeframe's to before its from), "format" (a malformed or nonexistent
-                 *     day, week, month or year), "invalid" (any other failure).
+                 *     day, week, month, year or instant, or a leap second), "invalid" (any other failure).
                  */
                 rule: string;
             }[];
