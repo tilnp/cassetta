@@ -5017,7 +5017,7 @@ the plan, stop and ask.
   - [x] 1a. This plan; question 50 answered: ADR-0030, digest.
   - [x] 1b. The LB user change becomes an idea, not planned: out of iteration 2 and M9; ADR-0016 says so.
   - [x] 1c. M10's planning starts from the owner's spec.
-  - [ ] 1d. The old yes/no/later decision for M10 is replaced; what the spec leaves open is listed.
+  - [x] 1d. The old yes/no/later decision for M10 is replaced; what the spec leaves open is listed.
   - [ ] 1e. Demo numbers replace real listen counts in docs and fixtures. Done when a search for every old number finds
         nothing in the tree.
   - [ ] 1f. Koito: no adapted code, so no notice; the README claim goes, CLAUDE.md's rule covers the future.
@@ -5110,14 +5110,22 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
 3. **M10 Rewind.** Its planning starts from the owner's spec, `local/M10-rewind-spec.md` (2026-12-23, not committed). The spec
    says what Rewind shows, not how it is built: M10 still needs an implementation plan (slices, tests, ADRs), approved by the
    owner before any code.
-   Starts only once the owner has approved items in `local/rewind-ideas.md` (2026-12-18); what goes
-   into Rewind is the owner's choice from that file (2026-12-13). Guests (owner, 2026-12-14, replacing 2026-12-13's
-   shared periods): a guest's Rewind uses the guest access *Rewind periods* (calendar year, month, week, day;
-   defaults year and month), separate from the overview's rolling periods (ADR-0014 amendment 2026-12-14); a guest
-   sees the Rewind item when those include one, and `GET /api/viewer` gains a `rewind` field then, spec first with
-   the Rewind endpoint (not before: nothing dead). Every Rewind section that reveals daily habits (listening clock,
-   weekdays, top days, streak dates) is its own toggle under *Revealing details*, off by default, enforced in the
-   service like `guest_heatmap`. Its credits and titles follow ADR-0012.
+   **The earlier rule is replaced** (owner, 2026-12-23): M10 no longer waits for yes, no or later marks in
+   `local/rewind-ideas.md`. The spec decides all 24 ideas: #12 comes later; #11, #19, #23 and #24 are dropped; #22 is
+   answered by the spec's periods; the rest are in.
+   **Still in force unless the planning changes it:** a guest sees the Rewind item only when their access includes a Rewind
+   period; `GET /api/viewer` gains a `rewind` field then, spec first with the Rewind endpoint (not before: nothing dead);
+   whatever reveals daily habits is behind its own toggle, off by default, enforced in the service like `guest_heatmap`;
+   credits and titles follow ADR-0012.
+   **Open, for M10's planning to propose and the owner to decide:**
+   - the six questions in the spec's section 8;
+   - the spec's addresses assume a hash router; the app uses path routes (`BrowserRouter`, `web/src/App.tsx`);
+   - the spec has no day Rewind; the guest setting and the API have a `day` kind today (ADR-0012, ADR-0014);
+   - its stored snapshots and aggregates differ from ADR-0013, which has no counters;
+   - its lookbacks and its two new guest toggles change ADR-0012 and ADR-0014;
+   - it refers to a keyboard shortcut scheme, which doesn't exist before iteration 3, and to a change of the ListenBrainz
+     user, which is only an idea now;
+   - idea 1's average daily plays isn't among the numbers of its main card: left out on purpose?
 4. **M11a changes engine, edit ops, Apply, `cassetta rebuild` (backend).** Its migration adds `changesets`,
    `changes` and `track_release_rules`. Apply takes the job lock and re-warms the all-time totals (M7's handoff:
    Apply's warm-up, like the import's and the sync's, runs after the job lock is released). Slices op by op
