@@ -109,9 +109,10 @@ the kind for the caller's role (403 for a guest's hidden kind) before anything i
 artists; ranks are `RANK() OVER` plays. The heatmap walks the days that have listens, one index seek per day,
 instead of sorting every listen by day. Charts leave hidden entities out, and tracks and releases filed under a
 hidden artist; one totals query counts distinct entities both ways (all, the admin's; charted, a guest's), so a
-count never reveals a hidden entity (ADR-0012). Results are cached in memory (at most 1,024, least recently used
-dropped) under the `db_generation` read from the database on every request, so any stats-changing write, a CLI
-rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached. An import or sync that changed listens ends by warming the all-time
+count never reveals a hidden entity (ADR-0012). Results are cached in memory (at most 1,024 and
+32 MiB together, least recently used dropped) under the `db_generation` read from the database on every request, so any stats-changing write, a CLI
+rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached.
+Requests for one result at the same time share its read; each gets at most 55 s, and a 503 at once at a shutdown. An import or sync that changed listens ends by warming the all-time
 totals (`WarmTotals`; Apply joins in M11). Before setup every statistic is empty.
 
 **Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a

@@ -195,3 +195,5 @@ over every listen of the range and the page tracks' listens for the vote. Going 
 - **Equal requests share one read.** Requests for the same statistic, range, page and `db_generation` that arrive while it is
   read wait for that read. A caller who leaves doesn't end it for the others; the last one does. An error reaches every
   caller and isn't kept. The last 24 hours are shared too, but still never kept.
+- **The cache is bounded in bytes** (owner decision): 32 MiB, estimated from the results' slices and strings, next to the 1,024
+  entries. The least recently used entry goes first; a result larger than the bound isn't kept.

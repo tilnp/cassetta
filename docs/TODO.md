@@ -143,7 +143,7 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
       reproducible. Items 1 and 2 are slices 6 and 4; 6 and 7 are accepted limits (ADR-0015).
   - [x] 7a. Item 3.
   - [x] 7b. Item 4, first half.
-  - [ ] 7c. Item 4, second half.
+  - [x] 7c. Item 4, second half.
   - [ ] 7d. Item 5.
 - [ ] 8. `/code-review`, `/security-review`, a fresh `bug-reviewer` pass per changed area, `make bench`, `make docker-test`, PR.
 
