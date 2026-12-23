@@ -10,11 +10,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/api/gen"
+	"github.com/tilnp/cassetta/internal/services/auth"
 )
 
 func strictChain(t testing.TB, limit int64) http.Handler {
@@ -321,4 +323,42 @@ func TestStrictJSONAtAShutdown(t *testing.T) {
 		t.Fatalf("a body that ended as the server stopped: %d, want 503", rec.Code)
 	}
 	decodeProblem(t, rec.Header(), rec.Body.Bytes())
+}
+
+// slowAuth is an Authenticator whose sign-in takes a while, as one that waits for a verification slot.
+type slowAuth struct {
+	*fakeAuth
+	takes time.Duration
+}
+
+func (s slowAuth) Login(ctx context.Context, client, pw, previous string) (auth.Issued, error) {
+	time.Sleep(s.takes)
+	return s.fakeAuth.Login(ctx, client, pw, previous)
+}
+
+// The time to answer starts when the body has been read: a slow body doesn't use it up, so a sign-in that then waits still
+// gets its cookie.
+func TestASlowBodyLeavesTimeForTheAnswer(t *testing.T) {
+	url := uploadServer(t, api.NewHandler(api.Options{Auth: slowAuth{&fakeAuth{}, 600 * time.Millisecond}}), time.Second)
+	pr, pw := io.Pipe()
+	go func() {
+		_, _ = pw.Write([]byte(`{"password":`))
+		time.Sleep(600 * time.Millisecond)
+		_, _ = pw.Write([]byte(`"right"}`))
+		_ = pw.Close()
+	}()
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/api/session", pr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set(api.CSRFHeader, "1")
+	resp, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatalf("no answer: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK || len(resp.Cookies()) != 1 {
+		t.Fatalf("%d with cookies %v, want 200 with the session's", resp.StatusCode, resp.Cookies())
+	}
 }
