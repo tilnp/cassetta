@@ -64,7 +64,7 @@ func NewService(store Store, period Authorizer, opts Options) *Service {
 	if opts.CacheSize <= 0 {
 		opts.CacheSize = DefaultCacheSize
 	}
-	return &Service{store: store, period: period, now: opts.Now, stopping: opts.Stopping, cache: newCache(opts.CacheSize)}
+	return &Service{store: store, period: period, now: opts.Now, stopping: opts.Stopping, cache: newCache(opts.CacheSize, DefaultCacheBytes)}
 }
 
 // answer runs a request's read of the statistics under a context that ends when the read may go on no longer: after
