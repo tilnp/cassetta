@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { importJob, syncRun } from "../test/handlers";
 import { renderAt, resetTab, showTab } from "../test/render";
 import { server } from "../test/server";
+import { NetworkError } from "./errors";
 import { useImportJob } from "./imports";
 import { createQueryClient } from "./query";
 import { overviewRefresh } from "./refresh";
@@ -63,12 +64,16 @@ describe("statistics refresh", () => {
 // is, never while it is hidden.
 describe("the overview's refresh", () => {
   let asked: number;
+  let reachable: boolean;
   const minutes = (n: number) => act(() => vi.advanceTimersByTimeAsync(n * 60_000));
 
   function Probe() {
     const q = useQuery({
       queryKey: ["stats", "probe"],
-      queryFn: () => Promise.resolve(++asked),
+      queryFn: () => {
+        asked++;
+        return reachable ? Promise.resolve(asked) : Promise.reject(new NetworkError());
+      },
       ...overviewRefresh,
     });
     return <p>asked: {q.data}</p>;
@@ -76,6 +81,7 @@ describe("the overview's refresh", () => {
 
   beforeEach(async () => {
     asked = 0;
+    reachable = true;
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(
       <QueryClientProvider client={createQueryClient()}>
@@ -113,6 +119,18 @@ describe("the overview's refresh", () => {
     onlineManager.setOnline(true);
     await minutes(1);
     expect(asked).toBe(1);
+  });
+
+  it("doesn't come on a reconnect in a hidden tab when the connection had gone while it was visible", async () => {
+    onlineManager.setOnline(false);
+    reachable = false;
+    await minutes(15);
+    const tried = asked;
+    showTab(false);
+    reachable = true;
+    onlineManager.setOnline(true);
+    await minutes(1);
+    expect(asked).toBe(tried);
   });
 
   it("comes on a reconnect while the tab is visible", async () => {
