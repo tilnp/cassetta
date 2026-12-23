@@ -2,24 +2,44 @@ package sqlite_test
 
 import (
 	"context"
+	sqldriver "database/sql/driver"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	driver "modernc.org/sqlite"
 
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
-// slowTrigger makes a statement on a table take some 20 ms (a second under the race detector): long enough for its context
-// to end meanwhile.
-const slowTrigger = ` BEGIN SELECT (WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 100000) SELECT max(i) FROM n); END`
+// duringWrite runs inside a statement whose trigger calls the SQL function cassetta_test_during_write.
+var duringWrite atomic.Pointer[func()]
+
+var registerDuringWrite = sync.OnceValue(func() error {
+	return driver.RegisterScalarFunction("cassetta_test_during_write", 0,
+		func(*driver.FunctionContext, []sqldriver.Value) (sqldriver.Value, error) {
+			if f := duringWrite.Load(); f != nil {
+				(*f)()
+			}
+			return int64(0), nil
+		})
+})
+
+// callsBack is the body of a trigger that runs duringWrite.
+const callsBack = ` BEGIN SELECT cassetta_test_during_write(); END`
 
 // A request's write waits for the writer only as long as its context lives, but once it has the writer it is finished: an
 // error means that nothing was stored (ADR-0015).
 func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
+	if err := registerDuringWrite(); err != nil { // before the databases are opened
+		t.Fatal(err)
+	}
 	now := time.Unix(1_800_000_000, 0)
 	for name, c := range map[string]struct {
 		trigger string
@@ -27,26 +47,26 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 		stored  string // a query that is 1 once the write is stored
 	}{
 		"SetSetting": {
-			"CREATE TRIGGER slow AFTER INSERT ON settings",
+			"CREATE TRIGGER during AFTER INSERT ON settings",
 			func(ctx context.Context, s *sqlite.Store) error { return s.SetSetting(ctx, "k", json.RawMessage(`1`)) },
 			"SELECT count(*) FROM settings WHERE key = 'k'",
 		},
 		"SetSettings": {
-			"CREATE TRIGGER slow AFTER INSERT ON settings",
+			"CREATE TRIGGER during AFTER INSERT ON settings",
 			func(ctx context.Context, s *sqlite.Store) error {
 				return s.SetSettings(ctx, map[string]json.RawMessage{"k": json.RawMessage(`1`)})
 			},
 			"SELECT count(*) FROM settings WHERE key = 'k'",
 		},
 		"StartSession": {
-			"CREATE TRIGGER slow AFTER INSERT ON sessions WHEN NEW.token_hash <> x'" + hex.EncodeToString(tokenHash("a")) + "'",
+			"CREATE TRIGGER during AFTER INSERT ON sessions WHEN NEW.token_hash <> x'" + hex.EncodeToString(tokenHash("a")) + "'",
 			func(ctx context.Context, s *sqlite.Store) error {
 				return s.StartSession(ctx, newSession("b", now), tokenHash("a"), persistence.Expired{})
 			},
-			"SELECT count(*) = 1 FROM sessions",
+			"SELECT count(*) FROM sessions WHERE token_hash = x'" + hex.EncodeToString(tokenHash("b")) + "'",
 		},
 		"DeleteSession": {
-			"CREATE TRIGGER slow AFTER DELETE ON sessions",
+			"CREATE TRIGGER during AFTER DELETE ON sessions",
 			func(ctx context.Context, s *sqlite.Store) error {
 				_, err := s.DeleteSession(ctx, tokenHash("a"))
 				return err
@@ -63,21 +83,20 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 			if err := s.StartSession(t.Context(), newSession("a", now), nil, persistence.Expired{}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.Write.ExecContext(t.Context(), c.trigger+slowTrigger); err != nil {
+			if _, err := db.Write.ExecContext(t.Context(), c.trigger+callsBack); err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			go func() {
-				for db.Write.Stats().InUse == 0 && t.Context().Err() == nil {
-					time.Sleep(100 * time.Microsecond)
-				}
-				time.Sleep(2 * time.Millisecond) // the statement runs
+			during := func() {
 				cancel()
-			}()
+				time.Sleep(50 * time.Millisecond) // time for the end of the context to reach the statement
+			}
+			duringWrite.Store(&during)
+			defer duringWrite.Store(nil)
 			err := c.write(ctx, s)
 			if ctx.Err() == nil {
-				t.Fatal("the write ended before its context: the trigger isn't slow enough to test anything")
+				t.Fatal("the trigger didn't run: this tests nothing")
 			}
 			var stored int
 			if qerr := db.Read.QueryRowContext(t.Context(), c.stored).Scan(&stored); qerr != nil {

@@ -4574,6 +4574,8 @@ Slices (each test fails first, unless it says otherwise):
       the 5 s of `busy_timeout` (`TestAWriteWaitsForAnotherProcessOnlyAsLongAsItsContext`).
 - [x] 17. From the re-review: a write that fails for its own reason after its wait has ended is reported as that failure, not
       as a wait that took too long or a client's hang-up (`TestDo`).
+- [x] 18. From the second re-review: `TestAWriteThatHasTheWriterIsFinished` no longer depends on timing (3 of 480 runs failed
+      on a loaded machine): the write itself says when it runs.
 
 Docs: ADR-0015 (amendment), ADR-0029, the ADR index, CLAUDE.md's digest, `docs/architecture.md`, `docs/deploy.md`, README,
 `.env.example`.
