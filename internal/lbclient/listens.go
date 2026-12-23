@@ -1,6 +1,7 @@
 package lbclient
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"encoding/json/jsontext"
@@ -10,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -39,19 +41,67 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 	if err != nil {
 		return nil, fmt.Errorf("lbclient: listens: %w", err)
 	}
+	page, ok := pageOf(body)
+	if !ok {
+		return nil, fmt.Errorf("lbclient: listens: the body is not a page of listens: %w", ErrUpstream)
+	}
+	return page, nil
+}
+
+// pageOf reads a page's listens, as sent. Everything around them is decoded strictly: a body that isn't a page is
+// refused. A listen only has to be JSON: invalid UTF-8, a lone surrogate or a duplicate member in one doesn't fail its
+// page (ADR-0017, amendment of 2026-12-20), since listen.DecodeLB refuses that listen alone.
+func pageOf(body []byte) ([]json.RawMessage, bool) {
+	lenient := jsonv2.JoinOptions(jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
+	dec := jsontext.NewDecoder(bytes.NewReader(body), lenient)
+	if !enter(dec, "payload") || !enter(dec, "listens") || dec.PeekKind() != '[' {
+		return nil, false
+	}
+	list, err := dec.ReadValue()
+	if err != nil {
+		return nil, false
+	}
+	end := int(dec.InputOffset())
+	start := end - len(list)
 	var env struct {
 		Payload *struct {
 			Listens *[]jsontext.Value `json:"listens"`
 		} `json:"payload"`
 	}
-	if err := jsonv2.Unmarshal(body, &env); err != nil || env.Payload == nil || env.Payload.Listens == nil {
-		return nil, fmt.Errorf("lbclient: listens: the body is not a page of listens: %w", ErrUpstream)
+	around := slices.Concat(body[:start], []byte("[]"), body[end:])
+	if jsonv2.Unmarshal(around, &env) != nil || env.Payload == nil || env.Payload.Listens == nil {
+		return nil, false
 	}
-	out := make([]json.RawMessage, len(*env.Payload.Listens))
-	for i, l := range *env.Payload.Listens {
+	var listens []jsontext.Value
+	if jsonv2.Unmarshal(body[start:end], &listens, lenient) != nil {
+		return nil, false // never reached: it was read as an array
+	}
+	out := make([]json.RawMessage, len(listens))
+	for i, l := range listens {
 		out[i] = json.RawMessage(l)
 	}
-	return out, nil
+	return out, true
+}
+
+// enter reads the object that comes next up to its first member name, whose value is then next. False when no object
+// comes next or it has no such member.
+func enter(dec *jsontext.Decoder, name string) bool {
+	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != '{' {
+		return false
+	}
+	for dec.PeekKind() == '"' {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return false
+		}
+		if tok.String() == name {
+			return true
+		}
+		if dec.SkipValue() != nil {
+			return false
+		}
+	}
+	return false
 }
 
 // ListenCount returns how many listens LB stores for user (GET /1/user/{user}/listen-count).
