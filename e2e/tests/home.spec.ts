@@ -1091,6 +1091,26 @@ test("the top 25 stays open when a drag from inside ends on the scrim", async ({
   await expect(dialog).toHaveCount(0);
 });
 
+// On a wide screen the tracks' Show more is beside the dialog it opens, so a double click's second click is on the scrim.
+test("a double click on Show more leaves the top 25 open", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signIn(page);
+  await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+  await page.goto("/?timeframe=all-time");
+  const more = await page.getByRole("button", { name: "Show more top tracks" }).boundingBox();
+  if (!more) throw new Error("no box");
+  const [x, y] = [more.x + more.width / 2, more.y + more.height / 2];
+  await page.mouse.click(x, y);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.mouse.down({ clickCount: 2 }); // the second click of a person's double click
+  await page.mouse.up({ clickCount: 2 });
+  await expect(page).toHaveURL(/top=tracks/);
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(x, y);
+  await expect(dialog).toHaveCount(0);
+});
+
 // docs/design.md ("Show more"): on a phone the dialog's header is as before review 9, its padding around the close
 // button (40 px on a touch screen): only from 1024 px is it a fixed 57 px, which the dialog's width counts on.
 test.describe("the top 25 on a touch phone", () => {

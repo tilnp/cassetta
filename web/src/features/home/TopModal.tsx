@@ -112,7 +112,8 @@ function TopDialog({
 
   // Esc (the dialog's cancel) and a click on the scrim close it through the address. The content fills the dialog,
   // so a click on the dialog itself is on the scrim; so must its press be: a drag from the content to the scrim
-  // (selecting a name) ends in a click on the dialog too.
+  // (selecting a name) ends in a click on the dialog too. The second click of a double click on Show more
+  // (detail 2) lands on the scrim of the dialog the first one opened, and closes nothing.
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
@@ -125,7 +126,7 @@ function TopDialog({
       pressed = e.target;
     };
     const click = (e: MouseEvent) => {
-      if (e.target === dialog && pressed === dialog) onClose();
+      if (e.target === dialog && pressed === dialog && e.detail < 2) onClose();
     };
     dialog.addEventListener("cancel", cancel);
     dialog.addEventListener("mousedown", press);

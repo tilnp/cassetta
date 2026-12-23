@@ -313,9 +313,10 @@ Native `<dialog>` opened with `showModal()` (focus trap and inert background for
 lists' "Show more" columns of 0.2832 × the overview's content (396.5 px at 1920 px, the dialog 1,277.4 px; less
 where the window's height asks, keeping 32 px above and below, at least 68.5 rem where the window allows it, at most
 the window less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
-actions right-aligned, primary last. Esc and the close button close it; a click on the scrim closes it only when
-nothing is unsaved. Focus returns to the control that opened it. On phones a modal is a bottom sheet, full width, up
-to 90 % of the height, with a grab handle; the large one is full screen.
+actions right-aligned, primary last. Esc and the close button close it; a click on the scrim (pressed there too, not a
+drag that ends there, nor a double click's second click) closes it only when nothing is unsaved. Focus returns to
+the control that opened it. On phones a modal is a bottom sheet, full width, up to 90 % of the height, with a grab
+handle; the large one is full screen.
 
 Modals are for confirming, for short tasks, and for a closer look at something on the page (the top 25). One a
 person may want to link to or go back from keeps its state in the URL (`?top=artists`): back closes it, a reload
