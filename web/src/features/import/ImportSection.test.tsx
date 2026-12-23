@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
 
 import {
+  conflict,
   importJob,
   problem,
   useSession,
@@ -186,7 +187,13 @@ describe("ImportSection (Settings › Data)", () => {
     [problem(400, {}, { errors: [{ path: "", rule: "read" }] }), "The upload broke off."],
     [problem(413), "The file is over 1 GiB, the upload limit."],
     [problem(415), "This isn't a zip archive."],
-    [problem(409), "Another upload, import or sync is running. Try again when it ends."],
+    [conflict("job-running"), "Another upload, import or sync is running. Try again when it ends."],
+    [conflict("setup-required"), "Cassetta has no ListenBrainz account yet."],
+    [
+      conflict("account-changed"),
+      "The ListenBrainz account changed during the upload. Upload the export again.",
+    ],
+    [problem(409), "Something went wrong"],
     [problem(429, { "Retry-After": "600" }), "Too many uploads. Try again in 10 minutes."],
     [problem(500), "req-500"],
   ])("explains a refused upload (%#)", async (response, text) => {
@@ -194,6 +201,14 @@ describe("ImportSection (Settings › Data)", () => {
     renderAt(DATA);
     await upload();
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
+  });
+
+  it("links to the setup when it isn't done", async () => {
+    server.use(http.post("/api/imports", () => conflict("setup-required")));
+    renderAt(DATA);
+    await upload();
+    const alert = within(await screen.findByRole("alert"));
+    expect(alert.getByRole("link", { name: "Finish the setup" })).toHaveAttribute("href", "/setup");
   });
 
   // The upload is no query or mutation (XMLHttpRequest), so its 401 needs the same handling as theirs.

@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { problem, settings, syncRun, useSyncs } from "../../test/handlers";
+import { conflict, problem, settings, syncRun, useSyncs } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { SyncCard } from "./SyncCard";
@@ -127,12 +127,34 @@ describe("SyncCard: the manual trigger", () => {
 
   it("says another job is running (409)", async () => {
     useSyncs();
-    server.use(http.post("/api/syncs", () => problem(409)));
+    server.use(http.post("/api/syncs", () => conflict("job-running")));
     renderCard();
     await userEvent.click(await screen.findByRole("button", { name: "Sync new listens" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Another job is running (an import, a sync or a timezone change). Try again when it ends.",
     );
+  });
+
+  it("sends the admin to the setup when it isn't done (409)", async () => {
+    useSyncs();
+    server.use(http.post("/api/syncs", () => conflict("setup-required")));
+    renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Sync new listens" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Cassetta has no ListenBrainz account yet.");
+    expect(alert).not.toHaveTextContent("Another job");
+    expect(within(alert).getByRole("link", { name: "Finish the setup" })).toHaveAttribute(
+      "href",
+      "/setup",
+    );
+  });
+
+  it("doesn't take another conflict for a running job", async () => {
+    useSyncs();
+    server.use(http.post("/api/syncs", () => problem(409)));
+    renderCard();
+    await userEvent.click(await screen.findByRole("button", { name: "Sync new listens" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong.");
   });
 
   it("says when manual syncs may start again (429)", async () => {

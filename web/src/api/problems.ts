@@ -14,3 +14,12 @@ export function fieldErrors(error: unknown): Map<string, string> {
   }
   return out;
 }
+
+const PROBLEM_TYPES = "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#";
+
+// problemType is the name of the problem's own type (docs/api/problems.md, ADR-0025); undefined for a generic problem
+// or no answer.
+export function problemType(error: unknown): string | undefined {
+  const type = error instanceof ApiError ? error.problem?.type : undefined;
+  return type?.startsWith(PROBLEM_TYPES) ? type.slice(PROBLEM_TYPES.length) : undefined;
+}

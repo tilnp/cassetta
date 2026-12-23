@@ -7,17 +7,16 @@ import { ApiError } from "../../api/errors";
 import { useImportJob } from "../../api/imports";
 import { genericFailure } from "../../api/messages";
 import { endSessionOn401, useIsAdmin } from "../../api/session";
-import { fieldErrors } from "../../api/problems";
+import { fieldErrors, problemType } from "../../api/problems";
 import { MAX_UPLOAD_BYTES, uploadExport, type Upload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
 import { TrayInIcon } from "../../components/icons";
 import { Button } from "../../components/ui";
 import { ErrorView } from "../../components/ViewState";
 import { formatCount, formatWait } from "../../format";
+import { SetupFirst } from "../setup/SetupFirst";
 
 type Job = Schemas["ImportJob"];
-
-const MISMATCH = "#username-mismatch";
 
 const REJECTIONS: [keyof Schemas["Rejections"], string][] = [
   ["malformed", "Malformed"],
@@ -40,14 +39,10 @@ const JOB_ERRORS: Record<Schemas["ImportError"], string> = {
 };
 
 function isMismatch(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    error.status === 400 &&
-    (error.problem?.type ?? "").endsWith(MISMATCH)
-  );
+  return problemType(error) === "username-mismatch";
 }
 
-function uploadFailure(error: unknown, admin: boolean): string {
+function uploadFailure(error: unknown, admin: boolean): ReactNode {
   if (!(error instanceof ApiError)) return genericFailure(error, admin);
   switch (error.status) {
     case 400: {
@@ -60,8 +55,15 @@ function uploadFailure(error: unknown, admin: boolean): string {
       if (rule === "read") return "The upload broke off. Try again.";
       break;
     }
-    case 409:
-      return "Another upload, import or sync is running. Try again when it ends.";
+    case 409: {
+      const type = problemType(error);
+      if (type === "job-running")
+        return "Another upload, import or sync is running. Try again when it ends.";
+      if (type === "setup-required") return <SetupFirst />;
+      if (type === "account-changed")
+        return "The ListenBrainz account changed during the upload. Upload the export again.";
+      break;
+    }
     case 413:
       return "The file is over 1 GiB, the upload limit.";
     case 415:
