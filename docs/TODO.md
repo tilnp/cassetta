@@ -4909,16 +4909,19 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 - [x] 7. The tooltip follows the active day under arrow keys (`Heatmap.test.tsx`). Fails today.
 - [x] 8. The dialog stays open when a press starts inside and ends on the scrim; a click on the scrim still closes it
       (`TopModal.test.tsx`; a real drag in `home.spec.ts`). Fails today.
-- [x] 9. A double click on "Show more" leaves the dialog open (`home.spec.ts`), only if the test fails today.
+- [x] 9. A double click on "Show more" leaves the dialog open (`home.spec.ts`), only if the test fails today: it did, in Chromium.
 - [x] 10. The custom range's error is linked to its fields and marks them invalid (`TimeframePicker.test.tsx`). Fails today.
-- [x] 11. The sign-in error is linked to the password field (`LoginPage.test.tsx`), only if the test fails today.
+- [x] 11. The sign-in error is linked to the password field (`LoginPage.test.tsx`), only if the test fails today: it did.
 - [x] 12. The guest access hint: turning off Day removes that period for guests, but a day's activity can still be worked out by
       comparing periods (ADR-0012 amendment of 2026-12-20); docs/design.md (`GuestAccessCard.test.tsx`). Fails today.
 - [x] 13. A failed background refresh keeps what is shown (`ViewState.test.tsx`, `HomePage.test.tsx`, `SettingsPage.test.tsx`: a
       failed poll during a timezone rebuild). Fails today.
 - [x] 14. The overview refreshes (question 47): top lists, totals, streaks and heatmap when the tab becomes visible and every 15
       minutes while it is, never while hidden, on a reconnect neither (`HomePage.test.tsx`, `TopList.test.tsx`). Fails today.
-- [ ] 15. Pattern search: messages that outlive their state, errors not linked to fields, 409 checks, views that drop their data.
+- [x] 15. Pattern search, nothing new found. Messages that outlive their state: none left. Errors not linked to fields: the other
+      form errors are about the whole form. 409 checks: the timezone's can only be `job-running`, setup's only "already done".
+      Views that a failed background refetch replaces: the latest syncs and the import's progress, as recorded in PR 9 (they
+      keep polling, recover and hold no input), left as they are.
 
 Docs: docs/design.md (the hint, the refresh rule), docs/architecture.md, docs/api/problems.md, ADR-0025, CLAUDE.md's digest.
 
