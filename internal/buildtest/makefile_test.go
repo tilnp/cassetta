@@ -308,3 +308,30 @@ func TestCheckRunsNoBench(t *testing.T) {
 		}
 	}
 }
+
+// TestMakeHelpListsEveryTarget: the README says that `make help` lists all targets, so each one with a ## text is there,
+// also one with a digit in its name (e2e, hooks-bash32).
+func TestMakeHelpListsEveryTarget(t *testing.T) {
+	data, err := os.ReadFile("../../Makefile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, code := makeIn(t, webFixture(t), "help")
+	if code != 0 {
+		t.Fatalf("make help: exit %d\n%s", code, out)
+	}
+	targets := 0
+	for line := range strings.Lines(string(data)) {
+		target, _, ok := strings.Cut(line, ":")
+		if !ok || !strings.Contains(line, " ## ") || strings.ContainsAny(target, "\t #") {
+			continue
+		}
+		targets++
+		if !strings.Contains(out, "\n  "+target+" ") && !strings.HasPrefix(out, "  "+target+" ") {
+			t.Errorf("make help doesn't list %s", target)
+		}
+	}
+	if targets < 20 {
+		t.Errorf("%d targets with a ## text in the Makefile, want at least 20", targets)
+	}
+}

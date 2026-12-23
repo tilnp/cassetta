@@ -38,7 +38,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
         e2e e2e-bin e2e-check docker docker-test hooks-bash32 web-src-names bench
 
 help: ## List the targets
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
 check: refcheck cfcheck sqlc-check go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
 	@echo "make check: all green"

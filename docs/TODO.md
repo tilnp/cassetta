@@ -4670,6 +4670,7 @@ Slices (each test fails first, unless it says otherwise):
 - [x] 12. From the review: `sqlc-check` compares with what sqlc generates, instead of looking for a query's name: it passed for
       queries commented out under their names, and refused sqlc's other form of a name (`TestSQLCCheckFailsWhenStale`,
       `TestSQLCGeneratesEveryFile`).
+- [x] 13. From the review: `make help` lists the targets with a digit in their name too (`TestMakeHelpListsEveryTarget`).
 
 Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
 
