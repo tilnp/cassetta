@@ -41,7 +41,7 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 	if err != nil {
 		return nil, fmt.Errorf("lbclient: listens: %w", err)
 	}
-	page, ok := pageOf(body)
+	page, ok := pageOf(body, c.page)
 	if !ok {
 		return nil, fmt.Errorf("lbclient: listens: the body is not a page of listens: %w", ErrUpstream)
 	}
@@ -49,38 +49,39 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 }
 
 // pageOf reads a page's listens, as sent. Everything around them is decoded strictly: a body that isn't a page is
-// refused. A listen only has to be JSON: invalid UTF-8, a lone surrogate or a duplicate member in one doesn't fail its
-// page (ADR-0017, amendment of 2026-12-20), since listen.DecodeLB refuses that listen alone.
-func pageOf(body []byte) ([]json.RawMessage, bool) {
-	lenient := jsonv2.JoinOptions(jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
-	dec := jsontext.NewDecoder(bytes.NewReader(body), lenient)
-	if !enter(dec, "payload") || !enter(dec, "listens") || dec.PeekKind() != '[' {
+// refused, and so is a page of more than size listens, the count asked for, before the rest of it is read. A listen only
+// has to be JSON: invalid UTF-8, a lone surrogate or a duplicate member in one doesn't fail its page (ADR-0017,
+// amendment of 2026-12-20), since listen.DecodeLB refuses that listen alone.
+func pageOf(body []byte, size int) ([]json.RawMessage, bool) {
+	dec := jsontext.NewDecoder(bytes.NewReader(body), jsontext.AllowInvalidUTF8(true), jsontext.AllowDuplicateNames(true))
+	if !enter(dec, "payload") || !enter(dec, "listens") {
 		return nil, false
 	}
-	list, err := dec.ReadValue()
-	if err != nil {
+	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != '[' {
 		return nil, false
 	}
-	end := int(dec.InputOffset())
-	start := end - len(list)
+	start := dec.InputOffset() - 1
+	page := []json.RawMessage{}
+	for dec.PeekKind() != ']' {
+		l, err := dec.ReadValue()
+		if err != nil || len(page) == size {
+			return nil, false
+		}
+		page = append(page, json.RawMessage(l.Clone())) // l is valid only until the next read
+	}
+	if _, err := dec.ReadToken(); err != nil {
+		return nil, false
+	}
 	var env struct {
 		Payload *struct {
 			Listens *[]jsontext.Value `json:"listens"`
 		} `json:"payload"`
 	}
-	around := slices.Concat(body[:start], []byte("[]"), body[end:])
+	around := slices.Concat(body[:start], []byte("[]"), body[dec.InputOffset():])
 	if jsonv2.Unmarshal(around, &env) != nil || env.Payload == nil || env.Payload.Listens == nil {
 		return nil, false
 	}
-	var listens []jsontext.Value
-	if jsonv2.Unmarshal(body[start:end], &listens, lenient) != nil {
-		return nil, false // never reached: it was read as an array
-	}
-	out := make([]json.RawMessage, len(listens))
-	for i, l := range listens {
-		out[i] = json.RawMessage(l)
-	}
-	return out, true
+	return page, true
 }
 
 // enter reads the object that comes next up to its first member name, whose value is then next. False when no object

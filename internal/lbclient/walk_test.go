@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -335,6 +336,43 @@ func TestWalkRefusesAPageItCannotPageFrom(t *testing.T) {
 		if !errors.Is(err, lbclient.ErrUpstream) {
 			t.Errorf("%s: %v, want ErrUpstream", name, err)
 		}
+	}
+}
+
+// A page longer than the count asked for is upstream: what a longer one leaves out isn't known, so a second of more
+// listens than a page would pass for whole, and its size is what bounds the memory of decoding it.
+func TestWalkRefusesAPageLongerThanAskedFor(t *testing.T) {
+	a, b, c := lbfake.Listen(50, "a", "A", "T"), lbfake.Listen(50, "b", "A", "T"), lbfake.Listen(50, "c", "A", "T")
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprintf(w, `{"payload":{"listens":[%s,%s,%s]}}`, a, b, c)
+	})
+	yielded := 0
+	err := serve(t, h, newClock(), 2).Walk(t.Context(), "rob", lbclient.Window{Before: 51}, func(p []lbclient.Listen) error {
+		yielded += len(p)
+		return errors.New("a page was yielded")
+	})
+	if !errors.Is(err, lbclient.ErrUpstream) || yielded != 0 {
+		t.Fatalf("err %v after yielding %d, want ErrUpstream", err, yielded)
+	}
+	if page, err := serve(t, h, newClock(), 3).Listens(t.Context(), "rob", 0); err != nil || len(page) != 3 {
+		t.Fatalf("a page of exactly the count: %d listens, %v", len(page), err)
+	}
+}
+
+// Decoding a page keeps no more than the listens asked for, however many the body holds.
+func TestListensOfAnEndlessListUsesBoundedMemory(t *testing.T) {
+	body := []byte(`{"payload":{"listens":[0` + strings.Repeat(",0", 4<<20) + `]}}`)
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) })
+	c := serve(t, h, newClock(), 0)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := c.Listens(t.Context(), "rob", 0)
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, lbclient.ErrUpstream) {
+		t.Fatalf("err %v, want ErrUpstream", err)
+	}
+	if mib := (after.TotalAlloc - before.TotalAlloc) >> 20; mib > 96 { // the body's buffers as they grow
+		t.Fatalf("allocated %d MiB for a body of %d MiB", mib, len(body)>>20)
 	}
 }
 
