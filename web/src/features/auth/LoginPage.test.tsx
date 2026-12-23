@@ -67,12 +67,13 @@ describe("LoginPage", () => {
     );
   });
 
-  it("says sign-in is busy on a 503", async () => {
+  // Too many sign-ins at once, a database that stays busy or a server that stops: the 503 doesn't say which.
+  it("says Cassetta is busy on a 503", async () => {
     server.use(http.post("/api/session", () => problem(503)));
     renderAt("/login");
     await signIn();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Too many sign-ins are being checked. Try again in a moment.",
+      "Cassetta is busy. Try again in a moment.",
     );
   });
 

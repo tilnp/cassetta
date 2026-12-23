@@ -22,7 +22,7 @@ function failureText(error: unknown): string {
         ? "Too many sign-in attempts. Try again later."
         : `Too many sign-in attempts. Try again in ${String(error.retryAfter)} seconds.`;
     case 503:
-      return "Too many sign-ins are being checked. Try again in a moment.";
+      return "Cassetta is busy. Try again in a moment.";
   }
   // The visitor isn't signed in yet, so a guest: no request id (ADR-0012 amendment 2026-12-13).
   return "Something went wrong.";
