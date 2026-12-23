@@ -16,6 +16,8 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
   const stored = settings?.syncSchedule ?? { enabled: true, intervalHours: 6 };
   const [enabled, setEnabled] = useState(stored.enabled);
   const [interval, setIntervalHours] = useState<Interval>(stored.intervalHours);
+  // "Saved" describes the choices only until one changes, during the save or after it (as in GuestAccessCard).
+  const [changed, setChanged] = useState(false);
   const save = useSaveSchedule();
   const admin = useIsAdmin();
   const errors = fieldErrors(save.error);
@@ -26,6 +28,7 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    setChanged(false);
     save.mutate({ enabled, intervalHours: interval });
   }
 
@@ -38,6 +41,7 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
           checked={enabled}
           disabled={!settings}
           onChange={(e) => {
+            setChanged(true);
             setEnabled(e.target.checked);
           }}
         />
@@ -47,6 +51,7 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
           disabled={!settings || !enabled}
           error={intervalError}
           onChange={(e) => {
+            setChanged(true);
             setIntervalHours(Number(e.target.value) as Interval);
           }}
         >
@@ -61,7 +66,7 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
         </Button>
       </div>
       <div className="min-h-5 text-sm" aria-live="polite">
-        {save.isSuccess && <span role="status">Schedule saved.</span>}
+        {save.isSuccess && !changed && <span role="status">Schedule saved.</span>}
       </div>
       {other && <FormMessage>{genericFailure(save.error, admin)}</FormMessage>}
     </form>

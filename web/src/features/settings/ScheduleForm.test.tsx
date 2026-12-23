@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -46,6 +46,47 @@ describe("ScheduleForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save schedule" }));
     await screen.findByText("Schedule saved.");
     expect(body).toEqual({ enabled: false, intervalHours: 6 });
+  });
+
+  it("stops saying saved once a choice changes again", async () => {
+    server.use(
+      http.put("/api/settings/sync-schedule", async ({ request }) =>
+        HttpResponse.json((await request.json()) as Record<string, unknown>),
+      ),
+    );
+    renderAt("/settings", <ScheduleForm settings={settings()} />);
+    const button = screen.getByRole("button", { name: "Save schedule" });
+    await userEvent.click(button);
+    await screen.findByText("Schedule saved.");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Every" }), "24");
+    expect(screen.queryByText("Schedule saved.")).toBeNull();
+    await userEvent.click(button);
+    await screen.findByText("Schedule saved.");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Sync on a schedule" }));
+    expect(screen.queryByText("Schedule saved.")).toBeNull();
+  });
+
+  it("doesn't say saved when a choice changed while the save was on its way", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    server.use(
+      http.put("/api/settings/sync-schedule", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        await held;
+        return HttpResponse.json(body);
+      }),
+    );
+    renderAt("/settings", <ScheduleForm settings={settings()} />);
+    const button = screen.getByRole("button", { name: "Save schedule" });
+    await userEvent.click(button);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Every" }), "24");
+    release();
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    expect(screen.queryByText("Schedule saved.")).toBeNull();
   });
 
   it("shows the field error of a 400", async () => {
