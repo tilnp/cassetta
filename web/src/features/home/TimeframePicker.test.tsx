@@ -131,6 +131,29 @@ describe("TimeframePicker", () => {
     expect(address()).not.toHaveTextContent("2025");
   });
 
+  // docs/design.md (Inputs): a screen reader hears why a field was refused, and the edge turns danger.
+  it("links a refused range's error to both of its fields, until the range is right", async () => {
+    renderAt("/?timeframe=custom", <Picker viewer={admin} />);
+    const fields = [screen.getByLabelText("From"), screen.getByLabelText("To")];
+    for (const field of fields) {
+      expect(field).not.toHaveAttribute("aria-invalid");
+      expect(field).not.toHaveAccessibleDescription();
+      expect(field).toHaveClass("aria-invalid:border-danger");
+    }
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2025-04-02" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2025-03-05" } });
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    for (const field of fields) {
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription("The range ends before it starts.");
+    }
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2025-04-05" } });
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(address()).toHaveTextContent("from=2025-04-02&to=2025-04-05");
+    expect(screen.getByLabelText("From")).toBeValid();
+    expect(screen.getByLabelText("From")).not.toHaveAccessibleDescription();
+  });
+
   it("refuses months it can't read, where the browser has no month input (a plain text box)", async () => {
     renderAt("/?timeframe=custom", <Picker viewer={guest(["custom"])} />);
     const from = screen.getByLabelText("From month");
