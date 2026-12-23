@@ -34,10 +34,10 @@ func DefaultRules() Rules {
 // Split splits a raw artist string into artists. Its feat. parts come off first, by the parser titles use
 // (keys.NameFeats; ADR-0008 amendment of 2026-12-20): "Alpha (feat. Hush)" is Alpha and Hush. What is left splits
 // on the separators, keeping never-split names whole (the longest match wins); then the parts' names follow, split
-// like a title's feat. part (the separators and " & "). A name that is nothing but feat. parts stays one artist. Names are trimmed, empty ones dropped and duplicates (by
-// identity fold) removed, keeping the first spelling. A string that splits to nothing stays one artist, so the
-// result is never empty; for a blank string that one artist is blank (resolve rejects such listens). A part's name
-// isn't parsed for feat. parts again, which keeps the work linear.
+// like a title's feat. part (the separators and " & "). A name that is nothing but feat. parts stays one artist.
+// Names are trimmed, empty ones dropped and duplicates (by identity fold) removed, keeping the first spelling. A
+// string that splits to nothing stays one artist, so the result is never empty; for a blank string that one artist is
+// blank (resolve rejects such listens). A part's name isn't parsed for feat. parts again, which keeps the work linear.
 func (r Rules) Split(raw string) []string {
 	rest, feats, only := keys.NameFeats(raw)
 	if only {
@@ -229,6 +229,11 @@ func (r Rules) separatorAt(s string, i int) int {
 // 2026-12-23). Those in sep don't count either. A match never starts with one, and it looks past at most len(sep) runs of
 // them, so segments stays linear.
 func separatorLen(s, sep string) int {
+	// Nearly every position of a name ends here, without the table lookups below: neither ASCII white space nor the
+	// separator's first letter in either case.
+	if s != "" && sep != "" && ' ' < s[0] && s[0] < utf8.RuneSelf && sep[0] < utf8.RuneSelf && s[0]|0x20 != sep[0]|0x20 {
+		return 0
+	}
 	n := 0
 	for _, want := range sep {
 		if unicode.Is(unicode.Cf, want) {
@@ -255,7 +260,7 @@ func matches(r, want rune) bool {
 		return true
 	case unicode.IsSpace(want):
 		return unicode.IsSpace(r)
-	case r < utf8.RuneSelf && want < utf8.RuneSelf && r|0x20 != want|0x20: // most of a name's letters, without the work below
+	case r < utf8.RuneSelf && want < utf8.RuneSelf && r|0x20 != want|0x20: // most letters after a space, without the work below
 		return false
 	}
 	return strings.EqualFold(string(r), string(want))
