@@ -3620,7 +3620,7 @@ A14a the lint rules, A14b the rest.
 | A14b build, hooks, image, test helpers | `TestPrePushCleansUpAfterASignal/INT_then_INT` fails when two gates run at the same time ("calls.cleaning" doesn't appear in time); alone it passes (`internal/buildtest`) | minor | 60 | deferred: becomes a GitHub issue in R1 |
 | A4 auth, passwords, sessions | A session signed in while the host clock was ahead stays valid longer than 7 days idle or 30 days by as much as the clock was ahead, once it is corrected: its stored times lie in the future (`internal/services/auth/auth.go:168`, `:181`) | minor | 35 | deferred: becomes a GitHub issue in R1 (found in PR 8's pattern search, needs verification) |
 | A4 auth, passwords, sessions | Test only, flake risk: `endedWait` sleeps a fixed 100 ms and assumes that the request is waiting for the writer by then; on a busy machine it may not be. Replace the sleep with a real signal, e.g. a store wrapper that reports when the write is reached (`internal/services/auth/writer_test.go:96`; the same sleep in `login_test.go:340` and `internal/services/settings/writer_test.go:64`) | minor | – | deferred: becomes a GitHub issue in R1 (owner, 2026-12-23) |
-| A4 auth, passwords, sessions | Security, needs the owner's decision: the idle limit slides, and the web app's own polls count as activity. ADR-0015 ends a session 7 days after its last request or 30 days after the sign-in, whichever comes first, and makes no difference between a poll and a use. A visible admin tab asks for the viewer every minute (since `fix/web-session` for the session too), which moves `last_seen_at`, so the 7-day limit never ends it, only the 30-day one does; a hidden tab doesn't poll. Decide whether background polls should refresh the last-seen time; if not, ADR-0015 is amended and the server needs a way to tell a poll from a use (`internal/services/auth/auth.go:168`, `web/src/api/viewer.ts:18`, `web/src/api/session.ts`) | – | – | deferred: becomes a GitHub issue in R1 (`security`; owner, 2026-12-23) |
+| A4 auth, passwords, sessions | **Decided (owner, 2026-12-23): no change.** Background polls count as session activity; the 30-day absolute limit (ADR-0015) caps the session. The finding: the idle limit slides, and the web app's own polls count as activity. ADR-0015 ends a session 7 days after its last request or 30 days after the sign-in, whichever comes first, and makes no difference between a poll and a use. A visible admin tab asks for the viewer every minute (since `fix/web-session` for the session too), which moves `last_seen_at`, so the 7-day limit never ends it, only the 30-day one does; a hidden tab doesn't poll. (`internal/services/auth/auth.go:168`, `web/src/api/viewer.ts:18`, `web/src/api/session.ts`) | – | – | accepted, no change (owner, 2026-12-23) |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 | `fix/a5-keys` (1) |
 | A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; **decided (owner, 2026-12-20): fix it, still key version 1 (ADR-0010 amendment)**, in `fix/a5-keys` (`internal/domain/keys/feat.go:128`) | minor | 80 | `fix/a5-keys` (1) |
@@ -3686,17 +3686,17 @@ A14a the lint rules, A14b the rest.
 | W2 web sign-in, setup, settings, import, error pages | "Schedule saved." stays after the admin changes the choices again without saving, so an unsaved choice reads as saved; `GuestAccessCard` clears it on a change; "Sync started." likewise stays after the run ended or failed (`web/src/features/settings/ScheduleForm.tsx:64`; also `SyncCard.tsx:131`) | minor | 60 | `fix/web-views` (10) |
 | W2 web sign-in, setup, settings, import, error pages | `/login?next=%2Flogin` keeps the admin on the sign-in form after a successful sign-in: `safeNext` accepts `/login` and the mounted page's redirect is skipped once `login.isSuccess` (`web/src/features/auth/LoginPage.tsx:16`, `next.ts:4`) | minor | 50 | `fix/web-session` (9) |
 | W2 web sign-in, setup, settings, import, error pages | A 400 on saving the schedule whose field error isn't `/intervalHours` (path `""`, rule `read` or `required`) shows nothing: the generic message needs an empty error list (`web/src/features/settings/ScheduleForm.tsx:25`) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
-| W2 web sign-in, setup, settings, import, error pages | The sign-in error isn't linked to the password field (no `aria-invalid` or `aria-describedby`); a new place for the W3a aria finding (`web/src/features/auth/SignInForm.tsx:73`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
-| W2 web sign-in, setup, settings, import, error pages | One failed poll of the settings during a timezone rebuild replaces the card with the error view, which stops the polling; after "Try again" the end of the rebuild isn't noticed, so statistics and the viewer aren't invalidated; a failed background refetch also drops an unsaved guest access or schedule form (`web/src/features/settings/SettingsPage.tsx:77`, `TimezoneCard.tsx:45`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W2 web sign-in, setup, settings, import, error pages | The sign-in error isn't linked to the password field (no `aria-invalid` or `aria-describedby`); a new place for the W3a aria finding (`web/src/features/auth/SignInForm.tsx:73`) | minor | 40 | `fix/web-views` (10) if a failing test reproduces it (owner, 2026-12-23) |
+| W2 web sign-in, setup, settings, import, error pages | One failed poll of the settings during a timezone rebuild replaces the card with the error view, which stops the polling; after "Try again" the end of the rebuild isn't noticed, so statistics and the viewer aren't invalidated; a failed background refetch also drops an unsaved guest access or schedule form (`web/src/features/settings/SettingsPage.tsx:77`, `TimezoneCard.tsx:45`) | minor | 35 | `fix/web-views` (10) if a failing test reproduces it (owner, 2026-12-23) |
 | W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | A sign-out that fails after the admin has left Settings › Account (it can wait up to 30 s for the writer) says so nowhere: the error lives in the card, though ADR-0015 has the app say that it failed; the admin view staying is the only hint (`web/src/features/settings/AccountCard.tsx:28`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 9's review, needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | A second sign-in while the role is already the admin's (a second Enter, the finding above) drops every cached answer, but the role's object stays the same, so mounted views don't ask again: skeletons stay until something else renders, on / at most a minute (`web/src/api/session.ts`, `switchRole`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 9's re-review, needs verification) |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 | `fix/web-views` (10) |
-| W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 | `fix/web-views` (10) (owner, 2026-12-23) |
 | W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 | `fix/web-views` (10) |
 | W3b web top lists, styles, e2e config | Top lists never refresh while the overview stays open: their query key has neither `today` nor the generation and nothing refetches them, so a rolling timeframe keeps yesterday's window after midnight and a scheduled sync's listens don't show until a remount (ADR-0014); the same for the totals, streaks and heatmap (`web/src/features/home/TopList.tsx:78`; also `HomePage.tsx:29`) | minor | 50 | `fix/web-views` (10) |
 | W3b web top lists, styles, e2e config | The e2e servers inherit the caller's environment: a `CASSETTA_ADMIN_PASSWORD_HASH_FILE` exported in the shell (e.g. after sourcing `.env`) makes `cassetta-e2e serve` refuse its config and the gate times out; `CASSETTA_TIMEZONE` changes the zone the tests assert against (`e2e/playwright.config.ts:71`) | minor | 40 | `fix/pre-push-gate` (2): reproduced by a failing test (question 48) |
-| W3b web top lists, styles, e2e config | A double click on "Show more top tracks" on a wide screen (1920 px) closes the dialog it just opened: the second click lands on the new backdrop (`web/src/features/home/TopModal.tsx:122`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
+| W3b web top lists, styles, e2e config | A double click on "Show more top tracks" on a wide screen (1920 px) closes the dialog it just opened: the second click lands on the new backdrop (`web/src/features/home/TopModal.tsx:122`) | minor | 35 | `fix/web-views` (10) if a failing test reproduces it (question 48) |
 | W3b web top lists, styles, e2e config | The Docker smoke test checks the counts as substrings: "New listens30" or "Plays300" also pass (`e2e/docker/smoke.spec.ts:37`; also `:40`, `:53`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W3b web top lists, styles, e2e config | Fixed e2e ports (18080, 18081) make two gate runs on one machine collide, e.g. the planned pre-push worktree check next to a `make check` in the main checkout; it fails loudly, never passes wrongly (`e2e/playwright.config.ts:12`) | minor | 30 | `fix/pre-push-gate` (2) |
 | W3b web top lists, styles, e2e config | A cover placeholder's initials can be up to four letters (`ß` uppercases to `SS`) or half a grapheme (a flag); cosmetic, `aria-hidden` (`web/src/features/home/TopList.tsx:96`) | minor | 25 | deferred: becomes a GitHub issue in R1 (needs verification) |
@@ -3780,7 +3780,7 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go`, A14b hook test orphan, A14b `schema.d.ts` | 6 minor | 9–11 | Sonnet | – |
 | 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 10–13 | Opus | – |
 | 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 9–11 | Sonnet | – |
-| 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025) | 7 minor | 11–14 | Sonnet | questions 47, 49 (decided) |
+| 10 | `fix/web-views` | W2 ×3, W3a tooltip and custom range aria, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025); with a failing test: W2 sign-in aria and settings poll, W3b double click | 8 minor, up to 3 more | 16–20 | Sonnet | questions 47, 49 (decided) |
 
 Done (a PR's closing commit ticks its box):
 
@@ -4805,7 +4805,7 @@ Owner, 2026-12-23 (plan approved):
   does for the viewer, whose answer has no role. No API change. The admin view may stay for up to a minute.
 - **An upload that runs when the session ends is canceled** with the admin view: accepted. The server checks the session only
   at the upload's start, so it would have finished before.
-- **Polls and the idle limit** (ADR-0015): not decided here; an R1 issue in the findings table (A4).
+- **Polls and the idle limit** (ADR-0015): not decided here; decided later the same day: no change (A4 in the findings table).
 
 Slices (each one: failing test, fix, whole web suite and `make check`, commit):
 
@@ -4859,10 +4859,10 @@ Handoff (2026-12-23):
 - **PR:** [#24](https://github.com/tilnp/cassetta/pull/24), 11 commits, under the 80 limit. `make check` and `make docker-test` pass. Checked in Chromium against the
   real server too, not in Firefox or Safari.
 - **Next:** the owner's review of this PR; then PR 10, `fix/web-views`, from `main`.
-- **Open question** (R1, the owner's decision; A4 in the findings table): should background polls count against the 7-day idle
-  limit (ADR-0015)?
+- **Open question, since decided** (owner, 2026-12-23; A4 in the findings table): background polls count as session activity; the
+  30-day absolute limit (ADR-0015) caps it. No change.
 
-#### 10. `fix/web-views` (Sonnet)
+#### 10. `fix/web-views` (`/security-review`: import, what a guest's page asks for)
 
 Findings:
 
@@ -4880,30 +4880,47 @@ Findings:
   `HomePage.tsx:29`); question 47: refetch on visibility and every 15 minutes while visible.
 - A6 the guest access hint, minor, 55, owner-decided (`web/src/features/settings/GuestAccessCard.tsx`;
   `docs/design.md`, Guest access).
+- W3a the custom range's error isn't linked to its fields, minor, 45, owner-decided (`web/src/features/home/TimeframePicker.tsx`).
+- With a failing test only: W2 the sign-in error isn't linked to the password field, minor, 40
+  (`web/src/features/auth/SignInForm.tsx`; the same pattern); W2 a failed settings poll drops the card, minor, 35 (its cause is
+  `QueryView`, which slice 13 changes); W3b a double click closes the dialog it opened, minor, 35 (question 48).
 
-Slices:
+Owner, 2026-12-23 (plan approved):
 
-- [ ] Plan check against ADR-0005, -0012, -0014 and -0017, and docs/design.md.
-- [ ] Vanished: a failed run's `vanished` reads as what would have been removed, not as removed
-      (`SyncCard.test.tsx`). Fails today.
-- [ ] "Schedule saved." and "Sync started." go when the form changes or the run ends (`ScheduleForm.test.tsx`,
-      `SyncCard.test.tsx`). Fails today.
-- [ ] The tooltip follows the active day under arrow keys (`Heatmap.test.tsx`). Fails today.
-- [ ] The dialog stays open when a press starts inside and ends on the scrim; a click on the scrim still closes it
-      (`TopModal.test.tsx`). Fails today.
-- [ ] The guest access hint: one sentence that turning off Day (the overview's or Rewind's) removes that timeframe
-      for guests, but a day's activity can still be worked out by comparing periods (ADR-0012 amendment of
-      2026-12-20); docs/design.md in the same change. Test: `GuestAccessCard.test.tsx` finds the hint. Fails today.
-- [ ] The 409s (question 49, decided): spec first, then separate problem types for "another job is running", "setup
-      isn't done" and "the account changed" (handlers and `internal/api` tests: each type and its generic body),
-      ADR-0025 amended in the same change, and the client's message per type (`SyncCard.test.tsx`,
-      `ImportSection.test.tsx`). Fails today.
-- [ ] Top lists refresh (question 47, decided): the top lists, totals and heatmap are fetched again when the tab
-      becomes visible and every 15 minutes while it is visible, never while hidden. Test (fake timers and
-      `visibilitychange`): a visible page refetches at 15 minutes; a hidden one doesn't; becoming visible refetches;
-      `today` moving on is covered by the same refetch (`TopList.test.tsx`, `HomePage.test.tsx`). Fails today.
+- **The 409 types:** `job-running` wherever the job lock or the upload guard refuses (sync, import, the timezone change),
+  `setup-required` and `account-changed`. A second `POST /api/setup` stays the generic 409.
+- **A failed background refresh keeps the data shown**, everywhere (`QueryView`): the error shows only when nothing has loaded.
+- **"Becomes visible" means every time**, without the viewer's 30 s threshold: the server caches these answers.
+- Still deferred: `ScheduleForm`'s 400 that shows nothing (W2, 45); its line isn't changed here.
+- **Reminder:** after this PR is merged, run `/graphify . --update`.
 
-Docs: docs/design.md (the hint; the refresh rule).
+Slices (each one: failing test, fix, whole suite of the layer and `make check`, commit):
+
+- [x] 1. Plan check against ADR-0005, -0012, -0014, -0015, -0017, -0018 and -0025, and docs/design.md. ADR-0025 is amended (slice 2). M11a's
+      requirement, the R1 decision and the graphify reminders recorded.
+- [ ] 2. The 409 types, server (question 49; spec first): each type with its fixed title and detail, a plain conflict generic
+      (`problem_test.go`, `syncs_test.go`, `upload_test.go`, `settings_test.go`, `setup_test.go`, the services' tests);
+      docs/api/problems.md, ADR-0025 amended. Fails today.
+- [ ] 3. The 409 types, client: a message per type, `setup-required` with a link to /setup (`SyncCard.test.tsx`,
+      `ImportSection.test.tsx`, `problems.test.ts`). Fails today.
+- [ ] 4. Vanished: a failed run's `vanished` reads as what would have been removed (`SyncCard.test.tsx`). Fails today.
+- [ ] 5. "Schedule saved." goes when a choice changes, also during the save (`ScheduleForm.test.tsx`). Fails today.
+- [ ] 6. "Sync started." goes when the run it started has ended, ok or failed (`SyncCard.test.tsx`; `sync.spec.ts`). Fails today.
+- [ ] 7. The tooltip follows the active day under arrow keys (`Heatmap.test.tsx`). Fails today.
+- [ ] 8. The dialog stays open when a press starts inside and ends on the scrim; a click on the scrim still closes it
+      (`TopModal.test.tsx`; a real drag in `home.spec.ts`). Fails today.
+- [ ] 9. A double click on "Show more" leaves the dialog open (`home.spec.ts`), only if the test fails today.
+- [ ] 10. The custom range's error is linked to its fields and marks them invalid (`TimeframePicker.test.tsx`). Fails today.
+- [ ] 11. The sign-in error is linked to the password field (`LoginPage.test.tsx`), only if the test fails today.
+- [ ] 12. The guest access hint: turning off Day removes that period for guests, but a day's activity can still be worked out by
+      comparing periods (ADR-0012 amendment of 2026-12-20); docs/design.md (`GuestAccessCard.test.tsx`). Fails today.
+- [ ] 13. A failed background refresh keeps what is shown (`ViewState.test.tsx`, `HomePage.test.tsx`, `SettingsPage.test.tsx`: a
+      failed poll during a timezone rebuild). Fails today.
+- [ ] 14. The overview refreshes (question 47): top lists, totals, streaks and heatmap when the tab becomes visible and every 15
+      minutes while it is, never while hidden, on a reconnect neither (`HomePage.test.tsx`, `TopList.test.tsx`). Fails today.
+- [ ] 15. Pattern search: messages that outlive their state, errors not linked to fields, 409 checks, views that drop their data.
+
+Docs: docs/design.md (the hint, the refresh rule), docs/architecture.md, docs/api/problems.md, ADR-0025, CLAUDE.md's digest.
 
 M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's plan below).
 
@@ -4958,7 +4975,12 @@ Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 
       hook is the gate (owner, 2026-12-20). Done when a PR shows the check and `main`'s protection requires it.
 - [ ] **Visibility checklist** before the repo goes public: no secrets or personal data anywhere in the history (scan
       the full history, not only the tree); no references to the private predecessor project (`make refcheck` checks
-      the tree, the history scan the rest); the README's screenshots use demo data, not the owner's listens.
+      the tree, the history scan the rest); the README's screenshots use demo data, not the owner's listens; the full
+      graphify rebuild below is done.
+- [ ] **Full graphify rebuild** (owner reminder, 2026-12-23), at the end of R1, once docs and repo are ready to go public:
+      run `/graphify . --update --force`, accepting that stale doc concepts are dropped.
+- **Decided for R1** (owner, 2026-12-23): background polls count as session activity; the 30-day absolute limit (ADR-0015) caps
+  it. No change, no issue (A4 in the findings table).
 
 ## Iterations 2 and 3
 
@@ -4994,6 +5016,10 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
    the job lock, runs `ANALYZE`, bumps `db_generation`; the incremental == rebuilt test includes re-mapped listens
    and the orphan cleanup. Split-off of a track must separate listens of one primary artist and title by co-artist
    (ADR-0009's known limitation: David Guetta's two "Together" songs); a test pins it.
+   **Guest visibility, a requirement** (owner, 2026-12-23): a guest's tab can keep charts loaded while another tab of the same
+   browser signed in and out between two of its viewer checks (PR 9's accepted limit). Before hidden items exist, tabs must
+   learn of a sign-in or sign-out at once, e.g. via `BroadcastChannel`; test: two tabs, one signs in and out, the other
+   drops its statistics without waiting for a check.
 5. **Search** (needed as the editing UI's entity picker): admin only (ADR-0027 amendment 2026-12-13: no guest toggle,
    every operation admin-only and in `TestEveryOperationIsGuarded`'s admin set; incl. `search_keys` for short
    queries).
