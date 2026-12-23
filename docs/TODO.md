@@ -120,17 +120,30 @@ the plan, stop and ask.
 
 Issue: [#26](https://github.com/tilnp/cassetta/issues/26).
 
-- [ ] 1. The pre-push gate keeps the full log of a failed run and prints its path. Tests: `internal/buildtest/prepush_test.go`,
-      `make hooks-bash32`.
-- [ ] 2. Two flaky tests get a real signal instead of timing: `TestPrePushCleansUpAfterASignal/INT_then_INT` and the fixed
-      sleeps in `services/auth` and `services/settings` ([#59](https://github.com/tilnp/cassetta/issues/59), [#60](https://github.com/tilnp/cassetta/issues/60)). Done when 200 runs under load
-      are green.
-- [ ] 3. `/readyz` without `lastSync`, spec first (ADR-0021, ADR-0017). Test: the 200 and 503 bodies are exactly `status` and
+Slices re-checked on 2026-12-23. The hook's test comes before the hook's change, which needs it reliable.
+
+- [ ] 1. `TestPrePushCleansUpAfterASignal/INT_then_INT` waits for a real signal instead of a time ([#59](https://github.com/tilnp/cassetta/issues/59)).
+      Reproduced first. Done when 200 of 200 runs under load are green. Test: `internal/buildtest/prepush_test.go`.
+- [ ] 2. The pre-push gate, tests in `prepush_test.go` and `make hooks-bash32`:
+  - [ ] 2a. It runs in a process group of its own; the hook ends what is left of it when `make check` has exited, or on a
+        signal, and returns its status. Done when a leftover child is gone and the push ends within seconds.
+  - [ ] 2b. It keeps the full log of a failed run, the newest ten, and prints its path. Done when the log holds the whole output
+        and no leftover process can hold the push up.
+- [ ] 3. The fixed sleeps in `services/auth` and `services/settings` ([#60](https://github.com/tilnp/cassetta/issues/60)) become a real signal
+      (`testing/synctest`). Done when 200 of 200 runs under load are green.
+- [ ] 4. `/readyz` without `lastSync`, spec first (ADR-0021, ADR-0017). Test: the 200 and 503 bodies are exactly `status` and
       `version`.
-- [ ] 4. A blank `release_artist_name` ([#63](https://github.com/tilnp/cassetta/issues/63)): a failing test, then the fix, or closed as a false positive.
-- [ ] 5. NBSP and invisible characters at artist separators (ADR-0008): the same way.
-- [ ] 6. The held-back weaknesses the owner chose to fix (`local/held-back.md`), one slice each, failing test first; dropped
-      if not reproducible.
+- [ ] 5. A blank `release_artist_name` ([#63](https://github.com/tilnp/cassetta/issues/63)): a failing test in `lbjson_test.go`, then the fix, or closed as a
+      false positive.
+- [ ] 6. White space and invisible characters at artist separators (ADR-0008): a failing test in `credits/split_test.go`, then
+      the fix. An invisible character with no space separates nothing (owner, 2026-12-23).
+- [ ] 7. The held-back weaknesses the owner chose to fix (`local/held-back.md`), failing test first; dropped if not
+      reproducible. Items 1 and 2 are slices 6 and 4; 6 and 7 are accepted limits (ADR-0015).
+  - [ ] 7a. Item 3.
+  - [ ] 7b. Item 4, first half.
+  - [ ] 7c. Item 4, second half.
+  - [ ] 7d. Item 5.
+- [ ] 8. `/code-review`, `/security-review`, a fresh `bug-reviewer` pass per changed area, `make bench`, `make docker-test`, PR.
 
 ### Part 3: Firefox and WebKit (`test/r1-browsers`)
 
