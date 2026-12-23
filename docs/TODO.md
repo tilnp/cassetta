@@ -4731,7 +4731,7 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
       Fails today as `upstream`. Everything outside a listen stays strict: `upstream` (pinned).
 - [x] 4. The accepted limit pinned: a full sync removes a stored listen whose LB copy is undecodable, passes its count check, and
       refuses the swap over the guard (`lbsync/full_test.go`). Test only.
-- [ ] 5. The clock set back while the scheduler waits: the hourly check plans again and logs it, and the next scheduled sync runs
+- [x] 5. The clock set back while the scheduler waits: the hourly check plans again and logs it, and the next scheduled sync runs
       (`lbsync/scheduler_test.go`, a fake clock). Fails today.
 - [ ] 6. The clock set back after a run on the wrong clock: the next scheduled time runs; a step back of seconds doesn't run the
       same one twice (pinned). Fails today.
