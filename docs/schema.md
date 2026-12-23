@@ -130,8 +130,9 @@ CREATE TABLE listens (
   artist_name         TEXT    NOT NULL,            -- track_metadata.artist_name
   track_name          TEXT    NOT NULL,            -- track_metadata.track_name
   release_name        TEXT,                        -- track_metadata.release_name; the release title key, ADR-0009
-  release_artist_name TEXT,                        -- additional_info.release_artist_name (or release_artist_names
-                                                   -- joined with ', '); its first artist is the album artist, ADR-0009
+  release_artist_name TEXT,                        -- additional_info.release_artist_name (when blank, the names of
+                                                   -- release_artist_names joined with ', '); its first artist is
+                                                   -- the album artist, ADR-0009
   artist_names        TEXT,                        -- JSON, additional_info.artist_names (canonical), ADR-0008
   release_group_mbid  TEXT,                        -- additional_info.release_group_mbid; attribute only, ADR-0009
   duration_ms         INTEGER,                     -- additional_info.duration_ms (or duration × 1000); NULL when

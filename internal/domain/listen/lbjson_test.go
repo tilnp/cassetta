@@ -187,10 +187,17 @@ func TestDecodeLBReleaseArtist(t *testing.T) {
 		`{"release_artist_names": ["Y", "Z"]}`:                             "Y, Z",
 		`{"release_artist_name": null, "release_artist_names": ["Y"]}`:     "Y",
 		`{"release_artist_name": "", "release_artist_names": ["Y", "Z"]}`:  "Y, Z",
-		`{"release_artist_names": []}`:                                     "",
-		`{"release_artist_names": null}`:                                   "",
-		`{}`:                                                               "",
-		`null`:                                                             "",
+		// A blank name is a missing one: spaces and invisible characters.
+		`{"release_artist_name": " ", "release_artist_names": ["Y", "Z"]}`:       "Y, Z",
+		`{"release_artist_name": "\u00a0", "release_artist_names": ["Y", "Z"]}`:  "Y, Z",
+		`{"release_artist_name": "\u200b ", "release_artist_names": ["Y", "Z"]}`: "Y, Z",
+		`{"release_artist_name": "", "release_artist_names": [" ", "Y"]}`:        "Y",
+		`{"release_artist_name": " ", "release_artist_names": ["\u00a0", ""]}`:   " ", // nothing better: as it was sent
+		`{"release_artist_name": " "}`:                                           " ",
+		`{"release_artist_names": []}`:                                           "",
+		`{"release_artist_names": null}`:                                         "",
+		`{}`:                                                                     "",
+		`null`:                                                                   "",
 	} {
 		raw, err := decodeInfo(t, info)
 		if err != nil {

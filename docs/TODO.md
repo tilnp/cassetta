@@ -135,7 +135,7 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
       part 5 or 6.
 - [x] 4. `/readyz` without `lastSync`, spec first (ADR-0021, ADR-0017). Test: the 200 and 503 bodies are exactly `status` and
       `version`.
-- [ ] 5. A blank `release_artist_name` ([#63](https://github.com/tilnp/cassetta/issues/63)): a failing test in `lbjson_test.go`, then the fix, or closed as a
+- [x] 5. A blank `release_artist_name` ([#63](https://github.com/tilnp/cassetta/issues/63)): a failing test in `lbjson_test.go`, then the fix, or closed as a
       false positive.
 - [ ] 6. White space and invisible characters at artist separators (ADR-0008): a failing test in `credits/split_test.go`, then
       the fix. An invisible character with no space separates nothing (owner, 2026-12-23).
