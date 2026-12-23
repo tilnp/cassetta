@@ -3783,7 +3783,7 @@ Done (a PR's closing commit ticks its box):
 - [x] 4. `fix/import-hardening`, [#18](https://github.com/tilnp/cassetta/pull/18)
 - [x] 5. `fix/http-core`, [#19](https://github.com/tilnp/cassetta/pull/19)
 - [x] 6. `fix/startup-config`, [#20](https://github.com/tilnp/cassetta/pull/20)
-- [ ] 7. `fix/lint-coverage`
+- [x] 7. `fix/lint-coverage`, [#21](https://github.com/tilnp/cassetta/pull/21)
 - [ ] 8. `fix/sync`
 - [ ] 9. `fix/web-session`
 - [ ] 10. `fix/web-views`
@@ -4619,7 +4619,7 @@ Handoff (2026-12-23):
 - **Next:** the owner's review of this PR; then PR 7, `fix/lint-coverage`, from `main`.
 - **Open questions:** none.
 
-#### 7. `fix/lint-coverage` (Sonnet)
+#### 7. `fix/lint-coverage` (Sonnet) — done, [PR #21](https://github.com/tilnp/cassetta/pull/21)
 
 Findings:
 
@@ -4677,6 +4677,29 @@ Slices (each test fails first, unless it says otherwise):
       never deleted (one more in `/tmp` per run). Seen by hand before and after; no test of its own.
 
 Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
+
+Review (2026-12-23):
+
+- **Areas and passes:** `/code-review` (high) on the branch diff at slice 8; after slice 9 one fresh `bug-reviewer` for the lint
+  and layer rules (ADRs 0002, 0010, 0014, 0023) and one for the build, the hooks and their tests (ADRs 0003, 0004, 0020,
+  0023, 0026). Both manifests are complete. `/security-review` doesn't apply: no auth, import, backup, outbound HTTP, runtime
+  SQL or guest visibility in the diff.
+- **Findings:** 10. `/code-review` rated its one important (slice 9), which both reviewers' tree already had fixed; the other
+  nine are minor, so no re-review.
+- **Fixed:** 8, in slices 9 to 14. Three of them were below 50, on this PR's own lines, and reproduced (slices 10 and 11).
+- **Deferred:** 2, both older than this PR and below 50: the test cache of a filtered layer test, and layer skips through a
+  package outside the layers (the findings table).
+- **Dropped:** none of these; of the planned findings `schema.d.ts` (slice 7).
+
+Handoff (2026-12-23):
+
+- **Done:** every slice above; five planned findings and the `web` half of a deferred one are closed, one is dropped.
+- **Behaviour to know about:** `make gen` deletes nothing, so after a query file is removed `make sqlc-check` fails until the
+  generated file it names is deleted by hand. The zone lint reports any call `x.Location()` or `x.Local()` without arguments,
+  also of a type that has nothing to do with time.
+- **PR:** [#21](https://github.com/tilnp/cassetta/pull/21), 15 commits, under the 80 limit. `make check` and `make docker-test` pass.
+- **Next:** the owner's review of this PR; then PR 8, `fix/sync`, from `main`.
+- **Open questions:** none.
 
 #### 8. `fix/sync` (Sonnet; `/security-review`: outbound HTTP)
 
