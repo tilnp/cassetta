@@ -272,6 +272,47 @@ func TestWalkPagesByAMalformedListensTime(t *testing.T) {
 	}
 }
 
+// An undecodable listen is yielded once as malformed, with its identity, at a refetched second and as the account's
+// oldest listen, alone on the last page; the listens around it are yielded as ever.
+func TestWalkYieldsAnUndecodableListenOnce(t *testing.T) {
+	for name, bad := range undecodable(50) {
+		t.Run(name, func(t *testing.T) {
+			for _, stamps := range [][]int64{{60, 50, 40}, {60}} {
+				fake := fakeWith(stamps...)
+				fake.Add("rob", bad)
+				want := []string{"bad"}
+				for i := range stamps {
+					want = append(want, fmt.Sprintf("m%d", i))
+				}
+				var got []string
+				err := serve(t, fake, newClock(), 3).Walk(t.Context(), "rob", lbclient.Window{}, func(page []lbclient.Listen) error {
+					for _, l := range page {
+						if l.Malformed != (l.RecordingMSID == "bad") || l.Malformed && (!l.Identified || l.ListenedAt != 50) {
+							t.Errorf("yielded %+v", l)
+						}
+						got = append(got, l.Raw.RecordingMSID+l.RecordingMSID)
+					}
+					return nil
+				})
+				if err != nil || !slices.Equal(sorted(got), want) {
+					t.Errorf("beside %v: yielded %v, %v; want %v", stamps, got, err, want)
+				}
+			}
+		})
+	}
+}
+
+// A page of nothing but a listen whose time is undecodable too can't be paged from: upstream, as for any such page.
+func TestWalkRefusesAPageOfAnUndecodableTime(t *testing.T) {
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("{\"payload\":{\"listens\":[\"\xff\"]}}"))
+	})
+	err := serve(t, h, newClock(), 0).Walk(t.Context(), "rob", lbclient.Window{}, func([]lbclient.Listen) error { return nil })
+	if !errors.Is(err, lbclient.ErrUpstream) {
+		t.Fatalf("err %v, want ErrUpstream", err)
+	}
+}
+
 // fn's error ends the walk with it.
 func TestWalkStopsOnTheCallbacksError(t *testing.T) {
 	fake := fakeWith(30, 20, 10)

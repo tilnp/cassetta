@@ -1,11 +1,14 @@
 package lbclient_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -155,7 +158,14 @@ func TestListensErrors(t *testing.T) {
 		{"no listens", 200, `{"payload":{"count":0}}`, lbclient.ErrUpstream},
 		{"listens not a list", 200, `{"payload":{"listens":{}}}`, lbclient.ErrUpstream},
 		{"duplicate member", 200, `{"payload":{"listens":[]},"payload":{"listens":[]}}`, lbclient.ErrUpstream},
-		{"invalid UTF-8", 200, "{\"payload\":{\"listens\":[\"\xff\"]}}", lbclient.ErrUpstream},
+		{"duplicate listens", 200, `{"payload":{"listens":[],"listens":[]}}`, lbclient.ErrUpstream},
+		{"duplicate member beside the listens", 200, `{"payload":{"count":0,"count":0,"listens":[]}}`, lbclient.ErrUpstream},
+		{"invalid UTF-8 beside the listens", 200, "{\"payload\":{\"user_id\":\"\xff\",\"listens\":[]}}", lbclient.ErrUpstream},
+		{"lone surrogate beside the listens", 200, `{"payload":{"listens":[],"user_id":"\ud800"}}`, lbclient.ErrUpstream},
+		{"listens elsewhere", 200, `{"payload":{"x":{"listens":[]}},"listens":[]}`, lbclient.ErrUpstream},
+		{"listens null", 200, `{"payload":{"listens":null}}`, lbclient.ErrUpstream},
+		{"payload a list", 200, `{"payload":[{"listens":[]}]}`, lbclient.ErrUpstream},
+		{"cut off in a listen", 200, `{"payload":{"listens":[{"a":1`, lbclient.ErrUpstream},
 		{"trailing data", 200, `{"payload":{"listens":[]}} {}`, lbclient.ErrUpstream},
 		{"too large", 200, big, lbclient.ErrUpstream},
 	} {
@@ -170,6 +180,38 @@ func TestListensErrors(t *testing.T) {
 			}
 			if strings.Contains(err.Error(), "secret-name") {
 				t.Fatalf("the error quotes LB's answer: %v", err)
+			}
+		})
+	}
+}
+
+// undecodable are listens of second ts, msid "bad", that listen.DecodeLB refuses for their JSON alone. Each holds secret.
+func undecodable(ts int64) map[string][]byte {
+	listenOf := func(names string) []byte {
+		return fmt.Appendf(nil, `{"listened_at":%d,"recording_msid":"bad","track_metadata":{%s,"track_name":"T"}}`, ts, names)
+	}
+	return map[string][]byte{
+		"lone surrogate":   listenOf(`"artist_name":"secret-name\ud800"`),
+		"invalid UTF-8":    listenOf("\"artist_name\":\"secret-name\xff\""),
+		"duplicate member": listenOf(`"artist_name":"secret-name","artist_name":"B"`),
+	}
+}
+
+// One undecodable listen doesn't fail its page (ADR-0017, amendment of 2026-12-20): it is returned as sent, for the walk to
+// count as malformed, among the others.
+func TestListensReturnsAnUndecodableListenAsSent(t *testing.T) {
+	for name, bad := range undecodable(200) {
+		t.Run(name, func(t *testing.T) {
+			first, last := lbfake.Listen(300, "a", "A", "T"), lbfake.Listen(100, "b", "A", "T")
+			h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = fmt.Fprintf(w, `{"payload": {"count": 3, "listens": [%s, %s , %s], "user_id": "rob"}}`, first, bad, last)
+			})
+			page, err := serve(t, h, newClock(), 0).Listens(t.Context(), "rob", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := [][]byte{first, bad, last}; !slices.EqualFunc(page, want, func(a json.RawMessage, b []byte) bool { return bytes.Equal(a, b) }) {
+				t.Fatalf("page %q, want %q", page, want)
 			}
 		})
 	}

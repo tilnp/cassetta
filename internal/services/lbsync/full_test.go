@@ -118,6 +118,58 @@ func TestSyncSkipsAListenOverTheLimit(t *testing.T) {
 	}
 }
 
+// undecodable are LB's copies of the listen msid, heard ago before testNow, that don't decode for their JSON alone. Each
+// holds the artist name given.
+func undecodable(ago time.Duration, msid, artist string) map[string][]byte {
+	listenOf := func(names string) []byte {
+		return fmt.Appendf(nil, `{"listened_at":%d,"recording_msid":%q,"track_metadata":{%s,"track_name":"T"}}`,
+			testNow.Add(-ago).Unix(), msid, names)
+	}
+	return map[string][]byte{
+		"lone surrogate":   listenOf(`"artist_name":"` + artist + `\ud800"`),
+		"invalid UTF-8":    listenOf(`"artist_name":"` + artist + "\xff\""),
+		"duplicate member": listenOf(`"artist_name":"` + artist + `","artist_name":"B"`),
+	}
+}
+
+// One listen that doesn't decode costs only itself, in every mode (ADR-0017, amendment of 2026-12-20): it is counted as
+// malformed and logged in the page's line, without anything of it or the decoder's text, and the others are stored.
+func TestSyncSkipsAnUndecodableListen(t *testing.T) {
+	const secret = "s3cr3t"
+	from, to := testNow.Add(-10*day), testNow
+	for name, req := range map[string]Request{
+		"incremental": {Mode: persistence.SyncIncremental},
+		"full":        {Mode: persistence.SyncFull},
+		"range":       {Mode: persistence.SyncRange, From: &from, To: &to},
+	} {
+		for kind, bad := range undecodable(2*day, "msid-"+secret, secret) {
+			t.Run(name+"/"+kind, func(t *testing.T) {
+				f := newFixture(t)
+				f.onLB(raw(day, "a", "A", "T"), raw(3*day, "b", "A", "T"))
+				f.fake.Add("rob", bad)
+				run := f.sync(t, req)
+				want := map[listen.Reason]int64{listen.ReasonMalformed: 1}
+				if run.Status != persistence.SyncOK || run.Fetched != 3 || run.Inserted != 2 || !maps.Equal(run.Rejected, want) {
+					t.Fatalf("run %+v, want ok, 3 fetched, 2 inserted, rejected %v", run, want)
+				}
+				if got := sqlStrings(t, f.db, "SELECT recording_msid FROM listens ORDER BY listened_at"); !slices.Equal(got, []string{"b", "a"}) {
+					t.Fatalf("stored %q", got)
+				}
+				log := f.log.String()
+				if n := strings.Count(log, fmt.Sprintf(`"msg":"malformed listens skipped","run":%d,"malformed":1,"overLimit":0}`, run.ID)); n != 1 {
+					t.Fatalf("%d lines for the skipped listen:\n%s", n, log)
+				}
+				for _, text := range []string{secret, "jsontext", "surrogate", "UTF-8", "duplicate object"} {
+					if strings.Contains(log, text) {
+						t.Fatalf("the log has %q:\n%s", text, log)
+					}
+				}
+				noViolations(t, f)
+			})
+		}
+	}
+}
+
 // The listens a sync skips are logged in one line per page: how many are malformed, how many of those are over the size
 // limit, and nothing of theirs. A page without any logs no such line.
 func TestSyncLogsTheSkippedListensPerPage(t *testing.T) {

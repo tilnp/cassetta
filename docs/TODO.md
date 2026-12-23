@@ -4725,7 +4725,7 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
 - [x] 2. The time and msid of an undecodable listen read (`internal/domain/listen/lbjson.go`): a lone surrogate escape, invalid
       UTF-8 or a duplicate member elsewhere in it doesn't hide them; a duplicated or mangled one stays unread
       (`TestListenedAtOfLB`, `TestRecordingMSIDOfLB`). Fails today.
-- [ ] 3. A page with such a listen (`internal/lbclient/listens.go`), each of the three kinds: the page is returned, the walk yields
+- [x] 3. A page with such a listen (`internal/lbclient/listens.go`), each of the three kinds: the page is returned, the walk yields
       the listen once as malformed, and a sync in every mode is ok, stores the others, counts one `malformed` and logs PR 4's
       line without a submitted value or decoder text (`listens_test.go`, `walk_test.go`, `lbsync/full_test.go` with `lbfake`).
       Fails today as `upstream`. Everything outside a listen stays strict: `upstream` (pinned).
