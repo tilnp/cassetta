@@ -3616,7 +3616,7 @@ A14a the lint rules, A14b the rest.
 | A2 HTTP core | A refused client that sends `Connection: close` and `Expect: 100-continue` but doesn't wait for the 100 gets a connection reset after its answer; the answer arrived in 20 of 20 tries (`internal/api/body.go`) | minor | 50 | deferred: becomes a GitHub issue in R1 (no lost answer reproduced) |
 | A2 HTTP core | Many guest requests for uncached statistics that queue for the read connections could outlast a shutdown: nothing cancels them (`internal/api/server.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A3 HTTP handlers and the auth gate | Two timezone changes that overlap can give one answer with the new zone and the older change's status (`internal/api/settings.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
-| A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | `fix/lint-coverage` (7) (owner, 2026-12-23) |
+| A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | **dropped, a false positive:** `web/src/api/schema.test.ts` does, since 2026-12-12; seen to fail on a changed spec in `fix/lint-coverage` (7) |
 | A14b build, hooks, image, test helpers | `TestPrePushCleansUpAfterASignal/INT_then_INT` fails when two gates run at the same time ("calls.cleaning" doesn't appear in time); alone it passes (`internal/buildtest`) | minor | 60 | deferred: becomes a GitHub issue in R1 |
 | A4 auth, passwords, sessions | none | — | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
@@ -4656,7 +4656,8 @@ Slices (each test fails first, unless it says otherwise):
       developer deletes it: `make gen` deletes nothing (`TestSQLCCheckFailsWhenStale`).
 - [x] 6. `web/embed.go` is formatted, linted and vetted, by the pre-commit hook too, and only the top-level `local/` is
       excluded (`TestLintCoversTheWebPackage`).
-- [ ] 7. `schema.d.ts`: the existing test is seen to fail on a spec change; the finding is dropped. No code.
+- [x] 7. `schema.d.ts`: with one word of the spec changed and no `make gen`, `web/src/api/schema.test.ts` failed; reverted. The
+      finding is dropped. No code.
 - [ ] 8. Hook test stand-ins end with their test binary: after a SIGKILL of the binary no process of the hook's group is left
       within 10 s (`TestPrePushStandInsEndWithTheTestBinary`).
 
