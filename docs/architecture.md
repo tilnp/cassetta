@@ -201,7 +201,8 @@ API answers back, records the box of every `[data-geometry]` element of the load
 requires the same boxes loaded, at desktop and phone widths (ADR-0005). The import (Settings › Data) uploads with
 `XMLHttpRequest` (`src/api/upload.ts`: fetch reports no upload progress), refuses a file over 1 GiB before sending
 it, and keeps the import's id in the address (`/settings?job=…#data`) while it follows it. A finished import, sync or
-timezone rebuild refetches the statistics.
+timezone rebuild refetches the statistics. An open overview's are refetched every 15 minutes and whenever the tab becomes
+visible, never while it is hidden (`src/api/refresh.ts`).
 
 ## Logs
 

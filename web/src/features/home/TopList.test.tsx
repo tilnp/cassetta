@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
@@ -220,6 +220,30 @@ describe("TopList", () => {
     // The viewer has answered (the button would show by now), and still no button.
     await new Promise((r) => setTimeout(r, 50));
     expect(within(region).queryByRole("button", { name: /^Show more/ })).toBeNull();
+  });
+
+  // Question 47: a rolling timeframe moves at midnight, and a scheduled sync's listens arrive while the page stays open.
+  it("shows the new day's list without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      serveArtists(1);
+      renderAt("/", <TopList kind="artists" timeframe={month} />);
+      await screen.findByText("Artist 1");
+      server.use(
+        http.get("/api/stats/top-artists", () =>
+          HttpResponse.json({
+            timeframe: { ...tf, first: "2026-11-15", last: "2026-12-14" },
+            total: 1,
+            artists: [{ ...artist(1), id: 2, name: "Heard after midnight" }],
+          }),
+        ),
+      );
+      await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+      expect(await screen.findByText("Heard after midnight")).toBeInTheDocument();
+      expect(screen.queryByText("Artist 1")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says when the timeframe has no plays", async () => {

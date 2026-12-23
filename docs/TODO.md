@@ -4916,7 +4916,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
       comparing periods (ADR-0012 amendment of 2026-12-20); docs/design.md (`GuestAccessCard.test.tsx`). Fails today.
 - [x] 13. A failed background refresh keeps what is shown (`ViewState.test.tsx`, `HomePage.test.tsx`, `SettingsPage.test.tsx`: a
       failed poll during a timezone rebuild). Fails today.
-- [ ] 14. The overview refreshes (question 47): top lists, totals, streaks and heatmap when the tab becomes visible and every 15
+- [x] 14. The overview refreshes (question 47): top lists, totals, streaks and heatmap when the tab becomes visible and every 15
       minutes while it is, never while hidden, on a reconnect neither (`HomePage.test.tsx`, `TopList.test.tsx`). Fails today.
 - [ ] 15. Pattern search: messages that outlive their state, errors not linked to fields, 409 checks, views that drop their data.
 

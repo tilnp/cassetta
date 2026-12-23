@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import type { ApiClient } from "../../api/client";
 import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
+import { overviewRefresh } from "../../api/refresh";
 import { useViewer } from "../../api/viewer";
 import { Skeleton } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
@@ -64,7 +65,7 @@ async function fetchChart(
   }
 }
 
-// useChart is one page of a chart for a timeframe.
+// useChart is one page of a chart for a timeframe, kept current while it is shown (overviewRefresh).
 export function useChart(
   kind: ChartKind,
   tf: Timeframe,
@@ -77,6 +78,7 @@ export function useChart(
   return useQuery({
     queryKey: ["stats", kind, query, limit, offset],
     queryFn: () => fetchChart(api, kind, tf, limit, offset),
+    ...overviewRefresh,
     enabled,
   });
 }

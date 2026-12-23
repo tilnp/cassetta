@@ -12,7 +12,7 @@ import {
   useTotals,
   useViewer as answerViewer,
 } from "../../test/handlers";
-import { failRefetch, renderAt } from "../../test/render";
+import { failRefetch, renderAt, resetTab, showTab } from "../../test/render";
 import { server } from "../../test/server";
 
 // asked records the stats operations requested, with their query.
@@ -231,6 +231,58 @@ describe("HomePage", () => {
     expect(client.getQueryState(["viewer"])?.status).toBe("error");
     expect(screen.getByRole("region", { name: "Top artists" })).toBe(region);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // Question 47: all of the overview's statistics, the open dialog's too (src/api/refresh.test.tsx has the rule).
+  it("asks for its statistics again after 15 minutes and when the tab becomes visible", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const asked = recordStats();
+      renderAt("/?timeframe=last-30-days&top=artists");
+      await screen.findByText("66,162");
+      await within(await screen.findByRole("dialog")).findByText("Artist 3");
+      await screen.findByText("Track 3");
+      const once = [...asked].sort();
+      expect(once).toEqual([
+        "heatmap?timeframe=all-time",
+        "streaks?timeframe=all-time",
+        "top-artists?timeframe=last-30-days&limit=25&offset=0",
+        "top-artists?timeframe=last-30-days&limit=5&offset=0",
+        "top-releases?timeframe=last-30-days&limit=5&offset=0",
+        "top-tracks?timeframe=last-30-days&limit=10&offset=0",
+        "totals?timeframe=all-time",
+      ]);
+      asked.length = 0;
+      await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+      expect([...asked].sort()).toEqual(once);
+      asked.length = 0;
+      showTab(false);
+      await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+      expect(asked).toEqual([]);
+      showTab(true);
+      await waitFor(() => {
+        expect([...asked].sort()).toEqual(once);
+      });
+    } finally {
+      vi.useRealTimers();
+      resetTab();
+    }
+  });
+
+  it("never asks again for a heatmap the guest may not see", async () => {
+    useSession("guest");
+    guestViewer(["last-30-days", "all-time"]);
+    const asked = recordStats();
+    renderAt("/");
+    await screen.findByText("66,162");
+    await screen.findByText("Track 3");
+    asked.length = 0;
+    showTab(true);
+    await waitFor(() => {
+      expect(asked).toContain("totals?timeframe=all-time");
+    });
+    expect(asked.filter((a) => a.startsWith("heatmap"))).toEqual([]);
+    resetTab();
   });
 
   // A refresh that fails says nothing about what is shown (owner, 2026-12-23).
