@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (part 1) | |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (part 1 done) | #115 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -91,7 +91,7 @@ the plan, stop and ask.
 - Images for amd64 and arm64. CI runs on PRs only. The pre-push hook stays after CI exists.
 - Background polls count as session activity; the 30-day absolute limit (ADR-0015) caps it. No change, no issue.
 
-### Part 1: tracking (`chore/r1-tracking`)
+### Part 1: tracking (`chore/r1-tracking`), done, [PR #115](https://github.com/tilnp/cassetta/pull/115)
 
 - [x] 1. Docs, one commit each, `make check` green:
   - [x] 1a. This plan; question 50 answered: ADR-0030, digest.
