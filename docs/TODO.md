@@ -3612,11 +3612,11 @@ A14a the lint rules, A14b the rest.
 | A3 HTTP handlers and the auth gate | The API spec says the guest heatmap is off on a new installation; it is on (ADR-0014, the settings seed) (`docs/api/openapi.yaml:684`; same in the `AuthorizeHeatmap` comment in `internal/services/period/period.go`). **Decided (owner, 2026-12-20): on is right; fix the spec** (fix phase) | minor | 45 | `fix/http-core` (5) |
 | A3 HTTP handlers and the auth gate | An upload refused before its body is read (400, 401, 409, 429) can lose its answer without a buffering proxy: the connection closes with unread data, or a stalled chunked body delays the answer up to 60 s; only a 413 sets `Connection: close` (`internal/api/upload.go:44`, `imports.go:25`). The delay is reproduced and fixed in `fix/import-hardening` (4) | minor | 30 | the delay: `fix/import-hardening` (4); the lost answer: `fix/http-core` (5), reproduced |
 | A3 HTTP handlers and the auth gate | A JSON body that stalls (a guest's `POST /api/session` is enough) holds a shutdown up for the full 8 s, and `serve` exits 1; uploads get an immediate 503 since `fix/import-hardening` (reproduced in its review, older than it) | minor | 60 | `fix/http-core` (5) (owner, 2026-12-22) |
-| A3 HTTP handlers and the auth gate | A sign-out (a guest's `DELETE /api/session` with any well-formed cookie is enough) waits for the writer without a limit: during a timezone rebuild of a very large database it holds a shutdown up for 8 s and `serve` exits 1; a sign-in with the right password too (`internal/services/auth/auth.go`, `endSession`; `login.go`). `serve` waits for such a rebuild anyway. Reproduced with a throwaway test in PR 5's re-review | minor | 65 | the owner decides (PR 5's handoff) |
+| A3 HTTP handlers and the auth gate | A sign-out (a guest's `DELETE /api/session` with any well-formed cookie is enough) waits for the writer without a limit: during a timezone rebuild of a very large database it holds a shutdown up for 8 s and `serve` exits 1; a sign-in with the right password too (`internal/services/auth/auth.go`, `endSession`; `login.go`). `serve` waits for such a rebuild anyway. Reproduced with a throwaway test in PR 5's re-review. **Decided (owner, 2026-12-23):** a 503 after 30 s, at once at a shutdown | minor | 65 | `fix/startup-config` (6) |
 | A2 HTTP core | A refused client that sends `Connection: close` and `Expect: 100-continue` but doesn't wait for the 100 gets a connection reset after its answer; the answer arrived in 20 of 20 tries (`internal/api/body.go`) | minor | 50 | deferred: becomes a GitHub issue in R1 (no lost answer reproduced) |
 | A2 HTTP core | Many guest requests for uncached statistics that queue for the read connections could outlast a shutdown: nothing cancels them (`internal/api/server.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A3 HTTP handlers and the auth gate | Two timezone changes that overlap can give one answer with the new zone and the older change's status (`internal/api/settings.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
-| A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | proposed for `fix/lint-coverage` (7) |
+| A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | `fix/lint-coverage` (7) (owner, 2026-12-23) |
 | A14b build, hooks, image, test helpers | `TestPrePushCleansUpAfterASignal/INT_then_INT` fails when two gates run at the same time ("calls.cleaning" doesn't appear in time); alone it passes (`internal/buildtest`) | minor | 60 | deferred: becomes a GitHub issue in R1 |
 | A4 auth, passwords, sessions | none | — | — | — |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
@@ -3767,8 +3767,8 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 3 | `fix/job-finalization` | A9 a full sync stays `running`, A8 `ANALYZE` uses up the deadline | 1 major, 1 minor | 7–9 | Sonnet | – |
 | 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload, the 10,240-byte listen limit, the total-size cap check | 2 major, 3 minor | 26–37 | Opus | question 45 (decided) |
 | 5 | `fix/http-core` | A2 ×4, A3 ×4 | 8 minor | 11–14 | Sonnet | – |
-| 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies; `docs/deploy.md` | 2 minor, docs | 7–9 | Sonnet | – |
-| 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go`, A14b hook test orphan | 5 minor | 8–10 | Sonnet | – |
+| 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies, A3 the wait for the writer; `docs/deploy.md` | 3 minor, docs | 15–19 | Sonnet | – |
+| 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go`, A14b hook test orphan, A14b `schema.d.ts` | 6 minor | 9–11 | Sonnet | – |
 | 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 6–8 | Sonnet | – |
 | 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 5–7 | Sonnet | – |
 | 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025) | 7 minor | 11–14 | Sonnet | questions 47, 49 (decided) |
@@ -4515,30 +4515,55 @@ Handoff (2026-12-23):
 - **Behaviour to know about:** a request still being answered 6 s into a shutdown loses its answer (8 s before).
 - **PR:** [#19](https://github.com/tilnp/cassetta/pull/19), 19 commits, under the 80 limit. `make check` and `make docker-test` pass.
 - **Next:** the owner's review of this PR; then PR 6, `fix/startup-config`, from `main`.
-- **Open questions:** the sign-out that waits for the writer: a limit on that wait (then a 503), in PR 6, or an R1 issue?
-  And the `schema.d.ts` check: into PR 7?
+- **Open questions:** none. The owner decided both on 2026-12-23: the sign-out that waits for the writer is fixed in PR 6,
+  and the `schema.d.ts` check joins PR 7.
 
-#### 6. `fix/startup-config` (Sonnet; `/security-review`: auth, since trusted proxies key the login backoff)
+#### 6. `fix/startup-config` (Sonnet; `/security-review`: auth, trusted proxies)
 
 Findings:
 
 - A1 `serve` on a database with a newer schema, minor, 40, owner-decided (ADR-0029) (`cmd/cassetta/main.go:218`).
 - A1 IPv4-mapped trusted proxies never match, minor, 45, owner-accepted (`internal/config/config.go:209`).
+- A3 a sign-out, and a sign-in's session writes, wait for the database writer without a limit, minor, 65
+  (`internal/services/auth/auth.go`, `login.go`).
 - The docs item `docs/deploy.md`, upgrading (ADR-0029).
 
-Slices:
+Owner, 2026-12-23:
 
-- [ ] Plan check against ADR-0015, -0021, -0024 and -0029.
-- [ ] A newer schema: `serve` on a database one migration ahead exits 1 before any write; its one error line names
-      both versions and no path; the settings and tables are unchanged (`cmd/cassetta/main_test.go`). Fails today.
-- [ ] The same version and an older one still start (the older one migrated). Passes today; written with the change.
-- [ ] Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write
-      the IPv4 form (`10.0.0.0/8`) (`internal/config/config_test.go`). Fails today: accepted.
-- [ ] `docs/deploy.md` with an upgrading section: stop Cassetta, copy the database (with `cassetta.db-wal` if it is
-      still there), upgrade; going back means the old image with that copy (ADR-0029). The file is new; R1 writes the
-      rest. README links to it. Done when both are in.
+- The sign-out's and the sign-in's wait for the writer: a 503 after 30 s, and at once at a shutdown. Import batches hold
+  the writer for 13 to 17 s (measured), so 10 s would fail normal sign-ins during an import; 30 s stays under the 60 s
+  write deadline, after which the answer is lost anyway. The 10 s wait for a verification slot stays (another resource).
+- The saves of the sync schedule and the guest access wait the same way: the same two limits, in this PR if a failing
+  test reproduces it. First-run setup keeps its wait: without an account no long job holds the writer.
+- One mechanism: PR 5's bounded wait for a slot is generalized and reused, not copied.
+- A deferred finding on the same lines joins only if a failing test reproduces it (question 48's rule): A1 SIGTERM during
+  startup (40).
 
-Docs: ADR-0029's status says implemented; `docs/deploy.md`; README; ADR-0024 if it lists the trusted proxies' rules.
+Slices (each test fails first, unless it says otherwise):
+
+- [x] 1. Plan check against ADR-0015, -0021, -0024, -0025 and -0029. ADR-0024 doesn't list the trusted proxies' rules: no
+      change there.
+- [ ] 2. A newer schema: `serve` exits 1 before any write; its one error line names both versions and no path; every
+      table is unchanged (`TestServeRefusesANewerSchema`, `TestMigrateRefusesANewerDatabase`).
+- [ ] 3. The same version and an older one still start, the older one migrated
+      (`TestServeStartsOnTheSameAndAnOlderSchema`). Passes before too.
+- [ ] 4. If reproduced: SIGTERM during startup exits 0 (`TestServeStoppedDuringStartupExitsZero`).
+- [ ] 5. Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write
+      the IPv4 form (`TestIPv4MappedTrustedProxiesAreRefused`).
+- [ ] 6. A sign-out whose cookie names no session never waits for the writer
+      (`TestLogoutOfAnUnknownTokenDoesntWaitForTheWriter`).
+- [ ] 7. The bounded wait for a verification slot becomes a shared helper, `internal/services/boundwait`, without a change
+      in behaviour (its own tests; the sign-in's pass unchanged).
+- [ ] 8. A sign-out's wait for the writer is bounded, 503 in the spec (`TestLogoutWaitingForTheWriter`,
+      `TestServerStopsWhileASignOutWaits`).
+- [ ] 9. A sign-in's session writes share one such wait (`TestALoginWaitingForTheWriter`).
+- [ ] 10. If reproduced: the saves of the schedule and the guest access (`TestSavesWaitingForTheWriter`).
+- [ ] 11. `docs/deploy.md` with an upgrading section: stop, copy the database (with `cassetta.db-wal` if it is there),
+      upgrade; going back means the old image with that copy (ADR-0029). R1 writes the rest. Done when README links to it
+      and every command has been run once on a throwaway volume.
+
+Docs: ADR-0015 (amendment), ADR-0029, the ADR index, CLAUDE.md's digest, `docs/architecture.md`, `docs/deploy.md`, README,
+`.env.example`.
 
 #### 7. `fix/lint-coverage` (Sonnet)
 
@@ -4552,10 +4577,12 @@ Findings:
 - A14b a pre-push hook test's stand-in `gate.sh` outlives a killed test binary, minor, 90, found 2026-12-23
   (`internal/buildtest/prepush_test.go:646`).
 - A14b `web/embed.go` is never format-checked, linted or vetted, minor, 55 (`.golangci.yml:8`, `:13`, `:20`).
+- A14b nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate,
+  minor, 95, found in PR 5's review; the owner put it here (2026-12-23).
 
 Slices:
 
-- [ ] Plan check against ADR-0002, -0003, -0014 and -0023.
+- [ ] Plan check against ADR-0002, -0003, -0004, -0014 and -0023.
 - [ ] The layer test with build tags: an `e2e`-tagged fixture file in an api package that imports persistence fails
       it (`internal/archtest/`). Fails today.
 - [ ] The zone lint: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` fail it
@@ -4567,6 +4594,8 @@ Slices:
 - [ ] Hook test stand-ins end with their test binary: a test starts a child test binary with a waiting gate, kills it
       with SIGKILL, and no process of the hook's group is left after a few seconds (`internal/buildtest/`). Fails
       today.
+- [ ] `schema.d.ts` against the spec: a spec change without regenerated types fails `make check`
+      (`internal/buildtest/`). Fails today.
 
 Docs: CLAUDE.md's golangci-lint command if its package list changes.
 
