@@ -168,7 +168,7 @@ cookie, and so did a sign-in's session writes; at a shutdown that used up the se
 - **A sign-in's session writes are one transaction** (the previous session and the expired ones deleted, the new one stored): it
   waits for the writer once, and a sign-in that fails ends no session.
 - **After a 503 to a sign-out** the session still counts and the cookie stays, so the web app says that the sign-out failed.
-- **A cookie that names no session** is looked up on the read pool and never waits for the writer.
+- **A cookie that names no session, or an expired one,** is looked up on the read pool and never waits for the writer.
 - **The saves of the sync schedule and the guest access** wait the same way, with the same two limits. First-run setup keeps
   its wait without a limit: before it there is no account, so no long job.
 - **The wait for a verification slot keeps its 10 s:** it is another resource. All these waits use one helper,
