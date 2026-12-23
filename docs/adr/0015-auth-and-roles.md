@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-07 for M4 (see [Amendment](#amendment-2026-12-07-m4-details)) and
   2026-12-13 (see [Amendment](#amendment-2026-12-13-guest-access-enforced-and-exposed)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-top-list-cap)) and 2026-12-23 (see
-  [Amendment](#amendment-2026-12-23-a-queued-login-at-a-shutdown))
+  [Amendment](#amendment-2026-12-23-a-queued-login-at-a-shutdown),
+  [Amendment](#amendment-2026-12-23-the-wait-for-the-databases-writer))
 - **Date:** 2026-12-04
 
 ## Context
@@ -149,3 +150,18 @@ Owner decisions in the review of PR #12; the rules are in ADR-0012's and ADR-001
 Owner decision from the review of `fix/http-core`. A login may wait up to 10 s for a verification slot, longer than the
 server's 8 s shutdown. So one still waiting when the server is told to stop gets the generic 503 at once, as a full
 queue's does; a verification that already runs finishes, and its login gets its answer.
+
+## Amendment (2026-12-23): the wait for the database's writer
+
+Owner decision for `fix/startup-config`. The database has one writer (ADR-0003), and a long transaction (an import batch, a
+timezone rebuild) can hold it for many seconds. A sign-out waited for it without a limit, also a guest's with a made-up
+cookie, and so did a sign-in's session writes; at a shutdown that used up the server's 8 s.
+
+- **30 s, then the generic 503:** the limit for a sign-out, and one limit for all the session writes of a sign-in. Import
+  batches hold the writer for 13 to 17 s (measured), so 10 s would fail normal sign-ins during an import. 30 s stays under
+  the server's 60 s to answer, after which the answer is lost anyway, also after the longest wait for a verification slot.
+- **At a shutdown, the 503 at once.**
+- **After a 503 to a sign-out** the session still counts and the cookie stays, so the web app says that the sign-out failed.
+- **A cookie that names no session** is looked up on the read pool and never waits for the writer.
+- **The wait for a verification slot keeps its 10 s:** it is another resource. Both waits use one helper,
+  `internal/services/boundwait`.

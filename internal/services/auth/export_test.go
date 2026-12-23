@@ -19,3 +19,9 @@ func WrapVerify(s *Service, wrap func(next func(string) bool) func(string) bool)
 
 // SetVerifyWait shortens how long a login waits for a verification slot.
 func SetVerifyWait(s *Service, d time.Duration) { s.verifyWait = d }
+
+// SetWriterWait shortens how long a sign-in or sign-out waits for the database's writer.
+func SetWriterWait(s *Service, d time.Duration) { s.writerWait = d }
+
+// VerifyWait is how long a login waits for a verification slot.
+const VerifyWait = verifyWait

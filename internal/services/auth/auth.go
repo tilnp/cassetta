@@ -16,6 +16,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
 
 // Session lifetimes (ADR-0015 amendment).
@@ -47,8 +48,8 @@ type Options struct {
 	Hash   password.Hash    // the admin's password hash; the zero Hash lets nobody in
 	Now    func() time.Time // the clock; time.Now when nil
 	Logger *slog.Logger     // nil discards
-	// Stopping is done once the server is told to stop: a login still waiting for a verification slot is then refused
-	// (503). nil: never.
+	// Stopping is done once the server is told to stop: a login still waiting for a verification slot, and a login or
+	// sign-out waiting for the database's writer, are then refused (503). nil: never.
 	Stopping context.Context
 }
 
@@ -63,6 +64,7 @@ type Service struct {
 	credential string        // the SHA-256 of the configured hash, hex
 	slots      chan struct{} // one per verification that may run
 	verifyWait time.Duration
+	writerWait time.Duration   // boundwait.WriterLimit, shorter in tests
 	stopping   context.Context // see Options.Stopping
 }
 
@@ -74,6 +76,7 @@ func NewService(store Store, opts Options) *Service {
 		credential: fingerprint(opts.Hash),
 		slots:      make(chan struct{}, maxVerifications),
 		verifyWait: verifyWait,
+		writerWait: boundwait.WriterLimit,
 		stopping:   opts.Stopping,
 	}
 	if s.now == nil {
@@ -155,9 +158,15 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, 
 	return access.Admin, nil
 }
 
-// Logout deletes the session of token; a token that names none is no error. Only an ended session is logged.
+// Logout deletes the session of token; a token that names none is no error. It waits for the database's writer at most
+// boundwait.WriterLimit, and not once the server is told to stop: then errs.ErrUnavailable, and the session still counts.
+// Only an ended session is logged.
 func (s *Service) Logout(ctx context.Context, token string) error {
-	ended, err := s.endSession(ctx, token)
+	var ended bool
+	err := boundwait.Do(ctx, s.stopping, s.writerWait, func(ctx context.Context) (err error) {
+		ended, err = s.endSession(ctx, token)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("auth: log out: %w", err)
 	}

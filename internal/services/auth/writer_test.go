@@ -3,10 +3,17 @@ package auth_test
 import (
 	"context"
 	"encoding/base64"
+	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/auth"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
 
 // holdWriter takes the database's one writer, as a long import batch or a timezone rebuild does, until release is called
@@ -51,5 +58,74 @@ func TestLogoutOfAnUnknownTokenDoesntWaitForTheWriter(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		release()
 		t.Fatalf("a sign-out without a session waited for the writer, then returned %v", <-errc)
+	}
+}
+
+// writerWaits are the ways a request's wait for the writer ends (ADR-0015).
+var writerWaits = []struct {
+	name  string
+	limit time.Duration
+	end   func(hangUp, stop context.CancelFunc)
+	want  error
+}{
+	{"the limit", 200 * time.Millisecond, func(_, _ context.CancelFunc) {}, errs.ErrUnavailable},
+	{"a shutdown", time.Hour, func(_, stop context.CancelFunc) { stop() }, errs.ErrUnavailable},
+	{"the client hangs up", time.Hour, func(hangUp, _ context.CancelFunc) { hangUp() }, context.Canceled},
+}
+
+// endedWait runs request on a service whose writer is held, ends its wait as c says and returns its error. The writer is
+// free again afterwards.
+func (f *fixture) endedWait(t *testing.T, i int, request func(ctx context.Context, svc *auth.Service) error) error {
+	t.Helper()
+	c := writerWaits[i]
+	stopping, stop := context.WithCancel(t.Context())
+	defer stop()
+	ctx, hangUp := context.WithCancel(t.Context())
+	defer hangUp()
+	f.svc = auth.NewService(f.store, auth.Options{
+		Hash: hashOfThePassword(t), Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
+	})
+	auth.SetWriterWait(f.svc, c.limit)
+	release := f.holdWriter(t)
+	errc := make(chan error, 1)
+	go func() { errc <- request(ctx, f.svc) }()
+	time.Sleep(100 * time.Millisecond) // it waits
+	c.end(hangUp, stop)
+	select {
+	case err := <-errc:
+		release()
+		if !errors.Is(err, c.want) || errors.Is(err, context.Canceled) != errors.Is(c.want, context.Canceled) {
+			t.Errorf("got %v, want %v", err, c.want)
+		}
+		return err
+	case <-time.After(3 * time.Second):
+		release()
+		t.Errorf("the request waited on, then returned %v", <-errc)
+		return nil
+	}
+}
+
+// A sign-out waits for the writer only up to a limit, and not once the server stops: a 503, and the session still counts.
+func TestLogoutWaitingForTheWriter(t *testing.T) {
+	for i, c := range writerWaits {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			is := f.start(t)
+			_ = f.endedWait(t, i, func(ctx context.Context, svc *auth.Service) error { return svc.Logout(ctx, is.Token) })
+			if !f.exists(t, is.Token) || strings.Contains(f.log.String(), "signed out") {
+				t.Errorf("the failed sign-out ended the session or logged that it did: %s", f.log)
+			}
+			if err := auth.NewService(f.store, auth.Options{Now: f.clock.Now}).Logout(t.Context(), is.Token); err != nil || f.exists(t, is.Token) {
+				t.Errorf("a second sign-out, with the writer free, failed: %v", err)
+			}
+		})
+	}
+}
+
+// A sign-in that waits as long as it may for a slot and then for the writer is still answered: the server's time to answer
+// is longer.
+func TestTheLongestSignInFitsTheWriteTimeout(t *testing.T) {
+	if sum := auth.VerifyWait + boundwait.WriterLimit; sum+10*time.Second > api.WriteTimeout {
+		t.Fatalf("a sign-in may wait %v of the server's %v to answer", sum, api.WriteTimeout)
 	}
 }

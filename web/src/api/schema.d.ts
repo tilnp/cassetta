@@ -69,7 +69,8 @@ export interface paths {
         post: operations["login"];
         /**
          * Sign out
-         * @description Ends the session the cookie names, if any, and clears the cookie. A guest gets 204 too.
+         * @description Ends the session the cookie names, if any, and clears the cookie. A guest gets 204 too. 503 when the database
+         *     stays busy for 30 s or the server is stopping: the session still counts and the cookie stays, so try again.
          */
         delete: operations["logout"];
         options?: never;
@@ -1190,6 +1191,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getSetup: {

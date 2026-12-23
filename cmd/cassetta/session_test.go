@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -13,8 +15,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/auth"
 )
 
 // startServe runs serve with the current environment until the test stops it; it returns the address and stderr.
@@ -287,4 +293,58 @@ func TestServeStopsForAClientThatNeverReads(t *testing.T) {
 		}
 	}
 	stopServe() // SIGTERM; fails unless serve exits 0
+}
+
+// A sign-out that waits for the database's writer, which a long transaction holds (a timezone rebuild, an import batch),
+// doesn't hold a shutdown up: it is a 503 at once, and the cookie stays (ADR-0015). Before, the server ran out of its 8 s
+// and serve exited 1.
+func TestServerStopsWhileASignOutWaits(t *testing.T) {
+	db, err := openDB(t.Context(), t.TempDir(), time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	hash, err := password.Parse(testAdminHash(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	logger := slog.New(slog.DiscardHandler)
+	srv := api.NewHTTPServer(newHandler(ctx, config.Config{SecureCookies: true}, logger, services{
+		auth: auth.NewService(store, auth.Options{Hash: hash, Logger: logger, Stopping: ctx}),
+	}), logger)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := make(chan error, 1)
+	go func() { served <- api.Run(ctx, srv, ln, api.ShutdownTimeout) }()
+	base := "http://" + ln.Addr().String()
+	cookie := login(t, base)
+
+	tx, err := db.Write.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	answer := make(chan reply, 1)
+	go func() {
+		defer close(answer) // call ends this goroutine when the connection is cut
+		answer <- call(t, http.MethodDelete, base+"/api/session", cookie, "")
+	}()
+	time.Sleep(300 * time.Millisecond) // it waits for the writer
+	start := time.Now()
+	stop()
+	if err := <-served; err != nil {
+		t.Errorf("the server stopped with %v", err)
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("the server took %v to stop", took)
+	}
+	if r := <-answer; r.status != http.StatusServiceUnavailable || len(r.cookies) != 0 {
+		t.Errorf("the sign-out got %d with %d cookies, want 503 and none", r.status, len(r.cookies))
+	}
 }
