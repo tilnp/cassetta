@@ -11,6 +11,11 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
+// WriterLimit is how long a request waits for the database's writer (ADR-0015). An import batch can hold it for 13 to 17 s
+// (measured), so a shorter limit would fail requests during a normal import; a longer one would run into the server's
+// 60 s to answer, after which the answer is lost anyway.
+const WriterLimit = 30 * time.Second
+
 // Why Do ended a wait. Both are errs.ErrUnavailable, the generic 503.
 var (
 	ErrLimit    = fmt.Errorf("the wait took too long: %w", errs.ErrUnavailable)

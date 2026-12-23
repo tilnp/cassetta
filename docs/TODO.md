@@ -4554,7 +4554,7 @@ Slices (each test fails first, unless it says otherwise):
       (`TestLogoutOfAnUnknownTokenDoesntWaitForTheWriter`).
 - [x] 7. The bounded wait for a verification slot becomes a shared helper, `internal/services/boundwait`, without a change
       in behaviour (its own tests; the sign-in's pass unchanged).
-- [ ] 8. A sign-out's wait for the writer is bounded, 503 in the spec (`TestLogoutWaitingForTheWriter`,
+- [x] 8. A sign-out's wait for the writer is bounded, 503 in the spec (`TestLogoutWaitingForTheWriter`,
       `TestServerStopsWhileASignOutWaits`).
 - [ ] 9. A sign-in's session writes share one such wait (`TestALoginWaitingForTheWriter`).
 - [ ] 10. If reproduced: the saves of the schedule and the guest access (`TestSavesWaitingForTheWriter`).
