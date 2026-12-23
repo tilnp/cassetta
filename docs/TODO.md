@@ -141,7 +141,7 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
       the fix. An invisible character with no space separates nothing (owner, 2026-12-23).
 - [ ] 7. The held-back weaknesses the owner chose to fix (`local/held-back.md`), failing test first; dropped if not
       reproducible. Items 1 and 2 are slices 6 and 4; 6 and 7 are accepted limits (ADR-0015).
-  - [ ] 7a. Item 3.
+  - [x] 7a. Item 3.
   - [ ] 7b. Item 4, first half.
   - [ ] 7c. Item 4, second half.
   - [ ] 7d. Item 5.

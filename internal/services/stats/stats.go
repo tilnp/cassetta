@@ -14,6 +14,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/keys"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 	"github.com/tilnp/cassetta/internal/services/period"
 )
 
@@ -36,14 +37,22 @@ type Authorizer interface {
 type Options struct {
 	Now       func() time.Time
 	CacheSize int // results kept; 0 is DefaultCacheSize
+	// Stopping is done once the server is told to stop: a request's statistic that isn't answered yet, waiting for a
+	// connection or running, is then refused (errs.ErrUnavailable). nil: never.
+	Stopping context.Context
 }
+
+// AnswerLimit is how long a request's statistic may take, the wait for a connection included: the server has 60 s to answer
+// and must still be able to send the refusal.
+const AnswerLimit = 55 * time.Second
 
 // Service answers statistics.
 type Service struct {
-	store  Store
-	period Authorizer
-	now    func() time.Time
-	cache  *cache
+	store    Store
+	period   Authorizer
+	now      func() time.Time
+	stopping context.Context // see Options
+	cache    *cache
 }
 
 // NewService returns the stats service.
@@ -54,7 +63,25 @@ func NewService(store Store, period Authorizer, opts Options) *Service {
 	if opts.CacheSize <= 0 {
 		opts.CacheSize = DefaultCacheSize
 	}
-	return &Service{store: store, period: period, now: opts.Now, cache: newCache(opts.CacheSize)}
+	return &Service{store: store, period: period, now: opts.Now, stopping: opts.Stopping, cache: newCache(opts.CacheSize)}
+}
+
+// answer runs a request's read of the statistics under a context that ends when the read may go on no longer: after
+// AnswerLimit or once the server is told to stop (errs.ErrUnavailable both), or when the client hangs up. A query that is
+// ended while it runs fails with an error of SQLite's own, so once the context has ended its error counts.
+func answer[T any](ctx context.Context, s *Service, read func(context.Context) (T, error)) (T, error) {
+	var out T
+	err := boundwait.Do(ctx, s.stopping, AnswerLimit, func(ctx context.Context) (err error) {
+		if out, err = read(ctx); err != nil && ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return err
+	})
+	if err != nil {
+		var none T
+		return none, err
+	}
+	return out, nil
 }
 
 // Query names a timeframe (timeframe.Parse's parameters) and, for a chart, a page.
@@ -161,9 +188,14 @@ func (sc scope) key(op string, p persistence.Page) cacheKey {
 // chart answers a top list through read, cached as op. The page is clipped to the caller's top-list cap first
 // (services/period.TopListLimit: a guest's 10 or 25, ADR-0012 amendment 2026-12-14; the admin's none): no entry past
 // the cap's position is read for it, and its total is at most the cap.
-func (s *Service) chart(ctx context.Context, op string, q Query,
-	read func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error),
-) (Chart, error) {
+func (s *Service) chart(ctx context.Context, op string, q Query, read readChart) (Chart, error) {
+	return answer(ctx, s, func(ctx context.Context) (Chart, error) { return s.readChart(ctx, op, q, read) })
+}
+
+// readChart reads a page of a top list from the store.
+type readChart func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error)
+
+func (s *Service) readChart(ctx context.Context, op string, q Query, read readChart) (Chart, error) {
 	asked, err := page(q)
 	if err != nil {
 		return Chart{}, err
@@ -285,6 +317,10 @@ type Heatmap struct {
 // entities' listens count, excluded ones don't (ADR-0012). A guest sees it only when the admin allows it
 // (guest_heatmap, ADR-0014 amendment 2026-12-13).
 func (s *Service) Heatmap(ctx context.Context, q Query) (Heatmap, error) {
+	return answer(ctx, s, func(ctx context.Context) (Heatmap, error) { return s.readHeatmap(ctx, q) })
+}
+
+func (s *Service) readHeatmap(ctx context.Context, q Query) (Heatmap, error) {
 	sc, err := s.resolve(ctx, q, s.period.AuthorizeHeatmap)
 	if err != nil {
 		return Heatmap{}, err
@@ -312,6 +348,10 @@ type Totals struct {
 // counts its distinct artists, releases and tracks: the admin's counts include hidden entities, a guest's leave out
 // what the charts leave out, so a count never reveals a hidden entity (ADR-0012).
 func (s *Service) Totals(ctx context.Context, q Query) (Totals, error) {
+	return answer(ctx, s, func(ctx context.Context) (Totals, error) { return s.readTotals(ctx, q) })
+}
+
+func (s *Service) readTotals(ctx context.Context, q Query) (Totals, error) {
 	sc, err := s.resolve(ctx, q)
 	if err != nil {
 		return Totals{}, err

@@ -1,6 +1,7 @@
 # 0013. Stats without counters
 
-- **Status:** Accepted; amended 2026-12-04 after the M0 benchmark (see [Amendment](#amendment-2026-12-04))
+- **Status:** Accepted; amended 2026-12-04 after the M0 benchmark (see [Amendment](#amendment-2026-12-04)) and
+  2026-12-23 (see [Amendment](#amendment-2026-12-23-limits-on-a-requests-statistics))
 - **Date:** 2026-12-04
 
 ## Context
@@ -185,3 +186,9 @@ over every listen of the range and the page tracks' listens for the vote. Going 
   and the writes that end an ingest, sync or Apply re-warm the all-time totals.
 - Index design is part of the stats contract: M7 adds the benchmarks with these budgets (`make bench`), run before
   every PR that touches stats queries or listen indexes.
+
+## Amendment (2026-12-23): limits on a request's statistics
+
+- **Time.** A request's statistic gets at most 55 s, the wait for one of the 8 read connections included, then it is refused with
+  a 503: the server has 60 s to answer. Once the server is told to stop, one that waits or runs is refused at once (owner
+  decision; ADR-0020). When the client hangs up, its query ends too.
