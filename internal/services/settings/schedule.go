@@ -31,7 +31,7 @@ func SyncIntervals() []int { return slices.Clone(syncIntervals) }
 func (s SyncSchedule) valid() bool { return slices.Contains(syncIntervals, s.IntervalHours) }
 
 // SetSyncSchedule stores the sync schedule and returns it; admin only. An interval not in SyncIntervals is a
-// *errs.ValidationError naming /intervalHours ("enum"), also when the sync is off.
+// *errs.ValidationError naming /intervalHours ("enum"), also when the sync is off. See write for errs.ErrUnavailable.
 func (s *Service) SetSyncSchedule(ctx context.Context, sch SyncSchedule) (SyncSchedule, error) {
 	if err := access.RequireAdmin(ctx); err != nil {
 		return SyncSchedule{}, fmt.Errorf("settings: %w", err)
@@ -43,7 +43,9 @@ func (s *Service) SetSyncSchedule(ctx context.Context, sch SyncSchedule) (SyncSc
 	if err != nil {
 		return SyncSchedule{}, fmt.Errorf("settings: %w", err)
 	}
-	if err := s.store.SetSetting(ctx, persistence.SettingSyncSchedule, value); err != nil {
+	if err := s.write(ctx, func(ctx context.Context) error {
+		return s.store.SetSetting(ctx, persistence.SettingSyncSchedule, value)
+	}); err != nil {
 		return SyncSchedule{}, fmt.Errorf("settings: store %s: %w", persistence.SettingSyncSchedule, err)
 	}
 	if s.onSchedule != nil {
