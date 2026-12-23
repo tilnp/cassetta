@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -61,7 +62,17 @@ func (v *Validator) FindRoute(r *http.Request) (*routers.Route, map[string]strin
 	if !ok {
 		return nil, nil, false
 	}
-	return route, pathParams(route.Path, r.URL.EscapedPath()), true
+	return route, pathParams(route.Path, cleanPath(r.URL.EscapedPath())), true
+}
+
+// cleanPath is the form of an escaped path that the ServeMux matches: "." and ".." resolved, repeated slashes merged, a
+// trailing slash kept. A request for another form is redirected to it by the router.
+func cleanPath(p string) string {
+	clean := path.Clean("/" + p)
+	if strings.HasSuffix(p, "/") && clean != "/" {
+		clean += "/"
+	}
+	return clean
 }
 
 // pathParams maps {name} segments of an OpenAPI path template to the request path's segments. Like the ServeMux,
