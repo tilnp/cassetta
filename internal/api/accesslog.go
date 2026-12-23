@@ -34,7 +34,7 @@ func notePattern(r *http.Request, pattern string) {
 }
 
 // AccessLog writes one JSON line per request: request id, method, route pattern, status and duration, plus
-// aborted=true when the connection was dropped. Never the
+// aborted=true when the connection was dropped or a write of the answer failed. Never the
 // path's values, the query string, headers, cookies or the body: they may hold usernames or secrets (ADR-0020).
 func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -58,7 +58,7 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 					slog.Int("status", status),
 					slog.Float64("durationMs", float64(time.Since(start).Microseconds())/1000),
 				}
-				if v != nil {
+				if v != nil || sw.failed {
 					attrs = append(attrs, slog.Bool("aborted", true))
 				}
 				logger.LogAttrs(r.Context(), slog.LevelInfo, "request", attrs...)
@@ -87,6 +87,7 @@ func logMethod(r *http.Request) string {
 type statusWriter struct {
 	http.ResponseWriter
 	status int
+	failed bool // a body write failed: the client is gone
 }
 
 func (w *statusWriter) WriteHeader(code int) {
@@ -100,7 +101,9 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	if w.status == 0 {
 		w.status = http.StatusOK
 	}
-	return w.ResponseWriter.Write(b)
+	n, err := w.ResponseWriter.Write(b)
+	w.failed = w.failed || err != nil
+	return n, err
 }
 
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }

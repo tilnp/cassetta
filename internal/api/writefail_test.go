@@ -52,3 +52,16 @@ func TestFailedWriteOfAStartedResponseIsNotA500(t *testing.T) {
 		}
 	}
 }
+
+// So is a page or file of the web app whose write fails: http.ServeContent keeps that error to itself.
+func TestFailedWriteOfAFileIsAborted(t *testing.T) {
+	for _, path := range []string{"/", "/assets/index-abc123.js"} {
+		var buf bytes.Buffer
+		h := api.NewHandler(api.Options{Logger: testLogger(&buf), SPA: spaFS()})
+		h.ServeHTTP(&brokenConn{header: http.Header{}}, newReq(t, http.MethodGet, path, nil))
+		lines := logLines(t, &buf)
+		if len(lines) != 1 || lines[0]["msg"] != "request" || lines[0]["aborted"] != true || lines[0]["status"] != 200.0 {
+			t.Errorf("%s: log lines %v, want one request line, aborted, status 200", path, lines)
+		}
+	}
+}
