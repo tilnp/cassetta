@@ -24,7 +24,7 @@ var errLoginFailed = fmt.Errorf("auth: login failed: %w", errs.ErrUnauthorized)
 // Login signs the admin in: client is the rate-limit key (an IPv4 address or an IPv6 /64), pw the submitted
 // password, previous the session token the request came with ("" for none). In order: a client that must wait gets
 // a *errs.RateLimitedError and no password is checked; at most 2 verifications run at once (a login that waits more
-// than 10 s for a slot gets errs.ErrUnavailable); a wrong, empty or over-long password, one that can't be normalized
+// than 10 s for a slot, or until the server is told to stop, gets errs.ErrUnavailable); a wrong, empty or over-long password, one that can't be normalized
 // (password.Normalize), or an unusable stored hash, is errLoginFailed. A success clears the client's count, deletes
 // the session of previous and the expired ones, and starts a new session. Log lines never hold the password, a token
 // or the client.
@@ -75,6 +75,9 @@ func (s *Service) check(ctx context.Context, pw string) (bool, error) {
 	defer cancel()
 	select {
 	case s.slots <- struct{}{}:
+	case <-s.stopping:
+		s.log.InfoContext(ctx, "login refused: the server is stopping")
+		return false, fmt.Errorf("auth: stopping: %w", errs.ErrUnavailable)
 	case <-wctx.Done():
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return false, ctx.Err()

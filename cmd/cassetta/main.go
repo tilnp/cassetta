@@ -107,7 +107,7 @@ func serve(stderr io.Writer) int {
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 
 	// Before the first request: a changed admin password hash ends every session (ADR-0015 amendment).
-	authSvc := auth.NewService(store, auth.Options{Hash: *cfg.AdminPasswordHash, Logger: logger})
+	authSvc := auth.NewService(store, auth.Options{Hash: *cfg.AdminPasswordHash, Logger: logger, Stopping: ctx})
 	if err := authSvc.EnsureCredential(ctx); err != nil {
 		logger.Error("database unavailable", "err", err)
 		return 1

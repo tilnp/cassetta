@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-07 for M4 (see [Amendment](#amendment-2026-12-07-m4-details)) and
   2026-12-13 (see [Amendment](#amendment-2026-12-13-guest-access-enforced-and-exposed)) and 2026-12-14 (see
-  [Amendment](#amendment-2026-12-14-the-top-list-cap))
+  [Amendment](#amendment-2026-12-14-the-top-list-cap)) and 2026-12-23 (see
+  [Amendment](#amendment-2026-12-23-a-queued-login-at-a-shutdown))
 - **Date:** 2026-12-04
 
 ## Context
@@ -141,3 +142,9 @@ Owner decisions in the review of PR #12; the rules are in ADR-0012's and ADR-001
   `limit` maximum for the admin), so the frontend offers "Show more" only when it works.
 - **One write:** `PUT /api/settings/guest-access` sets the periods, the heatmap and show more together
   (`{timeframes, heatmap, showMore}`) in one transaction.
+
+## Amendment (2026-12-23): a queued login at a shutdown
+
+Owner decision from the review of `fix/http-core`. A login may wait up to 10 s for a verification slot, longer than the
+server's 8 s shutdown. So one still waiting when the server is told to stop gets the generic 503 at once, as a full
+queue's does; a verification that already runs finishes, and its login gets its answer.
