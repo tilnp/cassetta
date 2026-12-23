@@ -28,7 +28,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | R1 | Release readiness and repo cleanup, in six PRs | – | in progress (part 1) | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
-| M10 | Rewind (starts once the owner has approved items in `local/rewind-ideas.md`) | 2 | todo | |
+| M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
 | M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
 | Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
 | M11b | Editing UI (edit side panel, tray), admin panel (hidden items, merged items) | 2 | todo | |
@@ -5016,7 +5016,7 @@ the plan, stop and ask.
 - [ ] 1. Docs, one commit each, `make check` green:
   - [x] 1a. This plan; question 50 answered: ADR-0030, digest.
   - [x] 1b. The LB user change becomes an idea, not planned: out of iteration 2 and M9; ADR-0016 says so.
-  - [ ] 1c. M10's planning starts from the owner's spec.
+  - [x] 1c. M10's planning starts from the owner's spec.
   - [ ] 1d. The old yes/no/later decision for M10 is replaced; what the spec leaves open is listed.
   - [ ] 1e. Demo numbers replace real listen counts in docs and fixtures. Done when a search for every old number finds
         nothing in the tree.
@@ -5107,7 +5107,10 @@ Sliced when they start (CLAUDE.md: the first step of every milestone re-checks i
    describe restoring a backup made before the upgrade as the way back from one (ADR-0029): `docs/deploy.md`. To check when
    it is planned: whether restoring another user's backup during an upload reaches the problem `account-changed`, which only
    tests reach today.
-3. **M10 Rewind.** Starts only once the owner has approved items in `local/rewind-ideas.md` (2026-12-18); what goes
+3. **M10 Rewind.** Its planning starts from the owner's spec, `local/M10-rewind-spec.md` (2026-12-23, not committed). The spec
+   says what Rewind shows, not how it is built: M10 still needs an implementation plan (slices, tests, ADRs), approved by the
+   owner before any code.
+   Starts only once the owner has approved items in `local/rewind-ideas.md` (2026-12-18); what goes
    into Rewind is the owner's choice from that file (2026-12-13). Guests (owner, 2026-12-14, replacing 2026-12-13's
    shared periods): a guest's Rewind uses the guest access *Rewind periods* (calendar year, month, week, day;
    defaults year and month), separate from the overview's rolling periods (ADR-0014 amendment 2026-12-14); a guest
