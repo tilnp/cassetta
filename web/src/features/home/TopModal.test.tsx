@@ -158,10 +158,22 @@ describe("TopModal", () => {
     await within(await screen.findByRole("dialog")).findByText("Artist 25");
     await userEvent.click(within(dialog()).getByText("Artist 7"));
     expect(dialog()).toBeVisible();
-    fireEvent.click(dialog());
+    await userEvent.click(dialog());
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
+  });
+
+  // A drag's click lands on what holds both its ends: the dialog, when it ends on the scrim.
+  it("stays open when a press starts inside it and ends on the scrim", async () => {
+    serveArtists(1204);
+    renderOverview("/?timeframe=last-30-days&top=artists");
+    const name = await within(await screen.findByRole("dialog")).findByText("Artist 7");
+    fireEvent.mouseDown(name);
+    fireEvent.mouseUp(dialog());
+    fireEvent.click(dialog());
+    expect(address()).toBe("?timeframe=last-30-days&top=artists");
+    expect(dialog()).toBeVisible();
   });
 
   // docs/design.md ("Show more"): every list's #1 is the lead tile with its big picture, the tracks' too; on the

@@ -1071,6 +1071,26 @@ for (const viewport of [
   });
 }
 
+// docs/design.md ("Show more"): a click on the scrim closes the dialog, a drag that only ends there doesn't (selecting a
+// name past the edge). Only a browser finds a drag's click target.
+test("the top 25 stays open when a drag from inside ends on the scrim", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signIn(page);
+  await page.route(/\/api\/stats\/top-artists\?/, artistsOf(60));
+  await page.goto("/?timeframe=all-time&top=artists");
+  const dialog = page.getByRole("dialog");
+  const name = await dialog.getByText("Artist 7", { exact: true }).boundingBox();
+  if (!name) throw new Error("no box");
+  await page.mouse.move(name.x + 5, name.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(20, 500, { steps: 5 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/top=artists/);
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(20, 500);
+  await expect(dialog).toHaveCount(0);
+});
+
 // docs/design.md ("Show more"): on a phone the dialog's header is as before review 9, its padding around the close
 // button (40 px on a touch screen): only from 1024 px is it a fixed 57 px, which the dialog's width counts on.
 test.describe("the top 25 on a touch phone", () => {
