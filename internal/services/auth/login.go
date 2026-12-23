@@ -25,10 +25,11 @@ var errLoginFailed = fmt.Errorf("auth: login failed: %w", errs.ErrUnauthorized)
 // Login signs the admin in: client is the rate-limit key (an IPv4 address or an IPv6 /64), pw the submitted
 // password, previous the session token the request came with ("" for none). In order: a client that must wait gets
 // a *errs.RateLimitedError and no password is checked; at most 2 verifications run at once (a login that waits more
-// than 10 s for a slot, or until the server is told to stop, gets errs.ErrUnavailable); a wrong, empty or over-long password, one that can't be normalized
-// (password.Normalize), or an unusable stored hash, is errLoginFailed. A success clears the client's count, deletes
-// the session of previous and the expired ones, and starts a new session. Log lines never hold the password, a token
-// or the client.
+// than 10 s for a slot, or until the server is told to stop, gets errs.ErrUnavailable); a wrong, empty or over-long
+// password, one that can't be normalized (password.Normalize), or an unusable stored hash, is errLoginFailed. A success
+// clears the client's count, deletes the session of previous and the expired ones, and starts a new session; these writes
+// together wait for the database's writer at most boundwait.WriterLimit, and not once the server is told to stop: then
+// errs.ErrUnavailable. Log lines never hold the password, a token or the client.
 func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issued, error) {
 	if wait := s.backoff.Begin(client); wait > 0 {
 		s.log.WarnContext(ctx, "login rate limited", "retryAfterSeconds", int(wait.Round(time.Second)/time.Second))
@@ -43,19 +44,33 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 		return Issued{}, errLoginFailed
 	}
 	s.backoff.Succeed(client)
-	if _, err := s.endSession(ctx, previous); err != nil { // a rotation, not a sign-out: not logged as one
-		s.log.WarnContext(ctx, "the previous session was not deleted at login", "err", err.Error())
-	}
-	now := s.now()
-	if _, err := s.store.DeleteExpiredSessions(ctx, now, now.Add(-IdleTimeout)); err != nil {
-		s.log.WarnContext(ctx, "expired sessions were not deleted at login", "err", err.Error())
-	}
-	is, err := s.startSession(ctx)
+	var is Issued
+	err = boundwait.Write(ctx, s.stopping, s.writerWait, func(ctx context.Context) (err error) {
+		is, err = s.replaceSession(ctx, previous)
+		return err
+	})
 	if err != nil {
-		return Issued{}, err
+		return Issued{}, fmt.Errorf("auth: log in: %w", err)
 	}
 	s.log.InfoContext(ctx, "admin signed in")
 	return is, nil
+}
+
+// replaceSession deletes the session of previous and the expired ones, then starts a new one. A delete that fails is
+// logged and left to the next login, unless ctx has ended: then nothing more is tried.
+func (s *Service) replaceSession(ctx context.Context, previous string) (Issued, error) {
+	if _, err := s.endSession(ctx, previous); ctx.Err() != nil {
+		return Issued{}, ctx.Err()
+	} else if err != nil { // a rotation, not a sign-out: not logged as one
+		s.log.WarnContext(ctx, "the previous session was not deleted at login", "err", err.Error())
+	}
+	now := s.now()
+	if _, err := s.store.DeleteExpiredSessions(ctx, now, now.Add(-IdleTimeout)); ctx.Err() != nil {
+		return Issued{}, ctx.Err()
+	} else if err != nil {
+		s.log.WarnContext(ctx, "expired sessions were not deleted at login", "err", err.Error())
+	}
+	return s.startSession(ctx)
 }
 
 // check verifies pw against the admin's hash in a verification slot. A password that is empty, longer than

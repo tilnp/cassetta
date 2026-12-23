@@ -99,7 +99,8 @@ paths:
         SameSite=Strict, Path=/, Max-Age 30 days; Secure and named `__Host-cassetta_session` with secure cookies).
         A session cookie sent along ends. Every failed sign-in is the same 401. After 5 attempts a client (an IPv4
         address, an IPv6 /64) waits 1 s, doubling per attempt up to 15 min; a success resets it. While it waits, the
-        answer is 429 with Retry-After and no password is checked. 503 when too many sign-ins are checked at once.
+        answer is 429 with Retry-After and no password is checked. 503 when too many sign-ins are checked at once, the
+        database stays busy for 30 s or the server is stopping.
       security: []
       requestBody:
         required: true

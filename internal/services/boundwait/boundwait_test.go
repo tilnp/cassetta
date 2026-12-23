@@ -90,3 +90,52 @@ func TestDoEndsWhenTheServerStops(t *testing.T) {
 		t.Fatal("Do still waits 5 s after the stop")
 	}
 }
+
+// slowly is a write on a free writer: it takes a moment and fails if its context ends first.
+func slowly(ctx context.Context) error {
+	select {
+	case <-time.After(50 * time.Millisecond):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// A request that comes to its write only after the stop (its password was being verified) still gets it done when the
+// writer is free; a held writer ends it after a moment, long before the shutdown's end.
+func TestWriteAfterTheStop(t *testing.T) {
+	stopping := canceled(t.Context())
+	if err := boundwait.Write(t.Context(), stopping, time.Hour, slowly); err != nil {
+		t.Fatalf("a write on a free writer = %v, want nil", err)
+	}
+	start := time.Now()
+	err := boundwait.Write(t.Context(), stopping, time.Hour, wait)
+	if !errors.Is(err, errs.ErrUnavailable) {
+		t.Fatalf("a write on a held writer = %v, want ErrUnavailable", err)
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Fatalf("it waited %v", took)
+	}
+}
+
+// Before the stop, Write is Do: a request that waits when the stop comes is ended at once.
+func TestWriteThatWaitsAtTheStop(t *testing.T) {
+	stopping, stop := context.WithCancel(t.Context())
+	waiting := make(chan struct{})
+	errc := make(chan error, 1)
+	go func() {
+		errc <- boundwait.Write(t.Context(), stopping, time.Hour, func(ctx context.Context) error {
+			close(waiting)
+			return wait(ctx)
+		})
+	}()
+	<-waiting
+	start := time.Now()
+	stop()
+	if err := <-errc; !errors.Is(err, boundwait.ErrStopping) || time.Since(start) > 500*time.Millisecond {
+		t.Fatalf("Write = %v after %v, want ErrStopping at once", err, time.Since(start))
+	}
+	if err := boundwait.Write(t.Context(), nil, 20*time.Millisecond, wait); !errors.Is(err, boundwait.ErrLimit) {
+		t.Fatalf("Write without a stopping context = %v, want ErrLimit", err)
+	}
+}

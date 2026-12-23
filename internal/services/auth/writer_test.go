@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -117,6 +118,41 @@ func TestLogoutWaitingForTheWriter(t *testing.T) {
 			}
 			if err := auth.NewService(f.store, auth.Options{Now: f.clock.Now}).Logout(t.Context(), is.Token); err != nil || f.exists(t, is.Token) {
 				t.Errorf("a second sign-out, with the writer free, failed: %v", err)
+			}
+		})
+	}
+}
+
+// A sign-in's session writes share one such wait. The password is checked once, no session starts, and the log holds
+// nothing submitted.
+func TestALoginWaitingForTheWriter(t *testing.T) {
+	for i, c := range writerWaits {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture(t)
+			previous := f.start(t)
+			var checks atomic.Int64
+			var is auth.Issued
+			_ = f.endedWait(t, i, func(ctx context.Context, svc *auth.Service) error {
+				auth.WrapVerify(svc, func(next func(string) bool) func(string) bool {
+					return func(pw string) bool { checks.Add(1); return next(pw) }
+				})
+				var err error
+				is, err = svc.Login(ctx, client, thePassword, previous.Token)
+				return err
+			})
+			if checks.Load() != 1 || is.Token != "" || strings.Contains(f.log.String(), "admin signed in") {
+				t.Errorf("%d checks, token issued: %v, log: %s", checks.Load(), is.Token != "", f.log)
+			}
+			if !f.exists(t, previous.Token) {
+				t.Error("the previous session ended though the sign-in failed")
+			}
+			assertNoLoginInput(t, f.log.String())
+			assertNoSecrets(t, f.log.String(), previous.Token)
+			if strings.Contains(f.log.String(), thePassword) {
+				t.Errorf("the log holds the password: %s", f.log)
+			}
+			if _, err := f.svc.Login(t.Context(), client, thePassword, previous.Token); err != nil {
+				t.Errorf("a sign-in with the writer free again failed: %v", err)
 			}
 		})
 	}

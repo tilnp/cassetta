@@ -163,7 +163,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, 
 // Only an ended session is logged.
 func (s *Service) Logout(ctx context.Context, token string) error {
 	var ended bool
-	err := boundwait.Do(ctx, s.stopping, s.writerWait, func(ctx context.Context) (err error) {
+	err := boundwait.Write(ctx, s.stopping, s.writerWait, func(ctx context.Context) (err error) {
 		ended, err = s.endSession(ctx, token)
 		return err
 	})

@@ -4556,7 +4556,7 @@ Slices (each test fails first, unless it says otherwise):
       in behaviour (its own tests; the sign-in's pass unchanged).
 - [x] 8. A sign-out's wait for the writer is bounded, 503 in the spec (`TestLogoutWaitingForTheWriter`,
       `TestServerStopsWhileASignOutWaits`).
-- [ ] 9. A sign-in's session writes share one such wait (`TestALoginWaitingForTheWriter`).
+- [x] 9. A sign-in's session writes share one such wait (`TestALoginWaitingForTheWriter`).
 - [ ] 10. If reproduced: the saves of the schedule and the guest access (`TestSavesWaitingForTheWriter`).
 - [ ] 11. `docs/deploy.md` with an upgrading section: stop, copy the database (with `cassetta.db-wal` if it is there),
       upgrade; going back means the old image with that copy (ADR-0029). R1 writes the rest. Done when README links to it

@@ -160,7 +160,9 @@ cookie, and so did a sign-in's session writes; at a shutdown that used up the se
 - **30 s, then the generic 503:** the limit for a sign-out, and one limit for all the session writes of a sign-in. Import
   batches hold the writer for 13 to 17 s (measured), so 10 s would fail normal sign-ins during an import. 30 s stays under
   the server's 60 s to answer, after which the answer is lost anyway, also after the longest wait for a verification slot.
-- **At a shutdown, the 503 at once.**
+- **At a shutdown, the 503 at once** for a request that waits then. One that comes to its write only after the stop, such as a
+  login whose verification was running, may take up to 1 s: with a free writer it gets its answer, as the amendment above
+  says.
 - **After a 503 to a sign-out** the session still counts and the cookie stays, so the web app says that the sign-out failed.
 - **A cookie that names no session** is looked up on the read pool and never waits for the writer.
 - **The wait for a verification slot keeps its 10 s:** it is another resource. Both waits use one helper,
