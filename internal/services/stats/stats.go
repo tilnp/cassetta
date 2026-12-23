@@ -53,6 +53,7 @@ type Service struct {
 	now      func() time.Time
 	stopping context.Context // see Options
 	cache    *cache
+	reads    sharedReads
 }
 
 // NewService returns the stats service.
@@ -177,7 +178,7 @@ func page(q Query) (persistence.Page, error) {
 }
 
 // key is the cache key of op for the scope (and a chart's page). The last 24 hours end now, so their range is new
-// every second: they are never cached, as an entry would only push out ones that are read again (ADR-0013).
+// every second: they are never kept, as an entry would only push out ones that are read again (ADR-0013).
 func (sc scope) key(op string, p persistence.Page) cacheKey {
 	return cacheKey{
 		op: op, account: sc.read.AccountID, start: sc.read.Start, end: sc.read.End, limit: p.Limit, off: p.Offset,
@@ -216,7 +217,7 @@ func (s *Service) readChart(ctx context.Context, op string, q Query, read readCh
 	if !sc.found {
 		return out, nil
 	}
-	c, err := cached(ctx, s, sc.key(op, p.Page), func() (persistence.Chart, error) { return read(ctx, sc.read, p.Page) })
+	c, err := cached(ctx, s, sc.key(op, p.Page), func(ctx context.Context) (persistence.Chart, error) { return read(ctx, sc.read, p.Page) })
 	if err != nil {
 		return Chart{}, err
 	}
@@ -360,7 +361,7 @@ func (s *Service) readTotals(ctx context.Context, q Query) (Totals, error) {
 	if !sc.found {
 		return out, nil
 	}
-	t, err := cached(ctx, s, sc.key("totals", persistence.Page{}), func() (persistence.Totals, error) {
+	t, err := cached(ctx, s, sc.key("totals", persistence.Page{}), func(ctx context.Context) (persistence.Totals, error) {
 		return s.store.Totals(ctx, sc.read)
 	})
 	if err != nil {
@@ -375,7 +376,7 @@ func (s *Service) readTotals(ctx context.Context, q Query) (Totals, error) {
 
 // heatmap is the scope's days with plays, cached; the heatmap and the streaks share it.
 func (s *Service) heatmap(ctx context.Context, sc scope) ([]persistence.DayCount, error) {
-	return cached(ctx, s, sc.key("heatmap", persistence.Page{}), func() ([]persistence.DayCount, error) {
+	return cached(ctx, s, sc.key("heatmap", persistence.Page{}), func(ctx context.Context) ([]persistence.DayCount, error) {
 		return s.store.Heatmap(ctx, sc.read)
 	})
 }
@@ -397,7 +398,7 @@ func (s *Service) WarmTotals(ctx context.Context) error {
 	}
 	rng := spec.Range(s.now(), time.UTC) // all time doesn't depend on the clock or the zone
 	sc := scope{rng: rng, found: true, read: persistence.StatsRange{AccountID: acct.ID, Start: rng.Start, End: rng.End}}
-	_, err = cached(ctx, s, sc.key("totals", persistence.Page{}), func() (persistence.Totals, error) {
+	_, err = cached(ctx, s, sc.key("totals", persistence.Page{}), func(ctx context.Context) (persistence.Totals, error) {
 		return s.store.Totals(ctx, sc.read)
 	})
 	return err

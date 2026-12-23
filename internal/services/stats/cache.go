@@ -17,7 +17,7 @@ type cacheKey struct {
 	account    int64
 	start, end int64
 	limit, off int
-	uncached   bool // a range that moves every second (the last 24 hours): read every time, never stored
+	uncached   bool // a range that moves every second (the last 24 hours): never stored, only shared while it is read
 }
 
 type cacheEntry struct {
@@ -88,12 +88,10 @@ func (c *cache) put(gen int64, k cacheKey, v any) {
 	}
 }
 
-// cached is read's result for k, from the cache when it holds one for the database's current generation.
-func cached[T any](ctx context.Context, s *Service, k cacheKey, read func() (T, error)) (T, error) {
+// cached is read's result for k, from the cache when it holds one for the database's current generation, else from a read
+// that every request for k at that generation shares.
+func cached[T any](ctx context.Context, s *Service, k cacheKey, read func(context.Context) (T, error)) (T, error) {
 	var zero T
-	if k.uncached {
-		return read()
-	}
 	gen, err := s.store.DBGeneration(ctx)
 	if err != nil {
 		return zero, err
@@ -101,10 +99,18 @@ func cached[T any](ctx context.Context, s *Service, k cacheKey, read func() (T, 
 	if v, ok := s.cache.get(gen, k); ok {
 		return v.(T), nil // the key's op fixes the type
 	}
-	v, err := read()
+	v, err := s.reads.do(ctx, readKey{gen, k}, func(ctx context.Context) (any, error) {
+		if v, ok := s.cache.get(gen, k); ok { // stored by a read that ended since
+			return v, nil
+		}
+		v, err := read(ctx)
+		if err == nil && !k.uncached {
+			s.cache.put(gen, k, v)
+		}
+		return v, err
+	})
 	if err != nil {
 		return zero, err
 	}
-	s.cache.put(gen, k, v)
-	return v, nil
+	return v.(T), nil
 }

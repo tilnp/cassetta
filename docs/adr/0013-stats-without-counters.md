@@ -192,3 +192,6 @@ over every listen of the range and the page tracks' listens for the vote. Going 
 - **Time.** A request's statistic gets at most 55 s, the wait for one of the 8 read connections included, then it is refused with
   a 503: the server has 60 s to answer. Once the server is told to stop, one that waits or runs is refused at once (owner
   decision; ADR-0020). When the client hangs up, its query ends too.
+- **Equal requests share one read.** Requests for the same statistic, range, page and `db_generation` that arrive while it is
+  read wait for that read. A caller who leaves doesn't end it for the others; the last one does. An error reaches every
+  caller and isn't kept. The last 24 hours are shared too, but still never kept.
