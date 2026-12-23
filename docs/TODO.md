@@ -3665,6 +3665,7 @@ A14a the lint rules, A14b the rest.
 | A14b build, hooks, image, test helpers | `docker-test.sh`'s check that `serve` refuses to start without `CASSETTA_ADMIN_PASSWORD_HASH` runs the container in the foreground with no timeout: on that very regression the server serves forever and `make docker-test` hangs instead of failing (ADR-0015, ADR-0024) (`scripts/docker-test.sh:37`) | minor | 70 | `fix/pre-push-gate` (2) |
 | A14b build, hooks, image, test helpers | `make sqlc-check` doesn't see an orphaned generated file: `sqlc diff` compares only the files it would generate and `sqlc generate` deletes nothing, so after removing `queries/cleanup.sql` the stale `sqlcgen/cleanup.sql.go` still compiles, runs and passes `make check`; `TestSQLCCheckFailsWhenStale` only appends a query (ADR-0003) (`Makefile:73`, `internal/buildtest/sqlc_test.go:24`) | minor | 60 | `fix/lint-coverage` (7) |
 | A14b build, hooks, image, test helpers | `web/embed.go` is never format-checked, linted or vetted: `.golangci.yml`'s formatter exclusion `web/` (an unanchored regex, which also matches any later path containing `web/` or `local/`) skips it, and lint and vet run only on `./cmd/... ./internal/...`; node_modules is skipped by golangci-lint anyway. A new form of the A14a finding on the layer test (`.golangci.yml:8`, `:13`, `:20`) | minor | 55 | `fix/lint-coverage` (7) |
+| A14b build, hooks, image, test helpers | A pre-push hook test can leave its stand-in `gate.sh` running: when the test binary is killed, `t.Cleanup` doesn't run, the hook has its own process group, and the waiting loop never ends (`internal/buildtest/prepush_test.go:646`, `start` at `:326`). Found 2026-12-23: an orphan from a deleted pre-push checkout had run about 20 h | minor | 90 | `fix/lint-coverage` (7), reproduced by hand |
 | A14b build, hooks, image, test helpers | The commit-msg hook doesn't check commit messages for the predecessor reference, and neither does `make refcheck` (files and paths only), though CLAUDE.md forbids it in commits (`.githooks/commit-msg:1`, `Makefile:80`) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A14b build, hooks, image, test helpers | The commit-msg hook accepts any subject starting with `Merge `, `Revert `, `fixup! ` or `squash! ` without the format and 72-character checks: it goes by the text, not by a real merge or git's `Revert "…"` form, and fixup!/squash! commits can reach `main` with a rebase merge (ADR-0026) (`.githooks/commit-msg:5`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A14b build, hooks, image, test helpers | `golden.NeedsEscape` covers Pd, Pi, Pf and a few code points: U+2212 MINUS SIGN (Sm, a dash to `keys/fold.go:111`) or U+201A (Ps) is written raw into a golden table, looks like `-` or `,` in a diff and passes the no-raw check; latent until the `fix/a5-keys` re-pin adds such inputs (`internal/testutil/golden/escape.go:41`) | minor | 40 | deferred: becomes a GitHub issue in R1 (needs verification) |
@@ -3767,7 +3768,7 @@ as a planned fix (listed there) join that PR only if a failing test reproduces e
 | 4 | `fix/import-hardening` | A5 slow listen line, A7 import memory, A7 two spellings, A7 re-resolve, A8 short upload, the 10,240-byte listen limit, the total-size cap check | 2 major, 3 minor | 26–37 | Opus | question 45 (decided) |
 | 5 | `fix/http-core` | A2 ×4, A3 ×4 | 8 minor | 11–14 | Sonnet | – |
 | 6 | `fix/startup-config` | A1 newer schema, A1 trusted proxies; `docs/deploy.md` | 2 minor, docs | 7–9 | Sonnet | – |
-| 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go` | 4 minor | 7–9 | Sonnet | – |
+| 7 | `fix/lint-coverage` | A14a ×2, A14b `sqlc-check`, A14b `web/embed.go`, A14b hook test orphan | 5 minor | 8–10 | Sonnet | – |
 | 8 | `fix/sync` | A10 undecodable listen, A9 clock corrected | 2 minor | 6–8 | Sonnet | – |
 | 9 | `fix/web-session` | W1 ×2, W2 `next=/login` | 3 minor | 5–7 | Sonnet | – |
 | 10 | `fix/web-views` | W2 ×3, W3a tooltip, W3b ×2, A6 guest access hint, the 409 problem types (ADR-0025) | 7 minor | 11–14 | Sonnet | questions 47, 49 (decided) |
@@ -4548,6 +4549,8 @@ Findings:
 - A14a the zone lint misses `t.Local()` and `time.Now().Location()`, minor, 60 (`internal/archtest/fold.go:70`).
 - A14b `make sqlc-check` doesn't see an orphaned generated file, minor, 60 (`Makefile:73`;
   `internal/buildtest/sqlc_test.go:24`).
+- A14b a pre-push hook test's stand-in `gate.sh` outlives a killed test binary, minor, 90, found 2026-12-23
+  (`internal/buildtest/prepush_test.go:646`).
 - A14b `web/embed.go` is never format-checked, linted or vetted, minor, 55 (`.golangci.yml:8`, `:13`, `:20`).
 
 Slices:
@@ -4561,6 +4564,9 @@ Slices:
       (`TestSQLCCheckFailsWhenStale` gains the case). Fails today.
 - [ ] `web/embed.go` formatted, linted and vetted, the formatter exclusion anchored. Test: a misformatted
       `web/embed.go` fails the check (`internal/buildtest/`). Fails today.
+- [ ] Hook test stand-ins end with their test binary: a test starts a child test binary with a waiting gate, kills it
+      with SIGKILL, and no process of the hook's group is left after a few seconds (`internal/buildtest/`). Fails
+      today.
 
 Docs: CLAUDE.md's golangci-lint command if its package list changes.
 
