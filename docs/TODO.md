@@ -108,11 +108,12 @@ the plan, stop and ask.
       282 lines now; slice 6 moves the details of the later milestones into their issues.
 - [ ] 4. GitHub labels (`bug`, `security`, `feature`, `docs`, `chore`), milestones (`R1`, `Iteration 2`, `Iteration 3`) and
       one tracking issue per milestone.
+      Labels and milestones exist (2026-12-23); the tracking issues are created with slice 5's.
 - [ ] 5. One issue per open finding, task or idea, after the owner has seen a dry run. Done when every listed item has
       exactly one issue.
 - [ ] 6. Workflow in CLAUDE.md, ADR-0023 and ADR-0026: handoffs go in the milestone's issue, slices stay here, review
       findings become issues, the rule for guest weaknesses. Done when every open item here links its issue.
-- [ ] 7. Repo setting: rebase merge only.
+- [x] 7. Repo setting: rebase merge only.
 
 ### Part 2: gate and pre-release fixes (`fix/r1-gate-health`)
 
