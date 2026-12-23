@@ -189,18 +189,22 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 }
 
 // endSession deletes the session of token and reports whether there was one. It looks the session up first, on the read
-// pool: a token that names none, which anyone can send, never waits for the writer.
+// pool: a token that names none, which anyone can send, never waits for the writer. Nor does that of an expired session,
+// which is over already; the next login deletes its row.
 func (s *Service) endSession(ctx context.Context, token string) (bool, error) {
 	h, ok := tokenHash(token)
 	if !ok {
 		return false, nil
 	}
-	_, err := s.store.SessionByHash(ctx, h)
+	se, err := s.store.SessionByHash(ctx, h)
 	if errors.Is(err, errs.ErrNotFound) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
+	}
+	if expired(se, s.now()) {
+		return false, nil
 	}
 	return s.store.DeleteSession(ctx, h)
 }

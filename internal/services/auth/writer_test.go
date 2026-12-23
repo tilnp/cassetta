@@ -189,3 +189,22 @@ func TestAFailedLoginKeepsThePreviousSession(t *testing.T) {
 		t.Fatal("the failed sign-in ended the previous session")
 	}
 }
+
+// The cookie of an expired session ends nothing that still counts: its sign-out doesn't wait for the writer.
+func TestLogoutOfAnExpiredSessionDoesntWaitForTheWriter(t *testing.T) {
+	for name, age := range map[string]time.Duration{"idle": auth.IdleTimeout, "absolute": auth.AbsoluteTimeout} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			is := f.start(t)
+			f.clock.Set(t0.Add(age))
+			auth.SetWriterWait(f.svc, 500*time.Millisecond)
+			f.holdWriter(t)
+			if err := f.svc.Logout(t.Context(), is.Token); err != nil {
+				t.Fatalf("Logout = %v, want nil", err)
+			}
+			if strings.Contains(f.log.String(), "signed out") {
+				t.Fatalf("it is logged as a sign-out: %s", f.log)
+			}
+		})
+	}
+}
