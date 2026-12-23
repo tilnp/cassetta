@@ -5,7 +5,8 @@
   [Amendment](#amendment-2026-12-07-timeframe-kinds-for-guests)) and on 2026-12-13 (see
   [Amendment](#amendment-2026-12-13-guest-access-custom-ranges-and-the-heatmap)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-last-24-hours-and-overview-and-rewind-periods)) and 2026-12-15 (see
-  [Amendment](#amendment-2026-12-15-rolling-windows-average-and-the-last-24-hours-on-a-dst-night))
+  [Amendment](#amendment-2026-12-15-rolling-windows-average-and-the-last-24-hours-on-a-dst-night)) and 2026-12-23 (see
+  [Amendment](#amendment-2026-12-23-the-lint-and-the-hosts-zone))
 - **Date:** 2026-12-04
 
 ## Context
@@ -157,3 +158,13 @@ Owner decisions on the two questions of M8b's final review (PR #12).
   listens from the first pass's later minutes (02:30–03:00 CEST) have a `local_ts` after now's, so the range leaves
   them out until the repeated hour is over (at most an hour, once a year). Accepted, no code change: reading `listened_at` for this
   kind would make it the one timeframe not resolved to a `local_ts` range (amendment 2026-12-14), for an hour a year.
+
+## Amendment (2026-12-23): the lint and the host's zone
+
+`zones-only-in-domain-time` matched only names of the package `time`, so `t.Local()` and `time.Now().Location()` passed
+outside `domain/time`, though both use the host's zone. It now reports every call without arguments to a method named
+`Local` or `Location` there, tests included.
+
+Known limits (owner, 2026-12-23): the lint has no type information, which would need a new dependency. So it also reports
+such a method of another type (`http.Response.Location()`), and doesn't see a time that is in the host's zone implicitly
+(`time.Now().Hour()`, `time.Unix(…).Format(…)` without `UTC()` or `In(…)`).
