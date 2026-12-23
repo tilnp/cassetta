@@ -3780,7 +3780,7 @@ Done (a PR's closing commit ticks its box):
 - [x] 3. `fix/job-finalization`, [#17](https://github.com/tilnp/cassetta/pull/17)
 - [x] 4. `fix/import-hardening`, [#18](https://github.com/tilnp/cassetta/pull/18)
 - [x] 5. `fix/http-core`, [#19](https://github.com/tilnp/cassetta/pull/19)
-- [ ] 6. `fix/startup-config`
+- [x] 6. `fix/startup-config`, [#20](https://github.com/tilnp/cassetta/pull/20)
 - [ ] 7. `fix/lint-coverage`
 - [ ] 8. `fix/sync`
 - [ ] 9. `fix/web-session`
@@ -4518,7 +4518,7 @@ Handoff (2026-12-23):
 - **Open questions:** none. The owner decided both on 2026-12-23: the sign-out that waits for the writer is fixed in PR 6,
   and the `schema.d.ts` check joins PR 7.
 
-#### 6. `fix/startup-config` (Sonnet; `/security-review`: auth, trusted proxies)
+#### 6. `fix/startup-config` (Sonnet; `/security-review`: auth, trusted proxies) — done, [PR #20](https://github.com/tilnp/cassetta/pull/20)
 
 Findings:
 
@@ -4606,6 +4606,9 @@ Handoff (2026-12-23):
     a request that already waits for the writer gets the 503 at once;
   - a sign-in whose cleanup of old sessions fails now fails as a whole (one transaction); it only logged a warning before;
   - a write lock held by another process gives the 503 after SQLite's own 5 s, not after 30 s.
+- **PR:** [#20](https://github.com/tilnp/cassetta/pull/20), 21 commits, under the 80 limit. `make check` and `make docker-test` pass.
+- **Next:** the owner's review of this PR; then PR 7, `fix/lint-coverage`, from `main`.
+- **Open questions:** none.
 
 #### 7. `fix/lint-coverage` (Sonnet)
 
