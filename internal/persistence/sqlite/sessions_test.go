@@ -136,9 +136,20 @@ func TestStartSessionReplacesThePreviousOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	err := s.StartSession(t.Context(), newSession("other", now), tokenHash("previous"), persistence.Expired{Now: now.Add(1e6 * time.Hour)})
-	if !errors.Is(err, errs.ErrConflict) || !sessionExists(t, s, "previous") || !sessionExists(t, s, "other") {
-		t.Fatalf("a failed start = %v and deleted a session", err)
+	expired := newSession("expired", now)
+	expired.ExpiresAt = now
+	if err := s.StartSession(t.Context(), expired, nil, persistence.Expired{}); err != nil {
+		t.Fatal(err)
+	}
+	// "other" is live and exists already: the insert fails after both deletes, which must be undone.
+	err := s.StartSession(t.Context(), newSession("other", now), tokenHash("previous"), persistence.Expired{Now: now})
+	if !errors.Is(err, errs.ErrConflict) {
+		t.Fatalf("a token that exists already: %v, want ErrConflict", err)
+	}
+	for _, n := range []string{"previous", "other", "expired"} {
+		if !sessionExists(t, s, n) {
+			t.Fatalf("a failed start deleted the session %q", n)
+		}
 	}
 	if err := s.StartSession(t.Context(), newSession("new", now), tokenHash("previous"), persistence.Expired{}); err != nil {
 		t.Fatal(err)
