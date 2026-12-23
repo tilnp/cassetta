@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -85,5 +87,41 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 				t.Fatalf("the write = %v, stored = %d; want it finished", err, stored)
 			}
 		})
+	}
+}
+
+// The writer can be free here and still be held elsewhere: another process on the same file (an operator's sqlite3) has
+// SQLite's write lock. That wait ends with the context too, not only with busy_timeout.
+func TestAWriteWaitsForAnotherProcessOnlyAsLongAsItsContext(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cassetta.db")
+	open := func() *sqlite.DB {
+		db, err := sqlite.Open(t.Context(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = db.Close() })
+		return db
+	}
+	db, other := open(), open()
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	lock, err := other.Write.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	err = s.SetSetting(ctx, "k", json.RawMessage(`1`))
+	if took := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || took > 2*time.Second {
+		t.Errorf("the write = %v after %v, want its context's end at once", err, took)
+	}
+	if err := lock.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting(t.Context(), "k", json.RawMessage(`2`)); err != nil {
+		t.Fatalf("a write after the lock is gone: %v", err)
 	}
 }

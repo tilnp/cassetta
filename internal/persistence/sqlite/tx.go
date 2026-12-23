@@ -30,30 +30,7 @@ func (s *Store) Write(ctx context.Context, fn func(persistence.Tx) error) error 
 
 // write is Write for the store's own methods, which use the concrete Tx.
 func (s *Store) write(ctx context.Context, fn func(*Tx) error) error {
-	return runTx(ctx, s.db.Write, fn)
-}
-
-// finish is write for the short writes of a request, whose ctx bounds only the wait for the writer (ADR-0015): once it has
-// the writer, the transaction runs to its end, on the context fn gets. So an error means that nothing was stored, and a
-// client is never told that a write failed that was committed as its wait ended. Not for long transactions: nothing could
-// interrupt them.
-func (s *Store) finish(ctx context.Context, fn func(context.Context, *Tx) error) error {
-	conn, err := s.db.Write.Conn(ctx)
-	if err != nil {
-		return fmt.Errorf("sqlite: wait for the writer: %w", err)
-	}
-	defer func() { _ = conn.Close() }() // gives it back to the pool
-	ctx = context.WithoutCancel(ctx)
-	return runTx(ctx, conn, func(t *Tx) error { return fn(ctx, t) })
-}
-
-// beginner starts a transaction: the writer's pool or its connection.
-type beginner interface {
-	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
-}
-
-func runTx(ctx context.Context, db beginner, fn func(*Tx) error) error {
-	tx, err := db.BeginTx(ctx, nil)
+	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlite: begin: %w", err)
 	}
@@ -71,6 +48,29 @@ func runTx(ctx context.Context, db beginner, fn func(*Tx) error) error {
 		return fmt.Errorf("sqlite: commit: %w", err)
 	}
 	return nil
+}
+
+// finish is write for the short writes of a request, whose ctx bounds only the wait for the writer (ADR-0015): the pool's
+// connection and SQLite's write lock, which another process may hold. Once the transaction has begun, it runs to its end,
+// on the context fn gets. So an error means that nothing was stored, and a client is never told that a write failed that
+// was committed as its wait ended. Not for long transactions: nothing could interrupt them.
+func (s *Store) finish(ctx context.Context, fn func(context.Context, *Tx) error) error {
+	// database/sql rolls a transaction back when the context it began with ends, so that one follows ctx only until then.
+	tctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	defer cancel()
+	detach := context.AfterFunc(ctx, cancel)
+	defer detach()
+	begun := false
+	err := s.write(tctx, func(t *Tx) error {
+		if begun = detach(); !begun {
+			return ctx.Err() // it ended as the transaction began
+		}
+		return fn(tctx, t)
+	})
+	if err != nil && !begun && ctx.Err() != nil { // tctx says "canceled" also for a deadline
+		return fmt.Errorf("sqlite: wait for the writer: %w", ctx.Err())
+	}
+	return err
 }
 
 // DBGeneration reads db_generation from the read pool; 0 before the first bump of a database never seeded.
