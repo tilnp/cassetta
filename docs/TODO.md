@@ -4809,7 +4809,7 @@ Slices (each one: failing test, fix, whole web suite and `make check`, commit):
 
 - [x] 1. Plan check against ADR-0005, -0012, -0014, -0015 and -0025 (no schema, spec or ADR change). New: slice 3, since a failed
       background check would replace a form, and slice 5, a race that slice 4 makes possible. Two R1 issues recorded (A4).
-- [ ] 2. An upload's 401 switches to the guest role and the sign-in form, as any other 401
+- [x] 2. An upload's 401 switches to the guest role and the sign-in form, as any other 401
       (`web/src/features/import/ImportSection.test.tsx`). Fails today.
 - [ ] 3. A failed background session check keeps the page and what was typed; a failed first one still shows the error
       (`web/src/api/staleSession.test.tsx`). Fails today.
