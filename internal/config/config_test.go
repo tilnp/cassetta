@@ -153,6 +153,33 @@ func TestMoreInvalidValues(t *testing.T) {
 	}
 }
 
+// An IPv4-mapped IPv6 prefix would never match: client addresses are compared unmapped (ADR-0015). It is refused, with
+// the entry's number and how to write it, never the value; other IPv6 prefixes stay valid.
+func TestIPv4MappedTrustedProxiesAreRefused(t *testing.T) {
+	const name = "CASSETTA_TRUSTED_PROXIES"
+	for value, entry := range map[string]string{
+		"::ffff:172.16.0.0/108":                 "entry 1 ",
+		"::ffff:0:0/96":                         "entry 1 ",
+		"::FFFF:ac10:0/108":                     "entry 1 ",
+		"0:0:0:0:0:ffff:172.16.5.4/128":         "entry 1 ",
+		"192.168.1.7/32, ::ffff:172.16.0.0/108": "entry 2 ",
+	} {
+		_, err := load(t, map[string]string{name: value})
+		assertVarError(t, err, name)
+		if err == nil || !strings.Contains(err.Error(), entry) || !strings.Contains(err.Error(), "IPv4 form") ||
+			strings.Contains(err.Error(), "172.16") {
+			t.Errorf("%s: got %v, want %q and the IPv4 form, without the value", value, err, entry)
+		}
+	}
+	e := env{vars: map[string]string{name + "_FILE": "/x"}, files: map[string]string{"/x": "::ffff:172.16.0.0/108\n"}}
+	_, err := config.Load(e.source())
+	assertVarError(t, err, name+"_FILE")
+	c, err := load(t, map[string]string{name: "fd00::/8,::/0,172.16.0.0/12"})
+	if err != nil || len(c.TrustedProxies) != 3 {
+		t.Fatalf("got %v, %v; want the three prefixes", c.TrustedProxies, err)
+	}
+}
+
 // CASSETTA_CONTACT goes into the User-Agent sent to ListenBrainz (question 26): an email address or an http(s) URL,
 // kept as given.
 func TestContact(t *testing.T) {
