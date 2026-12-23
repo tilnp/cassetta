@@ -1,0 +1,45 @@
+// Package boundwait bounds how long a request waits for something the server has too few of, such as a slot for a
+// password verification or the database's one writer (ADR-0015): up to a limit, and no longer than the server runs.
+package boundwait
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+)
+
+// Why Do ended a wait. Both are errs.ErrUnavailable, the generic 503.
+var (
+	ErrLimit    = fmt.Errorf("the wait took too long: %w", errs.ErrUnavailable)
+	ErrStopping = fmt.Errorf("the server is stopping: %w", errs.ErrUnavailable)
+)
+
+// Do runs fn, which waits for something, under a context that ends after limit or once stopping is done (the server was
+// told to stop; nil: never). fn must return when its context ends; work that must not be cut off belongs after Do.
+//
+// It returns nil when fn does: what was done counts, even if the wait ended at the same moment. An fn that failed because
+// of the end is ErrLimit or ErrStopping. When ctx itself has ended (the client hung up) the error is ctx's; any other
+// error of fn is returned as it is.
+func Do(ctx, stopping context.Context, limit time.Duration, fn func(context.Context) error) error {
+	wctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defer time.AfterFunc(limit, func() { cancel(ErrLimit) }).Stop()
+	if stopping != nil {
+		defer context.AfterFunc(stopping, func() { cancel(ErrStopping) })()
+	}
+	err := fn(wctx)
+	if err == nil || wctx.Err() == nil {
+		return err
+	}
+	cause := context.Cause(wctx)
+	if errors.Is(cause, ErrLimit) || errors.Is(cause, ErrStopping) {
+		return fmt.Errorf("%w (%v)", cause, err) //nolint:errorlint // err is a cancellation, which must not read as the client's
+	}
+	if !errors.Is(err, cause) { // a database driver may say "interrupted" instead
+		return fmt.Errorf("%w: %w", cause, err)
+	}
+	return err
+}

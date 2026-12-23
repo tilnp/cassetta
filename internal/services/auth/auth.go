@@ -63,7 +63,7 @@ type Service struct {
 	credential string        // the SHA-256 of the configured hash, hex
 	slots      chan struct{} // one per verification that may run
 	verifyWait time.Duration
-	stopping   <-chan struct{} // nil: never
+	stopping   context.Context // see Options.Stopping
 }
 
 // NewService returns the auth service.
@@ -74,9 +74,7 @@ func NewService(store Store, opts Options) *Service {
 		credential: fingerprint(opts.Hash),
 		slots:      make(chan struct{}, maxVerifications),
 		verifyWait: verifyWait,
-	}
-	if opts.Stopping != nil {
-		s.stopping = opts.Stopping.Done()
+		stopping:   opts.Stopping,
 	}
 	if s.now == nil {
 		s.now = time.Now
