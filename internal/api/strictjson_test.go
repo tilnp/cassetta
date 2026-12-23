@@ -107,6 +107,25 @@ func TestHandlerDoesntReadBodiesOfUnknownAPIPaths(t *testing.T) {
 	}
 }
 
+// Nor is a body read that comes with a page of the web app, a file of it or a path that is nothing (ADR-0020).
+func TestHandlerDoesntReadBodiesOutsideTheAPI(t *testing.T) {
+	h := api.NewHandler(api.Options{SPA: spaFS()})
+	for _, path := range []string{"/", "/settings", "/assets/index-abc123.js", "/no/such/file.js", "/apis"} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			body := &countingReader{r: strings.NewReader(`"` + strings.Repeat("x", int(api.MaxBodyBytes)/2) + `"`)}
+			r := newReq(t, method, path, body)
+			r.Header.Set("Content-Type", "application/json")
+			rec := serve(t, h, r)
+			if rec.Code >= 500 {
+				t.Errorf("%s %s: status %d", method, path, rec.Code)
+			}
+			if body.n != 0 {
+				t.Errorf("%s %s: %d body bytes read (status %d)", method, path, body.n, rec.Code)
+			}
+		}
+	}
+}
+
 type countingReader struct {
 	r io.Reader
 	n int
