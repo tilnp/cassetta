@@ -113,6 +113,10 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
           disabled={!settings}
           onToggle={toggle}
         />
+        <p className="text-muted text-[0.8125rem]">
+          Turning off Day removes that period for guests, but a single day&apos;s activity can still
+          be worked out by comparing other periods.
+        </p>
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-2 text-sm font-medium">Revealing details</legend>
           <CheckboxField
