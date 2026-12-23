@@ -115,7 +115,7 @@ M5 implements the decision as follows; where it is stricter than the text above,
   file through its open handle. Shutdown interrupts a running import before the database closes.
 - **Memory.** A synthetic export of 1M listens (80 MB) imports with a peak Go heap of 6 MiB (`make bench` fails over
   64 MiB), at 11,300 listens/s.
-- **The limits are fixed constants** (the owner's decision on question 24 in docs/TODO.md): the upload cap and
+- **The limits are fixed constants** (the owner's decision on [question 24](../history/questions.md)): the upload cap and
   timeouts, the archive and line limits, the malformed-line cap, the batch sizes, the rate limit and the lock wait
   above. No
   `CASSETTA_*` variable or setting changes them; this replaces "configurable" in the Consequences. The import

@@ -5,12 +5,12 @@ ListenBrainz export, keeps up with new listens through the ListenBrainz API, and
 any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
 (merge, rename, hide, exclude) and decide what guests can see.
 
-> **Status: M8b, the overview (in review).** The server stores and resolves listens and has the admin sign-in, the
-> first-run setup, the settings, the ListenBrainz export import, the sync with the ListenBrainz API (scheduled and
-> manual) and the statistics as an API. The web UI signs the admin in, runs the setup, imports an export and has the
-> settings (sync, schedule, timezone, guest access); the overview shows the all-time stats and the activity heatmap,
-> a timeframe picker (Day, Week, Month, Year, All, Custom) and the top artists, albums and tracks, each with its top
-> 25 in a dialog. Progress is tracked in [docs/TODO.md](docs/TODO.md).
+> **Status: iteration 1 is done, not released yet.** The server imports a ListenBrainz export, syncs new listens
+> (scheduled and manual) and answers the statistics. The web UI has the admin sign-in, the first-run setup, the
+> settings (import, sync, schedule, timezone, guest access) and the overview: all-time stats, the activity heatmap, a
+> timeframe picker (Day, Week, Month, Year, All, Custom) and the top artists, albums and tracks, each with its top 25 in
+> a dialog. Rewind, editing, search, backup and cover art come next. Progress is tracked in
+> [docs/TODO.md](docs/TODO.md).
 
 ## Documentation
 
@@ -20,6 +20,7 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 - [docs/deploy.md](docs/deploy.md): upgrading, and going back to an older version
 - [docs/adr/](docs/adr/README.md): architecture decision records
 - [docs/TODO.md](docs/TODO.md): features, milestones, status
+- [docs/history/](docs/history/README.md): how iteration 1 was built: slices, reviews, decisions
 - [CLAUDE.md](CLAUDE.md): working rules for contributors and AI agents
 
 ## Requirements

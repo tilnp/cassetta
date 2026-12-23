@@ -37,7 +37,7 @@ reachable from the internet behind a reverse proxy, so every request must be ass
 
 ## Amendment (2026-12-07): M4 details
 
-The decision above left the parameters open. M4 fixes them; each is checked by a test named in docs/TODO.md (M4).
+The decision above left the parameters open. M4 fixes them; each is checked by a test named in [M4's slices](../history/m4-auth-setup-settings.md).
 
 - **Password hash:** argon2id (RFC 9106, version 19) as a PHC string (`$argon2id$v=19$m=65536,t=3,p=4$<salt>$<key>`,
   unpadded standard base64): 64 MiB, 3 passes, 4 lanes (RFC 9106's second recommended option), a 16-byte random salt,

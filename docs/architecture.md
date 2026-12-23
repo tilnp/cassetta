@@ -68,7 +68,7 @@ web/                       React app (Vite): src/api (openapi-fetch client over 
                            embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta
 e2e/                       Playwright + axe tests (own package.json) against bin/cassetta-e2e, beside the fake
                            ListenBrainz (`cassetta-e2e fake-lb`); a fake Cover Art Archive joins in M12
-docs/                      this page, schema.md, api/openapi.yaml, adr/, TODO.md
+docs/                      this page, schema.md, api/openapi.yaml, adr/, history/, TODO.md
 tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc)
 .githooks/                 pre-commit, commit-msg and pre-push (make check on a clean worktree of each pushed ref's tip) hooks (make hooks)
 local/                     gitignored: plan, machine notes, deploy scripts
