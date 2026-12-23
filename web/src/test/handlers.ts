@@ -10,6 +10,12 @@ export function problem(status: number, headers: Record<string, string> = {}, ex
   );
 }
 
+// conflict is a 409 of a problem type of its own (docs/api/problems.md).
+export function conflict(type: string) {
+  const base = "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#";
+  return problem(409, {}, { type: base + type });
+}
+
 export function useSession(role: Schemas["Session"]["role"]) {
   server.use(http.get("/api/session", () => HttpResponse.json({ role })));
 }

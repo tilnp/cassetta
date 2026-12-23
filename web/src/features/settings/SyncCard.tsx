@@ -1,11 +1,15 @@
+import type { ReactNode } from "react";
+
 import type { Schemas } from "../../api/client";
 import { ApiError, NetworkError } from "../../api/errors";
+import { problemType } from "../../api/problems";
 import { useIsAdmin } from "../../api/session";
 import { useStartSync, useSyncs } from "../../api/syncs";
 import { FormMessage } from "../../components/form";
 import { Button, Card, Skeleton } from "../../components/ui";
 import { ErrorView } from "../../components/ViewState";
 import { formatCount, formatDateTime, formatWait } from "../../format";
+import { SetupFirst } from "../setup/SetupFirst";
 
 type Run = Schemas["SyncRun"];
 
@@ -72,11 +76,13 @@ function RunItem({ run, zone }: { run: Run; zone: string | undefined }) {
   );
 }
 
-function startFailure(error: unknown, admin: boolean): string {
+function startFailure(error: unknown, admin: boolean): ReactNode {
   if (error instanceof NetworkError)
     return "Can't reach Cassetta. Check your connection and try again.";
   if (error instanceof ApiError) {
-    if (error.status === 409)
+    const type = problemType(error);
+    if (type === "setup-required") return <SetupFirst />;
+    if (type === "job-running")
       return "Another job is running (an import, a sync or a timezone change). Try again when it ends.";
     if (error.status === 429)
       return error.retryAfter === undefined

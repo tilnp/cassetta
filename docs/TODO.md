@@ -4901,7 +4901,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 - [x] 2. The 409 types, server (question 49; spec first): each type with its fixed title and detail, a plain conflict generic
       (`problem_test.go`, `syncs_test.go`, `upload_test.go`, `settings_test.go`, `setup_test.go`, the services' tests);
       docs/api/problems.md, ADR-0025 amended. Fails today.
-- [ ] 3. The 409 types, client: a message per type, `setup-required` with a link to /setup (`SyncCard.test.tsx`,
+- [x] 3. The 409 types, client: a message per type, `setup-required` with a link to /setup (`SyncCard.test.tsx`,
       `ImportSection.test.tsx`, `problems.test.ts`). Fails today.
 - [ ] 4. Vanished: a failed run's `vanished` reads as what would have been removed (`SyncCard.test.tsx`). Fails today.
 - [ ] 5. "Schedule saved." goes when a choice changes, also during the save (`ScheduleForm.test.tsx`). Fails today.
