@@ -3690,6 +3690,7 @@ A14a the lint rules, A14b the rest.
 | W2 web sign-in, setup, settings, import, error pages | One failed poll of the settings during a timezone rebuild replaces the card with the error view, which stops the polling; after "Try again" the end of the rebuild isn't noticed, so statistics and the viewer aren't invalidated; a failed background refetch also drops an unsaved guest access or schedule form (`web/src/features/settings/SettingsPage.tsx:77`, `TimezoneCard.tsx:45`) | minor | 35 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | Between the sign-in's success and the setup check the form is enabled again with the password filled, so a second Enter signs in twice and leaves an extra session until it expires (`web/src/features/auth/SignInForm.tsx:50`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W2 web sign-in, setup, settings, import, error pages | A sign-out that fails after the admin has left Settings › Account (it can wait up to 30 s for the writer) says so nowhere: the error lives in the card, though ADR-0015 has the app say that it failed; the admin view staying is the only hint (`web/src/features/settings/AccountCard.tsx:28`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 9's review, needs verification) |
+| W2 web sign-in, setup, settings, import, error pages | A second sign-in while the role is already the admin's (a second Enter, the finding above) drops every cached answer, but the role's object stays the same, so mounted views don't ask again: skeletons stay until something else renders, on / at most a minute (`web/src/api/session.ts`, `switchRole`) | minor | 40 | deferred: becomes a GitHub issue in R1 (found in PR 9's re-review, needs verification) |
 | W3a web overview | The heatmap tooltip stays on the hovered day while arrow keys move focus | minor | 70 | `fix/web-views` (10) |
 | W3a web overview | The custom range's error message isn't linked to its fields (aria) | minor | 45 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | W3b web top lists, styles, e2e config | The top-25 dialog closes when a press starts inside it and ends over the scrim (drag-selecting a name, dragging the scrollbar): the click lands on the `<dialog>` and counts as a scrim click (`web/src/features/home/TopModal.tsx:122`) | minor | 60 | `fix/web-views` (10) |
@@ -4828,10 +4829,29 @@ Slices (each one: failing test, fix, whole web suite and `make check`, commit):
 - [x] 9. From the review (55, older; guest visibility, ADR-0012): a guest's page kept charts it had asked for while another tab of
       the same browser was signed in, hidden artists included. The statistics are dropped when what the viewer may use changes
       (owner, 2026-12-23; not by polling the session). A new day alone drops nothing (`staleSession.test.tsx`; failed before).
+- [x] 10. From the re-review: slice 8's checks replaced a settings page's error, and its Try again, every minute (50); only the
+      overview, which shows no such error, asks again now. And slice 9 had hidden slice 8's drop from its test (85): the test
+      triggers the session's check alone and fails without the drop (`staleSession.test.tsx`).
 
 Same-line deferred findings: none is on a line this PR changes (question 48's rule).
 
 Docs: docs/architecture.md (the web client's session handling).
+
+Review (2026-12-23):
+
+- **Areas and passes:** `/code-review` (high) and `/security-review` on the diff at slice 7, no finding from either; one fresh
+  `bug-reviewer` for the web client's session handling, sign-in and upload (ADRs 0005, 0012, 0014, 0015, 0025). Slice 9 counts
+  as a security fix (owner), so another `/security-review` (no vulnerability) and a fresh re-review followed. Both
+  manifests are complete. Slice 10's fixes are minor: no third pass (ADR-0023).
+- **Findings:** 7, all minor. **Fixed:** 4, in slices 8 to 10, each with a test that failed before.
+- **Deferred:** 2, both older and below 50, in the findings table (W2: a sign-out that fails after leaving the page; mounted
+  views that don't ask again after a second sign-in).
+- **Dropped:** 1: a large upload's 401 lost to a connection reset (25). Chromium showed the sign-in form in 5 of 5 uploads of
+  300 MB with an ended session. Other browsers weren't tried.
+
+Accepted limits: another tab that signs in and out between two of a guest page's viewer checks (a minute apart, and on focus
+once the last is 30 s old) goes unnoticed, and what that page asked for in between stays until it is asked for again. While
+the server can't be reached, or answers the checks with errors, the page stays as it is.
 
 #### 10. `fix/web-views` (Sonnet)
 

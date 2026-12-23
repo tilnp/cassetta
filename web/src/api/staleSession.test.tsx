@@ -185,21 +185,30 @@ describe("the overview after the session has ended", () => {
   });
 
   // The page showed the admin's answers without knowing the role: the first check failed, the others went through.
-  it("asks again after a failed first check, and drops what was asked for before the answer", async () => {
+  it("asks again within a minute after a failed first check", async () => {
     useAdminAnswers();
     server.use(http.get("/api/session", () => problem(500)));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const client = await openAsAdmin();
       expect(client.getQueryData(sessionKey)).toBeUndefined();
-      client.setQueryData(["stats", "probe"], "the admin's");
       useGuestAnswers();
       await act(() => vi.advanceTimersByTimeAsync(60_000));
       await expectGuestView(client);
-      expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("drops what was asked for before the first answer, when a check had failed", async () => {
+    useAdminAnswers();
+    server.use(http.get("/api/session", () => problem(500)));
+    const client = await openAsAdmin();
+    useGuestAnswers();
+    act(() => {
+      window.dispatchEvent(new Event("visibilitychange")); // asks for the session, not yet for the viewer
+    });
+    await expectGuestView(client);
   });
 
   // Another tab of the same browser signed in and out: this page's role was a guest's all along, but what it asked for in
@@ -263,6 +272,28 @@ describe("the overview after the session has ended", () => {
     }
   });
 });
+
+// A page that shows the failed first check keeps it, and its Try again: a check in the background would replace it.
+it.each(["/setup", "/settings/account"])(
+  "keeps the error at %s until it is retried",
+  async (path) => {
+    server.use(http.get("/api/session", () => problem(500)));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderAt(path);
+      const alert = await screen.findByRole("alert");
+      server.use(http.get("/api/session", () => new Promise<never>(() => undefined)));
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      act(() => {
+        window.dispatchEvent(new Event("visibilitychange"));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(alert).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 // A check still running when the role changes was answered for the old role.
 describe("a session check answered late", () => {
