@@ -32,7 +32,5 @@ test("a deep link serves the app shell, and an unknown route the not-found page"
 test("the server is ready", async ({ request }) => {
   const response = await request.get("/readyz");
   expect(response.status()).toBe(200);
-  const body = await response.json();
-  expect(body).toMatchObject({ status: "ok" });
-  expect(body).toHaveProperty("lastSync"); // null until the sync test has run: the files run in parallel
+  expect(await response.json()).toEqual({ status: "ok", version: expect.any(String) });
 });

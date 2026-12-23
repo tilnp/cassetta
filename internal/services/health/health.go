@@ -13,16 +13,9 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
-// LastSync is the latest finished sync that wasn't skipped.
-type LastSync struct {
-	At time.Time
-	OK bool
-}
-
 // Report is the readiness of the server.
 type Report struct {
-	Ready    bool
-	LastSync *LastSync // nil before the first sync
+	Ready bool
 }
 
 // DefaultTimeout bounds one readiness check, well inside Docker's HEALTHCHECK timeout.
@@ -57,9 +50,9 @@ func (s *Service) Hold() (release func()) {
 	return sync.OnceFunc(func() { s.holds.Add(-1) })
 }
 
-// Ready reports whether no startup job holds readiness, the database answers and its migrations match the binary,
-// and the latest finished sync that wasn't skipped: ListenBrainz's state never makes the server unready. The
-// reason for a failure goes to the log only; the response says nothing but the status.
+// Ready reports whether no startup job holds readiness, the database answers and its migrations match the binary.
+// ListenBrainz's state never makes the server unready. The reason for a failure goes to the log only; the response says
+// nothing but the status.
 func (s *Service) Ready(ctx context.Context) Report {
 	ctx, cancel := context.WithTimeout(ctx, s.Timeout)
 	defer cancel()
@@ -67,16 +60,7 @@ func (s *Service) Ready(ctx context.Context) Report {
 		s.logger.LogAttrs(ctx, slog.LevelWarn, "not ready", slog.String("err", err.Error()))
 		return Report{Ready: false}
 	}
-	run, found, err := s.store.LastSync(ctx)
-	if err != nil {
-		s.logger.LogAttrs(ctx, slog.LevelWarn, "not ready", slog.String("err", err.Error()))
-		return Report{Ready: false}
-	}
-	rep := Report{Ready: true}
-	if found {
-		rep.LastSync = &LastSync{At: run.FinishedAt, OK: run.Status == persistence.SyncOK}
-	}
-	return rep
+	return Report{Ready: true}
 }
 
 func (s *Service) check(ctx context.Context) error {

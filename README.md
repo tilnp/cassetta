@@ -180,9 +180,8 @@ period. Both fetch everything first and swap it in at once; if more than 10 list
 disappear (an outage answering empty pages), nothing changes and the run fails as `vanishedGuard`. ListenBrainz
 asks clients not to page through whole histories, so a full sync is never scheduled: run it rarely. Manual syncs
 are rate-limited (5, then 1 per 10 minutes); one that finds another job running (an import, another sync) is
-refused with 409 without counting against the limit. `/readyz` shows the last sync's time and result, and a failed
-sync never makes the server unready. The server only ever connects to `api.listenbrainz.org` over HTTPS
-([ADR-0017](docs/adr/0017-sync.md), [ADR-0020](docs/adr/0020-security-baseline.md)).
+refused with 409 without counting against the limit. The settings page lists the latest syncs; a failed one
+never makes the server unready. The server only ever connects to `api.listenbrainz.org` over HTTPS ([ADR-0017](docs/adr/0017-sync.md), [ADR-0020](docs/adr/0020-security-baseline.md)).
 
 ### Statistics
 

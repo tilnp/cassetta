@@ -269,8 +269,8 @@ cancellation while the client is still there stays a 500.
 - Syncs run as background jobs under the job lock: `POST /api/syncs` starts one (manual, rate-limited), the
   scheduler the incremental ones (a run that finds the lock taken is recorded as skipped). Before it listens,
   `serve` fails the runs a crash left running as interrupted and clears their staging; on shutdown it stops the
-  scheduler and interrupts a running sync before the database closes. `/readyz` reports the last sync, never
-  ListenBrainz itself (ADR-0021).
+  scheduler and interrupts a running sync before the database closes. `/readyz` says nothing about
+  ListenBrainz or the syncs (ADR-0021).
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
   base URLs can point at the fake servers and that has `fake-lb`, the fake ListenBrainz server (ADR-0020).
 - Docker (`Dockerfile`): a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the

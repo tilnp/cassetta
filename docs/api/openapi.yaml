@@ -59,7 +59,7 @@ paths:
       summary: Readiness
       description: |
         200 when the database answers and its migration version matches the binary's; otherwise 503 with the same
-        body (not a problem). ListenBrainz is never checked: a failed sync shows in lastSync.ok, not as downtime.
+        body (not a problem). ListenBrainz is never checked: a failed sync is no downtime, and only the admin sees it.
       security: []
       responses:
         "200":
@@ -861,7 +861,7 @@ components:
     Readiness:
       type: object
       additionalProperties: false
-      required: [status, version, lastSync]
+      required: [status, version]
       properties:
         status:
           type: string
@@ -869,21 +869,6 @@ components:
         version:
           type: string
           description: Build version ("dev" for local builds).
-        lastSync:
-          description: The latest finished sync that wasn't skipped; null before the first.
-          oneOf:
-            - $ref: "#/components/schemas/LastSync"
-            - type: "null"
-    LastSync:
-      type: object
-      additionalProperties: false
-      required: [at, ok]
-      properties:
-        at:
-          type: string
-          format: date-time
-        ok:
-          type: boolean
     Session:
       type: object
       additionalProperties: false

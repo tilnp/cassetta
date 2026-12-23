@@ -103,36 +103,6 @@ func (q *Queries) FinishSyncRun(ctx context.Context, arg FinishSyncRunParams) (i
 	return result.RowsAffected()
 }
 
-const lastSync = `-- name: LastSync :one
-SELECT id, account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
-  lb_count, local_count, error
-FROM sync_runs WHERE status IN ('ok', 'failed') ORDER BY id DESC LIMIT 1
-`
-
-// Runs come one at a time, so the highest id finished last; by finished_at, a run made while the host clock was ahead
-// would hide the ones after it.
-func (q *Queries) LastSync(ctx context.Context) (SyncRun, error) {
-	row := q.db.QueryRowContext(ctx, lastSync)
-	var i SyncRun
-	err := row.Scan(
-		&i.ID,
-		&i.AccountID,
-		&i.Mode,
-		&i.Status,
-		&i.StartedAt,
-		&i.FinishedAt,
-		&i.Fetched,
-		&i.Inserted,
-		&i.Updated,
-		&i.Vanished,
-		&i.Rejected,
-		&i.LbCount,
-		&i.LocalCount,
-		&i.Error,
-	)
-	return i, err
-}
-
 const newestCoveredListenedAt = `-- name: NewestCoveredListenedAt :one
 SELECT l.listened_at FROM listens l
 WHERE l.account_id = ?1 AND l.listened_at <= ?2

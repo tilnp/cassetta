@@ -1,6 +1,7 @@
 # 0021. Health checks
 
-- **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-startup-jobs))
+- **Status:** Accepted; amended 2026-12-07 (see [Amendment](#amendment-2026-12-07-startup-jobs)) and
+  2026-12-23 (see [Amendment](#amendment-2026-12-23-no-lastsync))
 - **Date:** 2026-12-04
 
 ## Context
@@ -29,3 +30,9 @@ is not an outage of Cassetta: the stats still work from the local database.
 A startup job that the stats depend on holds readiness: `/readyz` answers 503 until it is done. The first is the
 rebuild of `local_ts` when the binary's rules for the configured zone differ from the stored ones (ADR-0014). The
 reason goes to the log ("a startup job is running"), never to the response.
+
+## Amendment (2026-12-23): no `lastSync`
+
+Owner decision (R1): both endpoints return exactly `status` and `version`. Anyone can read them, and when the owner's syncs run
+and whether they succeed is no one else's concern. A failed sync shows only in the admin UI. A monitor that read `lastSync`
+has to drop it.

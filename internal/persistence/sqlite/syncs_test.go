@@ -79,14 +79,10 @@ func TestSyncRunFailed(t *testing.T) {
 	}
 }
 
-// A skipped run is finished at once; the list is newest first and bounded; LastSync ignores skipped and running
-// runs.
-func TestSyncRunsListAndLastSync(t *testing.T) {
+// A skipped run is finished at once; the list is newest first and bounded.
+func TestSyncRunsList(t *testing.T) {
 	ctx := t.Context()
 	s := migratedStore(t)
-	if _, found, err := s.LastSync(ctx); err != nil || found {
-		t.Fatalf("LastSync before any run: found %v, %v", found, err)
-	}
 	a, _ := s.CreateAccount(ctx, "rob", true, time.Unix(1, 0))
 	ok, _ := s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncRunning, time.Unix(100, 0))
 	if err := s.FinishSyncRun(ctx, ok, persistence.SyncOK, "", persistence.SyncCounts{}, nil, time.Unix(110, 0)); err != nil {
@@ -105,10 +101,6 @@ func TestSyncRunsListAndLastSync(t *testing.T) {
 	sk, _ := s.SyncRun(ctx, skipped)
 	if sk.Status != persistence.SyncSkipped || !sk.FinishedAt.Equal(time.Unix(300, 0)) {
 		t.Fatalf("skipped run %+v", sk)
-	}
-	last, found, err := s.LastSync(ctx)
-	if err != nil || !found || last.ID != failed {
-		t.Fatalf("LastSync = %+v, %v, %v; want the failed run", last, found, err)
 	}
 	list, err := s.SyncRuns(ctx, a.ID, 3)
 	if err != nil {
@@ -132,35 +124,6 @@ func TestSyncRunsListAndLastSync(t *testing.T) {
 	}
 	if r, _ := s.SyncRun(ctx, running); r.Status != persistence.SyncFailed || r.Error != "interrupted" || !r.FinishedAt.Equal(time.Unix(500, 0)) {
 		t.Fatalf("interrupted run %+v", r)
-	}
-	if last, _, _ := s.LastSync(ctx); last.ID != running {
-		t.Fatalf("LastSync after the interruption = %d, want %d", last.ID, running)
-	}
-}
-
-// The latest run is the one that ran last, not the one with the latest time: a run that finished while the host clock was
-// ahead doesn't hide those after the clock was corrected.
-func TestLastSyncAfterTheClockWasSetBack(t *testing.T) {
-	ctx := t.Context()
-	s := migratedStore(t)
-	a, err := s.CreateAccount(ctx, "rob", true, time.Unix(1, 0))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var want int64
-	for _, r := range []struct {
-		at     int64
-		status persistence.SyncStatus
-	}{{9000, persistence.SyncOK}, {100, persistence.SyncFailed}} {
-		if want, err = s.CreateSyncRun(ctx, a.ID, persistence.SyncIncremental, persistence.SyncRunning, time.Unix(r.at, 0)); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.FinishSyncRun(ctx, want, r.status, "", persistence.SyncCounts{}, nil, time.Unix(r.at+10, 0)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if last, found, err := s.LastSync(ctx); err != nil || !found || last.ID != want {
-		t.Fatalf("LastSync = %+v, %v, %v; want run %d, the failed one", last, found, err, want)
 	}
 }
 
