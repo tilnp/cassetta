@@ -24,7 +24,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
-| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 to 7 merged, 8 in review) | #15, #16, #17, #18, #19, #20, #21, #22 |
+| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | PRs 1 to 9 merged, 10 in review | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -3798,7 +3798,7 @@ Done (a PR's closing commit ticks its box):
 - [x] 7. `fix/lint-coverage`, [#21](https://github.com/tilnp/cassetta/pull/21)
 - [x] 8. `fix/sync`, [#22](https://github.com/tilnp/cassetta/pull/22)
 - [x] 9. `fix/web-session`, [#24](https://github.com/tilnp/cassetta/pull/24)
-- [ ] 10. `fix/web-views`
+- [x] 10. `fix/web-views`, [#25](https://github.com/tilnp/cassetta/pull/25)
 
 About 95 to 125 commits in all. `fix/pre-push-gate` comes second, before the other majors, because every later PR
 is pushed through its gate; A PR waiting for
@@ -4867,7 +4867,7 @@ Handoff (2026-12-23):
 - **Open question, since decided** (owner, 2026-12-23; A4 in the findings table): background polls count as session activity; the
   30-day absolute limit (ADR-0015) caps it. No change.
 
-#### 10. `fix/web-views` (`/security-review`: import, what a guest's page asks for)
+#### 10. `fix/web-views` (`/security-review`: import, what a guest's page asks for) — done, [PR #25](https://github.com/tilnp/cassetta/pull/25)
 
 Findings:
 
@@ -4961,7 +4961,7 @@ Handoff (2026-12-23):
 - **Not explained:** one push's `make check` failed in a Go test, while other work ran on the machine; those commits changed no Go code.
   The output kept didn't name the test. The Go suite alone and the next push's whole `make check` passed. If it shows again: keep
   the whole output and name the test.
-- **PR:** opened after this commit; its link comes with the closing one.
+- **PR:** [#25](https://github.com/tilnp/cassetta/pull/25), 23 commits, under the 80 limit.
 - **Next:** the owner's review of this PR; after the merge, run `/graphify . --update`; then R1.
 - **Open question:** 50, what the PWA's service worker may cache. It blocks only the PWA.
 
