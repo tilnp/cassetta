@@ -181,6 +181,22 @@ describe("SyncCard: the manual trigger", () => {
     expect(screen.queryByText("Sync started.")).toBeNull();
   });
 
+  it("says the sync started when the list can't be asked for again", async () => {
+    useSyncs(syncRun({ id: 4 }));
+    server.use(
+      http.post("/api/syncs", () => {
+        server.use(http.get("/api/syncs", () => problem(500)));
+        return HttpResponse.json(syncRun({ id: 5, status: "running", finishedAt: null }), {
+          status: 202,
+        });
+      }),
+    );
+    renderCard();
+    await runs();
+    await userEvent.click(screen.getByRole("button", { name: "Full sync" }));
+    expect(await screen.findByText("Sync started.")).toBeInTheDocument();
+  });
+
   it("says another job is running (409)", async () => {
     useSyncs();
     server.use(http.post("/api/syncs", () => conflict("job-running")));
