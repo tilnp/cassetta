@@ -196,6 +196,28 @@ describe("ImportSection (Settings › Data)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(text);
   });
 
+  // The upload is no query or mutation (XMLHttpRequest), so its 401 needs the same handling as theirs.
+  it("goes to Sign in, to come back, when the session has ended (401)", async () => {
+    server.use(http.post("/api/imports", () => problem(401)));
+    const { client } = renderAt(
+      DATA,
+      <>
+        <AppRoutes />
+        <Where />
+      </>,
+    );
+    await choose();
+    client.setQueryData(["stats", "probe"], "the admin's");
+    await userEvent.click(screen.getByRole("button", { name: "Import" }));
+    const tab = await screen.findByRole("region", { name: "Sign in" });
+    expect(within(tab).getByLabelText("Password")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "address" }).textContent).toBe(
+      "/settings/sign-in?next=%2Fsettings%2Fdata",
+    );
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
+  });
+
   it("asks before importing another user's export, then imports it", async () => {
     const urls: string[] = [];
     server.use(

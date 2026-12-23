@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import type { Schemas } from "./client";
-import { call } from "./errors";
+import { ApiError, call } from "./errors";
 import { useApi } from "./hooks";
 
 export const sessionKey = ["session"] as const;
@@ -34,6 +34,16 @@ export function useIsAdmin(): boolean {
 export function switchRole(client: QueryClient, session: Schemas["Session"]) {
   client.setQueryData(sessionKey, session);
   client.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+}
+
+// endSessionOn401: a 401 from any request means the admin session has ended on the server (idle timeout, a password
+// change, a sign-out elsewhere). The cached role becomes guest, so the app shows the guest view and the sign-in page
+// instead of a stale admin view, and every other cached answer (charts with hidden artists, the viewer's kinds) is
+// dropped. The query client calls it for every query and mutation; a request outside them (the upload) calls it itself.
+export function endSessionOn401(client: QueryClient, error: unknown) {
+  if (!(error instanceof ApiError) || error.status !== 401) return;
+  if (client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin")
+    switchRole(client, { role: "guest" });
 }
 
 export function useLogin() {

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
@@ -5,7 +6,7 @@ import type { Schemas } from "../../api/client";
 import { ApiError } from "../../api/errors";
 import { useImportJob } from "../../api/imports";
 import { genericFailure } from "../../api/messages";
-import { useIsAdmin } from "../../api/session";
+import { endSessionOn401, useIsAdmin } from "../../api/session";
 import { fieldErrors } from "../../api/problems";
 import { MAX_UPLOAD_BYTES, uploadExport, type Upload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
@@ -185,6 +186,7 @@ export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
   const jobId = raw !== null && /^[1-9]\d{0,17}$/.test(raw) ? Number(raw) : undefined;
   const job = useImportJob(jobId, pollMs);
   const admin = useIsAdmin();
+  const client = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -215,6 +217,7 @@ export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
       if (mounted.current)
         void navigate({ search: `?job=${String(started.id)}` }, { replace: true });
     } catch (e) {
+      endSessionOn401(client, e);
       if (mounted.current && !(e instanceof DOMException && e.name === "AbortError")) setError(e);
     } finally {
       upload.current = null;
