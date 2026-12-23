@@ -4548,7 +4548,7 @@ Slices (each test fails first, unless it says otherwise):
 - [x] 3. The same version and an older one still start, the older one migrated
       (`TestServeStartsOnTheSameAndAnOlderSchema`). Passes before too.
 - [x] 4. Reproduced: SIGTERM during startup exits 0 (`TestServeStoppedDuringStartupExitsZero`).
-- [ ] 5. Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write
+- [x] 5. Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write
       the IPv4 form (`TestIPv4MappedTrustedProxiesAreRefused`).
 - [ ] 6. A sign-out whose cookie names no session never waits for the writer
       (`TestLogoutOfAnUnknownTokenDoesntWaitForTheWriter`).

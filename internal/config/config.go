@@ -211,6 +211,11 @@ func (l *loader) trustedProxies() []netip.Prefix {
 			l.fail(from, fmt.Sprintf("entry %d must be a CIDR such as 10.0.0.0/8 (no host bits set)", i+1))
 			return nil
 		}
+		if p.Addr().Is4In6() { // it would match nothing: client addresses are compared unmapped (ADR-0015)
+			l.fail(from, fmt.Sprintf("entry %d is an IPv4-mapped IPv6 prefix: write its IPv4 form, 10.0.0.0/8 instead of "+
+				"::ffff:10.0.0.0/104", i+1))
+			return nil
+		}
 		out = append(out, p)
 	}
 	return out

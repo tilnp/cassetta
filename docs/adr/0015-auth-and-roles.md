@@ -102,7 +102,8 @@ The decision above left the parameters open. M4 fixes them; each is checked by a
   mitigation is rate limiting of `POST /api/session` at the reverse proxy; no slot is reserved in the server.
 - **Client IP:** the peer address; only when the peer is in `CASSETTA_TRUSTED_PROXIES`, the rightmost
   `X-Forwarded-For` entry that is not a trusted proxy (all `X-Forwarded-For` headers in order). A malformed entry ends
-  the walk at the last trusted hop.
+  the walk at the last trusted hop. Addresses are compared unmapped, so an IPv4-mapped IPv6 prefix in the variable
+  (`::ffff:10.0.0.0/104`) would match nothing: `serve` refuses it at startup and says to write the IPv4 form (2026-12-23).
 - **Roles in the API:** the spec's top-level `security` is the admin session, so an operation that declares nothing is
   admin-only. A public operation declares `security: []`; one that serves guests and the admin differently declares
   `[{}, {session: []}]`. The API refuses an admin-only operation without a valid session with 401 before validating
