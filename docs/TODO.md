@@ -4558,7 +4558,7 @@ Slices (each test fails first, unless it says otherwise):
       `TestServerStopsWhileASignOutWaits`).
 - [x] 9. A sign-in's session writes share one such wait (`TestALoginWaitingForTheWriter`).
 - [x] 10. Reproduced: the saves of the schedule and the guest access (`TestSavesWaitingForTheWriter`).
-- [ ] 11. `docs/deploy.md` with an upgrading section: stop, copy the database (with `cassetta.db-wal` if it is there),
+- [x] 11. `docs/deploy.md` with an upgrading section: stop, copy the database (with `cassetta.db-wal` if it is there),
       upgrade; going back means the old image with that copy (ADR-0029). R1 writes the rest. Done when README links to it
       and every command has been run once on a throwaway volume.
 
@@ -4728,7 +4728,7 @@ Planning only (owner, 2026-12-18): sliced when it starts, after the iteration 1 
       checks.
 - [ ] **License** (the owner's decision): choose and add a `LICENSE` before the repo goes public. The code adapted
       from Koito is MIT and keeps its notice; license headers or a `NOTICE` file if the chosen license needs them.
-- [ ] **Docs for users.** README rewrite (what it is, screenshots, quick start); `docs/deploy.md` (a Docker and
+- [ ] **Docs for users.** README rewrite (what it is, screenshots, quick start); `docs/deploy.md` (upgrading is there since `fix/startup-config`; add a Docker and
       compose example, reverse proxy including Nginx Proxy Manager, environment variables, backups, upgrades);
       `docs/testing.md` (`make check`, e2e, `make docker-test`); `CONTRIBUTING.md`; `SECURITY.md` (how to report a
       vulnerability).
