@@ -128,7 +128,7 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
 - [ ] 2. The pre-push gate, tests in `prepush_test.go` and `make hooks-bash32`:
   - [x] 2a. It runs in a process group of its own; the hook ends what is left of it when `make check` has exited, or on a
         signal, and returns its status. Done when a leftover child is gone and the push ends within seconds.
-  - [ ] 2b. It keeps the full log of a failed run, the newest ten, and prints its path. Done when the log holds the whole output
+  - [x] 2b. It keeps the full log of a failed run, the newest ten, and prints its path. Done when the log holds the whole output
         and no leftover process can hold the push up.
 - [ ] 3. The fixed sleeps in `services/auth` and `services/settings` ([#60](https://github.com/tilnp/cassetta/issues/60)) become a real signal
       (`testing/synctest`). Done when 200 of 200 runs under load are green.

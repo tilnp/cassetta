@@ -4,13 +4,16 @@ package buildtest
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -215,8 +218,18 @@ func (p *prePush) makeDirs(t *testing.T) []string {
 	return dirs
 }
 
+// logs are the logs of failed runs that the hook kept, oldest first.
+func (p *prePush) logs(t *testing.T) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(p.cache, "cassetta", "logs", "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
 // assertCleanedUp: every make call ran in a worktree under the user's cache directory, and no worktree or temporary
-// directory is left. Never the checkout, and never the temp directory: npm puts the node_modules/.bin of every parent
+// directory is left, only the logs of failed runs. Never the checkout, and never the temp directory: npm puts the node_modules/.bin of every parent
 // directory first on PATH, so in the world-writable /tmp another user's /tmp/node_modules/.bin/node would run.
 func (p *prePush) assertCleanedUp(t *testing.T) {
 	t.Helper()
@@ -227,9 +240,17 @@ func (p *prePush) assertCleanedUp(t *testing.T) {
 		}
 	}
 	for _, dir := range []string{p.tmp, worktrees} {
-		if left, err := os.ReadDir(dir); (err != nil && !os.IsNotExist(err)) || len(left) > 0 {
+		left, err := os.ReadDir(dir)
+		if dir == worktrees {
+			left = slices.DeleteFunc(left, func(e os.DirEntry) bool { return e.Name() == "logs" })
+		}
+		if (err != nil && !os.IsNotExist(err)) || len(left) > 0 {
 			t.Errorf("left in %s: %v (%v)", dir, left, err)
 		}
+	}
+	// git's own directory of each worktree, which also holds the running gate's log.
+	if left, err := os.ReadDir(filepath.Join(p.repo, ".git", "worktrees")); (err != nil && !os.IsNotExist(err)) || len(left) > 0 {
+		t.Errorf("left in .git/worktrees: %v (%v)", left, err)
 	}
 	cmd := exec.CommandContext(t.Context(), "git", "-C", p.repo, "worktree", "list", "--porcelain")
 	cmd.Env = isolatedEnv()
@@ -318,8 +339,26 @@ func TestPrePushChecksThePushedCommits(t *testing.T) {
 type started struct {
 	cmd  *exec.Cmd
 	gate int // the gate's process, which leads a process group of its own
-	out  bytes.Buffer
+	out  output
 	done chan struct{} // closed when it has exited
+}
+
+// output collects what a running process writes.
+type output struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (o *output) Write(p []byte) (int, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.b.Write(p)
+}
+
+func (o *output) String() string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.b.String()
 }
 
 // start runs the hook for a push of main and waits until its make check runs: gate.sh is committed as the gate, after
@@ -580,6 +619,156 @@ func TestPrePushPassesASignalOnToTheGate(t *testing.T) {
 			assertGone(t, "the gate's process group", -s.gate)
 			if got, _ := os.ReadFile(out); string(got) != c.out {
 				t.Errorf("the gate wrote %q, want %q", got, c.out)
+			}
+			p.assertCleanedUp(t)
+		})
+	}
+}
+
+// TestPrePushKeepsTheLogOfAFailedRun: a failed check's whole output, stdout and stderr, is kept in a file only its owner
+// can read, and the push says where; a passing check's isn't, nor that of one a signal stopped.
+func TestPrePushKeepsTheLogOfAFailedRun(t *testing.T) {
+	const lines = "i=0; while [ $i -lt 5000 ]; do echo out $i; echo err $i >&2; i=$((i+1)); done\n"
+	var want strings.Builder
+	for i := range 5000 {
+		fmt.Fprintf(&want, "out %d\nerr %d\n", i, i)
+	}
+	t.Run("failed", func(t *testing.T) {
+		p := newPrePush(t)
+		p.commit(t, "gate", map[string]string{"gate.sh": lines + "exit 3\n"})
+		out, err := p.push(t, "main")
+		if err == nil {
+			t.Fatalf("the push went out:\n%s", out)
+		}
+		logs := p.logs(t)
+		if len(logs) != 1 {
+			t.Fatalf("logs %v, want one", logs)
+		}
+		data, err := os.ReadFile(logs[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != want.String() {
+			t.Errorf("the log has %d bytes, want the gate's %d", len(data), want.Len())
+		}
+		if !strings.Contains(out, want.String()) || !strings.Contains(out, logs[0]) {
+			t.Errorf("the push's output lacks the gate's or the log's path %s; it ends:\n%s", logs[0], out[max(0, len(out)-400):])
+		}
+		tip := strings.TrimSpace(gitOut(t, p.repo, "rev-parse", "--short", "HEAD"))
+		if name := filepath.Base(logs[0]); !strings.HasPrefix(name, "pre-push-2") || !strings.Contains(name, "Z-"+tip+"-") {
+			t.Errorf("the log's name %s lacks the time or the commit %s", name, tip)
+		}
+		if info, err := os.Stat(logs[0]); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("the log's mode: %v (%v), want 0600", info.Mode(), err)
+		}
+		p.assertCleanedUp(t)
+	})
+	t.Run("passed", func(t *testing.T) {
+		p := newPrePush(t)
+		p.commit(t, "gate", map[string]string{"gate.sh": lines})
+		out, err := p.push(t, "main")
+		if err != nil || !strings.Contains(out, want.String()) {
+			t.Fatalf("push: %v, %d bytes of output", err, len(out))
+		}
+		if logs := p.logs(t); len(logs) != 0 {
+			t.Errorf("logs %v, want none", logs)
+		}
+		p.assertCleanedUp(t)
+	})
+	t.Run("a signal", func(t *testing.T) {
+		p := newPrePush(t)
+		s := p.start(t, "echo running\nexec sleep 60")
+		s.signal(t, syscall.SIGINT)
+		if got := s.wait(t); got != 130 {
+			t.Errorf("exit code %d, want 130", got)
+		}
+		if logs := p.logs(t); len(logs) != 0 {
+			t.Errorf("logs %v, want none", logs)
+		}
+		p.assertCleanedUp(t)
+	})
+}
+
+// TestPrePushShowsTheOutputAsItComes: a run takes minutes, so its output isn't held back for the log.
+func TestPrePushShowsTheOutputAsItComes(t *testing.T) {
+	p := newPrePush(t)
+	release := p.calls + ".release"
+	s := p.start(t, "echo first line\nwhile [ ! -e '"+release+"' ]; do sleep 0.05; done")
+	for deadline := time.Now().Add(20 * time.Second); !strings.Contains(s.out.String(), "first line"); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the running gate's output isn't shown:\n%s", s.out.String())
+		}
+	}
+	if err := os.WriteFile(release, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.wait(t); got != 0 {
+		t.Errorf("exit code %d, want 0\n%s", got, s.out.String())
+	}
+	p.assertCleanedUp(t)
+}
+
+// TestPrePushKeepsTheNewestTenLogs: old logs go, other files in the directory stay.
+func TestPrePushKeepsTheNewestTenLogs(t *testing.T) {
+	p := newPrePush(t)
+	dir := filepath.Join("cassetta", "logs")
+	for i := range 12 {
+		writeIn(t, p.cache, filepath.Join(dir, fmt.Sprintf("pre-push-202501%02dT000000Z-abc-1.log", i+1)), []byte("x\n"))
+	}
+	writeIn(t, p.cache, filepath.Join(dir, "notes.txt"), []byte("x\n"))
+	p.commit(t, "break", map[string]string{"BROKEN": "x\n"})
+	if out, err := p.push(t, "main"); err == nil {
+		t.Fatalf("the push went out:\n%s", out)
+	}
+	logs := p.logs(t)
+	if len(logs) != 11 || filepath.Base(logs[0]) != "notes.txt" || filepath.Base(logs[1]) != "pre-push-20250104T000000Z-abc-1.log" ||
+		strings.Contains(logs[10], "-2025") {
+		t.Errorf("logs %v, want the notes, the newest nine of the old ones and the new one", logs)
+	}
+}
+
+// TestPrePushWithoutALog: a log that can't be written or kept changes nothing about the push.
+func TestPrePushWithoutALog(t *testing.T) {
+	for name, broken := range map[string]func(t *testing.T, p *prePush){
+		"can't be kept": func(t *testing.T, p *prePush) { // a file where the directory should be
+			writeIn(t, p.cache, filepath.Join("cassetta", "logs"), []byte("x\n"))
+		},
+		"can't be written": func(t *testing.T, p *prePush) { // as tee on a full disk: it goes on and fails at the end
+			stub := "#!/bin/sh\ncat\nexit 1\n"
+			if err := os.WriteFile(filepath.Join(filepath.Dir(p.calls), "tee"), []byte(stub), 0o700); err != nil { //nolint:gosec // an executable test stub
+				t.Fatal(err)
+			}
+		},
+	} {
+		for _, want := range []int{0, 7} {
+			t.Run(fmt.Sprintf("%s, the gate exits %d", name, want), func(t *testing.T) {
+				p := newPrePush(t)
+				broken(t, p)
+				s := p.start(t, "echo the gate ran\nexit "+strconv.Itoa(want))
+				if got := s.wait(t); got != want || !strings.Contains(s.out.String(), "the gate ran") {
+					t.Errorf("exit code %d, want %d\n%s", got, want, s.out.String())
+				}
+				p.assertCleanedUp(t)
+			})
+		}
+	}
+}
+
+// TestPrePushDoesntWaitForAnOutputHeldOpen: a process that left the gate's group isn't ended with it, and may hold the output
+// open; the log and the push don't wait for it.
+func TestPrePushDoesntWaitForAnOutputHeldOpen(t *testing.T) {
+	for _, want := range []int{0, 7} {
+		t.Run(fmt.Sprintf("the gate exits %d", want), func(t *testing.T) {
+			p := newPrePush(t)
+			left := p.calls + ".left"
+			start := time.Now()
+			s := p.start(t, "bash -c 'set -m; sleep 60 & echo $! > \"$0\"' '"+left+"'\necho the gate ran\nexit "+strconv.Itoa(want))
+			t.Cleanup(func() { _ = syscall.Kill(pidIn(t, left), syscall.SIGKILL) })
+			if got := s.wait(t); got != want || !strings.Contains(s.out.String(), "the gate ran") {
+				t.Errorf("exit code %d, want %d\n%s", got, want, s.out.String())
+			}
+			if took := time.Since(start); took > 10*time.Second {
+				t.Errorf("the push took %v", took)
 			}
 			p.assertCleanedUp(t)
 		})
