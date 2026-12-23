@@ -4742,6 +4742,12 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
       which a correction doesn't move. Out of scope, deferred: a session signed in while the clock was ahead (A4 in the
       findings table).
 - [x] 8. Docs closing: ADR-0017 (implemented; the clock rule), the spec's `malformed`, CLAUDE.md's digest.
+- [x] 9. From the review (60, older, on slice 3's own function): a page of more listens than were asked for is `upstream`. Before,
+      a second cut off by one passed for whole, so a full sync could remove its unfetched stored listens, and 16 MiB of tiny
+      elements decoded into gigabytes (`TestWalkRefusesAPageLongerThanAskedFor`, `TestListensOfAnEndlessListUsesBoundedMemory`;
+      both failed before).
+- [x] 10. From the review (80, a test gap): the clock stepped back by seconds during a run doesn't run its time twice
+      (`TestSchedulerRunsAScheduledTimeOnceWhenSetBackDuringTheRun`; fails without the skip). Test only.
 
 Same-line deferred findings: none of A9's or A10's is on a line this PR changes (question 48's rule).
 
