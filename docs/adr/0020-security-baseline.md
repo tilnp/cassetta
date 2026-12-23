@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-08 for M6 (see
   [Amendment](#amendment-2026-12-08-outbound-http-and-the-e2e-fake)) and 2026-12-22 (see
-  [Amendment](#amendment-2026-12-22-request-bodies-request-targets-and-the-logged-method))
+  [Amendment](#amendment-2026-12-22-request-bodies-request-targets-and-the-logged-method)) and 2026-12-23 (see
+  [Amendment](#amendment-2026-12-23-statistics-at-a-shutdown))
 - **Date:** 2026-12-04
 
 ## Context
@@ -86,3 +87,8 @@ Owner decisions from the iteration 1 fix phase (`fix/http-core`).
   (`host:port`), which is a 404 problem: Cassetta is no proxy.
 - **The request method in a log line** is one of the nine standard methods, else `other`: a method is any token up to the
   header limit (about 1 MiB), so as sent it would put a client's text into the log.
+
+## Amendment (2026-12-23): statistics at a shutdown
+
+Owner decision (R1): a statistic that waits for a database connection or still runs when the server is told to stop gets a 503 at
+once, as a sign-in, a sign-out and a body still being received do. Its query is ended, so it doesn't use up the shutdown's 8 s.

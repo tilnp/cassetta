@@ -117,7 +117,7 @@ func serve(stderr io.Writer) int {
 	lock := joblock.New(cfg.DataDir)
 	ingestSvc := ingest.NewService(store, logger)
 	periodSvc := period.NewService(store, period.Options{})
-	statsSvc := stats.NewService(store, periodSvc, stats.Options{}) // imports and syncs warm its cache
+	statsSvc := newStats(ctx, store, periodSvc) // imports and syncs warm its cache
 	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
@@ -270,6 +270,11 @@ type services struct {
 	syncs    api.Syncer
 	stats    api.Stats
 	viewer   api.ViewerService
+}
+
+// newStats is the statistics service: once ctx is done, what it hasn't answered yet is refused.
+func newStats(ctx context.Context, store *sqlite.Store, p *period.Service) *stats.Service {
+	return stats.NewService(store, p, stats.Options{Stopping: ctx})
 }
 
 // newHandler wires the services to the HTTP layer: the composition root (ADR-0002). Once ctx is done, the server is

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/auth"
+	"github.com/tilnp/cassetta/internal/services/period"
 )
 
 // startServe runs serve with the current environment until the test stops it; it returns the address and stderr.
@@ -346,5 +348,68 @@ func TestServerStopsWhileASignOutWaits(t *testing.T) {
 	}
 	if r := <-answer; r.status != http.StatusServiceUnavailable || len(r.cookies) != 0 {
 		t.Errorf("the sign-out got %d with %d cookies, want 503 and none", r.status, len(r.cookies))
+	}
+}
+
+// Statistics that wait for the database's read connections don't hold a shutdown up either: a 503 at once.
+func TestServerStopsWhileStatisticsWait(t *testing.T) {
+	db, err := openDB(t.Context(), t.TempDir(), time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	logger := slog.New(slog.DiscardHandler)
+	srv := api.NewHTTPServer(newHandler(ctx, config.Config{}, logger, services{stats: newStats(ctx, store, period.NewService(store, period.Options{}))}), logger)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := make(chan error, 1)
+	go func() { served <- api.Run(ctx, srv, ln, api.ShutdownTimeout) }()
+
+	for range db.Read.Stats().MaxOpenConnections {
+		conn, err := db.Read.Conn(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+	}
+	const requests = 3
+	before := db.Read.Stats().WaitCount
+	answers := make(chan reply, requests)
+	var wg sync.WaitGroup
+	for range requests {
+		wg.Go(func() { // call ends this goroutine when the connection is cut
+			answers <- call(t, http.MethodGet, "http://"+ln.Addr().String()+"/api/stats/totals?timeframe=all-time", "", "")
+		})
+	}
+	for deadline := time.Now().Add(10 * time.Second); db.Read.Stats().WaitCount < before+requests; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the statistics don't wait for a connection")
+		}
+	}
+	start := time.Now()
+	stop()
+	if err := <-served; err != nil {
+		t.Errorf("the server stopped with %v", err)
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("the server took %v to stop", took)
+	}
+	wg.Wait()
+	close(answers)
+	n := 0
+	for r := range answers {
+		n++
+		if r.status != http.StatusServiceUnavailable {
+			t.Errorf("a waiting statistic got %d, want 503", r.status)
+		}
+	}
+	if n != requests {
+		t.Errorf("%d of %d statistics were answered", n, requests)
 	}
 }
