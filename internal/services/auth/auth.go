@@ -169,11 +169,17 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	return nil
 }
 
-// endSession deletes the session of token and reports whether there was one.
+// endSession deletes the session of token and reports whether there was one. It looks the session up first, on the read
+// pool: a token that names none, which anyone can send, never waits for the writer.
 func (s *Service) endSession(ctx context.Context, token string) (bool, error) {
 	h, ok := tokenHash(token)
 	if !ok {
 		return false, nil
+	}
+	if _, err := s.store.SessionByHash(ctx, h); errors.Is(err, errs.ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, err
 	}
 	return s.store.DeleteSession(ctx, h)
 }
