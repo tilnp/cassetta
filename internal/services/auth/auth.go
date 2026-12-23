@@ -47,6 +47,9 @@ type Options struct {
 	Hash   password.Hash    // the admin's password hash; the zero Hash lets nobody in
 	Now    func() time.Time // the clock; time.Now when nil
 	Logger *slog.Logger     // nil discards
+	// Stopping is done once the server is told to stop: a login still waiting for a verification slot is then refused
+	// (503). nil: never.
+	Stopping context.Context
 }
 
 // Service signs the admin in and out and manages sessions.
@@ -60,6 +63,7 @@ type Service struct {
 	credential string        // the SHA-256 of the configured hash, hex
 	slots      chan struct{} // one per verification that may run
 	verifyWait time.Duration
+	stopping   <-chan struct{} // nil: never
 }
 
 // NewService returns the auth service.
@@ -70,6 +74,9 @@ func NewService(store Store, opts Options) *Service {
 		credential: fingerprint(opts.Hash),
 		slots:      make(chan struct{}, maxVerifications),
 		verifyWait: verifyWait,
+	}
+	if opts.Stopping != nil {
+		s.stopping = opts.Stopping.Done()
 	}
 	if s.now == nil {
 		s.now = time.Now

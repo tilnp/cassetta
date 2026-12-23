@@ -19,7 +19,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests) |
-| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue) |
+| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown) |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted (amended: the implementation; one undecodable listen; the follow-up work and the outcome) |
 | [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked; the implementation and review decisions; the outcome and `ANALYZE`) |
