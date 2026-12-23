@@ -3618,7 +3618,7 @@ A14a the lint rules, A14b the rest.
 | A3 HTTP handlers and the auth gate | Two timezone changes that overlap can give one answer with the new zone and the older change's status (`internal/api/settings.go`) | minor | 30 | deferred: becomes a GitHub issue in R1 (needs verification) |
 | A14b build, hooks, image, test helpers | Nothing checks `web/src/api/schema.d.ts` against the spec, though ADR-0004 says a stale generated file fails the gate | minor | 95 | **dropped, a false positive:** `web/src/api/schema.test.ts` does, since 2026-12-12; seen to fail on a changed spec in `fix/lint-coverage` (7) |
 | A14b build, hooks, image, test helpers | `TestPrePushCleansUpAfterASignal/INT_then_INT` fails when two gates run at the same time ("calls.cleaning" doesn't appear in time); alone it passes (`internal/buildtest`) | minor | 60 | deferred: becomes a GitHub issue in R1 |
-| A4 auth, passwords, sessions | none | — | — | — |
+| A4 auth, passwords, sessions | A session signed in while the host clock was ahead stays valid longer than 7 days idle or 30 days by as much as the clock was ahead, once it is corrected: its stored times lie in the future (`internal/services/auth/auth.go:168`, `:181`) | minor | 35 | deferred: becomes a GitHub issue in R1 (found in PR 8's pattern search, needs verification) |
 | A5 identity keys, credits, resolution | One listen line under 1 MiB with long `artist_names` and `mbid_mapping.artists` lists costs O(n × m) in the never-split suggestions (measured: 2,000 × 2,000 entries take 1.1 s, four times as long per doubling; minutes at the line limit) and can't be cancelled, while the import holds the job lock and the write transaction; many title feat. parts do the same; a sync response reaches the same code (`internal/domain/credits/credit.go:31`, `:36`; `split.go:81`) Planned in `fix/import-hardening` | major | 80 | `fix/import-hardening` (4) |
 | A5 identity keys, credits, resolution | **Security (guest data exposure):** a guest sees a hidden artist's name in a title whose feat. part has a form `WithoutFeats` doesn't match: fullwidth brackets `（feat. X）`, `( feat. X )`, an unclosed `(feat. X`, a nested or later part `(Remix feat. X)`, no space `feat.X`, a part right after a removed one `(feat. A)feat. X`, a bracketed name `feat. (X)` (`internal/domain/keys/feat.go:11`, `:13`, `:53`; `display.go:14`) **Decided (owner, 2026-12-20): fixed in the shared parser**, so keys and credits change too, still key version 1 (ADR-0010 amendment), in `fix/a5-keys` | major | 70 | `fix/a5-keys` (1) |
 | A5 identity keys, credits, resolution | A title that starts with two feat. parts, each followed by a dash, keeps the second dash: `(feat. X) - (feat. Y) - Song` gets another key than `Song`, and a guest sees `- Song`; **decided (owner, 2026-12-20): fix it, still key version 1 (ADR-0010 amendment)**, in `fix/a5-keys` (`internal/domain/keys/feat.go:128`) | minor | 80 | `fix/a5-keys` (1) |
@@ -4735,8 +4735,13 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
       (`lbsync/scheduler_test.go`, a fake clock). Fails today.
 - [x] 6. The clock set back after a run on the wrong clock: the next scheduled time runs; a step back of seconds doesn't run the
       same one twice (pinned). Fails today.
-- [ ] 7. Pattern search: other strict decodes that one bad element fails, other waits for a stored wall-clock time.
-- [ ] 8. Docs closing: ADR-0017 (implemented; the clock rule), the spec's `malformed`, CLAUDE.md's digest.
+- [x] 7. Pattern search. Found and fixed: `/readyz`'s `lastSync` was the run with the latest `finished_at`, so one that finished
+      while the clock was ahead hid every later run, failed ones too; now the highest id
+      (`TestLastSyncAfterTheClockWasSetBack`, failed before). Other strict decodes read one value (`user.json`,
+      `listen-count`), one listen or our own data. Rate limits, the login backoff and LB's pacing compare `time.Now` values,
+      which a correction doesn't move. Out of scope, deferred: a session signed in while the clock was ahead (A4 in the
+      findings table).
+- [x] 8. Docs closing: ADR-0017 (implemented; the clock rule), the spec's `malformed`, CLAUDE.md's digest.
 
 Same-line deferred findings: none of A9's or A10's is on a line this PR changes (question 48's rule).
 
