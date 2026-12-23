@@ -4652,8 +4652,8 @@ Slices (each test fails first, unless it says otherwise):
       same test).
 - [x] 4. The zone lint: `t.Local()` and `time.Now().Location()` outside `internal/domain/time` are reported; a field, a method
       declaration and a call with arguments of those names are not (`TestCheckZoneLoadingReportsEachUse`).
-- [ ] 5. `sqlc-check` fails for a query file removed or emptied while its generated file stays, and passes again after
-      `make sqlc-gen`, which `make gen` runs (`TestSQLCCheckFailsWhenStale`).
+- [x] 5. `sqlc-check` fails for a query file removed or emptied while its generated file stays, and names that file. The
+      developer deletes it: `make gen` deletes nothing (`TestSQLCCheckFailsWhenStale`).
 - [ ] 6. `web/embed.go` is formatted, linted and vetted, by the pre-commit hook too, and only the top-level `local/` is
       excluded (`TestLintCoversTheWebPackage`).
 - [ ] 7. `schema.d.ts`: the existing test is seen to fail on a spec change; the finding is dropped. No code.
