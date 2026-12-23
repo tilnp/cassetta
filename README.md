@@ -87,7 +87,7 @@ restarting ends every session.
 
 A session lasts 30 days, or until 7 days pass without a request. After 5 failed sign-ins from one address (an IPv6
 /64 counts as one) each attempt waits 1 s, doubling up to 15 minutes; a success resets it, and there is no lockout.
-Behind a reverse proxy, set `CASSETTA_TRUSTED_PROXIES` to the proxy's address so that wait applies per client, not
+Behind a reverse proxy, set `CASSETTA_TRUSTED_PROXIES` to the proxy's address as a CIDR (`10.0.0.1/32`) so that wait applies per client, not
 to everyone through the proxy, and let the proxy pass the `Host` header on (cross-origin requests are refused by
 comparing `Origin` with `Host` when a browser sends no `Sec-Fetch-Site`). At most 2 passwords are checked at once
 for all clients together, so a flood of sign-ins from many addresses can make your own sign-in fail with 503 while
