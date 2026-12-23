@@ -4576,6 +4576,8 @@ Slices (each test fails first, unless it says otherwise):
       as a wait that took too long or a client's hang-up (`TestDo`).
 - [x] 18. From the second re-review: `TestAWriteThatHasTheWriterIsFinished` no longer depends on timing (3 of 480 runs failed
       on a loaded machine): the write itself says when it runs.
+- [x] 19. From the second re-review: a write lock that another process holds for the 5 s of `busy_timeout` gives the generic
+      503, not a 500 (`TestAWriteWaitsForAnotherProcessOnlyAsLongAsItsContext`).
 
 Docs: ADR-0015 (amendment), ADR-0029, the ADR index, CLAUDE.md's digest, `docs/architecture.md`, `docs/deploy.md`, README,
 `.env.example`.
