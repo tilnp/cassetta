@@ -4733,7 +4733,7 @@ Slices (rewritten in the plan check of 2026-12-23; each one: failing test, fix, 
       refuses the swap over the guard (`lbsync/full_test.go`). Test only.
 - [x] 5. The clock set back while the scheduler waits: the hourly check plans again and logs it, and the next scheduled sync runs
       (`lbsync/scheduler_test.go`, a fake clock). Fails today.
-- [ ] 6. The clock set back after a run on the wrong clock: the next scheduled time runs; a step back of seconds doesn't run the
+- [x] 6. The clock set back after a run on the wrong clock: the next scheduled time runs; a step back of seconds doesn't run the
       same one twice (pinned). Fails today.
 - [ ] 7. Pattern search: other strict decodes that one bad element fails, other waits for a stored wall-clock time.
 - [ ] 8. Docs closing: ADR-0017 (implemented; the clock rule), the spec's `malformed`, CLAUDE.md's digest.

@@ -239,6 +239,87 @@ func TestSchedulerPlansAgainAfterTheClockIsSetBack(t *testing.T) {
 	}
 }
 
+// A run that came while the clock was ahead doesn't hold up the runs of the corrected clock (ADR-0017), whether it was
+// corrected while the next run was waited for or during the run itself.
+func TestSchedulerRunsOnAfterARunWithTheClockAhead(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	slot := time.Date(2026, 6, 12, 12, 0, 0, 0, lj)
+	now := time.Date(2026, 6, 10, 9, 15, 0, 0, lj)
+	noon := time.Date(2026, 6, 10, 12, 0, 0, 0, lj)
+	cfg := ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}
+	t.Run("while waiting", func(t *testing.T) {
+		f := newSchedFixture(t, slot.Add(-time.Minute), cfg, time.Hour)
+		f.nextWait(t)
+		f.clock.Advance(slot)
+		f.mustRun(t)
+		f.nextWait(t)
+		f.clock.SetBack(now)
+		f.clock.Advance(now.Add(time.Hour))
+		if at, want := f.nextWait(t), now.Add(2*time.Hour); !at.Equal(want) {
+			t.Fatalf("waits until %v, want %v", at, want)
+		}
+		f.clock.Advance(noon)
+		if at := f.mustRun(t); !at.Equal(noon) {
+			t.Fatalf("ran at %v, want %v", at, noon)
+		}
+	})
+	t.Run("during the run", func(t *testing.T) {
+		clock, ran := newFakeClock(slot.Add(-time.Minute)), make(chan time.Time, 10)
+		first := true
+		sched := NewScheduler(func(context.Context) (ScheduleConfig, error) { return cfg, nil }, func(context.Context) error {
+			ran <- clock.Now()
+			if first {
+				clock.SetBack(now)
+			}
+			first = false
+			return nil
+		}, SchedulerOptions{Clock: clock, MaxWait: 48 * time.Hour})
+		sched.Start()
+		t.Cleanup(sched.Close)
+		f := schedFixture{clock: clock, ran: ran}
+		f.nextWait(t)
+		clock.Advance(slot)
+		f.mustRun(t)
+		if at := f.nextWait(t); !at.Equal(noon) {
+			t.Fatalf("waits until %v, want %v", at, noon)
+		}
+		clock.Advance(noon)
+		if at := f.mustRun(t); !at.Equal(noon) {
+			t.Fatalf("ran at %v, want %v", at, noon)
+		}
+	})
+}
+
+// A clock set back by less than an interval after a run (an NTP step) doesn't run the same scheduled time twice.
+func TestSchedulerRunsAScheduledTimeOnce(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	noon := time.Date(2026, 6, 10, 12, 0, 0, 0, lj)
+	for _, back := range []time.Duration{2 * time.Second, 5 * time.Hour} {
+		t.Run(back.String(), func(t *testing.T) {
+			f := newSchedFixture(t, noon.Add(-time.Minute), ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}, time.Hour)
+			f.nextWait(t)
+			f.clock.Advance(noon)
+			f.mustRun(t)
+			f.nextWait(t)
+			f.clock.SetBack(noon.Add(-back))
+			for now := noon.Add(-back); now.Before(noon.Add(5 * time.Hour)); {
+				now = now.Add(time.Hour)
+				f.clock.Advance(now)
+				f.nextWait(t)
+			}
+			f.noRun(t)
+			evening := noon.Add(6 * time.Hour)
+			f.clock.Advance(evening)
+			if at := f.mustRun(t); !at.Equal(evening) {
+				t.Fatalf("ran at %v, want %v", at, evening)
+			}
+			if log := f.log.String(); strings.Contains(log, "set back") {
+				t.Fatalf("planned again:\n%s", log)
+			}
+		})
+	}
+}
+
 // Without a correction a recheck plans nothing again: one plan is logged per run, and the config isn't read again, so a
 // read that fails then can't lose the run.
 func TestSchedulerRecheckKeepsThePlan(t *testing.T) {
