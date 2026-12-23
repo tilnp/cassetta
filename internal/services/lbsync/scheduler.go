@@ -156,13 +156,15 @@ func (s *Scheduler) plan(last time.Time) plan {
 	return p
 }
 
-// next is cfg's next run by the clock as it is now, after the last one even if the wall clock went back.
+// next is cfg's next run by the clock as it is now, skipping only the scheduled time that already ran (last): a clock
+// set back by a moment doesn't run it twice, and one set back further, after a run while it was ahead, doesn't stop the
+// syncs until it is there again.
 func (s *Scheduler) next(cfg ScheduleConfig, last time.Time) time.Time {
-	from := s.opts.Clock.Now()
-	if from.Before(last) {
-		from = last
+	next := NextRun(s.opts.Clock.Now(), cfg.Zone, cfg.IntervalHours)
+	if next.Equal(last) {
+		return NextRun(last, cfg.Zone, cfg.IntervalHours)
 	}
-	return NextRun(from, cfg.Zone, cfg.IntervalHours)
+	return next
 }
 
 // wait waits until p.next is due (no run is planned when it is zero), reading the clock again at least every MaxWait;
