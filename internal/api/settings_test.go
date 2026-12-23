@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -310,5 +311,40 @@ func TestABodyTheDecoderRejectsNamesTheField(t *testing.T) {
 	}
 	if strings.Contains(log, "600e-2") || strings.Contains(body, "600e-2") {
 		t.Fatalf("the value leaked: %s %s", log, body)
+	}
+}
+
+// rebuildEnds is a settings service and a timezone changer: a change to Asia/Tokyo commits and ends right after Read has
+// read the old zone.
+type rebuildEnds struct {
+	*settings.Service
+	done bool
+}
+
+func (r *rebuildEnds) Read(ctx context.Context) (settings.Settings, error) {
+	st, err := r.Service.Read(ctx)
+	r.done = true
+	return st, err
+}
+
+func (r *rebuildEnds) Start(context.Context, string) error { return nil }
+
+func (r *rebuildEnds) Status() timezone.Status {
+	if r.done {
+		return timezone.Status{State: timezone.StateOK, Zone: "Asia/Tokyo"}
+	}
+	return timezone.Status{State: timezone.StateRunning, Zone: "Asia/Tokyo"}
+}
+
+// An answer never says that a timezone change is done and still names the old zone: the web client asks again only while
+// the change runs, so it would keep the old zone.
+func TestSettingsWhileARebuildEnds(t *testing.T) {
+	_, store := settingsHandler(t)
+	svc := &rebuildEnds{Service: settings.NewService(store)}
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Settings: svc, Timezone: svc})
+	code, body := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
+	if code != http.StatusOK || !strings.Contains(body, `"timezone":"Europe/Ljubljana"`) ||
+		!strings.Contains(body, `"timezoneRebuild":{"state":"running","zone":"Asia/Tokyo"}`) {
+		t.Fatalf("got %d %s, want the old zone with the change still running", code, body)
 	}
 }
