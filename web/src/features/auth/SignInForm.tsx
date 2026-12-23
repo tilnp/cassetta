@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useId, useState, type SubmitEvent } from "react";
 import { useNavigate } from "react-router";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,6 +44,8 @@ export function SignInForm({
   const client = useQueryClient();
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
+  const errorId = useId();
+  const wrong = login.error instanceof ApiError && login.error.status === 401;
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -77,11 +79,13 @@ export function SignInForm({
         autoComplete="current-password"
         required
         value={password}
+        aria-invalid={wrong ? true : undefined}
+        aria-describedby={login.isError ? errorId : undefined}
         onChange={(e) => {
           setPassword(e.target.value);
         }}
       />
-      {login.isError && <FormMessage>{failureText(login.error)}</FormMessage>}
+      {login.isError && <FormMessage id={errorId}>{failureText(login.error)}</FormMessage>}
       <Button type="submit" variant="primary" disabled={login.isPending}>
         {login.isPending ? "Signing in…" : "Sign in"}
       </Button>

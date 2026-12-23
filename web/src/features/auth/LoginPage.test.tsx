@@ -71,6 +71,25 @@ describe("LoginPage", () => {
     expect(screen.getByLabelText("Password")).toHaveValue("");
   });
 
+  it("links the error to the password, marked invalid only when it was wrong", async () => {
+    server.use(http.post("/api/session", () => problem(401)));
+    renderAt("/login");
+    expect(await screen.findByLabelText("Password")).not.toHaveAccessibleDescription();
+    await signIn("nope");
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Password")).toBeInvalid();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Password")).toHaveAccessibleDescription("Wrong password.");
+    server.use(http.post("/api/session", () => problem(503)));
+    await signIn("right");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Password")).toHaveAccessibleDescription(
+        "Cassetta is busy. Try again in a moment.",
+      );
+    });
+    expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
+  });
+
   it("says when to try again after too many attempts", async () => {
     server.use(http.post("/api/session", () => problem(429, { "Retry-After": "12" })));
     renderAt("/login");
