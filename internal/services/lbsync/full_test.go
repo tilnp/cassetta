@@ -170,6 +170,28 @@ func TestSyncSkipsAnUndecodableListen(t *testing.T) {
 	}
 }
 
+// The accepted limit of 2026-12-23 (ADR-0017): a stored listen whose LB copy doesn't decode is, as with any malformed
+// copy, rejected and gone from what was fetched, so a full sync removes it, and its count check holds.
+func TestFullSyncRemovesAStoredListenWithAnUndecodableCopy(t *testing.T) {
+	for kind, bad := range undecodable(2*day, "b", "A") {
+		t.Run(kind, func(t *testing.T) {
+			f := newFixture(t)
+			f.importListens(t, raw(day, "a", "A", "T"), raw(2*day, "b", "A", "T"))
+			f.onLB(raw(day, "a", "A", "T"))
+			f.fake.Add("rob", bad)
+			run := f.sync(t, Request{Mode: persistence.SyncFull})
+			want := map[listen.Reason]int64{listen.ReasonMalformed: 1}
+			if run.Status != persistence.SyncOK || run.Fetched != 2 || run.Vanished != 1 || !maps.Equal(run.Rejected, want) {
+				t.Fatalf("run %+v, want ok, 2 fetched, 1 vanished, rejected %v", run, want)
+			}
+			if got := sqlStrings(t, f.db, "SELECT recording_msid FROM listens"); !slices.Equal(got, []string{"a"}) {
+				t.Fatalf("stored %q", got)
+			}
+			noViolations(t, f)
+		})
+	}
+}
+
 // The listens a sync skips are logged in one line per page: how many are malformed, how many of those are over the size
 // limit, and nothing of theirs. A page without any logs no such line.
 func TestSyncLogsTheSkippedListensPerPage(t *testing.T) {
