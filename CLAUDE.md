@@ -176,7 +176,8 @@ its input exclusions are in `.graphifyignore`.)
 - **Local-only files** go in the gitignored `local/` folder: the working plan (`local/PLAN.md`), machine notes
   (`local/notes.md`), deploy scripts and deploy examples (never committed: everyone has their own setup). Secrets
   only in `.env` (gitignored); `.env.example` holds placeholders.
-- Third-party code (e.g. adapted from Koito, MIT) keeps its license notice.
+- Third-party code keeps its license notice. None is adapted from Koito today; if Koito code is ever adapted, keep its MIT
+  notice and list the files in a NOTICE section.
 
 ## ADR digest
 

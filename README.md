@@ -217,4 +217,4 @@ dashboard reads them at once ([ADR-0013](docs/adr/0013-stats-without-counters.md
 
 ## License
 
-Not decided yet. Code adapted from [Koito](https://github.com/gabehf/Koito) (MIT) keeps its notice.
+MIT. The `LICENSE` file is added before the repository goes public.
