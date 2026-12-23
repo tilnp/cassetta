@@ -510,6 +510,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
     as every button.
   - **Average daily plays** is plays ÷ calendar days (ADR-0014): for all time from the first listen's day to today.
   - The picker drives the top lists only; the stats and the heatmap are always all time.
+- **Refresh** (owner, question 47): an open overview keeps current. The stats, the heatmap and the top lists (the open
+  "Show more" too) are fetched again every 15 minutes while the tab is visible and each time it becomes visible; never
+  while it is hidden. What is shown stays until the new answer arrives, and when none does (View states).
 - **A guest with no timeframes:** when the admin allows guests no overview period (`GET /api/viewer` lists none of
   the overview's kinds), the overview is one empty state, in place of the stats, picker and lists (no empty grid, no
   skeleton of them): the bars icon, "Nothing to show yet", "The owner hasn't made any statistics public." Its

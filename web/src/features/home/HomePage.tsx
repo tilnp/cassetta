@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import type { Schemas } from "../../api/client";
 import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
+import { overviewRefresh } from "../../api/refresh";
 import { useIsAdmin, useSession } from "../../api/session";
 import { useViewer } from "../../api/viewer";
 import { BarsIcon } from "../../components/icons";
@@ -22,22 +23,26 @@ const ALL_TIME = { timeframe: "all-time" } as const;
 
 // useAllTime reads the overview's all-time statistics: the totals, the streaks and days, and (when the viewer may see
 // it) the heatmap. None is asked for unless the viewer may use all time.
+// They are kept current while the page stays open (overviewRefresh).
 function useAllTime(viewer: Schemas["Viewer"] | undefined) {
   const api = useApi();
   const allTime = viewer?.timeframes.includes("all-time") ?? false;
   const totals = useQuery({
     queryKey: ["stats", "totals", ALL_TIME],
     queryFn: () => call(api.GET("/api/stats/totals", { params: { query: ALL_TIME } })),
+    ...overviewRefresh,
     enabled: allTime,
   });
   const streaks = useQuery({
     queryKey: ["stats", "streaks", ALL_TIME],
     queryFn: () => call(api.GET("/api/stats/streaks", { params: { query: ALL_TIME } })),
+    ...overviewRefresh,
     enabled: allTime,
   });
   const heatmap = useQuery({
     queryKey: ["stats", "heatmap", ALL_TIME],
     queryFn: () => call(api.GET("/api/stats/heatmap", { params: { query: ALL_TIME } })),
+    ...overviewRefresh,
     enabled: allTime && (viewer?.heatmap ?? false),
   });
   return { allTime, totals, streaks, heatmap };

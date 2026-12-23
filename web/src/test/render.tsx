@@ -42,3 +42,18 @@ export async function failRefetch(client: QueryClient, key: readonly unknown[]) 
   for (const q of client.getQueryCache().findAll({ queryKey: key, type: "active" }))
     if (q.state.status !== "error") throw new Error(`${JSON.stringify(q.queryKey)} didn't fail`);
 }
+
+// showTab hides the tab or shows it again, as switching to another one does; resetTab leaves it as jsdom has it (visible).
+export function showTab(visible: boolean) {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: visible ? "visible" : "hidden",
+  });
+  act(() => {
+    window.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+
+export function resetTab() {
+  Reflect.deleteProperty(document, "visibilityState");
+}

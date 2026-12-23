@@ -1,11 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { onlineManager, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { act, render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 
 import { importJob, syncRun } from "../test/handlers";
-import { renderAt } from "../test/render";
+import { renderAt, resetTab, showTab } from "../test/render";
 import { server } from "../test/server";
 import { useImportJob } from "./imports";
+import { createQueryClient } from "./query";
+import { overviewRefresh } from "./refresh";
 import { useSyncs } from "./syncs";
 
 // A finished import or sync refetches the statistics, also when it ended before the first poll saw it running.
@@ -54,5 +56,69 @@ describe("statistics refresh", () => {
     runs = [syncRun({ id: 2 }), syncRun({ id: 1 })];
     screen.getByRole("button", { name: "refetch" }).click();
     expect(await screen.findByText("stats: 2")).toBeInTheDocument();
+  });
+});
+
+// Question 47 (owner, 2026-12-20): the overview is asked again when the tab becomes visible and every 15 minutes while it
+// is, never while it is hidden.
+describe("the overview's refresh", () => {
+  let asked: number;
+  const minutes = (n: number) => act(() => vi.advanceTimersByTimeAsync(n * 60_000));
+
+  function Probe() {
+    const q = useQuery({
+      queryKey: ["stats", "probe"],
+      queryFn: () => Promise.resolve(++asked),
+      ...overviewRefresh,
+    });
+    return <p>asked: {q.data}</p>;
+  }
+
+  beforeEach(async () => {
+    asked = 0;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <Probe />
+      </QueryClientProvider>,
+    );
+    await screen.findByText("asked: 1");
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    onlineManager.setOnline(true);
+    resetTab();
+  });
+
+  it("comes every 15 minutes while the tab is visible", async () => {
+    await minutes(14);
+    expect(asked).toBe(1);
+    await minutes(1);
+    expect(asked).toBe(2);
+    await minutes(15);
+    expect(asked).toBe(3);
+  });
+
+  it("comes at once when the tab becomes visible, however short it was hidden", async () => {
+    showTab(false);
+    expect(asked).toBe(1);
+    showTab(true);
+    expect(await screen.findByText("asked: 2")).toBeInTheDocument();
+  });
+
+  it("never comes while the tab is hidden, not on a reconnect either", async () => {
+    showTab(false);
+    await minutes(60);
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    await minutes(1);
+    expect(asked).toBe(1);
+  });
+
+  it("comes on a reconnect while the tab is visible", async () => {
+    await minutes(5);
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+    expect(await screen.findByText("asked: 2")).toBeInTheDocument();
   });
 });
