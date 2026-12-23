@@ -4818,7 +4818,9 @@ Slices (each one: failing test, fix, whole web suite and `make check`, commit):
 - [x] 5. A session check answered late doesn't undo a sign-in or sign-out, nor drop the new session's answers (`staleSession.test.tsx`). Fails after slice 4.
 - [x] 6. `next=/login`, in every spelling the router takes for it, isn't a safe next; after signing in the admin lands on /
       (`web/src/features/auth/next.test.ts`, `LoginPage.test.tsx`). Fails today.
-- [ ] 7. Pattern search; docs/architecture.md.
+- [x] 7. Pattern search, nothing new found: the upload is the only request outside the query client. The other views that a failed
+      background refetch replaces are polled ones: the settings' is the deferred W2 finding, the runs' and the import job's
+      keep polling, recover and hold no input. No other `next` leads back to a form. docs/architecture.md updated.
 
 Same-line deferred findings: none is on a line this PR changes (question 48's rule).
 
