@@ -4561,6 +4561,19 @@ Slices (each test fails first, unless it says otherwise):
 - [x] 11. `docs/deploy.md` with an upgrading section: stop, copy the database (with `cassetta.db-wal` if it is there),
       upgrade; going back means the old image with that copy (ADR-0029). R1 writes the rest. Done when README links to it
       and every command has been run once on a throwaway volume.
+- [x] 12. From the review: the guide compares the copy with the database, and going back moves the newer database aside
+      instead of deleting it (a copy cut off by a full disk, reproduced on a throwaway volume).
+- [x] 13. From the review: the sign-in form's 503 says that Cassetta is busy; it blamed too many sign-ins
+      (`LoginPage.test.tsx`).
+- [x] 14. From the review: a request's write that has the writer runs to its end, so a 503 means that nothing was stored,
+      and a sign-in's session writes are one transaction (`TestAWriteThatHasTheWriterIsFinished`,
+      `TestAFailedLoginKeepsThePreviousSession`, `TestStartSessionReplacesThePreviousOne`).
+- [x] 15. From the review: a sign-out with an expired session never waits for the writer
+      (`TestLogoutOfAnExpiredSessionDoesntWaitForTheWriter`).
+- [x] 16. From the re-review: the limits also bound the wait for SQLite's write lock while another process holds it; it took
+      the 5 s of `busy_timeout` (`TestAWriteWaitsForAnotherProcessOnlyAsLongAsItsContext`).
+- [x] 17. From the re-review: a write that fails for its own reason after its wait has ended is reported as that failure, not
+      as a wait that took too long or a client's hang-up (`TestDo`).
 
 Docs: ADR-0015 (amendment), ADR-0029, the ADR index, CLAUDE.md's digest, `docs/architecture.md`, `docs/deploy.md`, README,
 `.env.example`.
