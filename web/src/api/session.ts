@@ -31,14 +31,17 @@ function useSessionOptions() {
   });
 }
 
-// useSession asks for the session once and, unless it is a guest's, again every minute and when the window regains
+// useSession asks for the session once and, while it is the admin's, again every minute and when the window regains
 // focus, as the viewer is (viewer.ts): most of the overview's requests answer a guest too, so no 401 would tell a page
-// left open that the session has ended.
-export function useSession() {
+// left open that the session has ended. A page that doesn't show a failed first check also asks again while the role is
+// unknown (whileUnknown); on one that does, that would replace the error and its Try again.
+export function useSession({ whileUnknown = false } = {}) {
+  const again = (role: Schemas["Session"]["role"] | undefined) =>
+    role === "admin" || (role === undefined && whileUnknown);
   return useQuery({
     ...useSessionOptions(),
-    refetchInterval: (q) => (q.state.data?.role === "guest" ? false : 60_000),
-    refetchOnWindowFocus: (q) => (q.state.data?.role === "guest" ? false : "always"),
+    refetchInterval: (q) => (again(q.state.data?.role) ? 60_000 : false),
+    refetchOnWindowFocus: (q) => (again(q.state.data?.role) ? "always" : false),
   });
 }
 

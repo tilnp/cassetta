@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router";
 import type { Schemas } from "../../api/client";
 import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
-import { useIsAdmin } from "../../api/session";
+import { useIsAdmin, useSession } from "../../api/session";
 import { useViewer } from "../../api/viewer";
 import { BarsIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
@@ -209,7 +209,7 @@ function NoListens() {
 export function HomePage() {
   const [params] = useSearchParams();
   const viewer = useViewer();
-  const admin = useIsAdmin();
+  const admin = useSession({ whileUnknown: true }).data?.role === "admin"; // no error shows here
   const stats = useAllTime(viewer.data);
 
   // Until the viewer answers, the layout is guessed: the admin always has the heatmap and the six overview kinds, a
