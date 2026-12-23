@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
@@ -26,12 +25,11 @@ type Service struct {
 	store      Store
 	onSchedule func() // see OnScheduleChange
 	stopping   context.Context
-	writerWait time.Duration // boundwait.WriterLimit, shorter in tests
 }
 
 // NewService returns the settings service.
 func NewService(store Store) *Service {
-	return &Service{store: store, writerWait: boundwait.WriterLimit}
+	return &Service{store: store}
 }
 
 // StopWith names the context that is done once the server is told to stop: a save waiting for the database's writer is
@@ -41,7 +39,7 @@ func (s *Service) StopWith(stopping context.Context) { s.stopping = stopping }
 // write runs a save, which waits for the database's writer at most boundwait.WriterLimit, and not once the server is told
 // to stop: then errs.ErrUnavailable, and nothing is stored (ADR-0015).
 func (s *Service) write(ctx context.Context, save func(context.Context) error) error {
-	return boundwait.Write(ctx, s.stopping, s.writerWait, save)
+	return boundwait.Write(ctx, s.stopping, boundwait.WriterLimit, save)
 }
 
 // Settings are what the admin sees on the settings page.

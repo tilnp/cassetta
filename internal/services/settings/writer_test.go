@@ -5,10 +5,12 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
 
@@ -27,65 +29,69 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 		},
 	}
 	ends := []struct {
-		name  string
-		limit time.Duration
-		end   func(hangUp, stop context.CancelFunc)
-		want  error
+		name string
+		end  func(hangUp, stop context.CancelFunc)
+		want error
+		took time.Duration // on the bubble's clock
 	}{
-		{"the limit", 200 * time.Millisecond, func(_, _ context.CancelFunc) {}, errs.ErrUnavailable},
-		{"a shutdown", time.Hour, func(_, stop context.CancelFunc) { stop() }, errs.ErrUnavailable},
-		{"the client hangs up", time.Hour, func(hangUp, _ context.CancelFunc) { hangUp() }, context.Canceled},
+		{"the limit", func(_, _ context.CancelFunc) {}, errs.ErrUnavailable, boundwait.WriterLimit},
+		{"a shutdown", func(_, stop context.CancelFunc) { stop() }, errs.ErrUnavailable, 0},
+		{"the client hangs up", func(hangUp, _ context.CancelFunc) { hangUp() }, context.Canceled, 0},
 	}
 	for name, save := range saves {
 		for _, c := range ends {
 			t.Run(name+"/"+c.name, func(t *testing.T) {
-				store := seededStore(t)
-				before, err := settings.NewService(store).Read(admin(t))
-				if err != nil {
-					t.Fatal(err)
-				}
-				stopping, stop := context.WithCancel(t.Context())
-				defer stop()
-				ctx, hangUp := context.WithCancel(admin(t))
-				defer hangUp()
-				svc := settings.NewService(store)
-				svc.StopWith(stopping)
-				settings.SetWriterWait(svc, c.limit)
-				woken := 0
-				svc.OnScheduleChange(func() { woken++ })
+				synctest.Test(t, func(t *testing.T) {
+					store := seededStore(t)
+					before, err := settings.NewService(store).Read(admin(t))
+					if err != nil {
+						t.Fatal(err)
+					}
+					stopping, stop := context.WithCancel(t.Context())
+					defer stop()
+					ctx, hangUp := context.WithCancel(admin(t))
+					defer hangUp()
+					svc := settings.NewService(store)
+					svc.StopWith(stopping)
+					woken := 0
+					svc.OnScheduleChange(func() { woken++ })
 
-				held, free, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
-				go func() {
-					done <- store.Write(t.Context(), func(persistence.Tx) error { close(held); <-free; return nil })
-				}()
-				<-held
-				saved := make(chan error, 1)
-				go func() { saved <- save(ctx, svc) }()
-				time.Sleep(100 * time.Millisecond) // it waits
-				c.end(hangUp, stop)
-				select {
-				case err := <-saved:
-					if !errors.Is(err, c.want) {
+					held, free, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+					go func() {
+						done <- store.Write(t.Context(), func(persistence.Tx) error { close(held); <-free; return nil })
+					}()
+					<-held
+					saved := make(chan error, 1)
+					go func() { saved <- save(ctx, svc) }()
+					synctest.Wait()
+					select {
+					case err := <-saved:
+						t.Fatalf("the save returned %v without waiting for the writer", err)
+					default:
+					}
+					start := time.Now()
+					c.end(hangUp, stop)
+					if err := <-saved; !errors.Is(err, c.want) {
 						t.Errorf("got %v, want %v", err, c.want)
 					}
+					if took := time.Since(start); took != c.took {
+						t.Errorf("the wait ended after %v, want %v", took, c.took)
+					}
 					close(free)
-				case <-time.After(3 * time.Second):
-					close(free)
-					t.Errorf("the save waited on, then returned %v", <-saved)
-				}
-				if err := <-done; err != nil {
-					t.Fatal(err)
-				}
-				after, err := settings.NewService(store).Read(admin(t))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if !reflect.DeepEqual(before, after) || woken != 0 {
-					t.Errorf("the failed save stored %+v (before: %+v) and woke the scheduler %d times", after, before, woken)
-				}
-				if err := save(admin(t), svc); err != nil {
-					t.Errorf("a second save, with the writer free, failed: %v", err)
-				}
+					if err := <-done; err != nil {
+						t.Fatal(err)
+					}
+					after, err := settings.NewService(store).Read(admin(t))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !reflect.DeepEqual(before, after) || woken != 0 {
+						t.Errorf("the failed save stored %+v (before: %+v) and woke the scheduler %d times", after, before, woken)
+					}
+					if err := save(admin(t), svc); err != nil {
+						t.Errorf("a second save, with the writer free, failed: %v", err)
+					}
+				})
 			})
 		}
 	}
