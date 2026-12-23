@@ -24,7 +24,7 @@ Every feature and task, with its status. Updated in every change that starts, fi
 | M8a | Frontend: app shell, auth, setup, import, admin settings | 1 | done | #11 |
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | review complete, fix phase planned | |
-| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 to 5 merged, 6 in review) | #15, #16, #17, #18, #19, #20 |
+| I1F | Iteration 1 fix phase: 10 fix PRs (planned under "Iteration 1 review") | 1 | in progress (PRs 1 to 7 merged, 8 in review) | #15, #16, #17, #18, #19, #20, #21, #22 |
 | R1 | Release readiness and repo cleanup (planned, not started) | – | todo | |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import, then LB user change | 2 | todo | |
@@ -3787,7 +3787,7 @@ Done (a PR's closing commit ticks its box):
 - [x] 5. `fix/http-core`, [#19](https://github.com/tilnp/cassetta/pull/19)
 - [x] 6. `fix/startup-config`, [#20](https://github.com/tilnp/cassetta/pull/20)
 - [x] 7. `fix/lint-coverage`, [#21](https://github.com/tilnp/cassetta/pull/21)
-- [ ] 8. `fix/sync`
+- [x] 8. `fix/sync`, [#22](https://github.com/tilnp/cassetta/pull/22)
 - [ ] 9. `fix/web-session`
 - [ ] 10. `fix/web-views`
 
@@ -4704,7 +4704,7 @@ Handoff (2026-12-23):
 - **Next:** the owner's review of this PR; then PR 8, `fix/sync`, from `main`.
 - **Open questions:** none.
 
-#### 8. `fix/sync` (`/security-review`: outbound HTTP)
+#### 8. `fix/sync` (`/security-review`: outbound HTTP) — done, [PR #22](https://github.com/tilnp/cassetta/pull/22)
 
 Findings:
 
@@ -4775,6 +4775,7 @@ Handoff (2026-12-23):
 - **Done:** every slice above; both planned findings are closed, and two more of the same causes (`lastSync`, an overlong page).
 - **Behaviour to know about:** a full or range sync that failed on an undecodable listen now succeeds, and removes the stored
   listen it is a copy of, if there is one, within the vanished guard.
+- **PR:** [#22](https://github.com/tilnp/cassetta/pull/22), 12 commits, under the 80 limit. `make check` and `make docker-test` pass.
 - **Next:** the owner's review of this PR; then PR 9, `fix/web-session`, from `main`.
 - **Seen, not fixed here** (another area; proposed as a PR of its own): `TestALoginWaitingForTheWriter` in `services/auth` (PR 6)
   can fail on a busy machine, 6 of 144 runs under load. The test signs in again on a service it has already told to stop, so the
