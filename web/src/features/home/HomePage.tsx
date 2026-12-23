@@ -58,7 +58,8 @@ function Stats({
   streaks,
   heatmap,
 }: Pick<AllTime, "totals" | "streaks"> & { heatmap: boolean }) {
-  const failed = totals.error ?? streaks.error;
+  // Only without an answer yet: a refresh that fails keeps what is shown (QueryView, for the lists).
+  const failed = totals.isLoadingError ? totals.error : streaks.isLoadingError && streaks.error;
   if (failed) {
     return (
       <section aria-labelledby="stats-failed" className="flex flex-col gap-3">
@@ -68,8 +69,8 @@ function Stats({
         <ErrorView
           error={failed}
           onRetry={() => {
-            if (totals.isError) void totals.refetch();
-            if (streaks.isError) void streaks.refetch();
+            if (totals.isLoadingError) void totals.refetch();
+            if (streaks.isLoadingError) void streaks.refetch();
           }}
         />
       </section>
@@ -96,7 +97,7 @@ function Activity({
   today: string;
 }) {
   const id = useId();
-  if (heatmap.isError) {
+  if (heatmap.isLoadingError) {
     return (
       <Card title="Activity" headingId={id} dense>
         <ErrorView error={heatmap.error} onRetry={() => void heatmap.refetch()} />

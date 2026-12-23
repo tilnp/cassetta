@@ -4914,7 +4914,7 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 - [x] 11. The sign-in error is linked to the password field (`LoginPage.test.tsx`), only if the test fails today.
 - [x] 12. The guest access hint: turning off Day removes that period for guests, but a day's activity can still be worked out by
       comparing periods (ADR-0012 amendment of 2026-12-20); docs/design.md (`GuestAccessCard.test.tsx`). Fails today.
-- [ ] 13. A failed background refresh keeps what is shown (`ViewState.test.tsx`, `HomePage.test.tsx`, `SettingsPage.test.tsx`: a
+- [x] 13. A failed background refresh keeps what is shown (`ViewState.test.tsx`, `HomePage.test.tsx`, `SettingsPage.test.tsx`: a
       failed poll during a timezone rebuild). Fails today.
 - [ ] 14. The overview refreshes (question 47): top lists, totals, streaks and heatmap when the tab becomes visible and every 15
       minutes while it is, never while hidden, on a reconnect neither (`HomePage.test.tsx`, `TopList.test.tsx`). Fails today.
