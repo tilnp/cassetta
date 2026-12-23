@@ -4660,6 +4660,8 @@ Slices (each test fails first, unless it says otherwise):
       finding is dropped. No code.
 - [x] 8. Hook test stand-ins end with their test binary: after a SIGKILL of the binary no process of the hook's group is left
       within 10 s (`TestPrePushStandInsEndWithTheTestBinary`).
+- [x] 9. From the review: slice 8's own child process ends when the test that started it is gone; it could have leaked the
+      same way (the same test).
 
 Docs: ADR-0002, -0003 and -0014 (what the checks cover), CLAUDE.md's golangci-lint command.
 
