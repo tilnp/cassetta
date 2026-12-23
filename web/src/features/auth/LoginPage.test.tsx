@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { problem, useSession, useSetup } from "../../test/handlers";
+import { problem, useSession, useSetup, useTotals } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -31,6 +31,19 @@ describe("LoginPage", () => {
     await signIn();
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     expect(body).toEqual({ password: "correct horse battery staple" });
+  });
+
+  it("goes home when next is the sign-in page itself", async () => {
+    useTotals();
+    server.use(
+      http.post("/api/session", () => {
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    renderAt("/login?next=%2Flogin");
+    await signIn();
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
   });
 
   // First-run setup comes first: Settings stays open before setup (so the admin can sign out), but signing in still

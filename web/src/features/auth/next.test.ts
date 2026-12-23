@@ -45,4 +45,20 @@ describe("safeNext", () => {
       expect(safeNext(v)).toBe("/");
     }
   });
+
+  // Signing in at /login?next=/login would lead back to the form: every spelling the router takes for /login.
+  it("goes home for the sign-in page itself", () => {
+    for (const v of [
+      "/login",
+      "/login/",
+      "/Login",
+      "/%6Cogin",
+      "/x/../login",
+      "/login?next=%2Fsettings",
+    ]) {
+      expect(safeNext(v), v).toBe("/");
+    }
+    expect(safeNext("/loginx")).toBe("/loginx");
+    expect(safeNext("/settings/sign-in")).toBe("/settings/sign-in");
+  });
 });
