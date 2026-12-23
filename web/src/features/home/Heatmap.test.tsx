@@ -230,6 +230,20 @@ describe("Heatmap", () => {
     expect(lines()).toEqual(["8 Dec 2025", "1 play"]);
   });
 
+  it("follows the active day under the arrow keys, with the pointer resting on another", async () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    act(() => {
+      grid().focus();
+    });
+    fireEvent.mouseEnter(screen.getByRole("gridcell", { name: "Mon, 8 Dec 2025: 1 play" }));
+    expect(lines()).toEqual(["8 Dec 2025", "1 play"]);
+    await userEvent.keyboard("{ArrowUp}");
+    expect(active()).toHaveAccessibleName("Sat, 12 Dec 2026: no plays");
+    expect(lines()).toEqual(["12 Dec 2026", "0 plays"]);
+    fireEvent.mouseEnter(screen.getByRole("gridcell", { name: "Mon, 7 Dec 2026: 3 plays" }));
+    expect(lines()).toEqual(["7 Dec 2026", "3 plays"]); // the pointer moved again
+  });
+
   // It floats above the page, so the card never clips it (placed by the day's box on the screen, checked in e2e).
   it("puts the tooltip in the page's body, outside the card", () => {
     render(<Heatmap days={days} today={TODAY} />);

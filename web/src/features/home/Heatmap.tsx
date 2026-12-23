@@ -254,6 +254,7 @@ export function Heatmap({
     const next = e.key === "End" ? Math.min(to, cells.length - 1) : to;
     if (next < 0 || next >= cells.length) return;
     setActive(next);
+    setHovered(null); // the tooltip follows the keys until the pointer moves to a day
     setDismissed(false);
   }
 
