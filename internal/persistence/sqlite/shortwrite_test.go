@@ -14,6 +14,7 @@ import (
 
 	driver "modernc.org/sqlite"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
@@ -136,6 +137,13 @@ func TestAWriteWaitsForAnotherProcessOnlyAsLongAsItsContext(t *testing.T) {
 	err = s.SetSetting(ctx, "k", json.RawMessage(`1`))
 	if took := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || took > 2*time.Second {
 		t.Errorf("the write = %v after %v, want its context's end at once", err, took)
+	}
+	// A longer wait ends with busy_timeout: as the end of any wait for the writer, that is no failure of the server.
+	if _, err := db.Write.ExecContext(t.Context(), "PRAGMA busy_timeout = 50"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetSetting(t.Context(), "k", json.RawMessage(`1`)); !errors.Is(err, errs.ErrUnavailable) {
+		t.Errorf("the write after busy_timeout = %v, want ErrUnavailable", err)
 	}
 	if err := lock.Rollback(); err != nil {
 		t.Fatal(err)

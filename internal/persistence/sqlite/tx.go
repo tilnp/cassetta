@@ -70,6 +70,9 @@ func (s *Store) finish(ctx context.Context, fn func(context.Context, *Tx) error)
 	if err != nil && !begun && ctx.Err() != nil { // tctx says "canceled" also for a deadline
 		return fmt.Errorf("sqlite: wait for the writer: %w", ctx.Err())
 	}
+	if !begun && isBusy(err) { // another process held the lock for all of busy_timeout
+		return fmt.Errorf("%w: %w", errs.ErrUnavailable, err)
+	}
 	return err
 }
 

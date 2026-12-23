@@ -163,8 +163,10 @@ cookie, and so did a sign-in's session writes; at a shutdown that used up the se
 - **At a shutdown, the 503 at once** for a request that waits then. One that comes to its write only after the stop, such as a
   login whose verification was running, may take up to 1 s: with a free writer it gets its answer, as the amendment above
   says.
-- **The limits bound the wait, not the write.** The wait includes the one for SQLite's write lock, which another process may
-  hold. Once a request has the writer, its short transaction runs to its end, so a 503 always means that nothing was stored.
+- **The limits bound the wait, not the write.** Once a request has the writer, its short transaction runs to its end, so
+  a 503 always means that nothing was stored.
+- **A write lock held by another process** (an operator's `sqlite3`) ends the wait sooner: SQLite gives up after its
+  `busy_timeout` of 5 s, and the request gets the same 503. The limits above end that wait too.
 - **A sign-in's session writes are one transaction** (the previous session and the expired ones deleted, the new one stored): it
   waits for the writer once, and a sign-in that fails ends no session.
 - **After a 503 to a sign-out** the session still counts and the cookie stays, so the web app says that the sign-out failed.
