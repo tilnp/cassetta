@@ -4645,7 +4645,7 @@ Owner, 2026-12-23 (plan approved):
 Slices (each test fails first, unless it says otherwise):
 
 - [x] 1. Plan check against ADR-0002, -0003, -0004, -0014 and -0023.
-- [ ] 2. The layer test sees build-tagged files: in a fixture module, an `e2e` file in an api package that imports persistence,
+- [x] 2. The layer test sees build-tagged files: in a fixture module, an `e2e` file in an api package that imports persistence,
       one in a domain package that imports a service, and a file without the tag are all reported
       (`TestLayerRulesSeeTaggedFiles`).
 - [ ] 3. If reproduced: the layer test sees `web/`; a fixture `web` package that imports `persistence/sqlite` is reported (the

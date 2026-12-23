@@ -4,7 +4,8 @@
 //	internal/api → internal/services → internal/persistence (interfaces) ← internal/persistence/sqlite
 //
 // Only the composition root (cmd/…) wires the SQLite implementation in. Packages under internal/domain import no
-// module package outside internal/domain. Only non-test imports count: tests may wire real implementations.
+// module package outside internal/domain. Only non-test imports count: tests may wire real implementations. Files
+// behind a build tag count too: the test lists the module with and without the tags.
 package archtest
 
 import (

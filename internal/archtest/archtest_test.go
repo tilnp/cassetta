@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/archtest"
@@ -16,44 +19,62 @@ const m = archtest.Module
 
 // TestModuleFollowsLayerRules is the architecture test of ADR-0002: it runs the rules over the real module.
 func TestModuleFollowsLayerRules(t *testing.T) {
-	pkgs := listModule(t)
-	if len(pkgs) == 0 {
-		t.Fatal("go list returned no packages")
-	}
-	if v := archtest.Check(pkgs); len(v) > 0 {
-		for _, x := range v {
-			t.Error(x)
-		}
+	// Not `go list -m`, which would list every module of a workspace.
+	for _, x := range archtest.Check(listModule(t, filepath.Join("..", ".."))) {
+		t.Error(x)
 	}
 }
 
-// listModule runs `go list -json` over the module's own packages (not ./..., which reaches web/node_modules).
-func listModule(t *testing.T) []archtest.Package {
+// TestLayerRulesSeeTaggedFiles: a file behind a build constraint follows the rules too, whichever way the constraint
+// goes. testdata/layers is a module of the same path whose files break them.
+func TestLayerRulesSeeTaggedFiles(t *testing.T) {
+	var got []string
+	for _, v := range archtest.Check(listModule(t, filepath.Join("testdata", "layers"))) {
+		got = append(got, v.String())
+	}
+	want := []string{
+		archtest.RuleAPISkipsServices + ": " + m + "/internal/api imports " + m + "/internal/persistence",
+		archtest.RuleAPISkipsServices + ": " + m + "/internal/api imports " + m + "/internal/persistence/sqlite",
+		archtest.RuleDomainPure + ": " + m + "/internal/domain/keys imports " + m + "/internal/services/stats",
+		archtest.RuleSQLiteOnlyFromCmd + ": " + m + "/internal/api imports " + m + "/internal/persistence/sqlite",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("Check =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// listModule runs `go list -json` over the own packages of the module in dir (not ./..., which reaches
+// web/node_modules), once without build tags and once with the module's own: a tag adds files and leaves others out, so
+// neither run sees them all. A package is in the result once per run.
+func listModule(t *testing.T, dir string) []archtest.Package {
 	t.Helper()
-	root, err := exec.CommandContext(t.Context(), "go", "list", "-m", "-f", "{{.Dir}}").Output()
-	if err != nil {
-		t.Fatalf("go list -m: %v", err)
-	}
-	cmd := exec.CommandContext(t.Context(), "go", "list", "-json", "./cmd/...", "./internal/...")
-	cmd.Dir = string(bytes.TrimSpace(root))
-	out, err := cmd.Output()
-	if err != nil {
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			t.Fatalf("go list: %v\n%s", err, ee.Stderr)
-		}
-		t.Fatalf("go list: %v", err)
-	}
 	var pkgs []archtest.Package
-	dec := json.NewDecoder(bytes.NewReader(out))
-	for {
-		var p archtest.Package
-		if err := dec.Decode(&p); errors.Is(err, io.EOF) {
-			break
-		} else if err != nil {
-			t.Fatalf("decode go list output: %v", err)
+	for _, tags := range []string{"", "bench,e2e"} {
+		cmd := exec.CommandContext(t.Context(), "go", "list", "-json", "-tags", tags, "./cmd/...", "./internal/...")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GOWORK=off")
+		out, err := cmd.Output()
+		if err != nil {
+			var ee *exec.ExitError
+			if errors.As(err, &ee) {
+				t.Fatalf("go list -tags %q: %v\n%s", tags, err, ee.Stderr)
+			}
+			t.Fatalf("go list -tags %q: %v", tags, err)
 		}
-		pkgs = append(pkgs, p)
+		listed := len(pkgs)
+		dec := json.NewDecoder(bytes.NewReader(out))
+		for {
+			var p archtest.Package
+			if err := dec.Decode(&p); errors.Is(err, io.EOF) {
+				break
+			} else if err != nil {
+				t.Fatalf("decode go list output: %v", err)
+			}
+			pkgs = append(pkgs, p)
+		}
+		if len(pkgs) == listed {
+			t.Fatalf("go list -tags %q returned no packages", tags)
+		}
 	}
 	return pkgs
 }
