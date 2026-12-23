@@ -42,17 +42,18 @@ func setting(ctx context.Context, q *sqlcgen.Queries, key string) (json.RawMessa
 	return json.RawMessage(v), nil
 }
 
-// SetSetting stores key's value. It never bumps db_generation (ADR-0013).
+// SetSetting stores key's value; ctx bounds only the wait for the writer (finish). It never bumps db_generation (ADR-0013).
 func (s *Store) SetSetting(ctx context.Context, key string, value json.RawMessage) error {
 	v, err := compactJSON(value)
 	if err != nil {
 		return err
 	}
-	q := s.writeQ
-	if err := q.SetSetting(ctx, sqlcgen.SetSettingParams{Key: key, Value: v}); err != nil {
-		return fmt.Errorf("sqlite: set setting %s: %w", key, err)
-	}
-	return nil
+	return s.finish(ctx, func(ctx context.Context, t *Tx) error {
+		if err := t.q.SetSetting(ctx, sqlcgen.SetSettingParams{Key: key, Value: v}); err != nil {
+			return fmt.Errorf("sqlite: set setting %s: %w", key, err)
+		}
+		return nil
+	})
 }
 
 // SeedSettings stores each value whose key is unset, in one transaction.
@@ -76,7 +77,7 @@ func (s *Store) SeedSettings(ctx context.Context, values map[string]json.RawMess
 }
 
 // SetSettings stores every value in one transaction: all of them, or none when one isn't valid JSON. It never bumps
-// db_generation (ADR-0013).
+// db_generation (ADR-0013). ctx bounds only the wait for the writer (finish).
 func (s *Store) SetSettings(ctx context.Context, values map[string]json.RawMessage) error {
 	compact := make(map[string]string, len(values))
 	for k, v := range values {
@@ -86,7 +87,7 @@ func (s *Store) SetSettings(ctx context.Context, values map[string]json.RawMessa
 		}
 		compact[k] = c
 	}
-	return s.write(ctx, func(t *Tx) error {
+	return s.finish(ctx, func(ctx context.Context, t *Tx) error {
 		for _, k := range slices.Sorted(maps.Keys(compact)) {
 			if err := t.q.SetSetting(ctx, sqlcgen.SetSettingParams{Key: k, Value: compact[k]}); err != nil {
 				return fmt.Errorf("sqlite: set setting %s: %w", k, err)

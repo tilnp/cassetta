@@ -117,7 +117,7 @@ func newFixture(t *testing.T) *fixture {
 
 func (f *fixture) start(t *testing.T) auth.Issued {
 	t.Helper()
-	is, err := auth.StartSession(f.svc, t.Context())
+	is, err := auth.StartSession(t.Context(), f.svc)
 	if err != nil {
 		t.Fatal(err)
 	}

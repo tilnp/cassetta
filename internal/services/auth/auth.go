@@ -95,14 +95,21 @@ type Issued struct {
 	ExpiresAt time.Time
 }
 
-// startSession stores a new session and returns its token.
-func (s *Service) startSession(ctx context.Context) (Issued, error) {
+// startSession stores a new session and returns its token; the session of the token previous ("" for none) and the expired
+// ones are deleted in the same transaction, so a sign-in that fails ends none. It waits for the database's writer at most
+// boundwait.WriterLimit, and not once the server is told to stop: then errs.ErrUnavailable.
+func (s *Service) startSession(ctx context.Context, previous string) (Issued, error) {
 	raw := make([]byte, tokenBytes)
 	_, _ = rand.Read(raw) // crypto/rand.Read never returns an error
-	now := s.now().Truncate(time.Second)
+	now := s.now()
+	created := now.Truncate(time.Second)
 	h := sha256.Sum256(raw)
-	se := persistence.Session{TokenHash: h[:], CreatedAt: now, ExpiresAt: now.Add(AbsoluteTimeout), LastSeenAt: now}
-	if err := s.store.CreateSession(ctx, se); err != nil {
+	se := persistence.Session{TokenHash: h[:], CreatedAt: created, ExpiresAt: created.Add(AbsoluteTimeout), LastSeenAt: created}
+	old, _ := tokenHash(previous) // nil for a token that can't be one of ours
+	err := boundwait.Write(ctx, s.stopping, s.writerWait, func(ctx context.Context) error {
+		return s.store.StartSession(ctx, se, old, persistence.Expired{Now: now, IdleCutoff: now.Add(-IdleTimeout)})
+	})
+	if err != nil {
 		return Issued{}, fmt.Errorf("auth: start a session: %w", err)
 	}
 	return Issued{Token: tokenEncoding.EncodeToString(raw), ExpiresAt: se.ExpiresAt}, nil
@@ -138,7 +145,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, 
 		return access.Guest, fmt.Errorf("auth: look up a session: %w", err)
 	}
 	now := s.now()
-	if !now.Before(se.ExpiresAt) || !now.Before(se.LastSeenAt.Add(IdleTimeout)) {
+	if expired(se, now) {
 		dctx, cancel := context.WithTimeout(ctx, touchTimeout)
 		_, err := s.store.DeleteSession(dctx, h)
 		cancel()
@@ -156,6 +163,11 @@ func (s *Service) Authenticate(ctx context.Context, token string) (access.Role, 
 		}
 	}
 	return access.Admin, nil
+}
+
+// expired reports whether a session is past its absolute expiry or was idle for too long.
+func expired(se persistence.Session, now time.Time) bool {
+	return !now.Before(se.ExpiresAt) || !now.Before(se.LastSeenAt.Add(IdleTimeout))
 }
 
 // Logout deletes the session of token; a token that names none is no error. It waits for the database's writer at most
@@ -183,9 +195,11 @@ func (s *Service) endSession(ctx context.Context, token string) (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	if _, err := s.store.SessionByHash(ctx, h); errors.Is(err, errs.ErrNotFound) {
+	_, err := s.store.SessionByHash(ctx, h)
+	if errors.Is(err, errs.ErrNotFound) {
 		return false, nil
-	} else if err != nil {
+	}
+	if err != nil {
 		return false, err
 	}
 	return s.store.DeleteSession(ctx, h)

@@ -12,22 +12,35 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
 
-// Session writes are single statements on the writer, outside Write: they never bump db_generation (ADR-0013).
+// Session writes never call StatsChanged: they never bump db_generation (ADR-0013).
 // Errors never include a token hash.
 
-// CreateSession stores a session; errs.ErrConflict when its hash exists.
-func (s *Store) CreateSession(ctx context.Context, se persistence.Session) error {
-	err := s.writeQ.CreateSession(ctx, sqlcgen.CreateSessionParams{
-		TokenHash: se.TokenHash, CreatedAt: se.CreatedAt.Unix(), ExpiresAt: se.ExpiresAt.Unix(),
-		LastSeenAt: se.LastSeenAt.Unix(),
+// StartSession deletes the previous session and the expired ones and stores se, all or nothing (persistence.SessionStore).
+// ctx bounds only the wait for the writer (finish).
+func (s *Store) StartSession(ctx context.Context, se persistence.Session, previous []byte, x persistence.Expired) error {
+	return s.finish(ctx, func(ctx context.Context, t *Tx) error {
+		if previous != nil {
+			if _, err := t.q.DeleteSession(ctx, previous); err != nil {
+				return fmt.Errorf("sqlite: delete the previous session: %w", err)
+			}
+		}
+		if _, err := t.q.DeleteExpiredSessions(ctx, sqlcgen.DeleteExpiredSessionsParams{
+			Now: x.Now.Unix(), IdleCutoff: x.IdleCutoff.Unix(),
+		}); err != nil {
+			return fmt.Errorf("sqlite: delete expired sessions: %w", err)
+		}
+		err := t.q.CreateSession(ctx, sqlcgen.CreateSessionParams{
+			TokenHash: se.TokenHash, CreatedAt: se.CreatedAt.Unix(), ExpiresAt: se.ExpiresAt.Unix(),
+			LastSeenAt: se.LastSeenAt.Unix(),
+		})
+		if isUniqueViolation(err) {
+			return fmt.Errorf("sqlite: create session: %w", errs.ErrConflict)
+		}
+		if err != nil {
+			return fmt.Errorf("sqlite: create session: %w", err)
+		}
+		return nil
 	})
-	if isUniqueViolation(err) {
-		return fmt.Errorf("sqlite: create session: %w", errs.ErrConflict)
-	}
-	if err != nil {
-		return fmt.Errorf("sqlite: create session: %w", err)
-	}
-	return nil
 }
 
 // SessionByHash reads a session from the read pool; errs.ErrNotFound when there is none.
@@ -53,24 +66,16 @@ func (s *Store) TouchSession(ctx context.Context, tokenHash []byte, at time.Time
 	return nil
 }
 
-// DeleteSession deletes one session and reports whether there was one.
+// DeleteSession deletes one session and reports whether there was one. ctx bounds only the wait for the writer (finish).
 func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) (bool, error) {
-	n, err := s.writeQ.DeleteSession(ctx, tokenHash)
-	if err != nil {
-		return false, fmt.Errorf("sqlite: delete session: %w", err)
-	}
-	return n > 0, nil
-}
-
-// DeleteExpiredSessions deletes the sessions past their absolute expiry (at or before now) or idle since idleCutoff.
-func (s *Store) DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) (int64, error) {
-	n, err := s.writeQ.DeleteExpiredSessions(ctx, sqlcgen.DeleteExpiredSessionsParams{
-		Now: now.Unix(), IdleCutoff: idleCutoff.Unix(),
+	var n int64
+	err := s.finish(ctx, func(ctx context.Context, t *Tx) (err error) {
+		if n, err = t.q.DeleteSession(ctx, tokenHash); err != nil {
+			return fmt.Errorf("sqlite: delete session: %w", err)
+		}
+		return nil
 	})
-	if err != nil {
-		return 0, fmt.Errorf("sqlite: delete expired sessions: %w", err)
-	}
-	return n, nil
+	return err == nil && n > 0, err
 }
 
 // DeleteAllSessions deletes every session.
