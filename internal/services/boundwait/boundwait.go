@@ -16,6 +16,10 @@ import (
 // 60 s to answer, after which the answer is lost anyway.
 const WriterLimit = 30 * time.Second
 
+// stopGrace is how long a write that begins only after the server was told to stop may take: a free writer needs
+// milliseconds, and the server has 8 s to stop.
+const stopGrace = time.Second
+
 // Why Do ended a wait. Both are errs.ErrUnavailable, the generic 503.
 var (
 	ErrLimit    = fmt.Errorf("the wait took too long: %w", errs.ErrUnavailable)
@@ -47,4 +51,14 @@ func Do(ctx, stopping context.Context, limit time.Duration, fn func(context.Cont
 		return fmt.Errorf("%w: %w", cause, err)
 	}
 	return err
+}
+
+// Write is Do for a write that waits for the database's writer. A request that waits when the server is told to stop is
+// refused at once; one that comes to its write only later, such as a login whose password was still being verified, gets
+// it done if the writer is free (ADR-0015).
+func Write(ctx, stopping context.Context, limit time.Duration, fn func(context.Context) error) error {
+	if stopping != nil && stopping.Err() != nil {
+		return Do(ctx, nil, min(limit, stopGrace), fn)
+	}
+	return Do(ctx, stopping, limit, fn)
 }
