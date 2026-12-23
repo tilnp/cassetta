@@ -16,7 +16,8 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
       </p>
     );
   }
-  if (session.isError)
+  // Only without an answer yet: a failed background check keeps the page and what was typed into it.
+  if (session.isLoadingError)
     return <ErrorView error={session.error} onRetry={() => void session.refetch()} />;
   if (session.data.role !== "admin") {
     return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
