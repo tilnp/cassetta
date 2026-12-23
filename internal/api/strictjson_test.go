@@ -85,9 +85,10 @@ func TestStrictJSONLeavesBodilessRequestsAlone(t *testing.T) {
 }
 
 func TestHandlerCapsBodies(t *testing.T) {
-	r := newReq(t, http.MethodPost, "/anything", strings.NewReader(strings.Repeat("x", int(api.MaxBodyBytes)+1)))
+	r := newReq(t, http.MethodPost, "/api/session", strings.NewReader(strings.Repeat("x", int(api.MaxBodyBytes)+1)))
 	r.Header.Set("Content-Type", "application/json")
-	if rec := serve(t, api.NewHandler(api.Options{}), r); rec.Code != 413 {
+	r.Header.Set(api.CSRFHeader, "1")
+	if rec := serve(t, api.NewHandler(api.Options{Auth: &fakeAuth{}}), r); rec.Code != 413 {
 		t.Fatalf("status = %d, want 413", rec.Code)
 	}
 }

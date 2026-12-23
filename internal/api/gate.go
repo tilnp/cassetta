@@ -111,13 +111,14 @@ func (g *Gate) Middleware(next http.Handler) http.Handler {
 				g.outsideSpec(w, r)
 				return
 			}
+			ignoreBody(r)
 			next.ServeHTTP(w, r)
 			return
 		}
 		pattern := route.Method + " " + route.Path
 		notePattern(r, pattern)
-		if route.Operation.RequestBody == nil { // a body it doesn't take is ignored, never read: no 400 or 413
-			r.Body, r.ContentLength, r.GetBody = http.NoBody, 0, nil
+		if route.Operation.RequestBody == nil {
+			ignoreBody(r)
 		}
 		if err := g.checkCSRF(r); err != nil {
 			g.ew.Write(w, r, err)
@@ -186,3 +187,7 @@ func clientKey(ctx context.Context) string {
 	k, _ := ctx.Value(clientKeyKey).(string)
 	return k
 }
+
+// ignoreBody hides the body of a request that takes none, a page of the web app included: it is never read, so it gets no
+// 400 or 413 and the answer doesn't wait for it.
+func ignoreBody(r *http.Request) { r.Body, r.ContentLength, r.GetBody = http.NoBody, 0, nil }
