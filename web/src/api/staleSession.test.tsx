@@ -202,6 +202,41 @@ describe("the overview after the session has ended", () => {
     }
   });
 
+  // Another tab of the same browser signed in and out: this page's role was a guest's all along, but what it asked for in
+  // between came with the admin's cookie. The viewer's answer, asked for every minute, shows it.
+  it("drops what a guest's page got while another tab was signed in", async () => {
+    useAdminAnswers();
+    useSession("guest");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const client = await openAsAdmin(); // a guest's page, answered as the admin
+      client.setQueryData(["stats", "probe"], "the admin's");
+      useGuestAnswers();
+      // The default timeframe is among the guest's too, so the page itself has no reason to ask again.
+      useViewer({ timeframes: ["last-30-days", "all-time"], topListLimit: 10 });
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      await expectGuestView(client);
+      expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the statistics when only the day has changed", async () => {
+    useAdminAnswers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const client = await openAsAdmin();
+      client.setQueryData(["stats", "probe"], "kept");
+      useViewer({ today: "2026-12-14" });
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(client.getQueryData<{ today: string }>(viewerKey)?.today).toBe("2026-12-14");
+      expect(client.getQueryData(["stats", "probe"])).toBe("kept");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("doesn't ask a guest's page for its session again", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
