@@ -4550,7 +4550,7 @@ Slices (each test fails first, unless it says otherwise):
 - [x] 4. Reproduced: SIGTERM during startup exits 0 (`TestServeStoppedDuringStartupExitsZero`).
 - [x] 5. Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write
       the IPv4 form (`TestIPv4MappedTrustedProxiesAreRefused`).
-- [ ] 6. A sign-out whose cookie names no session never waits for the writer
+- [x] 6. A sign-out whose cookie names no session never waits for the writer
       (`TestLogoutOfAnUnknownTokenDoesntWaitForTheWriter`).
 - [ ] 7. The bounded wait for a verification slot becomes a shared helper, `internal/services/boundwait`, without a change
       in behaviour (its own tests; the sign-in's pass unchanged).
