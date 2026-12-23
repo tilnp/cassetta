@@ -3792,7 +3792,7 @@ Done (a PR's closing commit ticks its box):
 - [x] 6. `fix/startup-config`, [#20](https://github.com/tilnp/cassetta/pull/20)
 - [x] 7. `fix/lint-coverage`, [#21](https://github.com/tilnp/cassetta/pull/21)
 - [x] 8. `fix/sync`, [#22](https://github.com/tilnp/cassetta/pull/22)
-- [ ] 9. `fix/web-session`
+- [x] 9. `fix/web-session`, [#24](https://github.com/tilnp/cassetta/pull/24)
 - [ ] 10. `fix/web-views`
 
 About 95 to 125 commits in all. `fix/pre-push-gate` comes second, before the other majors, because every later PR
@@ -4788,7 +4788,7 @@ Handoff (2026-12-23):
   core busy, old and new test side by side: 48 of 400 failed before, 0 of 400 after.
 - **Open questions:** none.
 
-#### 9. `fix/web-session` (`/security-review`: sessions, guest visibility)
+#### 9. `fix/web-session` (`/security-review`: sessions, guest visibility) — done, [PR #24](https://github.com/tilnp/cassetta/pull/24)
 
 Findings:
 
@@ -4852,6 +4852,15 @@ Review (2026-12-23):
 Accepted limits: another tab that signs in and out between two of a guest page's viewer checks (a minute apart, and on focus
 once the last is 30 s old) goes unnoticed, and what that page asked for in between stays until it is asked for again. While
 the server can't be reached, or answers the checks with errors, the page stays as it is.
+
+Handoff (2026-12-23):
+
+- **Done:** every slice above; the three planned findings are closed.
+- **PR:** [#24](https://github.com/tilnp/cassetta/pull/24), 11 commits, under the 80 limit. `make check` and `make docker-test` pass. Checked in Chromium against the
+  real server too, not in Firefox or Safari.
+- **Next:** the owner's review of this PR; then PR 10, `fix/web-views`, from `main`.
+- **Open question** (R1, the owner's decision; A4 in the findings table): should background polls count against the 7-day idle
+  limit (ADR-0015)?
 
 #### 10. `fix/web-views` (Sonnet)
 
