@@ -4943,6 +4943,28 @@ Slices (each one: failing test, fix, whole suite of the layer and `make check`, 
 
 Docs: docs/design.md (the hint, the refresh rule), docs/architecture.md, docs/api/problems.md, ADR-0025, CLAUDE.md's digest.
 
+Review (2026-12-23):
+
+- **Areas and passes:** `/code-review` (high) and `/security-review` on the diff at slice 15, no finding from either; one fresh
+  `bug-reviewer` each for the web views (ADRs 0005, 0012, 0014, 0015, 0017, 0025) and the 409 types (ADRs 0004, 0015, 0017, 0018,
+  0020, 0025). Slice 17 concerns guest visibility, so a fresh re-review of slices 16 to 18 followed. Every manifest is complete.
+  Slices 19 and 20 are minor: no third pass (ADR-0023).
+- **Findings:** 11, all minor. **Fixed:** 6, in slices 16 to 20, each with a test that failed before (slice 20's fails with the
+  guarded code taken out).
+- **Deferred:** 5, all below 50, in the findings table (A3, W2, W3a, W3b twice).
+
+Handoff (2026-12-23):
+
+- **Done:** every slice above; every finding placed in this PR is closed. The PWA is recorded for iteration 3 (owner's request).
+- **Checked:** `make check` and `make docker-test` pass; the changed views in Chromium against the real server with sample data, not in
+  Firefox or Safari.
+- **Not explained:** one push's `make check` failed in a Go test, while other work ran on the machine; those commits changed no Go code.
+  The output kept didn't name the test. The Go suite alone and the next push's whole `make check` passed. If it shows again: keep
+  the whole output and name the test.
+- **PR:** opened after this commit; its link comes with the closing one.
+- **Next:** the owner's review of this PR; after the merge, run `/graphify . --update`; then R1.
+- **Open question:** 50, what the PWA's service worker may cache. It blocks only the PWA.
+
 M9 documents restore-from-backup as the rollback path (ADR-0029; noted in M9's plan below).
 
 ### Handoff (2026-12-20)
