@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -21,6 +22,9 @@ const (
 	IdleTimeout       = 120 * time.Second
 	// ShutdownTimeout bounds the graceful shutdown; it ends before Docker's default 10 s stop grace period.
 	ShutdownTimeout = 8 * time.Second
+	// cutOff is how long before the end of a shutdown the writes still stuck are cut off: time for net/http to end their
+	// connections and for Shutdown, which looks every 0.5 s, to see it.
+	cutOff = 2 * time.Second
 )
 
 // NewHTTPServer returns an http.Server with every timeout set. "OPTIONS *" goes to h like any request: net/http would
@@ -41,8 +45,10 @@ func NewHTTPServer(h http.Handler, logger *slog.Logger) *http.Server {
 }
 
 // Run serves on ln until ctx is done, then shuts down: it stops accepting, lets in-flight requests finish within
-// shutdownTimeout, and returns nil. It returns an error if serving fails or the shutdown times out.
+// shutdownTimeout, and returns nil. A client that doesn't read its answer can't use that time up: cutOff before its end
+// every open connection's writes fail (ADR-0020). It returns an error if serving fails or the shutdown times out.
 func Run(ctx context.Context, srv *http.Server, ln net.Listener, shutdownTimeout time.Duration) error {
+	conns := trackConns(srv)
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
 
@@ -54,6 +60,7 @@ func Run(ctx context.Context, srv *http.Server, ln net.Listener, shutdownTimeout
 
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
+	defer time.AfterFunc(shutdownTimeout-cutOff, conns.failWrites).Stop()
 	if err := srv.Shutdown(sctx); err != nil {
 		_ = srv.Close() // the shutdown error is what matters
 		if serr := <-serveErr; !errors.Is(serr, http.ErrServerClosed) {
@@ -65,4 +72,40 @@ func Run(ctx context.Context, srv *http.Server, ln net.Listener, shutdownTimeout
 		return fmt.Errorf("serve: %w", err)
 	}
 	return nil
+}
+
+// openConns are a server's open connections.
+type openConns struct {
+	mu    sync.Mutex
+	conns map[net.Conn]struct{}
+}
+
+// trackConns makes srv report its connections, on top of a ConnState hook it already has. Call it before Serve.
+func trackConns(srv *http.Server) *openConns {
+	o := &openConns{conns: map[net.Conn]struct{}{}}
+	next := srv.ConnState
+	srv.ConnState = func(c net.Conn, state http.ConnState) {
+		o.mu.Lock()
+		switch state {
+		case http.StateNew:
+			o.conns[c] = struct{}{}
+		case http.StateClosed, http.StateHijacked:
+			delete(o.conns, c)
+		case http.StateActive, http.StateIdle:
+		}
+		o.mu.Unlock()
+		if next != nil {
+			next(c, state)
+		}
+	}
+	return o
+}
+
+// failWrites ends every write that waits for its client, and every later one.
+func (o *openConns) failWrites() {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for c := range o.conns {
+		_ = c.SetWriteDeadline(time.Now())
+	}
 }

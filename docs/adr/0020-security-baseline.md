@@ -77,6 +77,8 @@ Owner decisions from the iteration 1 fix phase (`fix/http-core`).
   ADR-0018 set for uploads. That holds for a client that asked for the close itself too: hanging up at once would reset
   the connection and could take the answer with it (every refusal; a success without a length isn't held up for it). A
   request whose body was read keeps its connection, whatever its status.
+- **A client that never reads its answers** doesn't use up the shutdown's 8 s: after 6 s every open connection's writes
+  fail, so `serve` still exits 0. An answer that isn't sent by then is lost.
 - **`OPTIONS *` is a 200 with an empty body; any other method with `*` is a 400 problem.** The asterisk-form of a request
   target "is only used for a server-wide OPTIONS request"
   ([RFC 9112, section 3.2.4](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.4)), so `GET *` is a malformed request.
