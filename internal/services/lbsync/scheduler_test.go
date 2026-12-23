@@ -64,6 +64,18 @@ func (c *fakeClock) Advance(t time.Time) {
 	c.pending = kept
 }
 
+// SetBack corrects the wall clock to t, before now. No time passes: a real timer runs on the monotonic clock, so what was
+// left of each pending one still is.
+func (c *fakeClock) SetBack(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d := t.Sub(c.now)
+	c.now = t
+	for i := range c.pending {
+		c.pending[i].at = c.pending[i].at.Add(d)
+	}
+}
+
 // configBox is a schedule the test changes.
 type configBox struct {
 	mu  sync.Mutex
@@ -190,6 +202,64 @@ func TestSchedulerRechecksTheClock(t *testing.T) {
 	f.clock.Advance(midnight.Add(time.Minute)) // late: runs at once
 	if at := f.mustRun(t); !at.Equal(midnight.Add(time.Minute)) {
 		t.Fatalf("ran at %v", at)
+	}
+}
+
+// ADR-0017: a clock that was ahead when the run was planned, then corrected, doesn't stop the scheduled syncs: the next
+// recheck plans again, logs it, and the sync runs at the next scheduled time of the corrected clock.
+func TestSchedulerPlansAgainAfterTheClockIsSetBack(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	ahead := time.Date(2026, 6, 12, 7, 30, 0, 0, lj)
+	f := newSchedFixture(t, ahead, ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}, time.Hour)
+	f.nextWait(t)
+	now := time.Date(2026, 6, 10, 9, 15, 0, 0, lj)
+	f.clock.SetBack(now)
+	f.clock.Advance(now.Add(time.Hour)) // the recheck: 10:15
+	if at, want := f.nextWait(t), now.Add(2*time.Hour); !at.Equal(want) {
+		t.Fatalf("waits until %v, want the next recheck at %v", at, want)
+	}
+	log := f.log.String()
+	for _, want := range []string{
+		`"msg":"the clock was set back: planning the next sync again"`,
+		`"msg":"next scheduled sync","at":"2026-06-10T12:00:00+02:00"`,
+	} {
+		if strings.Count(log, want) != 1 {
+			t.Fatalf("want one %s in the log:\n%s", want, log)
+		}
+	}
+	noon := time.Date(2026, 6, 10, 12, 0, 0, 0, lj)
+	f.clock.Advance(now.Add(2 * time.Hour))
+	if at := f.nextWait(t); !at.Equal(noon) {
+		t.Fatalf("waits until %v, want %v", at, noon)
+	}
+	f.noRun(t)
+	f.clock.Advance(noon)
+	if at := f.mustRun(t); !at.Equal(noon) {
+		t.Fatalf("ran at %v, want %v", at, noon)
+	}
+}
+
+// Without a correction a recheck plans nothing again: one plan is logged per run, and the config isn't read again, so a
+// read that fails then can't lose the run.
+func TestSchedulerRecheckKeepsThePlan(t *testing.T) {
+	lj := zone(t, "Europe/Ljubljana")
+	now := time.Date(2026, 6, 10, 9, 15, 0, 0, lj)
+	f := newSchedFixture(t, now, ScheduleConfig{Enabled: true, IntervalHours: 6, Zone: lj}, time.Hour)
+	f.nextWait(t)
+	f.config.mu.Lock()
+	f.config.err = errors.New("database gone")
+	f.config.mu.Unlock()
+	for i := range 2 {
+		f.clock.Advance(now.Add(time.Duration(i+1) * time.Hour))
+		f.nextWait(t)
+	}
+	if log := f.log.String(); strings.Count(log, `"msg"`) != 1 {
+		t.Fatalf("want one line, the plan:\n%s", log)
+	}
+	noon := time.Date(2026, 6, 10, 12, 0, 0, 0, lj)
+	f.clock.Advance(noon)
+	if at := f.mustRun(t); !at.Equal(noon) {
+		t.Fatalf("ran at %v, want %v", at, noon)
 	}
 }
 

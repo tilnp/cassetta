@@ -110,19 +110,26 @@ type waited int
 const (
 	stopped waited = iota // Close
 	due                   // the planned run is due
-	woken                 // Wake, or the time to read a failed config again
+	woken                 // Wake, the time to read a failed config again, or a clock that was set back
 )
+
+// plan is what the scheduler waits for.
+type plan struct {
+	next    time.Time      // the next run; zero when the sync is off or the config can't be read
+	recheck time.Duration  // how long until a config that couldn't be read is read again
+	cfg     ScheduleConfig // what next was planned from
+}
 
 func (s *Scheduler) loop() {
 	defer close(s.done)
-	var last time.Time // when the last run was due: the next is after it, even if the wall clock goes back
+	var last time.Time // when the last run was due (see next)
 	for {
-		next, recheck := s.plan(last)
-		switch s.wait(next, recheck) {
+		p := s.plan(last)
+		switch s.wait(p, last) {
 		case stopped:
 			return
 		case due:
-			last = next
+			last = p.next
 			if err := s.run(s.ctx); err != nil && s.ctx.Err() == nil {
 				s.opts.Logger.WarnContext(s.ctx, "scheduled sync failed", "err", err.Error())
 			}
@@ -131,43 +138,48 @@ func (s *Scheduler) loop() {
 	}
 }
 
-// plan reads the config: the next run's time, or zero when the sync is off or the config can't be read (recheck
-// is then how long until it is read again).
-func (s *Scheduler) plan(last time.Time) (next time.Time, recheck time.Duration) {
+// plan reads the config and plans the next run.
+func (s *Scheduler) plan(last time.Time) plan {
 	cfg, err := s.config(s.ctx)
 	if err != nil {
 		if s.ctx.Err() == nil {
 			s.opts.Logger.WarnContext(s.ctx, "the sync schedule can't be read", "err", err.Error())
 		}
-		return time.Time{}, s.opts.RetryWait
+		return plan{recheck: s.opts.RetryWait}
 	}
 	if !cfg.Enabled || cfg.Zone == nil {
 		s.opts.Logger.InfoContext(s.ctx, "scheduled syncs are off")
-		return time.Time{}, 0
+		return plan{}
 	}
+	p := plan{next: s.next(cfg, last), cfg: cfg}
+	s.opts.Logger.InfoContext(s.ctx, "next scheduled sync", "at", p.next)
+	return p
+}
+
+// next is cfg's next run by the clock as it is now, after the last one even if the wall clock went back.
+func (s *Scheduler) next(cfg ScheduleConfig, last time.Time) time.Time {
 	from := s.opts.Clock.Now()
 	if from.Before(last) {
 		from = last
 	}
-	next = NextRun(from, cfg.Zone, cfg.IntervalHours)
-	s.opts.Logger.InfoContext(s.ctx, "next scheduled sync", "at", next)
-	return next, 0
+	return NextRun(from, cfg.Zone, cfg.IntervalHours)
 }
 
-// wait waits until next is due (no run is planned when it is zero), reading the clock again at least every
-// MaxWait; or until recheck has passed (when it is set) or a Wake: woken; or until Close.
-func (s *Scheduler) wait(next time.Time, recheck time.Duration) waited {
+// wait waits until p.next is due (no run is planned when it is zero), reading the clock again at least every MaxWait;
+// or until p.recheck has passed (when it is set), a Wake, or a clock that was set back, by which an earlier run is next:
+// woken; or until Close.
+func (s *Scheduler) wait(p plan, last time.Time) waited {
 	for {
 		var timer <-chan time.Time
 		switch {
-		case !next.IsZero():
-			d := next.Sub(s.opts.Clock.Now())
+		case !p.next.IsZero():
+			d := p.next.Sub(s.opts.Clock.Now())
 			if d <= 0 {
 				return due
 			}
 			timer = s.opts.Clock.After(min(d, s.opts.MaxWait))
-		case recheck > 0:
-			timer = s.opts.Clock.After(recheck)
+		case p.recheck > 0:
+			timer = s.opts.Clock.After(p.recheck)
 		}
 		select {
 		case <-s.ctx.Done():
@@ -175,7 +187,13 @@ func (s *Scheduler) wait(next time.Time, recheck time.Duration) waited {
 		case <-s.wake:
 			return woken
 		case <-timer:
-			if next.IsZero() {
+			if p.next.IsZero() {
+				return woken
+			}
+			// Compared with the planned time, not with an earlier reading of the clock: two time.Now compare by the
+			// monotonic clock, which a correction doesn't move.
+			if s.next(p.cfg, last).Before(p.next) {
+				s.opts.Logger.InfoContext(s.ctx, "the clock was set back: planning the next sync again")
 				return woken
 			}
 		}
