@@ -5013,7 +5013,7 @@ the plan, stop and ask.
 
 ### Part 1: tracking (`chore/r1-tracking`)
 
-- [ ] 1. Docs, one commit each, `make check` green:
+- [x] 1. Docs, one commit each, `make check` green:
   - [x] 1a. This plan; question 50 answered: ADR-0030, digest.
   - [x] 1b. The LB user change becomes an idea, not planned: out of iteration 2 and M9; ADR-0016 says so.
   - [x] 1c. M10's planning starts from the owner's spec.
@@ -5021,9 +5021,10 @@ the plan, stop and ask.
   - [x] 1e. Demo numbers replace real listen counts in docs and fixtures, in the real proportions; percentages, timings and
         the sizes of single listens stay as measured (ADR-0006 says so). Done when a search for every old number finds
         nothing in the tree.
-  - [ ] 1f. Koito: no adapted code, so no notice; the README claim goes, CLAUDE.md's rule covers the future.
-- [ ] 2. Secret scan of the full history (every branch and every PR's commits) and of the PR texts. Done when it finds
-      nothing.
+  - [x] 1f. Koito: no adapted code, so no notice; the README claim goes, CLAUDE.md's rule covers the future.
+- [x] 2. Secret scan of the full history (every branch and every PR's commits, dropped ones included) and of the PR texts.
+      Done 2026-12-23 with gitleaks v8.30.1, before this part's own commits: 2,099 commits, no secret. Its five hits are lines of the
+      compressed OpenAPI spec in `internal/api/gen/gen.go`. No commit message or PR text names the predecessor project.
 - [ ] 3. Archive: this file's history moves to `docs/history/`, stale status rows are fixed, references repointed. Done
       when every old line exists somewhere or is a listed status fix, links resolve, and this file is at most about 250
       lines.
