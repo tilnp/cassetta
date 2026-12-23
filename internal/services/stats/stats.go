@@ -67,6 +67,11 @@ func NewService(store Store, period Authorizer, opts Options) *Service {
 	return &Service{store: store, period: period, now: opts.Now, stopping: opts.Stopping, cache: newCache(opts.CacheSize, DefaultCacheBytes)}
 }
 
+// Close waits until no read of the service uses the database any more and refuses new ones (errs.ErrUnavailable). A read whose
+// last caller has left runs on until SQLite sees that it was ended. Call it once nobody waits for a statistic: Stopping is
+// done and the jobs that warm the totals have been closed.
+func (s *Service) Close() { s.reads.close() }
+
 // answer runs a request's read of the statistics under a context that ends when the read may go on no longer: after
 // AnswerLimit or once the server is told to stop (errs.ErrUnavailable both), or when the client hangs up. A query that is
 // ended while it runs fails with an error of SQLite's own, so once the context has ended its error counts.

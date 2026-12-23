@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/period"
@@ -179,4 +180,43 @@ func TestAFailedSharedReadReachesEveryCaller(t *testing.T) {
 			})
 		})
 	}
+}
+
+// lingering is a store whose totals go on for a second after their context has ended, as a query does until SQLite sees it.
+type lingering struct {
+	stats.Store
+	running atomic.Int64
+}
+
+func (l *lingering) Totals(ctx context.Context, _ persistence.StatsRange) (persistence.Totals, error) {
+	l.running.Add(1)
+	defer l.running.Add(-1)
+	<-ctx.Done()
+	time.Sleep(time.Second)
+	return persistence.Totals{}, ctx.Err()
+}
+
+// Close waits for the reads that run on after their last caller has left, so the database can be closed after it; a later
+// request is refused.
+func TestCloseWaitsForTheReads(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		l := &lingering{Store: f.store}
+		svc := stats.NewService(l, period.NewService(f.store, period.Options{}), stats.Options{})
+		ctx, cancel := context.WithCancel(t.Context())
+		warmed := make(chan error, 1)
+		go func() { warmed <- svc.WarmTotals(ctx) }()
+		synctest.Wait()
+		cancel()
+		if err := <-warmed; !errors.Is(err, context.Canceled) || l.running.Load() != 1 {
+			t.Fatalf("WarmTotals = %v with %d reads running, want it to leave its read", err, l.running.Load())
+		}
+		svc.Close()
+		if n := l.running.Load(); n != 0 {
+			t.Errorf("%d reads run after Close", n)
+		}
+		if _, err := svc.Totals(admin(t), allTime); !errors.Is(err, errs.ErrUnavailable) {
+			t.Errorf("a request after Close got %v, want ErrUnavailable", err)
+		}
+	})
 }

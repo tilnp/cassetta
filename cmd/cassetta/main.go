@@ -118,6 +118,7 @@ func serve(stderr io.Writer) int {
 	ingestSvc := ingest.NewService(store, logger)
 	periodSvc := period.NewService(store, period.Options{})
 	statsSvc := newStats(ctx, store, periodSvc) // imports and syncs warm its cache
+	defer statsSvc.Close()                      // before the database's: a read that was ended may still use it
 	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {

@@ -6,13 +6,25 @@ import (
 	"fmt"
 	"runtime/debug"
 	"sync"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
 // sharedReads are the reads of statistics that run now: a request for one that runs already waits for it instead of
 // reading the same once more (ADR-0013). The zero value is ready to use.
 type sharedReads struct {
-	mu    sync.Mutex
-	calls map[readKey]*sharedRead
+	mu      sync.Mutex
+	calls   map[readKey]*sharedRead
+	closed  bool
+	running sync.WaitGroup // also the reads without a caller, which calls no longer holds; added to under mu, unless closed
+}
+
+// close refuses new reads and waits for the running ones.
+func (s *sharedReads) close() {
+	s.mu.Lock()
+	s.closed = true
+	s.mu.Unlock()
+	s.running.Wait()
 }
 
 // readKey names a read: a request that saw a newer generation needs a read that began after that.
@@ -29,7 +41,10 @@ type sharedRead struct {
 	err     error
 }
 
-var errReadPanicked = errors.New("stats: a read panicked")
+var (
+	errReadPanicked = errors.New("stats: a read panicked")
+	errClosed       = fmt.Errorf("stats: closed: %w", errs.ErrUnavailable)
+)
 
 // do returns the result of read for k, of a call that runs already if there is one. The read runs under a context of its
 // own, so a caller whose ctx ends leaves at once (with ctx's error) and the others still get the result; when the last one
@@ -37,6 +52,10 @@ var errReadPanicked = errors.New("stats: a read panicked")
 func (s *sharedReads) do(ctx context.Context, k readKey, read func(context.Context) (any, error)) (any, error) {
 	s.mu.Lock()
 	r, ok := s.calls[k]
+	if !ok && s.closed {
+		s.mu.Unlock()
+		return nil, errClosed
+	}
 	if !ok {
 		rctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 		r = &sharedRead{cancel: cancel, done: make(chan struct{})}
@@ -44,7 +63,7 @@ func (s *sharedReads) do(ctx context.Context, k readKey, read func(context.Conte
 			s.calls = map[readKey]*sharedRead{}
 		}
 		s.calls[k] = r
-		go s.run(rctx, k, r, read)
+		s.running.Go(func() { s.run(rctx, k, r, read) })
 	}
 	r.callers++
 	s.mu.Unlock()
