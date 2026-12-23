@@ -119,7 +119,8 @@ A named volume starts out writable by the image's user; a bind-mounted host dire
 `/data`, and a Playwright smoke against that container: setup → import → overview, in `e2e/docker`). At startup the
 server creates the
 data directory if needed, opens `cassetta.db` and applies its migrations; when the binary's rules for the configured
-timezone differ from the ones the stored local times were computed with (a newer tzdata), it rebuilds them first.
+timezone differ from the ones the stored local times were computed with (a newer tzdata), it rebuilds them first. On a
+database that a newer version of Cassetta migrated it refuses to start and names both schema versions.
 Health endpoints: `/livez` (the process is up) and `/readyz` (the database answers, its migrations match the binary
 and that rebuild is done; ListenBrainz is never checked), both suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
 image's Docker HEALTHCHECK uses it. `cassetta check` verifies the database's invariants (in the container:

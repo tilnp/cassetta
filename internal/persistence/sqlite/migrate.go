@@ -54,11 +54,29 @@ func (s MigrationState) Status() MigrationStatus {
 	}
 }
 
-// Migrate applies every pending migration of fsys through the writer. With no migrations it does nothing.
+// NewerSchemaError is a database that a newer version of Cassetta migrated (ADR-0029). Its text goes to the operator:
+// it says what to do and names no path.
+type NewerSchemaError struct {
+	Database int64 // the database's migration version
+	Binary   int64 // the binary's latest
+}
+
+func (e *NewerSchemaError) Error() string {
+	return fmt.Sprintf("the database's schema version (%d) is newer than the latest this version of Cassetta knows (%d): "+
+		"run a version that knows it, or restore a copy of the database made before the upgrade", e.Database, e.Binary)
+}
+
+// Migrate applies every pending migration of fsys through the writer. With no migrations it does nothing. A database
+// whose version is higher than fsys's latest is a *NewerSchemaError, and nothing is written (ADR-0029).
 func Migrate(ctx context.Context, db *DB, fsys fs.FS) error {
-	if want, err := latestVersion(fsys); err != nil {
+	st, err := Migrations(ctx, db.Read, fsys)
+	if err != nil {
 		return err
-	} else if want == 0 {
+	}
+	if st.Status() == MigrationsAhead {
+		return &NewerSchemaError{Database: st.Current, Binary: st.Want}
+	}
+	if st.Want == 0 {
 		return db.Write.PingContext(ctx)
 	}
 	p, err := goose.NewProvider(goose.DialectSQLite3, db.Write, fsys)

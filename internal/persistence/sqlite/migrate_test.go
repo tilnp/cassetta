@@ -1,6 +1,7 @@
 package sqlite_test
 
 import (
+	"errors"
 	"io/fs"
 	"testing"
 	"testing/fstest"
@@ -108,5 +109,23 @@ func TestMigrateRejectsABrokenMigration(t *testing.T) {
 	}
 	if st := versions(t, db, bad); st.Current != 0 {
 		t.Fatalf("current = %d after a failed migration, want 0", st.Current)
+	}
+}
+
+// ADR-0029: Migrate refuses a database a newer binary migrated, names both versions and changes nothing.
+func TestMigrateRefusesANewerDatabase(t *testing.T) {
+	for _, binary := range []int{0, 1} {
+		db := openTemp(t)
+		if err := sqlite.Migrate(t.Context(), db, migrationsFS(2)); err != nil {
+			t.Fatal(err)
+		}
+		err := sqlite.Migrate(t.Context(), db, migrationsFS(binary))
+		var newer *sqlite.NewerSchemaError
+		if !errors.As(err, &newer) || newer.Database != 2 || newer.Binary != int64(binary) {
+			t.Fatalf("binary at %d: Migrate = %v, want a NewerSchemaError naming 2 and %d", binary, err, binary)
+		}
+		if st := versions(t, db, migrationsFS(2)); st.Status() != sqlite.MigrationsCurrent {
+			t.Fatalf("the refusal changed the version: %+v", st)
+		}
 	}
 }

@@ -4543,9 +4543,9 @@ Slices (each test fails first, unless it says otherwise):
 
 - [x] 1. Plan check against ADR-0015, -0021, -0024, -0025 and -0029. ADR-0024 doesn't list the trusted proxies' rules: no
       change there.
-- [ ] 2. A newer schema: `serve` exits 1 before any write; its one error line names both versions and no path; every
+- [x] 2. A newer schema: `serve` exits 1 before any write; its one error line names both versions and no path; every
       table is unchanged (`TestServeRefusesANewerSchema`, `TestMigrateRefusesANewerDatabase`).
-- [ ] 3. The same version and an older one still start, the older one migrated
+- [x] 3. The same version and an older one still start, the older one migrated
       (`TestServeStartsOnTheSameAndAnOlderSchema`). Passes before too.
 - [ ] 4. If reproduced: SIGTERM during startup exits 0 (`TestServeStoppedDuringStartupExitsZero`).
 - [ ] 5. Trusted proxies: an IPv4-mapped prefix (`::ffff:10.0.0.0/104`) is refused at startup with a message to write

@@ -1,15 +1,15 @@
 # 0029. Refuse a database with a newer schema
 
-- **Status:** Accepted (implemented in the fix phase of the iteration 1 review)
+- **Status:** Accepted; implemented 2026-12-23
 - **Date:** 2026-12-20
 
 ## Context
 
 Migrations are embedded in the binary and `serve` applies them at startup (ADR-0003). They only go forward. When an
-image is rolled back after an upgrade, the older binary meets a database that a newer one migrated. Today it starts
-anyway: `/readyz` answers 503 (ADR-0021), but `serve` still seeds settings, cleans up, syncs and imports with SQL
-written for the older schema (iteration 1 review, area A1). That can fail halfway or store rows the newer schema
-doesn't expect. `cassetta check` already refuses such a database.
+image is rolled back after an upgrade, the older binary meets a database that a newer one migrated. Before
+this decision it started anyway: `/readyz` answered 503 (ADR-0021), but `serve` still seeded settings, cleaned up,
+synced and imported with SQL written for the older schema (iteration 1 review, area A1). That can fail halfway or store
+rows the newer schema doesn't expect. `cassetta check` already refuses such a database.
 
 ## Decision
 
@@ -31,5 +31,5 @@ doesn't expect. `cassetta check` already refuses such a database.
 - The upgrade documentation must say to copy the database first; M9's documents restore-from-backup as the rollback
   path.
 - `/readyz` keeps comparing the versions (ADR-0021): a newer binary can still migrate the database under a running one.
-- Tests (fix phase): `serve` on a database one version ahead exits 1, its log line names both versions, and the
+- Tests: `serve` on a database one version ahead exits 1, its log line names both versions, and the
   settings and tables are unchanged; the same version and an older one still start.

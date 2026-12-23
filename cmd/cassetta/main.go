@@ -229,7 +229,8 @@ func recountLeftovers(ctx context.Context, rulesDone <-chan struct{}, s *ingest.
 }
 
 // openDB creates the data directory if needed, opens the database, applies the embedded migrations and seeds the
-// settings that are unset (the timezone from CASSETTA_TIMEZONE).
+// settings that are unset (the timezone from CASSETTA_TIMEZONE). A database with a newer schema than the binary's is
+// refused before anything is written to it (ADR-0029).
 func openDB(ctx context.Context, dataDir string, tz *time.Location) (*sqlite.DB, error) {
 	if err := os.MkdirAll(dataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("create the data directory: %w", err)
