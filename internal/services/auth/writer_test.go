@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -125,7 +126,7 @@ func TestLogoutWaitingForTheWriter(t *testing.T) {
 	}
 }
 
-// A sign-in's session writes share one such wait. The password is checked once, no session starts, and the log holds
+// A sign-in's wait for the writer ends the same ways. The password is checked once, no session starts, and the log holds
 // nothing submitted.
 func TestALoginWaitingForTheWriter(t *testing.T) {
 	for i, c := range writerWaits {
@@ -168,25 +169,83 @@ func TestTheLongestSignInFitsTheWriteTimeout(t *testing.T) {
 	}
 }
 
-// A sign-in's session writes are one transaction: when it fails, the session it came with still counts (and it waits for
-// the writer once, not once per statement).
-func TestAFailedLoginKeepsThePreviousSession(t *testing.T) {
-	f, _ := loginFixture(t, hashOfThePassword(t))
-	previous := f.start(t)
+// exec runs a statement on the fixture's database, past the store.
+func (f *fixture) exec(t *testing.T, query string) {
+	t.Helper()
 	db, err := sqlite.Open(t.Context(), filepath.Join(f.dir, "cassetta.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	if _, err := db.Write.ExecContext(t.Context(),
-		"CREATE TRIGGER refuse BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'refused'); END"); err != nil {
+	if _, err := db.Write.ExecContext(t.Context(), query); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Login(t.Context(), client, thePassword, previous.Token); err == nil {
-		t.Fatal("a sign-in whose session can't be stored succeeded")
+}
+
+// A sign-in replaces the session it came with in one transaction: when either write fails, the sign-in is refused, the
+// previous session still counts and no new one does.
+func TestAFailedLoginKeepsThePreviousSession(t *testing.T) {
+	for name, trigger := range map[string]string{
+		"the new session can't be stored":       "BEFORE INSERT ON sessions",
+		"the previous session can't be deleted": "BEFORE DELETE ON sessions",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, _ := loginFixture(t, hashOfThePassword(t))
+			previous := f.start(t)
+			f.exec(t, "CREATE TRIGGER refuse "+trigger+" BEGIN SELECT RAISE(ABORT, 'refused'); END")
+			is, err := f.svc.Login(t.Context(), client, thePassword, previous.Token)
+			if err == nil || errors.Is(err, errs.ErrUnauthorized) || is.Token != "" {
+				t.Fatalf("Login = %v, token issued: %v; want the database's error and no token", err, is.Token != "")
+			}
+			if strings.Contains(f.log.String(), "admin signed in") {
+				t.Errorf("the refused sign-in is logged as one: %s", f.log)
+			}
+			if !f.exists(t, previous.Token) {
+				t.Error("the failed sign-in ended the previous session")
+			}
+			f.exec(t, "DROP TRIGGER refuse")
+			if n, err := f.store.DeleteAllSessions(t.Context()); err != nil || n != 1 {
+				t.Errorf("%d sessions are left (%v), want only the previous one", n, err)
+			}
+		})
 	}
-	if !f.exists(t, previous.Token) {
-		t.Fatal("the failed sign-in ended the previous session")
+}
+
+// Clearing away the expired sessions is housekeeping: when it fails, however badly, the sign-in succeeds, the session it
+// came with has ended, and a warning says so.
+func TestAFailedCleanupOfExpiredSessionsStillSignsIn(t *testing.T) {
+	for _, failure := range []string{"ABORT", "ROLLBACK"} { // ROLLBACK ends the whole transaction, as a full disk may
+		t.Run(failure, func(t *testing.T) {
+			f, _ := loginFixture(t, hashOfThePassword(t))
+			old := f.start(t)
+			f.clock.Set(t0.Add(auth.IdleTimeout - time.Second))
+			previous := f.start(t)
+			f.clock.Set(t0.Add(auth.IdleTimeout))
+			f.exec(t, "CREATE TRIGGER refuse BEFORE DELETE ON sessions WHEN OLD.last_seen_at = "+
+				strconv.FormatInt(t0.Unix(), 10)+" BEGIN SELECT RAISE("+failure+", 'refused'); END")
+			is, err := f.svc.Login(t.Context(), client, thePassword, previous.Token)
+			if err != nil {
+				t.Fatalf("Login = %v, want a session", err)
+			}
+			if !f.exists(t, is.Token) || f.exists(t, previous.Token) || !f.exists(t, old.Token) {
+				t.Errorf("new %v, previous %v, expired %v; want the previous session replaced and the expired one left",
+					f.exists(t, is.Token), f.exists(t, previous.Token), f.exists(t, old.Token))
+			}
+			for _, want := range []string{`"level":"WARN","msg":"expired sessions were not deleted"`, "admin signed in"} {
+				if !strings.Contains(f.log.String(), want) {
+					t.Errorf("the log lacks %q: %s", want, f.log)
+				}
+			}
+			assertNoLoginInput(t, f.log.String())
+			for _, token := range []string{is.Token, previous.Token, old.Token} {
+				assertNoSecrets(t, f.log.String(), token)
+			}
+
+			f.exec(t, "DROP TRIGGER refuse")
+			if _, err := f.svc.Login(t.Context(), client, thePassword, is.Token); err != nil || f.exists(t, old.Token) {
+				t.Errorf("the next sign-in: %v, the expired session is left: %v", err, f.exists(t, old.Token))
+			}
+		})
 	}
 }
 

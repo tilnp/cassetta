@@ -35,7 +35,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	want := newSession("a", now)
-	if err := s.StartSession(t.Context(), want, nil, persistence.Expired{}); err != nil {
+	if err := s.StartSession(t.Context(), want, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.SessionByHash(t.Context(), tokenHash("a"))
@@ -49,7 +49,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	if _, err := s.SessionByHash(t.Context(), tokenHash("b")); !errors.Is(err, errs.ErrNotFound) {
 		t.Fatalf("unknown hash: %v, want ErrNotFound", err)
 	}
-	if err := s.StartSession(t.Context(), want, nil, persistence.Expired{}); !errors.Is(err, errs.ErrConflict) {
+	if err := s.StartSession(t.Context(), want, nil); !errors.Is(err, errs.ErrConflict) {
 		t.Fatalf("the same hash twice: %v, want ErrConflict", err)
 	}
 }
@@ -57,7 +57,7 @@ func TestSessionRoundTrip(t *testing.T) {
 func TestTouchSessionOnlyMovesForward(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
-	if err := s.StartSession(t.Context(), newSession("a", now), nil, persistence.Expired{}); err != nil {
+	if err := s.StartSession(t.Context(), newSession("a", now), nil); err != nil {
 		t.Fatal(err)
 	}
 	later := now.Add(time.Hour)
@@ -80,7 +80,7 @@ func TestDeleteSession(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	for _, n := range []string{"a", "b"} {
-		if err := s.StartSession(t.Context(), newSession(n, now), nil, persistence.Expired{}); err != nil {
+		if err := s.StartSession(t.Context(), newSession(n, now), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -96,7 +96,7 @@ func TestDeleteSession(t *testing.T) {
 }
 
 // A session expires at its absolute expiry or when idle since cutoff; both bounds are inclusive.
-func TestStartSessionDeletesExpiredSessions(t *testing.T) {
+func TestDeleteExpiredSessions(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	idleCutoff := now.Add(-7 * 24 * time.Hour)
@@ -109,16 +109,12 @@ func TestStartSessionDeletesExpiredSessions(t *testing.T) {
 	}
 	for name, r := range rows {
 		r.TokenHash, r.CreatedAt = tokenHash(name), now.Add(-time.Hour)
-		if err := s.StartSession(t.Context(), r, nil, persistence.Expired{}); err != nil {
+		if err := s.StartSession(t.Context(), r, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	x := persistence.Expired{Now: now, IdleCutoff: idleCutoff}
-	if err := s.StartSession(t.Context(), newSession("new", now), nil, x); err != nil {
+	if err := s.DeleteExpiredSessions(t.Context(), now, idleCutoff); err != nil {
 		t.Fatal(err)
-	}
-	if !sessionExists(t, s, "new") {
-		t.Error("the new session wasn't stored")
 	}
 	for name := range rows {
 		if sessionExists(t, s, name) != (name == "live") {
@@ -132,26 +128,21 @@ func TestStartSessionReplacesThePreviousOne(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	for _, n := range []string{"previous", "other"} {
-		if err := s.StartSession(t.Context(), newSession(n, now), nil, persistence.Expired{}); err != nil {
+		if err := s.StartSession(t.Context(), newSession(n, now), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	expired := newSession("expired", now)
-	expired.ExpiresAt = now
-	if err := s.StartSession(t.Context(), expired, nil, persistence.Expired{}); err != nil {
-		t.Fatal(err)
-	}
-	// "other" is live and exists already: the insert fails after both deletes, which must be undone.
-	err := s.StartSession(t.Context(), newSession("other", now), tokenHash("previous"), persistence.Expired{Now: now})
+	// "other" exists already: the insert fails after the delete, which must be undone.
+	err := s.StartSession(t.Context(), newSession("other", now), tokenHash("previous"))
 	if !errors.Is(err, errs.ErrConflict) {
 		t.Fatalf("a token that exists already: %v, want ErrConflict", err)
 	}
-	for _, n := range []string{"previous", "other", "expired"} {
+	for _, n := range []string{"previous", "other"} {
 		if !sessionExists(t, s, n) {
 			t.Fatalf("a failed start deleted the session %q", n)
 		}
 	}
-	if err := s.StartSession(t.Context(), newSession("new", now), tokenHash("previous"), persistence.Expired{}); err != nil {
+	if err := s.StartSession(t.Context(), newSession("new", now), tokenHash("previous")); err != nil {
 		t.Fatal(err)
 	}
 	if sessionExists(t, s, "previous") || !sessionExists(t, s, "other") || !sessionExists(t, s, "new") {
@@ -163,7 +154,7 @@ func TestDeleteAllSessions(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	for _, n := range []string{"a", "b", "c"} {
-		if err := s.StartSession(t.Context(), newSession(n, now), nil, persistence.Expired{}); err != nil {
+		if err := s.StartSession(t.Context(), newSession(n, now), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -182,13 +173,13 @@ func TestSessionWritesDontBumpTheGeneration(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	before := generation(t, s)
 	steps := []func() error{
-		func() error { return s.StartSession(t.Context(), newSession("a", now), nil, persistence.Expired{}) },
-		func() error { return s.StartSession(t.Context(), newSession("b", now), nil, persistence.Expired{}) },
+		func() error { return s.StartSession(t.Context(), newSession("a", now), nil) },
+		func() error { return s.StartSession(t.Context(), newSession("b", now), nil) },
 		func() error { return s.TouchSession(t.Context(), tokenHash("a"), now.Add(time.Minute)) },
 		func() error { _, err := s.DeleteSession(t.Context(), tokenHash("a")); return err },
+		func() error { return s.StartSession(t.Context(), newSession("c", now), tokenHash("b")) },
 		func() error {
-			x := persistence.Expired{Now: now.Add(time.Hour), IdleCutoff: now}
-			return s.StartSession(t.Context(), newSession("c", now), tokenHash("b"), x)
+			return s.DeleteExpiredSessions(t.Context(), now.Add(time.Hour), now)
 		},
 		func() error { _, err := s.DeleteAllSessions(t.Context()); return err },
 	}

@@ -39,7 +39,15 @@ type store struct {
 	lookups      atomic.Int64
 	touchErr     error
 	lookupErr    error
-	deleteBlocks bool
+	deleteBlocks bool // also of the expired ones
+}
+
+func (s *store) DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) error {
+	if s.deleteBlocks {
+		_, err := s.DeleteSession(ctx, nil)
+		return err
+	}
+	return s.Store.DeleteExpiredSessions(ctx, now, idleCutoff)
 }
 
 func (s *store) DeleteSession(ctx context.Context, h []byte) (bool, error) {
@@ -408,6 +416,24 @@ func TestLogoutLogsOnlyAnEndedSession(t *testing.T) {
 	}
 	if n := strings.Count(f.log.String(), "admin signed out"); n != 1 {
 		t.Fatalf("%d sign-out lines for one ended session, want 1: %s", n, f.log)
+	}
+}
+
+// The same for a sign-in's cleanup of the expired sessions: a long job that takes the writer right after the new session
+// was stored costs it no more than that, and it still succeeds.
+func TestLoginBoundsTheCleanup(t *testing.T) {
+	f, _ := loginFixture(t, hashOfThePassword(t))
+	f.store.deleteBlocks = true
+	start := time.Now()
+	is, err := f.svc.Login(t.Context(), client, thePassword, "")
+	if err != nil || !f.exists(t, is.Token) {
+		t.Fatalf("Login = %v, want a session", err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("Login waited %v for the cleanup", d)
+	}
+	if !strings.Contains(f.log.String(), "expired sessions were not deleted") {
+		t.Fatalf("the failed cleanup isn't logged: %s", f.log)
 	}
 }
 
