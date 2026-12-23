@@ -48,3 +48,9 @@ not logged as a 500.
 Owner decision (`fix/http-core`): a body under the 1 MiB cap can hold hundreds of thousands of invalid items, and the 400
 listed them all, tens of MB. The `errors` list now ends after 100 entries, without a marker: which of the further
 failures are left out isn't promised, and the spec says so (`maxItems`). The debug log line has the same bound.
+
+## Amendment (2026-12-23): a response that fails after it started
+
+A write that fails after the response has started (the client is gone) is logged as `response write failed` at warn level
+and now also aborts the connection, as a panic at that point does: the access log's line says `aborted: true` with the
+status sent, no longer a completed 200.

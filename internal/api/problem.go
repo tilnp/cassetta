@@ -101,7 +101,7 @@ func statusOf(err error) int {
 // (its text may hold submitted values).
 //
 // If the response has already started (a body write failed, e.g. the client went away), nothing more can be sent:
-// it logs "response write failed" at warn level instead of claiming a 500.
+// it logs "response write failed" at warn level instead of claiming a 500, and drops the connection as below.
 //
 // A client's hang-up is no server error (ADR-0025): when err is a cancellation and the request's own context was
 // canceled (net/http does so when the client goes away), it logs the error at debug level and panics with
@@ -122,7 +122,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 			slog.String("method", logMethod(r)),
 			slog.String("err", err.Error()),
 		)
-		return
+		panic(http.ErrAbortHandler)
 	}
 	status := statusOf(err)
 	level := slog.LevelDebug
