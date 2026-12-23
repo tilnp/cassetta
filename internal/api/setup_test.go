@@ -51,9 +51,11 @@ func TestSetupThroughTheAPI(t *testing.T) {
 	if got := setupStatus(t, h); got != `{"complete":true}` {
 		t.Fatalf("after setup: %s", got)
 	}
-	if rec := serve(t, h, asAdminReq(jsonPost(t, "/api/setup", `{"lbUsername":"other"}`))); rec.Code != http.StatusConflict {
+	rec = serve(t, h, asAdminReq(jsonPost(t, "/api/setup", `{"lbUsername":"other"}`)))
+	if rec.Code != http.StatusConflict {
 		t.Fatalf("a second setup = %d, want 409", rec.Code)
 	}
+	decodeProblem(t, rec.Header(), rec.Body.Bytes()) // the generic conflict, of no type of its own (ADR-0025)
 	if cur, err := store.CurrentAccount(t.Context()); err != nil || cur.LBUsername != "rob" {
 		t.Fatalf("current = %+v, %v", cur, err)
 	}

@@ -29,7 +29,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0022](0022-cover-art.md) | Cover art | Accepted |
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted (amended: the gate enforced; cfcheck; the gate on a clean checkout; when a re-review is needed) |
 | [0024](0024-config.md) | Configuration | Accepted |
-| [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups; a 400 lists at most 100 failures) |
+| [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups; a 400 lists at most 100 failures; conflicts with problem types of their own) |
 | [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge) |
 | [0027](0027-search.md) | Search | Accepted |
 | [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted |

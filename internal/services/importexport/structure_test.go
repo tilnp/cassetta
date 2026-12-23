@@ -91,8 +91,8 @@ func TestStartNeedsACurrentAccount(t *testing.T) {
 	f.svc.store = noAccount{f.svc.store}
 	body := &countingBody{r: bytes.NewReader(sample(t))}
 	_, err := f.svc.Start(adminCtx(t), body, false)
-	if !errors.Is(err, errs.ErrConflict) || errors.Is(err, errs.ErrNotFound) {
-		t.Fatalf("err = %v, want only ErrConflict", err)
+	if !errors.Is(err, errs.ErrSetupRequired) || errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("err = %v, want only ErrSetupRequired", err)
 	}
 	if body.n.Load() != 0 {
 		t.Fatalf("read %d bytes", body.n.Load())

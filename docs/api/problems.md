@@ -21,3 +21,38 @@ A typed problem keeps everything a problem of its status has, such as the `error
 The export's `user.json` names another ListenBrainz user than the current account's (compared without case). Nothing
 is imported and nothing is left behind. The same upload with the query `confirmUsernameMismatch=true` imports the
 listens into the current account (ADR-0006, ADR-0016).
+
+## job-running
+
+| Field | Value |
+|---|---|
+| Status | 409 |
+| Title | Another job is running |
+| Detail | An upload, an import, a sync or a timezone change is running. Try again when it ends. |
+| Returned by | `POST /api/imports` (`startImport`), `POST /api/syncs` (`startSync`), `PUT /api/settings/timezone` (`setTimezone`) |
+
+One job runs at a time (ADR-0017), and one upload is received at a time (ADR-0018). Nothing was started, and the request
+doesn't count against the sync's rate limit, nor the upload's.
+
+## setup-required
+
+| Field | Value |
+|---|---|
+| Status | 409 |
+| Title | Setup required |
+| Detail | No ListenBrainz account is set up yet. Finish the setup first. |
+| Returned by | `POST /api/imports` (`startImport`), `POST /api/syncs` (`startSync`) |
+
+There is no account to import into or to sync: `POST /api/setup` names it. Trying again before that doesn't help.
+
+## account-changed
+
+| Field | Value |
+|---|---|
+| Status | 409 |
+| Title | Account changed |
+| Detail | The ListenBrainz account changed during the upload. Nothing was imported; upload the export again. |
+| Returned by | `POST /api/imports` (`startImport`) |
+
+The export was checked against the account that was current when the upload began (ADR-0018), so it isn't imported into
+another one. The same upload is checked against the new account.

@@ -31,14 +31,14 @@ var (
 // Start imports the export uploaded in body (ADR-0018). Admin only (errs.ErrUnauthorized). In this order, before
 // the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun, at any point; errs.ErrBusy while
 // another upload is received or its import runs (the upload guard: one at a time), before the body is read;
-// errs.ErrConflict without a current account; *errs.RateLimitedError past the upload rate limit, which every upload
+// errs.ErrSetupRequired without a current account; *errs.RateLimitedError past the upload rate limit, which every upload
 // that is read counts (ADR-0020); then the upload is streamed to a temp file (see receive); then the archive's
 // structure is checked (a 400 "archive"), and its user.json (a 400 "export"); an export of another ListenBrainz
 // user than the account's needs confirmUsernameMismatch (else a 400 of the problem type username-mismatch naming
 // it, ADR-0006, ADR-0016). Only then is the global job lock taken, so a slow upload blocks no sync: while another
 // job holds it, Start waits up to LockWait (see acquire); errs.ErrBusy if it still runs then, and the upload's
 // rate-limit token is given back. Under the lock the account must still be the one the upload was checked against
-// (else errs.ErrConflict). Then the import is recorded as running and Start returns it, while the job (see run) imports
+// (else errs.ErrAccountChanged). Then the import is recorded as running and Start returns it, while the job (see run) imports
 // it in the background, without ctx's cancellation but with its values. The job holds the job lock and the upload
 // guard until it has ended.
 func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMismatch bool) (Job, error) {
@@ -98,7 +98,7 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	if cur, err := s.currentAccount(ctx); err != nil {
 		return Job{}, err
 	} else if cur.ID != acct.ID || cur.LBUsername != acct.LBUsername {
-		return Job{}, fmt.Errorf("importexport: the account changed during the upload: %w", errs.ErrConflict)
+		return Job{}, fmt.Errorf("importexport: during the upload: %w", errs.ErrAccountChanged)
 	}
 	now := s.opts.Now()
 	id, err := s.store.CreateImportJob(ctx, acct.ID, size, now)
@@ -154,11 +154,11 @@ func (s *Service) acquire(ctx context.Context) (func() error, error) {
 	}
 }
 
-// currentAccount is the account an import goes to; without one (before setup), errs.ErrConflict.
+// currentAccount is the account an import goes to; without one (before setup), errs.ErrSetupRequired.
 func (s *Service) currentAccount(ctx context.Context) (persistence.Account, error) {
 	acct, err := s.store.CurrentAccount(ctx)
 	if errors.Is(err, errs.ErrNotFound) {
-		return persistence.Account{}, fmt.Errorf("importexport: no current account: %w", errs.ErrConflict)
+		return persistence.Account{}, fmt.Errorf("importexport: %w", errs.ErrSetupRequired)
 	}
 	return acct, err
 }

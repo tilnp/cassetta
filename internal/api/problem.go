@@ -55,6 +55,35 @@ var problemTypes = map[errs.ProblemType]struct{ title, detail string }{
 		"The export is of another ListenBrainz user than the account's. Upload it again with " +
 			"confirmUsernameMismatch=true to import it anyway.",
 	},
+	errs.ProblemJobRunning: {
+		"Another job is running",
+		"An upload, an import, a sync or a timezone change is running. Try again when it ends.",
+	},
+	errs.ProblemSetupRequired: {
+		"Setup required",
+		"No ListenBrainz account is set up yet. Finish the setup first.",
+	},
+	errs.ProblemAccountChanged: {
+		"Account changed",
+		"The ListenBrainz account changed during the upload. Nothing was imported; upload the export again.",
+	},
+}
+
+// problemTypeOf is the problem type of a typed error; empty for the generic problem of its status.
+func problemTypeOf(err error) errs.ProblemType {
+	var ve *errs.ValidationError
+	switch {
+	case errors.As(err, &ve):
+		return ve.Type
+	case errors.Is(err, errs.ErrBusy):
+		return errs.ProblemJobRunning
+	case errors.Is(err, errs.ErrSetupRequired):
+		return errs.ProblemSetupRequired
+	case errors.Is(err, errs.ErrAccountChanged):
+		return errs.ProblemAccountChanged
+	default:
+		return ""
+	}
 }
 
 // ErrorWriter maps errors to problems in one place and logs the detail that the response leaves out.
@@ -138,11 +167,12 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 	)
 
 	p := newProblem(r, status)
+	name := problemTypeOf(err)
+	if pt, ok := problemTypes[name]; ok {
+		p.Type, p.Title, p.Detail = problemTypeBase+string(name), pt.title, pt.detail
+	}
 	var ve *errs.ValidationError
 	if errors.As(err, &ve) {
-		if pt, ok := problemTypes[ve.Type]; ok {
-			p.Type, p.Title, p.Detail = problemTypeBase+string(ve.Type), pt.title, pt.detail
-		}
 		for _, f := range ve.Fields[:min(len(ve.Fields), errs.MaxFields)] {
 			p.Errors = append(p.Errors, fieldErrorJSON{Path: f.Path, Rule: f.Rule})
 		}

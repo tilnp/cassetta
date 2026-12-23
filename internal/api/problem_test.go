@@ -58,7 +58,6 @@ func TestTypedErrorsMapToTheirStatus(t *testing.T) {
 	}{
 		{errs.ErrNotFound, 404},
 		{errs.ErrConflict, 409},
-		{errs.ErrBusy, 409},
 		{errs.ErrUnauthorized, 401},
 		{errs.ErrForbidden, 403},
 		{errs.ErrTooLarge, 413},
@@ -164,6 +163,46 @@ func TestValidationErrorCanBeOfItsOwnProblemType(t *testing.T) {
 	if len(p.Errors) != 1 || p.Errors[0].Path != "confirmUsernameMismatch" || p.Errors[0].Rule != "usernameMismatch" {
 		t.Fatalf("errors = %+v", p.Errors)
 	}
+}
+
+// A conflict the client can act on is of its own problem type (ADR-0025), with a fixed title and detail and nothing of
+// the error's text; any other conflict stays generic (TestTypedErrorsMapToTheirStatus).
+func TestConflictsOfTheirOwnProblemType(t *testing.T) {
+	for _, tc := range []struct {
+		err                 error
+		name, title, detail string
+	}{
+		{
+			errs.ErrBusy, "job-running", "Another job is running",
+			"An upload, an import, a sync or a timezone change is running. Try again when it ends.",
+		},
+		{
+			errs.ErrSetupRequired, "setup-required", "Setup required",
+			"No ListenBrainz account is set up yet. Finish the setup first.",
+		},
+		{
+			errs.ErrAccountChanged, "account-changed", "Account changed",
+			"The ListenBrainz account changed during the upload. Nothing was imported; upload the export again.",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := fmt.Errorf("user alice at /data/cassetta.lock: %w", tc.err)
+			rec := serve(t, errorHandler(api.NewErrorWriter(nil), err), newReq(t, http.MethodPost, "/", nil))
+			if ct := rec.Header().Get("Content-Type"); rec.Code != http.StatusConflict || ct != "application/problem+json" {
+				t.Fatalf("status %d, Content-Type %q: want 409 application/problem+json", rec.Code, ct)
+			}
+			want := fmt.Sprintf(`{"type":%q,"title":%q,"status":409,"detail":%q,"requestId":%q}`,
+				problemURI(tc.name), tc.title, tc.detail, rec.Header().Get("X-Request-Id"))
+			if !sameJSON(t, rec.Body.String(), want) {
+				t.Fatalf("body = %s\nwant %s", rec.Body, want)
+			}
+		})
+	}
+}
+
+// problemURI is the URI of the problem type named name (docs/api/problems.md).
+func problemURI(name string) string {
+	return "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#" + name
 }
 
 // A type the api does not know is sent as the generic 400: never a URI made of an unlisted name.

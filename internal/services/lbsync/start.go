@@ -14,7 +14,7 @@ import (
 
 // Start runs a sync now, in the background: the manual trigger (ADR-0017). Admin only (errs.ErrUnauthorized). In
 // this order, each refusal leaving nothing behind: a *errs.ValidationError for a bad request (see validate);
-// errs.ErrUnavailable once Close has begun; errs.ErrConflict without a current account; *errs.RateLimitedError
+// errs.ErrUnavailable once Close has begun; errs.ErrSetupRequired without a current account; *errs.RateLimitedError
 // past the rate limit (ADR-0020); errs.ErrBusy while any job holds the job lock, the rate-limit token given back.
 // Then the run is recorded as running and Start returns it, while the job syncs without ctx's cancellation but
 // with its values, holding the job lock until it has ended.
@@ -36,7 +36,7 @@ func (s *Service) Start(ctx context.Context, req Request) (Run, error) {
 	}()
 	acct, err := s.store.CurrentAccount(ctx)
 	if errors.Is(err, errs.ErrNotFound) {
-		return Run{}, fmt.Errorf("lbsync: no current account: %w", errs.ErrConflict)
+		return Run{}, fmt.Errorf("lbsync: %w", errs.ErrSetupRequired)
 	}
 	if err != nil {
 		return Run{}, err

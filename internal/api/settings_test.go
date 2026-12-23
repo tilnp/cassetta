@@ -122,8 +122,8 @@ func TestSetTimezoneRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := putTimezone(t, h, `{"timezone":"America/New_York"}`); code != http.StatusConflict {
-		t.Fatalf("another job holds the lock: %d, want 409", code)
+	if code, body := putTimezone(t, h, `{"timezone":"America/New_York"}`); code != http.StatusConflict || !strings.Contains(body, problemURI("job-running")) {
+		t.Fatalf("another job holds the lock: %d %s, want 409 job-running", code, body)
 	}
 	_ = release()
 	r := newReq(t, http.MethodPut, "/api/settings/timezone", strings.NewReader(`{"timezone":"America/New_York"}`))

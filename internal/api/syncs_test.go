@@ -123,6 +123,18 @@ func TestStartSyncThroughTheAPI(t *testing.T) {
 	}
 }
 
+// Before setup there is no account to sync: a conflict of its own problem type (ADR-0025).
+func TestSyncBeforeSetup(t *testing.T) {
+	_, store, _, lock := settingsFixture(t)
+	svc := lbsync.NewService(store, ingest.NewService(store, nil), nil, lock, lbsync.Options{})
+	t.Cleanup(svc.Close)
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Syncs: svc})
+	rec := serve(t, h, asAdminReq(jsonPost(t, "/api/syncs", `{"mode": "full"}`)))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), problemURI("setup-required")) {
+		t.Fatalf("got %d %s, want 409 setup-required", rec.Code, rec.Body)
+	}
+}
+
 // The refusals: 400 for a bad request (the schema's, then the service's rules), 401 for a guest, 409 while another
 // job holds the lock, 429 with Retry-After past the rate limit, 404 for an unknown run.
 func TestStartSyncRefusals(t *testing.T) {
@@ -148,8 +160,8 @@ func TestStartSyncRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec := f.post(t, `{"mode": "full"}`); rec.Code != http.StatusConflict {
-		t.Fatalf("while locked: %d %s", rec.Code, rec.Body)
+	if rec := f.post(t, `{"mode": "full"}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), problemURI("job-running")) {
+		t.Fatalf("while locked: %d %s, want 409 job-running", rec.Code, rec.Body)
 	}
 	_ = release()
 	if rec := f.post(t, `{"mode": "incremental"}`); rec.Code != http.StatusAccepted {
