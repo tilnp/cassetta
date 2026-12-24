@@ -181,14 +181,50 @@ Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is g
 
 Issue: [#28](https://github.com/tilnp/cassetta/issues/28).
 
-- [ ] 1. `LICENSE` (MIT), its ADR and the README section.
-- [ ] 2. `THIRD_PARTY_NOTICES`, generated, in the image with `LICENSE`. Test: it fails when a shipped dependency is missing or
-      its license isn't allowed.
-- [ ] 3. Screenshots from made-up data in a fresh instance; the hook's exception, tested in `precommit_test.go`.
-- [ ] 4. README rewrite. Done when its quick start was followed on a clean clone.
-- [ ] 5. `docs/deploy.md`: Docker, compose, Nginx Proxy Manager, environment variables, backups, upgrades. Done when every
-      command was run.
-- [ ] 6. `docs/testing.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, issue and PR templates.
+Slices re-checked on 2026-12-24; planned in detail and approved by the owner the same day.
+
+**Owner decisions (2026-12-24):**
+
+- The license allowlist: MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, 0BSD, CC0-1.0, Unlicense, BlueOak-1.0.0 and SQLite's
+  public-domain dedication. Anything else stops the work and is asked.
+- The documented commands run in a throwaway Docker-in-Docker container, pinned by digest and removed afterwards.
+- Screenshots show invented names from `internal/synth`. The README's reference text moves to `docs/usage.md`.
+- `SECURITY.md` names GitHub's private reporting only.
+- The quick start's sign-in over plain HTTP is checked at `localhost` and at a LAN address, in all three browsers. Where it fails
+  without HTTPS, the docs say so before the first sign-in step.
+
+- [ ] 1. License:
+  - [ ] 1a. `LICENSE` (MIT), ADR-0031, digest, README section. Done when the text is SPDX's MIT text with the copyright line.
+  - [ ] 1b. Settings › Info shows the license (design.md). Test: `SettingsPage.test.tsx`, guest and admin.
+  - [ ] 1c. The deploy rule: examples are documentation, only personal setups stay in `local/`. Done when no tracked text
+        outside `docs/history/` forbids examples.
+- [ ] 2. `THIRD_PARTY_NOTICES` (`internal/gen/notices`):
+  - [ ] 2a. A license is recognised from its text and checked against the allowlist. Test: each allowed one; GPL, MPL and
+        unknown texts are refused.
+  - [ ] 2b. The Go modules in the binary, for amd64 and arm64, and the Go toolchain. Test: a module without a license fails.
+  - [ ] 2c. The npm packages in the bundle. Test: a package without a license text fails.
+  - [ ] 2d. `make notices` and the committed file. Test, in `make check`: it is what the generator writes now.
+  - [ ] 2e. `LICENSE` and the notices in the image, in `/licenses/`. Test: `docker-test.sh`, `dockertest_test.go`.
+- [ ] 3. Screenshots:
+  - [ ] 3a. The pre-commit hook allows PNG files in `docs/images/`, at most 1 MiB. Test: `precommit_test.go`.
+  - [ ] 3b. Invented names in `internal/synth`. Test: unique, the same for a seed; the benchmarks' listens don't change.
+  - [ ] 3c. `make screenshots`: a synth export in a fresh instance with the fake ListenBrainz. Test: it imports without rejects.
+  - [ ] 3d. The images. Done when each was looked at and shows only invented names.
+- [ ] 4. User docs:
+  - [ ] 4a. Test: every relative link and anchor in the tracked Markdown files resolves.
+  - [ ] 4b. `docs/usage.md`, from the README. Done when every moved paragraph has a new home.
+  - [ ] 4c. `docs/deploy.md`: Docker, compose, environment variables. Test: `config_test.go`. Done when every command was run.
+  - [ ] 4d. `docs/deploy.md`: Nginx Proxy Manager. Done when an import over 1 MiB, the sign-in limit and the trusted proxy were
+        checked through a real container.
+  - [ ] 4e. `docs/deploy.md`: backups, upgrades, going back. Done when every command was run.
+  - [ ] 4f. README rewrite. Done when its quick start was followed on a clean clone.
+- [ ] 5. Project docs:
+  - [ ] 5a. `docs/testing.md`. Done when every target it names exists and was run.
+  - [ ] 5b. `CONTRIBUTING.md`. Done when its setup was followed on a clean clone.
+  - [ ] 5c. `SECURITY.md`: private reporting, scope, the limits the ADRs accept.
+  - [ ] 5d. `CHANGELOG.md`.
+  - [ ] 5e. Issue and PR templates. Test: the YAML parses and has the keys GitHub requires.
+- [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, `make e2e-browsers`, PR.
 
 ### Part 5: releases and CI (`feat/r1-release-ci`)
 
