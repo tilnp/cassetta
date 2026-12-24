@@ -201,7 +201,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - [ ] 2. `THIRD_PARTY_NOTICES` (`internal/gen/notices`):
   - [x] 2a. A license is recognised from its text and checked against the allowlist. Test: each allowed one; GPL, MPL and
         unknown texts are refused.
-  - [ ] 2b. The Go modules in the binary, for amd64 and arm64, and the Go toolchain. Test: a module without a license fails.
+  - [x] 2b. The Go modules in the binary, for amd64 and arm64, and the Go toolchain. Test: a module without a license fails.
   - [ ] 2c. The npm packages in the bundle. Test: a package without a license text fails.
   - [ ] 2d. `make notices` and the committed file. Test, in `make check`: it is what the generator writes now.
   - [ ] 2e. `LICENSE` and the notices in the image, in `/licenses/`. Test: `docker-test.sh`, `dockertest_test.go`.
