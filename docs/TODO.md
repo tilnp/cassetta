@@ -309,10 +309,10 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 4e. The write that is finished (`internal/persistence/sqlite/shortwrite_test.go`).
   - [x] 4f. The two lock waits in `internal/services/importexport/start_test.go`.
 - [ ] 5. `make bench`. Done when every budget is met and nothing was skipped.
-- [ ] 6. Texts for v0.1.0:
+- [x] 6. Texts for v0.1.0:
   - [x] 6a. CHANGELOG `[0.1.0]`. Done when `scripts/release.sh notes v0.1.0` prints it.
   - [x] 6b. README and SECURITY.md. Done when no current text says that nothing is released.
-  - [ ] 6c. `docs/deploy.md` with the published image. Its commands are run in slice 11.
+  - [x] 6c. `docs/deploy.md` with the published image. Its commands are run in slice 11.
 - [ ] 7. `/graphify . --update`; `--force` only if the overwrite guard blocks and the dropped nodes come from rewritten docs.
 - [ ] 8. The owner makes the repo public.
 - [ ] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
