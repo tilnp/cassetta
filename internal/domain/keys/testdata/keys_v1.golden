@@ -110,3 +110,9 @@
 {"in":"Song 【Live】","track":"song 【live】","release":"song 【live】"}
 {"in":"Song 「feat. X」","track":"song 「feat. x」","release":"song 「feat. x」"}
 {"in":"Song 『feat. X』","track":"song 『feat. x』","release":"song 『feat. x』"}
+{"in":"Song (Remix - feat. X)","track":"song (remix)","feats":["X"],"release":"song (remix - feat. x)"}
+{"in":"Song (Remix \u2013 feat. X)","track":"song (remix)","feats":["X"],"release":"song (remix - feat. x)"}
+{"in":"Song (Remix, feat. X)","track":"song (remix)","feats":["X"],"release":"song (remix, feat. x)"}
+{"in":"Song [Live / ft. X]","track":"song (live)","feats":["X"],"release":"song [live / ft. x]"}
+{"in":"Song (A - B - (feat. X))","track":"song (a - b)","feats":["X"],"release":"song (a - b - (feat. x))"}
+{"in":"Song (Remix/ feat. X)","track":"song (remix/)","feats":["X"],"release":"song (remix/ feat. x)"}

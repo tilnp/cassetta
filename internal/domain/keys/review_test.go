@@ -212,6 +212,52 @@ func TestDashesAfterLeadingFeats(t *testing.T) {
 	}
 }
 
+// A separator that a removed part leaves at the end of a bracket goes with it: a spaced dash, a comma or a spaced slash
+// (#106; ADR-0010 amendment of 2026-12-24).
+func TestSeparatorLeftAtABracketsEnd(t *testing.T) {
+	x := []string{"X"}
+	cases := []struct {
+		in, key string
+		feats   []string
+		shown   string
+	}{
+		{"Song (Remix - feat. X)", "song (remix)", x, "Song (Remix)"},
+		{"Song (Remix \u2013 feat. X)", "song (remix)", x, "Song (Remix)"},
+		{"Song (Remix \u2212 feat. X)", "song (remix)", x, "Song (Remix)"}, // a dash only the fold knows
+		{"Song [Live - ft. X]", "song (live)", x, "Song [Live]"},
+		{"Song (Remix, feat. X)", "song (remix)", x, "Song (Remix)"},
+		{"Song (Remix / feat. X)", "song (remix)", x, "Song (Remix)"},
+		{"Song (Remix - (feat. X))", "song (remix)", x, "Song (Remix)"},
+		{"Song (Remix, [feat. X])", "song (remix)", x, "Song (Remix)"},
+		{"Song (Remix - (feat. X) (feat. Y))", "song (remix)", []string{"X", "Y"}, "Song (Remix)"},
+		{"Song (Remix - feat. X) - Live", "song (remix) (live)", x, "Song (Remix) - Live"},
+		{"Song\uff08Remix - feat. X\uff09", "song\uff08remix\uff09", x, "Song\uff08Remix\uff09"},
+		// Only the separator next to the part; the others are the title's own.
+		{"Song (A - B - feat. X)", "song (a - b)", x, "Song (A - B)"},
+		{"Song (A, B, feat. X)", "song (a, b)", x, "Song (A, B)"},
+		{"Song (A - B feat. X)", "song (a - b)", x, "Song (A - B)"},
+		// Not a separator on its own: a dash or slash that belongs to a word.
+		{"Song (Remix- feat. X)", "song (remix-)", x, "Song (Remix-)"},
+		{"Song (Remix/ feat. X)", "song (remix/)", x, "Song (Remix/)"},
+		// A closing bracket that closes nothing, right after a separator that starts the title.
+		{"/ feat. X)", ")", x, ")"},
+		{", feat. X)", ")", x, ")"},
+		// Text after the part keeps the separator.
+		{"Song (Remix, (feat. X) Live)", "song (remix, live)", x, "Song (Remix, Live)"},
+	}
+	for _, c := range cases {
+		checkTrack(t, []trackCase{{in: c.in, key: c.key, feats: c.feats}})
+		if got := keys.WithoutFeats(c.in); got != c.shown {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", c.in, got, c.shown)
+		}
+	}
+	for _, in := range []string{"Alpha (Band - feat. Hush)", "Alpha (Band, feat. Hush)"} {
+		if rest, feats, _ := keys.NameFeats(in); rest != "Alpha (Band)" || !slices.Equal(feats, []string{"Hush"}) {
+			t.Errorf("NameFeats(%q) = %q, %q; want Alpha (Band), [Hush]", in, rest, feats)
+		}
+	}
+}
+
 // A part inside another part is read too, at any depth, so no credited name holds a featured artist (pattern search
 // of the A5 review): each part names the text it holds outside its own parts.
 func TestNestedFeatParts(t *testing.T) {
