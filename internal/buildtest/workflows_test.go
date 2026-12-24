@@ -1,0 +1,401 @@
+package buildtest
+
+import (
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v4"
+)
+
+// workflow is the part of a GitHub Actions workflow that the rules of ADR-0032 are about.
+type workflow struct {
+	On          any            `yaml:"on"`
+	Permissions any            `yaml:"permissions"`
+	Concurrency map[string]any `yaml:"concurrency"`
+	Defaults    struct {
+		Run struct {
+			Shell string `yaml:"shell"`
+		} `yaml:"run"`
+	} `yaml:"defaults"`
+	Jobs map[string]workflowJob `yaml:"jobs"`
+}
+
+type workflowJob struct {
+	If          string `yaml:"if"`
+	Needs       any    `yaml:"needs"`
+	RunsOn      any    `yaml:"runs-on"`
+	Timeout     int    `yaml:"timeout-minutes"`
+	Permissions any    `yaml:"permissions"`
+	Strategy    struct {
+		Matrix map[string]any `yaml:"matrix"`
+	} `yaml:"strategy"`
+	Uses            string         `yaml:"uses"`
+	Container       any            `yaml:"container"`
+	Services        any            `yaml:"services"`
+	Defaults        any            `yaml:"defaults"`
+	ContinueOnError any            `yaml:"continue-on-error"`
+	Steps           []workflowStep `yaml:"steps"`
+}
+
+type workflowStep struct {
+	Uses            string            `yaml:"uses"`
+	Run             string            `yaml:"run"`
+	Shell           string            `yaml:"shell"`
+	With            map[string]any    `yaml:"with"`
+	Env             map[string]string `yaml:"env"`
+	ContinueOnError any               `yaml:"continue-on-error"`
+}
+
+var (
+	pinnedAction  = regexp.MustCompile(`^actions/(checkout|setup-go|setup-node|upload-artifact)@[0-9a-f]{40}$`)
+	versionNoted  = regexp.MustCompile(`(?m)^\s*(?:- )?uses: \S+@[0-9a-f]{40} # v\d+\.\d+\.\d+$`)
+	matrixValue   = regexp.MustCompile(`^\$\{\{ matrix\.(\w+) \}\}$`)
+	anySecret     = regexp.MustCompile(`(?i)\bsecrets\b`)
+	ownToken      = regexp.MustCompile(`(?i)\bsecrets\.GITHUB_TOKEN\b`)
+	githubToken   = regexp.MustCompile(`(?i)\bgithub\s*(\.\s*token\b|\[)|\btojson\s*\(\s*github\s*\)`)
+	buildkitImage = regexp.MustCompile(`moby/buildkit[^\s"']*`)
+	runners       = []string{"ubuntu-24.04", "ubuntu-24.04-arm"}
+)
+
+// workflowProblems lists what in a workflow breaks a rule of ADR-0032.
+func workflowProblems(data []byte) []string {
+	var w workflow
+	var all map[string]any
+	if err := yaml.Unmarshal(data, &w); err != nil {
+		return []string{"not understood: " + err.Error()}
+	}
+	if err := yaml.Unmarshal(data, &all); err != nil {
+		return []string{"not understood: " + err.Error()}
+	}
+	plain, err := yaml.Marshal(all) // without the comments
+	if err != nil {
+		return []string{"not understood: " + err.Error()}
+	}
+	var out []string
+	problem := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
+
+	pullRequest, ok := trigger(w.On)
+	if !ok {
+		problem("a trigger other than pull_request or a push of v* tags")
+	}
+	if p, ok := w.Permissions.(map[string]any); !ok || len(p) != 1 || p["contents"] != "read" {
+		problem("the workflow's permissions aren't contents: read")
+	}
+	if w.Defaults.Run.Shell != "bash" {
+		problem("the default shell isn't bash, so a failing pipe passes")
+	}
+	if w.Concurrency["group"] == nil {
+		problem("no concurrency group")
+	}
+	if cancel := w.Concurrency["cancel-in-progress"]; cancel != pullRequest {
+		problem("cancel-in-progress is %v, want %v", cancel, pullRequest)
+	}
+	rest := string(plain)
+	if !pullRequest {
+		rest = ownToken.ReplaceAllString(rest, "")
+	} else if githubToken.MatchString(rest) {
+		problem("a pull request's run uses the token")
+	}
+	if anySecret.MatchString(rest) {
+		problem("a secret")
+	}
+	for _, image := range buildkitImage.FindAllString(string(plain), -1) {
+		if !pinnedImage.MatchString(image) {
+			problem("BuildKit isn't pinned by digest: %s", image)
+		}
+	}
+
+	uses := 0
+	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
+		job := w.Jobs[name]
+		for _, p := range jobProblems(job, pullRequest) {
+			problem("%s: %s", name, p)
+		}
+		for _, s := range job.Steps {
+			if s.Uses != "" {
+				uses++
+			}
+		}
+	}
+	if len(w.Jobs) == 0 {
+		problem("no jobs")
+	}
+	if noted := len(versionNoted.FindAllString(string(data), -1)); noted != uses {
+		problem("%d of %d actions have their version in a comment", noted, uses)
+	}
+	return out
+}
+
+// trigger reports whether the workflow runs on pull requests, else on pushed v* tags; not ok if on anything else.
+func trigger(on any) (pullRequest, ok bool) {
+	if on == "pull_request" {
+		return true, true
+	}
+	events, isMap := on.(map[string]any)
+	if !isMap || len(events) != 1 {
+		return false, false
+	}
+	if _, pr := events["pull_request"]; pr {
+		return true, true
+	}
+	push, isMap := events["push"].(map[string]any)
+	if !isMap || len(push) != 1 {
+		return false, false
+	}
+	tags, isList := push["tags"].([]any)
+	return false, isList && len(tags) == 1 && tags[0] == "v*"
+}
+
+func jobProblems(job workflowJob, pullRequest bool) []string {
+	var out []string
+	problem := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
+	if job.Uses != "" || job.Container != nil || job.Services != nil || job.Defaults != nil {
+		problem("a called workflow, a container, a service or defaults of its own")
+	}
+	if job.ContinueOnError != nil {
+		problem("continue-on-error hides a failure")
+	}
+	if job.Timeout < 1 || job.Timeout > 60 {
+		problem("a time limit of %d minutes, want 1 to 60", job.Timeout)
+	}
+	on := []any{job.RunsOn}
+	if m := matrixValue.FindStringSubmatch(fmt.Sprint(job.RunsOn)); m != nil {
+		on, _ = job.Strategy.Matrix[m[1]].([]any)
+		if job.Strategy.Matrix["include"] != nil {
+			on = nil // it could add another runner
+		}
+	}
+	if len(on) == 0 {
+		problem("no runner")
+	}
+	for _, r := range on {
+		if label, _ := r.(string); !slices.Contains(runners, label) {
+			problem("the runner %v isn't one of %v", r, runners)
+		}
+	}
+	if job.Permissions != nil {
+		scopes, ok := job.Permissions.(map[string]any)
+		if !ok {
+			problem("permissions %v for everything", job.Permissions)
+		}
+		writes := 0
+		for _, access := range scopes {
+			if access != "read" && access != "none" {
+				writes++
+			}
+		}
+		if writes > 1 || (writes > 0 && pullRequest) {
+			problem("may write to %d scopes", writes)
+		}
+	}
+	for i, s := range job.Steps {
+		for _, p := range stepProblems(s, pullRequest) {
+			problem("step %d: %s", i+1, p)
+		}
+	}
+	return out
+}
+
+func stepProblems(s workflowStep, pullRequest bool) []string {
+	var out []string
+	if s.ContinueOnError != nil {
+		out = append(out, "continue-on-error hides a failure")
+	}
+	if strings.Contains(s.Run, "${{") {
+		out = append(out, "an expression in a script: pass it in env")
+	}
+	if s.Shell != "" {
+		out = append(out, "a shell of its own")
+	}
+	if s.Uses == "" {
+		return out
+	}
+	if !pinnedAction.MatchString(s.Uses) {
+		out = append(out, "not an allowed action with its full commit SHA: "+s.Uses)
+	}
+	off := func(input string) bool { return s.With[input] == false || s.With[input] == "false" }
+	switch action, _, _ := strings.Cut(s.Uses, "@"); action {
+	case "actions/checkout":
+		if !off("persist-credentials") {
+			out = append(out, "checkout stores the token: persist-credentials: false")
+		}
+	case "actions/setup-go":
+		if !pullRequest && !off("cache") {
+			out = append(out, "a cache in a release")
+		}
+	case "actions/setup-node":
+		if !pullRequest && (s.With["cache"] != nil || !off("package-manager-cache")) {
+			out = append(out, "a cache in a release")
+		}
+	}
+	return out
+}
+
+// workflowFiles are the repository's workflows by file name.
+func workflowFiles(t *testing.T) map[string][]byte {
+	t.Helper()
+	files, err := filepath.Glob("../../.github/workflows/*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]byte{}
+	for _, f := range files {
+		if out[filepath.Base(f)], err = os.ReadFile(f); err != nil { //nolint:gosec // the repository's files
+			t.Fatal(err)
+		}
+	}
+	return out
+}
+
+// TestWorkflows: every workflow keeps the rules of ADR-0032. An action of the repository's own (.github/actions) would be code
+// that these rules don't see.
+func TestWorkflows(t *testing.T) {
+	for name, data := range workflowFiles(t) {
+		for _, p := range workflowProblems(data) {
+			t.Errorf("%s: %s", name, p)
+		}
+	}
+	if _, err := os.Stat("../../.github/actions"); err == nil {
+		t.Error("there are actions in .github/actions, which no rule checks")
+	}
+}
+
+const (
+	goodCI = `name: CI
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make check # no secrets here
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+`
+	goodRelease = `name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+jobs:
+  test:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          package-manager-cache: false
+      - run: docker buildx create --driver-opt "image=moby/buildkit:v1@sha256:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOKEN: ${{ github.token }}
+`
+)
+
+// TestWorkflowProblems: each rule refuses an example that breaks it. old is replaced by new in a good workflow.
+func TestWorkflowProblems(t *testing.T) {
+	for name, good := range map[string]string{"CI": goodCI, "release": goodRelease} {
+		if got := workflowProblems([]byte(good)); len(got) > 0 {
+			t.Errorf("the good %s workflow has problems: %q", name, got)
+		}
+	}
+	const sha = "@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
+	for name, c := range map[string]struct{ good, old, new, want string }{
+		"not YAML":                   {goodCI, "name: CI", "name: [", "not understood"},
+		"pull_request_target":        {goodCI, "  pull_request:", "  pull_request_target:", "a trigger"},
+		"workflow_run":               {goodCI, "  pull_request:", "  workflow_run: {workflows: [x]}", "a trigger"},
+		"two triggers":               {goodCI, "  pull_request:", "  pull_request:\n  issue_comment:", "a trigger"},
+		"a list of triggers":         {goodCI, "on:\n  pull_request:", "on: [pull_request, push]", "a trigger"},
+		"a push to branches":         {goodRelease, `tags: ["v*"]`, `branches: [main]`, "a trigger"},
+		"a push of tags or branches": {goodRelease, `tags: ["v*"]`, "tags: [\"v*\"]\n    branches: [main]", "a trigger"},
+		"any tag":                    {goodRelease, `["v*"]`, `["*"]`, "a trigger"},
+		"no permissions":             {goodCI, "permissions:\n  contents: read\n", "", "permissions aren't"},
+		"write-all":                  {goodCI, "permissions:\n  contents: read\n", "permissions: write-all\n", "permissions aren't"},
+		"more to read":               {goodCI, "  contents: read\n", "  contents: read\n  packages: read\n", "permissions aren't"},
+		"a PR job that writes":       {goodCI, "    timeout-minutes", "    permissions: {pull-requests: write}\n    timeout-minutes", "may write to 1"},
+		"a job that writes twice":    {goodRelease, "      contents: read", "      contents: write", "may write to 2"},
+		"a job with write-all":       {goodRelease, "    permissions:\n      contents: read\n      packages: write", "    permissions: write-all", "for everything"},
+		"no shell":                   {goodCI, "    shell: bash", "    shell: sh", "default shell"},
+		"a step's shell":             {goodCI, "      - run: make check", "      - shell: sh\n        run: make check", "a shell of its own"},
+		"no concurrency":             {goodCI, "  group: ci-${{ github.event.pull_request.number }}\n", "", "no concurrency"},
+		"old runs go on":             {goodCI, "cancel-in-progress: true", "cancel-in-progress: false", "cancel-in-progress is false"},
+		"a release is canceled":      {goodRelease, "cancel-in-progress: false", "cancel-in-progress: true", "cancel-in-progress is true"},
+		"a secret in a PR":           {goodCI, "github.event.pull_request.title", "secrets.GITHUB_TOKEN", "a secret"},
+		"the token in a PR":          {goodCI, "github.event.pull_request.title", "github.token", "uses the token"},
+		"the token by index":         {goodCI, "github.event.pull_request.title", "github['token']", "uses the token"},
+		"the whole context":          {goodCI, "github.event.pull_request.title", "toJSON(github)", "uses the token"},
+		"another secret":             {goodRelease, "secrets.GITHUB_TOKEN", "secrets.PAT", "a secret"},
+		"all secrets":                {goodRelease, "secrets.GITHUB_TOKEN", "toJSON(secrets)", "a secret"},
+		"BuildKit by tag":            {goodRelease, ":v1@sha256:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a", ":v1", "BuildKit"},
+		"an expression in a script":  {goodCI, "make check #", "echo ${{ github.head_ref }} #", "an expression"},
+		"an action by tag":           {goodCI, "actions/checkout" + sha, "actions/checkout@v7", "full commit SHA"},
+		"an action by short SHA":     {goodCI, "actions/checkout" + sha, "actions/checkout@3d3c42e # v7.0.1", "full commit SHA"},
+		"someone else's action":      {goodCI, "actions/checkout" + sha, "docker/login-action" + sha, "not an allowed action"},
+		"another GitHub action":      {goodCI, "actions/checkout" + sha, "actions/github-script" + sha, "not an allowed action"},
+		"a local action":             {goodCI, "actions/checkout" + sha, "./.github/actions/x", "not an allowed action"},
+		"an image as an action":      {goodCI, "actions/checkout" + sha, "docker://alpine:3", "not an allowed action"},
+		"no version in a comment":    {goodCI, " # v7.0.1", "", "1 of 2 actions"},
+		"stored credentials":         {goodCI, "persist-credentials: false", "persist-credentials: true", "stores the token"},
+		"credentials by default":     {goodCI, "        with:\n          persist-credentials: false\n", "", "stores the token"},
+		"a Go cache in a release":    {goodRelease, "        with:\n          cache: false\n", "", "a cache"},
+		"an npm cache in a release":  {goodRelease, "package-manager-cache: false", "cache: npm", "a cache"},
+		"a self-hosted runner":       {goodCI, "runs-on: ubuntu-24.04", "runs-on: self-hosted", "the runner"},
+		"runner labels":              {goodCI, "runs-on: ubuntu-24.04", "runs-on: [self-hosted, linux]", "the runner"},
+		"a moving runner":            {goodCI, "runs-on: ubuntu-24.04", "runs-on: ubuntu-latest", "the runner"},
+		"a runner in a matrix":       {goodRelease, "[ubuntu-24.04, ubuntu-24.04-arm]", "[ubuntu-24.04, macos-15]", "the runner macos-15"},
+		"a runner included":          {goodRelease, "        runner: [", "        include: [{runner: self-hosted}]\n        runner: [", "no runner"},
+		"a runner by expression":     {goodCI, "runs-on: ubuntu-24.04", "runs-on: ${{ github.head_ref }}", "the runner"},
+		"no time limit":              {goodCI, "    timeout-minutes: 30\n", "", "a time limit of 0"},
+		"a long time limit":          {goodCI, "timeout-minutes: 30", "timeout-minutes: 360", "a time limit of 360"},
+		"a step that may fail":       {goodCI, "      - run: make check", "      - continue-on-error: true\n        run: make check", "hides a failure"},
+		"a job that may fail":        {goodCI, "    timeout-minutes", "    continue-on-error: true\n    timeout-minutes", "hides a failure"},
+		"a container":                {goodCI, "    timeout-minutes", "    container: alpine:3\n    timeout-minutes", "a container"},
+		"no jobs":                    {"on: pull_request\n", "", "", "no jobs"},
+	} {
+		if !strings.Contains(c.good, c.old) {
+			t.Errorf("%s: %q isn't in the good workflow", name, c.old)
+			continue
+		}
+		got := strings.Join(workflowProblems([]byte(strings.Replace(c.good, c.old, c.new, 1))), "; ")
+		if !strings.Contains(got, c.want) {
+			t.Errorf("%s: problems %q, want %q", name, got, c.want)
+		}
+	}
+}
