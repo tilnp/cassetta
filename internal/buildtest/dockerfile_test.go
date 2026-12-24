@@ -174,3 +174,29 @@ func TestDockerfileBuildsForEveryPlatform(t *testing.T) {
 		}
 	}
 }
+
+// TestDockerfileLabels: the OCI labels say what the image is, where it comes from and under which license. Version, commit and
+// time are given to the build; the label's version and the binary's come from the same argument.
+func TestDockerfileLabels(t *testing.T) {
+	stages := repoStages(t)
+	runtime := strings.Join(stages[2].instructions, "\n") + "\n"
+	const repo = "https://github.com/tilnp/cassetta"
+	for label, want := range map[string]string{
+		"title": "Cassetta", "url": repo, "source": repo, "documentation": repo + "/blob/main/docs/deploy.md", "licenses": "MIT",
+		"version": "${VERSION}", "revision": "${REVISION}", "created": "${CREATED}",
+	} {
+		if !strings.Contains(runtime, `org.opencontainers.image.`+label+`="`+want+`"`) {
+			t.Errorf("no label org.opencontainers.image.%s=%q", label, want)
+		}
+	}
+	if !regexp.MustCompile(`org\.opencontainers\.image\.description="[^"]{20,}"`).MatchString(runtime) {
+		t.Error("no description")
+	}
+	for i, args := range map[int][]string{1: {"ARG VERSION=dev"}, 2: {"ARG VERSION=dev", "ARG REVISION=", "ARG CREATED="}} {
+		for _, arg := range args {
+			if !strings.Contains("\n"+strings.Join(stages[i].instructions, "\n")+"\n", "\n"+arg+"\n") {
+				t.Errorf("stage %d lacks %q", i, arg)
+			}
+		}
+	}
+}
