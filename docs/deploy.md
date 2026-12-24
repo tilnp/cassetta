@@ -311,11 +311,11 @@ still empty. In step 3, start the version the copy is from or a newer one.
 A new version may change the database's schema. It does so by itself when it starts, and there is no way back other than
 the data from before. So **copy the database first, with Cassetta stopped**:
 
-1. Keep the version you have under a second name, so that you can go back. Then get the new one, in your clone of the repository, and
+1. Keep the version that runs now under a second name, so that you can go back. Then get the new one, in your clone of the repository, and
    stop Cassetta:
 
    ```bash
-   docker tag cassetta cassetta:before
+   docker tag "$(docker inspect -f '{{.Image}}' cassetta)" cassetta:before
    git pull
    docker build -t cassetta .
    docker stop cassetta
@@ -338,7 +338,7 @@ the data from before. So **copy the database first, with Cassetta stopped**:
    ```
 
 3. Start the new version on the same volume, with the same settings as before. With Compose, run
-   `docker compose up -d` instead.
+   `docker compose up -d` instead; if you went back before, change `image: cassetta:before` to `image: cassetta` first.
 
    ```bash
    docker rm cassetta
@@ -370,14 +370,15 @@ No setting overrides this. Either run the newer version again, or put the copy f
    ```
 
 2. Replace the database with the copy. In a new shell, first set `backup` to the path of the directory from the upgrade. The
-   command moves the newer database aside, into `cassetta-newer` on the volume, with its `-wal` and `-shm` files: a `-wal`
+   command moves the newer database aside, into a directory `cassetta-newer-` with the time on the volume, with its `-wal` and `-shm` files: a `-wal`
    file left from the newer database must never be next to the older one. Go on only if the last line says
    `copy restored`.
 
    ```bash
    docker run --rm -v cassetta-data:/data -v "$backup":/backup:ro busybox sh -c '
-     test -s /backup/cassetta.db && mkdir /data/cassetta-newer &&
-     if [ -e /data/cassetta.db ]; then mv /data/cassetta.db* /data/cassetta-newer/; fi &&
+     newer=/data/cassetta-newer-$(date +%Y%m%d-%H%M%S)
+     test -s /backup/cassetta.db && mkdir "$newer" &&
+     if ls /data/cassetta.db* >/dev/null 2>&1; then mv /data/cassetta.db* "$newer/"; fi &&
      cp -a /backup/cassetta.db* /data/ &&
      chown 65532:65532 /data /data/cassetta.db* &&
      echo "copy restored"'
@@ -393,7 +394,7 @@ No setting overrides this. Either run the newer version again, or put the copy f
 4. Once `docker ps` shows it as `healthy` and your statistics are there, delete the newer database:
 
    ```bash
-   docker run --rm -v cassetta-data:/data busybox rm -r /data/cassetta-newer
+   docker run --rm -v cassetta-data:/data busybox sh -c 'rm -r /data/cassetta-newer-*'
    ```
 
 Everything since the copy is gone: settings go back to what they were, and listens stored since then are missing until the
