@@ -265,7 +265,7 @@ Tests are in `internal/buildtest` unless another place is named.
         stored credentials, hosted runners, timeouts. Test: `workflows_test.go`, each rule with an example it refuses.
   - [x] 5b. Dependabot for the actions and base images. Test: the same.
 - [ ] 6. `release.yml` on `v*` tags. It first runs in part 6.
-  - [ ] 6a. One job per privilege: guard, build and push by digest, test that digest on both architectures, tag, publish. Test:
+  - [x] 6a. One job per privilege: guard, build and push by digest, test that digest on both architectures, tag, publish. Test:
         `workflows_test.go`.
   - [ ] 6b. `actionlint` in `make check`. Test: `makefile_test.go`.
   - [ ] 6c. A rehearsal against a local registry. Done when the tags there have the digest that was built and tested.

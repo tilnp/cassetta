@@ -399,3 +399,89 @@ func TestWorkflowProblems(t *testing.T) {
 		}
 	}
 }
+
+// needs lists the jobs that a job waits for.
+func (j workflowJob) needs() []string {
+	switch n := j.Needs.(type) {
+	case string:
+		return []string{n}
+	case []any:
+		var out []string
+		for _, name := range n {
+			out = append(out, fmt.Sprint(name))
+		}
+		return out
+	}
+	return nil
+}
+
+func readWorkflow(t *testing.T, name string) workflow {
+	t.Helper()
+	var w workflow
+	if err := yaml.Unmarshal([]byte(readRepoFile(t, ".github/workflows/"+name)), &w); err != nil {
+		t.Fatal(err)
+	}
+	return w
+}
+
+// TestReleaseWorkflow: one job per privilege, each after the one before it (ADR-0032). What is tested and then tagged is the
+// digest that was built, on both architectures. No job runs in spite of a failure before it.
+func TestReleaseWorkflow(t *testing.T) {
+	w := readWorkflow(t, "release.yml")
+	if pr, ok := trigger(w.On); pr || !ok {
+		t.Error("it doesn't run on v* tags")
+	}
+	const digest = "${{ needs.build.outputs.digest }}"
+	want := map[string]struct {
+		needs, write string
+		run          string // a command of the job
+		digest       bool   // it gets the digest that was built
+	}{
+		"guard":   {run: `scripts/release.sh guard "$GITHUB_REF_NAME"`},
+		"build":   {needs: "guard", write: "packages", run: `scripts/release.sh build "$GITHUB_REF_NAME"`},
+		"test":    {needs: "guard build", run: "scripts/docker-test.sh", digest: true},
+		"tag":     {needs: "build test", write: "packages", run: `scripts/release.sh tag "$GITHUB_REF_NAME" "$DIGEST"`, digest: true},
+		"publish": {needs: "tag", write: "contents", run: `scripts/release.sh publish "$GITHUB_REF_NAME"`},
+	}
+	for name, job := range w.Jobs {
+		c, ok := want[name]
+		if !ok {
+			t.Errorf("a job %s that this test doesn't know", name)
+			continue
+		}
+		delete(want, name)
+		if got := strings.Join(job.needs(), " "); got != c.needs {
+			t.Errorf("%s waits for %q, want %q", name, got, c.needs)
+		}
+		if job.If != "" {
+			t.Errorf("%s runs if %s, want only after success", name, job.If)
+		}
+		write := ""
+		if scopes, ok := job.Permissions.(map[string]any); ok {
+			for scope, access := range scopes {
+				if access == "write" {
+					write = scope
+				}
+			}
+		}
+		if write != c.write {
+			t.Errorf("%s may write to %q, want %q", name, write, c.write)
+		}
+		found, gotDigest := false, false
+		for _, s := range job.Steps {
+			if strings.Contains(s.Run, c.run) {
+				found = true
+				gotDigest = s.Env["DIGEST"] == digest
+			}
+		}
+		if !found || gotDigest != c.digest {
+			t.Errorf("%s: a step with %q: %v; it gets the digest: %v, want %v", name, c.run, found, gotDigest, c.digest)
+		}
+	}
+	for name := range want {
+		t.Errorf("no job %s", name)
+	}
+	if got := fmt.Sprint(w.Jobs["test"].Strategy.Matrix["runner"]); got != "[ubuntu-24.04 ubuntu-24.04-arm]" {
+		t.Errorf("the image is tested on %s, want amd64 and arm64", got)
+	}
+}
