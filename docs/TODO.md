@@ -164,7 +164,7 @@ Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is g
 
 - [x] 1. `E2E_BROWSER` (`chromium`, the default, `firefox` or `webkit`) picks the browser for every project of the suite; an unknown
       value fails and names the allowed ones. Test: `e2e/config.test.ts`.
-- [ ] 2. `make e2e-browsers` installs Firefox and WebKit and runs the suite in each; `make check` runs Chromium only. Test:
+- [x] 2. `make e2e-browsers` installs Firefox and WebKit and runs the suite in each; `make check` runs Chromium only. Test:
       `internal/buildtest/makefile_test.go`.
 - [ ] 3. Firefox failures, one slice per cause, listed here after the first full run. Done when the suite is green in Firefox.
 - [ ] 4. WebKit failures, the same way.

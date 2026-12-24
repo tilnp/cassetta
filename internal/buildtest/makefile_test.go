@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -305,6 +306,43 @@ func TestCheckRunsNoBench(t *testing.T) {
 		}
 		if !strings.HasPrefix(string(data), "//go:build bench\n") {
 			t.Errorf("%s compiles without the bench tag, so `go test ./internal/...` runs it", filepath.Base(f))
+		}
+	}
+}
+
+// TestE2EBrowsers: make e2e-browsers runs the Playwright suite in Firefox and in WebKit (owner, 2026-12-23), and installs them
+// itself. make check runs it in Chromium only, also with an E2E_BROWSER exported by the caller: the gate would otherwise pass
+// without Chromium. -n prints the commands make would run.
+func TestE2EBrowsers(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is not installed")
+	}
+	t.Setenv("E2E_BROWSER", "firefox")
+	playwright := func(target string) []string {
+		out, code := makeIn(t, webFixture(t), "-n", target)
+		if code != 0 {
+			t.Fatalf("make -n %s: exit %d\n%s", target, code, out)
+		}
+		var commands []string
+		for line := range strings.Lines(out) {
+			// The install of Chromium comes with node_modules, only when that is missing or stale.
+			if strings.Contains(line, "playwright") && !strings.Contains(line, "install chromium") {
+				commands = append(commands, strings.TrimSpace(line))
+			}
+		}
+		return commands
+	}
+	for target, want := range map[string][]string{
+		"check": {"cd e2e && E2E_BROWSER=chromium npx playwright test"},
+		"e2e":   {"cd e2e && E2E_BROWSER=chromium npx playwright test"},
+		"e2e-browsers": {
+			"cd e2e && npx playwright install firefox webkit",
+			"cd e2e && E2E_BROWSER=firefox npx playwright test",
+			"cd e2e && E2E_BROWSER=webkit npx playwright test",
+		},
+	} {
+		if got := playwright(target); !slices.Equal(got, want) {
+			t.Errorf("make %s runs %q, want %q", target, got, want)
 		}
 	}
 }
