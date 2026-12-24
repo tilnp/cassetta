@@ -5,7 +5,8 @@
   [Amendment](#amendment-2026-12-08-long-runs-of-combining-marks)) and twice on 2026-12-20 (see
   [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception) and
   [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser)), both implemented 2026-12-21 (`fix/a5-keys`),
-  and 2026-12-22 (see [Amendment](#amendment-2026-12-22-known-limits-of-the-feat-parser))
+  2026-12-22 (see [Amendment](#amendment-2026-12-22-known-limits-of-the-feat-parser)) and 2026-12-24 (see
+  [Amendment](#amendment-2026-12-24-a-separator-left-at-a-brackets-end))
 - **Date:** 2026-12-04
 
 ## Context
@@ -210,3 +211,16 @@ Owner decision on `fix/a5-keys`' review ([the fix phase](../history/iteration-1-
   for one contrived form, and the admin can still hide the artist the credit names, or rename the track.
 - **Changing it:** a new form found in real listens that leaks a hidden artist is a bug in the guaranteed set, fixed
   in the parser as the forms of the 2026-12-20 amendment were.
+
+## Amendment (2026-12-24): a separator left at a bracket's end
+
+Owner decision before v0.1.0 ([#106](https://github.com/tilnp/cassetta/issues/106)).
+
+- **The rule:** when a removed feat. part is the last thing in a bracket, the separator just before it goes too: a spaced
+  dash, a comma or a spaced slash. "Song (Remix - feat. X)", "Song (Remix, feat. X)" and "Song (Remix / feat. X)" have
+  the key of "Song (Remix)"; they had `song (remix -)`, `song (remix,)` and `song (remix /)`. Only the one separator
+  next to the part goes, and a dash or slash attached to a word stays ("(Remix- feat. X)").
+- **What changes:** the track title key of such titles, the title a guest sees for them, and an artist name written so,
+  since all three share the parser. The artists credited from the part don't change.
+- **Still key version 1**, under the pre-v0.1.0 exception of 2026-12-20: no version bump, no recompute of stored keys;
+  rows were added to the golden table and none changed.
