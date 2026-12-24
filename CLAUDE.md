@@ -25,7 +25,8 @@ TODO into small steps first, each one test → implement → green. Record the s
   and stop. Only such a draft WIP PR may be pushed with `make check` failing (the handoff names the failing check); a
   PR marked ready always needs a green `make check`. Never guess on a decision that belongs in an ADR.
 - Once a milestone's PR is open (ready for review), never start work on that branch unless the prompt says to address
-  review comments on it. Before that, sessions continue on the milestone branch; a draft WIP PR doesn't block the
+  review comments on it. A PR may first open as a draft without `WIP:` when only CI can prove its work (a workflow change); it
+  is marked ready once CI is green. Before that, sessions continue on the milestone branch; a draft WIP PR doesn't block the
   session that resumes after the owner has resolved the blocker, and that PR becomes the milestone's PR when it is
   marked ready.
 - First step of every milestone: re-check that milestone's slices against the ADRs and schema. Every slice must
@@ -156,7 +157,8 @@ its input exclusions are in `.graphifyignore`.)
   complete; then **pause** for the owner's review. A milestone that would exceed 80 commits is split by slice into
   several PRs titled "<milestone> (part 1)", "(part 2)", … (no total), each opened when its slices are complete. The
   owner merges with rebase merge (keeps the green slice commits for bisect); no squash, no merge commits. Never merge
-  a PR. `main` is never rewritten; an unmerged feature branch may be rewritten (force-push with
+  a PR. **Never push a tag without asking the owner first**, each time: a `v*` tag publishes a release (ADR-0032).
+  `main` is never rewritten; an unmerged feature branch may be rewritten (force-push with
   `--force-with-lease`) only on the owner's explicit instruction, never otherwise.
   GitHub rebase-merge is limited to 100 commits per PR. Before opening or extending a PR, check
   `git rev-list --count main..HEAD`; keep PRs under 80 commits and split work into several PRs instead. Review
@@ -226,3 +228,4 @@ its input exclusions are in `.graphifyignore`.)
 | 0029 | `serve` refuses to start on a database with a newer schema than the binary's: checked before any write, the error names both versions, no override; rollback = the database copied, or (M9) a backup made, before the upgrade. |
 | 0030 | PWA (iteration 3, not built yet): the service worker caches the app shell only (`index.html`, its hashed files, manifest, icons), never an `/api` answer; offline the app opens and says the server can't be reached, no statistics. |
 | 0031 | MIT (`LICENSE`); `THIRD_PARTY_NOTICES` is generated (`make notices`) from what is shipped: the Go modules in the binary, the Go toolchain, the npm packages in the bundle; `make check` fails while it is stale; allowed licenses: MIT, BSD-2/3-Clause, ISC, Apache-2.0, 0BSD, CC0-1.0, Unlicense, BlueOak-1.0.0, SQLite's public domain, recognised by their text; another one is the owner's decision; both files are in the image, in `/licenses/`. |
+| 0032 | SemVer; a git tag `vX.Y.Z` or `vX.Y.Z-rc.N`, on `main`, higher than every other, never moved, the owner asked before each push; image tags `0.1.0` (never moves), `0.1`, `latest`, an rc only its own; notes from the CHANGELOG (`[X.Y.Z]`, an rc else `[Unreleased]`); `ci.yml` on PRs only (`make check`, `make e2e-browsers`, `make docker-test` into `main`), no retries; `release.yml` has one job per privilege (guard → build, push by digest → test that digest on amd64 and arm64 → tag → publish), its logic in `scripts/release.sh`; workflow rules enforced by `internal/buildtest`: only four GitHub actions, pinned by full SHA, `contents: read` by default, at most one write scope per job, never `pull_request_target`, no expression in a script, no stored credentials, hosted runners, timeouts, no cache in a release; base images and BuildKit pinned by digest; Dependabot monthly, actions and base images only. |

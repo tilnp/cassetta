@@ -1,7 +1,7 @@
 # 0026. Repository and workflow
 
 - **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files, branch rewrites on
-  instruction; 2026-12-20: a milestone over 80 commits is split into several PRs; 2026-12-23: tracking in GitHub issues, screenshots; 2026-12-24: examples of a deployment are documentation)
+  instruction; 2026-12-20: a milestone over 80 commits is split into several PRs; 2026-12-23: tracking in GitHub issues, screenshots; 2026-12-24: examples of a deployment are documentation, a draft PR to show CI green, tags)
 - **Date:** 2026-12-04
 
 ## Context
@@ -25,6 +25,9 @@ no CI. Deployment setups are personal.
 - **Gate:** `make check` passes locally before every push. Exception: blocked work is pushed and opened as a
   **draft** PR titled `WIP: …`, with the blocker and the failing check in the handoff; only such a draft may be red.
   A PR marked ready needs a green `make check`.
+- **A draft PR to show CI green** (amended 2026-12-24): work that only CI can prove, such as a change to the workflows, may open its
+  complete PR as a draft without `WIP:`. It is marked ready once CI is green.
+- **Tags** (amended 2026-12-24): a `v*` tag publishes a release (ADR-0032), so the owner is asked before each one is pushed.
 - **PRs:** one per milestone by default, opened (or marked ready, if it began as a WIP draft) when the milestone
   is complete. After that, work on the branch pauses until the owner has reviewed it; the owner merges with **rebase merge** (keeps the green slice commits for bisect); no squash, no merge commits (since 2026-12-23 the repository allows no other method). Work
   continues from the updated `main`.

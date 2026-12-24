@@ -244,7 +244,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 
 Tests are in `internal/buildtest` unless another place is named.
 
-- [ ] 1. ADR-0032 (releases, CI, supply-chain rules), digest; ADR-0026 and CLAUDE.md: the draft PR, tags are asked for. Done when every
+- [x] 1. ADR-0032 (releases, CI, supply-chain rules), digest; ADR-0026 and CLAUDE.md: the draft PR, tags are asked for. Done when every
       rule can be checked against the code.
 - [ ] 2. The image:
   - [ ] 2a. Base images pinned by digest, no moving Dockerfile frontend. Test: `dockerfile_test.go`, also that the Go and Node versions are
