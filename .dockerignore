@@ -1,6 +1,7 @@
 # Only what the Dockerfile copies matters; keep the build context small and free of local data and secrets.
 .git
 .env
+cassetta.env
 *.env.local
 local/
 bin/
