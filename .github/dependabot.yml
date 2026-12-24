@@ -24,7 +24,8 @@ updates:
     commit-message:
       prefix: build
       include: scope
-    # A new Go moves with go.mod, a new Node with package.json. Their digests may still change under the same version.
+    # By hand (ADR-0032): a new Go moves with go.mod; a new Node, which only builds, with engines in web/package.json. Their
+    # digests may still change under the same version.
     ignore:
       - dependency-name: golang
         update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
