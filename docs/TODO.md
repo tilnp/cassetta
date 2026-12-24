@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 and 2 done, part 3 in progress) | #115, #119 |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 3 done) | #115, #119, #120 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -150,7 +150,7 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
 
 ### Part 3: Firefox and WebKit (`test/r1-browsers`)
 
-Issue: [#27](https://github.com/tilnp/cassetta/issues/27).
+Issue: [#27](https://github.com/tilnp/cassetta/issues/27). Done: PR [#120](https://github.com/tilnp/cassetta/pull/120).
 
 Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is green on `main`.
 
@@ -175,7 +175,7 @@ Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is g
         color scheme then starts dozens, and WebKit's text follows about 100 ms late. Test: `a11y.spec.ts`, no transition runs, in
         every browser.
 - [x] 5. README, CLAUDE.md, ADR-0023, architecture.md. Done when `make e2e-browsers` is green three times in a row.
-- [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, PR.
+- [x] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, PR.
 
 ### Part 4: license and docs (`docs/r1-users`)
 
