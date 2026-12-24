@@ -472,7 +472,7 @@ describe("SettingsPage for a guest", () => {
   });
 });
 
-// docs/design.md (Settings, Info): the app's name, version, a description and the repository, for every viewer.
+// docs/design.md (Settings, Info): the app's name, version, a description, the repository and the license, for every viewer.
 describe("Settings › Info", () => {
   beforeEach(() => {
     useSetup(true);
@@ -498,6 +498,9 @@ describe("Settings › Info", () => {
     const repo = within(info).getByRole("link", { name: /github\.com\/tilnp\/cassetta/ });
     expect(repo).toHaveAttribute("href", "https://github.com/tilnp/cassetta");
     expect(repo).toHaveAttribute("rel", "noopener noreferrer");
+    const license = within(info).getByRole("link", { name: "MIT" });
+    expect(license).toHaveAttribute("href", "https://github.com/tilnp/cassetta/blob/main/LICENSE");
+    expect(license).toHaveAttribute("rel", "noopener noreferrer");
     expect(document.title).toBe("Info · Settings · Cassetta");
   });
 

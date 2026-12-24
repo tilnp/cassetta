@@ -580,8 +580,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
     import's `?job=`), and signing in goes back to it; the admin at `/settings/sign-in` goes to its `next`, else to
     the first tab.
   - **Info** (both viewers, last): a line on what Cassetta is, then Name (Cassetta), Version (the server's, from the
-    bootstrap element; "dev" in a development build) and Source code (the GitHub repository, a link opening a new
-    tab, `rel="noopener noreferrer"`); the license joins the list when the project has one (R1).
+    bootstrap element; "dev" in a development build), Source code (the GitHub repository) and License (MIT, the
+    `LICENSE` file there), both links opening a new tab, `rel="noopener noreferrer"`.
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* (below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Data* (the import, below; backup and restore join it in M9);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
