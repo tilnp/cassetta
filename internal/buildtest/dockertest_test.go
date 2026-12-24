@@ -21,7 +21,8 @@ import (
 // cp fails; nonotices, oldlicense: the image lacks THIRD_PARTY_NOTICES, or holds another LICENSE; else it exits 1 and names the variable. The run with the hash (-e) fails, which ends the script after the
 // refusal check; unhealthy: it starts, but its health check fails. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
 // only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
-// FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there.
+// FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there. FAKE_DOCKER_LOG gets each build and pull;
+// nopull: a pull fails; absent: the image isn't there before it is pulled.
 const fakeDocker = `#!/usr/bin/env bash
 args=" $* "
 container() { # the container of create and run: --name, else cid
@@ -30,7 +31,9 @@ container() { # the container of create and run: --name, else cid
   : > "$FAKE_DOCKER_STATE/$name"; : > "$FAKE_DOCKER_STATE/$name.volume"
 }
 case "$1" in
-  build) ;;
+  build | pull)
+    echo "$1 ${@: -1}" >> "${FAKE_DOCKER_LOG:-/dev/null}"
+    if [ "$1 $FAKE_DOCKER" = "pull nopull" ]; then echo "fake docker: pull failed" >&2; exit 1; fi ;;
   rm)
     if [ -n "${FAKE_DOCKER_SLOW_RM:-}" ] && [[ "$args" == *-refusal* ]]; then "$FAKE_DOCKER_SLOW_RM" || exit; fi
     for a in "$@"; do
@@ -51,7 +54,8 @@ case "$1" in
     fi
     [ "$FAKE_DOCKER" = cpfail ] && { echo "fake docker: cp failed" >&2; exit 1; }; : > "${@: -1}" ;;
   create) container "$@"; echo cid ;;
-  image) if [[ "$args" == *Config.User* ]]; then echo cassetta; elif [[ "$args" == *Config.Env* ]]; then echo SQLITE_TMPDIR=/data; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
+  image) if [[ "$FAKE_DOCKER" = absent && "$args" != *" -f "* ]]; then echo "no such image" >&2; exit 1; fi
+    if [[ "$args" == *Config.User* ]]; then echo cassetta; elif [[ "$args" == *Config.Env* ]]; then echo SQLITE_TMPDIR=/data; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
   run)
     if [[ "$args" == *" -e "* && "$FAKE_DOCKER" != unhealthy ]]; then echo "fake docker: no healthy run" >&2; exit 1; fi
     if [[ "$args" != *" -d "* ]]; then # in the foreground
@@ -191,6 +195,36 @@ func TestDockerTestScript(t *testing.T) {
 			}
 			if !strings.Contains(string(out), c.want) {
 				t.Errorf("output doesn't say %q:\n%s", c.want, out)
+			}
+			assertNoContainers(t, state)
+		})
+	}
+}
+
+// TestDockerTestImage: DOCKER_TEST_IMAGE is tested instead of a new build. A digest is what a registry holds, so it is pulled;
+// a tag only if it isn't here, or an image built on this machine couldn't be tested. A failed pull fails.
+func TestDockerTestImage(t *testing.T) {
+	const passed = "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"
+	digest := "ghcr.io/tilnp/cassetta@sha256:" + strings.Repeat("0a", 32)
+	for name, c := range map[string]struct{ mode, image, ran, want string }{
+		"not set":          {"refuse", "", "build .\n", passed},
+		"a digest":         {"refuse", digest, "pull " + digest + "\n", passed},
+		"a tag here":       {"refuse", "cassetta:dev", "", passed},
+		"a tag not here":   {"absent", "cassetta:dev", "pull cassetta:dev\n", passed},
+		"pull fails":       {"nopull", digest, "pull " + digest + "\n", "fake docker: pull failed"},
+		"looks like flags": {"refuse", "--all-tags", "", "docker-test: FAIL: DOCKER_TEST_IMAGE isn't an image: --all-tags"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			log := filepath.Join(t.TempDir(), "log")
+			cmd, state := dockerTest(ctx, t, c.mode, "DOCKER_TEST_IMAGE="+c.image, "FAKE_DOCKER_LOG="+log)
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), c.want) {
+				t.Errorf("error %v, output doesn't say %q:\n%s", err, c.want, out)
+			}
+			if ran, _ := os.ReadFile(log); string(ran) != c.ran { //nolint:gosec // no file: nothing ran
+				t.Errorf("docker ran %q, want %q", ran, c.ran)
 			}
 			assertNoContainers(t, state)
 		})

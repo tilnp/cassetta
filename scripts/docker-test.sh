@@ -2,10 +2,11 @@
 # make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR.
 # Asserts: a non-root user, a static binary, the license files, a HEALTHCHECK, and that a container on an empty /data becomes
 # healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it.
+# DOCKER_TEST_IMAGE, a tag or a digest: check that image and build nothing. A release checks the digest it is about to tag.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-image=cassetta:docker-test
+image=${DOCKER_TEST_IMAGE:-cassetta:docker-test}
 name=cassetta-docker-test-$$
 binary=$name-binary refusal=$name-refusal
 # -v: each container has an anonymous volume, the image's /data. A second Ctrl-C must not stop the
@@ -22,8 +23,17 @@ trap 'trap "" INT TERM HUP QUIT; exit 129' HUP
 trap 'trap "" INT TERM HUP QUIT; exit 131' QUIT
 fail() { echo "docker-test: FAIL: $*" >&2; exit 1; }
 
-docker build --quiet --build-arg VERSION=docker-test -t "$image" . >/dev/null
-echo "docker-test: built $image"
+if [ -z "${DOCKER_TEST_IMAGE:-}" ]; then
+  docker build --quiet --build-arg VERSION=docker-test -t "$image" . >/dev/null
+  echo "docker-test: built $image"
+else
+  [[ "$image" =~ ^[a-zA-Z0-9] ]] || fail "DOCKER_TEST_IMAGE isn't an image: $image"
+  # A digest comes from its registry; a tag may be an image built here.
+  if [[ "$image" == *@sha256:* ]] || ! docker image inspect "$image" >/dev/null 2>&1; then
+    docker pull --quiet "$image" >/dev/null
+  fi
+  echo "docker-test: checking $image"
+fi
 
 user=$(docker image inspect -f '{{.Config.User}}' "$image")
 case "${user%%:*}" in
