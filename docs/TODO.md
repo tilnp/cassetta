@@ -297,7 +297,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - `v0.1.0-rc.1` tags `main` as it is before this PR. What it shows is fixed here. No tag is pushed without asking.
 
 - [x] 1. ADR-0032: Node is build-only and updated by hand. Done when the ADR, `dependabot.yml` and `releasing.md` say the same.
-- [ ] 2. Visibility checklist, over every branch, PR ref and dropped commit, the texts of issues and PRs with their old versions, and the Actions logs
+- [x] 2. Visibility checklist, over every branch, PR ref and dropped commit, the texts of issues and PRs with their old versions, and the Actions logs
       and artifacts: no secret, no personal data, no trace of the predecessor project; screenshots show demo data; every held-back weakness has a fix
       or a decision; no open finding describes a weakness that a guest can exploit. Done when each line has a result, in the issue.
 - [ ] 3. The sentence on the settings page goes ([#45](https://github.com/tilnp/cassetta/issues/45)). Test: `SettingsPage.test.tsx`.
