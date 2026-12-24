@@ -145,13 +145,19 @@ function Tiles({
             {button && !data ? "Minutes" : label}
             {button && !data && <span className="sr-only"> listened</span>}
           </dt>
-          <dd className={`order-first ${button && data ? "" : FIGURE}`}>
+          {/* Loading, from 768 px: the block asks for one digit's width and grows to 4 rem where there is room, so it
+              never pushes a label onto its own line that a short figure leaves beside it (a wide system font). */}
+          <dd
+            className={`order-first ${button && data ? "" : FIGURE} ${
+              data ? "" : "md:max-w-16 md:min-w-0 md:grow md:basis-[1ch]"
+            }`}
+          >
             {data ? (
               value(data.totals, data.streaks)
             ) : (
               // Inline in the figure's line, so the row keeps the figure's baseline and height.
-              <span className="inline-block align-middle">
-                <Skeleton name={`stat-${label}`} className="h-5 w-16" />
+              <span className="inline-block align-middle md:w-full">
+                <Skeleton name={`stat-${label}`} className="h-5 w-16 md:w-full" />
               </span>
             )}
           </dd>

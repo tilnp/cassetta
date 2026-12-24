@@ -501,7 +501,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
 
     The longest streak's dates ("2 Jul – 4 Dec 2026", 13 px `muted`) are a line under it only when the API gives
     them (a guest without the heatmap gets the length only, ADR-0014). Its skeleton is the same layout with a block
-    for each figure.
+    for each figure; from 768 px the block gives way to the label (from 4 rem down to one digit), so a wide system
+    font doesn't push a label onto its own line only while loading.
   - **Minutes listened** is a button (figure and label): each press shows the next unit, minutes → hours → days,
     always starting in minutes (not remembered). Its name says what a press does ("Listening time: 1,234 hours.
     Show in days"), and the new value is announced (`aria-live="polite"`).
