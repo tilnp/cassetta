@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR.
-# Asserts: a non-root user, a static binary of the image's architecture and version, the license files, a HEALTHCHECK, and that a container on an empty /data becomes
+# Asserts: a non-root user, a static binary, built with go.mod's Go, of the image's architecture and version, the license files, a HEALTHCHECK, and that a container on an empty /data becomes
 # healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it.
 # DOCKER_TEST_IMAGE, a tag or a digest: check that image and build nothing. A release checks the digest it is about to tag,
 # and names the version in DOCKER_TEST_VERSION.
@@ -64,6 +64,11 @@ docker rm -v "$binary" >/dev/null
 build=$(go version -m bin/cassetta-docker-test)
 grep -qE '^[[:space:]]+build[[:space:]]+CGO_ENABLED=0$' <<<"$build" || fail "the binary is not static"
 echo "docker-test: ok: static binary (CGO_ENABLED=0)"
+# A base image's digest decides, not the tag next to it: a new tag with an old digest would still build with the old Go.
+built_with=$(head -n 1 <<<"$build") built_with=${built_with##* }
+toolchain=$(sed -n 's/^toolchain //p' go.mod)
+[ "$built_with" = "$toolchain" ] || fail "the binary is built with $built_with, go.mod says $toolchain"
+echo "docker-test: ok: built with $built_with"
 
 # ADR-0032: each architecture's image holds that architecture's binary, and says the version it is.
 arch=$(docker image inspect -f '{{.Architecture}}' "$image")
