@@ -1393,7 +1393,10 @@ test.describe("the top 25's rows at 1920 × 930", () => {
       expectRow(await rowParts(rows.nth(n)), `skeleton ${String(n)}`, true);
   });
 
-  test("the #1 tile's text is the overview's #1 tile's, every list", async ({ page }) => {
+  test("the #1 tile's text is the overview's #1 tile's, every list", async ({
+    page,
+    browserName,
+  }) => {
     // The lead's name, sub-line and plays: font size, weight and line height.
     const leadText = (lead: Locator) =>
       lead.locator("[data-lead-text]").evaluate((el) => {
@@ -1414,9 +1417,13 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     );
     expect(overview).toEqual({
       name: "20px 600 / 28px",
-      sub: "13px 400 / 18.5714px",
-      plays: "13px 500 / 18.5714px",
+      sub: expect.stringMatching(/^13px 400 \/ /),
+      plays: expect.stringMatching(/^13px 500 \/ /),
     });
+    // 13 px × 1.42857: Firefox rounds it to 18.5667px and WebKit writes 18.571428px, so those two get 0.01 px of room.
+    const room = browserName === "chromium" ? 0 : 0.01;
+    for (const text of [overview.sub, overview.plays])
+      expect(Math.abs(parseFloat(text?.split(" / ")[1] ?? "") - 18.5714)).toBeLessThanOrEqual(room);
     for (const kind of ["artists", "albums", "tracks"]) {
       await page.goto(`/?timeframe=all-time&top=${kind}`);
       const dialog = page.getByRole("dialog");
