@@ -314,7 +314,8 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 6a. CHANGELOG `[0.1.0]`. Done when `scripts/release.sh notes v0.1.0` prints it.
   - [x] 6b. README and SECURITY.md. Done when no current text says that nothing is released.
   - [x] 6c. `docs/deploy.md` with the published image. Its commands are run in slice 11.
-- [ ] 7. `/graphify . --update`; `--force` only if the overwrite guard blocks and the dropped nodes come from rewritten docs.
+- [x] 7. `/graphify . --update`; `--force` only if the overwrite guard blocks and the dropped nodes come from rewritten docs. It blocked over six
+      nodes, all from the rewritten README, so it was forced.
 - [ ] 8. The owner makes the repo public.
 - [ ] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
   - [ ] 9a. `main`: a PR is required, with CI's three jobs green, the branch up to date and a linear history; the admin is bound too.
