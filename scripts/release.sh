@@ -4,6 +4,7 @@
 #   release.sh guard TAG    check that TAG may be released; print version, prerelease and image_tags as name=value
 #   release.sh notes TAG    print the release notes: TAG's section of CHANGELOG.md
 #   release.sh tag TAG DIGEST    give the image with DIGEST, pushed and tested, the image tags of TAG
+#   release.sh publish TAG    create the GitHub Release
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -114,6 +115,15 @@ tag_image() {
   done
 }
 
+# publish: the notes first and whole, so that a failure there publishes nothing. gh refuses a release that is there already.
+publish() {
+  local text flags=(--latest)
+  text=$(notes)
+  if [ "$prerelease" = true ]; then flags=(--prerelease --latest=false); fi
+  printf '%s\n' "$text" |
+    gh release create "$tag" --repo "$repo" --verify-tag --title "$tag" --notes-file - "${flags[@]}"
+}
+
 [ $# -ge 2 ] || usage
 command=$1 tag=$2
 parse "$tag" || fail "not a release tag (vX.Y.Z or vX.Y.Z-rc.N): $(printf '%q' "$tag")"
@@ -132,6 +142,10 @@ case "$command $#" in
   "tag 3")
     check_order
     tag_image "$3"
+    ;;
+  "publish 2")
+    check_order
+    publish
     ;;
   *) usage ;;
 esac

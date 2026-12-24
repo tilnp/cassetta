@@ -319,3 +319,42 @@ func TestReleaseTag(t *testing.T) {
 		})
 	}
 }
+
+// TestReleasePublish: the GitHub Release belongs to the tag that is there, and has its notes. An rc is a prerelease and never
+// "latest". Without notes nothing is published.
+func TestReleasePublish(t *testing.T) {
+	for name, c := range map[string]struct {
+		tag   string
+		tags  []string
+		gh    string
+		args  string // gh's; empty: it isn't called
+		notes string // in gh's input
+		want  string // in stderr; empty: it succeeds
+	}{
+		"a release":        {tag: "v1.2.3", args: "--latest", notes: "### Added\n\n- A thing"},
+		"an rc":            {tag: "v1.2.4-rc.1", args: "--prerelease --latest=false", notes: "- Not in a release yet"},
+		"no notes":         {tag: "v1.2.4", want: "CHANGELOG.md has no section"},
+		"an old run again": {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, want: "v1.2.3 isn't higher than v1.2.4"},
+		"gh fails":         {tag: "v1.2.3", gh: "exit 1", args: "--latest", notes: "### Added", want: "HTTP 500"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRelease(t, changelog, c.tags...)
+			log := filepath.Join(r.stubs, "log")
+			r.stub(t, "gh", `echo "$*" >> "`+log+`"; cat >> "`+log+`.in"; [ -z "`+c.gh+`" ] || { echo "HTTP 500" >&2; exit 1; }`)
+			_, errs, ok := r.run(t, "publish", c.tag)
+			if ok != (c.want == "") || !strings.Contains(errs, c.want) {
+				t.Errorf("%v, %q, want %q", ok, errs, c.want)
+			}
+			want := ""
+			if c.args != "" {
+				want = "release create " + c.tag + " --repo tilnp/cassetta --verify-tag --title " + c.tag + " --notes-file - " + c.args + "\n"
+			}
+			if args, _ := os.ReadFile(log); string(args) != want { //nolint:gosec // no file: gh wasn't called
+				t.Errorf("gh got %q, want %q", args, want)
+			}
+			if notes, _ := os.ReadFile(log + ".in"); !strings.HasPrefix(string(notes), c.notes) { //nolint:gosec // as above
+				t.Errorf("the notes are %q, want %q first", notes, c.notes)
+			}
+		})
+	}
+}
