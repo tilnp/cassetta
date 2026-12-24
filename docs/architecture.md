@@ -72,7 +72,7 @@ e2e/                       Playwright + axe tests (own package.json) against bin
 docs/                      this page, schema.md, api/openapi.yaml, adr/, history/, TODO.md
 tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc)
 .githooks/                 pre-commit, commit-msg and pre-push (make check on a clean worktree of each pushed ref's tip) hooks (make hooks)
-local/                     gitignored: plan, machine notes, deploy scripts
+local/                     gitignored: plan, machine notes, personal deploy setups
 ```
 
 ## Data flow

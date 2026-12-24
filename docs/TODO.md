@@ -196,7 +196,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - [ ] 1. License:
   - [x] 1a. `LICENSE` (MIT), ADR-0031, digest, README section. Done when the text is SPDX's MIT text with the copyright line.
   - [x] 1b. Settings › Info shows the license (design.md). Test: `SettingsPage.test.tsx`, guest and admin.
-  - [ ] 1c. The deploy rule: examples are documentation, only personal setups stay in `local/`. Done when no tracked text
+  - [x] 1c. The deploy rule: examples are documentation, only personal setups stay in `local/`. Done when no tracked text
         outside `docs/history/` forbids examples.
 - [ ] 2. `THIRD_PARTY_NOTICES` (`internal/gen/notices`):
   - [x] 2a. A license is recognised from its text and checked against the allowlist. Test: each allowed one; GPL, MPL and
