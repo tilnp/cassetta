@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 3 done) | #115, #119, #120 |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 4 done) | #115, #119, #120, #121 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -179,7 +179,7 @@ Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is g
 
 ### Part 4: license and docs (`docs/r1-users`)
 
-Issue: [#28](https://github.com/tilnp/cassetta/issues/28).
+Issue: [#28](https://github.com/tilnp/cassetta/issues/28). Done: PR [#121](https://github.com/tilnp/cassetta/pull/121).
 
 Slices re-checked on 2026-12-24; planned in detail and approved by the owner the same day.
 
@@ -193,25 +193,25 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - The quick start's sign-in over plain HTTP is checked at `localhost` and at a LAN address, in all three browsers. Where it fails
   without HTTPS, the docs say so before the first sign-in step.
 
-- [ ] 1. License:
+- [x] 1. License:
   - [x] 1a. `LICENSE` (MIT), ADR-0031, digest, README section. Done when the text is SPDX's MIT text with the copyright line.
   - [x] 1b. Settings › Info shows the license (design.md). Test: `SettingsPage.test.tsx`, guest and admin.
   - [x] 1c. The deploy rule: examples are documentation, only personal setups stay in `local/`. Done when no tracked text
         outside `docs/history/` forbids examples.
-- [ ] 2. `THIRD_PARTY_NOTICES` (`internal/gen/notices`):
+- [x] 2. `THIRD_PARTY_NOTICES` (`internal/gen/notices`):
   - [x] 2a. A license is recognised from its text and checked against the allowlist. Test: each allowed one; GPL, MPL and
         unknown texts are refused.
   - [x] 2b. The Go modules in the binary, for amd64 and arm64, and the Go toolchain. Test: a module without a license fails.
   - [x] 2c. The npm packages in the bundle. Test: a package without a license text fails.
   - [x] 2d. `make notices` and the committed file. Test, in `make check`: it is what the generator writes now.
   - [x] 2e. `LICENSE` and the notices in the image, in `/licenses/`. Test: `docker-test.sh`, `dockertest_test.go`.
-- [ ] 3. Screenshots:
+- [x] 3. Screenshots:
   - [x] 3a. The pre-commit hook allows PNG files in `docs/images/`, at most 1 MiB. Test: `precommit_test.go`.
   - [x] 3b. Invented names in `internal/synth`, and days that differ (evenly spaced listens make a heatmap of one color). Test:
         unique, the same for a seed; the benchmarks' listens don't change.
   - [x] 3c. `make screenshots`: a synth export in a fresh instance with the fake ListenBrainz. Test: it imports without rejects.
   - [x] 3d. The images. Done when each was looked at and shows only invented names.
-- [ ] 4. User docs:
+- [x] 4. User docs:
   - [x] 4a. Test: every relative link and anchor in the tracked Markdown files resolves.
   - [x] 4b. `docs/usage.md`, from the README. Done when every moved paragraph has a new home.
   - [x] 4c. `docs/deploy.md`: Docker, compose, environment variables. Test: `config_test.go`. Done when every command was run.
@@ -219,13 +219,13 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
         checked through a real container.
   - [x] 4e. `docs/deploy.md`: backups, upgrades, going back. Done when every command was run.
   - [x] 4f. README rewrite. Done when its quick start was followed on a clean clone.
-- [ ] 5. Project docs:
+- [x] 5. Project docs:
   - [x] 5a. `docs/testing.md`. Done when every target it names exists and was run.
   - [x] 5b. `CONTRIBUTING.md`. Done when its setup was followed on a clean clone.
   - [x] 5c. `SECURITY.md`: private reporting, scope, the limits the ADRs accept.
   - [x] 5d. `CHANGELOG.md`.
   - [x] 5e. Issue and PR templates. Test: the YAML parses and has the keys GitHub requires.
-- [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, `make e2e-browsers`, PR.
+- [x] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, `make e2e-browsers`, PR.
 
 ### Part 5: releases and CI (`feat/r1-release-ci`)
 
