@@ -166,8 +166,14 @@ Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is g
       value fails and names the allowed ones. Test: `e2e/config.test.ts`.
 - [x] 2. `make e2e-browsers` installs Firefox and WebKit and runs the suite in each; `make check` runs Chromium only. Test:
       `internal/buildtest/makefile_test.go`.
-- [ ] 3. Firefox failures, one slice per cause, listed here after the first full run. Done when the suite is green in Firefox.
-- [ ] 4. WebKit failures, the same way.
+- [ ] 3. Firefox failures, one slice per cause. The first full run (2026-12-24): 1 of 146 failed. Done when the suite is green in
+      Firefox.
+  - [ ] 3a. A line height of 13 px × 1.42857 is computed as 18.5667px (Firefox) or 18.571428px (WebKit), not Chromium's 18.5714px:
+        rounding, so those two may differ by 0.01 px. Test: `home.spec.ts`, "the #1 tile's text is the overview's #1 tile's".
+- [ ] 4. WebKit failures, the same way: every axe check and 3a's. Done when the suite is green in WebKit.
+  - [ ] 4a. Product bug: the reduced-motion rule gives every element a 0.01 ms transition, also those that had none. A change of the
+        color scheme then starts dozens, and WebKit's text follows about 100 ms late. Test: `a11y.spec.ts`, no transition runs, in
+        every browser.
 - [ ] 5. README, CLAUDE.md, ADR-0023, architecture.md. Done when `make e2e-browsers` is green three times in a row.
 - [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, PR.
 
