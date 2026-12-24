@@ -254,12 +254,12 @@ Tests are in `internal/buildtest` unless another place is named.
 - [x] 3. `docker-test.sh`, test `dockertest_test.go`:
   - [x] 3a. `DOCKER_TEST_IMAGE`, a tag or a digest, is tested instead of a new build.
   - [x] 3b. The image's architecture is the machine's and its binary's; the version label is what `cassetta version` prints.
-- [ ] 4. `scripts/release.sh`, test `release_test.go`, also on bash 3.2:
+- [x] 4. `scripts/release.sh`, test `release_test.go`, also on bash 3.2:
   - [x] 4a. `guard`: only `vX.Y.Z` and `vX.Y.Z-rc.N`; the version and the image tags that follow from it.
   - [x] 4b. `guard`: the tag is on `main`, higher than every other, has a CHANGELOG section and isn't published yet.
   - [x] 4c. `notes`: the section, its relative links made absolute.
   - [x] 4d. `tag`: the tested digest gets the image tags; an exact tag never moves.
-  - [ ] 4e. `publish`: the GitHub Release; an rc is a prerelease.
+  - [x] 4e. `publish`: the GitHub Release; an rc is a prerelease.
 - [ ] 5. Rules:
   - [ ] 5a. For workflows: actions pinned by full SHA, read-only by default, never `pull_request_target`, no expression in a script, no
         stored credentials, hosted runners, timeouts. Test: `workflows_test.go`, each rule with an example it refuses.
