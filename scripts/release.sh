@@ -5,6 +5,8 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
+repo=tilnp/cassetta
+
 fail() { echo "release: $*" >&2; exit 1; }
 usage() { sed -n 's/^#   release/usage: release/p' scripts/release.sh >&2; exit 2; }
 
@@ -16,6 +18,64 @@ parse() {
   major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]} rc=${BASH_REMATCH[5]}
 }
 
+# check_order fails unless the version is higher than every other tag's: 0.1 and latest never move back, also not when an old
+# run is started again. Other tags are no versions. An rc comes before its release.
+check_order() {
+  local new other tags
+  new=$(sort_key)
+  tags=$(git tag --list 'v*')
+  while IFS= read -r other; do
+    [ "$other" != "$tag" ] && parse "$other" || continue
+    [[ "$new" > "$(sort_key)" ]] || fail "$tag isn't higher than $other"
+  done <<<"$tags"
+  parse "$tag"
+}
+
+# sort_key prints the parsed version as digits of a fixed length, whose text order is the version order in every locale. A release
+# comes after all of its rcs.
+sort_key() { printf '%09d.%09d.%09d.%010d' "$major" "$minor" "$patch" "${rc:-9999999999}"; }
+
+check_commit() {
+  local commit status=0
+  commit=$(git rev-parse --quiet --verify "refs/tags/$tag^{commit}") || fail "there is no tag $tag"
+  [ "$commit" = "$(git rev-parse HEAD)" ] || fail "$tag isn't the commit checked out"
+  git merge-base --is-ancestor "$commit" refs/remotes/origin/main || status=$?
+  case $status in
+    0) ;;
+    1) fail "$tag isn't on main" ;;
+    *) fail "can't compare $tag with main" ;;
+  esac
+}
+
+# section NAME prints the text under "## [NAME]" in the changelog, up to the next section or the list of links at the end.
+section() {
+  awk -v heading="## [$1]" '
+    index($0, "## ") == 1 || /^\[[^]]+\]: / { inside = 0 }
+    inside { print }
+    index($0, heading) == 1 { inside = 1 }' CHANGELOG.md
+}
+
+# notes_section sets name, the section with the tag's notes: its version's own with a date, which an rc may not have yet.
+notes_section() {
+  local escaped="$major\\.$minor\\.$patch"
+  name=$major.$minor.$patch
+  if [ -z "$rc" ]; then
+    grep -qE "^## \\[$escaped\\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\$" CHANGELOG.md ||
+      fail "CHANGELOG.md has no section \"## [$name] - YYYY-MM-DD\""
+  elif ! grep -qE "^## \\[$escaped\\]" CHANGELOG.md; then
+    name=Unreleased
+    grep -qE '^## \[Unreleased\]' CHANGELOG.md || fail "CHANGELOG.md has no section \"## [$name]\""
+  fi
+  section "$name" | grep -vE '^(###.*|[[:space:]]*)$' >/dev/null || fail "the section $name of CHANGELOG.md is empty"
+}
+
+# check_unpublished: only GitHub's own 404 says that there is no release.
+check_unpublished() {
+  local answer
+  if answer=$(gh api "repos/$repo/releases/tags/$tag" 2>&1 >/dev/null); then fail "$tag is published already"; fi
+  [[ "$answer" == *"(HTTP 404)"* ]] || fail "can't tell whether $tag is published: $answer"
+}
+
 [ $# -ge 2 ] || usage
 command=$1 tag=$2
 parse "$tag" || fail "not a release tag (vX.Y.Z or vX.Y.Z-rc.N): $(printf '%q' "$tag")"
@@ -23,6 +83,12 @@ version=${tag#v}
 if [ -n "$rc" ]; then prerelease=true image_tags=$version; else prerelease=false image_tags="$version $major.$minor latest"; fi
 
 case "$command $#" in
-  "guard 2") printf 'version=%s\nprerelease=%s\nimage_tags=%s\n' "$version" "$prerelease" "$image_tags" ;;
+  "guard 2")
+    check_commit
+    check_order
+    notes_section
+    check_unpublished
+    printf 'version=%s\nprerelease=%s\nimage_tags=%s\n' "$version" "$prerelease" "$image_tags"
+    ;;
   *) usage ;;
 esac

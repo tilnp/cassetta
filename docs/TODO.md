@@ -256,7 +256,7 @@ Tests are in `internal/buildtest` unless another place is named.
   - [x] 3b. The image's architecture is the machine's and its binary's; the version label is what `cassetta version` prints.
 - [ ] 4. `scripts/release.sh`, test `release_test.go`, also on bash 3.2:
   - [x] 4a. `guard`: only `vX.Y.Z` and `vX.Y.Z-rc.N`; the version and the image tags that follow from it.
-  - [ ] 4b. `guard`: the tag is on `main`, higher than every other, has a CHANGELOG section and isn't published yet.
+  - [x] 4b. `guard`: the tag is on `main`, higher than every other, has a CHANGELOG section and isn't published yet.
   - [ ] 4c. `notes`: the section, its relative links made absolute.
   - [ ] 4d. `tag`: the tested digest gets the image tags; an exact tag never moves.
   - [ ] 4e. `publish`: the GitHub Release; an rc is a prerelease.
