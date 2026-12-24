@@ -344,8 +344,8 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 			removed[i] = true
 		}
 	}
-	dropCommas(s, removed, topSpans, gs, mode)
-	dropAdjacentDashes(s, removed, topSpans)
+	took := dropCommas(s, removed, topSpans, gs, mode)
+	dropAdjacentDashes(s, removed, topSpans, took)
 	return render(s, removed), feats
 }
 
@@ -457,11 +457,12 @@ func closesAt(s string, i int) bool {
 // dropCommas removes the comma or spaced slash directly before each removed part (spans, sorted, already removed) when
 // nothing but the title's tails follows the part in its bracket or in s: "Song, feat. X (Live)" is "Song (Live)", "Song
 // (Remix, feat. X)" is "Song (Remix)" (ADR-0010 amendment of 2026-12-24). Tails are bracket groups and a dashed tail; an
-// artist name has none (forName), where the comma may separate two artists. One with nothing before it stays: a title may
-// be "/". It goes from the last part to the first, so what follows a part has lost its own comma by then: "Song, (feat. X),
+// artist name has none (forName), where the comma may separate two artists. One with nothing before it in its bracket or in s stays: a
+// title may be "/". It returns which parts took one, as a part takes no second separator. It goes from the last part to the first, so what follows a part has lost its own comma by then: "Song, (feat. X),
 // (feat. Y)" is "Song". One sweep over s, so the work is linear.
-func dropCommas(s string, removed []bool, spans [][2]int, gs groupList, mode featMode) {
+func dropCommas(s string, removed []bool, spans [][2]int, gs groupList, mode featMode) (took []bool) {
 	n := len(s)
+	took = make([]bool, len(spans))
 	gap := func(i int) bool { return removed[i] || s[i] == ' ' }
 	prev := make([]int32, n+1) // prev[i]: the last index before i that is no gap, or -1
 	prev[0] = -1
@@ -494,11 +495,12 @@ func dropCommas(s string, removed []bool, spans [][2]int, gs groupList, mode fea
 			continue
 		}
 		l := int(prev[i])
-		if tails[spans[at][1]] && l >= 0 && !removed[l] && prev[l] >= 0 && (s[l] == ',' || s[l] == '/' && gap(l-1)) {
-			removed[l] = true
+		if tails[spans[at][1]] && l >= 0 && prev[l] >= 0 && !opensBefore(s, int(prev[l])+1) && (s[l] == ',' || s[l] == '/' && gap(l-1)) {
+			removed[l], took[at] = true, true // for parts with nothing between them it is one separator
 		}
 		at--
 	}
+	return took
 }
 
 // startsDash reports whether a dash with a gap on both sides starts at s[i].
@@ -517,8 +519,8 @@ func startsDash(s string, i int, gap func(int) bool) bool {
 // part is leading when only removed text precedes it, parts and the dashes they took, so the dash after each of several
 // leading parts goes: "(feat. X) - (feat. Y) - Song" is "Song" (ADR-0010 amendment of 2026-12-20). Dashes elsewhere are
 // the title's own. The work stays linear: the bytes before the current part that are kept are a stack, a removed dash
-// popped.
-func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
+// popped. A part that took a comma or slash (dropCommas) takes no dash before it: "Song -, feat. X" is "Song -".
+func dropAdjacentDashes(s string, removed []bool, spans [][2]int, took []bool) {
 	n := len(s)
 	gap := func(i int) bool { return removed[i] || s[i] == ' ' }
 	next := make([]int32, n+1) // next[i]: the first index at or after i that is no gap, or n
@@ -567,7 +569,7 @@ func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 	}
 	kept := make([]int32, 0, most)
 	at = 0
-	for _, sp := range spans {
+	for i, sp := range spans {
 		for ; at < sp[0]; at++ {
 			if !gap(at) {
 				kept = append(kept, off(at))
@@ -586,7 +588,7 @@ func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 		}
 		l := int(kept[len(kept)-1])
 		inBracket := r < n && closesAt(s, r) // the part ended a bracket: "(Remix - feat. X)"
-		if start, ok := dashEnding(l); ok && (r == n || rightDash || inBracket) {
+		if start, ok := dashEnding(l); ok && !took[i] && (r == n || rightDash || inBracket) {
 			remove(start, l+1)
 			for len(kept) > 0 && int(kept[len(kept)-1]) >= start {
 				kept = kept[:len(kept)-1]

@@ -310,6 +310,37 @@ func TestCommaOrSlashBeforeAFeat(t *testing.T) {
 	}
 }
 
+// A part takes one separator, never two, and a comma that is all its bracket holds stays, as a slash or a dash does (the
+// re-review of #126).
+func TestAPartTakesOneSeparator(t *testing.T) {
+	x := []string{"X"}
+	for _, c := range []struct {
+		in, key string
+		feats   []string
+		shown   string
+	}{
+		{"-, feat. X", "-", x, "-"},
+		{"- / (feat. X)", "-", x, "-"},
+		{"Song -, feat. X", "song -", x, "Song -"},
+		{"Song (A -, feat. X)", "song (a -)", x, "Song (A -)"},
+		{"Song -, (feat. X) (feat. Y)", "song -", []string{"X", "Y"}, "Song -"},
+		{"Song - (feat. X), (feat. Y)", "song", []string{"X", "Y"}, "Song"}, // one each
+		{"Song (, feat. X)", "song (,)", x, "Song (,)"},
+		{"Song (/ feat. X)", "song (/)", x, "Song (/)"},
+		{"Song (- feat. X)", "song (-)", x, "Song (-)"},
+	} {
+		checkTrack(t, []trackCase{{in: c.in, key: c.key, feats: c.feats}})
+		if got := keys.WithoutFeats(c.in); got != c.shown {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", c.in, got, c.shown)
+		}
+	}
+	for _, in := range []string{"-, feat. Hush", "- / feat. Hush", "-, (feat. Hush)"} {
+		if rest, feats, _ := keys.NameFeats(in); rest != "-" || !slices.Equal(feats, []string{"Hush"}) {
+			t.Errorf("NameFeats(%q) = %q, %q; want -, [Hush]", in, rest, feats)
+		}
+	}
+}
+
 // Several parts, and what counts as a title's tails (the review of #126).
 func TestCommaOrSlashBeforeSeveralFeats(t *testing.T) {
 	xy := []string{"X", "Y"}
