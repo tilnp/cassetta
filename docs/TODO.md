@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 5 done, part 6 started) | #115, #119, #120, #121, #124 |
+| R1 | Release readiness and repo cleanup, in six PRs | – | done | #115, #119, #120, #121, #124, #126 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -282,7 +282,7 @@ Tests are in `internal/buildtest` unless another place is named.
 
 ### Part 6: go public (`chore/r1-public`)
 
-Issue: [#30](https://github.com/tilnp/cassetta/issues/30).
+Issue: [#30](https://github.com/tilnp/cassetta/issues/30). Done: PR [#126](https://github.com/tilnp/cassetta/pull/126).
 
 Slices re-checked on 2026-12-24; planned in detail and approved by the owner the same day.
 
@@ -318,7 +318,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
       nodes, all from the rewritten README, so it was forced.
 - [x] 7a. The separator right before a feat. part goes with it, in brackets and outside them ([#106](https://github.com/tilnp/cassetta/issues/106),
       owner decisions 2026-12-24, before v0.1.0 fixes the keys; ADR-0010 amendment). Tests: `TestSeparatorLeftAtABracketsEnd`,
-      `TestCommaOrSlashBeforeAFeat`, golden rows.
+      `TestCommaOrSlashBeforeAFeat`, `TestCommaOrSlashBeforeSeveralFeats`, `TestAPartTakesOneSeparator`, golden rows.
 - [x] 8. The owner makes the repo public.
 - [x] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
   - [x] 9a. `main`: a PR is required, with CI's three jobs green, the branch up to date and a linear history; the admin is bound too.
@@ -329,7 +329,8 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - [x] 11. What rc.1 published: a prerelease and only its own image tag, with the tested digest, for amd64 and arm64. The image package was
       public at once, like the repo it comes from. Done when both platforms can be pulled without signing in, `docker-test.sh` passes on the pulled
       image, and the commands of README and the deploy guide were run with it. All passed; nothing to fix.
-- [ ] 12. `/code-review` (`/security-review` only if the diff touches its areas), `make docker-test`, `make e2e-browsers`; the PR is marked ready.
+- [x] 12. `/code-review` (`/security-review` only if the diff touches its areas), `make docker-test`, `make e2e-browsers`; the PR is marked ready. The
+      reviews found five mistakes in 7a, all fixed. CI's first run showed a test with a stopwatch, which now counts instead.
 - After the merge: a second rc if needed, then `v0.1.0`, each asked again. The result is in the issue, because this file is merged before it.
 
 ## Iterations 2 and 3
