@@ -207,6 +207,11 @@ Owner decision on `fix/a5-keys`' review ([the fix phase](../history/iteration-1-
     Remix".
   - "(feat. (X) & Y)": a name with a bracketed artist inside a part credits "(X)"; so do "feat. ((X))" and, in an
     artist name, "Alpha feat. (Hidden), Beta" ("(Hidden)"). Only a name that is one whole group loses its brackets.
+  - "- (feat. Hidden), (feat. Other)": a text that is only a dash and feat. parts, also with commas or slashes between
+    them, has nothing left without its parts, so it is kept whole and credits nobody from them. As an artist name it is one
+    artist under that name, which a guest still sees when Hidden is hidden; a guest sees such a title as "Untitled track".
+    Added 2026-12-24, from the review of the amendment below. A guest can't cause it: the listen has to be in the
+    owner's own data.
 - **Why accepted:** these spellings aren't how titles or credit names are written, each fix would add a grammar rule
   for one contrived form, and the admin can still hide the artist the credit names, or rename the track.
 - **Changing it:** a new form found in real listens that leaks a hidden artist is a bug in the guaranteed set, fixed
@@ -232,6 +237,7 @@ brackets, then outside them too.
 - **An artist name has no tails,** so there a comma or slash goes only at the end of the name or of its bracket: in
   "Alpha, (feat. Hush) [Beta]" it separates two artists (ADR-0008).
 - **What changes:** the track title key of such titles, the title a guest sees for them, and an artist name written so,
-  since all three share the parser. The artists credited from the part don't change.
+  since all three share the parser. The artists credited from the part don't change, except in a text that has nothing
+  else left (the last known limit above).
 - **Still key version 1**, under the pre-v0.1.0 exception of 2026-12-20: no version bump, no recompute of stored keys;
   rows were added to the golden table and none changed.
