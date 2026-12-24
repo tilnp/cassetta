@@ -3,14 +3,15 @@
 # Base images are pinned by digest, and there is no "# syntax" line, which would download one more (ADR-0032). Print a tag's
 # digest with: docker buildx imagetools inspect <image>:<tag>
 
-FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS web
+# The build stages run on the building machine: the web bundle is the same everywhere, and Go cross-compiles.
+FROM --platform=$BUILDPLATFORM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS go
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -18,8 +19,9 @@ COPY cmd/ cmd/
 COPY internal/ internal/
 COPY web/embed.go web/
 COPY --from=web /src/web/dist web/dist
+ARG TARGETOS TARGETARCH
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/tilnp/cassetta/internal/version.version=${VERSION}" \
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w -X github.com/tilnp/cassetta/internal/version.version=${VERSION}" \
       -o /out/cassetta ./cmd/cassetta \
  && mkdir /out/data
 

@@ -249,7 +249,7 @@ Tests are in `internal/buildtest` unless another place is named.
 - [ ] 2. The image:
   - [x] 2a. Base images pinned by digest, no moving Dockerfile frontend. Test: `dockerfile_test.go`, also that the Go and Node versions are
         `go.mod`'s and `package.json`'s.
-  - [ ] 2b. amd64 and arm64, cross-compiled without emulation. Test: the same; done when a local arm64 build holds an arm64 binary.
+  - [x] 2b. amd64 and arm64, cross-compiled without emulation. Test: the same; done when a local arm64 build holds an arm64 binary.
   - [ ] 2c. OCI labels. Test: the same.
 - [ ] 3. `docker-test.sh`, test `dockertest_test.go`:
   - [ ] 3a. `DOCKER_TEST_IMAGE`, a tag or a digest, is tested instead of a new build.
