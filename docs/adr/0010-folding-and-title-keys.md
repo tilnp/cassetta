@@ -228,7 +228,7 @@ brackets, then outside them too.
 - **The title's own punctuation stays:** only the one separator next to a part goes. "Hello, Goodbye, feat. X" is
   "Hello, Goodbye". "Hello, (feat. X) Goodbye" and "Hello, (feat. X) (Goodbye) Friend" keep the comma, since text follows.
   A dash or slash attached to a word stays ("Song/ feat. X"), and so does a comma or slash with nothing before it
-  ("/ feat. X" is the title "/").
+  in the title or its bracket ("/ feat. X" is the title "/"). A part never takes two: "Song -, feat. X" is "Song -".
 - **An artist name has no tails,** so there a comma or slash goes only at the end of the name or of its bracket: in
   "Alpha, (feat. Hush) [Beta]" it separates two artists (ADR-0008).
 - **What changes:** the track title key of such titles, the title a guest sees for them, and an artist name written so,
