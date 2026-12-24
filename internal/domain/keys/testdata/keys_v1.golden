@@ -116,3 +116,16 @@
 {"in":"Song [Live / ft. X]","track":"song (live)","feats":["X"],"release":"song [live / ft. x]"}
 {"in":"Song (A - B - (feat. X))","track":"song (a - b)","feats":["X"],"release":"song (a - b - (feat. x))"}
 {"in":"Song (Remix/ feat. X)","track":"song (remix/)","feats":["X"],"release":"song (remix/ feat. x)"}
+{"in":"Song, feat. X","track":"song","feats":["X"],"release":"song, feat. x"}
+{"in":"Song / feat. X","track":"song","feats":["X"],"release":"song / feat. x"}
+{"in":"Song, (feat. X)","track":"song","feats":["X"],"release":"song, (feat. x)"}
+{"in":"Song, feat. X (Live)","track":"song (live)","feats":["X"],"release":"song, feat. x (live)"}
+{"in":"Song / (feat. X) - Live","track":"song (live)","feats":["X"],"release":"song / (feat. x) - live"}
+{"in":"Hello, Goodbye","track":"hello, goodbye","release":"hello, goodbye"}
+{"in":"Hello, Goodbye (feat. X)","track":"hello, goodbye","feats":["X"],"release":"hello, goodbye (feat. x)"}
+{"in":"Hello, Goodbye, feat. X","track":"hello, goodbye","feats":["X"],"release":"hello, goodbye, feat. x"}
+{"in":"Hello, (feat. X) Goodbye","track":"hello, goodbye","feats":["X"],"release":"hello, (feat. x) goodbye"}
+{"in":"Black / White","track":"black / white","release":"black / white"}
+{"in":"Black / White feat. X","track":"black / white","feats":["X"],"release":"black / white feat. x"}
+{"in":"Black/White, feat. X","track":"black/white","feats":["X"],"release":"black/white, feat. x"}
+{"in":"/ feat. X","track":"/","feats":["X"],"release":"/ feat. x"}

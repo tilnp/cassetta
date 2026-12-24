@@ -316,8 +316,9 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 6c. `docs/deploy.md` with the published image. Its commands are run in slice 11.
 - [x] 7. `/graphify . --update`; `--force` only if the overwrite guard blocks and the dropped nodes come from rewritten docs. It blocked over six
       nodes, all from the rewritten README, so it was forced.
-- [x] 7a. A separator before a feat. part at the end of a bracket goes with it ([#106](https://github.com/tilnp/cassetta/issues/106), owner
-      decision 2026-12-24, before v0.1.0 fixes the keys; ADR-0010 amendment). Test: `TestSeparatorLeftAtABracketsEnd`, golden rows.
+- [x] 7a. The separator right before a feat. part goes with it, in brackets and outside them ([#106](https://github.com/tilnp/cassetta/issues/106),
+      owner decisions 2026-12-24, before v0.1.0 fixes the keys; ADR-0010 amendment). Tests: `TestSeparatorLeftAtABracketsEnd`,
+      `TestCommaOrSlashBeforeAFeat`, golden rows.
 - [x] 8. The owner makes the repo public.
 - [ ] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
   - [ ] 9a. `main`: a PR is required, with CI's three jobs green, the branch up to date and a linear history; the admin is bound too.
