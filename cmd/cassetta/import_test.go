@@ -260,7 +260,16 @@ func TestServeAnswersALockWaitAtShutdown(t *testing.T) {
 		_ = resp.Body.Close()
 		answered <- result{status: resp.StatusCode}
 	}()
-	time.Sleep(500 * time.Millisecond) // the upload is received and waits for the lock
+	// Only checking the file comes between its last byte and the wait for the lock, and it ends in that wait whenever the
+	// shutdown comes.
+	waitUntil(t, "the upload is received", func() bool {
+		files, err := filepath.Glob(filepath.Join(dataDir, "tmp", "*"))
+		if err != nil || len(files) != 1 {
+			return false
+		}
+		info, err := os.Stat(files[0])
+		return err == nil && info.Size() == int64(len(export))
+	})
 	start := time.Now()
 	stopServe() // SIGTERM; fails unless serve exits 0
 	if took := time.Since(start); took > 3*time.Second {

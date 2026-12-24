@@ -101,6 +101,16 @@ func waitForLog(t *testing.T, buf *syncBuffer, msg string) map[string]any {
 	return nil
 }
 
+// waitUntil waits until ok is true: the state that a test needs before it goes on. It fails the test if that never comes.
+func waitUntil(t *testing.T, state string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); !ok(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("never came: %s", state)
+		}
+	}
+}
+
 // testAdminPassword is the password of the hash setServeEnv configures.
 const testAdminPassword = "correct horse battery staple"
 

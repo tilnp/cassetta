@@ -302,7 +302,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
       or a decision; no open finding describes a weakness that a guest can exploit. Done when each line has a result, in the issue.
 - [x] 3. The sentence on the settings page goes ([#45](https://github.com/tilnp/cassetta/issues/45)). Test: `SettingsPage.test.tsx`.
 - [ ] 4. The fixed sleeps in tests become real signals ([#116](https://github.com/tilnp/cassetta/issues/116)). Done when each test passes 200 of 200 runs under load.
-  - [ ] 4a. The upload that waits for the job lock (`cmd/cassetta/import_test.go`).
+  - [x] 4a. The upload that waits for the job lock (`cmd/cassetta/import_test.go`).
   - [ ] 4b. The body being received, and the sign-out that waits (`cmd/cassetta/session_test.go`).
   - [ ] 4c. The stop during startup (`cmd/cassetta/startupstop_test.go`).
   - [ ] 4d. The two in `internal/api/upload_test.go`.
