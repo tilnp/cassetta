@@ -1593,3 +1593,28 @@ for (const viewport of [
     }
   });
 }
+
+// The system font decides how wide a label is: with a wide one, a figure's block must not push its label onto a line of
+// its own where the loaded figure doesn't. WCAG 1.4.12's letter spacing stands in for such a font on every machine (an
+// adopted style sheet, which the CSP allows).
+test("the stats' skeleton has the loaded layout with wide letters", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => {
+    const wide = new CSSStyleSheet();
+    wide.replaceSync("dt { letter-spacing: 0.12em }");
+    document.adoptedStyleSheets = [wide];
+  });
+  await signIn(page);
+  const got = await skeletonGeometry(page, "/?timeframe=all-time", /\/api\/stats\//, async () => {
+    await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
+  });
+  expect(
+    await page
+      .locator("dt", { hasText: "Average daily plays" })
+      .evaluate((el) => getComputedStyle(el).letterSpacing),
+  ).toBe("1.68px");
+  expectSameGeometry({
+    loading: fixedParts(got.loading, false),
+    ready: fixedParts(got.ready, false),
+  });
+});
