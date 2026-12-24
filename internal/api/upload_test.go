@@ -44,6 +44,36 @@ func (p *probe) read() int {
 	return p.n
 }
 
+// waitingImports is the real import service behind a body that reports the read that finds nothing yet: the client has sent
+// after bytes and no more.
+type waitingImports struct {
+	*importexport.Service
+	after   int
+	waiting chan struct{}
+}
+
+func (w waitingImports) Start(ctx context.Context, body io.Reader, confirm bool) (importexport.Job, error) {
+	return w.Service.Start(ctx, &waitingBody{r: body, left: w.after, waiting: w.waiting}, confirm)
+}
+
+type waitingBody struct {
+	r       io.Reader
+	left    int
+	waiting chan struct{}
+}
+
+func (b *waitingBody) Read(p []byte) (int, error) {
+	if b.left == 0 {
+		b.left = -1 // once
+		close(b.waiting)
+	}
+	n, err := b.r.Read(p)
+	if b.left > 0 {
+		b.left -= n
+	}
+	return n, err
+}
+
 // uploader is an importer that reads the whole upload, as the service streams it to its temp file.
 type uploader struct {
 	mu      sync.Mutex
@@ -375,7 +405,10 @@ func TestAnUploadCutOffInItsMagicBytes(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var log bytes.Buffer
-			svc := importexport.NewService(store, nil, lock, importexport.Options{TmpDir: t.TempDir()})
+			svc := waitingImports{
+				Service: importexport.NewService(store, nil, lock, importexport.Options{TmpDir: t.TempDir()}),
+				after:   len(c.body), waiting: make(chan struct{}),
+			}
 			srv := httptest.NewServer(api.NewHandler(api.Options{Auth: &fakeAuth{}, Imports: svc, Logger: testLogger(&log)}))
 			defer srv.Close()
 			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
@@ -403,7 +436,11 @@ func TestAnUploadCutOffInItsMagicBytes(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				time.Sleep(50 * time.Millisecond) // the handler waits for the rest of the body
+				select {
+				case <-svc.waiting:
+				case <-time.After(10 * time.Second):
+					t.Fatal("the service never waited for the rest of the body")
+				}
 				if err := c.end(conn.(*net.TCPConn)); err != nil {
 					t.Fatal(err)
 				}
@@ -481,7 +518,12 @@ type closingAccounts struct {
 
 func (c closingAccounts) CurrentAccount(ctx context.Context) (persistence.Account, error) {
 	go (*c.svc).Close()
-	time.Sleep(20 * time.Millisecond) // Close has begun
+	for ctx.Err() == nil { // until Close has begun, another upload is refused as busy
+		if _, err := (*c.svc).Start(ctx, nil, false); !errors.Is(err, errs.ErrBusy) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
 	return c.Store.CurrentAccount(ctx)
 }
 
