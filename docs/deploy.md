@@ -9,6 +9,7 @@ One Docker image, one volume, no other service. This page is for the person who 
 - [Another reverse proxy](#another-reverse-proxy)
 - [Settings](#settings)
 - [Health checks](#health-checks)
+- [Backups](#backups)
 - [Upgrading](#upgrading)
 - [Going back to an older version](#going-back-to-an-older-version)
 
@@ -295,6 +296,14 @@ To check the database itself, run this. It only reads, and exits with 1 if somet
 docker exec cassetta /cassetta check
 ```
 
+## Backups
+
+Cassetta can't make backups itself yet; that is planned. Until then, copy the database **with Cassetta stopped**: steps 1 and 2 of
+[Upgrading](#upgrading), then `docker start cassetta`. A copy made while it runs can be useless.
+
+The copy holds everything: your listens, settings and sessions. Keep it as private as the server. To put one back, follow
+[Going back to an older version](#going-back-to-an-older-version), with the version you have now or a newer one in step 3.
+
 ## Upgrading
 
 A new version may change the database's schema. It does so by itself when it starts, and there is no way back other than
@@ -322,11 +331,13 @@ the data from before. So **copy the database first, with Cassetta stopped**:
      echo "copy complete"'
    ```
 
-3. Start the new version on the same volume, with the same settings as before:
+3. Start the new version on the same volume, with the same settings as before. With Compose, change `image:` in `compose.yaml` to
+   the new version and run `docker compose up -d` instead.
 
    ```bash
    docker rm cassetta
-   docker run -d --name cassetta -p 8080:8080 -v cassetta-data:/data --env-file .env cassetta:v0.2.0
+   docker run -d --name cassetta --restart unless-stopped -p 127.0.0.1:8080:8080 \
+     -v cassetta-data:/data --env-file cassetta.env cassetta:v0.2.0
    ```
 
 4. Check that it is ready: `docker ps` shows the container as `healthy`.
@@ -366,10 +377,11 @@ No setting overrides this. Either run the newer version again, or put the copy f
      echo "copy restored"'
    ```
 
-3. Start the old version:
+3. Start the old version (with Compose, change `image:` back and run `docker compose up -d` instead):
 
    ```bash
-   docker run -d --name cassetta -p 8080:8080 -v cassetta-data:/data --env-file .env cassetta:v0.1.0
+   docker run -d --name cassetta --restart unless-stopped -p 127.0.0.1:8080:8080 \
+     -v cassetta-data:/data --env-file cassetta.env cassetta:v0.1.0
    ```
 
 4. Once `docker ps` shows it as `healthy` and your statistics are there, delete the newer database:
