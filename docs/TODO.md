@@ -318,12 +318,12 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
       nodes, all from the rewritten README, so it was forced.
 - [x] 7a. A separator before a feat. part at the end of a bracket goes with it ([#106](https://github.com/tilnp/cassetta/issues/106), owner
       decision 2026-12-24, before v0.1.0 fixes the keys; ADR-0010 amendment). Test: `TestSeparatorLeftAtABracketsEnd`, golden rows.
-- [ ] 8. The owner makes the repo public.
+- [x] 8. The owner makes the repo public.
 - [ ] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
   - [ ] 9a. `main`: a PR is required, with CI's three jobs green, the branch up to date and a linear history; the admin is bound too.
-  - [ ] 9b. `v*` tags can't be changed or deleted. Immutable releases on.
-  - [ ] 9c. Actions: only the four we use, pinned by full SHA, a read-only token; runs of outside contributors need approval.
-  - [ ] 9d. Private vulnerability reporting, Dependabot alerts, secret scanning with push protection; description, topics, social preview.
+  - [x] 9b. `v*` tags can't be changed or deleted. Immutable releases on.
+  - [x] 9c. Actions: only the four we use, pinned by full SHA, a read-only token; runs of outside contributors need approval.
+  - [x] 9d. Private vulnerability reporting, Dependabot alerts, secret scanning with push protection; description, topics, social preview.
 - [ ] 10. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when every job of the release run is green, the first test on arm64 included.
 - [ ] 11. What rc.1 published: a prerelease and only its own image tag, with the tested digest, for amd64 and arm64. The owner makes the image package
       public. Done when both platforms can be pulled without signing in, `docker-test.sh` passes on the pulled image, and the commands of README and
