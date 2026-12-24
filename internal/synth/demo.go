@@ -22,7 +22,7 @@ func Demo(seed int64, now time.Time) Config {
 var (
 	adjectives = []string{
 		"Paper", "Slow", "Velvet", "Distant", "Copper", "Quiet", "Northern", "Hollow", "Amber", "Restless", "Silver",
-		"Borrowed", "Wooden", "Pale", "Electric", "Hidden", "Crooked", "Winter", "Golden", "Sleepless", "Marble", "Tidal",
+		"Borrowed", "Wooden", "Pale", "Electric", "Drifting", "Crooked", "Winter", "Golden", "Sleepless", "Marble", "Tidal",
 		"Broken", "Lunar", "Dusty", "Gentle", "Scarlet", "Foreign", "Glass", "Wandering",
 	}
 	things = []string{
