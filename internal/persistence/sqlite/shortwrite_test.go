@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	driver "modernc.org/sqlite"
@@ -82,36 +83,38 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := openTemp(t)
-			if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
-				t.Fatal(err)
-			}
-			s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-			if err := s.StartSession(t.Context(), newSession("a", now), nil); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := db.Write.ExecContext(t.Context(), c.trigger+callsBack); err != nil {
-				t.Fatal(err)
-			}
-			ctx, cancel := context.WithCancel(t.Context())
-			defer cancel()
-			during := func() {
-				cancel()
-				time.Sleep(50 * time.Millisecond) // time for the end of the context to reach the statement
-			}
-			duringWrite.Store(&during)
-			defer duringWrite.Store(nil)
-			err := c.write(ctx, s)
-			if ctx.Err() == nil {
-				t.Fatal("the trigger didn't run: this tests nothing")
-			}
-			var stored int
-			if qerr := db.Read.QueryRowContext(t.Context(), c.stored).Scan(&stored); qerr != nil {
-				t.Fatal(qerr)
-			}
-			if err != nil || stored != 1 {
-				t.Fatalf("the write = %v, stored = %d; want it finished", err, stored)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				db := openTemp(t)
+				if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+					t.Fatal(err)
+				}
+				s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+				if err := s.StartSession(t.Context(), newSession("a", now), nil); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := db.Write.ExecContext(t.Context(), c.trigger+callsBack); err != nil {
+					t.Fatal(err)
+				}
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+				during := func() {
+					cancel()
+					synctest.Wait() // the end of the context has reached everything that follows it
+				}
+				duringWrite.Store(&during)
+				defer duringWrite.Store(nil)
+				err := c.write(ctx, s)
+				if ctx.Err() == nil {
+					t.Fatal("the trigger didn't run: this tests nothing")
+				}
+				var stored int
+				if qerr := db.Read.QueryRowContext(t.Context(), c.stored).Scan(&stored); qerr != nil {
+					t.Fatal(qerr)
+				}
+				if err != nil || stored != 1 {
+					t.Fatalf("the write = %v, stored = %d; want it finished", err, stored)
+				}
+			})
 		})
 	}
 }
