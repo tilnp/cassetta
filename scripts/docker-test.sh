@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR.
-# Asserts: a non-root user, a static binary, the license files, a HEALTHCHECK, and that a container on an empty /data becomes
+# Asserts: a non-root user, a static binary of the image's architecture and version, the license files, a HEALTHCHECK, and that a container on an empty /data becomes
 # healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it.
-# DOCKER_TEST_IMAGE, a tag or a digest: check that image and build nothing. A release checks the digest it is about to tag.
+# DOCKER_TEST_IMAGE, a tag or a digest: check that image and build nothing. A release checks the digest it is about to tag,
+# and names the version in DOCKER_TEST_VERSION.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 image=${DOCKER_TEST_IMAGE:-cassetta:docker-test}
 name=cassetta-docker-test-$$
-binary=$name-binary refusal=$name-refusal
+binary=$name-binary refusal=$name-refusal printed=$name-version
 # -v: each container has an anonymous volume, the image's /data. A second Ctrl-C must not stop the
 # cleanup halfway: the script ignores it, and docker rm, whose client handles the signals even when they are ignored,
 # runs as a job (set -m), in a process group of its own that the terminal doesn't signal.
 cleanup() {
   trap '' INT TERM HUP QUIT
-  (set -m; docker rm -f -v "$name" "$binary" "$refusal" </dev/null >/dev/null 2>&1 & wait) || true
+  (set -m; docker rm -f -v "$name" "$binary" "$refusal" "$printed" </dev/null >/dev/null 2>&1 & wait) || true
 }
 trap cleanup EXIT
 trap 'trap "" INT TERM HUP QUIT; exit 130' INT
@@ -60,8 +61,20 @@ for file in LICENSE THIRD_PARTY_NOTICES; do
 done
 echo "docker-test: ok: the licenses are in the image"
 docker rm -v "$binary" >/dev/null
-go version -m bin/cassetta-docker-test | grep -qE '^\s+build\s+CGO_ENABLED=0$' || fail "the binary is not static"
+build=$(go version -m bin/cassetta-docker-test)
+grep -qE '^[[:space:]]+build[[:space:]]+CGO_ENABLED=0$' <<<"$build" || fail "the binary is not static"
 echo "docker-test: ok: static binary (CGO_ENABLED=0)"
+
+# ADR-0032: each architecture's image holds that architecture's binary, and says the version it is.
+arch=$(docker image inspect -f '{{.Architecture}}' "$image")
+machine=$(docker version -f '{{.Server.Arch}}')
+[ "$arch" = "$machine" ] || fail "the image is for $arch, this machine is $machine"
+grep -qE "^[[:space:]]+build[[:space:]]+GOARCH=$arch\$" <<<"$build" || fail "the image is for $arch, its binary isn't"
+version=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")
+out=$(docker run --rm --name "$printed" "$image" version)
+[ "$out" = "cassetta $version" ] || fail "the label says version $version, the binary \"$out\""
+[ "$version" = "${DOCKER_TEST_VERSION:-$version}" ] || fail "the image is version $version, not $DOCKER_TEST_VERSION"
+echo "docker-test: ok: version $version, for $arch"
 
 # ADR-0015: without the admin's password hash the server refuses to start and names the variable. The container runs
 # detached, with a deadline: on that very regression the server serves forever, which must fail the check, not hang

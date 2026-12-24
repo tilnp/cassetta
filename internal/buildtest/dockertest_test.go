@@ -22,7 +22,8 @@ import (
 // refusal check; unhealthy: it starts, but its health check fails. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
 // only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
 // FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there. FAKE_DOCKER_LOG gets each build and pull;
-// nopull: a pull fails; absent: the image isn't there before it is pulled.
+// nopull: a pull fails; absent: the image isn't there before it is pulled. The machine is an amd64 one, and so are the image and
+// its binary, version 1.2.3; otherarch: the image is arm64; otherbinary: its binary is; otherversion: its label says 1.2.4.
 const fakeDocker = `#!/usr/bin/env bash
 args=" $* "
 container() { # the container of create and run: --name, else cid
@@ -54,9 +55,14 @@ case "$1" in
     fi
     [ "$FAKE_DOCKER" = cpfail ] && { echo "fake docker: cp failed" >&2; exit 1; }; : > "${@: -1}" ;;
   create) container "$@"; echo cid ;;
+  version) echo amd64 ;;
   image) if [[ "$FAKE_DOCKER" = absent && "$args" != *" -f "* ]]; then echo "no such image" >&2; exit 1; fi
-    if [[ "$args" == *Config.User* ]]; then echo cassetta; elif [[ "$args" == *Config.Env* ]]; then echo SQLITE_TMPDIR=/data; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
+    if [[ "$args" == *Config.User* ]]; then echo cassetta; elif [[ "$args" == *Config.Env* ]]; then echo SQLITE_TMPDIR=/data
+    elif [[ "$args" == *.Architecture* ]]; then if [ "$FAKE_DOCKER" = otherarch ]; then echo arm64; else echo amd64; fi
+    elif [[ "$args" == *image.version* ]]; then if [ "$FAKE_DOCKER" = otherversion ]; then echo 1.2.4; else echo 1.2.3; fi
+    else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
   run)
+    if [[ "$args" == *" version " ]]; then echo "cassetta 1.2.3"; exit; fi
     if [[ "$args" == *" -e "* && "$FAKE_DOCKER" != unhealthy ]]; then echo "fake docker: no healthy run" >&2; exit 1; fi
     if [[ "$args" != *" -d "* ]]; then # in the foreground
       [ "$FAKE_DOCKER" = hang ] && exec sleep 600
@@ -148,7 +154,8 @@ func dockerTest(ctx context.Context, t *testing.T, mode string, env ...string) (
 	}
 	for name, body := range map[string]string{
 		"docker": fakeDocker,
-		"go":     "#!/usr/bin/env bash\nprintf '\\tbuild\\tCGO_ENABLED=0\\n'\n",
+		"go": "#!/usr/bin/env bash\narch=amd64; [ \"$FAKE_DOCKER\" = otherbinary ] && arch=arm64\n" +
+			"printf '\\tbuild\\tCGO_ENABLED=0\\n\\tbuild\\tGOARCH=%s\\n' \"$arch\"\n",
 	} {
 		if err := os.WriteFile(filepath.Join(stubs, name), []byte(body), 0o700); err != nil { //nolint:gosec // an executable test stub
 			t.Fatal(err)
@@ -178,6 +185,10 @@ func TestDockerTestScript(t *testing.T) {
 		{"cpfail", "fake docker: cp failed"},
 		{"nonotices", "docker-test: FAIL: the image has no /licenses/THIRD_PARTY_NOTICES"},
 		{"oldlicense", "docker-test: FAIL: the image's /licenses/LICENSE isn't the repository's"},
+		{"otherarch", "docker-test: FAIL: the image is for arm64, this machine is amd64"},
+		{"otherbinary", "docker-test: FAIL: the image is for amd64, its binary isn't"},
+		{"otherversion", "docker-test: FAIL: the label says version 1.2.4, the binary \"cassetta 1.2.3\""},
+		{"refuse", "docker-test: ok: version 1.2.3, for amd64"},
 		{"refuse", "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"},
 		{"unhealthy", "docker-test: FAIL: the container is unhealthy"},
 	} {
@@ -228,6 +239,23 @@ func TestDockerTestImage(t *testing.T) {
 			}
 			assertNoContainers(t, state)
 		})
+	}
+}
+
+// TestDockerTestVersion: a release names the version that it is about to tag, and an image of another one fails.
+func TestDockerTestVersion(t *testing.T) {
+	for version, want := range map[string]string{
+		"1.2.3": "docker-test: ok: version 1.2.3, for amd64",
+		"1.2.5": "docker-test: FAIL: the image is version 1.2.3, not 1.2.5",
+	} {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		cmd, state := dockerTest(ctx, t, "refuse", "DOCKER_TEST_VERSION="+version)
+		out, err := cmd.CombinedOutput()
+		cancel()
+		if err == nil || !strings.Contains(string(out), want) {
+			t.Errorf("%s: error %v, output doesn't say %q:\n%s", version, err, want, out)
+		}
+		assertNoContainers(t, state)
 	}
 }
 
