@@ -33,7 +33,7 @@ var update = flag.Bool("update", false, "rewrite the golden table of the current
 // under the same exception, rows were added for the CJK brackets (owner decision of that day); none changed. On
 // 2026-12-24, under the same exception, rows were added for the separator before a feat. part (#106); none changed.
 var goldenSHA256 = map[int]string{
-	1: "0cbbf02abc46971c7f5bf4218c92aa47c88e031807622dbb728e838e32a79540",
+	1: "a9453b1aff602cb4d6068afdb2f00f2bab2b2993179c839c4193ed57662115ef",
 }
 
 type goldenRow struct {

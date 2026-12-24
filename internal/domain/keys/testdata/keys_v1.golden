@@ -129,3 +129,9 @@
 {"in":"Black / White feat. X","track":"black / white","feats":["X"],"release":"black / white feat. x"}
 {"in":"Black/White, feat. X","track":"black/white","feats":["X"],"release":"black/white, feat. x"}
 {"in":"/ feat. X","track":"/","feats":["X"],"release":"/ feat. x"}
+{"in":"Song, (feat. X), (feat. Y)","track":"song","feats":["X","Y"],"release":"song, (feat. x), (feat. y)"}
+{"in":"Song / (feat. X) / (feat. Y)","track":"song","feats":["X","Y"],"release":"song / (feat. x) / (feat. y)"}
+{"in":"Song - (feat. X), (feat. Y)","track":"song","feats":["X","Y"],"release":"song - (feat. x), (feat. y)"}
+{"in":"Song (Remix, (feat. X), (feat. Y))","track":"song (remix)","feats":["X","Y"],"release":"song (remix, (feat. x), (feat. y))"}
+{"in":"Hello, (feat. X) (Goodbye) Friend","track":"hello, (goodbye) friend","feats":["X"],"release":"hello, (feat. x) (goodbye) friend"}
+{"in":"Black / (feat. X) [White] Album","track":"black / [white] album","feats":["X"],"release":"black / (feat. x) [white] album"}

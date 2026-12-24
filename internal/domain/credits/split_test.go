@@ -248,21 +248,26 @@ func TestDefaultNeverSplit(t *testing.T) {
 // the rest's artists first, then the part's names, split like a title's feat. part (" & " too).
 func TestSplitFeatParts(t *testing.T) {
 	checkSplit(t, credits.DefaultRules(), map[string][]string{
-		"Alpha (feat. Hush)":            {"Alpha", "Hush"},
-		"Alpha [feat. Hush]":            {"Alpha", "Hush"},
-		"Alpha （feat. Hush）":            {"Alpha", "Hush"},
-		"Alpha 【feat. Hush】":            {"Alpha", "Hush"}, // CJK brackets (owner decision 2026-12-22)
-		"Alpha〔ft. Hush〕, Beta":         {"Alpha", "Beta", "Hush"},
-		"Alpha ［feat. Hush］":            {"Alpha", "Hush"},
-		"Alpha 「feat. Hush」":            {"Alpha 「feat. Hush」"}, // corner brackets are quotes
-		"Alpha (feat. Hush & Bee)":      {"Alpha", "Hush", "Bee"},
-		"Alpha (feat. Hush), Beta":      {"Alpha", "Beta", "Hush"},
-		"Alpha feat.Hush":               {"Alpha", "Hush"},
-		"Alpha (feat. Alpha)":           {"Alpha"},
-		"Tyler, The Creator (ft. Kali)": {"Tyler, The Creator", "Kali"},
-		"Alpha (with Hush)":             {"Alpha (with Hush)"}, // "with" is never a feat. (ADR-0010)
-		"(feat. Hush)":                  {"(feat. Hush)"},      // nothing left: the name stays whole
-		"feat. Hush":                    {"feat. Hush"},        // a leading part isn't one (as in a key)
+		"Alpha (feat. Hush)": {"Alpha", "Hush"},
+		// A comma before a part still separates the artists around it (#106).
+		"Alpha, (feat. Hush) [Beta]":        {"Alpha", "[Beta]", "Hush"},
+		"Alpha, (feat. Hush) (Beta), Gamma": {"Alpha", "(Beta)", "Gamma", "Hush"},
+		"Alpha, (feat. Hush) (The) Beta":    {"Alpha", "(The) Beta", "Hush"},
+		"Alpha, feat. Hush":                 {"Alpha", "Hush"},
+		"Alpha [feat. Hush]":                {"Alpha", "Hush"},
+		"Alpha （feat. Hush）":                {"Alpha", "Hush"},
+		"Alpha 【feat. Hush】":                {"Alpha", "Hush"}, // CJK brackets (owner decision 2026-12-22)
+		"Alpha〔ft. Hush〕, Beta":             {"Alpha", "Beta", "Hush"},
+		"Alpha ［feat. Hush］":                {"Alpha", "Hush"},
+		"Alpha 「feat. Hush」":                {"Alpha 「feat. Hush」"}, // corner brackets are quotes
+		"Alpha (feat. Hush & Bee)":          {"Alpha", "Hush", "Bee"},
+		"Alpha (feat. Hush), Beta":          {"Alpha", "Beta", "Hush"},
+		"Alpha feat.Hush":                   {"Alpha", "Hush"},
+		"Alpha (feat. Alpha)":               {"Alpha"},
+		"Tyler, The Creator (ft. Kali)":     {"Tyler, The Creator", "Kali"},
+		"Alpha (with Hush)":                 {"Alpha (with Hush)"}, // "with" is never a feat. (ADR-0010)
+		"(feat. Hush)":                      {"(feat. Hush)"},      // nothing left: the name stays whole
+		"feat. Hush":                        {"feat. Hush"},        // a leading part isn't one (as in a key)
 	})
 	// Question 44: an unbracketed "feat" without a dot splits nothing ("Little Feat" is one artist).
 	checkSplit(t, credits.DefaultRules(), map[string][]string{

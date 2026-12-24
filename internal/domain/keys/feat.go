@@ -344,7 +344,8 @@ func cutFeats(s string, mode featMode) (rest string, feats []string) {
 			removed[i] = true
 		}
 	}
-	dropAdjacentSeparators(s, removed, topSpans)
+	dropCommas(s, removed, topSpans, gs, mode)
+	dropAdjacentDashes(s, removed, topSpans)
 	return render(s, removed), feats
 }
 
@@ -453,15 +454,71 @@ func closesAt(s string, i int) bool {
 	return kind == closing
 }
 
-// dropAdjacentSeparators removes the separator a removed part (spans, sorted, already removed) left dangling: the
-// dash just before the part when the part ended the title or another dash follows it ("Song - (feat. X)", "Song -
-// (feat. X) - Remix"), or the dash just after a leading part ("(feat. X) - Song"). A dash just before a part that ended
-// a bracket goes too ("(Remix - feat. X)"), and so does a comma or a spaced slash, there, at the title's end and before
-// its tails: "Song, feat. X (Live)" is "Song (Live)" (ADR-0010 amendment of 2026-12-24). A part is leading when only
-// removed text precedes it, parts and the dashes they took, so the dash after each of several leading parts goes:
-// "(feat. X) - (feat. Y) - Song" is "Song" (ADR-0010 amendment of 2026-12-20). Dashes elsewhere are the title's
-// own. The work stays linear: the bytes before the current part that are kept are a stack, a removed dash popped.
-func dropAdjacentSeparators(s string, removed []bool, spans [][2]int) {
+// dropCommas removes the comma or spaced slash directly before each removed part (spans, sorted, already removed) when
+// nothing but the title's tails follows the part in its bracket or in s: "Song, feat. X (Live)" is "Song (Live)", "Song
+// (Remix, feat. X)" is "Song (Remix)" (ADR-0010 amendment of 2026-12-24). Tails are bracket groups and a dashed tail; an
+// artist name has none (forName), where the comma may separate two artists. One with nothing before it stays: a title may
+// be "/". It goes from the last part to the first, so what follows a part has lost its own comma by then: "Song, (feat. X),
+// (feat. Y)" is "Song". One sweep over s, so the work is linear.
+func dropCommas(s string, removed []bool, spans [][2]int, gs groupList, mode featMode) {
+	n := len(s)
+	gap := func(i int) bool { return removed[i] || s[i] == ' ' }
+	prev := make([]int32, n+1) // prev[i]: the last index before i that is no gap, or -1
+	prev[0] = -1
+	for i := range n {
+		prev[i+1] = prev[i]
+		if !gap(i) {
+			prev[i+1] = off(i)
+		}
+	}
+	tails := make([]bool, n+1) // tails[i]: from i on, only tails follow, up to the end of the group i is in
+	tails[n] = true
+	k := len(gs.list) - 1 // the group whose opening bracket the sweep comes to next
+	at := len(spans) - 1
+	for i := n - 1; i >= 0; i-- {
+		for k >= 0 && int(gs.list[k].from) > i {
+			k--
+		}
+		switch kind, _ := bracketAt(s, i); {
+		case gap(i):
+			tails[i] = tails[i+1]
+		case kind == closing:
+			tails[i] = true
+		case mode == forName:
+		case kind == opening:
+			tails[i] = tails[gs.list[k].to]
+		default:
+			tails[i] = startsDash(s, i, gap)
+		}
+		if at < 0 || i != spans[at][0] {
+			continue
+		}
+		l := int(prev[i])
+		if tails[spans[at][1]] && l >= 0 && !removed[l] && prev[l] >= 0 && (s[l] == ',' || s[l] == '/' && gap(l-1)) {
+			removed[l] = true
+		}
+		at--
+	}
+}
+
+// startsDash reports whether a dash with a gap on both sides starts at s[i].
+func startsDash(s string, i int, gap func(int) bool) bool {
+	for _, d := range []string{"-", "–", "—"} {
+		if end := i + len(d); strings.HasPrefix(s[i:], d) && (i == 0 || gap(i-1)) && (end == len(s) || gap(end)) {
+			return true
+		}
+	}
+	return false
+}
+
+// dropAdjacentDashes removes the dash separator a removed part (spans, sorted, already removed) left dangling: the
+// dash just before the part when the part ended the title or a bracket, or another dash follows it ("Song - (feat. X)",
+// "Song (Remix - feat. X)", "Song - (feat. X) - Remix"), or the dash just after a leading part ("(feat. X) - Song"). A
+// part is leading when only removed text precedes it, parts and the dashes they took, so the dash after each of several
+// leading parts goes: "(feat. X) - (feat. Y) - Song" is "Song" (ADR-0010 amendment of 2026-12-20). Dashes elsewhere are
+// the title's own. The work stays linear: the bytes before the current part that are kept are a stack, a removed dash
+// popped.
+func dropAdjacentDashes(s string, removed []bool, spans [][2]int) {
 	n := len(s)
 	gap := func(i int) bool { return removed[i] || s[i] == ' ' }
 	next := make([]int32, n+1) // next[i]: the first index at or after i that is no gap, or n
@@ -528,17 +585,8 @@ func dropAdjacentSeparators(s string, removed []bool, spans [][2]int) {
 			continue
 		}
 		l := int(kept[len(kept)-1])
-		bracket := 0 // the kind of bracket that follows
-		if r < n {
-			bracket, _ = bracketAt(s, r)
-		}
-		start, ok := dashEnding(l)
-		ok = ok && (r == n || rightDash || bracket == closing)
-		// A comma or slash with nothing before it isn't a separator: a title may be "/".
-		if len(kept) > 1 && (s[l] == ',' || s[l] == '/' && gap(l-1)) {
-			start, ok = l, r == n || rightDash || bracket != 0
-		}
-		if ok {
+		inBracket := r < n && closesAt(s, r) // the part ended a bracket: "(Remix - feat. X)"
+		if start, ok := dashEnding(l); ok && (r == n || rightDash || inBracket) {
 			remove(start, l+1)
 			for len(kept) > 0 && int(kept[len(kept)-1]) >= start {
 				kept = kept[:len(kept)-1]
