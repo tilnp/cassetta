@@ -38,6 +38,7 @@ ENV CASSETTA_DATA_DIR=/data \
     SQLITE_TMPDIR=/data
 EXPOSE 8080
 VOLUME /data
+# --start-interval needs Docker 25 or newer to build.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
   CMD ["/cassetta", "healthcheck"]
 ENTRYPOINT ["/cassetta"]
