@@ -40,5 +40,5 @@ body:
     id: logs
     attributes:
       label: Log lines
-      description: From `docker logs cassetta`. An error page's request ID finds the right line.
+      description: From `docker logs cassetta`. When you are signed in, an error shows its request id, which finds the right line.
       render: text

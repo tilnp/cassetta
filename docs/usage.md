@@ -85,12 +85,13 @@ with the editing features; until then nothing is hidden or excluded.
 
 ## What guests see
 
-Anyone who can open the address and isn't signed in is a guest. A guest sees the overview and nothing else of your
-data. **Settings › Guest access** decides how much:
+Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, and through the API also the periods meant
+for Rewind, which has no page yet. **Settings › Guest access** decides how much:
 
 | Setting | Default for guests |
 |---|---|
 | Periods on the overview | Month, Year, All. Not Day, Week or Custom |
+| Rewind periods: any calendar year, month, week or day | Year and Month. The API answers them already |
 | Custom ranges, if you allow them | Whole calendar months only |
 | Activity heatmap, and the dates of the longest streak | Shown |
 | Entries per top list | 10. "Show more" raises it to 25 |
@@ -101,7 +102,7 @@ of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitl
 Turning off Day doesn't make single days secret: they can be worked out by comparing other periods. This is a
 [known limit](../SECURITY.md#known-limits).
 
-**To keep your statistics to yourself,** clear every period and the heatmap there. Guests then read that the owner hasn't made any
+**To keep your statistics to yourself,** clear every period there, the Rewind periods too, and the heatmap. Guests then read that the owner hasn't made any
 statistics public.
 
 ## The API
