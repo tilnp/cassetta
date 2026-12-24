@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
@@ -131,6 +132,20 @@ func startAsync(ctx context.Context, f fixture, body io.Reader) <-chan error {
 	return done
 }
 
+// inTheLockWait returns once the upload is read in full and waits for the job lock. It needs a synctest bubble.
+func inTheLockWait(t *testing.T, done <-chan error, body *countingBody, n int) {
+	t.Helper()
+	synctest.Wait()
+	select {
+	case err := <-done:
+		t.Fatalf("Start returned %v without waiting for the lock", err)
+	default:
+	}
+	if got := body.n.Load(); got != int64(n) {
+		t.Fatalf("the upload waits with %d of %d bytes read", got, n)
+	}
+}
+
 // The lock wait stays well below a reverse proxy's default read timeout (nginx: 60 s), so a waiting upload is
 // answered before the proxy gives up on it.
 func TestTheLockWaitDefaultsTo20Seconds(t *testing.T) {
@@ -204,62 +219,64 @@ func TestStartGivesTheTokenBackWhenTheLockStaysBusy(t *testing.T) {
 // A client that goes away while its upload waits for the lock ends the wait: the request's context's error, nothing
 // left behind.
 func TestALockWaitEndsWhenTheClientGoesAway(t *testing.T) {
-	f := newFixture(t, func(o *Options) { o.LockWait = 10 * time.Second })
-	release, err := f.lock.TryAcquire()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(adminCtx(t))
-	data := sample(t)
-	body := &countingBody{r: bytes.NewReader(data)}
-	done := startAsync(ctx, f, body)
-	waitFullyRead(t, body, len(data))
-	time.Sleep(50 * time.Millisecond) // into the wait
-	cancel()
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("err = %v, want context.Canceled", err)
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, func(o *Options) { o.LockWait = 10 * time.Second })
+		release, err := f.lock.TryAcquire()
+		if err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the wait outlived the client")
-	}
-	if err := release(); err != nil {
-		t.Fatal(err)
-	}
-	refusedCleanly(t, f)
+		ctx, cancel := context.WithCancel(adminCtx(t))
+		data := sample(t)
+		body := &countingBody{r: bytes.NewReader(data)}
+		done := startAsync(ctx, f, body)
+		inTheLockWait(t, done, body, len(data))
+		cancel()
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("err = %v, want context.Canceled", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the wait outlived the client")
+		}
+		if err := release(); err != nil {
+			t.Fatal(err)
+		}
+		refusedCleanly(t, f)
+	})
 }
 
 // Close ends a lock wait at once (503): shutdown never waits for it.
 func TestCloseEndsALockWait(t *testing.T) {
-	f := newFixture(t, func(o *Options) { o.LockWait = 10 * time.Second })
-	release, err := f.lock.TryAcquire()
-	if err != nil {
-		t.Fatal(err)
-	}
-	data := sample(t)
-	body := &countingBody{r: bytes.NewReader(data)}
-	done := startAsync(adminCtx(t), f, body)
-	waitFullyRead(t, body, len(data))
-	time.Sleep(50 * time.Millisecond) // into the wait
-	closed := make(chan struct{})
-	go func() {
-		f.svc.Close()
-		close(closed)
-	}()
-	select {
-	case err := <-done:
-		if !errors.Is(err, errs.ErrUnavailable) {
-			t.Fatalf("err = %v, want ErrUnavailable", err)
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, func(o *Options) { o.LockWait = 10 * time.Second })
+		release, err := f.lock.TryAcquire()
+		if err != nil {
+			t.Fatal(err)
 		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Close did not end the wait")
-	}
-	<-closed
-	if err := release(); err != nil {
-		t.Fatal(err)
-	}
-	refusedCleanly(t, f)
+		data := sample(t)
+		body := &countingBody{r: bytes.NewReader(data)}
+		done := startAsync(adminCtx(t), f, body)
+		inTheLockWait(t, done, body, len(data))
+		closed := make(chan struct{})
+		go func() {
+			f.svc.Close()
+			close(closed)
+		}()
+		select {
+		case err := <-done:
+			if !errors.Is(err, errs.ErrUnavailable) {
+				t.Fatalf("err = %v, want ErrUnavailable", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Close did not end the wait")
+		}
+		<-closed
+		if err := release(); err != nil {
+			t.Fatal(err)
+		}
+		refusedCleanly(t, f)
+	})
 }
 
 // A slow upload holds no job lock while it is received: a sync (any job) runs meanwhile. Another upload is refused

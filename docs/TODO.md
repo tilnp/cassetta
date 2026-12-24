@@ -301,13 +301,13 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
       and artifacts: no secret, no personal data, no trace of the predecessor project; screenshots show demo data; every held-back weakness has a fix
       or a decision; no open finding describes a weakness that a guest can exploit. Done when each line has a result, in the issue.
 - [x] 3. The sentence on the settings page goes ([#45](https://github.com/tilnp/cassetta/issues/45)). Test: `SettingsPage.test.tsx`.
-- [ ] 4. The fixed sleeps in tests become real signals ([#116](https://github.com/tilnp/cassetta/issues/116)). Done when each test passes 200 of 200 runs under load.
+- [x] 4. The fixed sleeps in tests become real signals ([#116](https://github.com/tilnp/cassetta/issues/116)). Done when each test passes 200 of 200 runs under load.
   - [x] 4a. The upload that waits for the job lock (`cmd/cassetta/import_test.go`).
   - [x] 4b. The body being received, and the sign-out that waits (`cmd/cassetta/session_test.go`).
   - [x] 4c. The stop during startup (`cmd/cassetta/startupstop_test.go`).
   - [x] 4d. The two in `internal/api/upload_test.go`.
   - [x] 4e. The write that is finished (`internal/persistence/sqlite/shortwrite_test.go`).
-  - [ ] 4f. The two lock waits in `internal/services/importexport/start_test.go`.
+  - [x] 4f. The two lock waits in `internal/services/importexport/start_test.go`.
 - [ ] 5. `make bench`. Done when every budget is met and nothing was skipped.
 - [ ] 6. Texts for v0.1.0:
   - [ ] 6a. CHANGELOG `[0.1.0]`. Done when `scripts/release.sh notes v0.1.0` prints it.
