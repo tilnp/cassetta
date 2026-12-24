@@ -4,8 +4,7 @@ import { Card } from "../../components/ui";
 const REPOSITORY = "https://github.com/tilnp/cassetta";
 
 // InfoCard is Settings › Info, for every viewer (docs/design.md, Settings; owner, 2026-12-15: the footer's version
-// moved here): the app's name and version, what it is, and its source. The license joins the list when the project
-// has one (R1).
+// moved here): the app's name and version, what it is, its source and its license (ADR-0031).
 export function InfoCard() {
   const { version } = readBootstrap();
   return (
@@ -28,6 +27,17 @@ export function InfoCard() {
             className="text-accent underline underline-offset-2"
           >
             github.com/tilnp/cassetta
+          </a>
+        </dd>
+        <dt className="text-muted">License</dt>
+        <dd>
+          <a
+            href={`${REPOSITORY}/blob/main/LICENSE`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent underline underline-offset-2"
+          >
+            MIT
           </a>
         </dd>
       </dl>
