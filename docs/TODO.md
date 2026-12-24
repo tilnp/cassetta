@@ -207,7 +207,8 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 2e. `LICENSE` and the notices in the image, in `/licenses/`. Test: `docker-test.sh`, `dockertest_test.go`.
 - [ ] 3. Screenshots:
   - [x] 3a. The pre-commit hook allows PNG files in `docs/images/`, at most 1 MiB. Test: `precommit_test.go`.
-  - [ ] 3b. Invented names in `internal/synth`. Test: unique, the same for a seed; the benchmarks' listens don't change.
+  - [x] 3b. Invented names in `internal/synth`, and days that differ (evenly spaced listens make a heatmap of one color). Test:
+        unique, the same for a seed; the benchmarks' listens don't change.
   - [ ] 3c. `make screenshots`: a synth export in a fresh instance with the fake ListenBrainz. Test: it imports without rejects.
   - [ ] 3d. The images. Done when each was looked at and shows only invented names.
 - [ ] 4. User docs:
