@@ -34,7 +34,7 @@ bin/cassetta hash-password
 CASSETTA_ADMIN_PASSWORD_HASH='<the line it printed>' CASSETTA_DATA_DIR="$PWD/data" CASSETTA_SECURE_COOKIES=false bin/cassetta serve
 ```
 
-It answers at <http://localhost:8080>. For work on the frontend, `cd web && npm run dev` starts Vite's server next to it.
+It answers at <http://localhost:8080>. After a change, to the frontend too, build and start it again: `npm run dev` in `web/` serves the pages without an API.
 A library to try things with: `go run ./internal/gen/demoexport demo.zip demo_user`, then import `demo.zip` as the user `demo_user`. Turn off the
 schedule in Settings › Schedule first: that name may belong to a real ListenBrainz user.
 

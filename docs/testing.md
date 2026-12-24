@@ -90,7 +90,7 @@ The test servers listen on free ports. `E2E_PORT` and `E2E_LB_PORT` fix them, fo
 `make bench` builds a database of 1M made-up listens and fails if one of these is missed:
 
 - an import stores at least 10,000 listens a second and needs at most 64 MiB of Go heap, also for the largest export the limits allow
-- 95 % of the statistics answer within 250 ms
+- 95 % of the top lists and heatmaps answer within 250 ms, and of the all-time totals within 1 s
 
 The largest export needs 12 GiB of free disk space; with less, that part is skipped. `CASSETTA_BENCH_EXPORT=<zip>` also measures an export of your own.
 Results are in [ADR-0013](adr/0013-stats-without-counters.md) and [ADR-0018](adr/0018-file-import-safety.md).
