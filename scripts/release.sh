@@ -25,12 +25,12 @@ parse() {
   major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]} rc=${BASH_REMATCH[5]}
 }
 
-# check_order fails unless the version is higher than every other tag's: 0.1 and latest never move back, also not when an old
-# run is started again. Other tags are no versions. An rc comes before its release.
+# check_order fails unless the version is higher than every other tag's. Other tags are no versions. An rc comes before its
+# release.
 check_order() {
   local new other tags
   new=$(sort_key)
-  tags=$(git tag --list 'v*')
+  tags=$(git tag --list 'v*') || fail "can't list the tags"
   while IFS= read -r other; do
     [ "$other" != "$tag" ] && parse "$other" || continue
     [[ "$new" > "$(sort_key)" ]] || fail "$tag isn't higher than $other"
@@ -41,6 +41,21 @@ check_order() {
 # sort_key prints the parsed version as digits of a fixed length, whose text order is the version order in every locale. A release
 # comes after all of its rcs.
 sort_key() { printf '%09d.%09d.%09d.%010d' "$major" "$minor" "$patch" "${rc:-9999999999}"; }
+
+# newer_release [same_minor]: whether there is a tag of a higher release, not an rc, with the same minor version if asked for.
+# The guard lets none pass, but a run that failed halfway may be started again after newer tags.
+newer_release() {
+  local new minor_version=$major.$minor other tags found=1
+  new=$(sort_key)
+  tags=$(git tag --list 'v*') || fail "can't list the tags" # set -e doesn't see it when a caller tests this function
+  while IFS= read -r other; do
+    parse "$other" && [ -z "$rc" ] || continue
+    [ $# -eq 0 ] || [ "$major.$minor" = "$minor_version" ] || continue
+    if [[ "$(sort_key)" > "$new" ]]; then found=0; fi
+  done <<<"$tags"
+  parse "$tag"
+  return $found
+}
 
 check_commit() {
   local commit status=0
@@ -125,12 +140,17 @@ read_digest() {
   found=""
 }
 
-# tag_image DIGEST: the exact version first. It never moves: it is left as it is if a run that stopped halfway has set it, and
-# another digest is refused. buildx copies the image as it is, and each tag is read back to be sure.
+# tag_image DIGEST: the exact version first, then 0.1 and latest, unless there is a newer release that they belong to. The exact
+# one never moves: it is left as it is if a run that stopped halfway has set it, and another digest is refused. buildx copies
+# the image as it is, and each tag is read back to be sure.
 tag_image() {
-  local t
+  local t tags=$version
   [[ "$1" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "not a digest: $1"
-  for t in $image_tags; do
+  if [ -z "$rc" ]; then
+    newer_release same_minor || tags="$tags $major.$minor"
+    newer_release || tags="$tags latest"
+  fi
+  for t in $tags; do
     read_digest "$t"
     if [ "$t" = "$version" ] && [ -n "$found" ]; then
       [ "$found" = "$1" ] || fail "$image:$t is there already, with another digest: $found"
@@ -146,7 +166,11 @@ tag_image() {
 publish() {
   local text flags=(--latest)
   text=$(notes)
-  if [ "$prerelease" = true ]; then flags=(--prerelease --latest=false); fi
+  if [ -n "$rc" ]; then
+    flags=(--prerelease --latest=false)
+  elif newer_release; then
+    flags=(--latest=false)
+  fi
   printf '%s\n' "$text" |
     gh release create "$tag" --repo "$repo" --verify-tag --title "$tag" --notes-file - "${flags[@]}"
 }
@@ -167,13 +191,7 @@ case "$command $#" in
     ;;
   "notes 2") notes ;;
   "build 2") build ;;
-  "tag 3")
-    check_order
-    tag_image "$3"
-    ;;
-  "publish 2")
-    check_order
-    publish
-    ;;
+  "tag 3") tag_image "$3" ;;
+  "publish 2") publish ;;
   *) usage ;;
 esac
