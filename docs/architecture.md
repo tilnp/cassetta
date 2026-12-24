@@ -62,6 +62,7 @@ internal/…                 the layers above
 internal/archtest          the layer rules of ADR-0002, the fold lint (ADR-0010: no case changes or x/text
                            normalization outside domain/keys and domain/search; domain/password may use NFC) and
                            the tests that run them
+internal/gen               generators of committed files: tzdata, and notices (THIRD_PARTY_NOTICES, ADR-0031)
 internal/synth             seeded synthetic listens for benchmarks and large-input tests (from M3)
 web/                       React app (Vite): src/api (openapi-fetch client over types openapi-typescript generates
                            from the spec; a test fails while they are stale), src/components, src/features/*, src/state

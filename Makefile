@@ -32,7 +32,7 @@ SQLC_CONFIG := internal/persistence/sqlite/sqlc.yaml
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
-.PHONY: help check test fmt build gen tzdata hooks refcheck cfcheck sqlc-check \
+.PHONY: help check test fmt build gen tzdata notices hooks refcheck cfcheck sqlc-check \
         go-build go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
         e2e e2e-browsers e2e-bin e2e-check docker docker-test hooks-bash32 web-src-names bench
@@ -58,7 +58,7 @@ build: $(WEB_DIST) ## Build the web bundle and a static binary into bin/
 go-build: $(WEB_DIST) ## Compile every Go package; executables go into bin/, never the root
 	CGO_ENABLED=0 go build -o bin/ $(GO_PKGS)
 
-gen: tzdata $(WEB_DEPS) ## Regenerate code from the OpenAPI spec (internal/api/gen, web/src/api/schema.d.ts) and the SQL queries (sqlc); copy the tzdata
+gen: tzdata notices $(WEB_DEPS) ## Regenerate code from the OpenAPI spec (internal/api/gen, web/src/api/schema.d.ts) and the SQL queries (sqlc); copy the tzdata; THIRD_PARTY_NOTICES
 	$(GO_TOOL) oapi-codegen -config internal/api/gen/oapi-codegen.yaml docs/api/openapi.yaml
 	cd $(WEB) && npm run gen:api
 	$(GO_TOOL) sqlc -f $(SQLC_CONFIG) generate
@@ -68,6 +68,10 @@ gen: tzdata $(WEB_DEPS) ## Regenerate code from the OpenAPI spec (internal/api/g
 TZDATA_DIR := internal/domain/time
 tzdata: ## Copy the Go toolchain's zoneinfo.zip and its tzdata version into internal/domain/time
 	go run ./internal/gen/tzdata $(TZDATA_DIR)
+
+# ADR-0031: what is shipped, with its licenses. TestNoticesAreCurrent fails until this has run after a dependency changed.
+notices: $(WEB_DEPS) ## Write THIRD_PARTY_NOTICES: the licenses of everything Cassetta ships
+	go run ./internal/gen/notices .
 
 # sqlc diff compares only the files sqlc would generate; the test finds the others, which still compile.
 sqlc-check: ## Fail if the sqlc-generated code is stale (run make gen)
