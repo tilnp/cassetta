@@ -219,4 +219,5 @@ dashboard reads them at once ([ADR-0013](docs/adr/0013-stats-without-counters.md
 
 ## License
 
-MIT. The `LICENSE` file is added before the repository goes public.
+[MIT](LICENSE). The licenses of the code Cassetta ships with are listed in `THIRD_PARTY_NOTICES`
+([ADR-0031](docs/adr/0031-license-and-third-party-notices.md)).

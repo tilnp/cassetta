@@ -194,7 +194,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   without HTTPS, the docs say so before the first sign-in step.
 
 - [ ] 1. License:
-  - [ ] 1a. `LICENSE` (MIT), ADR-0031, digest, README section. Done when the text is SPDX's MIT text with the copyright line.
+  - [x] 1a. `LICENSE` (MIT), ADR-0031, digest, README section. Done when the text is SPDX's MIT text with the copyright line.
   - [ ] 1b. Settings › Info shows the license (design.md). Test: `SettingsPage.test.tsx`, guest and admin.
   - [ ] 1c. The deploy rule: examples are documentation, only personal setups stay in `local/`. Done when no tracked text
         outside `docs/history/` forbids examples.
