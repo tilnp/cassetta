@@ -271,9 +271,9 @@ Tests are in `internal/buildtest` unless another place is named.
   - [x] 6c. A rehearsal against a local registry. Done when the tags there have the digest that was built and tested.
 - [x] 7. Docs: `docs/releasing.md`; ADR-0023 and ADR-0026: CI is the required gate, the hook the early check. Done when no current document
       says that there is no CI.
-- [ ] 8. `/code-review`, `/security-review`, `make docker-test`, `make e2e-browsers`.
+- [x] 8. `/code-review`, `/security-review`, `make docker-test`, `make e2e-browsers`.
 - [ ] 9. CI:
-  - [ ] 9a. `ci.yml`: `make check` and `make e2e-browsers` on PRs, `make docker-test` on PRs into `main`. Test: `workflows_test.go`. The PR
+  - [x] 9a. `ci.yml`: `make check` and `make e2e-browsers` on PRs, `make docker-test` on PRs into `main`. Test: `workflows_test.go`. The PR
         opens as a draft.
   - [ ] 9b. What the runners show. A fixed sleep in a test that flakes there ([#116](https://github.com/tilnp/cassetta/issues/116)) becomes a real signal. Done
         when the PR shows all three jobs green.
