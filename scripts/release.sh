@@ -3,10 +3,12 @@
 # release is made. Results go to stdout, messages to stderr.
 #   release.sh guard TAG    check that TAG may be released; print version, prerelease and image_tags as name=value
 #   release.sh notes TAG    print the release notes: TAG's section of CHANGELOG.md
+#   release.sh tag TAG DIGEST    give the image with DIGEST, pushed and tested, the image tags of TAG
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 repo=tilnp/cassetta
+image=${RELEASE_IMAGE:-ghcr.io/$repo} # RELEASE_IMAGE: another registry, to try a release out
 
 fail() { echo "release: $*" >&2; exit 1; }
 usage() { sed -n 's/^#   release/usage: release/p' scripts/release.sh >&2; exit 2; }
@@ -85,6 +87,33 @@ notes() {
     sed -E "s@\\]\\(([^]():#/][^]():]*)\\)@](https://github.com/$repo/blob/$tag/\\1)@g"
 }
 
+# read_digest IMAGE_TAG sets found to its digest, or to nothing if the registry says that there is no such tag.
+read_digest() {
+  if found=$(docker buildx imagetools inspect "$image:$1" --format '{{.Manifest.Digest}}' 2>&1); then
+    found=${found##*$'\n'} # a warning may come before it
+    return
+  fi
+  [[ "$found" == *"$image:$1: not found"* ]] || fail "can't read $image:$1: $found"
+  found=""
+}
+
+# tag_image DIGEST: the exact version first. It never moves: it is left as it is if a run that stopped halfway has set it, and
+# another digest is refused. buildx copies the image as it is, and each tag is read back to be sure.
+tag_image() {
+  local t
+  [[ "$1" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "not a digest: $1"
+  for t in $image_tags; do
+    read_digest "$t"
+    if [ "$t" = "$version" ] && [ -n "$found" ]; then
+      [ "$found" = "$1" ] || fail "$image:$t is there already, with another digest: $found"
+      continue
+    fi
+    docker buildx imagetools create -t "$image:$t" "$image@$1"
+    read_digest "$t"
+    [ "$found" = "$1" ] || fail "$image:$t has the digest $found, not $1"
+  done
+}
+
 [ $# -ge 2 ] || usage
 command=$1 tag=$2
 parse "$tag" || fail "not a release tag (vX.Y.Z or vX.Y.Z-rc.N): $(printf '%q' "$tag")"
@@ -100,5 +129,9 @@ case "$command $#" in
     printf 'version=%s\nprerelease=%s\nimage_tags=%s\n' "$version" "$prerelease" "$image_tags"
     ;;
   "notes 2") notes ;;
+  "tag 3")
+    check_order
+    tag_image "$3"
+    ;;
   *) usage ;;
 esac

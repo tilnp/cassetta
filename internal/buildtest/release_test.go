@@ -65,10 +65,10 @@ func newRelease(t *testing.T, changelog string, tags ...string) *release {
 
 func (r *release) script() string { return filepath.Join(r.repo, "scripts", "release.sh") }
 
-// fakeGH puts a stand-in for gh first on the script's PATH.
-func (r *release) fakeGH(t *testing.T, body string) {
+// stub puts a stand-in for a command first on the script's PATH.
+func (r *release) stub(t *testing.T, name, body string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(r.stubs, "gh"), []byte("#!/usr/bin/env bash\n"+body), 0o700); err != nil { //nolint:gosec // an executable test stub
+	if err := os.WriteFile(filepath.Join(r.stubs, name), []byte("#!/usr/bin/env bash\n"+body), 0o700); err != nil { //nolint:gosec // an executable test stub
 		t.Fatal(err)
 	}
 }
@@ -103,13 +103,13 @@ func TestReleaseGuardTag(t *testing.T) {
 		"v1.2.3-rc.10": "version=1.2.3-rc.10\nprerelease=true\nimage_tags=1.2.3-rc.10\n",
 	} {
 		r := newRelease(t, changelog, tag)
-		r.fakeGH(t, notPublished)
+		r.stub(t, "gh", notPublished)
 		if out, errs, ok := r.run(t, "guard", tag); !ok || out != want {
 			t.Errorf("%s: %v, %q, want %q\n%s", tag, ok, out, want, errs)
 		}
 	}
 	r := newRelease(t, changelog)
-	r.fakeGH(t, notPublished)
+	r.stub(t, "gh", notPublished)
 	for _, tag := range []string{
 		"", "1.2.3", "v1.2", "v1", "v1.2.3.4", "v01.2.3", "v1.02.3", "v1.2.03", "v1.2.3-rc", "v1.2.3-rc1", "v1.2.3-rc.0", "v1.2.3-rc.01",
 		"v1.2.3-beta.1", "v1.2.3+build", "v1.2.3 ", " v1.2.3", "v1.2.3\n", "v1.2.3\nx=1", "V1.2.3", "v1.2.3-RC.1", "v1.2.1234567890",
@@ -174,7 +174,7 @@ func TestReleaseGuardRefuses(t *testing.T) {
 				c.gh = notPublished
 			}
 			r := newRelease(t, c.changelog, c.other...)
-			r.fakeGH(t, c.gh)
+			r.stub(t, "gh", c.gh)
 			if c.prepare != nil {
 				c.prepare(r)
 			}
@@ -198,7 +198,7 @@ func TestReleaseGuardPasses(t *testing.T) {
 		gitIn(t, r.repo, "update-ref", "refs/remotes/origin/main", "HEAD")
 		gitIn(t, r.repo, "checkout", "-q", tag)
 		log := filepath.Join(r.stubs, "log")
-		r.fakeGH(t, `echo "$*" >> "`+log+`"; `+notPublished)
+		r.stub(t, "gh", `echo "$*" >> "`+log+`"; `+notPublished)
 		if out, errs, ok := r.run(t, "guard", tag); !ok || !strings.Contains(out, "version="+tag[1:]+"\n") {
 			t.Errorf("%s: %v, %q, %q", tag, ok, out, errs)
 		}
@@ -244,5 +244,78 @@ func TestReleaseNotesOfThisRepository(t *testing.T) {
 	out, errs, ok := r.run(t, "notes", "v0.1.0-rc.1")
 	if !ok || !strings.Contains(out, "### Added") || strings.Contains(out, "](docs/") {
 		t.Errorf("%v, %q, %q", ok, out, errs)
+	}
+}
+
+// registry is a docker that knows tags: a file per tag in $REGISTRY holds its digest. REGISTRY_DOWN: it can't be reached;
+// REGISTRY_CHANGES: a tag gets another digest than the one asked for, as if the image were packed anew.
+const registry = `
+[ "$1 $2" = "buildx imagetools" ] || { echo "unexpected: $*" >&2; exit 1; }
+[ -z "${REGISTRY_DOWN:-}" ] || { echo "ERROR: failed to do request: connection refused" >&2; exit 1; }
+case "$3" in
+  inspect)
+    [ "$5 $6" = "--format {{.Manifest.Digest}}" ] || { echo "unexpected: $*" >&2; exit 1; }
+    [ -e "$REGISTRY/${4##*:}" ] || { echo "ERROR: $4: not found" >&2; exit 1; }
+    echo "WARN: a warning" >&2
+    printf %s "$(cat "$REGISTRY/${4##*:}")" ;;
+  create)
+    [ "$4 $#" = "-t 6" ] || { echo "unexpected: $*" >&2; exit 1; }
+    echo "$5 $6" >> "$REGISTRY.log"
+    echo "${REGISTRY_CHANGES:-${6#*@}}" > "$REGISTRY/${5##*:}" ;;
+esac
+`
+
+// TestReleaseTag: the tested digest gets the image tags, the exact one first. An exact tag never moves: it may be there already
+// only with this digest, from a run that stopped halfway. Each tag is read back.
+func TestReleaseTag(t *testing.T) {
+	const image = "ghcr.io/tilnp/cassetta"
+	digest, other := "sha256:"+strings.Repeat("0a", 32), "sha256:"+strings.Repeat("0b", 32)
+	created := func(tags ...string) string {
+		out := ""
+		for _, tag := range tags {
+			out += image + ":" + tag + " " + image + "@" + digest + "\n"
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		tag, digest string
+		there       map[string]string // the registry's tags before
+		env         []string
+		tags        []string // the repository's
+		created     string
+		want        string // in stderr; empty: it succeeds
+	}{
+		"a release":          {tag: "v1.2.3", there: map[string]string{"1.2": other, "latest": other}, created: created("1.2.3", "1.2", "latest")},
+		"an rc":              {tag: "v1.2.3-rc.1", there: map[string]string{"1.2": other, "latest": other}, created: created("1.2.3-rc.1")},
+		"again":              {tag: "v1.2.3", there: map[string]string{"1.2.3": digest, "1.2": other}, created: created("1.2", "latest")},
+		"published":          {tag: "v1.2.3", there: map[string]string{"1.2.3": other}, want: image + ":1.2.3 is there already, with another digest: " + other},
+		"registry down":      {tag: "v1.2.3", env: []string{"REGISTRY_DOWN=1"}, want: "can't read " + image + ":1.2.3: ERROR: failed to do request"},
+		"another digest":     {tag: "v1.2.3", env: []string{"REGISTRY_CHANGES=" + other}, created: created("1.2.3"), want: image + ":1.2.3 has the digest " + other + ", not " + digest},
+		"an old run again":   {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, want: "v1.2.3 isn't higher than v1.2.4"},
+		"no digest":          {tag: "v1.2.3", digest: "latest", want: "not a digest: latest"},
+		"a digest and a tag": {tag: "v1.2.3", digest: digest + " x", want: "not a digest: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if c.digest == "" {
+				c.digest = digest
+			}
+			r := newRelease(t, changelog, c.tags...)
+			r.stub(t, "docker", registry)
+			tags := filepath.Join(t.TempDir(), "tags")
+			r.env = append(c.env, "REGISTRY="+tags)
+			for tag, d := range c.there {
+				writeIn(t, tags, tag, []byte(d+"\n"))
+			}
+			if err := os.MkdirAll(tags, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			_, errs, ok := r.run(t, "tag", c.tag, c.digest)
+			if ok != (c.want == "") || !strings.Contains(errs, c.want) {
+				t.Errorf("%v, %q, want %q", ok, errs, c.want)
+			}
+			if log, _ := os.ReadFile(tags + ".log"); string(log) != c.created { //nolint:gosec // no file: nothing created
+				t.Errorf("created\n%swant\n%s", log, c.created)
+			}
+		})
 	}
 }
