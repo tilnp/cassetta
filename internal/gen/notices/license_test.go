@@ -91,6 +91,13 @@ func TestClassifyRefuses(t *testing.T) {
 		"Apache-1.1": strings.Replace(readLicense(t, "BSD-2-Clause"), "THIS SOFTWARE IS PROVIDED", "3. The end-user documentation"+
 			" included with the redistribution must include an acknowledgment. 4. The names must not be used to endorse or promote"+
 			" products.\n\nTHIS SOFTWARE IS PROVIDED", 1),
+		"MIT, a part LGPL":      mit + "\nThe files in third_party/foo are licensed under the LGPL-2.1.",
+		"MIT, a part GPLv2":     mit + "\nvendor/x.c is GPLv2, see COPYING.",
+		"MIT, a part MPL":       mit + "\nlib/y is under MPL-2.0.",
+		"MIT, documents CC-BY":  mit + "\nDocumentation is licensed CC-BY-SA-4.0.",
+		"MIT, fonts OFL":        mit + "\nFonts are under the SIL Open Font License 1.1.",
+		"MIT for some uses":     mit + "\nFree for non-commercial use. For commercial use buy a license.",
+		"BSD with a grant back": readLicense(t, "BSD-3-Clause") + "\nIf you make your Enhancements available, then you hereby grant the author a license to them.",
 		"a name without a text": "MIT",
 		"another text":          "All rights reserved.",
 	} {
@@ -131,6 +138,8 @@ func TestClassifyOtherWordings(t *testing.T) {
 		"MIT, one quote":  {strings.ReplaceAll(mit, `"`, "'"), "MIT"},
 		"MIT, curly":      {strings.ReplaceAll(mit, `"`, "\u201c"), "MIT"},
 		"MIT, paragraph":  {strings.Replace(mit, "this permission notice", "this permission notice (including the next paragraph)", 1), "MIT"},
+		"BSD, no the":     {strings.Replace(bsd, "Neither the name of the", "Neither name of", 1), "BSD-3-Clause"},
+		"BSD, this is":    {strings.Replace(readLicense(t, "BSD-2-Clause"), "THIS SOFTWARE IS PROVIDED", "THIS IS PROVIDED", 1), "BSD-2-Clause"},
 		"BSD, the author": {bsdAuthor.ReplaceAllString(bsd, "The name of the author may not be used"), "BSD-3-Clause"},
 	} {
 		if got, err := classify(tc.text); err != nil || !slices.Equal(got, []string{tc.want}) {

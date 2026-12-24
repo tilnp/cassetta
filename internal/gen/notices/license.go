@@ -33,9 +33,9 @@ const (
 		`redistributions of source code must retain the (above )?copyright notice, this list of conditions,? and the following disclaimer\. ` +
 		bullet + `redistributions in binary form must reproduce the (above )?copyright notice, this list of conditions and the following ` +
 		`disclaimer in the documentation and/or other materials provided with the distribution\. ` + bullet
-	bsdEndorse = `(neither the names? .{0,200}?may|(the )?names? .{0,200}?may not) be used to endorse or promote products derived from ` +
+	bsdEndorse = `(neither (the )?names? .{0,200}?may|(the )?names? .{0,200}?may not) be used to endorse or promote products derived from ` +
 		`this software without (specific )?prior written permission\. `
-	bsdDisclaimer = `this software is provided .{0,700}?.{0,700}?possibility of such damage\.?`
+	bsdDisclaimer = `this (software )?is provided .{0,700}?.{0,700}?possibility of such damage\.?`
 )
 
 // allowed is the owner's list. Another license is the owner's decision, recorded in ADR-0031.
@@ -65,7 +65,7 @@ var harmless = []*regexp.Regexp{
 // condition is a word that asks for something or forbids it. Next to a license's text it makes a condition of its own:
 // another license, or an allowed one with something added.
 var condition = pattern(`\b(must|shall|may not|can ?not|not be used|prohibited|forbidden|provided that|permission|permitted|conditions?` +
-	`|restrict\w*|redistribut\w*|intended for|requires?|required|without fee|evil)\b`)
+	`|restrict\w*|redistribut\w*|intended for|requires?|required|without fee|evil|hereby grant)\b`)
 
 func pattern(p string) *regexp.Regexp { return regexp.MustCompile(`(?i)` + p) }
 
@@ -74,7 +74,8 @@ func pattern(p string) *regexp.Regexp { return regexp.MustCompile(`(?i)` + p) }
 var refused = pattern(`gnu (affero |lesser |library )?general public license|mozilla public license` +
 	`|eclipse public license|common development and distribution license|european union public licen[cs]e` +
 	`|creative commons attribution|server side public license|business source license|elastic license|commons clause` +
-	`|all advertising materials mentioning|non-?commercial (use|purposes) only`)
+	`|all advertising materials mentioning|non-?commercial (use|purposes)|open font license` +
+	`|\b[al]?gpl(v?[0-9]|[- ]v?[0-9]|\b)|\b(mpl|epl|cddl|eupl|sspl|busl)[- ]?v?[0-9]|\bcc[- ]by\b`)
 
 var errNoText = errors.New("no license text")
 
