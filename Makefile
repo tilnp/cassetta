@@ -35,7 +35,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 .PHONY: help check test fmt build gen tzdata hooks refcheck cfcheck sqlc-check \
         go-build go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
-        e2e e2e-bin e2e-check docker docker-test hooks-bash32 web-src-names bench
+        e2e e2e-browsers e2e-bin e2e-check docker docker-test hooks-bash32 web-src-names bench
 
 help: ## List the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
@@ -142,8 +142,15 @@ $(E2E_DEPS): $(E2E)/package.json $(E2E)/package-lock.json
 e2e-bin: $(WEB_DIST) ## Build bin/cassetta-e2e (-tags e2e)
 	CGO_ENABLED=0 go build -tags e2e -trimpath -o bin/cassetta-e2e ./cmd/cassetta
 
-e2e: e2e-bin $(E2E_DEPS) ## Playwright smoke and flow tests against bin/cassetta-e2e
-	cd $(E2E) && npx playwright test
+# Always Chromium: an E2E_BROWSER exported by the caller must not take it out of `make check`.
+e2e: e2e-bin $(E2E_DEPS) ## Playwright smoke and flow tests against bin/cassetta-e2e, in Chromium
+	cd $(E2E) && E2E_BROWSER=chromium npx playwright test
+
+# Not in `make check` (owner, 2026-12-23), but before every PR. The install does nothing once the browsers are there.
+e2e-browsers: e2e-bin $(E2E_DEPS) ## The same tests in Firefox and in WebKit: before opening every PR
+	cd $(E2E) && npx playwright install firefox webkit
+	cd $(E2E) && E2E_BROWSER=firefox npx playwright test
+	cd $(E2E) && E2E_BROWSER=webkit npx playwright test
 
 e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests, and their helpers' unit tests
 	cd $(E2E) && npm run format:check
