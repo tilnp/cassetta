@@ -286,15 +286,20 @@ func TestReleaseTag(t *testing.T) {
 		created     string
 		want        string // in stderr; empty: it succeeds
 	}{
-		"a release":          {tag: "v1.2.3", there: map[string]string{"1.2": other, "latest": other}, created: created("1.2.3", "1.2", "latest")},
-		"an rc":              {tag: "v1.2.3-rc.1", there: map[string]string{"1.2": other, "latest": other}, created: created("1.2.3-rc.1")},
-		"again":              {tag: "v1.2.3", there: map[string]string{"1.2.3": digest, "1.2": other}, created: created("1.2", "latest")},
-		"published":          {tag: "v1.2.3", there: map[string]string{"1.2.3": other}, want: image + ":1.2.3 is there already, with another digest: " + other},
-		"registry down":      {tag: "v1.2.3", env: []string{"REGISTRY_DOWN=1"}, want: "can't read " + image + ":1.2.3: ERROR: failed to do request"},
-		"another digest":     {tag: "v1.2.3", env: []string{"REGISTRY_CHANGES=" + other}, created: created("1.2.3"), want: image + ":1.2.3 has the digest " + other + ", not " + digest},
-		"an old run again":   {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, want: "v1.2.3 isn't higher than v1.2.4"},
-		"no digest":          {tag: "v1.2.3", digest: "latest", want: "not a digest: latest"},
-		"a digest and a tag": {tag: "v1.2.3", digest: digest + " x", want: "not a digest: "},
+		"a release":      {tag: "v1.2.3", there: map[string]string{"1.2": other, "latest": other}, created: created("1.2.3", "1.2", "latest")},
+		"an rc":          {tag: "v1.2.3-rc.1", there: map[string]string{"1.2": other, "latest": other}, created: created("1.2.3-rc.1")},
+		"again":          {tag: "v1.2.3", there: map[string]string{"1.2.3": digest, "1.2": other}, created: created("1.2", "latest")},
+		"published":      {tag: "v1.2.3", there: map[string]string{"1.2.3": other}, want: image + ":1.2.3 is there already, with another digest: " + other},
+		"registry down":  {tag: "v1.2.3", env: []string{"REGISTRY_DOWN=1"}, want: "can't read " + image + ":1.2.3: ERROR: failed to do request"},
+		"another digest": {tag: "v1.2.3", env: []string{"REGISTRY_CHANGES=" + other}, created: created("1.2.3"), want: image + ":1.2.3 has the digest " + other + ", not " + digest},
+		// A run that failed halfway is started again after newer tags: 1.2 and latest stay with the newest release.
+		"after a newer patch":     {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, created: created("1.2.3")},
+		"after a newer minor":     {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0"}, created: created("1.2.3", "1.2")},
+		"after a newer rc":        {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0-rc.1"}, created: created("1.2.3", "1.2", "latest")},
+		"after an older release":  {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.2", "v1.1.9"}, created: created("1.2.3", "1.2", "latest")},
+		"an rc after its release": {tag: "v1.2.3-rc.1", tags: []string{"v1.2.3-rc.1", "v1.2.3"}, created: created("1.2.3-rc.1")},
+		"no digest":               {tag: "v1.2.3", digest: "latest", want: "not a digest: latest"},
+		"a digest and a tag":      {tag: "v1.2.3", digest: digest + " x", want: "not a digest: "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.digest == "" {
@@ -332,11 +337,13 @@ func TestReleasePublish(t *testing.T) {
 		notes string // in gh's input
 		want  string // in stderr; empty: it succeeds
 	}{
-		"a release":        {tag: "v1.2.3", args: "--latest", notes: "### Added\n\n- A thing"},
-		"an rc":            {tag: "v1.2.4-rc.1", args: "--prerelease --latest=false", notes: "- Not in a release yet"},
-		"no notes":         {tag: "v1.2.4", want: "CHANGELOG.md has no section"},
-		"an old run again": {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, want: "v1.2.3 isn't higher than v1.2.4"},
-		"gh fails":         {tag: "v1.2.3", gh: "exit 1", args: "--latest", notes: "### Added", want: "HTTP 500"},
+		"a release": {tag: "v1.2.3", args: "--latest", notes: "### Added\n\n- A thing"},
+		"an rc":     {tag: "v1.2.4-rc.1", args: "--prerelease --latest=false", notes: "- Not in a release yet"},
+		"no notes":  {tag: "v1.2.4", want: "CHANGELOG.md has no section"},
+		// The image is out already, so its release must still be possible after newer tags. It is "latest" only if it is the newest.
+		"after a newer release": {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, args: "--latest=false", notes: "### Added"},
+		"after a newer rc":      {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0-rc.1"}, args: "--latest", notes: "### Added"},
+		"gh fails":              {tag: "v1.2.3", gh: "exit 1", args: "--latest", notes: "### Added", want: "HTTP 500"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRelease(t, changelog, c.tags...)

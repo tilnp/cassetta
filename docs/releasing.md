@@ -48,6 +48,8 @@ It doesn't run `make check` again: the commit passed it as a pull request.
 | While tagging | Perhaps some of the image tags | "Re-run failed jobs": it goes on with the same image |
 | Creating the GitHub Release | The image, completely | "Re-run failed jobs" |
 
+Running failed jobs again also works after newer tags. `0.2` and `latest` then stay with the newest release.
+
 "Re-run all jobs" builds another image. If `0.2.0` is tagged already, the run refuses to move it.
 
 A release with a serious bug isn't taken back: release a fixed version. Whoever upgraded and wants to go back follows
