@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 4 done) | #115, #119, #120, #121 |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 5 done) | #115, #119, #120, #121, #124 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -229,7 +229,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 
 ### Part 5: releases and CI (`feat/r1-release-ci`)
 
-Issue: [#29](https://github.com/tilnp/cassetta/issues/29).
+Issue: [#29](https://github.com/tilnp/cassetta/issues/29). Done: PR [#124](https://github.com/tilnp/cassetta/pull/124).
 
 Slices re-checked on 2026-12-24; planned in detail and approved by the owner the same day.
 
@@ -272,11 +272,13 @@ Tests are in `internal/buildtest` unless another place is named.
 - [x] 7. Docs: `docs/releasing.md`; ADR-0023 and ADR-0026: CI is the required gate, the hook the early check. Done when no current document
       says that there is no CI.
 - [x] 8. `/code-review`, `/security-review`, `make docker-test`, `make e2e-browsers`.
-- [ ] 9. CI:
+- [x] 9. CI:
   - [x] 9a. `ci.yml`: `make check` and `make e2e-browsers` on PRs, `make docker-test` on PRs into `main`. Test: `workflows_test.go`. The PR
         opens as a draft.
-  - [ ] 9b. What the runners show. A fixed sleep in a test that flakes there ([#116](https://github.com/tilnp/cassetta/issues/116)) becomes a real signal. Done
-        when the PR shows all three jobs green.
+  - [x] 9b. What the runners show. A fixed sleep in a test that flakes there ([#116](https://github.com/tilnp/cassetta/issues/116)) becomes a real signal. Done
+        when the PR shows all three jobs green. They showed two other causes: the stats' skeleton was a line taller with a wide font
+        (test: `home.spec.ts`), and axe scanned `/settings` while it was replaced (`a11y.spec.ts`). No fixed sleep flaked: #116 stays
+        for part 6.
 
 ### Part 6: go public (`chore/r1-public`)
 
@@ -286,7 +288,7 @@ Issue: [#30](https://github.com/tilnp/cassetta/issues/30).
       **Blocks going public:** every held-back weakness (`local/held-back.md`) is fixed, or dropped as not reproducible. The
       archive and the git history describe them, so none can stay private once the repo is public.
 - [ ] 2. `make bench` within its budgets; CHANGELOG 0.1.0; README status.
-- [ ] 3. The fixed sleeps in tests ([#116](https://github.com/tilnp/cassetta/issues/116)), unless part 5 fixed them. Done before v0.1.0 at the latest.
+- [ ] 3. The fixed sleeps in tests ([#116](https://github.com/tilnp/cassetta/issues/116)); none flaked in part 5's CI runs. Done before v0.1.0 at the latest.
 - [ ] 4. Full graphify rebuild (`/graphify . --update --force`).
 - [ ] 5. The owner makes the repo public; private vulnerability reporting and these settings right after (ADR-0032 relies on them):
   - [ ] 5a. `main`: a PR is required, with CI's three jobs green and the branch up to date.
