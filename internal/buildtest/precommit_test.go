@@ -63,6 +63,7 @@ func TestPreCommitRejectsLargeOrBinaryFiles(t *testing.T) {
 	text := func(n int) []byte { return []byte(strings.Repeat("a", n)) }
 	binary := []byte("\x7fELF\x02\x01\x01\x00\x00")
 	zoneinfo := "internal/domain/time/zoneinfo.zip"
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
 	for _, c := range []struct {
 		name  string
 		setup func(t *testing.T, repo string)
@@ -100,6 +101,23 @@ func TestPreCommitRejectsLargeOrBinaryFiles(t *testing.T) {
 		{"the size limit has no allowlist", func(t *testing.T, repo string) {
 			stage(t, repo, map[string][]byte{zoneinfo: append(binary, text(mib)...)})
 		}, []string{zoneinfo + ": 1048585 bytes, over the 1 MiB limit"}},
+		{"a screenshot in docs/images", func(t *testing.T, repo string) {
+			stage(t, repo, map[string][]byte{"docs/images/overview-dark.png": append(png, make([]byte, mib/2)...)})
+		}, nil},
+		{"a screenshot over 1 MiB", func(t *testing.T, repo string) {
+			stage(t, repo, map[string][]byte{"docs/images/big.png": append(png, make([]byte, mib)...)})
+		}, []string{"docs/images/big.png: 1048592 bytes, over the 1 MiB limit"}},
+		{"a binary that is only named .png", func(t *testing.T, repo string) {
+			stage(t, repo, map[string][]byte{"docs/images/tool.png": binary, "docs/images/late.png": append([]byte("x"), png...)})
+		}, []string{"docs/images/late.png: binary (a NUL byte)", "docs/images/tool.png: binary (a NUL byte)"}},
+		{"a PNG image elsewhere", func(t *testing.T, repo string) {
+			stage(t, repo, map[string][]byte{
+				"a.png": png, "docs/images/old/a.png": png, "docs/images/a.jpg": png, "x/docs/images/a.png": png,
+			})
+		}, []string{
+			"a.png: binary (a NUL byte)", "docs/images/a.jpg: binary (a NUL byte)",
+			"docs/images/old/a.png: binary (a NUL byte)", "x/docs/images/a.png: binary (a NUL byte)",
+		}},
 		{"a renamed binary is added again", func(t *testing.T, repo string) {
 			stage(t, repo, map[string][]byte{"old.bin": binary})
 			gitIn(t, repo, "commit", "-q", "--no-verify", "-m", "x")

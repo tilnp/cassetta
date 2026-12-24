@@ -23,10 +23,14 @@ while IFS= read -r -d '' path; do staged+=("$path"); done <"$list"
 # a renamed file is checked as the file it adds.
 max_bytes=$((1024 * 1024))
 binary_allowlist=(internal/domain/time/zoneinfo.zip) # the tz database ADR-0014 embeds (make tzdata)
+# allowed_binary PATH BLOB: also the docs' screenshots (owner decision, 2026-12-23), if they are PNG files by their first
+# eight bytes. od reads those and cat the rest: git, cut off by a reader that stops, would fail the pipe.
 allowed_binary() {
-  local a
+  local a signature
   for a in "${binary_allowlist[@]}"; do [ "$a" = "$1" ] && return 0; done
-  return 1
+  [[ "$1" =~ ^docs/images/[^/]+\.png$ ]] || return 1
+  signature=$(git cat-file blob "$2" | { od -An -tx1 -N8; cat >/dev/null; } | tr -d ' \n')
+  [ "$signature" = 89504e470d0a1a0a ]
 }
 rejected=0 go_staged=0 web=() code=()
 git diff --cached --raw -z --no-abbrev --no-renames --diff-filter=AMT >"$list"
@@ -36,7 +40,7 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
   size=$(git cat-file -s "$blob")
   if ((size > max_bytes)); then
     echo "pre-commit: $path: $size bytes, over the 1 MiB limit"; rejected=1
-  elif ! allowed_binary "$path" && (($(git cat-file blob "$blob" | tr -d '\000' | wc -c) != size)); then
+  elif ! allowed_binary "$path" "$blob" && (($(git cat-file blob "$blob" | tr -d '\000' | wc -c) != size)); then
     echo "pre-commit: $path: binary (a NUL byte)"; rejected=1
   fi
   # What the Go and web checks below get. ./: a name that starts with "-" is a path, not an option. Not a symlink
