@@ -73,7 +73,7 @@ Actions and base images are pinned to exact content, so they get fixes only when
 | GitHub's actions | `.github/workflows/` | Dependabot, once a month, all in one pull request |
 | The runtime image (distroless) | `Dockerfile` | Dependabot, once a month |
 | Go | `go.mod`, `tools/go.mod`, `tools/actionlint/go.mod`, `Dockerfile` | By hand, together; then `make tzdata notices` |
-| Node.js | `Dockerfile`; a new major version also in `web/package.json` and `e2e/package.json` | By hand |
+| Node.js, which only builds the web bundle | `Dockerfile`, together with `engines` in `web/package.json` and `e2e/package.json` | By hand |
 | BuildKit | `scripts/release.sh` | By hand |
 | actionlint | `tools/actionlint/go.mod` | By hand. Check whether it fits into `tools/go.mod` by now ([#123](https://github.com/tilnp/cassetta/issues/123)) |
 

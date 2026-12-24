@@ -74,8 +74,11 @@ runners. Actions and base images are other people's code too, and their tags can
 And for the image: **every base image is pinned by digest**, next to its tag, and so is the BuildKit image that builds a release. The Dockerfile names no
 `# syntax` image, which would be one more moving download.
 
-**Dependabot** proposes new actions and base images once a month. Go and npm dependencies stay manual: they need `make notices` (ADR-0031). So do new Go and
-Node versions, which change in several files together.
+**Dependabot** proposes new actions and base images once a month. Go and npm dependencies stay manual: they need `make notices` (ADR-0031). So do new Go
+versions, which change in several files together.
+
+**It ignores every new Node version too,** also minor ones and patches (owner, 2026-12-24). Node only builds the web bundle and isn't in the image, so an old one is no
+weakness of a running Cassetta. It is updated by hand: the `Dockerfile` together with `engines` in `web/package.json`.
 
 ## Consequences
 
