@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -38,7 +39,10 @@ func TestServeStoppedDuringStartupExitsZero(t *testing.T) {
 	var stderr syncBuffer
 	code := make(chan int, 1)
 	go func() { code <- run([]string{"serve"}, io.Discard, &stderr) }()
-	time.Sleep(300 * time.Millisecond) // it waits for the lock
+	stacks := make([]byte, 1<<20)
+	waitUntil(t, "serve waits for the lock", func() bool { // in the driver's busy handler, where only its write can be
+		return strings.Contains(string(stacks[:runtime.Stack(stacks, true)]), "modernc.org/sqlite.busyHandler(")
+	})
 	deadline := time.After(10 * time.Second)
 	for {
 		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
