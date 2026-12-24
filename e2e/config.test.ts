@@ -47,3 +47,59 @@ test("the e2e servers get only the config's own CASSETTA_ variables", () => {
     assert.deepEqual(inherited, own);
   }
 });
+
+// projectBrowsers loads the config with E2E_BROWSER set (undefined: unset) and gives each project's name and browser.
+function projectBrowsers(browser: string | undefined): { name: string; browser: string }[] {
+  const script = `
+    const { default: config } = await import("./playwright.config.ts");
+    console.log(JSON.stringify(config.projects.map((p) => ({
+      name: p.name,
+      browser: p.use?.browserName ?? p.use?.defaultBrowserType,
+    }))));
+  `;
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    E2E_DATA_DIR: "/nonexistent/data",
+    E2E_PORT: "18090",
+    E2E_LB_PORT: "18091",
+  };
+  delete env["E2E_BROWSER"];
+  if (browser !== undefined) env["E2E_BROWSER"] = browser;
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    cwd: import.meta.dirname,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    env,
+  });
+  return JSON.parse(out) as { name: string; browser: string }[];
+}
+
+test("E2E_BROWSER picks the browser of every project, Chromium by default", () => {
+  for (const [value, want] of [
+    [undefined, "chromium"],
+    ["", "chromium"],
+    ["chromium", "chromium"],
+    ["firefox", "firefox"],
+    ["webkit", "webkit"],
+  ] as const) {
+    assert.deepEqual(
+      projectBrowsers(value),
+      ["first-run", "import", "guest-access", want].map((name) => ({ name, browser: want })),
+      `E2E_BROWSER=${String(value)}`,
+    );
+  }
+});
+
+// A typo must not run the suite in another browser than the one asked for.
+test("an unknown E2E_BROWSER fails and names the allowed ones", () => {
+  for (const value of ["safari", "Firefox", "firefox ", "constructor"]) {
+    assert.throws(
+      () => projectBrowsers(value),
+      (err: { stderr?: string }) => {
+        assert.match(err.stderr ?? "", /E2E_BROWSER .*chromium, firefox or webkit/);
+        return true;
+      },
+      value,
+    );
+  }
+});

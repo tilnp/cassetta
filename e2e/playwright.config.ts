@@ -2,8 +2,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig } from "@playwright/test";
 
+import { e2eBrowser } from "./browser.ts";
 import { e2ePorts } from "./ports.ts";
 
 // `make e2e` builds bin/cassetta-e2e (-tags e2e, ADR-0020) first. The server gets a fresh, empty data directory per
@@ -24,6 +25,8 @@ const dataDir = process.env["E2E_DATA_DIR"];
 // The server's and the fake ListenBrainz's (`cassetta-e2e fake-lb`, an e2e build only; the server syncs with it,
 // never with LB) ports: E2E_PORT and E2E_LB_PORT, else free ones picked once per run (workers inherit them too).
 const { port, lbPort } = e2ePorts(process.env);
+// The browser every project runs in (E2E_BROWSER), and its preset.
+const browser = e2eBrowser(process.env);
 const baseURL = `http://127.0.0.1:${port}`;
 const lbBaseURL = `http://127.0.0.1:${lbPort}`;
 export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
@@ -41,26 +44,27 @@ export default defineConfig({
   use: { baseURL, trace: "retain-on-failure" },
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
   // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
-  // guest access and puts the default back), then everything else.
+  // guest access and puts the default back), then everything else, in a project
+  // named after the browser.
   projects: [
-    { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...devices["Desktop Chrome"] } },
+    { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...browser.device } },
     {
       name: "import",
       testMatch: /import\.spec\.ts$/,
       dependencies: ["first-run"],
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...browser.device },
     },
     {
       name: "guest-access",
       testMatch: /guest-access\.spec\.ts$/,
       dependencies: ["import"],
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...browser.device },
     },
     {
-      name: "chromium",
+      name: browser.name,
       testIgnore: /(first-run|import|guest-access)\.spec\.ts$/,
       dependencies: ["guest-access"],
-      use: { ...devices["Desktop Chrome"] },
+      use: { ...browser.device },
     },
   ],
   webServer: [
