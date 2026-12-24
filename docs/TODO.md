@@ -306,7 +306,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 4b. The body being received, and the sign-out that waits (`cmd/cassetta/session_test.go`).
   - [x] 4c. The stop during startup (`cmd/cassetta/startupstop_test.go`).
   - [x] 4d. The two in `internal/api/upload_test.go`.
-  - [ ] 4e. The write that is finished (`internal/persistence/sqlite/shortwrite_test.go`).
+  - [x] 4e. The write that is finished (`internal/persistence/sqlite/shortwrite_test.go`).
   - [ ] 4f. The two lock waits in `internal/services/importexport/start_test.go`.
 - [ ] 5. `make bench`. Done when every budget is met and nothing was skipped.
 - [ ] 6. Texts for v0.1.0:
