@@ -320,15 +320,15 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
       owner decisions 2026-12-24, before v0.1.0 fixes the keys; ADR-0010 amendment). Tests: `TestSeparatorLeftAtABracketsEnd`,
       `TestCommaOrSlashBeforeAFeat`, golden rows.
 - [x] 8. The owner makes the repo public.
-- [ ] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
-  - [ ] 9a. `main`: a PR is required, with CI's three jobs green, the branch up to date and a linear history; the admin is bound too.
+- [x] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
+  - [x] 9a. `main`: a PR is required, with CI's three jobs green, the branch up to date and a linear history; the admin is bound too.
   - [x] 9b. `v*` tags can't be changed or deleted. Immutable releases on.
   - [x] 9c. Actions: only the four we use, pinned by full SHA, a read-only token; runs of outside contributors need approval.
   - [x] 9d. Private vulnerability reporting, Dependabot alerts, secret scanning with push protection; description, topics, social preview.
-- [ ] 10. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when every job of the release run is green, the first test on arm64 included.
-- [ ] 11. What rc.1 published: a prerelease and only its own image tag, with the tested digest, for amd64 and arm64. The owner makes the image package
-      public. Done when both platforms can be pulled without signing in, `docker-test.sh` passes on the pulled image, and the commands of README and
-      the deploy guide were run with it. Fixes go here, each with its test.
+- [x] 10. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when every job of the release run is green, the first test on arm64 included.
+- [x] 11. What rc.1 published: a prerelease and only its own image tag, with the tested digest, for amd64 and arm64. The image package was
+      public at once, like the repo it comes from. Done when both platforms can be pulled without signing in, `docker-test.sh` passes on the pulled
+      image, and the commands of README and the deploy guide were run with it. All passed; nothing to fix.
 - [ ] 12. `/code-review` (`/security-review` only if the diff touches its areas), `make docker-test`, `make e2e-browsers`; the PR is marked ready.
 - After the merge: a second rc if needed, then `v0.1.0`, each asked again. The result is in the issue, because this file is merged before it.
 
