@@ -18,6 +18,7 @@ license text.
   - the Go modules linked into the binary, for amd64 and arm64, not the whole module graph, and the Go toolchain, whose
     runtime and standard library are in every Go binary;
   - the npm packages in the web bundle, as the bundler reports them, and the build tools that put code of their own into it.
+    Rolldown's list of the projects its code derives from goes in whole (owner, 2026-12-24), and its licenses are checked too.
 - **Only these licenses may be shipped** (owner, 2026-12-24): MIT, BSD-2-Clause, BSD-3-Clause, ISC, Apache-2.0, 0BSD,
   CC0-1.0, Unlicense, BlueOak-1.0.0, and SQLite's public-domain dedication. The generator recognises a license by its text, not
   by what a package claims. Another license, a text it doesn't recognise and a dependency without a text are errors. A new
