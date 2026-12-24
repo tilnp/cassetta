@@ -68,6 +68,15 @@ func TestClassifyRefuses(t *testing.T) {
 		"MIT and GPL":            mit + "\n" + readLicense(t, "GPL-3.0"),
 		"MIT with an added condition": mit + "\n\"Commons Clause\" License Condition v1.0\n" +
 			"The Software is provided to you by the Licensor under the License, as defined below.",
+		"the JSON License": strings.Replace(mit, "THE SOFTWARE IS PROVIDED",
+			"The Software shall be used for Good, not Evil.\n\nTHE SOFTWARE IS PROVIDED", 1),
+		"MIT with a condition inside": strings.Replace(mit, "THE SOFTWARE IS PROVIDED",
+			"The Software must not be used on Mondays.\n\nTHE SOFTWARE IS PROVIDED", 1),
+		"MIT with fewer rights": strings.Replace(mit, "sublicense, and/or sell", "and/or sublicense", 1),
+		"ISC with a condition inside": strings.Replace(readLicense(t, "ISC"), "THE SOFTWARE IS PROVIDED",
+			"Use on Mondays needs a fee.\n\nTHE SOFTWARE IS PROVIDED", 1),
+		"BSD without nuclear use": readLicense(t, "BSD-3-Clause") +
+			"\nThis software is not designed, licensed or intended for use in a nuclear facility.",
 		"a name without a text": "MIT",
 		"another text":          "All rights reserved.",
 	} {

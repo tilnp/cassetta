@@ -29,14 +29,25 @@ var (
 	bsdEndorse = regexp.MustCompile(`(?i)may be used to endorse or promote products`)
 )
 
+// The whole grant up to the disclaimer, word for word: a condition put into it, as in the JSON License, makes it another
+// license.
+const (
+	mitGrant = `permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated ` +
+		`documentation files (the "software"), to deal in the software without restriction, including without limitation the ` +
+		`rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software, and to permit ` +
+		`persons to whom the software is furnished to do so, subject to the following conditions: the above copyright notice and ` +
+		`this permission notice shall be included in all copies or substantial portions of the software. the software is provided "as is"`
+	iscGrant = `permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, ` +
+		`provided that the above copyright notice and this permission notice appear in all copies. the software is provided "as is"`
+)
+
 // allowed is the owner's list. Another license is the owner's decision, recorded in ADR-0031.
 var allowed = []license{
-	{id: "MIT", has: phrases("permission is hereby granted, free of charge, to any person obtaining a copy",
-		"the above copyright notice and this permission notice")},
+	{id: "MIT", has: phrases(mitGrant)},
 	{id: "BSD-2-Clause", has: []*regexp.Regexp{bsdSource, bsdBinary}, not: []*regexp.Regexp{bsdEndorse}},
 	{id: "BSD-3-Clause", has: []*regexp.Regexp{bsdSource, bsdBinary, bsdEndorse}},
 	{id: "Apache-2.0", has: phrases("apache license version 2.0, january 2004", "grant of patent license")},
-	{id: "ISC", has: phrases("this software for any purpose with or without fee is hereby granted, provided that the above copyright notice")},
+	{id: "ISC", has: phrases(iscGrant)},
 	{
 		id: "0BSD", has: phrases("this software for any purpose with or without fee is hereby granted."),
 		not: phrases("provided that"),
@@ -52,7 +63,7 @@ var allowed = []license{
 var refused = regexp.MustCompile(`(?i)gnu (affero |lesser |library )?general public license|mozilla public license` +
 	`|eclipse public license|common development and distribution license|european union public licen[cs]e` +
 	`|creative commons attribution|server side public license|business source license|elastic license|commons clause` +
-	`|all advertising materials mentioning|non-?commercial (use|purposes) only`)
+	`|all advertising materials mentioning|non-?commercial (use|purposes) only|for good, not evil|nuclear facility`)
 
 var errNoText = errors.New("no license text")
 
