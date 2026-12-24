@@ -311,7 +311,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - [ ] 5. `make bench`. Done when every budget is met and nothing was skipped.
 - [ ] 6. Texts for v0.1.0:
   - [x] 6a. CHANGELOG `[0.1.0]`. Done when `scripts/release.sh notes v0.1.0` prints it.
-  - [ ] 6b. README and SECURITY.md. Done when no current text says that nothing is released.
+  - [x] 6b. README and SECURITY.md. Done when no current text says that nothing is released.
   - [ ] 6c. `docs/deploy.md` with the published image. Its commands are run in slice 11.
 - [ ] 7. `/graphify . --update`; `--force` only if the overwrite guard blocks and the dropped nodes come from rewritten docs.
 - [ ] 8. The owner makes the repo public.
