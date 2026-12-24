@@ -1,0 +1,136 @@
+# A release: a v* tag builds, tests and publishes the image, then the GitHub Release (ADR-0032, docs/releasing.md).
+# One job per privilege. The logic is in scripts/release.sh, which has tests; internal/buildtest checks this file's rules.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# One release at a time, and never stopped halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  guard:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.guard.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # main and every tag, to compare with
+          persist-credentials: false
+      - id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release.sh guard "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+          scripts/release.sh notes "$GITHUB_REF_NAME" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build, push by digest
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign in to the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - id: build
+        run: scripts/release.sh build "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    name: Test the digest (${{ matrix.runner }})
+    needs: [guard, build]
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: e2e/package.json
+          package-manager-cache: false
+      - name: Install Playwright and Chromium
+        run: |
+          cd e2e
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Sign in to the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Test the image
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+          DOCKER_TEST_VERSION: ${{ needs.guard.outputs.version }}
+        run: DOCKER_TEST_IMAGE="ghcr.io/tilnp/cassetta@$DIGEST" scripts/docker-test.sh
+
+  tag:
+    name: Tag the tested digest
+    needs: [build, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every tag, to compare with
+          persist-credentials: false
+      - name: Sign in to the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Tag the image
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: scripts/release.sh tag "$GITHUB_REF_NAME" "$DIGEST"
+
+  publish:
+    name: Create the GitHub Release
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # every tag, to compare with
+          persist-credentials: false
+      - name: Publish the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release.sh publish "$GITHUB_REF_NAME"
