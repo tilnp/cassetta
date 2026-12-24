@@ -65,6 +65,8 @@ runners. Actions and base images are other people's code too, and their tags can
 - **GitHub-hosted runners** of a fixed version, and a time limit for every job.
 - **No cache in `release.yml`:** a cache is filled by other runs.
 - `actionlint` checks the workflows' syntax. Its shellcheck integration is off: it depends on what a machine has installed.
+  It is pinned in `tools/actionlint/go.mod`, apart from the other tools, until it compiles with their yaml version
+  ([#123](https://github.com/tilnp/cassetta/issues/123)).
 
 And for the image: **every base image is pinned by digest**, next to its tag, and so is the BuildKit image that builds a release. The Dockerfile names no
 `# syntax` image, which would be one more moving download.
