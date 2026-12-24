@@ -267,7 +267,7 @@ Tests are in `internal/buildtest` unless another place is named.
 - [ ] 6. `release.yml` on `v*` tags. It first runs in part 6.
   - [x] 6a. One job per privilege: guard, build and push by digest, test that digest on both architectures, tag, publish. Test:
         `workflows_test.go`.
-  - [ ] 6b. `actionlint` in `make check`. Test: `makefile_test.go`.
+  - [x] 6b. `actionlint` in `make check`, in a module file of its own (owner, 2026-12-24; [#123](https://github.com/tilnp/cassetta/issues/123)). Test: `makefile_test.go`.
   - [ ] 6c. A rehearsal against a local registry. Done when the tags there have the digest that was built and tested.
 - [ ] 7. Docs: `docs/releasing.md`; ADR-0023 and ADR-0026: CI is the required gate, the hook the early check. Done when no current document
       says that there is no CI.

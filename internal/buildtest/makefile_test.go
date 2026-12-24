@@ -373,3 +373,34 @@ func TestMakeHelpListsEveryTarget(t *testing.T) {
 		t.Errorf("%d targets with a ## text in the Makefile, want at least 20", targets)
 	}
 }
+
+// TestActionlint: make check runs actionlint over the workflows, and it fails on a mistake that GitHub would show only after a
+// push. The shellcheck and pyflakes a machine may have play no part: the result is the same everywhere (ADR-0032).
+func TestActionlint(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is not installed")
+	}
+	const command = "go tool -modfile=tools/actionlint/go.mod actionlint -shellcheck= -pyflakes="
+	out, code := makeIn(t, webFixture(t), "-n", "check")
+	if code != 0 || !strings.Contains(out, command) {
+		t.Errorf("make -n check: exit %d, without %q", code, command)
+	}
+	for name, c := range map[string]struct {
+		old, new string
+		want     string // empty: it passes
+	}{
+		"good":                {},
+		"an unknown need":     {"    timeout-minutes", "    needs: build\n    timeout-minutes", "needs job \"build\" which does not exist"},
+		"an unknown property": {"event.pull_request.title", "evnet.pull_request.title", "property \"evnet\" is not defined"},
+		"an unknown key":      {"    steps:", "    stpes:", "unexpected key \"stpes\""},
+	} {
+		file := filepath.Join(t.TempDir(), "ci.yml")
+		if err := os.WriteFile(file, []byte(strings.Replace(goodCI, c.old, c.new, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, code := makeIn(t, webFixture(t), "actionlint", "WORKFLOWS="+file)
+		if (code == 0) != (c.want == "") || !strings.Contains(out, c.want) {
+			t.Errorf("%s: exit %d, want %q in\n%s", name, code, c.want, out)
+		}
+	}
+}

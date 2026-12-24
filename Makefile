@@ -32,7 +32,7 @@ SQLC_CONFIG := internal/persistence/sqlite/sqlc.yaml
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
-.PHONY: help check test fmt build gen tzdata notices hooks refcheck cfcheck sqlc-check \
+.PHONY: help check test fmt build gen tzdata notices hooks refcheck cfcheck sqlc-check actionlint \
         go-build go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
         e2e e2e-browsers e2e-bin e2e-check screenshots docker docker-test hooks-bash32 web-src-names bench
@@ -40,7 +40,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 help: ## List the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
-check: refcheck cfcheck sqlc-check go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
+check: refcheck cfcheck actionlint sqlc-check go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
 	@echo "make check: all green"
 
 test: go-test web-test ## All tests
@@ -91,6 +91,12 @@ refcheck: ## Fail if a tracked file or path mentions the predecessor project
 # archtest.GoLiteralAllowlist (testdata files only), both empty.
 cfcheck: ## Fail on a raw format character (Cf) in any repo text file, or a raw combining mark (Mn, Me) or Cf in a Go literal
 	go test -count=1 -run '^(TestRepoFilesHaveNoFormatChars|TestRepoGoLiteralsHaveNoRawMarks)$$' ./internal/archtest
+
+# ADR-0032. Without shellcheck and pyflakes, which it would run if the machine has them. A module file of its own: it
+# doesn't compile with the yaml version of tools/go.mod's other tools (#123). WORKFLOWS: other files, for the test.
+WORKFLOWS :=
+actionlint: ## Check the GitHub Actions workflows
+	go tool -modfile=tools/actionlint/go.mod actionlint -shellcheck= -pyflakes= $(WORKFLOWS)
 
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
 go-test: $(WEB_DIST) ## Go tests with the race detector, and the e2e build's own files (-tags e2e)
