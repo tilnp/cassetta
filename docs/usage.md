@@ -1,0 +1,154 @@
+# Using Cassetta
+
+What Cassetta does with your listens, and how to do the same things through its API. Installing it is in
+[deploy.md](deploy.md).
+
+- [First run](#first-run)
+- [Importing a ListenBrainz export](#importing-a-listenbrainz-export)
+- [Syncing with ListenBrainz](#syncing-with-listenbrainz)
+- [What the statistics count](#what-the-statistics-count)
+- [What guests see](#what-guests-see)
+- [The API](#the-api)
+
+## First run
+
+1. Sign in with the admin password: Settings › Sign in.
+2. Enter your ListenBrainz username. Only the admin can do this, so nobody else can claim a new installation. The username
+   can't be changed later.
+3. Set your timezone in Settings › Timezone. It decides which day a listen belongs to.
+4. Import your export (below), then let the schedule keep up with new listens.
+
+## Importing a ListenBrainz export
+
+Download your export from ListenBrainz (your settings there, Export). Then upload the zip as it is in **Settings › Data**. The
+page shows the upload's progress, the import's, and a report: new listens, listens that were already stored, and rejected
+ones by reason.
+
+- **Importing twice is safe.** Listens that are already stored are recognised, so only new ones are added.
+- **An export of another ListenBrainz user** is refused until you confirm it ("Import it anyway").
+- **One upload runs at a time.** A sync may run during the upload. If another job still runs when the upload is complete, the
+  server waits up to 20 seconds for it. After that it refuses the upload, and you can send it again.
+- **Limits:** the zip may have 1 GiB, and each listen 10,240 bytes, ListenBrainz's own limit. The other limits are in
+  [ADR-0018](adr/0018-file-import-safety.md). Behind a reverse proxy, the proxy must allow bodies of that size:
+  see [deploy.md](deploy.md).
+
+## Syncing with ListenBrainz
+
+Once set up, Cassetta fetches new listens on a schedule: every 6 hours by default, counted from midnight in your timezone.
+**Settings › Schedule** changes the interval (1, 2, 3, 4, 6, 8, 12 or 24 hours) or turns it off. **Settings › Sync** starts one by
+hand and lists the latest runs with their results.
+
+Each scheduled sync goes back to 7 days before the newest stored listen. So it also picks up listens that were submitted
+late, and listens that ListenBrainz has matched to another recording since.
+
+**Import your export first.** A sync with nothing stored fetches your whole history, 1,000 listens a second.
+
+There are three kinds:
+
+| Kind | What it does |
+|---|---|
+| Incremental | Adds new listens and updates changed ones. The schedule uses this one. |
+| Full | Replaces every stored listen with what ListenBrainz has now, so listens deleted there are deleted here. |
+| Range | The same as full, for one period. Only through the [API](#the-api). |
+
+A full or a range sync fetches everything first and then swaps it in at once. Two checks protect your data; if one fails, nothing changes:
+
+- `countMismatch`: not every fetched listen could be stored.
+- `vanishedGuard`: more than 10 listens and more than 1 % of the period would disappear, as in an outage that answers with
+  empty pages.
+
+After a full sync, the report compares the number of listens with ListenBrainz's own count. Fewer here is a `mismatch`. More
+is normal (`lbBehind`), because that count can lag by days.
+
+ListenBrainz asks its clients not to page through whole histories, so a full sync is never scheduled. Run it rarely. Syncs
+started by hand are limited to 5, then one every 10 minutes.
+
+A failed sync never makes the server unready. Cassetta only ever connects to `api.listenbrainz.org`, over HTTPS
+([ADR-0017](adr/0017-sync.md), [ADR-0020](adr/0020-security-baseline.md)).
+
+## What the statistics count
+
+- **Days are your days.** A listen at 00:30 counts on the day it was in your timezone. A day on which the clocks change is one day.
+- **The overview's periods** are rolling: Day is the last 24 hours, Week, Month and Year the last 7, 30 and 365 days.
+  Custom takes any two dates, both included.
+- **A play counts for every credited artist.** A song by two artists is a play for both
+  ([ADR-0008](adr/0008-artist-credits.md)).
+- **A track is a song, not a release of it.** Its single and its album version are one track
+  ([ADR-0009](adr/0009-track-and-release-identity.md)).
+- **Average daily plays** divides by the length of a rolling period, by the days so far of a calendar period or custom range
+  that includes today, and for all time by the days since your first listen.
+- **Results are cached** until the next import, sync or other change.
+
+**Hidden and excluded** ([ADR-0012](adr/0012-hidden-vs-excluded.md)): a hidden artist, album or track is left out of the top
+lists, but its plays still count in the totals. An excluded listen counts nowhere. The pages to hide and exclude things come
+with the editing features; until then nothing is hidden or excluded.
+
+## What guests see
+
+Anyone who can open the address and isn't signed in is a guest. A guest sees the overview and nothing else of your
+data. **Settings › Guest access** decides how much:
+
+| Setting | Default for guests |
+|---|---|
+| Periods on the overview | Month, Year, All. Not Day, Week or Custom |
+| Custom ranges, if you allow them | Whole calendar months only |
+| Activity heatmap, and the dates of the longest streak | Shown |
+| Entries per top list | 10. "Show more" raises it to 25 |
+
+The server enforces these rules, not only the pages. Guests never see a hidden artist, also not in a credit or in a "feat." part
+of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release".
+
+Turning off Day doesn't make single days secret: they can be worked out by comparing other periods. This is a
+known limit ([ADR-0012](adr/0012-hidden-vs-excluded.md)).
+
+**To keep your statistics to yourself,** clear every period and the heatmap there. Guests then read that the owner hasn't made any
+statistics public.
+
+## The API
+
+Everything the web app does goes through the API, described in [openapi.yaml](api/openapi.yaml). Errors are
+`application/problem+json`; the types a client can act on are in [problems.md](api/problems.md). The examples use
+`https://cassetta.example.org`.
+
+**Sign in** once and keep the session cookie. Every request that changes something needs the header `X-Cassetta-CSRF: 1`. The
+password is read from the terminal here, so it doesn't end up in your shell's history (it must not contain `"` or `\` in this example):
+
+```bash
+read -rsp 'Admin password: ' password
+printf '{"password":"%s"}' "$password" | curl -c cookies.txt -H 'X-Cassetta-CSRF: 1' \
+  -H 'Content-Type: application/json' --data @- https://cassetta.example.org/api/session
+```
+
+`cookies.txt` now signs in whoever has it: delete it when you are done.
+
+**Import an export.** The answer is 202 with the import's address in `Location`; `GET` it to follow the progress and to read the
+report. For another user's export, add `?confirmUsernameMismatch=true`.
+
+```bash
+curl -i -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/zip' \
+  -X POST -T listenbrainz_export.zip https://cassetta.example.org/api/imports
+```
+
+**Start a sync.** The mode is `incremental`, `full` or `range` (with `from` and `to` as RFC 3339 times). It answers like an import.
+`GET /api/syncs` lists the latest runs. While another job runs, the answer is 409.
+
+```bash
+curl -i -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/json' \
+  -d '{"mode":"incremental"}' https://cassetta.example.org/api/syncs
+```
+
+**Read statistics.** `/api/stats/` has `top-artists`, `top-tracks`, `top-releases` (with `limit` and `offset`), `heatmap`, `totals`
+and `streaks`. Each takes a timeframe:
+
+| `timeframe` | With | Example |
+|---|---|---|
+| `all-time`, `last-24-hours`, `last-7-days`, `last-30-days`, `last-365-days` | | `timeframe=last-30-days` |
+| `year`, `month`, `week`, `day` | `anchor` | `timeframe=month&anchor=2025-03`, `timeframe=week&anchor=2025-W09` |
+| `custom` | `from`, `to` | `timeframe=custom&from=2025-01-01&to=2025-03-31` |
+
+```bash
+curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2025&limit=10'
+```
+
+Without a session this is a guest's request: a period guests may not use answers 403. `GET /api/viewer` says what the caller
+may use.
