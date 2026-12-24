@@ -35,7 +35,7 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 .PHONY: help check test fmt build gen tzdata notices hooks refcheck cfcheck sqlc-check \
         go-build go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
-        e2e e2e-browsers e2e-bin e2e-check docker docker-test hooks-bash32 web-src-names bench
+        e2e e2e-browsers e2e-bin e2e-check screenshots docker docker-test hooks-bash32 web-src-names bench
 
 help: ## List the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
@@ -160,6 +160,11 @@ e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests, and their hel
 	cd $(E2E) && npm run format:check
 	cd $(E2E) && npm run typecheck
 	cd $(E2E) && npm run -s test:unit
+
+# Only made-up listens (internal/synth), in a fresh instance of the e2e build: nothing of a real library, .env or data/.
+screenshots: e2e-bin $(E2E_DEPS) ## Write docs/images: the README's screenshots, from made-up listens
+	go run ./internal/gen/demoexport bin/demo-export.zip e2e_listener
+	cd $(E2E) && E2E_BROWSER=chromium E2E_DEMO_EXPORT=../bin/demo-export.zip npx playwright test -c playwright.screenshots.config.ts
 
 docker: ## Build the Docker image cassetta:dev
 	docker build --build-arg VERSION=dev -t cassetta:dev .
