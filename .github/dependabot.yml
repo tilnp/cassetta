@@ -1,0 +1,32 @@
+# ADR-0032: what the workflows and the image pin, once a month. Go and npm dependencies stay manual (make notices, ADR-0031).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [chore]
+    commit-message:
+      prefix: build
+      include: scope
+
+  - package-ecosystem: docker
+    directory: / # not scripts/, whose bash 3.2 has to stay old
+    schedule:
+      interval: monthly
+    groups:
+      base-images:
+        patterns: ["*"]
+    labels: [chore]
+    commit-message:
+      prefix: build
+      include: scope
+    # A new Go moves with go.mod, a new Node with package.json. Their digests may still change under the same version.
+    ignore:
+      - dependency-name: golang
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major", "version-update:semver-minor", "version-update:semver-patch"]

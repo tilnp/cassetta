@@ -141,3 +141,61 @@ func TestIssueChooser(t *testing.T) {
 		t.Error("no contact link to private vulnerability reporting")
 	}
 }
+
+// TestDependabot: it proposes new actions and base images once a month, in one pull request each (owner, 2026-12-24). Go and npm
+// dependencies need make notices (ADR-0031), and a new Go or Node version changes several files, so they stay manual.
+func TestDependabot(t *testing.T) {
+	var c struct {
+		Version int `yaml:"version"`
+		Updates []struct {
+			Ecosystem string `yaml:"package-ecosystem"`
+			Directory string `yaml:"directory"`
+			Schedule  struct {
+				Interval string `yaml:"interval"`
+			} `yaml:"schedule"`
+			Groups map[string]struct {
+				Patterns []string `yaml:"patterns"`
+			} `yaml:"groups"`
+			Ignore []struct {
+				Name  string   `yaml:"dependency-name"`
+				Types []string `yaml:"update-types"`
+			} `yaml:"ignore"`
+			Commit struct {
+				Prefix  string `yaml:"prefix"`
+				Include string `yaml:"include"`
+			} `yaml:"commit-message"`
+		} `yaml:"updates"`
+	}
+	if err := yaml.Unmarshal([]byte(readRepoFile(t, ".github/dependabot.yml")), &c); err != nil {
+		t.Fatal(err)
+	}
+	var ecosystems []string
+	for _, u := range c.Updates {
+		ecosystems = append(ecosystems, u.Ecosystem)
+		if u.Directory != "/" || u.Schedule.Interval != "monthly" || u.Commit.Prefix != "build" || u.Commit.Include != "scope" {
+			t.Errorf("%s: %+v, want the root, monthly, and commits as build(deps): …", u.Ecosystem, u)
+		}
+		if len(u.Groups) != 1 {
+			t.Errorf("%s: %d groups, want one pull request for all", u.Ecosystem, len(u.Groups))
+		}
+		for name, g := range u.Groups {
+			if len(g.Patterns) != 1 || g.Patterns[0] != "*" {
+				t.Errorf("%s: the group %s has the patterns %q, want all", u.Ecosystem, name, g.Patterns)
+			}
+		}
+		if u.Ecosystem != "docker" {
+			continue
+		}
+		ignored := map[string]string{}
+		for _, i := range u.Ignore {
+			ignored[i.Name] = strings.Join(i.Types, " ")
+		}
+		const versions = "version-update:semver-major version-update:semver-minor version-update:semver-patch"
+		if ignored["golang"] != versions || ignored["node"] != versions || len(ignored) != 2 {
+			t.Errorf("docker ignores %q, want the versions of golang and node", ignored)
+		}
+	}
+	if got := strings.Join(ecosystems, " "); c.Version != 2 || got != "github-actions docker" {
+		t.Errorf("version %d for %q, want 2 for github-actions and docker", c.Version, got)
+	}
+}
