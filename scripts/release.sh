@@ -3,6 +3,7 @@
 # release is made. Results go to stdout, messages to stderr.
 #   release.sh guard TAG    check that TAG may be released; print version, prerelease and image_tags as name=value
 #   release.sh notes TAG    print the release notes: TAG's section of CHANGELOG.md
+#   release.sh build TAG    build the image for amd64 and arm64, push it without a tag; print its digest as name=value
 #   release.sh tag TAG DIGEST    give the image with DIGEST, pushed and tested, the image tags of TAG
 #   release.sh publish TAG    create the GitHub Release
 set -euo pipefail
@@ -10,6 +11,8 @@ cd "$(git rev-parse --show-toplevel)"
 
 repo=tilnp/cassetta
 image=${RELEASE_IMAGE:-ghcr.io/$repo} # RELEASE_IMAGE: another registry, to try a release out
+# Newer ones: https://github.com/moby/buildkit/releases. Its digest: docker buildx imagetools inspect moby/buildkit:<version>
+buildkit=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
 fail() { echo "release: $*" >&2; exit 1; }
 usage() { sed -n 's/^#   release/usage: release/p' scripts/release.sh >&2; exit 2; }
@@ -88,6 +91,30 @@ notes() {
     sed -E "s@\\]\\(([^]():#/][^]():]*)\\)@](https://github.com/$repo/blob/$tag/\\1)@g"
 }
 
+# build: both architectures on this machine, without emulation (Dockerfile). Pushed by digest only: nobody gets the image before
+# it is tested. The index's annotations are what GitHub shows. Provenance is off: it would be one more, unsigned, manifest (#122).
+build() {
+  local revision created metadata digest status=0
+  revision=$(git rev-parse HEAD)
+  created=$(git log -1 --format=%cI)
+  metadata=$(mktemp "${TMPDIR:-/tmp}/cassetta-release.XXXXXX")
+  docker buildx create --name cassetta-release --driver docker-container --driver-opt "image=$buildkit" >&2
+  docker buildx build --builder cassetta-release --platform linux/amd64,linux/arm64 \
+    --build-arg "VERSION=$version" --build-arg "REVISION=$revision" --build-arg "CREATED=$created" \
+    --annotation "index:org.opencontainers.image.source=https://github.com/$repo" \
+    --annotation "index:org.opencontainers.image.description=Self-hosted listening statistics for one ListenBrainz user" \
+    --annotation "index:org.opencontainers.image.licenses=MIT" \
+    --annotation "index:org.opencontainers.image.version=$version" \
+    --provenance=false --output "type=image,name=$image,push=true,push-by-digest=true,name-canonical=true" \
+    --metadata-file "$metadata" . >&2 || status=$?
+  docker buildx rm cassetta-release >&2 || true
+  digest=$(sed -nE 's/.*"containerimage\.digest": *"(sha256:[0-9a-f]{64})".*/\1/p' "$metadata")
+  rm -f "$metadata"
+  [ "$status" = 0 ] || fail "the build failed"
+  [ -n "$digest" ] || fail "BuildKit reported no digest"
+  printf 'digest=%s\n' "$digest"
+}
+
 # read_digest IMAGE_TAG sets found to its digest, or to nothing if the registry says that there is no such tag.
 read_digest() {
   if found=$(docker buildx imagetools inspect "$image:$1" --format '{{.Manifest.Digest}}' 2>&1); then
@@ -139,6 +166,7 @@ case "$command $#" in
     printf 'version=%s\nprerelease=%s\nimage_tags=%s\n' "$version" "$prerelease" "$image_tags"
     ;;
   "notes 2") notes ;;
+  "build 2") build ;;
   "tag 3")
     check_order
     tag_image "$3"
