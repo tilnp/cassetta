@@ -70,8 +70,10 @@ web/                       React app (Vite): src/api (openapi-fetch client over 
                            embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta
 e2e/                       Playwright + axe tests (own package.json) against bin/cassetta-e2e, beside the fake
                            ListenBrainz (`cassetta-e2e fake-lb`); a fake Cover Art Archive joins in M12
-docs/                      this page, usage.md, deploy.md, schema.md, api/openapi.yaml, adr/, history/, images/, TODO.md
-tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc)
+docs/                      this page, usage.md, deploy.md, releasing.md, schema.md, api/openapi.yaml, adr/, history/, images/, TODO.md
+tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc); tools/actionlint/go.mod: actionlint
+scripts/                   docker-test.sh (checks an image) and release.sh (the steps of a release)
+.github/                   workflows (CI on pull requests, a release on v* tags; ADR-0032), Dependabot, issue forms
 .githooks/                 pre-commit, commit-msg and pre-push (make check on a clean worktree of each pushed ref's tip) hooks (make hooks)
 local/                     gitignored: plan, machine notes, personal deploy setups
 ```
@@ -279,4 +281,5 @@ cancellation while the client is still there stays a 500.
   base URLs can point at the fake servers and that has `fake-lb`, the fake ListenBrainz server (ADR-0020).
 - Docker (`Dockerfile`): a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the
   runtime image is `distroless/static-debian13:nonroot` (UID 65532) with `/data` owned by that user, a
-  `HEALTHCHECK` running `cassetta healthcheck`, and `serve` as the default command. `make docker-test` checks it.
+  `HEALTHCHECK` running `cassetta healthcheck`, and `serve` as the default command. `make docker-test` checks it. A release builds it for amd64 and arm64
+  (ADR-0032).

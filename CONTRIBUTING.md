@@ -56,7 +56,8 @@ milestones, sessions and handoffs don't.
    [ADR-0031](docs/adr/0031-license-and-third-party-notices.md) allows; the tests fail otherwise.
 5. **Commit messages** follow [Conventional Commits](https://www.conventionalcommits.org), with at most 72 characters in the first line: `fix(sync): …`. One
    concern per commit.
-6. **Before the pull request:** `make check`, `make e2e-browsers` and `make docker-test`. There is no CI yet, so please say which of them you ran.
+6. **Before the pull request:** `make check`, `make e2e-browsers` and `make docker-test`. GitHub runs them again on the pull request, and they
+   must pass there.
 
 `make help` lists all targets. `make fmt` formats everything.
 

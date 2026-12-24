@@ -1,4 +1,4 @@
-# Cassetta developer tasks. `make check` is the gate before every push: there is no CI.
+# Cassetta developer tasks. `make check` is the gate before every push, and CI runs it again on every pull request (ADR-0032).
 SHELL := bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := help
