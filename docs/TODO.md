@@ -231,17 +231,52 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 
 Issue: [#29](https://github.com/tilnp/cassetta/issues/29).
 
-- [ ] 1. ADR: SemVer, tags, image tags, what CI and a release run, supply-chain rules.
-- [ ] 2. Multi-arch `Dockerfile` with OCI labels. Test: `internal/buildtest`.
-- [ ] 3. `docker-test.sh` tests a given image. Test: `dockertest_test.go`.
-- [ ] 4. The release guard and notes script: the tag is SemVer, on `main`, has a CHANGELOG section and isn't published yet.
-- [ ] 5. Workflow rules enforced by a test: actions pinned by full SHA, read-only permissions by default, never
-      `pull_request_target`, no PR text in scripts; `actionlint` in `make check`.
-- [ ] 6. `ci.yml`: `make check` and `make e2e-browsers` on PRs, `make docker-test` on PRs into `main`. Done when a PR shows them
-      green. If a fixed sleep in a test flakes on the runners, [#116](https://github.com/tilnp/cassetta/issues/116) is fixed here.
-- [ ] 7. `release.yml` on `v*` tags: build, push by digest, test that digest on both architectures, only then tag and
-      publish. It first runs in part 6.
-- [ ] 8. Docs, ADR-0023 and ADR-0026: CI is the required gate, the hook the early check.
+Slices re-checked on 2026-12-24; planned in detail and approved by the owner the same day.
+
+**Owner decisions (2026-12-24):**
+
+- `ci.yml` comes last. Its PR opens as a draft without `WIP:`, because only a PR can show CI green, and is marked ready once it is.
+- An rc's notes are the CHANGELOG's `[X.Y.Z]` section, else a non-empty `[Unreleased]`. A release needs its own dated `[X.Y.Z]` section.
+- Image tags of a release: `0.1.0`, `0.1` and `latest`. An rc gets only its own, `0.1.0-rc.1`.
+- Base images are pinned by digest. Dependabot updates the pinned actions and base images only, monthly.
+- Build attestation: not in R1.
+- No tag is pushed without asking. A CI failure is never solved with a retry or a skip.
+
+Tests are in `internal/buildtest` unless another place is named.
+
+- [ ] 1. ADR-0032 (releases, CI, supply-chain rules), digest; ADR-0026 and CLAUDE.md: the draft PR, tags are asked for. Done when every
+      rule can be checked against the code.
+- [ ] 2. The image:
+  - [ ] 2a. Base images pinned by digest, no moving Dockerfile frontend. Test: `dockerfile_test.go`, also that the Go and Node versions are
+        `go.mod`'s and `package.json`'s.
+  - [ ] 2b. amd64 and arm64, cross-compiled without emulation. Test: the same; done when a local arm64 build holds an arm64 binary.
+  - [ ] 2c. OCI labels. Test: the same.
+- [ ] 3. `docker-test.sh`, test `dockertest_test.go`:
+  - [ ] 3a. `DOCKER_TEST_IMAGE`, a tag or a digest, is tested instead of a new build.
+  - [ ] 3b. The image's architecture is the machine's and its binary's; the version label is what `cassetta version` prints.
+- [ ] 4. `scripts/release.sh`, test `release_test.go`, also on bash 3.2:
+  - [ ] 4a. `guard`: only `vX.Y.Z` and `vX.Y.Z-rc.N`; the version and the image tags that follow from it.
+  - [ ] 4b. `guard`: the tag is on `main`, higher than every other, has a CHANGELOG section and isn't published yet.
+  - [ ] 4c. `notes`: the section, its relative links made absolute.
+  - [ ] 4d. `tag`: the tested digest gets the image tags; an exact tag never moves.
+  - [ ] 4e. `publish`: the GitHub Release; an rc is a prerelease.
+- [ ] 5. Rules:
+  - [ ] 5a. For workflows: actions pinned by full SHA, read-only by default, never `pull_request_target`, no expression in a script, no
+        stored credentials, hosted runners, timeouts. Test: `workflows_test.go`, each rule with an example it refuses.
+  - [ ] 5b. Dependabot for the actions and base images. Test: the same.
+- [ ] 6. `release.yml` on `v*` tags. It first runs in part 6.
+  - [ ] 6a. One job per privilege: guard, build and push by digest, test that digest on both architectures, tag, publish. Test:
+        `workflows_test.go`.
+  - [ ] 6b. `actionlint` in `make check`. Test: `makefile_test.go`.
+  - [ ] 6c. A rehearsal against a local registry. Done when the tags there have the digest that was built and tested.
+- [ ] 7. Docs: `docs/releasing.md`; ADR-0023 and ADR-0026: CI is the required gate, the hook the early check. Done when no current document
+      says that there is no CI.
+- [ ] 8. `/code-review`, `/security-review`, `make docker-test`, `make e2e-browsers`.
+- [ ] 9. CI:
+  - [ ] 9a. `ci.yml`: `make check` and `make e2e-browsers` on PRs, `make docker-test` on PRs into `main`. Test: `workflows_test.go`. The PR
+        opens as a draft.
+  - [ ] 9b. What the runners show. A fixed sleep in a test that flakes there ([#116](https://github.com/tilnp/cassetta/issues/116)) becomes a real signal. Done
+        when the PR shows all three jobs green.
 
 ### Part 6: go public (`chore/r1-public`)
 
