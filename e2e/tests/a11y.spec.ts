@@ -148,3 +148,25 @@ test("reduced motion stops the skeleton's animation", async ({ page }) => {
   const normal = await pulse.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
   expect(normal).toBeGreaterThan(0.5);
 });
+
+// docs/design.md (Accessibility notes): reduced motion turns off every transition. A tiny duration for every element would
+// start one on each that has none otherwise, and WebKit's text would follow a new color scheme about 100 ms late.
+test("reduced motion runs no transition when the color scheme changes", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/");
+  await settled(page, "Overview");
+  const text = () => page.evaluate(() => getComputedStyle(document.body).color);
+  const light = await text();
+  await page.evaluate(() => {
+    document.addEventListener("transitionrun", () => {
+      document.body.dataset["transitions"] = "ran";
+    });
+  });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect.poll(text).not.toBe(light);
+  // Two frames: a transition's event comes with the frame after it started.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  await expect(page.locator("body")).not.toHaveAttribute("data-transitions");
+});
