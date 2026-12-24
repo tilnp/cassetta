@@ -5,14 +5,16 @@ import { expectAccessible, signIn } from "./helpers";
 
 // Every page passes axe in both color schemes (the overview also with the export's data in all time); the setup page is checked by the first-run project, the only
 // time it shows.
-const guestPages: [string, string][] = [
+// A third entry is the address the page leads on to: axe waits for it, since scanning a page while it is replaced checks
+// neither of the two for certain, and now and then crashed Firefox (159).
+const guestPages: [string, string, string?][] = [
   ["/", "Overview"],
   ["/?timeframe=all-time", "Overview"],
   ["/login", "Sign in"],
-  ["/settings", "Settings"],
+  ["/settings", "Settings", "/settings/appearance"],
   ["/no/such/page", "Page not found"],
 ];
-const adminPages: [string, string][] = [
+const adminPages: [string, string, string?][] = [
   ["/", "Overview"],
   ["/?timeframe=all-time", "Overview"],
   ["/?timeframe=custom&from=2023-11-01&to=2023-11-30", "Overview"],
@@ -42,18 +44,20 @@ for (const [size, viewport] of [
   test.describe(size, () => {
     if (viewport) test.use({ viewport });
 
-    for (const [path, heading] of guestPages) {
+    for (const [path, heading, address = path] of guestPages) {
       test(`axe: ${path} as a guest`, async ({ page }) => {
         await page.goto(path);
+        await expect(page).toHaveURL(address);
         await settled(page, heading);
         await expectAccessible(page);
       });
     }
 
-    for (const [path, heading] of adminPages) {
+    for (const [path, heading, address = path] of adminPages) {
       test(`axe: ${path} as the admin`, async ({ page }) => {
         await signIn(page);
         await page.goto(path);
+        await expect(page).toHaveURL(address);
         await settled(page, heading);
         await expectAccessible(page);
       });
