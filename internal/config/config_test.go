@@ -315,16 +315,16 @@ func TestOSSource(t *testing.T) {
 	}
 }
 
-// TestEveryVariableIsDocumented keeps .env.example and the README table in step with what Load reads (ADR-0024).
+// TestEveryVariableIsDocumented keeps .env.example and the table in docs/deploy.md in step with what Load reads (ADR-0024).
 func TestEveryVariableIsDocumented(t *testing.T) {
 	example := readRepoFile(t, ".env.example")
-	readme := readRepoFile(t, "README.md")
+	guide := readRepoFile(t, filepath.Join("docs", "deploy.md"))
 	for _, v := range config.Vars {
 		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(v) + `=`).MatchString(example) {
 			t.Errorf("%s is missing from .env.example", v)
 		}
-		if !regexp.MustCompile(`(?m)^\| ` + "`" + regexp.QuoteMeta(v) + "`" + ` \|`).MatchString(readme) {
-			t.Errorf("%s is missing from the README configuration table", v)
+		if !regexp.MustCompile(`(?m)^\| ` + "`" + regexp.QuoteMeta(v) + "`" + ` \|`).MatchString(guide) {
+			t.Errorf("%s is missing from the settings table in docs/deploy.md", v)
 		}
 	}
 }

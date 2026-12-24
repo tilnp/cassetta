@@ -214,7 +214,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - [ ] 4. User docs:
   - [x] 4a. Test: every relative link and anchor in the tracked Markdown files resolves.
   - [x] 4b. `docs/usage.md`, from the README. Done when every moved paragraph has a new home.
-  - [ ] 4c. `docs/deploy.md`: Docker, compose, environment variables. Test: `config_test.go`. Done when every command was run.
+  - [x] 4c. `docs/deploy.md`: Docker, compose, environment variables. Test: `config_test.go`. Done when every command was run.
   - [ ] 4d. `docs/deploy.md`: Nginx Proxy Manager. Done when an import over 1 MiB, the sign-in limit and the trusted proxy were
         checked through a real container.
   - [ ] 4e. `docs/deploy.md`: backups, upgrades, going back. Done when every command was run.
