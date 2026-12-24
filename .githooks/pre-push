@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# The full gate before every push (ADR-0023), the early check; CI on the pull request is the required one: `make check` runs on a clean checkout of each pushed
-# ref's tip (a temporary git worktree), not on the working tree, so an untracked or unstaged file can't make a push
-# pass, and a push of another branch or an older commit is checked as itself. The other commits in the range are not
-# checked. A failing check blocks the push. Only a draft `WIP:` PR for blocked work may skip it, with
+# The full gate before every push (ADR-0023): the early check; CI on the pull request is the required one (ADR-0032).
+# `make check` runs on a clean checkout of each pushed ref's tip (a temporary git worktree), not on the working tree, so an
+# untracked or unstaged file can't make a push pass, and a push of another branch or an older commit is checked as itself.
+# The other commits in the range are not checked. A failing check blocks the push. Only a draft `WIP:` PR for blocked work
+# may skip it, with
 # `git push --no-verify` (CLAUDE.md, Session scope).
 #
 # Bash reads a script as it runs it, and this file is in the working tree: the body is one function, called on the
