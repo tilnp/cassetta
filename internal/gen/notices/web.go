@@ -58,18 +58,33 @@ var buildTools = []string{"rolldown", "tailwindcss", "vite"}
 // which gets into the bundle.
 const bundledLicenses = "\n# Licenses of bundled dependencies"
 
+// toolLists are files with the licenses of what a tool's own code derives from. Rolldown's helpers get into the bundle, and
+// its license points to the list, so the list goes in whole (owner, 2026-12-24).
+var toolLists = map[string]string{"rolldown": "THIRD-PARTY-LICENSE"}
+
 // webComponents are the bundle's packages and the build tools, the latter read from modules (node_modules), sorted.
 func webComponents(pkgs []webPackage, modules string) ([]component, error) {
 	if len(pkgs) == 0 {
 		return nil, errors.New("the bundler lists no package")
 	}
 	pkgs = slices.Clone(pkgs)
+	derived := map[string]text{}
 	for _, name := range buildTools {
 		p, err := readTool(filepath.Join(modules, name))
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		pkgs = append(pkgs, p)
+		if list := toolLists[name]; list != "" {
+			b, err := os.ReadFile(filepath.Join(modules, name, list)) //nolint:gosec // a dependency's own file
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
+			if _, err := classify(string(b)); err != nil {
+				return nil, fmt.Errorf("%s %s: %s: %w", name, p.Version, list, err)
+			}
+			derived[name] = text{Name: list, Body: string(b)}
+		}
 	}
 	var out []component
 	for _, p := range pkgs {
@@ -77,9 +92,11 @@ func webComponents(pkgs []webPackage, modules string) ([]component, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s %s: %w", p.Name, p.Version, err)
 		}
-		out = append(out, component{
-			Name: p.Name, Version: p.Version, Licenses: ids, Texts: []text{{Name: "LICENSE", Body: p.Text}},
-		})
+		texts := []text{{Name: "LICENSE", Body: p.Text}}
+		if list, ok := derived[p.Name]; ok {
+			texts = append(texts, list)
+		}
+		out = append(out, component{Name: p.Name, Version: p.Version, Licenses: ids, Texts: texts})
 	}
 	slices.SortFunc(out, func(a, b component) int {
 		return strings.Compare(a.Name+"@"+a.Version, b.Name+"@"+b.Version)
