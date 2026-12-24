@@ -455,9 +455,9 @@ func closesAt(s string, i int) bool {
 
 // dropAdjacentSeparators removes the separator a removed part (spans, sorted, already removed) left dangling: the
 // dash just before the part when the part ended the title or another dash follows it ("Song - (feat. X)", "Song -
-// (feat. X) - Remix"), or the dash just after a leading part ("(feat. X) - Song"). At the end of a bracket the
-// separator before the part goes too, there also a comma or a spaced slash: "(Remix - feat. X)", "(Remix, feat. X)"
-// and "(Remix / feat. X)" are "(Remix)" (ADR-0010 amendment of 2026-12-24). A part is leading when only
+// (feat. X) - Remix"), or the dash just after a leading part ("(feat. X) - Song"). A dash just before a part that ended
+// a bracket goes too ("(Remix - feat. X)"), and so does a comma or a spaced slash, there, at the title's end and before
+// its tails: "Song, feat. X (Live)" is "Song (Live)" (ADR-0010 amendment of 2026-12-24). A part is leading when only
 // removed text precedes it, parts and the dashes they took, so the dash after each of several leading parts goes:
 // "(feat. X) - (feat. Y) - Song" is "Song" (ADR-0010 amendment of 2026-12-20). Dashes elsewhere are the title's
 // own. The work stays linear: the bytes before the current part that are kept are a stack, a removed dash popped.
@@ -528,12 +528,17 @@ func dropAdjacentSeparators(s string, removed []bool, spans [][2]int) {
 			continue
 		}
 		l := int(kept[len(kept)-1])
-		inBracket := r < n && closesAt(s, r)
-		start, ok := dashEnding(l)
-		if !ok && inBracket && (s[l] == ',' || s[l] == '/' && (l == 0 || gap(l-1))) {
-			start, ok = l, true
+		bracket := 0 // the kind of bracket that follows
+		if r < n {
+			bracket, _ = bracketAt(s, r)
 		}
-		if ok && (r == n || rightDash || inBracket) {
+		start, ok := dashEnding(l)
+		ok = ok && (r == n || rightDash || bracket == closing)
+		// A comma or slash with nothing before it isn't a separator: a title may be "/".
+		if len(kept) > 1 && (s[l] == ',' || s[l] == '/' && gap(l-1)) {
+			start, ok = l, r == n || rightDash || bracket != 0
+		}
+		if ok {
 			remove(start, l+1)
 			for len(kept) > 0 && int(kept[len(kept)-1]) >= start {
 				kept = kept[:len(kept)-1]

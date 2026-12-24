@@ -6,7 +6,7 @@
   [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception) and
   [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser)), both implemented 2026-12-21 (`fix/a5-keys`),
   2026-12-22 (see [Amendment](#amendment-2026-12-22-known-limits-of-the-feat-parser)) and 2026-12-24 (see
-  [Amendment](#amendment-2026-12-24-a-separator-left-at-a-brackets-end))
+  [Amendment](#amendment-2026-12-24-the-separator-before-a-feat-part))
 - **Date:** 2026-12-04
 
 ## Context
@@ -212,14 +212,21 @@ Owner decision on `fix/a5-keys`' review ([the fix phase](../history/iteration-1-
 - **Changing it:** a new form found in real listens that leaks a hidden artist is a bug in the guaranteed set, fixed
   in the parser as the forms of the 2026-12-20 amendment were.
 
-## Amendment (2026-12-24): a separator left at a bracket's end
+## Amendment (2026-12-24): the separator before a feat. part
 
-Owner decision before v0.1.0 ([#106](https://github.com/tilnp/cassetta/issues/106)).
+Two owner decisions of that day, before v0.1.0 ([#106](https://github.com/tilnp/cassetta/issues/106)): first inside
+brackets, then outside them too.
 
-- **The rule:** when a removed feat. part is the last thing in a bracket, the separator just before it goes too: a spaced
-  dash, a comma or a spaced slash. "Song (Remix - feat. X)", "Song (Remix, feat. X)" and "Song (Remix / feat. X)" have
-  the key of "Song (Remix)"; they had `song (remix -)`, `song (remix,)` and `song (remix /)`. Only the one separator
-  next to the part goes, and a dash or slash attached to a word stays ("(Remix- feat. X)").
+- **The rule:** a comma or a spaced slash directly before a removed feat. part goes with it, when the title or the bracket
+  ends there or only the title's tails follow (a bracket or a dashed tail). A spaced dash also goes at the end of a
+  bracket; elsewhere the rules for dashes stay as they were.
+  - "Song, feat. X" and "Song / feat. X" have the key of "Song"; they had `song,` and `song /`.
+  - "Song, feat. X (Live)" has the key of "Song (Live)".
+  - "Song (Remix - feat. X)", "Song (Remix, feat. X)" and "Song (Remix / feat. X)" have the key of "Song (Remix)"; they had
+    `song (remix -)`, `song (remix,)` and `song (remix /)`.
+- **The title's own punctuation stays:** only the one separator next to the part goes. "Hello, Goodbye, feat. X" is
+  "Hello, Goodbye"; "Hello, (feat. X) Goodbye" keeps its comma, since text follows; a dash or slash attached to a word
+  stays ("Song/ feat. X"); so does a comma or slash with nothing before it ("/ feat. X" is the title "/").
 - **What changes:** the track title key of such titles, the title a guest sees for them, and an artist name written so,
   since all three share the parser. The artists credited from the part don't change.
 - **Still key version 1**, under the pre-v0.1.0 exception of 2026-12-20: no version bump, no recompute of stored keys;

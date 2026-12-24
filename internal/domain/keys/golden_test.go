@@ -31,9 +31,9 @@ var update = flag.Bool("update", false, "rewrite the golden table of the current
 // now key alike, were added. Re-pinned on 2026-12-20 under the pre-v0.1.0 exception (ADR-0010, amendments of that
 // day): the feat. parser's fixes from the iteration 1 review change key output without a version bump. On 2026-12-22,
 // under the same exception, rows were added for the CJK brackets (owner decision of that day); none changed. On
-// 2026-12-24, under the same exception, rows were added for a separator left at a bracket's end (#106); none changed.
+// 2026-12-24, under the same exception, rows were added for the separator before a feat. part (#106); none changed.
 var goldenSHA256 = map[int]string{
-	1: "7f79a62ecd5133a0349ecd1b95940c33b9d7869623c0e5c74d7a6a5aaa415ba3",
+	1: "0cbbf02abc46971c7f5bf4218c92aa47c88e031807622dbb728e838e32a79540",
 }
 
 type goldenRow struct {

@@ -239,9 +239,9 @@ func TestSeparatorLeftAtABracketsEnd(t *testing.T) {
 		// Not a separator on its own: a dash or slash that belongs to a word.
 		{"Song (Remix- feat. X)", "song (remix-)", x, "Song (Remix-)"},
 		{"Song (Remix/ feat. X)", "song (remix/)", x, "Song (Remix/)"},
-		// A closing bracket that closes nothing, right after a separator that starts the title.
-		{"/ feat. X)", ")", x, ")"},
-		{", feat. X)", ")", x, ")"},
+		// A closing bracket that closes nothing; the comma or slash is the whole title, not a separator.
+		{"/ feat. X)", "/)", x, "/)"},
+		{", feat. X)", ",)", x, ",)"},
 		// Text after the part keeps the separator.
 		{"Song (Remix, (feat. X) Live)", "song (remix, live)", x, "Song (Remix, Live)"},
 	}
@@ -254,6 +254,58 @@ func TestSeparatorLeftAtABracketsEnd(t *testing.T) {
 	for _, in := range []string{"Alpha (Band - feat. Hush)", "Alpha (Band, feat. Hush)"} {
 		if rest, feats, _ := keys.NameFeats(in); rest != "Alpha (Band)" || !slices.Equal(feats, []string{"Hush"}) {
 			t.Errorf("NameFeats(%q) = %q, %q; want Alpha (Band), [Hush]", in, rest, feats)
+		}
+	}
+}
+
+// Outside brackets a comma or a spaced slash right before a removed part goes too, when the title ends there or only its
+// tails follow (#106; ADR-0010 amendment of 2026-12-24). Punctuation that isn't next to the part is the title's own.
+func TestCommaOrSlashBeforeAFeat(t *testing.T) {
+	x := []string{"X"}
+	cases := []struct {
+		in, key string
+		feats   []string
+		shown   string
+	}{
+		{"Song, feat. X", "song", x, "Song"},
+		{"Song / feat. X", "song", x, "Song"},
+		{"Song, (feat. X)", "song", x, "Song"},
+		{"Song / [ft. X]", "song", x, "Song"},
+		{"Song , feat. X", "song", x, "Song"},
+		{"Song, (feat. X) (feat. Y)", "song", []string{"X", "Y"}, "Song"},
+		// Before the title's tails.
+		{"Song, feat. X (Live)", "song (live)", x, "Song (Live)"},
+		{"Song / feat. X [Live]", "song (live)", x, "Song [Live]"},
+		{"Song, feat. X - Live", "song (live)", x, "Song - Live"},
+		{"Song / (feat. X) - Live", "song (live)", x, "Song - Live"},
+		// The title's own punctuation.
+		{"Hello, Goodbye", "hello, goodbye", nil, "Hello, Goodbye"},
+		{"Hello, Goodbye (feat. X)", "hello, goodbye", x, "Hello, Goodbye"},
+		{"Hello, Goodbye, feat. X", "hello, goodbye", x, "Hello, Goodbye"},
+		{"Black / White feat. X", "black / white", x, "Black / White"},
+		{"Black / White / feat. X", "black / white", x, "Black / White"},
+		{"Black/White, feat. X", "black/white", x, "Black/White"},
+		{"Hello, (feat. X) Goodbye", "hello, goodbye", x, "Hello, Goodbye"},
+		{"Black / (feat. X) White", "black / white", x, "Black / White"},
+		{"(feat. X) Hello, Goodbye", "hello, goodbye", x, "Hello, Goodbye"},
+		{"Song,", "song,", nil, "Song,"},
+		{"Song/ feat. X", "song/", x, "Song/"},
+		{"Hello, Goodbye (A, B feat. X)", "hello, goodbye (a, b)", x, "Hello, Goodbye (A, B)"},
+		// The comma or slash is all there is of the title.
+		{"/ feat. X", "/", x, "/"},
+		{", (feat. X)", ",", x, ","},
+	}
+	for _, c := range cases {
+		checkTrack(t, []trackCase{{in: c.in, key: c.key, feats: c.feats}})
+		if got := keys.WithoutFeats(c.in); got != c.shown {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", c.in, got, c.shown)
+		}
+	}
+	for in, want := range map[string]string{
+		"Alpha, feat. Hush": "Alpha", "Alpha / feat. Hush": "Alpha", "Alpha, Beta, feat. Hush": "Alpha, Beta",
+	} {
+		if rest, feats, _ := keys.NameFeats(in); rest != want || !slices.Equal(feats, []string{"Hush"}) {
+			t.Errorf("NameFeats(%q) = %q, %q; want %q, [Hush]", in, rest, feats, want)
 		}
 	}
 }
