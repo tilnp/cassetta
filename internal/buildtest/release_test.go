@@ -207,3 +207,42 @@ func TestReleaseGuardPasses(t *testing.T) {
 		}
 	}
 }
+
+// TestReleaseNotes: the notes are the version's section without its heading. A link into the repository would point nowhere on
+// GitHub's release page, so it becomes one to the file at the tag; other links stay.
+func TestReleaseNotes(t *testing.T) {
+	unreleased := strings.Replace(changelog, "## [1.2.3] - 2026-12-24", "## [1.2.1] - 2026-11-01", 1)
+	const file = "https://github.com/tilnp/cassetta/blob/"
+	for name, c := range map[string]struct{ changelog, tag, want string }{
+		"a release": {changelog, "v1.2.3", "### Added\n\n- A thing, see [running](" + file + "v1.2.3/docs/deploy.md) and [SemVer](https://semver.org/).\n\n" +
+			"### Fixed\n\n- Another, [below](#changelog).\n"},
+		"the last section":                 {changelog, "v1.2.2", "- Old.\n"},
+		"an rc of a section that is there": {changelog, "v1.2.2-rc.1", "- Old.\n"},
+		"an rc of what isn't released": {
+			unreleased, "v1.2.3-rc.1",
+			"- Not in a release yet, see [using](" + file + "v1.2.3-rc.1/docs/usage.md#first-run).\n",
+		},
+		"more links": {
+			"## [1.2.3] - 2026-12-24\n\n[a](x.md), [b](./y/z.md), ![c](docs/images/c.png), [d](mailto:a@example.invalid), [e](//example.invalid/f).\n", "v1.2.3",
+			"[a](" + file + "v1.2.3/x.md), [b](" + file + "v1.2.3/./y/z.md), ![c](" + file + "v1.2.3/docs/images/c.png), [d](mailto:a@example.invalid), [e](//example.invalid/f).\n",
+		},
+	} {
+		r := newRelease(t, c.changelog)
+		if out, errs, ok := r.run(t, "notes", c.tag); !ok || out != c.want {
+			t.Errorf("%s: %v\n%s\nwant\n%s\n%s", name, ok, out, c.want, errs)
+		}
+	}
+	r := newRelease(t, changelog)
+	if out, errs, ok := r.run(t, "notes", "v1.2.4"); ok || out != "" || !strings.Contains(errs, "has no section") {
+		t.Errorf("no section: %v, %q, %q", ok, out, errs)
+	}
+}
+
+// TestReleaseNotesOfThisRepository: the changelog as it is gives the next rc its notes.
+func TestReleaseNotesOfThisRepository(t *testing.T) {
+	r := newRelease(t, readRepoFile(t, "CHANGELOG.md"))
+	out, errs, ok := r.run(t, "notes", "v0.1.0-rc.1")
+	if !ok || !strings.Contains(out, "### Added") || strings.Contains(out, "](docs/") {
+		t.Errorf("%v, %q, %q", ok, out, errs)
+	}
+}
