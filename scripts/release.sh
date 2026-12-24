@@ -2,6 +2,7 @@
 # The steps of a release (ADR-0032). .github/workflows/release.yml calls one in each of its jobs; docs/releasing.md says how a
 # release is made. Results go to stdout, messages to stderr.
 #   release.sh guard TAG    check that TAG may be released; print version, prerelease and image_tags as name=value
+#   release.sh notes TAG    print the release notes: TAG's section of CHANGELOG.md
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -76,6 +77,14 @@ check_unpublished() {
   [[ "$answer" == *"(HTTP 404)"* ]] || fail "can't tell whether $tag is published: $answer"
 }
 
+# notes: without the blank lines around them. A relative link becomes one to the file at the tag: its target has no scheme
+# (a colon) and starts with neither "#" nor "/".
+notes() {
+  notes_section
+  section "$name" | awk 'NF { for (; blank > 0; blank--) if (printed) print ""; blank = 0; print; printed = 1; next } { blank++ }' |
+    sed -E "s@\\]\\(([^]():#/][^]():]*)\\)@](https://github.com/$repo/blob/$tag/\\1)@g"
+}
+
 [ $# -ge 2 ] || usage
 command=$1 tag=$2
 parse "$tag" || fail "not a release tag (vX.Y.Z or vX.Y.Z-rc.N): $(printf '%q' "$tag")"
@@ -90,5 +99,6 @@ case "$command $#" in
     check_unpublished
     printf 'version=%s\nprerelease=%s\nimage_tags=%s\n' "$version" "$prerelease" "$image_tags"
     ;;
+  "notes 2") notes ;;
   *) usage ;;
 esac
