@@ -59,7 +59,8 @@ signs you out. The only exception is `http://localhost` in Chrome and Firefox. S
 
 5. Open Cassetta through your proxy's HTTPS address, sign in and follow [the first run](usage.md#first-run).
 
-A named volume starts out writable for the image's user. A host directory in its place must be writable by UID 65532. The database
+A named volume starts out writable for the image's user. A host directory in its place must be writable by UID 65532; in every command
+on this page, put its path in place of `cassetta-data`. The database
 must be on a local disk, not on a network share.
 
 ## Compose, behind Nginx Proxy Manager
@@ -298,20 +299,25 @@ docker exec cassetta /cassetta check
 
 ## Backups
 
-Cassetta can't make backups itself yet; that is planned. Until then, copy the database **with Cassetta stopped**: steps 1 and 2 of
+Cassetta can't make backups itself yet; that is planned. Until then, copy the database **with Cassetta stopped**: `docker stop cassetta`, step 2 of
 [Upgrading](#upgrading), then `docker start cassetta`. A copy made while it runs can be useless.
 
-The copy holds everything: your listens, settings and sessions. Keep it as private as the server. To put one back, follow
-[Going back to an older version](#going-back-to-an-older-version), with the version you have now or a newer one in step 3.
+The copy holds everything: your listens, settings and sessions. Keep it as private as the server. To put one back, follow steps 2 to 4
+of [Going back to an older version](#going-back-to-an-older-version), with Cassetta stopped and removed. This also works on a new server, whose volume is
+still empty. In step 3, start the version the copy is from or a newer one.
 
 ## Upgrading
 
 A new version may change the database's schema. It does so by itself when it starts, and there is no way back other than
 the data from before. So **copy the database first, with Cassetta stopped**:
 
-1. Stop Cassetta:
+1. Keep the version you have under a second name, so that you can go back. Then get the new one, in your clone of the repository, and
+   stop Cassetta:
 
    ```bash
+   docker tag cassetta cassetta:before
+   git pull
+   docker build -t cassetta .
    docker stop cassetta
    ```
 
@@ -331,13 +337,13 @@ the data from before. So **copy the database first, with Cassetta stopped**:
      echo "copy complete"'
    ```
 
-3. Start the new version on the same volume, with the same settings as before. With Compose, change `image:` in `compose.yaml` to
-   the new version and run `docker compose up -d` instead.
+3. Start the new version on the same volume, with the same settings as before. With Compose, run
+   `docker compose up -d` instead.
 
    ```bash
    docker rm cassetta
    docker run -d --name cassetta --restart unless-stopped -p 127.0.0.1:8080:8080 \
-     -v cassetta-data:/data --env-file cassetta.env cassetta:v0.2.0
+     -v cassetta-data:/data --env-file cassetta.env cassetta
    ```
 
 4. Check that it is ready: `docker ps` shows the container as `healthy`.
@@ -371,17 +377,17 @@ No setting overrides this. Either run the newer version again, or put the copy f
    ```bash
    docker run --rm -v cassetta-data:/data -v "$backup":/backup:ro busybox sh -c '
      test -s /backup/cassetta.db && mkdir /data/cassetta-newer &&
-     mv /data/cassetta.db* /data/cassetta-newer/ &&
+     if [ -e /data/cassetta.db ]; then mv /data/cassetta.db* /data/cassetta-newer/; fi &&
      cp -a /backup/cassetta.db* /data/ &&
-     chown 65532:65532 /data/cassetta.db* &&
+     chown 65532:65532 /data /data/cassetta.db* &&
      echo "copy restored"'
    ```
 
-3. Start the old version (with Compose, change `image:` back and run `docker compose up -d` instead):
+3. Start the old version (with Compose, change `image: cassetta` to `image: cassetta:before` and run `docker compose up -d` instead):
 
    ```bash
    docker run -d --name cassetta --restart unless-stopped -p 127.0.0.1:8080:8080 \
-     -v cassetta-data:/data --env-file cassetta.env cassetta:v0.1.0
+     -v cassetta-data:/data --env-file cassetta.env cassetta:before
    ```
 
 4. Once `docker ps` shows it as `healthy` and your statistics are there, delete the newer database:
