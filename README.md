@@ -129,7 +129,7 @@ before an upgrade, as [docs/deploy.md](docs/deploy.md) shows.
 Health endpoints: `/livez` (the process is up) and `/readyz` (the database answers, its migrations match the binary
 and that rebuild is done; ListenBrainz is never checked), both suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
 image's Docker HEALTHCHECK uses it. `cassetta check` verifies the database's invariants (in the container:
-`docker exec <container> /cassetta check`). Deployment scripts are personal and not part of this repository.
+`docker exec <container> /cassetta check`).
 
 ### Importing a ListenBrainz export
 

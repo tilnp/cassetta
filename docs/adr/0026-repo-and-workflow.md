@@ -1,7 +1,7 @@
 # 0026. Repository and workflow
 
 - **Status:** Accepted (amended 2026-12-05: rebase merge; 2026-12-07: no large or binary files, branch rewrites on
-  instruction; 2026-12-20: a milestone over 80 commits is split into several PRs; 2026-12-23: tracking in GitHub issues)
+  instruction; 2026-12-20: a milestone over 80 commits is split into several PRs; 2026-12-23: tracking in GitHub issues, screenshots; 2026-12-24: examples of a deployment are documentation)
 - **Date:** 2026-12-04
 
 ## Context
@@ -15,8 +15,9 @@ no CI. Deployment setups are personal.
   hook in `.githooks/` (enable with `make hooks`).
 - **No large or binary files** (amended 2026-12-07, after build output was committed): the pre-commit hook rejects a
   staged file over 1 MiB or with a NUL byte, and says how to untrack it; deletions always pass. The binary allowlist
-  in the hook holds only the tz database ADR-0014 embeds (`internal/domain/time/zoneinfo.zip`); the size limit has
-  none. Build output goes to the gitignored `bin/`.
+  in the hook holds only the tz database ADR-0014 embeds (`internal/domain/time/zoneinfo.zip`) and the docs' screenshots
+  (amended 2026-12-23): PNG files directly in `docs/images/`, made with `make screenshots` from made-up data only. The size
+  limit has no exception. Build output goes to the gitignored `bin/`.
 - **Branches:** one per milestone (`chore/m0-foundations`, `feat/m1-walking-skeleton`, …), never work on `main`.
   `main` is never rewritten. An unmerged feature branch may be rewritten only on the owner's explicit instruction
   (amended 2026-12-07), and pushed with `git push --force-with-lease`; otherwise pushed history is never rewritten
@@ -41,7 +42,8 @@ no CI. Deployment setups are personal.
   slices of the current one and links to the issues. Finished milestones are in `docs/history/`. What must not be public is
   not filed (ADR-0023).
 - **Local-only files** live in the gitignored `local/` folder: the working plan, machine notes, deploy scripts and
-  deploy examples (everyone has their own deploy setup, so none is committed). Secrets live in `.env` (gitignored);
+  other personal setups. Docker, compose and reverse proxy examples are documentation (`docs/deploy.md`), with placeholders
+  only (amended 2026-12-24; before, no example was committed). Secrets live in `.env` (gitignored);
   `.env.example` is committed with placeholders.
 - **No references to the private predecessor project** in tracked files: decisions are justified here on their own
   terms. `make refcheck` (part of `make check`) and the pre-commit hook enforce it.
