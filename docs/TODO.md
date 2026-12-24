@@ -251,9 +251,9 @@ Tests are in `internal/buildtest` unless another place is named.
         `go.mod`'s and `package.json`'s.
   - [x] 2b. amd64 and arm64, cross-compiled without emulation. Test: the same; done when a local arm64 build holds an arm64 binary.
   - [x] 2c. OCI labels. Test: the same.
-- [ ] 3. `docker-test.sh`, test `dockertest_test.go`:
+- [x] 3. `docker-test.sh`, test `dockertest_test.go`:
   - [x] 3a. `DOCKER_TEST_IMAGE`, a tag or a digest, is tested instead of a new build.
-  - [ ] 3b. The image's architecture is the machine's and its binary's; the version label is what `cassetta version` prints.
+  - [x] 3b. The image's architecture is the machine's and its binary's; the version label is what `cassetta version` prints.
 - [ ] 4. `scripts/release.sh`, test `release_test.go`, also on bash 3.2:
   - [ ] 4a. `guard`: only `vX.Y.Z` and `vX.Y.Z-rc.N`; the version and the image tags that follow from it.
   - [ ] 4b. `guard`: the tag is on `main`, higher than every other, has a CHANGELOG section and isn't published yet.
