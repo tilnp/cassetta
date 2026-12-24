@@ -300,7 +300,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
 - [x] 2. Visibility checklist, over every branch, PR ref and dropped commit, the texts of issues and PRs with their old versions, and the Actions logs
       and artifacts: no secret, no personal data, no trace of the predecessor project; screenshots show demo data; every held-back weakness has a fix
       or a decision; no open finding describes a weakness that a guest can exploit. Done when each line has a result, in the issue.
-- [ ] 3. The sentence on the settings page goes ([#45](https://github.com/tilnp/cassetta/issues/45)). Test: `SettingsPage.test.tsx`.
+- [x] 3. The sentence on the settings page goes ([#45](https://github.com/tilnp/cassetta/issues/45)). Test: `SettingsPage.test.tsx`.
 - [ ] 4. The fixed sleeps in tests become real signals ([#116](https://github.com/tilnp/cassetta/issues/116)). Done when each test passes 200 of 200 runs under load.
   - [ ] 4a. The upload that waits for the job lock (`cmd/cassetta/import_test.go`).
   - [ ] 4b. The body being received, and the sign-out that waits (`cmd/cassetta/session_test.go`).
