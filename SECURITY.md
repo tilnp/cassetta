@@ -11,7 +11,7 @@ advisory if you like.
 
 ## Supported versions
 
-Nothing is released yet. Until v0.1.0, only the newest commit on `main` gets fixes; after that, the newest release.
+Only the newest release gets fixes. They come as a new version: older ones get no patches.
 
 ## What counts
 
