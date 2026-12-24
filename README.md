@@ -33,7 +33,7 @@ tracks. [docs/TODO.md](docs/TODO.md) has the details.
 
 ## Quick start
 
-This runs Cassetta on your own computer, to try it. You need git and Docker. To put it on a server, follow [docs/deploy.md](docs/deploy.md) instead.
+This runs Cassetta on your own computer, to try it. You need git and Docker 25 or newer. To put it on a server, follow [docs/deploy.md](docs/deploy.md) instead.
 
 1. Build the image:
 

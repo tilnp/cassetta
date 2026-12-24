@@ -16,7 +16,7 @@ One Docker image, one volume, no other service. This page is for the person who 
 ## Before you start
 
 You need Docker, and for access over the internet a domain and a reverse proxy that does HTTPS. Until images are published,
-build the image from a clone of the repository:
+build the image from a clone of the repository, which needs Docker 25 or newer:
 
 ```bash
 docker build -t cassetta .

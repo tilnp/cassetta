@@ -76,6 +76,7 @@ Node versions, which change in several files together.
 
 ## Consequences
 
+- Building the image needs Docker 25 or newer: without a `# syntax` image, Docker's own frontend has to know `HEALTHCHECK --start-interval`.
 - A release costs one tag, but nothing is published if any step before `tag` fails.
 - Pins go stale: without the monthly updates the base images miss their fixes. [releasing.md](../releasing.md)
   says how to update them by hand.

@@ -14,7 +14,7 @@ You need:
 - a C compiler (gcc or clang), for the race detector in the tests
 - Node.js 24 with npm
 - GNU make and git
-- Docker, only for `make docker-test`
+- Docker 25 or newer, only for `make docker-test`
 
 ```bash
 git clone https://github.com/tilnp/cassetta.git
