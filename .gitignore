@@ -1,6 +1,7 @@
 # Local-only material: plans, machine notes, deploy setups, spikes. Never committed.
 /local/
 .env
+cassetta.env
 *.env.local
 # Personal Claude Code settings (hooks, permissions); .claude/settings.json is the shared one.
 /.claude/settings.local.json
