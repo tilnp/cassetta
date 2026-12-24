@@ -42,3 +42,16 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s -
   CMD ["/cassetta", "healthcheck"]
 ENTRYPOINT ["/cassetta"]
 CMD ["serve"]
+# Last, so that another version or commit leaves the layers above as they are. A release passes all three (ADR-0032).
+ARG VERSION=dev
+ARG REVISION=
+ARG CREATED=
+LABEL org.opencontainers.image.title="Cassetta" \
+      org.opencontainers.image.description="Self-hosted listening statistics for one ListenBrainz user" \
+      org.opencontainers.image.url="https://github.com/tilnp/cassetta" \
+      org.opencontainers.image.source="https://github.com/tilnp/cassetta" \
+      org.opencontainers.image.documentation="https://github.com/tilnp/cassetta/blob/main/docs/deploy.md" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.created="${CREATED}"

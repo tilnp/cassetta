@@ -167,7 +167,8 @@ screenshots: e2e-bin $(E2E_DEPS) ## Write docs/images: the README's screenshots,
 	cd $(E2E) && E2E_BROWSER=chromium E2E_DEMO_EXPORT=../bin/demo-export.zip npx playwright test -c playwright.screenshots.config.ts
 
 docker: ## Build the Docker image cassetta:dev
-	docker build --build-arg VERSION=dev -t cassetta:dev .
+	docker build --build-arg VERSION=dev --build-arg REVISION="$$(git rev-parse HEAD)" \
+	  --build-arg CREATED="$$(git log -1 --format=%cI)" -t cassetta:dev .
 
 # The git hooks and scripts run on bash 3.2, macOS's default (owner decision, 2026-12-22): their tests, as a static
 # binary, in a container whose bash is 3.2. Built for the container, not for the host, which may be macOS.
