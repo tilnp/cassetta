@@ -6,6 +6,7 @@ One Docker image, one volume, no other service. This page is for the person who 
 - [Before you start](#before-you-start)
 - [Docker](#docker)
 - [Compose, behind Nginx Proxy Manager](#compose-behind-nginx-proxy-manager)
+- [Another reverse proxy](#another-reverse-proxy)
 - [Settings](#settings)
 - [Health checks](#health-checks)
 - [Upgrading](#upgrading)
@@ -119,6 +120,135 @@ volumes:
 ```bash
 docker compose up -d
 ```
+
+### Limit sign-in attempts at the proxy
+
+Cassetta slows down repeated sign-ins by itself. A limit at the proxy also keeps a flood of them away from it. Add it before the
+proxy host below, which uses it. Save this as `login-limit.conf`:
+
+```nginx
+# Sign-ins only: an empty key isn't counted.
+map $request_method $cassetta_login {
+  default "";
+  POST $binary_remote_addr;
+}
+limit_req_zone $cassetta_login zone=cassetta_login:1m rate=10r/m;
+```
+
+Put it into the proxy's configuration, and let the proxy check and load it:
+
+```bash
+docker compose exec -T proxy sh -c 'mkdir -p /data/nginx/custom && cat > /data/nginx/custom/http_top.conf' < login-limit.conf
+docker compose exec proxy nginx -t
+docker compose exec proxy nginx -s reload
+```
+
+### The proxy host
+
+1. Open the proxy's admin page at `http://127.0.0.1:81` and create its admin account. For a server without a browser, forward the port
+   first: `ssh -L 8181:127.0.0.1:81 you@server`, then open `http://127.0.0.1:8181`.
+2. **Certificates › Add Certificate:** "Let's Encrypt via HTTP" gets a certificate for a domain that points to this server, with port 80
+   reachable from the internet. "Custom Certificate" takes your own.
+3. **Hosts › Proxy Hosts › Add Proxy Host**, on the Details tab: your domain in Domain Names, Scheme `http`, Forward Hostname / IP
+   `cassetta`, Forward Port `8080`.
+4. **SSL** tab: choose the certificate and turn on Force SSL and HTTP/2 Support.
+5. **The gear icon** (Custom Nginx Configuration): paste this, then Save.
+
+```nginx
+# Pass uploads on as they arrive. 1 GiB is Cassetta's own limit for an import.
+client_max_body_size 1g;
+proxy_request_buffering off;
+
+# Believe the connection's own address, not an X-Real-IP header from a private network.
+set_real_ip_from 127.0.0.1;
+
+location = /api/session {
+  limit_req zone=cassetta_login burst=5 nodelay;
+  limit_req_status 429;
+  include conf.d/include/proxy.conf;
+}
+```
+
+6. Open `https://` and your domain, sign in and follow [the first run](usage.md#first-run).
+
+What the last step's settings are for:
+
+- **Uploads:** without `proxy_request_buffering off`, the proxy stores each upload on its own disk before Cassetta sees any of it.
+- **Whose address it is:** Nginx Proxy Manager believes an `X-Real-IP` header from any private address. Someone on your network could then
+  pose as another client and get around the limits. `set_real_ip_from 127.0.0.1` stops that. If another proxy or a CDN stands in front of
+  this one, all visitors seem to have its address; name its addresses there instead, as its documentation says.
+- **The limit:** 10 sign-ins a minute from one address, and up to 5 more at once. After that the proxy answers 429. Reading and signing out
+  aren't limited.
+
+The limits count per address. If Docker hides your visitors' addresses, they all share one; the end of
+`docker compose exec proxy tail /data/logs/proxy-host-1_access.log` shows which address the proxy sees.
+
+A limit per address doesn't stop a flood from many addresses. It can keep you from signing in while it lasts; whoever is signed in
+already isn't affected. **If you only sign in from your own network,** let the proxy refuse sign-ins from anywhere else. Guests can still read. Use
+your network's range in this block, in place of the `location` block above:
+
+```nginx
+location = /api/session {
+  limit_req zone=cassetta_login burst=5 nodelay;
+  limit_req_status 429;
+  include conf.d/include/proxy.conf;
+  limit_except GET {
+    allow 192.168.0.0/16;
+    deny all;
+  }
+}
+```
+
+## Another reverse proxy
+
+Any proxy works if it does this:
+
+- **HTTPS** for visitors, plain HTTP to Cassetta.
+- **The `Host` header** is passed on unchanged: Cassetta compares it with a request's `Origin`.
+- **`X-Forwarded-For`** names the client, and `CASSETTA_TRUSTED_PROXIES` names the proxy's address as Cassetta sees it. Without it, all
+  visitors share one sign-in wait. Trust the single address (`/32`), not a whole network.
+- **Bodies up to 1 GiB** are allowed, or your export's size, and passed on as they arrive.
+- **`POST /api/session`** has a rate limit.
+
+For nginx on the same machine as the container from [Docker](#docker):
+
+```nginx
+map $request_method $cassetta_login {
+  default "";
+  POST $binary_remote_addr;
+}
+limit_req_zone $cassetta_login zone=cassetta_login:1m rate=10r/m;
+
+server {
+  listen 443 ssl;
+  server_name cassetta.example.org;
+  ssl_certificate /etc/nginx/cert.pem;
+  ssl_certificate_key /etc/nginx/key.pem;
+
+  client_max_body_size 1g;
+  proxy_request_buffering off;
+  proxy_http_version 1.1;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $remote_addr;
+
+  location / {
+    proxy_pass http://127.0.0.1:8080;
+  }
+  location = /api/session {
+    limit_req zone=cassetta_login burst=5 nodelay;
+    limit_req_status 429;
+    proxy_pass http://127.0.0.1:8080;
+  }
+}
+```
+
+Cassetta then sees Docker's gateway as the proxy. This prints the line for `cassetta.env`:
+
+```bash
+docker network inspect bridge -f 'CASSETTA_TRUSTED_PROXIES={{(index .IPAM.Config 0).Gateway}}/32'
+```
+
+Trust the gateway only while the port is published on 127.0.0.1, as above. Otherwise visitors can come through it too, and name any address.
 
 ## Settings
 
