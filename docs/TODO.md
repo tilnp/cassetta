@@ -260,10 +260,10 @@ Tests are in `internal/buildtest` unless another place is named.
   - [x] 4c. `notes`: the section, its relative links made absolute.
   - [x] 4d. `tag`: the tested digest gets the image tags; an exact tag never moves.
   - [x] 4e. `publish`: the GitHub Release; an rc is a prerelease.
-- [ ] 5. Rules:
+- [x] 5. Rules:
   - [x] 5a. For workflows: actions pinned by full SHA, read-only by default, never `pull_request_target`, no expression in a script, no
         stored credentials, hosted runners, timeouts. Test: `workflows_test.go`, each rule with an example it refuses.
-  - [ ] 5b. Dependabot for the actions and base images. Test: the same.
+  - [x] 5b. Dependabot for the actions and base images. Test: the same.
 - [ ] 6. `release.yml` on `v*` tags. It first runs in part 6.
   - [ ] 6a. One job per privilege: guard, build and push by digest, test that digest on both architectures, tag, publish. Test:
         `workflows_test.go`.
