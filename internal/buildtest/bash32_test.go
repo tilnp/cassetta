@@ -61,7 +61,7 @@ func TestShellScriptsUseBash32(t *testing.T) {
 			}
 		}
 	}
-	if files < 4 { // commit-msg, pre-commit, pre-push, docker-test.sh
-		t.Errorf("%d scripts checked, want at least 4", files)
+	if files < 5 { // commit-msg, pre-commit, pre-push, docker-test.sh, release.sh
+		t.Errorf("%d scripts checked, want at least 5", files)
 	}
 }

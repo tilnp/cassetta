@@ -178,7 +178,7 @@ hooks-bash32: ## Run the hook and script tests on bash 3.2 (needs Docker)
 	  CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go test -c -o bin/buildtest.test ./internal/buildtest
 	docker build --quiet -t cassetta:bash32 - < scripts/bash32.Dockerfile >/dev/null
 	docker run --rm --init -v "$(CURDIR)":/src:ro -w /src/internal/buildtest cassetta:bash32 \
-	  /src/bin/buildtest.test -test.run '^Test(PreCommit|PrePush|DockerTest)'
+	  /src/bin/buildtest.test -test.run '^Test(PreCommit|PrePush|DockerTest|Release)'
 
 docker-test: $(E2E_DEPS) hooks-bash32 ## Build the image and check it: non-root, static, license files, HEALTHCHECK, healthy on an empty /data, the Playwright smoke; the hook tests on bash 3.2; DOCKER_TEST_IMAGE=<tag or digest>: check that image instead (needs Docker)
 	scripts/docker-test.sh
