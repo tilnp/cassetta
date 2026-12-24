@@ -80,53 +80,10 @@ To remove it all again, with its data: `docker rm -f cassetta`, then `docker vol
 | How it is built | [docs/architecture.md](docs/architecture.md), [docs/schema.md](docs/schema.md), [docs/design.md](docs/design.md), the [decisions](docs/adr/README.md) |
 | What is done and what comes next | [docs/TODO.md](docs/TODO.md), [how iteration 1 was built](docs/history/README.md) |
 
-## Requirements
+## Contributing and security
 
-- Go 1.27 (the `toolchain` line in `go.mod` makes the `go` command fetch 1.27.5, which fixes GO-2026-6859 and
-  GO-2026-7037 to GO-2026-7052), plus a C compiler (gcc or clang) for the race detector in `make check`
-- Node.js 24 and npm
-- Playwright's Chromium for the end-to-end tests: `make` installs it on first use (`npx playwright install chromium`);
-  a fresh Linux may also need its system libraries (`cd e2e && npx playwright install-deps chromium`). `make e2e-browsers`
-  installs Firefox and WebKit too (their libraries: `npx playwright install-deps firefox webkit`)
-- GNU make, git
-- Docker (for the image)
-
-## Development
-
-```bash
-git clone git@github.com:tilnp/cassetta.git && cd cassetta
-make hooks      # use the repo's git hooks: pre-commit checks (no file over 1 MiB or binary), Conventional Commit messages, make check before a push (on a clean checkout of each pushed ref's tip; a failed run's log is kept in ~/.cache/cassetta/logs)
-make check      # everything that must pass before a push (the pre-push hook runs it and blocks a failing push)
-```
-
-| Command | What it does |
-|---|---|
-| `make check` | Reference check, format-character check (`cfcheck`: no raw format character in any file, no raw combining mark or format character in a Go literal), stale sqlc code (`sqlc-check`), Go format/lint/tests (with `-race`)/`govulncheck`, web format/lint/typecheck/tests/`npm audit`, e2e format/typecheck, its helpers' unit tests and `make e2e` |
-| `make test` | Go and web tests |
-| `make e2e` | Build `bin/cassetta-e2e` (`-tags e2e`) and run the Playwright + axe tests in `e2e/` against it in Chromium (part of `make check`); its servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, and get none of the caller's `CASSETTA_*` variables |
-| `make e2e-browsers` | The same tests in Firefox and in WebKit (it installs both browsers); run before every PR, not part of `make check`. One browser alone: `make e2e-bin`, then `cd e2e && E2E_BROWSER=firefox npx playwright test` |
-| `make fmt` | Format Go (gofumpt, goimports) and web files (Prettier) in place |
-| `make build` | Web bundle and a static binary in `bin/cassetta` |
-| `make go-build` | Compile every Go package; executables go into `bin/` (a bare `go build ./cmd/...` at the root would write `./cassetta`) |
-| `make docker-test` | Build the Docker image and check it, and `make hooks-bash32`; needs Docker, run before every PR |
-| `make hooks-bash32` | Run the git hooks' and scripts' tests on bash 3.2, macOS's default (needs Docker) |
-| `make gen` | Regenerate the Go server code and the web client's types (`web/src/api/schema.d.ts`) from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc), copy the Go toolchain's tzdata (`make tzdata`) and write `THIRD_PARTY_NOTICES` (`make notices`, after every dependency change); commit the result (a test and `make check` fail while it is stale, e.g. after a Go toolchain update) |
-| `make bench` | Benchmarks at 1M synthetic listens (`internal/bench`): ingest throughput (fails below 10,000 listens/s), bulk operations, and an export's import (fails over 64 MiB of Go heap), also of the largest one the limits allow (4 GiB; skipped without 12 GiB of free disk space); takes minutes, numbers in ADR-0013 and ADR-0018 |
-| `make help` | All targets |
-| `cd web && npm run dev` | Vite dev server for the frontend |
-| `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta serve` | Run the server locally (stops gracefully on SIGTERM or Ctrl-C) |
-| `CASSETTA_DATA_DIR=$PWD/data go run ./cmd/cassetta check` | Verify the database's invariants ([schema.md](docs/schema.md#invariants-cassetta-check-from-m3)): exit 0 none broken, 1 broken; prints invariant names and row ids only; reads only, never migrates |
-
-The binary embeds the built frontend (`web/dist`, through the Go package in `web/`), so the Go make targets run
-`npm run build` first when `web/` changed. Go tooling outside `make` (an editor, `go test` by hand) needs it built once:
-`make web/dist/index.html`.
-
-Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc) are pinned in `tools/go.mod` and run with
-`go tool -modfile=tools/go.mod <tool>`; nothing needs installing globally. Web dependencies are pinned exactly in
-`web/package-lock.json`; `make` runs `npm ci` when the lockfile changes.
-
-Workflow: one branch per milestone, Conventional Commits, `make check` before every push, one pull request per
-milestone. There is no CI; `make check` is the gate. See [ADR-0026](docs/adr/0026-repo-and-workflow.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the setup and how changes get in, [docs/testing.md](docs/testing.md) the tests. Report a weakness as
+[SECURITY.md](SECURITY.md) says, not in an issue. [CHANGELOG.md](CHANGELOG.md) lists what changed.
 
 ## License
 

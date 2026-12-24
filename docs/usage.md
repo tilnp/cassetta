@@ -99,7 +99,7 @@ The server enforces these rules, not only the pages. Guests never see a hidden a
 of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release".
 
 Turning off Day doesn't make single days secret: they can be worked out by comparing other periods. This is a
-known limit ([ADR-0012](adr/0012-hidden-vs-excluded.md)).
+[known limit](../SECURITY.md#known-limits).
 
 **To keep your statistics to yourself,** clear every period and the heatmap there. Guests then read that the owner hasn't made any
 statistics public.
