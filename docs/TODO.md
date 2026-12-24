@@ -247,7 +247,7 @@ Tests are in `internal/buildtest` unless another place is named.
 - [x] 1. ADR-0032 (releases, CI, supply-chain rules), digest; ADR-0026 and CLAUDE.md: the draft PR, tags are asked for. Done when every
       rule can be checked against the code.
 - [ ] 2. The image:
-  - [ ] 2a. Base images pinned by digest, no moving Dockerfile frontend. Test: `dockerfile_test.go`, also that the Go and Node versions are
+  - [x] 2a. Base images pinned by digest, no moving Dockerfile frontend. Test: `dockerfile_test.go`, also that the Go and Node versions are
         `go.mod`'s and `package.json`'s.
   - [ ] 2b. amd64 and arm64, cross-compiled without emulation. Test: the same; done when a local arm64 build holds an arm64 binary.
   - [ ] 2c. OCI labels. Test: the same.
