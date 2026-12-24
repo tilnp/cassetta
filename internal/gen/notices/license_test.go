@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -77,6 +78,19 @@ func TestClassifyRefuses(t *testing.T) {
 			"Use on Mondays needs a fee.\n\nTHE SOFTWARE IS PROVIDED", 1),
 		"BSD without nuclear use": readLicense(t, "BSD-3-Clause") +
 			"\nThis software is not designed, licensed or intended for use in a nuclear facility.",
+		"BSD without military use": readLicense(t, "BSD-3-Clause") +
+			"\nThis software is not designed, licensed or intended for use in any military facility.",
+		"a condition after MIT":    mit + "\nThe Software must not be used on Mondays.",
+		"a condition before MIT":   "Use on Mondays is prohibited.\n" + mit,
+		"a condition after Apache": readLicense(t, "Apache-2.0") + "\nYou may not use it on Mondays.",
+		"a condition inside Apache": strings.Replace(readLicense(t, "Apache-2.0"), "3. Grant of Patent",
+			"You give the author a cake for every copy that you make.\n\n3. Grant of Patent", 1),
+		"a condition at Apache's end": strings.Replace(readLicense(t, "Apache-2.0"), "END OF TERMS",
+			"10. You must give the author a cake.\n\nEND OF TERMS", 1),
+		"MIT and zlib": mit + "\nThe origin of this software must not be misrepresented; you must not claim that you wrote it.",
+		"Apache-1.1": strings.Replace(readLicense(t, "BSD-2-Clause"), "THIS SOFTWARE IS PROVIDED", "3. The end-user documentation"+
+			" included with the redistribution must include an acknowledgment. 4. The names must not be used to endorse or promote"+
+			" products.\n\nTHIS SOFTWARE IS PROVIDED", 1),
 		"a name without a text": "MIT",
 		"another text":          "All rights reserved.",
 	} {
@@ -108,3 +122,21 @@ func TestCheckTerms(t *testing.T) {
 		t.Error("a notice that names the LGPL passes")
 	}
 }
+
+// TestClassifyOtherWordings: wordings of allowed licenses that are common and ask for nothing else.
+func TestClassifyOtherWordings(t *testing.T) {
+	mit, isc, bsd := readLicense(t, "MIT"), readLicense(t, "ISC"), readLicense(t, "BSD-3-Clause")
+	for name, tc := range map[string]struct{ text, want string }{
+		"ISC with and":    {strings.Replace(isc, "and/or distribute", "and distribute", 1), "ISC"},
+		"MIT, one quote":  {strings.ReplaceAll(mit, `"`, "'"), "MIT"},
+		"MIT, curly":      {strings.ReplaceAll(mit, `"`, "\u201c"), "MIT"},
+		"MIT, paragraph":  {strings.Replace(mit, "this permission notice", "this permission notice (including the next paragraph)", 1), "MIT"},
+		"BSD, the author": {bsdAuthor.ReplaceAllString(bsd, "The name of the author may not be used"), "BSD-3-Clause"},
+	} {
+		if got, err := classify(tc.text); err != nil || !slices.Equal(got, []string{tc.want}) {
+			t.Errorf("%s: classify = %v, %v; want [%s]", name, got, err, tc.want)
+		}
+	}
+}
+
+var bsdAuthor = regexp.MustCompile(`(?s)Neither the name.*?may\s+be\s+used`)

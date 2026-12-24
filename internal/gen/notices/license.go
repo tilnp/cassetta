@@ -8,62 +8,73 @@ import (
 	"strings"
 )
 
-// license is a license that may be shipped (ADR-0031): a text is one when it holds every phrase in has and none in not.
+// license is a license that may be shipped (ADR-0031), recognised by its whole text on one line.
 type license struct {
-	id       string // SPDX, except for SQLite's dedication, which has no identifier
-	has, not []*regexp.Regexp
+	id   string // SPDX, except for SQLite's dedication, which has no identifier
+	text *regexp.Regexp
+	most int // the longest match that is this license's text; 0 when the pattern itself leaves no room for a condition
 }
 
-func phrases(ps ...string) []*regexp.Regexp {
-	var out []*regexp.Regexp
-	for _, p := range ps {
-		out = append(out, regexp.MustCompile(`(?i)`+regexp.QuoteMeta(p)))
-	}
-	return out
-}
-
-// Parts of the BSD licenses: the third clause has several wordings.
-var (
-	bsdSource  = regexp.MustCompile(`(?i)redistributions of source code must retain the( above)? copyright notice`)
-	bsdBinary  = regexp.MustCompile(`(?i)redistributions in binary form must reproduce the( above)? copyright notice`)
-	bsdEndorse = regexp.MustCompile(`(?i)may be used to endorse or promote products`)
-)
-
-// The whole grant up to the disclaimer, word for word: a condition put into it, as in the JSON License, makes it another
-// license.
+// Parts of the patterns. A disclaimer names the authors in many ways, so only its start and its end are fixed.
 const (
+	quote    = `["'\x{201c}\x{201d}\x{2018}\x{2019}]*`
+	bullet   = `[-*.()0-9o\x{2022} ]*`
 	mitGrant = `permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated ` +
-		`documentation files (the "software"), to deal in the software without restriction, including without limitation the ` +
-		`rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software, and to permit ` +
-		`persons to whom the software is furnished to do so, subject to the following conditions: the above copyright notice and ` +
-		`this permission notice shall be included in all copies or substantial portions of the software. the software is provided "as is"`
-	iscGrant = `permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, ` +
-		`provided that the above copyright notice and this permission notice appear in all copies. the software is provided "as is"`
+		`documentation files \(the ` + quote + `software` + quote + `\),? to deal in the software without restriction, including without ` +
+		`limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software, and ` +
+		`to permit persons to whom the software is furnished to do so, subject to the following conditions: ` + bullet +
+		`the above copyright notice and this permission notice (\(including the next paragraph\) )?shall be included in all copies ` +
+		`or substantial portions of the software\. `
+	mitDisclaimer = `the software is provided ` + quote + `as is` + quote + `.{0,900}?dealings in the software\.?`
+	iscGrant      = `permission to use, copy, modify,? (and|and/or) distribute this software for any purpose with or without fee is hereby granted`
+	iscDisclaimer = `the software is provided ` + quote + `as is` + quote + `.{0,900}?performance of this software\.?`
+	bsdClauses    = `redistribution and use in source and binary forms, with or without modification, are permitted provided that the ` +
+		`following conditions are met: ` + bullet +
+		`redistributions of source code must retain the (above )?copyright notice, this list of conditions,? and the following disclaimer\. ` +
+		bullet + `redistributions in binary form must reproduce the (above )?copyright notice, this list of conditions and the following ` +
+		`disclaimer in the documentation and/or other materials provided with the distribution\. ` + bullet
+	bsdEndorse = `(neither the names? .{0,200}?may|(the )?names? .{0,200}?may not) be used to endorse or promote products derived from ` +
+		`this software without (specific )?prior written permission\. `
+	bsdDisclaimer = `this software is provided .{0,700}?.{0,700}?possibility of such damage\.?`
 )
 
 // allowed is the owner's list. Another license is the owner's decision, recorded in ADR-0031.
 var allowed = []license{
-	{id: "MIT", has: phrases(mitGrant)},
-	{id: "BSD-2-Clause", has: []*regexp.Regexp{bsdSource, bsdBinary}, not: []*regexp.Regexp{bsdEndorse}},
-	{id: "BSD-3-Clause", has: []*regexp.Regexp{bsdSource, bsdBinary, bsdEndorse}},
-	{id: "Apache-2.0", has: phrases("apache license version 2.0, january 2004", "grant of patent license")},
-	{id: "ISC", has: phrases(iscGrant)},
-	{
-		id: "0BSD", has: phrases("this software for any purpose with or without fee is hereby granted."),
-		not: phrases("provided that"),
-	},
-	{id: "CC0-1.0", has: phrases("cc0 1.0 universal", "affirmer hereby overtly, fully, permanently, irrevocably and unconditionally waives")},
-	{id: "Unlicense", has: phrases("this is free and unencumbered software released into the public domain")},
-	{id: "BlueOak-1.0.0", has: phrases("blue oak model license", "version 1.0.0")},
-	{id: "SQLite public domain", has: phrases("all of the code and documentation in sqlite has been dedicated to the public domain")},
+	{id: "MIT", text: pattern(mitGrant + mitDisclaimer)},
+	{id: "BSD-2-Clause", text: pattern(bsdClauses + bsdDisclaimer)},
+	{id: "BSD-3-Clause", text: pattern(bsdClauses + bsdEndorse + bsdDisclaimer)},
+	{id: "Apache-2.0", text: pattern(`apache license,? version 2\.0, january 2004.*?any such warranty or additional liability\.`), most: 9_150},
+	{id: "ISC", text: pattern(iscGrant + `, provided that the above copyright notice and this permission notice appear in all copies\. ` +
+		iscDisclaimer)},
+	{id: "0BSD", text: pattern(iscGrant + `\. ` + iscDisclaimer)},
+	{id: "CC0-1.0", text: pattern(`cc0 1\.0 universal.*?with respect to this cc0 or use of the work\.`), most: 6_950},
+	{id: "Unlicense", text: pattern(`this is free and unencumbered software released into the public domain\..*?dealings in the software\.`), most: 1_230},
+	{id: "BlueOak-1.0.0", text: pattern(`blue oak model license version 1\.0\.0.*?under any kind of legal claim\.`), most: 1_540},
+	{id: "SQLite public domain", text: pattern(`all of the code and documentation in sqlite has been dedicated to the public domain.*?` +
+		`uncontaminated with licensed code from other projects\.`), most: 1_540},
 }
 
-// refused are phrases of terms that ask for more than a notice. One of them refuses a text whatever else it holds: a
-// permissive license with a condition added, or a file with several licenses. "GNU" alone would refuse a mere mention.
-var refused = regexp.MustCompile(`(?i)gnu (affero |lesser |library )?general public license|mozilla public license` +
+// harmless is what stands next to a license and asks for nothing: the Apache License's last line, its appendix, and the
+// header it gives.
+var harmless = []*regexp.Regexp{
+	pattern(`end of terms and conditions`),
+	pattern(`appendix: how to apply the apache license to your work\..{0,900}?identification within third-party archives\.`),
+	pattern(`licensed under the apache license, version 2\.0 .{0,600}?limitations under the license\.`),
+}
+
+// condition is a word that asks for something or forbids it. Next to a license's text it makes a condition of its own:
+// another license, or an allowed one with something added.
+var condition = pattern(`\b(must|shall|may not|can ?not|not be used|prohibited|forbidden|provided that|permission|permitted|conditions?` +
+	`|restrict\w*|redistribut\w*|intended for|requires?|required|without fee|evil)\b`)
+
+func pattern(p string) *regexp.Regexp { return regexp.MustCompile(`(?i)` + p) }
+
+// refused are the names of licenses that ask for more than a notice. checkTerms looks for them where no license is
+// expected, as in a NOTICE file. "GNU" alone would refuse a mere mention.
+var refused = pattern(`gnu (affero |lesser |library )?general public license|mozilla public license` +
 	`|eclipse public license|common development and distribution license|european union public licen[cs]e` +
 	`|creative commons attribution|server side public license|business source license|elastic license|commons clause` +
-	`|all advertising materials mentioning|non-?commercial (use|purposes) only|for good, not evil|nuclear facility`)
+	`|all advertising materials mentioning|non-?commercial (use|purposes) only`)
 
 var errNoText = errors.New("no license text")
 
@@ -76,8 +87,8 @@ func normalize(text string) string {
 	return strings.Join(words, " ")
 }
 
-// classify returns the licenses a text holds, sorted. It fails for a text with refused terms and for one with no
-// allowed license in it.
+// classify returns the licenses a text holds, sorted. It fails for a text with refused terms, for one with no
+// allowed license in it, and for one with conditions beside the licenses.
 func classify(text string) ([]string, error) {
 	t := normalize(text)
 	if t == "" {
@@ -88,14 +99,26 @@ func classify(text string) ([]string, error) {
 	}
 	var ids []string
 	for _, l := range allowed {
-		holds := func(re *regexp.Regexp) bool { return re.MatchString(t) }
-		if !slices.ContainsFunc(l.has, func(re *regexp.Regexp) bool { return !holds(re) }) &&
-			!slices.ContainsFunc(l.not, holds) {
+		found := false
+		t = l.text.ReplaceAllStringFunc(t, func(m string) string {
+			if l.most > 0 && len(m) > l.most {
+				return m
+			}
+			found = true
+			return " "
+		})
+		if found {
 			ids = append(ids, l.id)
 		}
 	}
 	if len(ids) == 0 {
 		return nil, errors.New("not a license ADR-0031 allows, or its text isn't recognised")
+	}
+	for _, re := range harmless {
+		t = re.ReplaceAllString(t, " ")
+	}
+	if m := condition.FindStringIndex(t); m != nil {
+		return nil, fmt.Errorf("next to %s, terms ADR-0031 doesn't name: %q", strings.Join(ids, " and "), t[max(0, m[0]-40):min(len(t), m[1]+40)])
 	}
 	slices.Sort(ids)
 	return ids, nil
