@@ -308,7 +308,8 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 4d. The two in `internal/api/upload_test.go`.
   - [x] 4e. The write that is finished (`internal/persistence/sqlite/shortwrite_test.go`).
   - [x] 4f. The two lock waits in `internal/services/importexport/start_test.go`.
-- [ ] 5. `make bench`. Done when every budget is met and nothing was skipped.
+- [x] 5. `make bench`. Done when every budget is met and nothing was skipped. All met: 12,616 listens/s stored, 21 MiB of heap at most, p95 at most
+      196 ms, totals 355 ms. A whole import is 10 % slower than when it was first measured: [#125](https://github.com/tilnp/cassetta/issues/125).
 - [x] 6. Texts for v0.1.0:
   - [x] 6a. CHANGELOG `[0.1.0]`. Done when `scripts/release.sh notes v0.1.0` prints it.
   - [x] 6b. README and SECURITY.md. Done when no current text says that nothing is released.
