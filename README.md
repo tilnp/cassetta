@@ -53,7 +53,7 @@ make check      # everything that must pass before a push (the pre-push hook run
 | `make go-build` | Compile every Go package; executables go into `bin/` (a bare `go build ./cmd/...` at the root would write `./cassetta`) |
 | `make docker-test` | Build the Docker image and check it, and `make hooks-bash32`; needs Docker, run before every PR |
 | `make hooks-bash32` | Run the git hooks' and scripts' tests on bash 3.2, macOS's default (needs Docker) |
-| `make gen` | Regenerate the Go server code and the web client's types (`web/src/api/schema.d.ts`) from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc), and copy the Go toolchain's tzdata (`make tzdata`); commit the result (a test and `make check` fail while it is stale, e.g. after a Go toolchain update) |
+| `make gen` | Regenerate the Go server code and the web client's types (`web/src/api/schema.d.ts`) from `docs/api/openapi.yaml` and the query code from `internal/persistence/sqlite/queries` (sqlc), copy the Go toolchain's tzdata (`make tzdata`) and write `THIRD_PARTY_NOTICES` (`make notices`, after every dependency change); commit the result (a test and `make check` fail while it is stale, e.g. after a Go toolchain update) |
 | `make bench` | Benchmarks at 1M synthetic listens (`internal/bench`): ingest throughput (fails below 10,000 listens/s), bulk operations, and an export's import (fails over 64 MiB of Go heap), also of the largest one the limits allow (4 GiB; skipped without 12 GiB of free disk space); takes minutes, numbers in ADR-0013 and ADR-0018 |
 | `make help` | All targets |
 | `cd web && npm run dev` | Vite dev server for the frontend |
@@ -219,5 +219,5 @@ dashboard reads them at once ([ADR-0013](docs/adr/0013-stats-without-counters.md
 
 ## License
 
-[MIT](LICENSE). The licenses of the code Cassetta ships with are listed in `THIRD_PARTY_NOTICES`
+[MIT](LICENSE). The licenses of the code Cassetta ships with are listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)
 ([ADR-0031](docs/adr/0031-license-and-third-party-notices.md)).
