@@ -1,28 +1,84 @@
 # Cassetta
 
-Self-hosted listening statistics for one [ListenBrainz](https://listenbrainz.org) user. Cassetta imports your
-ListenBrainz export, keeps up with new listens through the ListenBrainz API, and shows dashboards and a Rewind for
-any period: a year, a month, a custom range, all time. As the admin you fix what ListenBrainz matched wrongly
-(merge, rename, hide, exclude) and decide what guests can see.
+Your [ListenBrainz](https://listenbrainz.org) history as a statistics page on your own server. Cassetta imports your ListenBrainz
+export, keeps up with new listens and shows what you listened to, in any period. You decide how much of it visitors see.
 
-> **Status: iteration 1 is done, not released yet.** The server imports a ListenBrainz export, syncs new listens
-> (scheduled and manual) and answers the statistics. The web UI has the admin sign-in, the first-run setup, the
-> settings (import, sync, schedule, timezone, guest access) and the overview: all-time stats, the activity heatmap, a
-> timeframe picker (Day, Week, Month, Year, All, Custom) and the top artists, albums and tracks, each with its top 25 in
-> a dialog. Rewind, editing, search, backup and cover art come next. Progress is tracked in
-> [docs/TODO.md](docs/TODO.md).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
+  <img src="docs/images/overview-light.png" alt="The overview: total plays, listening time and streaks, a year's activity as a heatmap, and the top artists, albums and tracks">
+</picture>
+
+> **Status: works, not released yet.** What is listed below is built and tested. There is no published image so far, so you build it yourself.
+> The database may still change in ways that need a new import until v0.1.0.
+
+## What it does
+
+- **Your whole history.** Upload the ListenBrainz export as it is. Uploading it again adds only what is new.
+- **Stays up to date.** Fetches new listens from ListenBrainz every few hours, or when you ask.
+- **Any period.** The last day, week, month or year, all time, or any two dates: totals, streaks, an activity heatmap, and top artists,
+  albums and tracks.
+- **Songs, not database rows.** The single and the album version of a song count as one track, and a song by two artists counts for both.
+- **Public or private.** Anyone with the address can be a guest. You choose which periods guests see, whether they see the heatmap, or that they
+  see nothing. The server enforces it.
+- **Small.** One container and one SQLite file, for one ListenBrainz user. It connects to ListenBrainz and nothing else.
+
+| Top tracks | Guest access | On a phone |
+|---|---|---|
+| ![The 25 top tracks in a dialog](docs/images/top-tracks.png) | ![The settings for what guests see](docs/images/guest-access.png) | <img src="docs/images/overview-phone.png" alt="The overview on a phone" width="220"> |
+
+The screenshots show made-up listens.
+
+**Planned next:** cover art, backups, a yearly (or any other period's) Rewind, search, and editing: merging, renaming and hiding artists, albums and
+tracks. [docs/TODO.md](docs/TODO.md) has the details.
+
+## Quick start
+
+This runs Cassetta on your own computer, to try it. You need git and Docker. To put it on a server, follow [docs/deploy.md](docs/deploy.md) instead.
+
+1. Build the image:
+
+   ```bash
+   git clone https://github.com/tilnp/cassetta.git
+   cd cassetta
+   docker build -t cassetta .
+   ```
+
+2. Choose an admin password of at least 15 characters and make its hash. The command asks for the password twice:
+
+   ```bash
+   docker run --rm -it cassetta hash-password
+   ```
+
+3. Create the file `cassetta.env` with the line it printed after the `=`, and [your timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones):
+
+   ```text
+   CASSETTA_ADMIN_PASSWORD_HASH=$argon2id$v=19$m=65536,t=3,p=4$...
+   CASSETTA_TIMEZONE=Europe/Ljubljana
+   ```
+
+4. Start it:
+
+   ```bash
+   docker run -d --name cassetta -p 127.0.0.1:8080:8080 -v cassetta-data:/data --env-file cassetta.env cassetta
+   ```
+
+5. **Before you sign in: without HTTPS this works only at `http://localhost:8080`, in Chrome or Firefox.** In Safari, or at any other
+   address, the sign-in seems to work, but the next page load signs you out.
+   [Signing in needs HTTPS](docs/deploy.md#before-you-start) has the ways out.
+
+6. Open <http://localhost:8080>, choose Settings › Sign in, and enter your ListenBrainz username. Then upload your export under
+   Settings › Data. [docs/usage.md](docs/usage.md#first-run) continues from here.
+
+To remove it all again, with its data: `docker rm -f cassetta`, then `docker volume rm cassetta-data`.
 
 ## Documentation
 
-- [docs/architecture.md](docs/architecture.md): layers, packages, data flow, runtime layout
-- [docs/schema.md](docs/schema.md): the database schema and its invariants
-- [docs/api/openapi.yaml](docs/api/openapi.yaml): the HTTP API (spec first)
-- [docs/usage.md](docs/usage.md): importing, syncing, statistics, guest access, the API
-- [docs/deploy.md](docs/deploy.md): installing with Docker, HTTPS, all settings, backups, upgrades
-- [docs/adr/](docs/adr/README.md): architecture decision records
-- [docs/TODO.md](docs/TODO.md): features, milestones, status
-- [docs/history/](docs/history/README.md): how iteration 1 was built: slices, reviews, decisions
-- [CLAUDE.md](CLAUDE.md): working rules for contributors and AI agents
+| For | Read |
+|---|---|
+| Using it, and its API | [docs/usage.md](docs/usage.md), [docs/api/openapi.yaml](docs/api/openapi.yaml) |
+| Running it on a server | [docs/deploy.md](docs/deploy.md): HTTPS, settings, backups, upgrades |
+| How it is built | [docs/architecture.md](docs/architecture.md), [docs/schema.md](docs/schema.md), [docs/design.md](docs/design.md), the [decisions](docs/adr/README.md) |
+| What is done and what comes next | [docs/TODO.md](docs/TODO.md), [how iteration 1 was built](docs/history/README.md) |
 
 ## Requirements
 
@@ -71,13 +127,6 @@ Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc) are pinned in `tools/g
 
 Workflow: one branch per milestone, Conventional Commits, `make check` before every push, one pull request per
 milestone. There is no CI; `make check` is the gate. See [ADR-0026](docs/adr/0026-repo-and-workflow.md).
-
-## Running
-
-Cassetta ships as one Docker image. [docs/deploy.md](docs/deploy.md) shows how to run it, with all settings. `make docker-test` builds
-the image and checks it.
-
-Importing, syncing, the statistics, guest access and the API: [docs/usage.md](docs/usage.md).
 
 ## License
 
