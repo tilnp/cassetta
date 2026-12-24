@@ -125,14 +125,15 @@ body {
   outline-offset: 2px;
 }
 
-/* Reduced motion: no transitions or animations beyond an instant change. */
+/* Reduced motion: no transitions or animations beyond an instant change. No transition at all (0s): a tiny duration would
+   start one on every element that has none otherwise, and WebKit passes an inherited color down one level at a time. */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }
