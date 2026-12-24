@@ -23,7 +23,8 @@ import (
 // only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
 // FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there. FAKE_DOCKER_LOG gets each build and pull;
 // nopull: a pull fails; absent: the image isn't there before it is pulled. The machine is an amd64 one, and so are the image and
-// its binary, version 1.2.3; otherarch: the image is arm64; otherbinary: its binary is; otherversion: its label says 1.2.4.
+// its binary, version 1.2.3; otherarch: the image is arm64; otherbinary: its binary is; otherversion: its label says 1.2.4;
+// othergo: the binary is built with Go 1.27.0, not go.mod's 1.27.9.
 const fakeDocker = `#!/usr/bin/env bash
 args=" $* "
 container() { # the container of create and run: --name, else cid
@@ -152,9 +153,14 @@ func dockerTest(ctx context.Context, t *testing.T, mode string, env ...string) (
 			t.Fatal(err)
 		}
 	}
+	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n\ngo 1.27\n\ntoolchain go1.27.9\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for name, body := range map[string]string{
 		"docker": fakeDocker,
 		"go": "#!/usr/bin/env bash\narch=amd64; [ \"$FAKE_DOCKER\" = otherbinary ] && arch=arm64\n" +
+			"go=1.27.9; [ \"$FAKE_DOCKER\" = othergo ] && go=1.27.0\n" +
+			"printf 'bin/cassetta-docker-test: go%s\\n' \"$go\"\n" +
 			"printf '\\tbuild\\tCGO_ENABLED=0\\n\\tbuild\\tGOARCH=%s\\n' \"$arch\"\n",
 	} {
 		if err := os.WriteFile(filepath.Join(stubs, name), []byte(body), 0o700); err != nil { //nolint:gosec // an executable test stub
@@ -187,6 +193,7 @@ func TestDockerTestScript(t *testing.T) {
 		{"oldlicense", "docker-test: FAIL: the image's /licenses/LICENSE isn't the repository's"},
 		{"otherarch", "docker-test: FAIL: the image is for arm64, this machine is amd64"},
 		{"otherbinary", "docker-test: FAIL: the image is for amd64, its binary isn't"},
+		{"othergo", "docker-test: FAIL: the binary is built with go1.27.0, go.mod says go1.27.9"},
 		{"otherversion", "docker-test: FAIL: the label says version 1.2.4, the binary \"cassetta 1.2.3\""},
 		{"refuse", "docker-test: ok: version 1.2.3, for amd64"},
 		{"refuse", "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"},

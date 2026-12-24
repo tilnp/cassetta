@@ -69,7 +69,8 @@ Actions and base images are pinned to exact content, so they get fixes only when
 | actionlint | `tools/actionlint/go.mod` | By hand. Check whether it fits into `tools/go.mod` by now ([#123](https://github.com/tilnp/cassetta/issues/123)) |
 
 Dependabot leaves new Go and Node versions alone. It may also skip a rebuilt image under the same version, so look at those two before a release.
-This prints the digest that a tag has now:
+**Change the tag and the digest together:** the digest alone decides what is downloaded. `make docker-test` notices an old Go behind a new tag, but not
+an old Node.js. This prints the digest that a tag has now:
 
 ```bash
 docker buildx imagetools inspect golang:1.27.5-trixie --format '{{.Manifest.Digest}}'
