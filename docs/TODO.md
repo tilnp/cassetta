@@ -264,11 +264,11 @@ Tests are in `internal/buildtest` unless another place is named.
   - [x] 5a. For workflows: actions pinned by full SHA, read-only by default, never `pull_request_target`, no expression in a script, no
         stored credentials, hosted runners, timeouts. Test: `workflows_test.go`, each rule with an example it refuses.
   - [x] 5b. Dependabot for the actions and base images. Test: the same.
-- [ ] 6. `release.yml` on `v*` tags. It first runs in part 6.
+- [x] 6. `release.yml` on `v*` tags. It first runs in part 6.
   - [x] 6a. One job per privilege: guard, build and push by digest, test that digest on both architectures, tag, publish. Test:
         `workflows_test.go`.
   - [x] 6b. `actionlint` in `make check`, in a module file of its own (owner, 2026-12-24; [#123](https://github.com/tilnp/cassetta/issues/123)). Test: `makefile_test.go`.
-  - [ ] 6c. A rehearsal against a local registry. Done when the tags there have the digest that was built and tested.
+  - [x] 6c. A rehearsal against a local registry. Done when the tags there have the digest that was built and tested.
 - [ ] 7. Docs: `docs/releasing.md`; ADR-0023 and ADR-0026: CI is the required gate, the hook the early check. Done when no current document
       says that there is no CI.
 - [ ] 8. `/code-review`, `/security-review`, `make docker-test`, `make e2e-browsers`.
