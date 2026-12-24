@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 5 done) | #115, #119, #120, #121, #124 |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 to 5 done, part 6 started) | #115, #119, #120, #121, #124 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -284,20 +284,48 @@ Tests are in `internal/buildtest` unless another place is named.
 
 Issue: [#30](https://github.com/tilnp/cassetta/issues/30).
 
-- [ ] 1. Visibility checklist: part 1's scans again, plus the issues and the Actions logs; screenshots show demo data.
-      **Blocks going public:** every held-back weakness (`local/held-back.md`) is fixed, or dropped as not reproducible. The
-      archive and the git history describe them, so none can stay private once the repo is public.
-- [ ] 2. `make bench` within its budgets; CHANGELOG 0.1.0; README status.
-- [ ] 3. The fixed sleeps in tests ([#116](https://github.com/tilnp/cassetta/issues/116)); none flaked in part 5's CI runs. Done before v0.1.0 at the latest.
-- [ ] 4. Full graphify rebuild (`/graphify . --update --force`).
-- [ ] 5. The owner makes the repo public; private vulnerability reporting and these settings right after (ADR-0032 relies on them):
-  - [ ] 5a. `main`: a PR is required, with CI's three jobs green and the branch up to date.
-  - [ ] 5b. A rule for `v*` tags: nobody changes or deletes one. Immutable releases on.
-  - [ ] 5c. Actions: only GitHub's own, pinned by full SHA; runs of outside contributors need approval.
-- [ ] 6. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when its image and prerelease appear and pass.
-      The image package is private at first: the owner makes it public after this run, and it is pulled without signing in.
-      The run is also the first test on arm64.
-- [ ] 7. After the merge: `v0.1.0`, asked again. Done when the published image passes `make docker-test`'s checks.
+Slices re-checked on 2026-12-24; planned in detail and approved by the owner the same day.
+
+**Owner decisions (2026-12-24):**
+
+- Dependabot keeps ignoring new Node versions (ADR-0032).
+- README and the deploy guide switch to the published image in this PR, which is merged right before v0.1.0.
+- A second rc is needed if `release.yml`, `scripts/release.sh`, `scripts/docker-test.sh` or the `Dockerfile` differs between rc.1 and `main`
+  after the merge.
+- The settings page no longer promises that the account can be changed later ([#45](https://github.com/tilnp/cassetta/issues/45)).
+- The ruleset "protect main" gets the missing rules; there is no classic branch protection next to it.
+- `v0.1.0-rc.1` tags `main` as it is before this PR. What it shows is fixed here. No tag is pushed without asking.
+
+- [x] 1. ADR-0032: Node is build-only and updated by hand. Done when the ADR, `dependabot.yml` and `releasing.md` say the same.
+- [ ] 2. Visibility checklist, over every branch, PR ref and dropped commit, the texts of issues and PRs with their old versions, and the Actions logs
+      and artifacts: no secret, no personal data, no trace of the predecessor project; screenshots show demo data; every held-back weakness has a fix
+      or a decision; no open finding describes a weakness that a guest can exploit. Done when each line has a result, in the issue.
+- [ ] 3. The sentence on the settings page goes ([#45](https://github.com/tilnp/cassetta/issues/45)). Test: `SettingsPage.test.tsx`.
+- [ ] 4. The fixed sleeps in tests become real signals ([#116](https://github.com/tilnp/cassetta/issues/116)). Done when each test passes 200 of 200 runs under load.
+  - [ ] 4a. The upload that waits for the job lock (`cmd/cassetta/import_test.go`).
+  - [ ] 4b. The body being received, and the sign-out that waits (`cmd/cassetta/session_test.go`).
+  - [ ] 4c. The stop during startup (`cmd/cassetta/startupstop_test.go`).
+  - [ ] 4d. The two in `internal/api/upload_test.go`.
+  - [ ] 4e. The write that is finished (`internal/persistence/sqlite/shortwrite_test.go`).
+  - [ ] 4f. The two lock waits in `internal/services/importexport/start_test.go`.
+- [ ] 5. `make bench`. Done when every budget is met and nothing was skipped.
+- [ ] 6. Texts for v0.1.0:
+  - [ ] 6a. CHANGELOG `[0.1.0]`. Done when `scripts/release.sh notes v0.1.0` prints it.
+  - [ ] 6b. README and SECURITY.md. Done when no current text says that nothing is released.
+  - [ ] 6c. `docs/deploy.md` with the published image. Its commands are run in slice 11.
+- [ ] 7. `/graphify . --update`; `--force` only if the overwrite guard blocks and the dropped nodes come from rewritten docs.
+- [ ] 8. The owner makes the repo public.
+- [ ] 9. The settings that ADR-0032 relies on. Done when GitHub's API shows each one, and a draft PR lists CI's three jobs as required.
+  - [ ] 9a. `main`: a PR is required, with CI's three jobs green, the branch up to date and a linear history; the admin is bound too.
+  - [ ] 9b. `v*` tags can't be changed or deleted. Immutable releases on.
+  - [ ] 9c. Actions: only the four we use, pinned by full SHA, a read-only token; runs of outside contributors need approval.
+  - [ ] 9d. Private vulnerability reporting, Dependabot alerts, secret scanning with push protection; description, topics, social preview.
+- [ ] 10. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when every job of the release run is green, the first test on arm64 included.
+- [ ] 11. What rc.1 published: a prerelease and only its own image tag, with the tested digest, for amd64 and arm64. The owner makes the image package
+      public. Done when both platforms can be pulled without signing in, `docker-test.sh` passes on the pulled image, and the commands of README and
+      the deploy guide were run with it. Fixes go here, each with its test.
+- [ ] 12. `/code-review` (`/security-review` only if the diff touches its areas), `make docker-test`, `make e2e-browsers`; the PR is marked ready.
+- After the merge: a second rc if needed, then `v0.1.0`, each asked again. The result is in the issue, because this file is merged before it.
 
 ## Iterations 2 and 3
 
