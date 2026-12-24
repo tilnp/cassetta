@@ -77,7 +77,8 @@ Node versions, which change in several files together.
 ## Consequences
 
 - A release costs one tag, but nothing is published if any step before `tag` fails.
-- Pins go stale: without the monthly updates the base images miss their fixes. They can be updated by hand at any time.
+- Pins go stale: without the monthly updates the base images miss their fixes. [releasing.md](../releasing.md)
+  says how to update them by hand.
 - arm64 runs for the first time in a release. An rc exists to find that out.
 - An image can't be traced to its build with a signature. A build attestation is an idea for after v0.1.0
   ([#122](https://github.com/tilnp/cassetta/issues/122)).

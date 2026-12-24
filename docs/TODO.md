@@ -269,7 +269,7 @@ Tests are in `internal/buildtest` unless another place is named.
         `workflows_test.go`.
   - [x] 6b. `actionlint` in `make check`, in a module file of its own (owner, 2026-12-24; [#123](https://github.com/tilnp/cassetta/issues/123)). Test: `makefile_test.go`.
   - [x] 6c. A rehearsal against a local registry. Done when the tags there have the digest that was built and tested.
-- [ ] 7. Docs: `docs/releasing.md`; ADR-0023 and ADR-0026: CI is the required gate, the hook the early check. Done when no current document
+- [x] 7. Docs: `docs/releasing.md`; ADR-0023 and ADR-0026: CI is the required gate, the hook the early check. Done when no current document
       says that there is no CI.
 - [ ] 8. `/code-review`, `/security-review`, `make docker-test`, `make e2e-browsers`.
 - [ ] 9. CI:
@@ -288,8 +288,13 @@ Issue: [#30](https://github.com/tilnp/cassetta/issues/30).
 - [ ] 2. `make bench` within its budgets; CHANGELOG 0.1.0; README status.
 - [ ] 3. The fixed sleeps in tests ([#116](https://github.com/tilnp/cassetta/issues/116)), unless part 5 fixed them. Done before v0.1.0 at the latest.
 - [ ] 4. Full graphify rebuild (`/graphify . --update --force`).
-- [ ] 5. The owner makes the repo public; branch protection, Actions settings and private vulnerability reporting right after.
+- [ ] 5. The owner makes the repo public; private vulnerability reporting and these settings right after (ADR-0032 relies on them):
+  - [ ] 5a. `main`: a PR is required, with CI's three jobs green and the branch up to date.
+  - [ ] 5b. A rule for `v*` tags: nobody changes or deletes one. Immutable releases on.
+  - [ ] 5c. Actions: only GitHub's own, pinned by full SHA; runs of outside contributors need approval.
 - [ ] 6. `v0.1.0-rc.1` on `main`, asked before it is pushed. Done when its image and prerelease appear and pass.
+      The image package is private at first: the owner makes it public after this run, and it is pulled without signing in.
+      The run is also the first test on arm64.
 - [ ] 7. After the merge: `v0.1.0`, asked again. Done when the published image passes `make docker-test`'s checks.
 
 ## Iterations 2 and 3

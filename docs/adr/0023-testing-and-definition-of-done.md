@@ -4,12 +4,12 @@
   [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews)), 2026-12-23 (see
   [Findings](#amendment-2026-12-23-findings-become-github-issues) and
   [The gate's processes](#amendment-2026-12-23-the-gates-processes)) and 2026-12-24 (see
-  [Firefox and WebKit](#amendment-2026-12-24-firefox-and-webkit))
+  [Firefox and WebKit](#amendment-2026-12-24-firefox-and-webkit) and [CI](#amendment-2026-12-24-ci))
 - **Date:** 2026-12-04
 
 ## Context
 
-There is no CI: the local gate is the only gate. Most work is done in small slices by an AI assistant, so a
+There is no CI (until 2026-12-24, see [CI](#amendment-2026-12-24-ci)): the local gate is the only gate. Most work is done in small slices by an AI assistant, so a
 regression must show up right after the change that caused it.
 
 ## Decision
@@ -137,3 +137,15 @@ Owner decisions (R1): the Playwright suite had only ever run in Chromium.
 
 Limit: Playwright's WebKit on Linux is Safari's engine, not Safari. Fonts, form controls and the system's keyboard settings
 differ on macOS and iOS, and nothing tests those.
+
+## Amendment (2026-12-24): CI
+
+GitHub Actions run `make check`, `make e2e-browsers` and, for a pull request into `main`, `make docker-test`
+([ADR-0032](0032-releases-and-ci.md)).
+
+- **CI is the required gate:** a pull request is merged only when it is green. The pre-push hook stays as it is (owner decision, 2026-12-23): it is
+  the early check, which finds a problem before the pull request does. `make e2e-browsers` and `make docker-test` still run on the author's
+  machine before the pull request opens.
+- **No retries and no skipped tests** (owner decision, 2026-12-24). A test that fails only on the slower runners has a cause: usually a fixed sleep
+  that assumes a state is reached, which becomes a real signal.
+- `make check` includes `actionlint`, and `internal/buildtest` checks the rules for workflows.

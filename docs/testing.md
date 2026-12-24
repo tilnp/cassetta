@@ -24,6 +24,7 @@ How Cassetta is tested, which command runs what, and where a new test goes. The 
 
 | Target | Checks |
 |---|---|
+| `make actionlint` | The GitHub Actions workflows have no mistakes that only GitHub would show |
 | `make refcheck` | No tracked file names the project's private predecessor |
 | `make cfcheck` | No invisible format characters in any file, no raw combining marks in Go string literals |
 | `make sqlc-check` | The generated query code is current |
@@ -31,7 +32,9 @@ How Cassetta is tested, which command runs what, and where a new test goes. The 
 | `make web-check` | Web: format, lint, types, tests, `npm audit` |
 | `make e2e-check`, `make e2e` | The browser tests' own format, types and helpers; then the tests in Chromium |
 
-There is no CI yet, so `make check` on your machine is the gate.
+A pull request runs `make check` and `make e2e-browsers` on GitHub, and `make docker-test` if it goes into `main`
+([ADR-0032](adr/0032-releases-and-ci.md)). They must pass before it is merged. The same commands on your machine find a problem earlier. After a failed browser test the
+run keeps Playwright's traces for 7 days. A pull request that is moved onto `main` later gets its `make docker-test` with its next push.
 
 ## The kinds of tests
 
@@ -43,7 +46,7 @@ There is no CI yet, so `make check` on your machine is the gate.
 | Integration | `internal/persistence/sqlite`, `internal/services` | The real SQL, on a temporary SQLite file |
 | API | `internal/api` | Requests through the real router, with the responses checked against the OpenAPI spec |
 | Architecture | `internal/archtest` | Which layer may import which, and calls that only one package may make |
-| Repository | `internal/buildtest` | The Makefile, the git hooks, the scripts, and the links in these documents |
+| Repository | `internal/buildtest` | The Makefile, the git hooks, the scripts, the rules for the workflows and the `Dockerfile`, and the links in these documents |
 | Views | `web/src`, with Vitest, Testing Library and MSW | Every view in each of its states: loading, empty, error and so on ([ADR-0005](adr/0005-frontend-stack-and-view-states.md)) |
 | End to end | `e2e/tests`, with Playwright and axe | Whole flows and accessibility, in a real browser |
 | Image | `scripts/docker-test.sh`, `e2e/docker` | The Docker image: its user, its health check, the licenses, and setup to overview in a browser |

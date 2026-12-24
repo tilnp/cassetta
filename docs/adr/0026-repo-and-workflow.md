@@ -6,8 +6,8 @@
 
 ## Context
 
-One owner reviews everything; most code is written by an AI assistant in sessions that end and restart. There is
-no CI. Deployment setups are personal.
+One owner reviews everything; most code is written by an AI assistant in sessions that end and restart. There was
+no CI until 2026-12-24 (ADR-0032). Deployment setups are personal.
 
 ## Decision
 
@@ -24,7 +24,7 @@ no CI. Deployment setups are personal.
   (no force-push).
 - **Gate:** `make check` passes locally before every push. Exception: blocked work is pushed and opened as a
   **draft** PR titled `WIP: …`, with the blocker and the failing check in the handoff; only such a draft may be red.
-  A PR marked ready needs a green `make check`.
+  A PR marked ready needs a green `make check`, and a green CI before it is merged (amended 2026-12-24).
 - **A draft PR to show CI green** (amended 2026-12-24): work that only CI can prove, such as a change to the workflows, may open its
   complete PR as a draft without `WIP:`. It is marked ready once CI is green.
 - **Tags** (amended 2026-12-24): a `v*` tag publishes a release (ADR-0032), so the owner is asked before each one is pushed.
