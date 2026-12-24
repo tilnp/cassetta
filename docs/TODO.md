@@ -224,7 +224,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 5b. `CONTRIBUTING.md`. Done when its setup was followed on a clean clone.
   - [x] 5c. `SECURITY.md`: private reporting, scope, the limits the ADRs accept.
   - [x] 5d. `CHANGELOG.md`.
-  - [ ] 5e. Issue and PR templates. Test: the YAML parses and has the keys GitHub requires.
+  - [x] 5e. Issue and PR templates. Test: the YAML parses and has the keys GitHub requires.
 - [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, `make e2e-browsers`, PR.
 
 ### Part 5: releases and CI (`feat/r1-release-ci`)

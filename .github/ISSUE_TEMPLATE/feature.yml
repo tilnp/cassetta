@@ -1,0 +1,25 @@
+name: Idea
+description: Something Cassetta should do
+labels: [feature]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [docs/TODO.md](https://github.com/tilnp/cassetta/blob/main/docs/TODO.md) lists what is planned already.
+  - type: textarea
+    id: need
+    attributes:
+      label: What do you want to do, and what is in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Other ways you thought of help too.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you build it?
+      options:
+        - label: Yes, once we agree on how

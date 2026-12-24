@@ -1,0 +1,44 @@
+name: Bug report
+description: Something doesn't work as the documentation says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **A security weakness?** Please don't report it here: see [SECURITY.md](https://github.com/tilnp/cassetta/blob/main/SECURITY.md).
+
+        Issues are public. Leave out your password hash, your address and any listens you want to keep to yourself.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open …
+        2. Click …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From Settings › Info, or `docker exec cassetta /cassetta version`
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Setup
+      description: How it runs (Docker, Compose, the reverse proxy), and the browser if it is about a page
+      placeholder: Compose with Nginx Proxy Manager, Firefox on Android
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: From `docker logs cassetta`. An error page's request ID finds the right line.
+      render: text
