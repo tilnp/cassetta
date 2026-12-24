@@ -5,7 +5,9 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
-The first version, not released yet.
+## [0.1.0] - 2026-12-24
+
+The first release.
 
 ### Added
 
@@ -16,7 +18,8 @@ The first version, not released yet.
 - Songs counted across their releases, and plays counted for every credited artist.
 - Sign-in for one admin. Guests see what the admin allows: which periods, the heatmap, how long the top lists are.
 - Light and dark theme, and a layout for phones.
-- One Docker image, with health checks and `cassetta check` for the database.
+- One Docker image for amd64 and arm64, with health checks and `cassetta check` for the database.
 - Guides for [using](docs/usage.md) and [running](docs/deploy.md) Cassetta.
 
-[Unreleased]: https://github.com/tilnp/cassetta/commits/main
+[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.1.0...main
+[0.1.0]: https://github.com/tilnp/cassetta/releases/tag/v0.1.0
