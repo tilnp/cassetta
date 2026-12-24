@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -354,6 +355,70 @@ func TestReleasePublish(t *testing.T) {
 			}
 			if notes, _ := os.ReadFile(log + ".in"); !strings.HasPrefix(string(notes), c.notes) { //nolint:gosec // as above
 				t.Errorf("the notes are %q, want %q first", notes, c.notes)
+			}
+		})
+	}
+}
+
+// TestReleaseBuild: both architectures are built by a BuildKit pinned by digest and pushed by digest only: no tag, so nobody
+// gets the image before it is tested. The digest that BuildKit reports is the result.
+func TestReleaseBuild(t *testing.T) {
+	digest := "sha256:" + strings.Repeat("0a", 32)
+	const docker = `
+echo "$*" >> "$LOG"
+case "$2" in
+  build)
+    [ -z "${BUILD_FAILS:-}" ] || { echo "ERROR: failed to solve" >&2; exit 1; }
+    while [ $# -gt 0 ]; do [ "$1" = --metadata-file ] && printf '{\n  "containerimage.digest": "%s",\n  "image.name": "x"\n}\n' "$DIGEST" > "$2"; shift; done
+    echo "built" ;;
+  create) echo cassetta-release ;;
+esac
+`
+	for name, c := range map[string]struct {
+		env  []string
+		out  string
+		want string // in stderr; empty: it succeeds
+	}{
+		"built":     {env: []string{"DIGEST=" + digest}, out: "digest=" + digest + "\n"},
+		"fails":     {env: []string{"DIGEST=" + digest, "BUILD_FAILS=1"}, want: "failed to solve"},
+		"no digest": {env: []string{"DIGEST="}, want: "BuildKit reported no digest"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRelease(t, changelog)
+			log := filepath.Join(r.stubs, "log")
+			r.stub(t, "docker", docker)
+			r.env = append(c.env, "LOG="+log)
+			out, errs, ok := r.run(t, "build", "v1.2.3")
+			if ok != (c.want == "") || out != c.out || !strings.Contains(errs, c.want) {
+				t.Errorf("%v, %q, %q, want %q, %q", ok, out, errs, c.out, c.want)
+			}
+			data, err := os.ReadFile(log) //nolint:gosec // in the test's temp dir
+			if err != nil {
+				t.Fatal(err)
+			}
+			ran := strings.Split(strings.TrimSpace(string(data)), "\n")
+			if last := ran[len(ran)-1]; last != "buildx rm cassetta-release" {
+				t.Errorf("the last command is %q, want the builder's removal", last)
+			}
+			image := regexp.MustCompile(`--driver-opt image=(\S+)`).FindStringSubmatch(ran[0])
+			if image == nil || !strings.HasPrefix(image[1], "moby/buildkit:v") || !pinnedImage.MatchString(image[1]) {
+				t.Errorf("the builder isn't a BuildKit version pinned by digest: %s", ran[0])
+			}
+			for _, want := range []string{
+				" --platform linux/amd64,linux/arm64 ", " --build-arg VERSION=1.2.3 ", " --build-arg REVISION=" + strings.TrimSpace(gitOut(t, r.repo, "rev-parse", "HEAD")) + " ",
+				" --build-arg CREATED=" + strings.TrimSpace(gitOut(t, r.repo, "log", "-1", "--format=%cI")) + " ",
+				" --output type=image,name=ghcr.io/tilnp/cassetta,push=true,push-by-digest=true,name-canonical=true ",
+				" --annotation index:org.opencontainers.image.source=https://github.com/tilnp/cassetta ",
+			} {
+				if !strings.Contains(ran[1], want) {
+					t.Errorf("the build lacks %q: %s", want, ran[1])
+				}
+			}
+			if strings.Contains(ran[1], " -t ") || strings.Contains(ran[1], " --tag ") || strings.Contains(ran[1], "cache") {
+				t.Errorf("the build has a tag or a cache: %s", ran[1])
+			}
+			if left := gitOut(t, r.repo, "ls-files", "--others"); left != "" {
+				t.Errorf("files left: %s", left)
 			}
 		})
 	}
