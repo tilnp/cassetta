@@ -485,3 +485,36 @@ func TestReleaseWorkflow(t *testing.T) {
 		t.Errorf("the image is tested on %s, want amd64 and arm64", got)
 	}
 }
+
+// TestCIWorkflow: pull requests run make check and make e2e-browsers, those into main also make docker-test (owner,
+// 2026-12-24). A failed browser test leaves its traces for a few days.
+func TestCIWorkflow(t *testing.T) {
+	w := readWorkflow(t, "ci.yml")
+	if pr, ok := trigger(w.On); !pr || !ok {
+		t.Error("it doesn't run on pull requests")
+	}
+	if len(w.Jobs) != 3 {
+		t.Errorf("%d jobs, want 3", len(w.Jobs))
+	}
+	for name, c := range map[string]struct{ run, only string }{
+		"check":    {"make check", ""},
+		"browsers": {"make e2e-browsers", ""},
+		"docker":   {"make docker-test", "github.base_ref == 'main'"},
+	} {
+		job := w.Jobs[name]
+		if job.If != c.only {
+			t.Errorf("%s runs if %q, want %q", name, job.If, c.only)
+		}
+		if len(job.needs()) > 0 {
+			t.Errorf("%s waits for %q: each job shows its own result", name, job.needs())
+		}
+		runs, traces := false, false
+		for _, s := range job.Steps {
+			runs = runs || s.Run == c.run
+			traces = traces || (strings.HasPrefix(s.Uses, "actions/upload-artifact@") && s.With["path"] == "e2e/test-results" && s.With["retention-days"] == 7)
+		}
+		if !runs || !traces {
+			t.Errorf("%s runs %q: %v, keeps the traces 7 days: %v", name, c.run, runs, traces)
+		}
+	}
+}
