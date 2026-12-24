@@ -63,6 +63,9 @@ runners. Actions and base images are other people's code too, and their tags can
   `shell: bash` everywhere, so that a failing pipe fails its step.
 - **No stored credentials:** `checkout` with `persist-credentials: false`. `ci.yml` uses no secret, `release.yml` only its own job's token.
 - **GitHub-hosted runners** of a fixed version, and a time limit for every job.
+- **Nothing is skipped quietly:** no `continue-on-error`, no condition on a step (but to keep traces after a failure), nothing left out of a matrix. A skipped
+  step leaves its job green.
+- **Fixed concurrency groups:** all workflows share the groups' names, so a pull request must not be able to pick that of a running release.
 - **No cache in `release.yml`:** a cache is filled by other runs.
 - `actionlint` checks the workflows' syntax. Its shellcheck integration is off: it depends on what a machine has installed.
   It is pinned in `tools/actionlint/go.mod`, apart from the other tools, until it compiles with their yaml version

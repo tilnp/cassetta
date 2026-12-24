@@ -39,11 +39,13 @@ type workflowJob struct {
 	Container       any            `yaml:"container"`
 	Services        any            `yaml:"services"`
 	Defaults        any            `yaml:"defaults"`
+	Concurrency     any            `yaml:"concurrency"`
 	ContinueOnError any            `yaml:"continue-on-error"`
 	Steps           []workflowStep `yaml:"steps"`
 }
 
 type workflowStep struct {
+	If              string            `yaml:"if"`
 	Uses            string            `yaml:"uses"`
 	Run             string            `yaml:"run"`
 	Shell           string            `yaml:"shell"`
@@ -90,8 +92,13 @@ func workflowProblems(data []byte) []string {
 	if w.Defaults.Run.Shell != "bash" {
 		problem("the default shell isn't bash, so a failing pipe passes")
 	}
-	if w.Concurrency["group"] == nil {
-		problem("no concurrency group")
+	// All workflows share the groups' names, so a pull request must not be able to choose the one of a running release.
+	group := "release"
+	if pullRequest {
+		group = "ci-${{ github.event.pull_request.number }}"
+	}
+	if got := w.Concurrency["group"]; got != group {
+		problem("the concurrency group is %v, want %s", got, group)
 	}
 	if cancel := w.Concurrency["cancel-in-progress"]; cancel != pullRequest {
 		problem("cancel-in-progress is %v, want %v", cancel, pullRequest)
@@ -161,15 +168,20 @@ func jobProblems(job workflowJob, pullRequest bool) []string {
 	if job.ContinueOnError != nil {
 		problem("continue-on-error hides a failure")
 	}
+	if job.Concurrency != nil {
+		problem("a concurrency group of its own")
+	}
+	for key := range job.Strategy.Matrix {
+		if key != "runner" {
+			problem("a matrix with %s: it could add a runner or leave one out", key)
+		}
+	}
 	if job.Timeout < 1 || job.Timeout > 60 {
 		problem("a time limit of %d minutes, want 1 to 60", job.Timeout)
 	}
 	on := []any{job.RunsOn}
 	if m := matrixValue.FindStringSubmatch(fmt.Sprint(job.RunsOn)); m != nil {
 		on, _ = job.Strategy.Matrix[m[1]].([]any)
-		if job.Strategy.Matrix["include"] != nil {
-			on = nil // it could add another runner
-		}
 	}
 	if len(on) == 0 {
 		problem("no runner")
@@ -212,6 +224,10 @@ func stepProblems(s workflowStep, pullRequest bool) []string {
 	}
 	if s.Shell != "" {
 		out = append(out, "a shell of its own")
+	}
+	// A skipped step leaves its job green. Only what happens after a failure may depend on something.
+	if s.If != "" && (s.If != "failure()" || !strings.HasPrefix(s.Uses, "actions/upload-artifact@")) {
+		out = append(out, "a step with a condition: "+s.If)
 	}
 	if s.Uses == "" {
 		return out
@@ -354,7 +370,7 @@ func TestWorkflowProblems(t *testing.T) {
 		"a job with write-all":       {goodRelease, "    permissions:\n      contents: read\n      packages: write", "    permissions: write-all", "for everything"},
 		"no shell":                   {goodCI, "    shell: bash", "    shell: sh", "default shell"},
 		"a step's shell":             {goodCI, "      - run: make check", "      - shell: sh\n        run: make check", "a shell of its own"},
-		"no concurrency":             {goodCI, "  group: ci-${{ github.event.pull_request.number }}\n", "", "no concurrency"},
+		"no concurrency":             {goodCI, "  group: ci-${{ github.event.pull_request.number }}\n", "", "the concurrency group"},
 		"old runs go on":             {goodCI, "cancel-in-progress: true", "cancel-in-progress: false", "cancel-in-progress is false"},
 		"a release is canceled":      {goodRelease, "cancel-in-progress: false", "cancel-in-progress: true", "cancel-in-progress is true"},
 		"a secret in a PR":           {goodCI, "github.event.pull_request.title", "secrets.GITHUB_TOKEN", "a secret"},
@@ -380,13 +396,20 @@ func TestWorkflowProblems(t *testing.T) {
 		"runner labels":              {goodCI, "runs-on: ubuntu-24.04", "runs-on: [self-hosted, linux]", "the runner"},
 		"a moving runner":            {goodCI, "runs-on: ubuntu-24.04", "runs-on: ubuntu-latest", "the runner"},
 		"a runner in a matrix":       {goodRelease, "[ubuntu-24.04, ubuntu-24.04-arm]", "[ubuntu-24.04, macos-15]", "the runner macos-15"},
-		"a runner included":          {goodRelease, "        runner: [", "        include: [{runner: self-hosted}]\n        runner: [", "no runner"},
+		"a runner included":          {goodRelease, "        runner: [", "        include: [{runner: self-hosted}]\n        runner: [", "a matrix with include"},
 		"a runner by expression":     {goodCI, "runs-on: ubuntu-24.04", "runs-on: ${{ github.head_ref }}", "the runner"},
 		"no time limit":              {goodCI, "    timeout-minutes: 30\n", "", "a time limit of 0"},
 		"a long time limit":          {goodCI, "timeout-minutes: 30", "timeout-minutes: 360", "a time limit of 360"},
 		"a step that may fail":       {goodCI, "      - run: make check", "      - continue-on-error: true\n        run: make check", "hides a failure"},
 		"a job that may fail":        {goodCI, "    timeout-minutes", "    continue-on-error: true\n    timeout-minutes", "hides a failure"},
 		"a container":                {goodCI, "    timeout-minutes", "    container: alpine:3\n    timeout-minutes", "a container"},
+		"a step only sometimes":      {goodRelease, "      - run: docker", "      - if: matrix.runner == 'ubuntu-24.04'\n        run: docker", "a step with a condition"},
+		"a check skipped by a step":  {goodCI, "      - run: make check", "      - if: github.actor != 'dependabot[bot]'\n        run: make check", "a step with a condition"},
+		"a runner excluded":          {goodRelease, "        runner: [", "        exclude: [{runner: ubuntu-24.04-arm}]\n        runner: [", "a matrix with exclude"},
+		"a branch's group":           {goodCI, "group: ci-${{ github.event.pull_request.number }}", "group: ${{ github.head_ref }}", "the concurrency group"},
+		"the release's group":        {goodCI, "group: ci-${{ github.event.pull_request.number }}", "group: release", "the concurrency group"},
+		"a release's other group":    {goodRelease, "group: release", "group: ${{ github.ref }}", "the concurrency group"},
+		"a job's group":              {goodCI, "    timeout-minutes", "    concurrency: {group: release, cancel-in-progress: true}\n    timeout-minutes", "a concurrency group of its own"},
 		"no jobs":                    {"on: pull_request\n", "", "", "no jobs"},
 	} {
 		if !strings.Contains(c.good, c.old) {
@@ -434,12 +457,12 @@ func TestReleaseWorkflow(t *testing.T) {
 	const digest = "${{ needs.build.outputs.digest }}"
 	want := map[string]struct {
 		needs, write string
-		run          string // a command of the job
+		run          string // a command of the job, the whole line: "|| true" after it would hide a failure
 		digest       bool   // it gets the digest that was built
 	}{
-		"guard":   {run: `scripts/release.sh guard "$GITHUB_REF_NAME"`},
-		"build":   {needs: "guard", write: "packages", run: `scripts/release.sh build "$GITHUB_REF_NAME"`},
-		"test":    {needs: "guard build", run: "scripts/docker-test.sh", digest: true},
+		"guard":   {run: `scripts/release.sh guard "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"`},
+		"build":   {needs: "guard", write: "packages", run: `scripts/release.sh build "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"`},
+		"test":    {needs: "guard build", run: `DOCKER_TEST_IMAGE="ghcr.io/tilnp/cassetta@$DIGEST" scripts/docker-test.sh`, digest: true},
 		"tag":     {needs: "build test", write: "packages", run: `scripts/release.sh tag "$GITHUB_REF_NAME" "$DIGEST"`, digest: true},
 		"publish": {needs: "tag", write: "contents", run: `scripts/release.sh publish "$GITHUB_REF_NAME"`},
 	}
@@ -469,7 +492,7 @@ func TestReleaseWorkflow(t *testing.T) {
 		}
 		found, gotDigest := false, false
 		for _, s := range job.Steps {
-			if strings.Contains(s.Run, c.run) {
+			if slices.Contains(strings.Split(strings.TrimSpace(s.Run), "\n"), c.run) {
 				found = true
 				gotDigest = s.Env["DIGEST"] == digest
 			}
