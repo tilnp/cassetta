@@ -174,5 +174,5 @@ hooks-bash32: ## Run the hook and script tests on bash 3.2 (needs Docker)
 	docker run --rm --init -v "$(CURDIR)":/src:ro -w /src/internal/buildtest cassetta:bash32 \
 	  /src/bin/buildtest.test -test.run '^Test(PreCommit|PrePush|DockerTest)'
 
-docker-test: $(E2E_DEPS) hooks-bash32 ## Build the image and check it: non-root, static, HEALTHCHECK, healthy on an empty /data, the Playwright smoke; the hook tests on bash 3.2 (needs Docker)
+docker-test: $(E2E_DEPS) hooks-bash32 ## Build the image and check it: non-root, static, license files, HEALTHCHECK, healthy on an empty /data, the Playwright smoke; the hook tests on bash 3.2 (needs Docker)
 	scripts/docker-test.sh
