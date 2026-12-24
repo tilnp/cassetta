@@ -130,6 +130,8 @@ make e2e-browsers # the same tests in Firefox and WebKit (installs both): before
 make docker-test  # build the image and check it, run the hook tests on bash 3.2 (make hooks-bash32) (needs Docker): before opening every PR
 make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB (also a crafted 4 GiB export: 12 GiB of free disk or it skips), stats p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes, never in `make check`
 make fmt          # format Go and web files in place
+make notices      # rewrite THIRD_PARTY_NOTICES: after every dependency change (a test fails while it is stale)
+make screenshots  # rewrite docs/images from made-up listens: after a change to a page they show
 make build        # web bundle + static binary in bin/
 make go-build     # compile every Go package, executables into bin/ (a bare `go build ./cmd/...` writes ./cassetta)
 make hooks        # once per clone: use .githooks (pre-commit checks, no file over 1 MiB or binary; Conventional Commits; pre-push runs make check on a clean worktree of each pushed ref's tip)

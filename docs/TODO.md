@@ -220,10 +220,10 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 4e. `docs/deploy.md`: backups, upgrades, going back. Done when every command was run.
   - [x] 4f. README rewrite. Done when its quick start was followed on a clean clone.
 - [ ] 5. Project docs:
-  - [ ] 5a. `docs/testing.md`. Done when every target it names exists and was run.
-  - [ ] 5b. `CONTRIBUTING.md`. Done when its setup was followed on a clean clone.
-  - [ ] 5c. `SECURITY.md`: private reporting, scope, the limits the ADRs accept.
-  - [ ] 5d. `CHANGELOG.md`.
+  - [x] 5a. `docs/testing.md`. Done when every target it names exists and was run.
+  - [x] 5b. `CONTRIBUTING.md`. Done when its setup was followed on a clean clone.
+  - [x] 5c. `SECURITY.md`: private reporting, scope, the limits the ADRs accept.
+  - [x] 5d. `CHANGELOG.md`.
   - [ ] 5e. Issue and PR templates. Test: the YAML parses and has the keys GitHub requires.
 - [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, `make e2e-browsers`, PR.
 
