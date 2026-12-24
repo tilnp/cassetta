@@ -197,3 +197,8 @@ over every listen of the range and the page tracks' listens for the vote. Going 
   caller and isn't kept. The last 24 hours are shared too, but still never kept.
 - **The cache is bounded in bytes** (owner decision): 32 MiB, estimated from the results' slices and strings, next to the 1,024
   entries. The least recently used entry goes first; a result larger than the bound isn't kept.
+- **Accepted limit: different pages of one top list don't share a read** (owner decision, 2026-12-24). A guest can ask for the
+  same list and timeframe in many pages (limit and offset within the cap), and each page is a read and a cache entry of its
+  own. The number is bounded per list, timeframe and `db_generation`: 55 pages with the cap of 10, 325 with 25. Measured with
+  the cap of 10: 144 requests at once started 55 reads, and the server stayed ready (`/readyz`). Not done: reading a guest's
+  whole capped list once and cutting the pages from it.
