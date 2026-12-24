@@ -35,3 +35,4 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted |
 | [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted |
 | [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: iteration 3) |
+| [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |
