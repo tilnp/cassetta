@@ -149,3 +149,28 @@ func TestDockerfileVersions(t *testing.T) {
 		t.Errorf("the web stage uses %s, package.json wants Node %q", stages[0].image, pkg.Engines.Node)
 	}
 }
+
+// TestDockerfileBuildsForEveryPlatform: the build stages run on the machine that builds, Go compiles for the platform asked
+// for, and the last stage only copies: an image for another architecture needs no emulation (ADR-0032).
+func TestDockerfileBuildsForEveryPlatform(t *testing.T) {
+	stages := repoStages(t)
+	for _, s := range stages[:2] {
+		if s.flags != "--platform=$BUILDPLATFORM" {
+			t.Errorf("the %s stage has the flags %q, want --platform=$BUILDPLATFORM", s.name, s.flags)
+		}
+	}
+	goStage := strings.Join(stages[1].instructions, "\n")
+	for _, want := range []string{"ARG TARGETOS TARGETARCH", "CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build "} {
+		if !strings.Contains(goStage, want) {
+			t.Errorf("the go stage lacks %q", want)
+		}
+	}
+	if stages[2].flags != "" {
+		t.Errorf("the runtime has the flags %q, want the platform asked for", stages[2].flags)
+	}
+	for _, i := range stages[2].instructions {
+		if strings.HasPrefix(i, "RUN ") {
+			t.Errorf("the runtime runs a command, which needs emulation for another architecture: %s", i)
+		}
+	}
+}
