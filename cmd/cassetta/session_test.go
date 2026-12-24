@@ -245,7 +245,7 @@ func TestServeAnswersAJSONBodyAtShutdown(t *testing.T) {
 			}
 			defer func() { _ = conn.Close() }()
 			if _, err := fmt.Fprintf(conn, "%s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/json\r\n"+
-				"X-Cassetta-CSRF: 1\r\nContent-Length: 100000\r\n\r\n{", c.request, addr); err != nil {
+				"X-Cassetta-CSRF: 1\r\nExpect: 100-continue\r\nContent-Length: 100000\r\n\r\n{", c.request, addr); err != nil {
 				t.Fatal(err)
 			}
 			done := make(chan struct{})
@@ -262,15 +262,33 @@ func TestServeAnswersAJSONBodyAtShutdown(t *testing.T) {
 					}
 				}
 			}()
-			time.Sleep(300 * time.Millisecond) // the body is being received
+			// net/http sends the 100 when the handler begins to read the body. A body refused unread has its answer instead.
+			_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+			answer := bufio.NewReader(conn)
+			status, err := answer.ReadString('\n')
+			if err != nil {
+				t.Fatal(err)
+			}
+			received := strings.Contains(status, " 100 ")
+			if received != (c.want == " 503 ") {
+				t.Fatalf("before the shutdown: %q", status)
+			}
 			start := time.Now()
 			stopServe() // SIGTERM; fails unless serve exits 0
 			if took := time.Since(start); took > 3*time.Second {
 				t.Fatalf("serve took %v to stop", took)
 			}
-			_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-			if status, err := bufio.NewReader(conn).ReadString('\n'); err != nil || !strings.Contains(status, c.want) {
-				t.Fatalf("the request got %q, %v; want%s", status, err, c.want)
+			if received {
+				_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+				if _, err := answer.ReadString('\n'); err != nil { // the blank line after the 100
+					t.Fatal(err)
+				}
+				if status, err = answer.ReadString('\n'); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !strings.Contains(status, c.want) {
+				t.Fatalf("the request got %q; want%s", status, c.want)
 			}
 		})
 	}
@@ -332,12 +350,13 @@ func TestServerStopsWhileASignOutWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	before := db.Write.Stats().WaitCount
 	answer := make(chan reply, 1)
 	go func() {
 		defer close(answer) // call ends this goroutine when the connection is cut
 		answer <- call(t, http.MethodDelete, base+"/api/session", cookie, "")
 	}()
-	time.Sleep(300 * time.Millisecond) // it waits for the writer
+	waitUntil(t, "the sign-out waits for the writer", func() bool { return db.Write.Stats().WaitCount > before })
 	start := time.Now()
 	stop()
 	if err := <-served; err != nil {
@@ -387,11 +406,7 @@ func TestServerStopsWhileStatisticsWait(t *testing.T) {
 			answers <- call(t, http.MethodGet, "http://"+ln.Addr().String()+"/api/stats/totals?timeframe=all-time", "", "")
 		})
 	}
-	for deadline := time.Now().Add(10 * time.Second); db.Read.Stats().WaitCount < before+requests; time.Sleep(time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("the statistics don't wait for a connection")
-		}
-	}
+	waitUntil(t, "the statistics wait for a connection", func() bool { return db.Read.Stats().WaitCount >= before+requests })
 	start := time.Now()
 	stop()
 	if err := <-served; err != nil {
