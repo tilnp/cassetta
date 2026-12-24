@@ -204,7 +204,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [x] 2b. The Go modules in the binary, for amd64 and arm64, and the Go toolchain. Test: a module without a license fails.
   - [x] 2c. The npm packages in the bundle. Test: a package without a license text fails.
   - [x] 2d. `make notices` and the committed file. Test, in `make check`: it is what the generator writes now.
-  - [ ] 2e. `LICENSE` and the notices in the image, in `/licenses/`. Test: `docker-test.sh`, `dockertest_test.go`.
+  - [x] 2e. `LICENSE` and the notices in the image, in `/licenses/`. Test: `docker-test.sh`, `dockertest_test.go`.
 - [ ] 3. Screenshots:
   - [ ] 3a. The pre-commit hook allows PNG files in `docs/images/`, at most 1 MiB. Test: `precommit_test.go`.
   - [ ] 3b. Invented names in `internal/synth`. Test: unique, the same for a seed; the benchmarks' listens don't change.

@@ -24,6 +24,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/tilnp/cassett
 
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=go /out/cassetta /cassetta
+# ADR-0031. The base image's own notices are in /usr/share/doc.
+COPY LICENSE THIRD_PARTY_NOTICES /licenses/
 # Owned by the nonroot user, so a fresh named or anonymous volume mounted here starts writable.
 COPY --from=go --chown=65532:65532 /out/data /data
 USER 65532:65532

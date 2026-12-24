@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR.
-# Asserts: a non-root user, a static binary, a HEALTHCHECK, and that a container on an empty /data becomes
+# Asserts: a non-root user, a static binary, the license files, a HEALTHCHECK, and that a container on an empty /data becomes
 # healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -43,6 +43,12 @@ echo "docker-test: ok: SQLite sorts on the data volume"
 docker create --name "$binary" "$image" >/dev/null
 mkdir -p bin
 docker cp -q "$binary:/cassetta" bin/cassetta-docker-test
+# ADR-0031: the image passes on the licenses of what is in it.
+for file in LICENSE THIRD_PARTY_NOTICES; do
+  docker cp -q "$binary:/licenses/$file" "bin/docker-test-$file" || fail "the image has no /licenses/$file"
+  cmp -s "$file" "bin/docker-test-$file" || fail "the image's /licenses/$file isn't the repository's"
+done
+echo "docker-test: ok: the licenses are in the image"
 docker rm -v "$binary" >/dev/null
 go version -m bin/cassetta-docker-test | grep -qE '^\s+build\s+CGO_ENABLED=0$' || fail "the binary is not static"
 echo "docker-test: ok: static binary (CGO_ENABLED=0)"

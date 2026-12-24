@@ -18,7 +18,7 @@ import (
 
 // fakeDocker answers the docker commands scripts/docker-test.sh runs. FAKE_DOCKER=hang: a container started without
 // the admin's password hash never exits (the regression the check is for); exit0: it exits, but with 0; cpfail: docker
-// cp fails; else it exits 1 and names the variable. The run with the hash (-e) fails, which ends the script after the
+// cp fails; nonotices, oldlicense: the image lacks THIRD_PARTY_NOTICES, or holds another LICENSE; else it exits 1 and names the variable. The run with the hash (-e) fails, which ends the script after the
 // refusal check; unhealthy: it starts, but its health check fails. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
 // only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
 // FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there.
@@ -39,7 +39,17 @@ case "$1" in
       rm -f "$FAKE_DOCKER_STATE/$a"
       if [[ "$args" == *" -v "* ]]; then rm -f "$FAKE_DOCKER_STATE/$a.volume"; fi
     done ;;
-  cp) [ "$FAKE_DOCKER" = cpfail ] && { echo "fake docker: cp failed" >&2; exit 1; }; : > "${@: -1}" ;;
+  cp)
+    if [[ "$args" == *:/licenses/* ]]; then
+      file=${3##*/}
+      case "$FAKE_DOCKER $file" in
+        "nonotices THIRD_PARTY_NOTICES") echo "fake docker: no such file" >&2; exit 1 ;;
+        "oldlicense LICENSE") echo old > "$4" ;;
+        *) command cp "$file" "$4" ;;
+      esac
+      exit
+    fi
+    [ "$FAKE_DOCKER" = cpfail ] && { echo "fake docker: cp failed" >&2; exit 1; }; : > "${@: -1}" ;;
   create) container "$@"; echo cid ;;
   image) if [[ "$args" == *Config.User* ]]; then echo cassetta; elif [[ "$args" == *Config.Env* ]]; then echo SQLITE_TMPDIR=/data; else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
   run)
@@ -127,6 +137,11 @@ func dockerTest(ctx context.Context, t *testing.T, mode string, env ...string) (
 	if err := os.WriteFile(copied, script, 0o700); err != nil { //nolint:gosec // an executable copy of the script
 		t.Fatal(err)
 	}
+	for _, name := range []string{"LICENSE", "THIRD_PARTY_NOTICES"} { // what the script compares the image's with
+		if err := os.WriteFile(filepath.Join(repo, name), []byte("the "+name+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, body := range map[string]string{
 		"docker": fakeDocker,
 		"go":     "#!/usr/bin/env bash\nprintf '\\tbuild\\tCGO_ENABLED=0\\n'\n",
@@ -157,6 +172,8 @@ func TestDockerTestScript(t *testing.T) {
 		{"hang", "docker-test: FAIL: the server started without CASSETTA_ADMIN_PASSWORD_HASH (still running after 2 s)"},
 		{"exit0", "docker-test: FAIL: the server started without CASSETTA_ADMIN_PASSWORD_HASH (exit code 0)"},
 		{"cpfail", "fake docker: cp failed"},
+		{"nonotices", "docker-test: FAIL: the image has no /licenses/THIRD_PARTY_NOTICES"},
+		{"oldlicense", "docker-test: FAIL: the image's /licenses/LICENSE isn't the repository's"},
 		{"refuse", "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"},
 		{"unhealthy", "docker-test: FAIL: the container is unhealthy"},
 	} {
