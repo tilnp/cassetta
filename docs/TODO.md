@@ -199,7 +199,7 @@ Slices re-checked on 2026-12-24; planned in detail and approved by the owner the
   - [ ] 1c. The deploy rule: examples are documentation, only personal setups stay in `local/`. Done when no tracked text
         outside `docs/history/` forbids examples.
 - [ ] 2. `THIRD_PARTY_NOTICES` (`internal/gen/notices`):
-  - [ ] 2a. A license is recognised from its text and checked against the allowlist. Test: each allowed one; GPL, MPL and
+  - [x] 2a. A license is recognised from its text and checked against the allowlist. Test: each allowed one; GPL, MPL and
         unknown texts are refused.
   - [ ] 2b. The Go modules in the binary, for amd64 and arm64, and the Go toolchain. Test: a module without a license fails.
   - [ ] 2c. The npm packages in the bundle. Test: a package without a license text fails.
