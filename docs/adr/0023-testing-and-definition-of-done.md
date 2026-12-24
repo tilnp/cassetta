@@ -1,9 +1,10 @@
 # 0023. Testing and the definition of done
 
 - **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06)), 2026-12-22 (see
-  [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews)) and 2026-12-23 (see
+  [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews)), 2026-12-23 (see
   [Findings](#amendment-2026-12-23-findings-become-github-issues) and
-  [The gate's processes](#amendment-2026-12-23-the-gates-processes))
+  [The gate's processes](#amendment-2026-12-23-the-gates-processes)) and 2026-12-24 (see
+  [Firefox and WebKit](#amendment-2026-12-24-firefox-and-webkit))
 - **Date:** 2026-12-04
 
 ## Context
@@ -121,3 +122,18 @@ Owner decision (R1): a push never hangs on a process that `make check` leaves be
 - A process that left the gate's group isn't ended. If it holds the output open, the log ends 2 s after the last process
   of the group.
 - The hook returns `make check`'s status. The gate has no keyboard, and Ctrl-Z stops the hook, not the gate.
+
+## Amendment (2026-12-24): Firefox and WebKit
+
+Owner decisions (R1): the Playwright suite had only ever run in Chromium.
+
+- `make e2e-browsers` runs the whole suite in Firefox and then in WebKit. It is required before every PR, and in CI once there
+  is one. `make check`, and so the pre-push hook, stays Chromium only: `make e2e` sets the browser itself, so an exported
+  `E2E_BROWSER` can't take Chromium out of the gate. The Docker smoke is Chromium only: it tests the image.
+- `E2E_BROWSER` (`chromium`, `firefox` or `webkit`) picks the browser when Playwright is run directly. Any other value fails.
+- Where Firefox or WebKit rounds a size differently, that one check may allow them up to 1 px. Chromium's value stays. A larger
+  difference is a bug or a design decision.
+- A test is skipped in a browser only with the owner's OK. None is today.
+
+Limit: Playwright's WebKit on Linux is Safari's engine, not Safari. Fonts, form controls and the system's keyboard settings
+differ on macOS and iOS, and nothing tests those.

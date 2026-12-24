@@ -45,7 +45,7 @@ when "enough" bugs were found.
 
 - Before every PR: run `/code-review` on the branch diff. Run `/security-review` too when the diff touches auth,
   sessions, import/upload, backup/restore, outbound HTTP, SQL, or guest visibility.
-- Run `make docker-test` before opening every PR (not only when the image changes).
+- Run `make docker-test` and `make e2e-browsers` before opening every PR (not only when the image or the frontend changes).
 - On request ("review area X") or at the end of each iteration: a full-area review using the steps below.
 
 ### Steps (full-area review)
@@ -125,7 +125,8 @@ SQLite, React frontend, one Docker image. Start with [README.md](README.md), [do
 ```bash
 make check        # the gate before every push: refcheck, cfcheck (no raw format characters in tracked or untracked, not ignored files; no raw combining marks or format characters in Go string or rune literals), Go fmt/lint/tests (-race)/govulncheck, web format/lint/types/tests/audit
 make test         # Go + web tests
-make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e); part of make check
+make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e), in Chromium; part of make check
+make e2e-browsers # the same tests in Firefox and WebKit (installs both): before opening every PR
 make docker-test  # build the image and check it, run the hook tests on bash 3.2 (make hooks-bash32) (needs Docker): before opening every PR
 make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB (also a crafted 4 GiB export: 12 GiB of free disk or it skips), stats p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes, never in `make check`
 make fmt          # format Go and web files in place
@@ -213,7 +214,7 @@ its input exclusions are in `.graphifyignore`.)
 | 0020 | Strict CSP and headers; parameterized SQL; rate limits; outbound only through `internal/outbound` (https, allowlisted host, default port, public address checked after DNS, no env proxy, redirects re-checked); fake servers only in `e2e` builds; no secrets/PII in logs, the method only as a known token (else `other`); a body still being received at a shutdown gets an immediate 503, and an answer whose request body wasn't read to its end closes the connection (read on for at most 0.5 s), and writes still stuck 6 s into a shutdown are cut off; `OPTIONS *` is 200, any other `*` 400; vuln checks. |
 | 0021 | `/livez` (process), `/readyz` (DB + migration version + startup jobs done, never LB), both only `status` and `version`; `cassetta healthcheck` for Docker. |
 | 0022 | Cover art proxied and cached by MBID only; no client URLs (iteration 2). |
-| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test; a fresh re-review only after fixes for a critical, major or security finding; a finding not fixed becomes a GitHub issue, but a weakness a guest or unauthenticated visitor can exploit is never described in public while unfixed. |
+| 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range (until CI in R1); `make check` runs Playwright in Chromium, `make e2e-browsers` in Firefox and WebKit before every PR (a layout check may allow them up to 1 px); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test; a fresh re-review only after fixes for a critical, major or security finding; a finding not fixed becomes a GitHub issue, but a weakness a guest or unauthenticated visitor can exploit is never described in public while unfixed. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx, a 400 lists at most 100 failures; problem types of their own, with fixed texts, only where the client can act on them (`username-mismatch`; the 409s `job-running`, `setup-required`, `account-changed`); details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
 | 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; one GitHub issue per finding, task or idea, handoffs in the milestone's issue, slices in docs/TODO.md; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary. |

@@ -29,7 +29,8 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
   GO-2026-7037 to GO-2026-7052), plus a C compiler (gcc or clang) for the race detector in `make check`
 - Node.js 24 and npm
 - Playwright's Chromium for the end-to-end tests: `make` installs it on first use (`npx playwright install chromium`);
-  a fresh Linux may also need its system libraries (`cd e2e && npx playwright install-deps chromium`)
+  a fresh Linux may also need its system libraries (`cd e2e && npx playwright install-deps chromium`). `make e2e-browsers`
+  installs Firefox and WebKit too (their libraries: `npx playwright install-deps firefox webkit`)
 - GNU make, git
 - Docker (for the image)
 

@@ -174,7 +174,7 @@ Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is g
   - [x] 4a. Product bug: the reduced-motion rule gives every element a 0.01 ms transition, also those that had none. A change of the
         color scheme then starts dozens, and WebKit's text follows about 100 ms late. Test: `a11y.spec.ts`, no transition runs, in
         every browser.
-- [ ] 5. README, CLAUDE.md, ADR-0023, architecture.md. Done when `make e2e-browsers` is green three times in a row.
+- [x] 5. README, CLAUDE.md, ADR-0023, architecture.md. Done when `make e2e-browsers` is green three times in a row.
 - [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, PR.
 
 ### Part 4: license and docs (`docs/r1-users`)
