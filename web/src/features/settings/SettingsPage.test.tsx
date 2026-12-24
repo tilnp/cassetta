@@ -157,6 +157,7 @@ describe("SettingsPage for the admin", () => {
     const account = screen.getByRole("region", { name: "ListenBrainz account" });
     expect(within(account).getByText("some_listener")).toBeInTheDocument();
     expect(within(account).queryByRole("textbox")).toBeNull();
+    expect(account).not.toHaveTextContent(/later version/i); // changing it is an idea, not a promise (ADR-0016)
   });
 
   it("holds the import on Data, no page of its own", async () => {

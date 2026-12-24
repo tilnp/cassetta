@@ -67,7 +67,6 @@ function LbAccountSection({ settings }: { settings?: Settings | undefined }) {
           {settings ? (settings.lbUsername ?? "Not set") : <Skeleton className="h-6 w-40" />}
         </dd>
       </dl>
-      <p className="text-muted mt-3 text-sm">Changing the account comes in a later version.</p>
     </Card>
   );
 }
