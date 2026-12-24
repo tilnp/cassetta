@@ -1,6 +1,6 @@
 // Package synth generates seeded synthetic listens shaped like the M0 benchmark (ADR-0013): Zipf popularity over
 // tracks, about 30 % multi-artist credits, releases (some compilations) and MBIDs, years denser towards the present.
-// For benchmarks and tests: the same Config always gives the same listens.
+// For benchmarks, tests and the docs' screenshots (Demo): the same Config always gives the same listens.
 package synth
 
 import (
@@ -29,6 +29,8 @@ type Config struct {
 	// Variants is the share of listens that spell their artists, track and release in another case ("ARTIST 1"): the
 	// same entities, whose display names must be recounted. The listens are otherwise the same with any share.
 	Variants float64
+	// Demo gives invented names and a daily rhythm (Demo). Variants has no effect on such names.
+	Demo bool
 }
 
 // M0 is the M0 benchmark's shape: 1M listens over 2016–2025, 8,000 artists, 12,000 credits, 40,000 tracks,
@@ -78,11 +80,18 @@ func (c Config) Listen(yield func(listen.Raw) bool) {
 	spelling := rand.New(rand.NewSource(c.Seed + 1)) //nolint:gosec // test data, not security
 	from, span := c.From.Unix(), float64(c.To.Unix()-c.From.Unix())
 	step := 1 / float64(c.Listens)
+	var daily rhythm
+	if c.Demo {
+		daily = newRhythm(rand.New(rand.NewSource(c.Seed+2)), c.From, c.To) //nolint:gosec // test data, not security
+	}
 	for i := range c.Listens {
 		// u^0.7 is increasing with a shrinking slope: listens get denser towards To, and with fewer listens than
 		// seconds per step the timestamps stay strictly increasing.
 		u := (float64(i) + 0.5*r.Float64()) * step
 		ts := from + int64(span*math.Pow(u, 0.7))
+		if c.Demo {
+			ts = daily.at(u)
+		}
 		t := cat.tracks[popular.next()]
 		cr := cat.credits[t.credit]
 		l := listen.Raw{
@@ -145,6 +154,9 @@ func (c Config) catalog(r *rand.Rand) catalog {
 	var cat catalog
 	for i := range c.Artists {
 		a := artist{name: fmt.Sprintf("Artist %d", i)}
+		if c.Demo {
+			a.name = artistName(i)
+		}
 		if r.Float64() < 0.8 {
 			a.mbid = mbid(r)
 		}
@@ -179,6 +191,9 @@ func (c Config) catalog(r *rand.Rand) catalog {
 	for i := range c.Releases {
 		cr := cat.credits[r.Intn(c.Credits)]
 		rel := release{name: fmt.Sprintf("Release %d", i), albumArtist: cat.artists[cr.artists[0]].name}
+		if c.Demo {
+			rel.name = releaseName(i)
+		}
 		if r.Float64() < 0.05 {
 			rel.albumArtist = "Various Artists"
 		}
@@ -191,6 +206,9 @@ func (c Config) catalog(r *rand.Rand) catalog {
 		t := track{
 			name: fmt.Sprintf("Track %d", i), credit: r.Intn(c.Credits), release: -1,
 			durationMS: int64(120+r.Intn(300)) * 1000, msid: mbid(r),
+		}
+		if c.Demo {
+			t.name = trackName(i)
 		}
 		if r.Float64() < 0.9 {
 			t.release = r.Intn(c.Releases)
