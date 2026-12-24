@@ -293,13 +293,17 @@ func TestReleaseTag(t *testing.T) {
 		"registry down":  {tag: "v1.2.3", env: []string{"REGISTRY_DOWN=1"}, want: "can't read " + image + ":1.2.3: ERROR: failed to do request"},
 		"another digest": {tag: "v1.2.3", env: []string{"REGISTRY_CHANGES=" + other}, created: created("1.2.3"), want: image + ":1.2.3 has the digest " + other + ", not " + digest},
 		// A run that failed halfway is started again after newer tags: 1.2 and latest stay with the newest release.
-		"after a newer patch":     {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, created: created("1.2.3")},
-		"after a newer minor":     {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0"}, created: created("1.2.3", "1.2")},
-		"after a newer rc":        {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0-rc.1"}, created: created("1.2.3", "1.2", "latest")},
-		"after an older release":  {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.2", "v1.1.9"}, created: created("1.2.3", "1.2", "latest")},
-		"an rc after its release": {tag: "v1.2.3-rc.1", tags: []string{"v1.2.3-rc.1", "v1.2.3"}, created: created("1.2.3-rc.1")},
-		"no digest":               {tag: "v1.2.3", digest: "latest", want: "not a digest: latest"},
-		"a digest and a tag":      {tag: "v1.2.3", digest: digest + " x", want: "not a digest: "},
+		// "Newer" is a release whose image is out, not a tag whose run failed.
+		"after a newer patch":                {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, there: map[string]string{"1.2.4": other}, created: created("1.2.3")},
+		"after a newer minor":                {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0"}, there: map[string]string{"1.3.0": other}, created: created("1.2.3", "1.2")},
+		"after a newer major":                {tag: "v1.2.3", tags: []string{"v1.2.3", "v2.2.0"}, there: map[string]string{"2.2.0": other}, created: created("1.2.3", "1.2")},
+		"after a newer tag without an image": {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, created: created("1.2.3", "1.2", "latest")},
+		"after a newer rc":                   {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0-rc.1"}, there: map[string]string{"1.3.0-rc.1": other}, created: created("1.2.3", "1.2", "latest")},
+		"git fails":                          {tag: "v1.2.3", env: []string{"GIT_TAG_FAILS=1"}, want: "can't list the tags"},
+		"after an older release":             {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.2", "v1.1.9"}, created: created("1.2.3", "1.2", "latest")},
+		"an rc after its release":            {tag: "v1.2.3-rc.1", tags: []string{"v1.2.3-rc.1", "v1.2.3"}, created: created("1.2.3-rc.1")},
+		"no digest":                          {tag: "v1.2.3", digest: "latest", want: "not a digest: latest"},
+		"a digest and a tag":                 {tag: "v1.2.3", digest: digest + " x", want: "not a digest: "},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if c.digest == "" {
@@ -307,6 +311,11 @@ func TestReleaseTag(t *testing.T) {
 			}
 			r := newRelease(t, changelog, c.tags...)
 			r.stub(t, "docker", registry)
+			git, err := exec.LookPath("git")
+			if err != nil {
+				t.Fatal(err)
+			}
+			r.stub(t, "git", `[ "$1 ${GIT_TAG_FAILS:-}" = "tag 1" ] && exit 1; exec `+git+` "$@"`)
 			tags := filepath.Join(t.TempDir(), "tags")
 			r.env = append(c.env, "REGISTRY="+tags)
 			for tag, d := range c.there {
@@ -330,25 +339,34 @@ func TestReleaseTag(t *testing.T) {
 // "latest". Without notes nothing is published.
 func TestReleasePublish(t *testing.T) {
 	for name, c := range map[string]struct {
-		tag   string
-		tags  []string
-		gh    string
-		args  string // gh's; empty: it isn't called
-		notes string // in gh's input
-		want  string // in stderr; empty: it succeeds
+		tag  string
+		tags []string
+		// released is the one release that GitHub knows; "?": it doesn't answer.
+		released string
+		gh       string
+		args     string // gh's; empty: it isn't called
+		notes    string // in gh's input
+		want     string // in stderr; empty: it succeeds
 	}{
 		"a release": {tag: "v1.2.3", args: "--latest", notes: "### Added\n\n- A thing"},
 		"an rc":     {tag: "v1.2.4-rc.1", args: "--prerelease --latest=false", notes: "- Not in a release yet"},
 		"no notes":  {tag: "v1.2.4", want: "CHANGELOG.md has no section"},
 		// The image is out already, so its release must still be possible after newer tags. It is "latest" only if it is the newest.
-		"after a newer release": {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, args: "--latest=false", notes: "### Added"},
-		"after a newer rc":      {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0-rc.1"}, args: "--latest", notes: "### Added"},
-		"gh fails":              {tag: "v1.2.3", gh: "exit 1", args: "--latest", notes: "### Added", want: "HTTP 500"},
+		"after a newer release":               {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, released: "v1.2.4", args: "--latest=false", notes: "### Added"},
+		"after a newer tag without a release": {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, args: "--latest", notes: "### Added"},
+		"after a newer rc":                    {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.3.0-rc.1"}, released: "v1.3.0-rc.1", args: "--latest", notes: "### Added"},
+		"can't tell what is newer":            {tag: "v1.2.3", tags: []string{"v1.2.3", "v1.2.4"}, released: "?", want: "can't tell whether v1.2.4 is published"},
+		"gh fails":                            {tag: "v1.2.3", gh: "exit 1", args: "--latest", notes: "### Added", want: "HTTP 500"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := newRelease(t, changelog, c.tags...)
 			log := filepath.Join(r.stubs, "log")
-			r.stub(t, "gh", `echo "$*" >> "`+log+`"; cat >> "`+log+`.in"; [ -z "`+c.gh+`" ] || { echo "HTTP 500" >&2; exit 1; }`)
+			r.stub(t, "gh", `if [ "$1" = api ]; then
+  [ "`+c.released+`" != "?" ] || { echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; }
+  [ "${2##*/}" = "`+c.released+`" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+  exit
+fi
+echo "$*" >> "`+log+`"; cat >> "`+log+`.in"; [ -z "`+c.gh+`" ] || { echo "HTTP 500" >&2; exit 1; }`)
 			_, errs, ok := r.run(t, "publish", c.tag)
 			if ok != (c.want == "") || !strings.Contains(errs, c.want) {
 				t.Errorf("%v, %q, want %q", ok, errs, c.want)

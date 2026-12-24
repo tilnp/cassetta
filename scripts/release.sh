@@ -42,19 +42,20 @@ check_order() {
 # comes after all of its rcs.
 sort_key() { printf '%09d.%09d.%09d.%010d' "$major" "$minor" "$patch" "${rc:-9999999999}"; }
 
-# newer_release [same_minor]: whether there is a tag of a higher release, not an rc, with the same minor version if asked for.
-# The guard lets none pass, but a run that failed halfway may be started again after newer tags.
+# newer_release IS_OUT [same_minor]: whether a higher release, not an rc, is out, with the same minor version if asked for. The
+# guard lets no lower version pass, but a run that failed halfway may be started again after newer tags. A tag alone doesn't
+# count, because its run may have failed: IS_OUT is the function that finds out.
 newer_release() {
-  local new minor_version=$major.$minor other tags found=1
+  local is_out=$1 new minor_version=$major.$minor other tags newer=1
   new=$(sort_key)
   tags=$(git tag --list 'v*') || fail "can't list the tags" # set -e doesn't see it when a caller tests this function
   while IFS= read -r other; do
     parse "$other" && [ -z "$rc" ] || continue
-    [ $# -eq 0 ] || [ "$major.$minor" = "$minor_version" ] || continue
-    if [[ "$(sort_key)" > "$new" ]]; then found=0; fi
+    [ $# -eq 1 ] || [ "$major.$minor" = "$minor_version" ] || continue
+    if [[ "$(sort_key)" > "$new" ]] && "$is_out" "$other"; then newer=0; fi
   done <<<"$tags"
   parse "$tag"
-  return $found
+  return $newer
 }
 
 check_commit() {
@@ -91,11 +92,12 @@ notes_section() {
   section "$name" | grep -vE '^(###.*|[[:space:]]*)$' >/dev/null || fail "the section $name of CHANGELOG.md is empty"
 }
 
-# check_unpublished: only GitHub's own 404 says that there is no release.
-check_unpublished() {
+# is_published TAG: only GitHub's own 404 says that there is no release.
+is_published() {
   local answer
-  if answer=$(gh api "repos/$repo/releases/tags/$tag" 2>&1 >/dev/null); then fail "$tag is published already"; fi
-  [[ "$answer" == *"(HTTP 404)"* ]] || fail "can't tell whether $tag is published: $answer"
+  if answer=$(gh api "repos/$repo/releases/tags/$1" 2>&1 >/dev/null </dev/null); then return 0; fi
+  [[ "$answer" == *"(HTTP 404)"* ]] || fail "can't tell whether $1 is published: $answer"
+  return 1
 }
 
 # notes: without the blank lines around them. A relative link becomes one to the file at the tag: its target has no scheme
@@ -132,12 +134,18 @@ build() {
 
 # read_digest IMAGE_TAG sets found to its digest, or to nothing if the registry says that there is no such tag.
 read_digest() {
-  if found=$(docker buildx imagetools inspect "$image:$1" --format '{{.Manifest.Digest}}' 2>&1); then
+  if found=$(docker buildx imagetools inspect "$image:$1" --format '{{.Manifest.Digest}}' 2>&1 </dev/null); then
     found=${found##*$'\n'} # a warning may come before it
     return
   fi
   [[ "$found" == *"$image:$1: not found"* ]] || fail "can't read $image:$1: $found"
   found=""
+}
+
+# has_image TAG: whether the version's own image tag is there.
+has_image() {
+  read_digest "${1#v}"
+  [ -n "$found" ]
 }
 
 # tag_image DIGEST: the exact version first, then 0.1 and latest, unless there is a newer release that they belong to. The exact
@@ -147,8 +155,8 @@ tag_image() {
   local t tags=$version
   [[ "$1" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "not a digest: $1"
   if [ -z "$rc" ]; then
-    newer_release same_minor || tags="$tags $major.$minor"
-    newer_release || tags="$tags latest"
+    newer_release has_image same_minor || tags="$tags $major.$minor"
+    newer_release has_image || tags="$tags latest"
   fi
   for t in $tags; do
     read_digest "$t"
@@ -168,7 +176,7 @@ publish() {
   text=$(notes)
   if [ -n "$rc" ]; then
     flags=(--prerelease --latest=false)
-  elif newer_release; then
+  elif newer_release is_published; then
     flags=(--latest=false)
   fi
   printf '%s\n' "$text" |
@@ -186,7 +194,7 @@ case "$command $#" in
     check_commit
     check_order
     notes_section
-    check_unpublished
+    if is_published "$tag"; then fail "$tag is published already"; fi
     printf 'version=%s\nprerelease=%s\nimage_tags=%s\n' "$version" "$prerelease" "$image_tags"
     ;;
   "notes 2") notes ;;

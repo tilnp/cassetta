@@ -504,6 +504,17 @@ func TestReleaseWorkflow(t *testing.T) {
 	for name := range want {
 		t.Errorf("no job %s", name)
 	}
+	// Without every tag, release.sh would take an old release for the newest and move latest back.
+	for _, name := range []string{"guard", "tag", "publish"} {
+		if steps := w.Jobs[name].Steps; len(steps) == 0 || steps[0].With["fetch-depth"] != 0 {
+			t.Errorf("%s doesn't start with a checkout of every tag: fetch-depth: 0", name)
+		}
+	}
+	// Without it, docker-test.sh accepts whatever version the image says it is.
+	last := w.Jobs["test"].Steps[len(w.Jobs["test"].Steps)-1]
+	if got := last.Env["DOCKER_TEST_VERSION"]; got != "${{ needs.guard.outputs.version }}" {
+		t.Errorf("the tested version is %q, want the tag's", got)
+	}
 	if got := fmt.Sprint(w.Jobs["test"].Strategy.Matrix["runner"]); got != "[ubuntu-24.04 ubuntu-24.04-arm]" {
 		t.Errorf("the image is tested on %s, want amd64 and arm64", got)
 	}

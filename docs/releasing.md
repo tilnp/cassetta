@@ -48,9 +48,18 @@ It doesn't run `make check` again: the commit passed it as a pull request.
 | While tagging | Perhaps some of the image tags | "Re-run failed jobs": it goes on with the same image |
 | Creating the GitHub Release | The image, completely | "Re-run failed jobs" |
 
-Running failed jobs again also works after newer tags. `0.2` and `latest` then stay with the newest release.
+Once the tag has been checked, "Re-run failed jobs" also works after newer tags. `0.2` and `latest` then stay with a newer release that is out. If
+the check itself failed and there is a newer tag by now, that version can't be released any more.
 
-"Re-run all jobs" builds another image. If `0.2.0` is tagged already, the run refuses to move it.
+**Don't use "Re-run all jobs"** once the image is tagged. It builds another image, and the run refuses to move `0.2.0` to it, every time. If that has
+happened and only the GitHub Release is missing, create it from your machine, signed in with `gh`:
+
+```bash
+git switch --detach v0.2.0
+scripts/release.sh publish v0.2.0
+```
+
+Push one tag at a time: GitHub keeps only one waiting run, and cancels it when a third one comes.
 
 A release with a serious bug isn't taken back: release a fixed version. Whoever upgraded and wants to go back follows
 [the deploy guide](deploy.md#going-back-to-an-older-version).
