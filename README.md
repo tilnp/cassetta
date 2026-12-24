@@ -18,7 +18,7 @@ any period: a year, a month, a custom range, all time. As the admin you fix what
 - [docs/schema.md](docs/schema.md): the database schema and its invariants
 - [docs/api/openapi.yaml](docs/api/openapi.yaml): the HTTP API (spec first)
 - [docs/usage.md](docs/usage.md): importing, syncing, statistics, guest access, the API
-- [docs/deploy.md](docs/deploy.md): upgrading, and going back to an older version
+- [docs/deploy.md](docs/deploy.md): installing with Docker, HTTPS, all settings, backups, upgrades
 - [docs/adr/](docs/adr/README.md): architecture decision records
 - [docs/TODO.md](docs/TODO.md): features, milestones, status
 - [docs/history/](docs/history/README.md): how iteration 1 was built: slices, reviews, decisions
@@ -72,65 +72,10 @@ Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc) are pinned in `tools/g
 Workflow: one branch per milestone, Conventional Commits, `make check` before every push, one pull request per
 milestone. There is no CI; `make check` is the gate. See [ADR-0026](docs/adr/0026-repo-and-workflow.md).
 
-## Configuration
-
-Configuration comes from environment variables (each also accepts `*_FILE`, a path to a file holding the value).
-Copy [.env.example](.env.example) to `.env` (gitignored). Runtime settings (ListenBrainz username, timezone, guest
-visibility, sync schedule) are set in the web UI. An empty value means the default; an invalid value stops the
-server at startup with a message naming the variable (never its value).
-
-The admin password is never stored or typed into a setup page: `serve` needs its argon2id hash in
-`CASSETTA_ADMIN_PASSWORD_HASH`. Make the hash with `cassetta hash-password` (it asks twice on a terminal, or reads
-the first line of a pipe; 15 to 1,024 characters), e.g. `docker run --rm -it cassetta hash-password`. The password is
-put in Unicode NFC before it is hashed and at every sign-in, so an accented letter matches however a keyboard composes
-it; a hash made by another tool works if it was made from that form (any ASCII password is). The hash
-contains `$` signs, which Docker Compose would expand: write each `$` as `$$` in `compose.yaml`, single-quote the
-value in a Compose `.env` file, or (simplest) put the hash in a file and name it in
-`CASSETTA_ADMIN_PASSWORD_HASH_FILE`. `docker run -e` and `--env-file` take it as is. Changing the hash and
-restarting ends every session.
-
-A session lasts 30 days, or until 7 days pass without a request. After 5 failed sign-ins from one address (an IPv6
-/64 counts as one) each attempt waits 1 s, doubling up to 15 minutes; a success resets it, and there is no lockout.
-Behind a reverse proxy, set `CASSETTA_TRUSTED_PROXIES` to the proxy's address as a CIDR (`10.0.0.1/32`) so that wait applies per client, not
-to everyone through the proxy, and let the proxy pass the `Host` header on (cross-origin requests are refused by
-comparing `Origin` with `Host` when a browser sends no `Sec-Fetch-Site`). At most 2 passwords are checked at once
-for all clients together, so a flood of sign-ins from many addresses can make your own sign-in fail with 503 while
-it lasts (signed-in sessions are unaffected): rate-limit `POST /api/session` at the reverse proxy.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `CASSETTA_ADMIN_PASSWORD_HASH` | (required by `serve`) | argon2id hash of the admin password, from `cassetta hash-password` |
-| `CASSETTA_DATA_DIR` | `/data` | Database, snapshots, caches (an absolute path without `%`, `?` or `#`) |
-| `CASSETTA_LISTEN_ADDR` | `:8080` | HTTP listen address (port `0` picks a free port: for tests only, `cassetta healthcheck` can't follow it) |
-| `CASSETTA_TIMEZONE` | `UTC` | Initial IANA timezone for day/week/month boundaries; its rules are the tzdata built into the binary, never the host's |
-| `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs of reverse proxies whose `X-Forwarded-For` names the client (for the sign-in wait); an IPv4 network in its IPv4 form (`10.0.0.0/8`), an IPv4-mapped one (`::ffff:10.0.0.0/104`) is refused |
-| `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network (the session cookie loses `Secure` and its `__Host-` prefix; no HSTS) |
-| `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
-| `CASSETTA_CONTACT` | (none) | Your email address or an http(s) URL, sent to ListenBrainz in the User-Agent (`cassetta/<version> (<contact>)`) so it can reach you about your requests; never logged. Unset: `cassetta/<version>` |
-| `SQLITE_TMPDIR` | `/data` in the image, else the system's | Where SQLite puts the temp files of large sorts (deleted at once); a very large import needs about as much space there as the database |
-
 ## Running
 
-Cassetta ships as one Docker image (distroless, static binary, runs as UID 65532): build it with
-`docker build --build-arg VERSION=v0.1.0 -t cassetta .` (or `make docker`), mount a volume at `/data`, set the
-variables above and publish port 8080 behind a TLS reverse proxy:
-
-```bash
-docker run -d --name cassetta -p 8080:8080 -v cassetta-data:/data cassetta
-```
-
-A named volume starts out writable by the image's user; a bind-mounted host directory must be writable by UID 65532.
-`make docker-test` builds the image and checks it (non-root, static binary, HEALTHCHECK, healthy on an empty
-`/data`, and a Playwright smoke against that container: setup → import → overview, in `e2e/docker`). At startup the
-server creates the
-data directory if needed, opens `cassetta.db` and applies its migrations; when the binary's rules for the configured
-timezone differ from the ones the stored local times were computed with (a newer tzdata), it rebuilds them first. On a
-database that a newer version of Cassetta migrated it refuses to start and names both schema versions: copy the database
-before an upgrade, as [docs/deploy.md](docs/deploy.md) shows.
-Health endpoints: `/livez` (the process is up) and `/readyz` (the database answers, its migrations match the binary
-and that rebuild is done; ListenBrainz is never checked), both suitable for Uptime Kuma. `cassetta healthcheck` calls `/readyz` on the local listener and exits 0 or 1; the
-image's Docker HEALTHCHECK uses it. `cassetta check` verifies the database's invariants (in the container:
-`docker exec <container> /cassetta check`).
+Cassetta ships as one Docker image. [docs/deploy.md](docs/deploy.md) shows how to run it, with all settings. `make docker-test` builds
+the image and checks it.
 
 Importing, syncing, the statistics, guest access and the API: [docs/usage.md](docs/usage.md).
 
