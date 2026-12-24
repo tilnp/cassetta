@@ -27,7 +27,7 @@ Updated in every change that starts, finishes or defers something.
 | M8b | Frontend: homepage (timeframes, heatmap, totals, top lists) | 1 | done | #13, #12 |
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
-| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 and 2 done) | #115, #119 |
+| R1 | Release readiness and repo cleanup, in six PRs | – | in progress (parts 1 and 2 done, part 3 in progress) | #115, #119 |
 | M12 | Cover art proxy | 2 | todo | |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
@@ -152,13 +152,24 @@ Slices re-checked on 2026-12-23. The hook's test comes before the hook's change,
 
 Issue: [#27](https://github.com/tilnp/cassetta/issues/27).
 
-Before it starts, the owner runs `sudo npx playwright install-deps firefox webkit` in `e2e/`.
+Slices re-checked on 2026-12-24. Both browsers start here, and `make check` is green on `main`.
 
-- [ ] 1. `E2E_BROWSER` picks the browser for the whole suite; an unknown value fails. Test: `e2e/config.test.ts`.
-- [ ] 2. `make e2e-browsers`. Test: `internal/buildtest/makefile_test.go`.
-- [ ] 3. Firefox failures, one slice per cause.
-- [ ] 4. WebKit failures, the same way. No `test.skip` without the owner's OK.
-- [ ] 5. README, CLAUDE.md, ADR-0023. Done when it is green three times in a row.
+**Rules for the failures (owner, 2026-12-24):**
+
+- A product bug is fixed test-first. One that needs a design decision stops the work and is asked.
+- A layout check that is off by 1 px or less in Firefox or WebKit may allow up to 1 px there; Chromium's value stays.
+- No `test.skip` and no removed check without the owner's OK. No retries.
+- `make e2e` always runs Chromium, whatever `E2E_BROWSER` says, so the gate can't pass without it. The Docker smoke stays
+  Chromium only.
+
+- [ ] 1. `E2E_BROWSER` (`chromium`, the default, `firefox` or `webkit`) picks the browser for every project of the suite; an unknown
+      value fails and names the allowed ones. Test: `e2e/config.test.ts`.
+- [ ] 2. `make e2e-browsers` installs Firefox and WebKit and runs the suite in each; `make check` runs Chromium only. Test:
+      `internal/buildtest/makefile_test.go`.
+- [ ] 3. Firefox failures, one slice per cause, listed here after the first full run. Done when the suite is green in Firefox.
+- [ ] 4. WebKit failures, the same way.
+- [ ] 5. README, CLAUDE.md, ADR-0023, architecture.md. Done when `make e2e-browsers` is green three times in a row.
+- [ ] 6. `/code-review` (`/security-review` only if auth, import or guest code changed), `make docker-test`, PR.
 
 ### Part 4: license and docs (`docs/r1-users`)
 
