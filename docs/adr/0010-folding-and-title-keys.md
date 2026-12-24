@@ -218,15 +218,19 @@ Two owner decisions of that day, before v0.1.0 ([#106](https://github.com/tilnp/
 brackets, then outside them too.
 
 - **The rule:** a comma or a spaced slash directly before a removed feat. part goes with it, when the title or the bracket
-  ends there or only the title's tails follow (a bracket or a dashed tail). A spaced dash also goes at the end of a
+  ends there or only the title's tails follow (bracket groups and a dashed tail). A spaced dash also goes at the end of a
   bracket; elsewhere the rules for dashes stay as they were.
   - "Song, feat. X" and "Song / feat. X" have the key of "Song"; they had `song,` and `song /`.
   - "Song, feat. X (Live)" has the key of "Song (Live)".
   - "Song (Remix - feat. X)", "Song (Remix, feat. X)" and "Song (Remix / feat. X)" have the key of "Song (Remix)"; they had
     `song (remix -)`, `song (remix,)` and `song (remix /)`.
-- **The title's own punctuation stays:** only the one separator next to the part goes. "Hello, Goodbye, feat. X" is
-  "Hello, Goodbye"; "Hello, (feat. X) Goodbye" keeps its comma, since text follows; a dash or slash attached to a word
-  stays ("Song/ feat. X"); so does a comma or slash with nothing before it ("/ feat. X" is the title "/").
+  - Each of several parts takes its own: "Song, (feat. X), (feat. Y)" has the key of "Song".
+- **The title's own punctuation stays:** only the one separator next to a part goes. "Hello, Goodbye, feat. X" is
+  "Hello, Goodbye". "Hello, (feat. X) Goodbye" and "Hello, (feat. X) (Goodbye) Friend" keep the comma, since text follows.
+  A dash or slash attached to a word stays ("Song/ feat. X"), and so does a comma or slash with nothing before it
+  ("/ feat. X" is the title "/").
+- **An artist name has no tails,** so there a comma or slash goes only at the end of the name or of its bracket: in
+  "Alpha, (feat. Hush) [Beta]" it separates two artists (ADR-0008).
 - **What changes:** the track title key of such titles, the title a guest sees for them, and an artist name written so,
   since all three share the parser. The artists credited from the part don't change.
 - **Still key version 1**, under the pre-v0.1.0 exception of 2026-12-20: no version bump, no recompute of stored keys;

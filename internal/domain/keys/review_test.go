@@ -310,6 +310,51 @@ func TestCommaOrSlashBeforeAFeat(t *testing.T) {
 	}
 }
 
+// Several parts, and what counts as a title's tails (the review of #126).
+func TestCommaOrSlashBeforeSeveralFeats(t *testing.T) {
+	xy := []string{"X", "Y"}
+	cases := []struct {
+		in, key string
+		feats   []string
+		shown   string
+	}{
+		// Each part takes the separator before it, so none is left, whatever they are.
+		{"Song, (feat. X), (feat. Y)", "song", xy, "Song"},
+		{"Song / (feat. X) / (feat. Y)", "song", xy, "Song"},
+		{"Song - (feat. X), (feat. Y)", "song", xy, "Song"},
+		{"Song, (feat. X) - (feat. Y)", "song", xy, "Song"},
+		{"Song (Remix, (feat. X), (feat. Y))", "song (remix)", xy, "Song (Remix)"},
+		{"Song (Remix - (feat. X), (feat. Y))", "song (remix)", xy, "Song (Remix)"},
+		{"Song, (feat. X), (feat. Y) (Live)", "song (live)", xy, "Song (Live)"},
+		{"Hello, Goodbye, (feat. X), (feat. Y)", "hello, goodbye", xy, "Hello, Goodbye"},
+		// Several tails are tails.
+		{"Song, feat. X (Live) [Edit] - Mix", "song (live) (edit) (mix)", []string{"X"}, "Song (Live) [Edit] - Mix"},
+		{"Song, (feat. X) (Live) (feat. Y)", "song (live)", xy, "Song (Live)"},
+		// Text after a bracket: it is no tail, and the title keeps its comma or slash.
+		{"Hello, (feat. X) (Goodbye) Friend", "hello, (goodbye) friend", []string{"X"}, "Hello, (Goodbye) Friend"},
+		{"Black / (feat. X) [White] Album", "black / [white] album", []string{"X"}, "Black / [White] Album"},
+		{"Song (A, (feat. X) (B) C)", "song (a, (b) c)", []string{"X"}, "Song (A, (B) C)"},
+	}
+	for _, c := range cases {
+		checkTrack(t, []trackCase{{in: c.in, key: c.key, feats: c.feats}})
+		if got := keys.WithoutFeats(c.in); got != c.shown {
+			t.Errorf("WithoutFeats(%q) = %q, want %q", c.in, got, c.shown)
+		}
+	}
+	// An artist name has no tails: a comma or slash before more of the name separates artists (ADR-0008).
+	for in, want := range map[string]string{
+		"Alpha, (feat. Hush) [Beta]":        "Alpha, [Beta]",
+		"Alpha, (feat. Hush) (Beta), Gamma": "Alpha, (Beta), Gamma",
+		"Alpha / (feat. Hush) - Beta":       "Alpha / - Beta",
+		"Alpha, (feat. Hush) (feat. Hush)":  "Alpha",
+		"Alpha, (feat. Hush), (feat. Hush)": "Alpha",
+	} {
+		if rest, _, _ := keys.NameFeats(in); rest != want {
+			t.Errorf("NameFeats(%q) = %q, want %q", in, rest, want)
+		}
+	}
+}
+
 // A part inside another part is read too, at any depth, so no credited name holds a featured artist (pattern search
 // of the A5 review): each part names the text it holds outside its own parts.
 func TestNestedFeatParts(t *testing.T) {

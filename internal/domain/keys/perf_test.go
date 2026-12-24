@@ -56,7 +56,10 @@ func TestHugeTitlesAreLinear(t *testing.T) {
 		"inline parts inside a bracketed one": func() string {
 			return keys.Track("Song (feat. a" + strings.Repeat(" ft. b (x)", 90_000) + ")").Key
 		},
-		"many bracket tags": func() string { return keys.Release("A" + strings.Repeat(" (Deluxe)", 110_000)) },
+		"many commas before parts":  func() string { return keys.Track("Song" + strings.Repeat(", (feat. a)", 95_000)).Key },
+		"parts between tails":       func() string { return keys.Track("Song" + strings.Repeat(", (feat. a) (b)", 65_000)).Key },
+		"parts between tails, text": func() string { return keys.Track("Song" + strings.Repeat(" / (feat. a) (b)", 60_000) + " c").Key },
+		"many bracket tags":         func() string { return keys.Release("A" + strings.Repeat(" (Deluxe)", 110_000)) },
 	}
 	for name, f := range cases {
 		done := make(chan string, 1)
