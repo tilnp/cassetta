@@ -43,34 +43,91 @@ func (r *rewindTx) TopReleases(ctx context.Context, sr persistence.StatsRange, p
 	return topReleases(ctx, r.q, sr, p)
 }
 
+// The catalog's queries are written here and not in queries/: sqlc's code would read every row into a slice.
+const (
+	rewindCredits = "SELECT credit_id, artist_id FROM credit_artists ORDER BY credit_id, position"
+	// A release or a track filed under a hidden artist is hidden with it (ADR-0012).
+	hiddenArtists  = "SELECT id, 0 FROM artists WHERE visibility <> 0"
+	hiddenReleases = "SELECT r.id, 0 FROM releases r JOIN artists a ON a.id = r.artist_id WHERE r.visibility <> 0 OR a.visibility <> 0"
+	hiddenTracks   = "SELECT t.id, 0 FROM tracks t JOIN artists a ON a.id = t.artist_id WHERE t.visibility <> 0 OR a.visibility <> 0"
+)
+
+// About how much memory a credit and a hidden entity take in the catalog's maps, and an artist in a credit's list.
+const (
+	bytesPerCredit = 64
+	bytesPerHidden = 24
+	bytesPerArtist = 8
+)
+
 // Catalog is every credit's artists, and the hidden entities.
-func (r *rewindTx) Catalog(ctx context.Context) (rewind.Catalog, error) {
-	rows, err := r.q.RewindCredits(ctx)
-	if err != nil {
+func (r *rewindTx) Catalog(ctx context.Context, maxBytes int) (rewind.Catalog, error) {
+	size := 0
+	takes := func(n int) error {
+		if size += n; size > maxBytes {
+			return rewind.ErrTooLarge
+		}
+		return nil
+	}
+	cat := rewind.Catalog{Credits: map[int64][]int64{}}
+	// The artists of many credits share an array: most credits have one or two, too few for one each.
+	var array, artists []int64
+	var credit int64
+	keep := func() {
+		if len(artists) == 0 {
+			return
+		}
+		if cap(array)-len(array) < len(artists) {
+			array = make([]int64, 0, max(1024, len(artists)))
+		}
+		n := len(array)
+		array = append(array, artists...)
+		cat.Credits[credit] = array[n:len(array):len(array)]
+		artists = artists[:0]
+	}
+	if err := r.eachPair(ctx, rewindCredits, func(id, artist int64) error {
+		n := bytesPerArtist
+		if id != credit {
+			keep()
+			credit = id
+			n += bytesPerCredit
+		}
+		artists = append(artists, artist)
+		return takes(n)
+	}); err != nil {
 		return rewind.Catalog{}, fmt.Errorf("sqlite: rewind: credits: %w", err)
 	}
-	cat := rewind.Catalog{Credits: make(map[int64][]int64, len(rows))}
-	for _, row := range rows {
-		cat.Credits[row.CreditID] = append(cat.Credits[row.CreditID], row.ArtistID)
-	}
-	for _, h := range []struct {
-		set  *map[int64]struct{}
-		read func(context.Context) ([]int64, error)
-	}{
-		{&cat.HiddenArtists, r.q.HiddenArtistIDs},
-		{&cat.HiddenReleases, r.q.HiddenReleaseIDs},
-		{&cat.HiddenTracks, r.q.HiddenTrackIDs},
+	keep()
+	for query, set := range map[string]*map[int64]struct{}{
+		hiddenArtists: &cat.HiddenArtists, hiddenReleases: &cat.HiddenReleases, hiddenTracks: &cat.HiddenTracks,
 	} {
-		ids, err := h.read(ctx)
-		if err != nil {
+		*set = map[int64]struct{}{}
+		if err := r.eachPair(ctx, query, func(id, _ int64) error {
+			(*set)[id] = struct{}{}
+			return takes(bytesPerHidden)
+		}); err != nil {
 			return rewind.Catalog{}, fmt.Errorf("sqlite: rewind: hidden entities: %w", err)
-		}
-		*h.set = make(map[int64]struct{}, len(ids))
-		for _, id := range ids {
-			(*h.set)[id] = struct{}{}
 		}
 	}
 	return cat, nil
+}
+
+// eachPair calls fn with each row of a query for two numbers; fn's error ends it.
+func (r *rewindTx) eachPair(ctx context.Context, query string, fn func(a, b int64) error) error {
+	rows, err := r.tx.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var a, b int64
+		if err := rows.Scan(&a, &b); err != nil {
+			return err
+		}
+		if err := fn(a, b); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 // Describe is what a top list says of each of the entities.

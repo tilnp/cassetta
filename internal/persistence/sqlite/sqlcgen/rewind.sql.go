@@ -52,88 +52,6 @@ func (q *Queries) ArtistsByID(ctx context.Context, ids []int64) ([]ArtistsByIDRo
 	return items, nil
 }
 
-const hiddenArtistIDs = `-- name: HiddenArtistIDs :many
-SELECT id FROM artists WHERE visibility <> 0
-`
-
-func (q *Queries) HiddenArtistIDs(ctx context.Context) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, hiddenArtistIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const hiddenReleaseIDs = `-- name: HiddenReleaseIDs :many
-SELECT r.id FROM releases r JOIN artists a ON a.id = r.artist_id WHERE r.visibility <> 0 OR a.visibility <> 0
-`
-
-// A release filed under a hidden artist is hidden with it (ADR-0012).
-func (q *Queries) HiddenReleaseIDs(ctx context.Context) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, hiddenReleaseIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const hiddenTrackIDs = `-- name: HiddenTrackIDs :many
-SELECT t.id FROM tracks t JOIN artists a ON a.id = t.artist_id WHERE t.visibility <> 0 OR a.visibility <> 0
-`
-
-func (q *Queries) HiddenTrackIDs(ctx context.Context) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, hiddenTrackIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const releasesByID = `-- name: ReleasesByID :many
 SELECT r.id, r.title, r.is_compilation, r.artist_id, a.name AS artist_name
 FROM releases r JOIN artists a ON a.id = r.artist_id
@@ -174,38 +92,6 @@ func (q *Queries) ReleasesByID(ctx context.Context, ids []int64) ([]ReleasesByID
 			&i.ArtistID,
 			&i.ArtistName,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const rewindCredits = `-- name: RewindCredits :many
-SELECT credit_id, artist_id FROM credit_artists ORDER BY credit_id, position
-`
-
-type RewindCreditsRow struct {
-	CreditID int64
-	ArtistID int64
-}
-
-func (q *Queries) RewindCredits(ctx context.Context) ([]RewindCreditsRow, error) {
-	rows, err := q.db.QueryContext(ctx, rewindCredits)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []RewindCreditsRow
-	for rows.Next() {
-		var i RewindCreditsRow
-		if err := rows.Scan(&i.CreditID, &i.ArtistID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
