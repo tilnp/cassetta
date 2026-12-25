@@ -21,13 +21,17 @@ import (
 // replacePages is how many pages a step of Replace copies (4 MiB): it checks for a shutdown between two steps.
 const replacePages = 1024
 
+// SpaceReserve is how much room a restore leaves on the disk (64 MiB), so that nothing else Cassetta writes fails meanwhile.
+const SpaceReserve = 64 << 20
+
 // Replace makes the live database a copy of from, a complete database with the same schema and page size (a restore,
 // ADR-0019), after it has written into from what the live database keeps (carryOver). It copies the pages with SQLite's online backup on the writer's connection, in one write transaction of the live database:
 // readers keep the snapshot they have and see the new data with their next transaction, no connection is opened again, and
 // until the commit an error, a canceled ctx or a crash leaves the live database as it was. Nobody else may write to from
 // meanwhile.
 //
-// The database it replaces is kept at safetyCopy, unless it has no account: nothing was ever stored in it then (ADR-0019).
+// The database it replaces is kept at safetyCopy, unless it has no account: nothing was ever stored in it then (ADR-0019). With too little
+// free space for what it writes, Replace fails with errs.ErrNotEnoughSpace before it writes to the live database or the copy.
 func (s *Store) Replace(ctx context.Context, from *DB, safetyCopy string) error {
 	conn, err := s.db.Write.Conn(ctx)
 	if err != nil {
@@ -35,6 +39,9 @@ func (s *Store) Replace(ctx context.Context, from *DB, safetyCopy string) error 
 	}
 	defer func() { _ = conn.Close() }() // back to the pool
 	if err := carryOver(ctx, sqlcgen.New(conn), from); err != nil {
+		return fmt.Errorf("sqlite: replace: %w", err)
+	}
+	if err := s.enoughSpace(ctx, conn, from); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
 	}
 	if err := s.keepOld(ctx, conn, safetyCopy); err != nil {
@@ -107,6 +114,33 @@ func keepSessions(ctx context.Context, t *Tx, sessions []sqlcgen.Session, creden
 	}
 	if err := t.q.DeleteSetting(ctx, persistence.SettingAdminCredential); err != nil {
 		return fmt.Errorf("admin_credential: %w", err)
+	}
+	return nil
+}
+
+// enoughSpace checks that the disk has room for what the swap writes: the safety copy, the write-ahead log with every page of
+// from, and what the live file grows by when that log is moved into it.
+func (s *Store) enoughSpace(ctx context.Context, live *sql.Conn, from *DB) error {
+	var pages, pageSize, freshPages int64
+	if err := live.QueryRowContext(ctx, "SELECT page_count, page_size FROM pragma_page_count, pragma_page_size").Scan(&pages, &pageSize); err != nil {
+		return err
+	}
+	if err := from.Write.QueryRowContext(ctx, "PRAGMA page_count").Scan(&freshPages); err != nil {
+		return err
+	}
+	fi, err := os.Stat(s.db.path)
+	if err != nil {
+		return err
+	}
+	const walFrame, walHeader = 24, 32 // bytes besides the page, https://sqlite.org/fileformat2.html#the_write_ahead_log
+	fresh := freshPages * pageSize
+	need := pages*pageSize + fresh + freshPages*walFrame + walHeader + max(0, fresh-fi.Size()) + SpaceReserve
+	free, err := s.freeSpace(filepath.Dir(s.db.path))
+	if err != nil {
+		return err
+	}
+	if free < need {
+		return fmt.Errorf("%d bytes free of the %d the swap needs: %w", free, need, errs.ErrNotEnoughSpace)
 	}
 	return nil
 }

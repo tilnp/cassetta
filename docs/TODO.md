@@ -92,8 +92,8 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 - [x] 3. `db_generation` grows past the live one, `covers_generation` follows. `TestReplaceGeneration`.
 - [x] 4. Sessions and `admin_credential` are carried over. `TestReplaceKeepsSessions`; one signed out before the swap stays signed out.
 - [x] 5. The safety copy, mode 0600. `TestSafetyCopy`: opens with the old data; replaces the previous one only when complete; none without an account.
-- [ ] 6. Free space. `TestReplaceNeedsSpace`: refused, nothing written, live data unchanged; `TestReplacePeak`: what is really used stays
-      within what the check asks for.
+- [x] 6. Free space. `TestReplaceNeedsSpace`: with too little, nothing is written and the live data stays; what a swap really writes, measured,
+      is less than what the check asks for.
 
 **B. The format** (`internal/safezip`, `internal/backupfile`)
 

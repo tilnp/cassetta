@@ -4,6 +4,7 @@ import (
 	"context"
 	"io/fs"
 
+	"github.com/tilnp/cassetta/internal/diskspace"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
 
@@ -16,6 +17,7 @@ type Store struct {
 
 	bulkExec  func(ctx context.Context, query string) error // AfterBulkWrite's statement (maintain in production)
 	afterRank func(ctx context.Context)                     // tests only: runs in TopTracks after its rank query
+	freeSpace func(dir string) (int64, error)               // diskspace.Free in production
 	afterCopy func(what string, remaining int)              // tests only: runs after every step of Replace's copies
 }
 
@@ -23,6 +25,7 @@ type Store struct {
 func NewStore(db *DB, migrations fs.FS) *Store {
 	s := &Store{db: db, migrations: migrations, read: sqlcgen.New(db.Read), writeQ: sqlcgen.New(db.Write)}
 	s.bulkExec = s.maintain
+	s.freeSpace = diskspace.Free
 	return s
 }
 
