@@ -270,13 +270,22 @@ func ranked(all map[int64]*share, n int) []Ranked {
 // addToSession takes the next listen of the session, or the first of another. A session lasts from its first listen to the end
 // of its last one, which counts for at most sessionGap: a listen with an absurd length is no session on its own.
 func (s *PeriodScan) addToSession(p Play) {
-	if s.f.Plays == 1 || p.At-s.lastAt >= sessionGap {
-		s.session = Session{Start: p.At}
+	if s.f.Plays > 1 && p.At-s.lastAt >= sessionGap {
+		s.endSession()
+		s.session = Session{}
+	}
+	if s.session.Plays == 0 {
+		s.session.Start = p.At
 	}
 	s.lastAt = p.At
 	s.session.Plays++
 	s.session.Seconds = p.At - s.session.Start + min(p.DurationMS/1000, sessionGap)
-	if s.f.Plays == 1 || s.session.Seconds > s.f.Session.Seconds {
+}
+
+// endSession keeps the session if it is the longest so far. Only once it is over: a long track that was skipped counts up to the
+// next one.
+func (s *PeriodScan) endSession() {
+	if s.f.Session.Plays == 0 || s.session.Seconds > s.f.Session.Seconds {
 		s.f.Session = s.session
 	}
 }
@@ -310,6 +319,7 @@ func (s *PeriodScan) Standings(ids []int64) []Standing {
 // The scan is over then.
 func (s *PeriodScan) Result(news []First, top []int64) *Facts {
 	s.endBucket()
+	s.endSession()
 	f := s.f
 	f.Artists, f.Releases, f.Tracks = counts(s.artists), counts(s.releases), counts(s.tracks)
 	for _, a := range s.artists {
