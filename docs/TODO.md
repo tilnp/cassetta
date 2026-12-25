@@ -106,7 +106,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
       differences written, in short transactions. `TestEachCover`, `TestReplaceCovers`.
 - [x] 11. `Recompute`. Tests: a second run writes nothing and leaves `db_generation`; a re-mapped listen changes the cover;
       incremental equals from scratch.
-- [ ] 12. It runs at the end of an import and a sync, before the outcome is stored. Tests: called when listens changed; a failure is
+- [x] 12. It runs at the end of an import and a sync, before the outcome is stored. Tests: called when listens changed; a failure is
       logged and leaves the outcome; a shutdown cancels it.
 - [ ] 13. It runs at startup, under the job lock, when `covers_generation` differs. `TestCoversAfterUpgrade` from a v5 schema; readiness
       doesn't wait for it.

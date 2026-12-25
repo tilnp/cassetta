@@ -51,6 +51,7 @@ type Options struct {
 	Lookback  time.Duration // how far before the newest stored listen an incremental sync looks
 	RateBurst int           // manual starts at once before the rate limit (ADR-0020)
 	RateEvery time.Duration // the rate limit's refill: one start per RateEvery
+	Covers    Coverer       // computes the covers at the end of a sync; nil: none
 	Warmer    Warmer        // re-warms the all-time totals after a sync that changed listens; nil: none
 	Now       func() time.Time
 	Logger    *slog.Logger
@@ -59,6 +60,11 @@ type Options struct {
 // Warmer reads the all-time totals into the stats cache (services/stats, ADR-0013 amendment).
 type Warmer interface {
 	WarmTotals(ctx context.Context) error
+}
+
+// Coverer computes which cover belongs to what after listens changed (services/art, ADR-0022).
+type Coverer interface {
+	Recompute(ctx context.Context) error
 }
 
 // Defaults. DefaultLookback is ADR-0017's: late listens (offline scrobbling) and re-mapped ones are caught for a

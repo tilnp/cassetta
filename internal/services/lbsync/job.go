@@ -87,9 +87,9 @@ const finishTimeout = 30 * time.Second
 const warmTimeout = 30 * time.Second
 
 // run runs a recorded sync and records its outcome: a failed full or range sync's staging cleared, the planner's
-// statistics refreshed if listens changed, the names the sync queued recounted, a full sync reconciled, the counts, the status and the error class. Only
-// storing the outcome outlives ctx: a shutdown cuts off what comes before it. It reports whether listens changed, so
-// the totals are warmed once the job lock is released.
+// statistics refreshed if listens changed, the names the sync queued recounted, the covers computed, a full sync
+// reconciled, the counts, the status and the error class. Only storing the outcome outlives ctx: a shutdown cuts off what
+// comes before it. It reports whether listens changed, so the totals are warmed once the job lock is released.
 func (s *Service) run(ctx context.Context, j *job) (changed bool) {
 	start := s.opts.Now()
 	j.counts.Rejected = map[listen.Reason]int64{}
@@ -119,6 +119,7 @@ func (s *Service) run(ctx context.Context, j *job) (changed bool) {
 		})
 	}
 	s.recount(ctx, j)
+	s.covers(ctx, j)
 	var rec *persistence.Reconciliation
 	if err == nil && j.mode == persistence.SyncFull {
 		rec = s.reconcile(ctx, j)
@@ -160,6 +161,17 @@ func (s *Service) logFollowUp(ctx context.Context, j *job, failed string, err er
 func (s *Service) recount(ctx context.Context, j *job) {
 	if err := s.ingester.Recount(ctx); err != nil {
 		s.logFollowUp(ctx, j, "recounting names after the sync failed", err)
+	}
+}
+
+// covers computes which cover belongs to what (ADR-0022), after a failed sync too: it does nothing when no listen changed.
+// Like the recount it has no deadline; a failure is logged, and the next job or start computes them.
+func (s *Service) covers(ctx context.Context, j *job) {
+	if s.opts.Covers == nil {
+		return
+	}
+	if err := s.opts.Covers.Recompute(ctx); err != nil {
+		s.logFollowUp(ctx, j, "computing the covers after the sync failed", err)
 	}
 }
 
