@@ -49,8 +49,10 @@ export function rewindOf(draft: RewindDraft, stored: GuestRewind): GuestRewind {
   return { ...draft, year: kind("year"), month: kind("month"), week: kind("week") };
 }
 
+// lookbackOf reads a field's text as the browser does, which also takes 1.0, 0007 and 1e2 for whole numbers.
 function lookbackOf(text: string): number | undefined {
-  return /^\d{1,3}$/.test(text) ? Number(text) : undefined;
+  const n = Number(text);
+  return text.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 999 ? n : undefined;
 }
 
 // finerReachesFurther: guests may open periods of a finer kind from before those of a coarser one, or while the

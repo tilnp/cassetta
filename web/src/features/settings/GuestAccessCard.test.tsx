@@ -330,6 +330,21 @@ describe("GuestAccessCard", () => {
       expect(sent).toEqual([]);
     });
 
+    // A number field takes these too: what it accepts is what is saved.
+    it.each([
+      ["1.0", 1],
+      ["0007", 7],
+      ["1e2", 100],
+    ])("saves %s as the number it is", async (text, lookback) => {
+      const sent = captureSave();
+      renderAt("/settings", <GuestAccessCard settings={stored({})} />);
+      await userEvent.clear(back("Months back"));
+      await userEvent.type(back("Months back"), text);
+      await save();
+      await screen.findByText("Guest access saved.");
+      expect(sent).toMatchObject([{ rewind: { month: { enabled: true, lookback } } }]);
+    });
+
     it("keeps the stored number of a kind whose field was emptied, then turned off", async () => {
       const sent = captureSave();
       renderAt("/settings", <GuestAccessCard settings={stored({})} />);
