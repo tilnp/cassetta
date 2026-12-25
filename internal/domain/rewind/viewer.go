@@ -1,0 +1,36 @@
+package rewind
+
+import "github.com/tilnp/cassetta/internal/domain/timeframe"
+
+// Viewer is who looks at Rewind, and today in the configured zone: the admin, who sees everything, or a guest with what guests
+// may see (ADR-0034).
+type Viewer struct {
+	Admin  bool
+	Access Access // a guest's; unused for the admin
+	Today  int64
+}
+
+// May reports whether the viewer may open the period. It doesn't depend on what was heard.
+func (v Viewer) May(p Period) bool {
+	if v.Admin {
+		return true
+	}
+	k := v.kind(p.Kind)
+	return k.Enabled && k.Allows(p, v.Today)
+}
+
+// kind is a guest's access to a kind; all time goes back to the first listen, a kind that Rewind doesn't have is off.
+func (v Viewer) kind(k timeframe.Kind) KindAccess {
+	switch k {
+	case timeframe.Year:
+		return v.Access.Year
+	case timeframe.Month:
+		return v.Access.Month
+	case timeframe.Week:
+		return v.Access.Week
+	case timeframe.AllTime:
+		return KindAccess{Enabled: v.Access.AllTime, Reach: Reach{All: true}}
+	default:
+		return KindAccess{}
+	}
+}

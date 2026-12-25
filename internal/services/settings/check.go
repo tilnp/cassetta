@@ -44,7 +44,11 @@ func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 		}
 		return mustJSON(on), nil
 	case persistence.SettingGuestRewind:
-		return checkRewind(value)
+		a, err := rewind.ParseAccess(value)
+		if err != nil {
+			return nil, ErrInvalid
+		}
+		return mustJSON(a), nil
 	case persistence.SettingSyncSchedule:
 		v, err := strictly[struct {
 			Enabled       *bool `json:"enabled"`
@@ -61,40 +65,6 @@ func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 	default:
 		return nil, ErrInvalid
 	}
-}
-
-// checkRewind is Check for guest_rewind: every member is there, and every reach is one the settings offer.
-func checkRewind(value json.RawMessage) (json.RawMessage, error) {
-	type kind struct {
-		Enabled   *bool `json:"enabled"`
-		Unlimited *bool `json:"unlimited"`
-		Lookback  *int  `json:"lookback"`
-	}
-	v, err := strictly[struct {
-		Year            kind  `json:"year"`
-		Month           kind  `json:"month"`
-		Week            kind  `json:"week"`
-		AllTime         *bool `json:"allTime"`
-		SingleDays      *bool `json:"singleDays"`
-		ListeningHabits *bool `json:"listeningHabits"`
-	}](value)
-	if err != nil || v.AllTime == nil || v.SingleDays == nil || v.ListeningHabits == nil {
-		return nil, ErrInvalid
-	}
-	out := rewind.Access{AllTime: *v.AllTime, SingleDays: *v.SingleDays, ListeningHabits: *v.ListeningHabits}
-	for _, k := range []struct {
-		from kind
-		to   *rewind.KindAccess
-	}{{v.Year, &out.Year}, {v.Month, &out.Month}, {v.Week, &out.Week}} {
-		if k.from.Enabled == nil || k.from.Unlimited == nil || k.from.Lookback == nil {
-			return nil, ErrInvalid
-		}
-		*k.to = rewind.KindAccess{Enabled: *k.from.Enabled, Reach: rewind.Reach{All: *k.from.Unlimited, Previous: *k.from.Lookback}}
-	}
-	if !out.Valid() {
-		return nil, ErrInvalid
-	}
-	return mustJSON(out), nil
 }
 
 // strictly decodes one JSON value that isn't null: no unknown member, no other type.
