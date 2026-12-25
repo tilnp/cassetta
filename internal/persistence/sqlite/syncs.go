@@ -92,7 +92,11 @@ func (s *Store) SyncRuns(ctx context.Context, accountID int64, limit int) ([]per
 	if err != nil {
 		return nil, fmt.Errorf("sqlite: sync runs: %w", err)
 	}
-	out := make([]persistence.SyncRun, len(rows))
+	return syncRuns(rows)
+}
+
+func syncRuns(rows []sqlcgen.SyncRun) (out []persistence.SyncRun, err error) {
+	out = make([]persistence.SyncRun, len(rows))
 	for i, r := range rows {
 		if out[i], err = syncRun(r); err != nil {
 			return nil, err

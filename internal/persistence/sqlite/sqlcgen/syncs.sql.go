@@ -103,6 +103,50 @@ func (q *Queries) FinishSyncRun(ctx context.Context, arg FinishSyncRunParams) (i
 	return result.RowsAffected()
 }
 
+const finishedSyncRuns = `-- name: FinishedSyncRuns :many
+SELECT id, account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
+  lb_count, local_count, error
+FROM sync_runs WHERE status <> 'running' ORDER BY id
+`
+
+func (q *Queries) FinishedSyncRuns(ctx context.Context) ([]SyncRun, error) {
+	rows, err := q.db.QueryContext(ctx, finishedSyncRuns)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SyncRun
+	for rows.Next() {
+		var i SyncRun
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.Mode,
+			&i.Status,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.Fetched,
+			&i.Inserted,
+			&i.Updated,
+			&i.Vanished,
+			&i.Rejected,
+			&i.LbCount,
+			&i.LocalCount,
+			&i.Error,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const newestCoveredListenedAt = `-- name: NewestCoveredListenedAt :one
 SELECT l.listened_at FROM listens l
 WHERE l.account_id = ?1 AND l.listened_at <= ?2

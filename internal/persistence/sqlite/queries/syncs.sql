@@ -39,3 +39,8 @@ ORDER BY l.listened_at DESC LIMIT 1;
 
 -- name: CountListens :one
 SELECT COUNT(*) FROM listens WHERE account_id = ?;
+
+-- name: FinishedSyncRuns :many
+SELECT id, account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
+  lb_count, local_count, error
+FROM sync_runs WHERE status <> 'running' ORDER BY id;
