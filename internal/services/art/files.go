@@ -28,7 +28,8 @@ type files struct {
 	mu   sync.Mutex // held while a file is written or removed, so a temporary one found under it is a leftover
 	used int64      // bytes of covers, as last counted plus what was stored since; too high after a deletion by hand
 
-	afterWrite func(name string) error // tests: called before a written file gets its name
+	afterWrite   func(name string) error // tests: called before a written file gets its name
+	beforeRemove func(name string)       // tests: called before a cover is evicted
 }
 
 // maxFiles caps the stored covers (ADR-0022).
@@ -36,6 +37,10 @@ const maxFiles = 512 << 20
 
 // missingFor is how long a release the archive has no cover for isn't asked about again (ADR-0022).
 const missingFor = 30 * 24 * time.Hour
+
+// clockStep is how far in the future a cover's time may be and still count: it was served while the covers were being counted,
+// or the clock was corrected.
+const clockStep = time.Hour
 
 const (
 	tempPrefix    = "tmp-"  // starts the names of files still being written
@@ -127,17 +132,18 @@ func (c *files) cleanUp() {
 }
 
 // sweep counts the covers again and removes leftover temporary files and notes out of date. Over the cap, it removes the
-// covers served longest ago, down to 1/16 under it. One from the future (the clock was set back) counts as the oldest:
-// nobody knows when it was served. The caller holds mu.
+// covers served longest ago, down to 1/16 under it. One from the future by more than clockStep (the clock was set back) counts
+// as the oldest: nobody knows when it was served. Covers are served meanwhile: one served since it was listed stays. The
+// caller holds mu.
 func (c *files) sweep(root *os.Root) {
 	type cover struct {
-		name   string
-		size   int64
-		served time.Time
+		name          string
+		size          int64
+		served, order time.Time
 	}
 	var covers []cover
 	c.used = 0
-	now := c.now()
+	future := c.now().Add(clockStep)
 	entries, _ := fs.ReadDir(root.FS(), ".") // what could be read
 	for _, e := range entries {
 		fi, err := e.Info()
@@ -148,9 +154,9 @@ func (c *files) sweep(root *os.Root) {
 		case strings.HasPrefix(name, tempPrefix), strings.HasSuffix(name, missingSuffix) && !c.current(fi):
 			_ = root.Remove(name)
 		case strings.HasSuffix(name, ".jpg"):
-			f := cover{name: name, size: fi.Size(), served: fi.ModTime()}
-			if f.served.After(now) {
-				f.served = time.Time{}
+			f := cover{name: name, size: fi.Size(), served: fi.ModTime(), order: fi.ModTime()}
+			if f.served.After(future) {
+				f.order = time.Time{}
 			}
 			covers, c.used = append(covers, f), c.used+f.size
 		}
@@ -158,10 +164,16 @@ func (c *files) sweep(root *os.Root) {
 	if c.max <= 0 || c.used <= c.max {
 		return
 	}
-	slices.SortFunc(covers, func(a, b cover) int { return a.served.Compare(b.served) })
+	slices.SortFunc(covers, func(a, b cover) int { return a.order.Compare(b.order) })
 	for _, f := range covers {
 		if c.used <= c.max-c.max/16 {
 			return
+		}
+		if c.beforeRemove != nil {
+			c.beforeRemove(f.name)
+		}
+		if fi, err := root.Lstat(f.name); err == nil && !fi.ModTime().Equal(f.served) {
+			continue
 		}
 		if root.Remove(f.name) == nil {
 			c.used -= f.size
