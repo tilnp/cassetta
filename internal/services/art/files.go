@@ -141,7 +141,7 @@ func (c *files) checkInTurn(ctx context.Context, root *os.Root, name string) ([]
 // inspect checks a stored cover's content, notes the result and removes a file that is no cover. The caller has the slot.
 func (c *files) inspect(root *os.Root, name string, data []byte, sum [sha256.Size]byte) verdict {
 	v := trusted
-	if c.checkJPEG(data) != nil || len(data) > caaclient.MaxBytes {
+	if len(data) > caaclient.MaxBytes || c.checkJPEG(data) != nil {
 		v = refused
 		c.discard(root, name, sum)
 	}
