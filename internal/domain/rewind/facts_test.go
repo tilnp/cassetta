@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math/rand/v2"
 	"reflect"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -318,6 +319,36 @@ func TestStandings(t *testing.T) {
 	want := []Standing{{ID: 3, Plays: 2, Rank: 3}, {ID: 1, Plays: 5, Rank: 1}, {ID: 2, Plays: 5, Rank: 1}, {ID: 4}, {ID: 9}}
 	if got := s.Standings([]int64{3, 1, 2, 4, 9}); !slices.Equal(got, want) {
 		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+// Many credits have many more pairs than artists, so the pairs are never all in memory: an import that is made for it could take
+// all of it otherwise.
+func TestDuoOfManyPairs(t *testing.T) {
+	const credits, artists = 8000, 20_000
+	r := rand.New(rand.NewPCG(1, 1)) //nolint:gosec // reproducible test data, not secrets
+	cat := Catalog{Credits: map[int64][]int64{}}
+	scan := NewPeriodScan(cat, timeframe.Week)
+	for id := range int64(credits) {
+		for len(cat.Credits[id]) < maxDuoArtists {
+			if a := r.Int64N(artists); !slices.Contains(cat.Credits[id], a) {
+				cat.Credits[id] = append(cat.Credits[id], a)
+			}
+		}
+		if id%100 == 0 { // the duo, in 80 of them
+			cat.Credits[id] = append([]int64{artists, artists + 1}, cat.Credits[id][2:]...)
+		}
+		scan.Add(Play{At: 1_700_000_000 + id, Track: 1, Credit: id})
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got := scan.Result(nil, nil).Duo
+	runtime.ReadMemStats(&after)
+	if got != (Duo{A: artists, B: artists + 1, Plays: credits / 100}) {
+		t.Errorf("the duo is %+v", got)
+	}
+	if mib := (after.TotalAlloc - before.TotalAlloc) >> 20; mib > 32 {
+		t.Errorf("%d million pairs took %d MiB", credits*maxDuoArtists*(maxDuoArtists-1)/2/1_000_000, mib)
 	}
 }
 

@@ -365,44 +365,69 @@ func counts(all map[int64]*share) (c Counts) {
 	return c
 }
 
+// duo counts the pairs of one artist after the other, so that never all of them are in memory: there can be hundreds per credit.
 func (s *PeriodScan) duo() Duo {
-	pairs := map[[2]int64]*share{}
+	type credit struct {
+		*share
+		artists []int64
+	}
+	of := map[int64][]credit{} // the credits of each artist that make pairs
 	for id, c := range s.credits {
-		var shown []int64
-		for _, a := range s.cat.Credits[id] {
-			if !has(s.cat.HiddenArtists, a) {
-				shown = append(shown, a)
-			}
-		}
-		if len(shown) > maxDuoArtists {
-			continue
-		}
-		for i, a := range shown {
-			for _, b := range shown[i+1:] {
-				k := [2]int64{min(a, b), max(a, b)}
-				p := pairs[k]
-				if p == nil {
-					p = &share{seq: c.seq}
-					pairs[k] = p
-				}
-				p.plays += c.plays
-				p.seq = min(p.seq, c.seq)
+		if artists := s.pairing(id); len(artists) > 1 {
+			for _, a := range artists {
+				of[a] = append(of[a], credit{c, artists})
 			}
 		}
 	}
 	var best Duo
-	var with *share
-	for k, p := range pairs {
-		// Several pairs of one credit are equals too: then their artists' own order decides.
-		a, b := k[0], k[1]
-		if s.artists[b].seq < s.artists[a].seq {
-			a, b = b, a
+	var with share
+	pairs := map[int64]share{} // of an artist and each one with a higher id
+	for one, credits := range of {
+		clear(pairs)
+		for _, c := range credits {
+			for _, other := range c.artists {
+				if other <= one {
+					continue
+				}
+				p, ok := pairs[other]
+				if !ok || c.seq < p.seq {
+					p.seq = c.seq
+				}
+				p.plays += c.plays
+				pairs[other] = p
+			}
 		}
-		better := with == nil || p.before(with) || (p.plays == with.plays && p.seq == with.seq &&
-			cmp.Or(cmp.Compare(s.artists[a].seq, s.artists[best.A].seq), cmp.Compare(s.artists[b].seq, s.artists[best.B].seq)) < 0)
-		if p.plays >= duoPlays && better {
-			best, with = Duo{A: a, B: b, Plays: p.plays}, p
+		for other, p := range pairs {
+			if p.plays < duoPlays {
+				continue
+			}
+			// Several pairs of one credit are equals too: then their artists' own order decides.
+			a, b := one, other
+			if s.artists[b].seq < s.artists[a].seq {
+				a, b = b, a
+			}
+			if best.Plays == 0 || p.before(&with) || (p.plays == with.plays && p.seq == with.seq &&
+				cmp.Or(cmp.Compare(s.artists[a].seq, s.artists[best.A].seq), cmp.Compare(s.artists[b].seq, s.artists[best.B].seq)) < 0) {
+				best, with = Duo{A: a, B: b, Plays: p.plays}, p
+			}
 		}
 	}
 	return best
+}
+
+// pairing are a credit's artists that can be a duo: shown ones with enough plays; none of a compilation's list.
+func (s *PeriodScan) pairing(credit int64) (out []int64) {
+	shown := 0
+	for _, a := range s.cat.Credits[credit] {
+		if has(s.cat.HiddenArtists, a) {
+			continue
+		}
+		if shown++; shown > maxDuoArtists {
+			return nil
+		}
+		if s.artists[a].plays >= duoPlays {
+			out = append(out, a)
+		}
+	}
+	return out
 }
