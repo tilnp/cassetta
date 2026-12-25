@@ -11,8 +11,8 @@ Album covers in the top lists.
 
 **Before you upgrade from 0.1:**
 
-- **Copy the database first** ([how](docs/deploy.md#upgrading)). This version changes its schema when it starts, and 0.1 can't use it afterwards. Without the
-  copy there is no way back.
+- **Copy the database first** ([how](docs/deploy.md#upgrading)). 0.2.0 migrates it to a new schema when it first starts. After that, 0.1.0 refuses to start on
+  it, so the copy is the only way [back to 0.1.0](docs/deploy.md#going-back-to-an-older-version).
 - **Change the image's tag** from `0.1` to `0.2`, in your `docker` commands or in `compose.yaml`. The tag `0.1` stays with the old version.
 - **Your server connects to a new service,** the Cover Art Archive. If you don't want that, see below.
 
