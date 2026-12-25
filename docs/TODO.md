@@ -149,7 +149,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 - [x] 36. `backup.spec.ts`: download, change, restore; on the setup page; axe; three browsers.
 - [x] 37. `make docker-test`: `cassetta backup` in the container writes a complete zip.
-- [ ] 38. `make bench`: backup and restore at 1M listens, heap, how long the swap holds the writer (under 30 s), peak disk use. The numbers go into
+- [x] 38. `make bench`: backup and restore at 1M listens, heap, how long the swap holds the writer (under 30 s), peak disk use. The numbers go into
       ADR-0013 and `deploy.md`.
 
 **G. Finish**
