@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
 // CleanUp prepares the import at startup, before the server listens (ADR-0018): it creates TmpDir (owner only),
@@ -33,20 +33,9 @@ func (s *Service) CleanUp(ctx context.Context) error {
 		return fmt.Errorf("importexport: %w", err)
 	}
 	defer func() { _ = release() }()
-	entries, err := os.ReadDir(dir)
+	removed, err := uploads.RemoveStale(dir, s.opts.Logger, tempPattern)
 	if err != nil {
 		return fmt.Errorf("importexport: temp directory: %w", err)
-	}
-	removed := 0
-	for _, e := range entries {
-		if ok, _ := filepath.Match(tempPattern, e.Name()); !ok || !e.Type().IsRegular() {
-			continue // not an upload
-		}
-		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
-			s.opts.Logger.ErrorContext(ctx, "a stale upload was not deleted", "err", err.Error()) // our path
-			continue
-		}
-		removed++
 	}
 	failed, err := s.store.FailInterruptedImports(ctx, ClassInterrupted, s.opts.Now())
 	if err != nil {
