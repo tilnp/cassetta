@@ -76,7 +76,9 @@ func setGuestKinds(t *testing.T, store *sqlite.Store, kinds ...string) {
 	if kinds == nil {
 		kinds = []string{} // none shown
 	}
-	if _, err := settings.NewService(store).SetGuestAccess(asAdmin(t), settings.GuestAccessInput{Timeframes: kinds, Heatmap: new(bool), ShowMore: new(bool)}); err != nil {
+	if _, err := settings.NewService(store).SetGuestAccess(asAdmin(t), settings.GuestAccessInput{
+		Timeframes: kinds, Heatmap: new(bool), ShowMore: new(bool), Rewind: new(rewind.Access),
+	}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -314,13 +316,15 @@ func TestViewer(t *testing.T) {
 	got, err := svc.Viewer(asAdmin(t))
 	if want := (period.Viewer{
 		Timeframes: timeframe.Kinds(), Heatmap: true, TopListLimit: period.MaxTopListLimit, Today: day(t, "2025-03-14"),
+		Rewind: []rewind.Opening{{Kind: timeframe.AllTime}, {Kind: timeframe.Year}, {Kind: timeframe.Month}, {Kind: timeframe.Week}},
 	}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
 	}
 	got, err = svc.Viewer(t.Context())
+	year, month := address(t, "2020"), address(t, "2024-03")
 	want := period.Viewer{
 		Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, CustomRangeWholeMonths: true, TopListLimit: 10,
-		Today: day(t, "2025-03-14"),
+		Rewind: []rewind.Opening{{Kind: timeframe.Year, From: &year}, {Kind: timeframe.Month, From: &month}}, Today: day(t, "2025-03-14"),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
@@ -328,10 +332,11 @@ func TestViewer(t *testing.T) {
 	setGuestKinds(t, store, "custom", "day")
 	setGuestHeatmap(t, store, true)
 	setGuestShowMore(t, store, `true`)
+	setRewind(t, store, rewind.Access{AllTime: true})
 	got, err = svc.Viewer(t.Context())
 	want = period.Viewer{
 		Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true,
-		TopListLimit: 25, Today: day(t, "2025-03-14"),
+		TopListLimit: 25, Rewind: []rewind.Opening{{Kind: timeframe.AllTime}}, Today: day(t, "2025-03-14"),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, changed: %+v, %v; want %+v", got, err, want)
@@ -390,7 +395,9 @@ func (b oneBroken) Setting(ctx context.Context, key string) (json.RawMessage, er
 // settings and the zone, the admin for the zone (the only one it reads). An unknown stored kind is left out.
 func TestViewerFailsClosed(t *testing.T) {
 	store := seeded(t)
-	for _, key := range []string{persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingTimezone} {
+	for _, key := range []string{
+		persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingGuestRewind, persistence.SettingTimezone,
+	} {
 		for name, b := range map[string]oneBroken{
 			"read fails": {err: errors.New("database is locked")},
 			"unset":      {err: errs.ErrNotFound},

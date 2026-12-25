@@ -117,7 +117,9 @@ export interface paths {
          * What the current viewer may use
          * @description The timeframe kinds, the heatmap, the kind of custom range and the top-list cap the caller may use (ADR-0014,
          *     ADR-0012 amendment 2026-12-14): the admin every kind, the heatmap, any range and the `limit` maximum; a guest
-         *     what the admin's guest access allows, custom ranges of whole calendar months, and 10 or 25 entries a list. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
+         *     what the admin's guest access allows, custom ranges of whole calendar months, and 10 or 25 entries a list. It also
+         *     says which kinds of Rewind the caller may open and from which period on (ADR-0034). The statistics enforce the same
+         *     rules (403); this lets the frontend offer only what works. It
          *     also gives today's date in the configured zone, so the frontend names the current day, week, month and year
          *     as the statistics do. It holds nothing else of the admin's settings, and nothing about search: search is
          *     admin-only (ADR-0027), which the session's role already says.
@@ -182,7 +184,8 @@ export interface paths {
         /**
          * Choose what guests may see
          * @description The timeframe kinds guests may use, whether they see the heatmap (plays per day) and whether they may load a
-         *     top list's top 25, stored together in one transaction (ADR-0014, ADR-0015 amendment 2026-12-14). The admin may always use every kind and the heatmap. An empty list of kinds shows
+         *     top list's top 25, and what they may open in Rewind (ADR-0034), stored together in one transaction (ADR-0014,
+         *     ADR-0015 amendment 2026-12-14). The timeframe kinds and Rewind are independent. The admin may always use every kind and the heatmap. An empty list of kinds shows
          *     guests no statistics. A guest's custom range is whole calendar months, whatever this says. Kinds are stored
          *     and returned in the order of `TimeframeKind`.
          */
@@ -657,11 +660,52 @@ export interface components {
              */
             topListLimit: number;
             /**
+             * @description The kinds of Rewind the viewer may open, in the order of `RewindKind`; empty when there is none (ADR-0034). A
+             *     period in the future is never open to a guest.
+             */
+            rewind: components["schemas"]["ViewerRewind"][];
+            /**
              * Format: date
              * @description Today in the configured zone (ADR-0014), the last day of the current periods: rolling presets end with it,
              *     and the current day, week, month and year contain it.
              */
             today: string;
+        };
+        /**
+         * @description A kind of Rewind (ADR-0033). A week is an ISO week.
+         * @enum {string}
+         */
+        RewindKind: "all-time" | "year" | "month" | "week";
+        ViewerRewind: {
+            kind: components["schemas"]["RewindKind"];
+            /**
+             * @description The address of the earliest period the viewer may open, such as `2021`, `2025-12` or `2026-W48`; null when they
+             *     may go back to the first listen.
+             */
+            from: string | null;
+        };
+        /** @description What guests may see of Rewind (ADR-0034). */
+        GuestRewind: {
+            year: components["schemas"]["GuestRewindKind"];
+            month: components["schemas"]["GuestRewindKind"];
+            week: components["schemas"]["GuestRewindKind"];
+            /** @description Whether guests may open the Rewind of all time. */
+            allTime: boolean;
+            /**
+             * @description Whether guests see what single days held (bars per day, top days, the longest streak) and exact dates; without it
+             *     a date is the week or the month they may open, or left out.
+             */
+            singleDays: boolean;
+            /** @description Whether guests see the plays per hour and per weekday. */
+            listeningHabits: boolean;
+        };
+        GuestRewindKind: {
+            /** @description Whether guests may open this kind. */
+            enabled: boolean;
+            /** @description Whether they may go back to the first listen; `lookback` is then only kept. */
+            unlimited: boolean;
+            /** @description How many periods before the current one they may open. */
+            lookback: number;
         };
         /** @description What guests may see (ADR-0014). */
         GuestAccess: {
@@ -674,6 +718,7 @@ export interface components {
              *     top 10 (ADR-0012 amendment 2026-12-14).
              */
             showMore: boolean;
+            rewind: components["schemas"]["GuestRewind"];
         };
         TimezoneRequest: {
             /** @description An IANA zone name, such as Europe/Ljubljana (400 `ianaZone` otherwise). */

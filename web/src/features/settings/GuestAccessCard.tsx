@@ -55,11 +55,13 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!settings) return; // the button waits for them
     setChanged(false);
     save.mutate({
       timeframes: TIMEFRAME_KINDS.map(([k]) => k).filter((k) => chosen.has(k)),
       heatmap,
       showMore,
+      rewind: settings.guestAccess.rewind,
     });
   }
 

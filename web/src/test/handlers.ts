@@ -39,6 +39,19 @@ export function totals(over: Partial<Schemas["Totals"]> = {}): Schemas["Totals"]
   };
 }
 
+// guestRewind is what guests may see of Rewind on a new installation (ADR-0034).
+export function guestRewind(over: Partial<Schemas["GuestRewind"]> = {}): Schemas["GuestRewind"] {
+  return {
+    year: { enabled: true, unlimited: false, lookback: 5 },
+    month: { enabled: true, unlimited: false, lookback: 12 },
+    week: { enabled: false, unlimited: false, lookback: 4 },
+    allTime: false,
+    singleDays: false,
+    listeningHabits: false,
+    ...over,
+  };
+}
+
 export function viewer(over: Partial<Schemas["Viewer"]> = {}): Schemas["Viewer"] {
   return {
     timeframes: [
@@ -56,6 +69,12 @@ export function viewer(over: Partial<Schemas["Viewer"]> = {}): Schemas["Viewer"]
     heatmap: true,
     customRangeWholeMonths: false,
     topListLimit: 500,
+    rewind: [
+      { kind: "all-time", from: null },
+      { kind: "year", from: null },
+      { kind: "month", from: null },
+      { kind: "week", from: null },
+    ],
     today: "2026-12-13",
     ...over,
   };
@@ -147,6 +166,7 @@ export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Sett
       timeframes: ["last-30-days", "last-365-days", "month", "year", "all-time"],
       heatmap: true,
       showMore: false,
+      rewind: guestRewind(),
     },
     syncSchedule: { enabled: true, intervalHours: 6 },
     coverArt: { enabled: true },

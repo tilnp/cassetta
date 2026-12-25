@@ -24,12 +24,12 @@ func TestEveryFailureIsListedWithItsRule(t *testing.T) {
 		{"POST", "/api/session", `{"z":1}`, []string{" additionalProperties", "/password required"}},
 		{"PUT", "/api/settings/timezone", `{"z":1}`, []string{" additionalProperties", "/timezone required"}},
 		{"PUT", "/api/settings/sync-schedule", `{"enabled":"x","intervalHours":5}`, []string{"/enabled type", "/intervalHours enum"}},
-		{"PUT", "/api/settings/guest-access", `{"timeframes":["year"],"heatmap":true,"showMore":false,"y":2}`, []string{" additionalProperties"}},
+		{"PUT", "/api/settings/guest-access", `{"timeframes":["year"],"heatmap":true,"showMore":false,"y":2,"rewind":` + defaultRewind + `}`, []string{" additionalProperties"}},
 		{"PUT", "/api/settings/timezone", `{"timezone":"UTC","z":1}`, []string{" additionalProperties"}},
 		// The legacy validator calls a forbidden null "nullable" (OpenAPI 3.0); the JSON Schema one, "type".
-		{"PUT", "/api/settings/guest-access", `{"timeframes":null,"heatmap":true,"showMore":false}`, []string{"/timeframes type"}},
-		{"PUT", "/api/settings/guest-access", `{"timeframes":[],"showMore":true}`, []string{"/heatmap required"}},
-		{"PUT", "/api/settings/guest-access", `{"timeframes":[],"heatmap":true}`, []string{"/showMore required"}},
+		{"PUT", "/api/settings/guest-access", `{"timeframes":null,"heatmap":true,"showMore":false,"rewind":` + defaultRewind + `}`, []string{"/timeframes type"}},
+		{"PUT", "/api/settings/guest-access", `{"timeframes":[],"showMore":true,"rewind":` + defaultRewind + `}`, []string{"/heatmap required"}},
+		{"PUT", "/api/settings/guest-access", `{"timeframes":[],"heatmap":true,"rewind":` + defaultRewind + `}`, []string{"/showMore required"}},
 		{"PUT", "/api/settings/guest-access", `null`, []string{" type"}},
 		{"POST", "/api/setup", `{"lbUsername":null}`, []string{"/lbUsername type"}},
 	} {

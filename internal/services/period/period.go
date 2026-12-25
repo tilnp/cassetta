@@ -12,6 +12,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -196,12 +197,13 @@ func (s *Service) TopListLimit(ctx context.Context) (int, error) {
 type Viewer struct {
 	Timeframes             []timeframe.Kind // in canonical order; never nil
 	Heatmap                bool
-	CustomRangeWholeMonths bool  // true for a guest, false for the admin
-	TopListLimit           int   // a guest's top-list cap (TopListLimit); the admin's MaxTopListLimit, one page (no cap)
-	Today                  int64 // the local day (timeframe.DayOf) of now in the configured zone
+	CustomRangeWholeMonths bool             // true for a guest, false for the admin
+	TopListLimit           int              // a guest's top-list cap (TopListLimit); the admin's MaxTopListLimit, one page (no cap)
+	Rewind                 []rewind.Opening // what the caller may open of Rewind (ADR-0034); never nil
+	Today                  int64            // the local day (timeframe.DayOf) of now in the configured zone
 }
 
-// Viewer answers what the caller may use, by the rules Authorize, AuthorizeHeatmap and TopListLimit enforce: the admin
+// Viewer answers what the caller may use, by the rules Authorize, AuthorizeHeatmap, TopListLimit and AuthorizeRewind enforce: the admin
 // every kind, the heatmap, any custom range and MaxTopListLimit (one page: the admin's lists have no cap, so never
 // TopListLimit's NoTopListCap, which the spec's maximum of 500 refuses); a guest the guest access settings (a kind
 // this binary doesn't know left out) and custom ranges of whole calendar months. Both get today in the configured zone, the day the statistics' current
@@ -225,10 +227,10 @@ func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
 			Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeWholeMonths: true, TopListLimit: limit,
 		}
 	}
-	loc, err := Zone(ctx, s.store)
+	rv, err := s.RewindViewer(ctx)
 	if err != nil {
 		return Viewer{}, err
 	}
-	v.Today = timeframe.Today(s.now(), loc)
+	v.Rewind, v.Today = rv.Openings(), rv.Today
 	return v, nil
 }

@@ -7,6 +7,16 @@ import { csrf, signIn } from "./helpers";
 // refuses the rest (ADR-0012, ADR-0014). Hiding an entity needs M11's edits; until then the Go API test of admin and
 // guest counts with a hidden artist (internal/api TestStatsThroughTheAPI) covers it.
 
+// The default of a new installation (ADR-0034).
+const rewind = {
+  year: { enabled: true, unlimited: false, lookback: 5 },
+  month: { enabled: true, unlimited: false, lookback: 12 },
+  week: { enabled: false, unlimited: false, lookback: 4 },
+  allTime: false,
+  singleDays: false,
+  listeningHabits: false,
+};
+
 async function setGuestAccess(
   request: APIRequestContext,
   timeframes: string[],
@@ -15,7 +25,7 @@ async function setGuestAccess(
 ) {
   const r = await request.put("/api/settings/guest-access", {
     headers: csrf,
-    data: { timeframes, heatmap, showMore },
+    data: { timeframes, heatmap, showMore, rewind },
   });
   expect(r.status()).toBe(200);
 }

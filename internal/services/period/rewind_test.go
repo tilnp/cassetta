@@ -1,7 +1,6 @@
 package period_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -31,19 +30,6 @@ func setRewind(t *testing.T, store *sqlite.Store, a rewind.Access) {
 	if err := store.SetSetting(t.Context(), persistence.SettingGuestRewind, raw); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// unset is a store without one of its settings.
-type unset struct {
-	persistence.SettingsStore
-	key string
-}
-
-func (u unset) Setting(ctx context.Context, key string) (json.RawMessage, error) {
-	if key == u.key {
-		return nil, errs.ErrNotFound
-	}
-	return u.SettingsStore.Setting(ctx, key)
 }
 
 // A guest is refused in the same way for every reason (ADR-0034): the kind is off, the period is too far back or in the future.
@@ -113,11 +99,11 @@ func TestAuthorizeRewindFailsClosed(t *testing.T) {
 			t.Errorf("%s: the admin is refused: %v", name, err)
 		}
 	}
-	svc := period.NewService(unset{seeded(t), persistence.SettingGuestRewind}, at("2026-12-25T12:00:00Z"))
+	svc := period.NewService(oneBroken{SettingsStore: seeded(t), key: persistence.SettingGuestRewind, err: errs.ErrNotFound}, at("2026-12-25T12:00:00Z"))
 	if _, err := svc.AuthorizeRewind(t.Context(), address(t, "2026")); err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
 		t.Errorf("unset: %v, want an internal error", err)
 	}
-	svc = period.NewService(unset{seeded(t), persistence.SettingTimezone}, at("2026-12-25T12:00:00Z"))
+	svc = period.NewService(oneBroken{SettingsStore: seeded(t), key: persistence.SettingTimezone, err: errs.ErrNotFound}, at("2026-12-25T12:00:00Z"))
 	if _, err := svc.AuthorizeRewind(asAdmin(t), address(t, "2026")); err == nil || errors.Is(err, errs.ErrNotFound) {
 		t.Errorf("without a zone: %v, want an internal error", err)
 	}
