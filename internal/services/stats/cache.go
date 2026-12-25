@@ -2,14 +2,13 @@ package stats
 
 import (
 	"container/list"
-	"context"
 	"sync"
 	"unsafe" // Sizeof only
 
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
-// DefaultCacheSize bounds the result cache: entries, each a chart page, a heatmap or totals.
+// DefaultCacheSize bounds the result cache: entries, each a chart page, a heatmap, totals or a part of a Rewind.
 const DefaultCacheSize = 1024
 
 // DefaultCacheBytes bounds the memory of those results (sizeOf).
@@ -49,6 +48,8 @@ func sizeOf(value any) (bytes int64, ok bool) {
 				size += len(a.Name)
 			}
 		}
+	case Sized:
+		size += v.Size()
 	default:
 		return 0, false
 	}
@@ -128,31 +129,4 @@ func (c *cache) drop(e *list.Element) {
 	old := c.order.Remove(e).(cacheEntry)
 	delete(c.items, old.key)
 	c.bytes -= old.bytes
-}
-
-// cached is read's result for k, from the cache when it holds one for the database's current generation, else from a read
-// that every request for k at that generation shares.
-func cached[T any](ctx context.Context, s *Service, k cacheKey, read func(context.Context) (T, error)) (T, error) {
-	var zero T
-	gen, err := s.store.DBGeneration(ctx)
-	if err != nil {
-		return zero, err
-	}
-	if v, ok := s.cache.get(gen, k); ok {
-		return v.(T), nil // the key's op fixes the type
-	}
-	v, err := s.reads.do(ctx, readKey{gen, k}, func(ctx context.Context) (any, error) {
-		if v, ok := s.cache.get(gen, k); ok { // stored by a read that ended since
-			return v, nil
-		}
-		v, err := read(ctx)
-		if err == nil && !k.uncached {
-			s.cache.put(gen, k, v)
-		}
-		return v, err
-	})
-	if err != nil {
-		return zero, err
-	}
-	return v.(T), nil
 }

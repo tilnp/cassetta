@@ -112,7 +112,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 
 - [x] 12. The history scan. `TestHistory`: equal to a plain recount of random listens; time and memory in `make bench`. If it misses, stop and ask.
 - [x] 13. The period scan, all time included. `TestPeriodScan`, and its bench. The same stop.
-- [ ] 14. The cache and the shared reads serve both services. The tests of `services/stats` stay as they are; `TestCacheSizeOfRewind`.
+- [x] 14. The cache and the shared reads serve both services. The tests of `services/stats` stay as they are; `TestCacheSizeOfRewind`.
 
 **D. The cards** (`services/rewind`). Every test covers the numbers, when the card is absent, admin against guest, a hidden and an excluded entity.
 
