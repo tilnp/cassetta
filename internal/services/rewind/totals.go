@@ -24,7 +24,7 @@ type Change struct {
 
 func (v view) main() Main {
 	m := v.totals(v.facts)
-	if v.prev == nil {
+	if v.prev == nil || !v.whole { // a part of the days would make every number look grown
 		return m
 	}
 	was := v.totals(v.prev)
