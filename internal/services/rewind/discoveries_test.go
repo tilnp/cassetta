@@ -31,7 +31,7 @@ func TestDiscoveries(t *testing.T) {
 	f.add(f.times(9, f.play("2025-02-12 10:00", "Hush", "Secret", "Hidden"))...)
 	f.add(f.times(9, f.play("2025-02-13 10:00", "Gone", "Gone", "Gone"))...)
 	f.add(f.times(3, f.play("2025-03-13 10:00", "Alpha", "One", "LP"))...)
-	f.exclude("Gone")
+	f.excludeGone()
 	f.hide("artists", "Hush")
 	f.guests(everything)
 	for address, want := range map[string]string{

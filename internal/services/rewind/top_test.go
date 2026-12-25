@@ -41,7 +41,7 @@ func TestTopCards(t *testing.T) {
 	for i := range 5 {
 		f.add(f.times(2, f.play(fmt.Sprintf("2025-03-1%d 10:00", i), fmt.Sprint("Artist ", i), fmt.Sprint("Song ", i), fmt.Sprint("Album ", i)))...)
 	}
-	f.exclude("Gone")
+	f.excludeGone()
 	f.hide("artists", "Hush")
 	f.guests(everything)
 

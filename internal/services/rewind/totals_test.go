@@ -24,7 +24,7 @@ func TestMainCard(t *testing.T) {
 		f.play("2025-04-01 00:00", "Gamma", "Four", "LP"),
 		f.play("2025-03-05 10:00", "Alpha", "Gone", "LP"),
 	)
-	f.exclude("Gone")
+	f.excludeGone()
 	f.hide("artists", "Hush")
 	f.hide("releases", "EP")
 	f.guests(everything)
