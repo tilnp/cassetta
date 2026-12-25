@@ -16,23 +16,23 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0009](0009-track-and-release-identity.md) | Track and release identity | Accepted (amended: album artist of a multi-artist string) |
 | [0010](0010-folding-and-title-keys.md) | Folding and title keys (key version 1) | Accepted (amended: more edition, EP and bonus tags; long runs of combining marks; dashes after leading feat. parts; every feat. fix in the shared parser) |
 | [0011](0011-staged-edits.md) | Staged edits, Apply is final | Accepted |
-| [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted |
+| [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted (amended: guests, credits, where statistics show, single days, cover art) |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests) |
 | [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown; the wait for the writer; accepted limits of the limiter) |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted (amended: the user change is an idea, not planned) |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted (amended: the implementation; one undecodable listen; the follow-up work and the outcome) |
 | [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked; the implementation and review decisions; the outcome and `ANALYZE`) |
-| [0019](0019-backup-format.md) | Backup format | Accepted |
-| [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method) |
+| [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key) |
+| [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method; cover art) |
 | [0021](0021-health-checks.md) | Health checks | Accepted |
-| [0022](0022-cover-art.md) | Cover art | Accepted |
+| [0022](0022-cover-art.md) | Cover art | Accepted (amended: the design for M12) |
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted (amended: the gate enforced; cfcheck; the gate on a clean checkout; when a re-review is needed; findings become issues; Firefox and WebKit; CI) |
 | [0024](0024-config.md) | Configuration | Accepted |
 | [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups; a 400 lists at most 100 failures; conflicts with problem types of their own) |
 | [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge; tracking in GitHub issues; a draft PR to show CI green) |
 | [0027](0027-search.md) | Search | Accepted |
-| [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted |
+| [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted (amended: cover art) |
 | [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted |
 | [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: iteration 3) |
 | [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |

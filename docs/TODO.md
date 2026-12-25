@@ -74,13 +74,13 @@ R1 done, v0.1.0 released 2026-12-24 → [docs/history/r1-release-readiness.md](h
 ## M12 Cover art
 
 Issue: [#31](https://github.com/tilnp/cassetta/issues/31). Branch `feat/m12-cover-art`, one PR. Planned and approved on 2026-12-25; the
-decisions are in [ADR-0022](adr/0022-cover-art.md). If something doesn't match the plan,
-stop and ask. Over 65 commits before part E: stop and propose a split.
+decisions are in [ADR-0022](adr/0022-cover-art.md#amendment-2026-12-25-the-design-for-m12). If something
+doesn't match the plan, stop and ask. Over 65 commits before part E: stop and propose a split.
 
 **Start**
 
 - [x] 0a. These slices, checked against the ADRs and the schema.
-- [ ] 0b. ADR-0012, 0019, 0020, 0022 and 0028 amended, digest, `schema.md`. Test: `TestDocLinksResolve`.
+- [x] 0b. ADR-0012, 0019, 0020, 0022 and 0028 amended, digest, `schema.md`. Test: `TestDocLinksResolve`.
 
 **A. Reaching the archive** (`internal/outbound`, `internal/caaclient`, `internal/caafake`)
 

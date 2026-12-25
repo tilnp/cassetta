@@ -1,6 +1,6 @@
 # 0022. Cover art
 
-- **Status:** Accepted (lands in iteration 2, M12)
+- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-design-for-m12))
 - **Date:** 2026-12-04
 
 ## Context
@@ -23,3 +23,73 @@ vector.
 
 - The CSP keeps `img-src 'self' data:`.
 - Art fetching is bounded (size, timeout, concurrency) and failures fall back to the placeholder.
+
+## Amendment (2026-12-25): the design for M12
+
+Owner decisions at the start of M12. They replace the decision above where they say otherwise: there is no `image_cache`
+table, the client's request carries a signature, and the admin's own choice of a cover moves to M11.
+
+**Where covers come from.** Only the Cover Art Archive, and only for the release ListenBrainz names in a listen's
+`caa_release_mbid`. Cassetta looks nothing up itself. Browsers get covers only from Cassetta, so the app's CSP stays as it is.
+
+**Which cover belongs to what.** Computed from the listens that count (`excluded = 0`):
+
+- An album has the cover most of its listens name.
+- A track has the cover of its most-played album that has one, an artist that of their own most-played album that has one.
+- An album that is hidden or excluded, or filed under an artist who is, never stands in for a track or an artist.
+- A tie goes to the one heard first in local time, then to the MBID in byte order, never to a row id (ADR-0028).
+- Without a cover, the UI shows the initials.
+
+The three tables (`release_covers`, `track_covers`, `artist_covers`) are recomputed as a whole at the end of an import or a
+sync, and at startup when they are older than the statistics (`covers_generation` differs from `db_generation`): after an
+upgrade, or a job that was killed. One pass over everything can't differ from what a rebuild computes.
+
+**The address and its signature.** `/api/art/{kind}/{id}?size=…&sig=…`. The signature is an HMAC-SHA-256 with a key only the
+server has, over the kind, the id **and the cover's release MBID**. It has no nonce and no expiry, so a cover keeps its address
+and browsers can keep it.
+
+- It says that Cassetta gave this address out. It is not the permission: whether the caller may see the entity is checked on
+  every request that reaches the server, and a hidden one is the same 404 as a wrong signature.
+- A changed cover has another address, so browsers show it at once, with the next top list they load. An entity number that is
+  used again for something else has another address too, unless it has the very same cover.
+- The MBID itself is never sent. Looked up at MusicBrainz, it could name an artist a guest must not see (ADR-0012).
+
+**The key** is 32 random bytes, made at the first start and stored in `settings`. A new key makes every address given out
+before invalid; pages get new ones with their next top list. It changes:
+
+- on every rebuild (M11) and every restore (M9; the key is never in a backup, ADR-0019);
+- when the admin runs `cassetta rotate-art-key`. A running server uses the new key at once, without a restart.
+
+**Files.** Covers are stored in `/data/cache/art` as the archive sent them, at most 512 MiB. The one served longest ago goes
+first: Cassetta sets a file's modification time itself when it serves it. It never relies on the access time, which `noatime`,
+`relatime` and ZFS's `atime=off` leave stale. The directory can be deleted at any time and is not in the backup.
+
+**Fetching.** A cover is fetched when it is first shown. The request waits for it for at most 10 s, and equal requests share one
+fetch. At most 32 requests wait. At most 4 fetches run at once and 2 start per second; a failed one isn't tried again within the
+request.
+
+| The archive says | Cassetta |
+|---|---|
+| 404 | remembers for 30 days that there is no cover, across restarts |
+| 429 or 503 | pauses every fetch for `Retry-After`, at most 1 h (5 min when it names no time) |
+| any other failure | tries that cover again after 10 min; 5 failures in a row pause every fetch for 5 min |
+
+Stored covers are served during a pause. The archive sees `cassetta/<version>`, without `CASSETTA_CONTACT`: its redirects would
+pass the contact on, and the docs promise it to ListenBrainz only.
+
+**What is accepted as a cover** is in ADR-0020 (amendment of the same day): the hosts, the JPEG checks and the headers.
+
+**Answers.** A cover is a 200 with `Cache-Control: private, max-age=86400` and an `ETag`, or a 304. "No cover now" is always a
+404, whatever the reason (wrong signature, hidden, none, switched off, archive down), so an outage doesn't fill the log with
+server errors. Only a shutdown answers 503.
+
+**The setting** `cover_art` is on by default. Off, Cassetta sends nothing to the archive and everyone sees initials.
+
+**Accepted limits:**
+
+- A browser may show a cover for up to a day after its album was hidden, if it had loaded it before.
+- What is printed on a visible cover can name a hidden artist (ADR-0012).
+- When the archive replaces the picture of the same release, Cassetta doesn't notice until the file is evicted or deleted.
+
+**Moved to M11:** the admin's own choice of a cover, with the `images` table. It needs natural references (ADR-0028) and the
+edit tray (ADR-0011).

@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-08 for M6 (see
   [Amendment](#amendment-2026-12-08-outbound-http-and-the-e2e-fake)) and 2026-12-22 (see
   [Amendment](#amendment-2026-12-22-request-bodies-request-targets-and-the-logged-method)) and 2026-12-23 (see
-  [Amendment](#amendment-2026-12-23-statistics-at-a-shutdown))
+  [Amendment](#amendment-2026-12-23-statistics-at-a-shutdown)) and 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-cover-art))
 - **Date:** 2026-12-04
 
 ## Context
@@ -92,3 +93,24 @@ Owner decisions from the iteration 1 fix phase (`fix/http-core`).
 
 Owner decision (R1): a statistic that waits for a database connection or still runs when the server is told to stop gets a 503 at
 once, as a sign-in, a sign-out and a body still being received do. Its query is ended, so it doesn't use up the shutdown's 8 s.
+
+## Amendment (2026-12-25): cover art
+
+Owner decisions at the start of M12 (ADR-0022).
+
+- **Hosts.** The archive answers with redirects to hosts that change (`coverartarchive.org` → `archive.org` →
+  `dn710609.ca.archive.org`). So a client's allowlist can also name a domain whose subdomains are all allowed, compared by whole
+  labels: `*.archive.org` is allowed, `evilarchive.org` isn't. Only the cover client uses it. Everything else stays as in the
+  amendment of 2026-12-08: https, at most 5 redirects, and the address checked in the dialler's `Control` hook for every
+  connection, after DNS resolution, not by a separate lookup before it.
+- **Only JPEG.** What the archive sends is untrusted. Cassetta accepts at most 2 MiB, reads the picture's size first
+  (`DecodeConfig`) and refuses more than 1,024 pixels per side, and only then decodes it whole. Anything that isn't a complete
+  JPEG is dropped. A file from the cache is checked again before it is served.
+- **Headers under `/api/art/`.** Every answer there, whatever its status, has `X-Content-Type-Options: nosniff`,
+  `Content-Security-Policy: default-src 'none'; sandbox` (instead of the app's) and `Content-Disposition: inline`, so stored bytes
+  can't act as anything but a picture. An image is always sent as `image/jpeg`, never as the type the archive named. A problem
+  stays `application/problem+json`, and a 304 has no `Content-Type` (net/http removes it).
+- **Framing.** That CSP has no `frame-ancestors`, so another site could frame a single cover. It can't read it, and a cover has
+  nothing to click.
+- **The e2e build** reads `CASSETTA_E2E_CAA_BASE_URL` and adds the command `cassetta-e2e fake-caa` (`internal/caafake`). Neither
+  exists in the release binary.

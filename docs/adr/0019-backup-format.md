@@ -1,6 +1,6 @@
 # 0019. Backup format
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art))
 - **Date:** 2026-12-04
 
 ## Context
@@ -28,3 +28,14 @@ untrusted database file (a large attack surface) and would tie backups to the sc
 
 - Backups survive schema changes through format versions.
 - Restore needs free disk for a second database during the swap.
+
+## Amendment (2026-12-25): cover art
+
+Owner decisions at the start of M12 (ADR-0022). A backup leaves out:
+
+- `/data/cache/art`: covers are fetched again when they are shown;
+- the key that signs cover addresses (`settings.art_key`): a restore makes a new one, so old addresses stop working;
+- the three cover tables: a restore recomputes them from the listens.
+
+M12 lands before the backup, so there is no older format version to convert. "Art overrides" in the list above are the admin's own
+choices of a cover, which come with M11.
