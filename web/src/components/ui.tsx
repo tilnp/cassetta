@@ -73,6 +73,26 @@ export function Card({
   );
 }
 
+// CardPart is a titled part of a card (a region of its own, as the card is).
+export function CardPart({
+  title,
+  id,
+  children,
+}: {
+  title: string;
+  id: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="border-border flex flex-col gap-2 border-t pt-4">
+      <h3 id={id} className="text-sm font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 // Skeleton is a placeholder block of the loading layout (ADR-0005). It is decorative: the region around it is
 // aria-busy and a status names what loads.
 export function Skeleton({
