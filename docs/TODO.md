@@ -124,7 +124,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
       the file's time.
 - [x] 20. The 512 MiB cap. Tests: the least recently served goes first; the size is counted again at startup; leftover temporary files
       are removed.
-- [ ] 21. A 404 is remembered for 30 days, across restarts. Test with a fake clock.
+- [x] 21. A 404 is remembered for 30 days, across restarts. Test with a fake clock.
 - [ ] 22. The fetcher: shared, 4 at once, 2 per second, 10 s, 32 waiting. One test per limit; a caller who leaves doesn't end the fetch.
 - [ ] 23. Pauses and the 10 min memory. Tests: 429 and 503 with and without `Retry-After`, over 1 h, 5 failures, recovery; stored covers
       are still served.
