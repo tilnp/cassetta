@@ -2,9 +2,12 @@ package art
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
 	"math"
 	"testing"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -103,4 +106,44 @@ func TestSignerNeedsAKey(t *testing.T) {
 	if _, err := newFixture(t).svc.signer(t.Context()); err == nil {
 		t.Fatal("a signer without a key")
 	}
+}
+
+// An answer's addresses: signed for exactly this entity and cover, the same every time, none without a cover, and the MBID in
+// none of them.
+func TestAddresses(t *testing.T) {
+	f := newCoverFixture(t)
+	a, err := f.svc.Addresses(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := a.Of(KindTrack, 7, mbidA)
+	sig := f.svcSign(KindTrack, 7, mbidA)
+	want := Address{Small: "/api/art/track/7?sig=" + sig + "&size=small", Large: "/api/art/track/7?sig=" + sig + "&size=large"}
+	if got == nil || *got != want {
+		t.Fatalf("%+v, want %+v", got, want)
+	}
+	for _, none := range []string{"", "../../etc/passwd", "AAAAAAAA-0000-4000-8000-00000000000A"} {
+		if got := a.Of(KindTrack, 7, none); got != nil {
+			t.Errorf("a cover %q has the address %+v", none, got)
+		}
+	}
+	if err := f.store.SetSetting(t.Context(), persistence.SettingCoverArt, json.RawMessage(`false`)); err != nil {
+		t.Fatal(err)
+	}
+	if a, err = f.svc.Addresses(t.Context()); err != nil || a.Of(KindTrack, 7, mbidA) != nil {
+		t.Errorf("switched off: %+v, %v; want no address", a.Of(KindTrack, 7, mbidA), err)
+	}
+	f.exec(`DELETE FROM settings WHERE key = 'cover_art'`)
+	if _, err := f.svc.Addresses(t.Context()); err == nil || errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("without the setting: %v, want an internal error", err)
+	}
+}
+
+func (f *fixture) svcSign(kind Kind, id int64, mbid string) string {
+	f.t.Helper()
+	s, err := f.svc.signer(f.t.Context())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return s.sign(kind, id, mbid)
 }

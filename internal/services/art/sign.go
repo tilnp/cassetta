@@ -6,7 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
+	"net/url"
+	"strconv"
 
+	"github.com/tilnp/cassetta/internal/domain/mbid"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -38,4 +41,36 @@ func message(kind persistence.Kind, id int64, mbid string) []byte {
 	m = append(m, 0)
 	m = binary.BigEndian.AppendUint64(m, uint64(id)) //nolint:gosec // the same 64 bits
 	return append(m, mbid...)
+}
+
+// Address is where a cover is served, a small and a large one.
+type Address struct{ Small, Large string }
+
+// Addresses makes the addresses of one answer's covers. The zero value makes none.
+type Addresses struct{ signer *signer }
+
+// Addresses reads what the addresses need as it is now: whether covers are shown, and the key. Take a new one for every
+// answer.
+func (s *Service) Addresses(ctx context.Context) (Addresses, error) {
+	if on, err := s.enabled(ctx); err != nil || !on {
+		return Addresses{}, err
+	}
+	sg, err := s.signer(ctx)
+	if err != nil {
+		return Addresses{}, err
+	}
+	return Addresses{signer: &sg}, nil
+}
+
+// Of is the address of an entity's cover; nil without a cover, or while covers are switched off. The MBID is signed, not shown.
+func (a Addresses) Of(kind Kind, id int64, coverMBID string) *Address {
+	if a.signer == nil || !mbid.Valid(coverMBID) {
+		return nil
+	}
+	sig := a.signer.sign(kind, id, coverMBID)
+	at := func(size string) string {
+		q := url.Values{"size": {size}, "sig": {sig}}
+		return "/api/art/" + url.PathEscape(string(kind)) + "/" + strconv.FormatInt(id, 10) + "?" + q.Encode()
+	}
+	return &Address{Small: at("small"), Large: at("large")}
 }

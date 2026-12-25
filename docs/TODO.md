@@ -138,8 +138,8 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
       address in the log.
 - [x] 27. The headers. `TestArtHeaders` over a real server: each header for 200, 304, 404, 400, 405, 503 and a panic; every other
       route keeps the app's CSP.
-- [ ] 28. `cover` in the three charts. Tests: the addresses work as a guest; HTML or SVG put into the cache by hand is never sent; null without a cover or switched off; a sync that changes the
-      cover changes the address; no answer contains the MBID.
+- [x] 28. `cover` in the three charts. Tests: the addresses work as a guest; HTML or SVG put into the cache by hand is never sent;
+      null without a cover or switched off; a sync that changes the cover changes the address; no answer contains the MBID.
 - [ ] 29. `PUT /api/settings/cover-art`. Tests: guest 401, CSRF 403, missing field 400, writer busy 503.
 - [ ] 30. Wired in `serve`. Test: import → chart → cover from the fake; with a cache that can't be written, the server still runs.
 - [ ] 31. `cassetta rotate-art-key`. Tests: old addresses are 404 on a running server; no database, another schema and a busy database exit 1.

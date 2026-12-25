@@ -21,6 +21,8 @@ func (panickingArt) Cover(context.Context, art.Kind, int64, art.Size, string) ([
 	panic("a bug")
 }
 
+func (panickingArt) Addresses(context.Context) (art.Addresses, error) { panic("a bug") }
+
 const artCSP = "default-src 'none'; sandbox"
 
 // assertArtHeaders checks what every answer under /api/art/ carries (ADR-0020 amendment 2026-12-25): a browser that opens it

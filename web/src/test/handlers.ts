@@ -108,6 +108,7 @@ export function useCharts(n = 3) {
     name: `${name} ${String(rank)}`,
     plays: 100 - rank,
     durationMs: 0,
+    cover: null,
   });
   const artist = { id: 1, name: "Artist 1" };
   server.use(

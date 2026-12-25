@@ -52,11 +52,7 @@ func newCoverFixture(t *testing.T) *coverFixture {
 // address is the signature Cassetta gives out for an entity with a cover.
 func (f *coverFixture) address(kind persistence.Kind, mbid string) string {
 	f.t.Helper()
-	s, err := f.svc.signer(f.t.Context())
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	return s.sign(kind, f.ids[kind], mbid)
+	return f.svcSign(kind, f.ids[kind], mbid)
 }
 
 func (f *coverFixture) cover(ctx context.Context, kind persistence.Kind, sig string) ([]byte, error) {

@@ -779,6 +779,16 @@ export interface components {
             id: number;
             name: string;
         };
+        /**
+         * @description The addresses of an entity's cover (`GET /api/art/{kind}/{id}`), to load as they are. They stay the same while the
+         *     cover does.
+         */
+        Cover: {
+            /** @description At most 250 pixels a side, for a row. */
+            small: string;
+            /** @description At most 500 pixels a side, for a tile. */
+            large: string;
+        };
         ChartCounts: {
             /**
              * Format: int64
@@ -796,6 +806,11 @@ export interface components {
              * @description The listening time, the sum of the plays' durations (an unknown duration counts 0).
              */
             durationMs: number;
+            /**
+             * @description The entity's cover (ADR-0022): a release's own, a track's or an artist's from their most-played album that has one
+             *     and isn't hidden. Null without one, or while covers are switched off.
+             */
+            cover: components["schemas"]["Cover"] | null;
         };
         ArtistEntry: components["schemas"]["ChartCounts"];
         TrackEntry: components["schemas"]["ChartCounts"] & {

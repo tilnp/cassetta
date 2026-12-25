@@ -16,7 +16,14 @@ const month: Timeframe = { kind: "last-30-days" };
 const tf = { kind: "last-30-days", first: "2026-11-14", last: "2026-12-13" } as const;
 
 function artist(rank: number): Schemas["ArtistEntry"] {
-  return { rank, id: rank, name: `Artist ${String(rank)}`, plays: 1000 - rank, durationMs: 0 };
+  return {
+    rank,
+    id: rank,
+    name: `Artist ${String(rank)}`,
+    plays: 1000 - rank,
+    durationMs: 0,
+    cover: null,
+  };
 }
 
 // serveArtists answers the chart's pages from total artists, and records each request's query.
