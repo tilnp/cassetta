@@ -79,6 +79,9 @@ func TestFrontRefusesABadRequestWithoutSendingIt(t *testing.T) {
 	}
 }
 
+// filled is a cover of n bytes, zeros after the picture's end.
+func filled(n int) []byte { return append(caafake.Picture(release, 250), make([]byte, n)...)[:n] }
+
 func TestFrontErrors(t *testing.T) {
 	picture := caafake.Picture(release, 250)
 	after := func(v string) http.Header { return http.Header{"Retry-After": {v}} }
@@ -98,7 +101,7 @@ func TestFrontErrors(t *testing.T) {
 		"500":                  {answer: caafake.Response{Status: 500}, want: caaclient.ErrUpstream},
 		"403":                  {answer: caafake.Response{Status: 403}, want: caaclient.ErrUpstream},
 		"206":                  {answer: caafake.Response{Status: 206, Body: picture}, want: caaclient.ErrUpstream},
-		"too large":            {answer: caafake.Response{Status: 200, Body: make([]byte, caaclient.MaxBytes+1)}, want: caaclient.ErrUpstream},
+		"too large":            {answer: caafake.Response{Status: 200, Body: filled(caaclient.MaxBytes + 1)}, want: caaclient.ErrUpstream},
 		"cut off":              {answer: caafake.Response{Status: 200, Body: picture, CutOff: true}, want: caaclient.ErrUnreachable},
 		"redirect elsewhere":   {answer: caafake.Response{Status: 307, Header: http.Header{"Location": {"http://localhost/" + release}}}, want: caaclient.ErrUpstream},
 		"redirect to nonsense": {answer: caafake.Response{Status: 307, Header: http.Header{"Location": {"http://[" + release}}}, want: caaclient.ErrUnreachable},
@@ -135,7 +138,7 @@ func quotesNothing(t *testing.T, err error) {
 // A body of exactly the limit is still read.
 func TestFrontReadsUpToTheLimit(t *testing.T) {
 	fake := caafake.New()
-	fake.Enqueue(caafake.Response{Status: 200, Body: make([]byte, caaclient.MaxBytes)})
+	fake.Enqueue(caafake.Response{Status: 200, Body: filled(caaclient.MaxBytes)})
 	if got, err := client(t, fake).Front(t.Context(), release, caaclient.Small); err != nil || len(got) != caaclient.MaxBytes {
 		t.Fatalf("%d bytes, %v", len(got), err)
 	}
