@@ -331,9 +331,10 @@ still empty. In step 3, start the version the copy is from or a newer one.
 A new version may change the database's schema. It does so by itself when it starts, and there is no way back other than
 the data from before. So **copy the database first, with Cassetta stopped**:
 
-1. Keep the version that runs now under a second name, so that you can go back. Then get the new one and stop Cassetta. For a new minor version, put its
-   number in place of `0.2`, here, in step 3 and in `compose.yaml`; read the [changelog](../CHANGELOG.md) first. If you build the image yourself, run
-   `git pull` and `docker build -t cassetta .` instead of `docker pull`:
+1. Keep the version that runs now under a second name, so that you can go back. Then get the new one and stop Cassetta. Read the
+   [changelog](../CHANGELOG.md) first. With Compose, look at the `image:` line in `compose.yaml`: if it names an older minor version, such as `0.1`, change it to
+   `ghcr.io/tilnp/cassetta:0.2`, or step 3 starts the old version again. If you build the image yourself, run `git pull` and `docker build -t cassetta .`
+   instead of `docker pull`:
 
    ```bash
    docker tag "$(docker inspect -f '{{.Image}}' cassetta)" cassetta:before
@@ -367,7 +368,11 @@ the data from before. So **copy the database first, with Cassetta stopped**:
      -v cassetta-data:/data --env-file cassetta.env ghcr.io/tilnp/cassetta:0.2
    ```
 
-4. Check that it is ready: `docker ps` shows the container as `healthy`.
+4. Check that it is ready: `docker ps` shows the container as `healthy`, and this prints the new version:
+
+   ```bash
+   docker exec cassetta /cassetta version
+   ```
 
 Keep the copy until you are sure that you stay on the new version.
 
