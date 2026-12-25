@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
+	"github.com/tilnp/cassetta/internal/caaclient"
 	"github.com/tilnp/cassetta/internal/config"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/lbclient"
@@ -35,10 +36,11 @@ import (
 	"github.com/tilnp/cassetta/web"
 )
 
-// dbFile is the database's file name inside the data directory; tmpDir the directory of uploads in it.
+// What the data directory holds: the database, the uploads and the stored covers, which a backup leaves out (ADR-0022).
 const (
 	dbFile = "cassetta.db"
 	tmpDir = "tmp"
+	artDir = "cache/art"
 )
 
 const usage = `usage: cassetta <command>
@@ -120,10 +122,14 @@ func serve(stderr io.Writer) int {
 	periodSvc := period.NewService(store, period.Options{})
 	statsSvc := newStats(ctx, store, periodSvc) // imports and syncs warm its cache
 	defer statsSvc.Close()                      // before the database's: a read that was ended may still use it
-	artSvc := art.NewService(store, art.Options{Logger: logger})
+	artSvc := art.NewService(store, art.Options{
+		Logger: logger, Dir: filepath.Join(cfg.DataDir, artDir), Archive: newArchive(userAgent("")), // never the contact
+	})
+	defer artSvc.Close() // before the database's, as statsSvc: a fetch reads the setting
 	if err := artSvc.EnsureKey(ctx); err != nil {
 		return startupFailed(ctx, logger, "database unavailable", err)
 	}
+	artSvc.CleanUp()
 	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Covers: artSvc, Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
@@ -154,10 +160,12 @@ func serve(stderr io.Writer) int {
 	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
-		viewer: periodSvc,
+		viewer: periodSvc, art: artSvc,
 	}), logger)
-	// Once the shutdown begins, an upload waiting for the job lock is answered (503) at once, as a JSON body still being
-	// received is (newHandler's ctx), and a running import or sync is interrupted: none holds the shutdown up.
+	// Once the shutdown begins, an upload waiting for the job lock and a request waiting for a cover are answered (503) at
+	// once, as a JSON body still being received is (newHandler's ctx), and a running import or sync is interrupted: none
+	// holds the shutdown up.
+	srv.RegisterOnShutdown(artSvc.Close)
 	srv.RegisterOnShutdown(importSvc.Close)
 	srv.RegisterOnShutdown(func() { sched.Close(); syncSvc.Close() })
 	sched.Start()
@@ -194,6 +202,10 @@ func startupFailed(ctx context.Context, logger *slog.Logger, msg string, err err
 var newLB = func(userAgent string, logger *slog.Logger) lbsync.LB {
 	return lbclient.NewDefault(userAgent, logger)
 }
+
+// newArchive is the Cover Art Archive serve gets covers from (ADR-0022), through the allowlisted outbound client. The tests
+// replace it, as newLB.
+var newArchive = func(userAgent string) art.Archive { return caaclient.NewDefault(userAgent) }
 
 // userAgent is what ListenBrainz asks for (question 26): "cassetta/<version>", with the operator's contact
 // (CASSETTA_CONTACT, validated by config) as a comment when one is set. It is never logged.
@@ -280,6 +292,7 @@ type services struct {
 	syncs    api.Syncer
 	stats    api.Stats
 	viewer   api.ViewerService
+	art      api.Art
 }
 
 // newStats is the statistics service: once ctx is done, what it hasn't answered yet is refused.
@@ -304,6 +317,7 @@ func newHandler(ctx context.Context, cfg config.Config, logger *slog.Logger, svc
 		Syncs:          svc.syncs,
 		Stats:          svc.stats,
 		Viewer:         svc.viewer,
+		Art:            svc.art,
 		Stopping:       ctx,
 		SPA:            web.Dist(),
 	})
