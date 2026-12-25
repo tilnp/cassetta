@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/outbound"
 )
@@ -16,6 +17,7 @@ type Options struct {
 	HTTP      *http.Client // the allowlisted client (NewDefault), or a test's
 	BaseURL   string       // scheme://host[:port], no path
 	UserAgent string
+	Now       func() time.Time // default time.Now
 }
 
 // Client gets covers. Safe for concurrent use.
@@ -23,6 +25,7 @@ type Client struct {
 	http *http.Client
 	base *url.URL
 	ua   string
+	now  func() time.Time
 }
 
 var errBaseURL = errors.New("caaclient: the base URL must be http(s)://host[:port] without a path")
@@ -38,7 +41,10 @@ func New(o Options) (*Client, error) {
 		return nil, errBaseURL
 	}
 	u.Path = ""
-	return &Client{http: o.HTTP, base: u, ua: o.UserAgent}, nil
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	return &Client{http: o.HTTP, base: u, ua: o.UserAgent, now: o.Now}, nil
 }
 
 // NewDefault returns the client a server uses: the archive through the allowlisted outbound client (an e2e build may
