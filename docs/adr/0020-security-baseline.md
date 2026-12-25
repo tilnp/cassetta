@@ -62,9 +62,9 @@ ListenBrainz API now, cover art from M12):
   response headers are capped. Callers cap the body (`lbclient`: 16 MiB).
 - **The e2e build** (tag `e2e`) adds plain `http`, any port and loopback addresses, for the fake servers only, and
   the command `cassetta-e2e fake-lb`, which serves the fake ListenBrainz (`internal/lbfake`) with seeded listens
-  for Playwright. Neither exists in the release binary, and `internal/lbfake` is linked only into tests and the e2e
-  build. A default-build test sets `CASSETTA_E2E_LB_BASE_URL` and asserts the client still targets the real host
-  and refuses loopback; another asserts `fake-lb` is an unknown command.
+  for Playwright; M12 adds `cassetta-e2e fake-caa`, the fake Cover Art Archive (`internal/caafake`). None of it exists
+  in the release binary, and both packages are linked only into tests and the e2e build. A default-build test sets `CASSETTA_E2E_LB_BASE_URL` and asserts the client still targets the real host
+  and refuses loopback; another asserts `fake-lb` and `fake-caa` are unknown commands.
 
 ## Amendment (2026-12-22): request bodies, request targets and the logged method
 

@@ -73,7 +73,7 @@ A fresh worktree has no `node_modules`. The checkout's `web/node_modules` and `e
 they are fresh (installed after their lockfile and `package.json`) and both files are the pushed commit's; else `make
 check` runs `npm ci` there (owner decision, 2026-12-20: faster than `npm ci` on every push, and a changed lockfile
 still gets a clean install; so does a changed `package.json`, whose forgotten lockfile `npm ci` refuses). The e2e
-servers listen on free ports unless `E2E_PORT` and `E2E_LB_PORT` are set, and golangci-lint waits for another run
+servers listen on free ports unless `E2E_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` are set, and golangci-lint waits for another run
 (`allow-serial-runners`), so the hook's run and a `make check` in the checkout don't collide.
 
 The hooks and scripts stay compatible with bash 3.2, macOS's default, and need no GNU coreutils (owner decision,

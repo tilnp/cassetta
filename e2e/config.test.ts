@@ -30,6 +30,7 @@ test("the e2e servers get only the config's own CASSETTA_ variables", () => {
       E2E_DATA_DIR: "/nonexistent/data", // no temp directory, no picked ports
       E2E_PORT: "18090",
       E2E_LB_PORT: "18091",
+      E2E_CAA_PORT: "18092",
     },
   });
   const { servers, dockerURL } = JSON.parse(out) as {
@@ -41,7 +42,10 @@ test("the e2e servers get only the config's own CASSETTA_ variables", () => {
     "http://127.0.0.1:1",
     "loading the config changed the process's environment",
   );
-  assert.equal(servers.length, 2);
+  assert.equal(servers.length, 3);
+  // No test may reach the real services: the server is pointed at both fakes.
+  for (const name of ["CASSETTA_E2E_LB_BASE_URL", "CASSETTA_E2E_CAA_BASE_URL"])
+    assert.ok(servers.at(-1)?.own.includes(name), name);
   for (const { inherited, own } of servers) {
     assert.ok(own.length > 0);
     assert.deepEqual(inherited, own);
@@ -62,6 +66,7 @@ function projectBrowsers(browser: string | undefined): { name: string; browser: 
     E2E_DATA_DIR: "/nonexistent/data",
     E2E_PORT: "18090",
     E2E_LB_PORT: "18091",
+    E2E_CAA_PORT: "18092",
   };
   delete env["E2E_BROWSER"];
   if (browser !== undefined) env["E2E_BROWSER"] = browser;
@@ -84,7 +89,10 @@ test("E2E_BROWSER picks the browser of every project, Chromium by default", () =
   ] as const) {
     assert.deepEqual(
       projectBrowsers(value),
-      ["first-run", "import", "guest-access", want].map((name) => ({ name, browser: want })),
+      ["first-run", "import", "guest-access", want].map((name) => ({
+        name,
+        browser: want,
+      })),
       `E2E_BROWSER=${String(value)}`,
     );
   }
