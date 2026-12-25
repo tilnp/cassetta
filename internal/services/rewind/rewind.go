@@ -57,6 +57,7 @@ type Rewind struct {
 	Weekdays    *Weekdays
 	TopDays     *TopDays
 	OnRepeat    *OnRepeat
+	DeepDives   []DeepDive
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -93,7 +94,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(),
 	}
 }
 
@@ -322,8 +323,12 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 		}
 	}
 	tracks = slices.DeleteFunc(tracks, func(id int64) bool { return id == 0 })
+	var releases []int64
+	for _, r := range d.facts.DeepDives {
+		releases = append(releases, r.Release)
+	}
 	d.about = map[persistence.Kind]map[int64]Entry{}
-	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists, persistence.KindTrack: tracks} {
+	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists, persistence.KindRelease: releases, persistence.KindTrack: tracks} {
 		slices.Sort(ids)
 		if d.about[kind], err = tx.Describe(ctx, kind, r, slices.Compact(ids)); err != nil {
 			return err
@@ -368,6 +373,13 @@ func (v view) track(id, plays int64) *Entry {
 	e := v.about[persistence.KindTrack][id]
 	e.Plays = plays
 	return &v.shown([]Entry{e}, stats.UntitledTrack, 1)[0]
+}
+
+// release is an album a card names, as the viewer sees it.
+func (v view) release(id, plays int64) Entry {
+	e := v.about[persistence.KindRelease][id]
+	e.Plays = plays
+	return v.shown([]Entry{e}, stats.UntitledRelease, 1)[0]
 }
 
 // within are the parts of a history that lie in the span; at is an element's time, by which they are in order.
