@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR.
 # Asserts: a non-root user, a static binary, built with go.mod's Go, of the image's architecture and version, the license files, a
-# HEALTHCHECK, and that a container on an empty /data becomes healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it.
+# HEALTHCHECK, and that a container on an empty /data becomes healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it, then a
+# backup of it with cassetta backup.
 # DOCKER_TEST_IMAGE, a tag or a digest: check that image and build nothing. A release checks the digest it is about to tag,
 # and names the version in DOCKER_TEST_VERSION.
 set -euo pipefail
@@ -132,3 +133,13 @@ if ! (cd e2e && CASSETTA_DOCKER_URL="http://127.0.0.1:$port" npx playwright test
   fail "the Playwright smoke failed"
 fi
 echo "docker-test: ok: the Playwright smoke (setup → import → overview)"
+
+# ADR-0019: the command docs/deploy.md backs up with, beside the running server. A backup's manifest is its last file, so a
+# zip that has it, and whose files are whole, is complete. The smoke imported 3 listens.
+backup=bin/docker-test-backup.zip
+docker exec "$name" /cassetta backup >"$backup" || fail "cassetta backup failed in the container"
+unzip -tqq "$backup" >/dev/null || fail "the backup isn't a whole zip"
+unzip -p "$backup" manifest.json | grep -qE '"name":"listens[^}]*"records":3[,}]' || fail "the backup doesn't hold the 3 listens"
+if out=$(docker exec -t "$name" /cassetta backup 2>&1); then fail "cassetta backup writes to a terminal"; fi
+[[ "$out" == *terminal* ]] || fail "cassetta backup doesn't say why it refuses a terminal: ${out:0:200}"
+echo "docker-test: ok: cassetta backup writes a complete backup, and none to a terminal"
