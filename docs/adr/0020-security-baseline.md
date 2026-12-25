@@ -104,8 +104,9 @@ Owner decisions at the start of M12 (ADR-0022).
   amendment of 2026-12-08: https, at most 5 redirects, and the address checked in the dialler's `Control` hook for every
   connection, after DNS resolution, not by a separate lookup before it.
 - **Only JPEG.** What the archive sends is untrusted. Cassetta accepts at most 2 MiB, reads the picture's size first
-  (`DecodeConfig`) and refuses more than 1,024 pixels per side, and only then decodes it whole. Anything that isn't a complete
-  JPEG is dropped. A file from the cache is checked again before it is served.
+  (`DecodeConfig`) and refuses more than 1,024 pixels per side or more than 100 scans, and only then decodes it whole. (A
+  progressive JPEG can hold thousands of scans of 12 bytes, and each walks the whole picture: 10,000 of them, 120 KB, took
+  1.7 s to decode.) Anything that isn't a complete JPEG is dropped. A file from the cache is checked again before it is served.
 - **Headers under `/api/art/`.** Every answer there, whatever its status, has `X-Content-Type-Options: nosniff`,
   `Content-Security-Policy: default-src 'none'; sandbox` (instead of the app's) and `Content-Disposition: inline`, so stored bytes
   can't act as anything but a picture. An image is always sent as `image/jpeg`, never as the type the archive named. A problem

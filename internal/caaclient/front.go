@@ -46,7 +46,7 @@ type BusyError struct {
 func (e *BusyError) Error() string { return ErrBusy.Error() }
 func (e *BusyError) Unwrap() error { return ErrBusy }
 
-// Front returns the front cover of a release as the archive sent it, at most MaxBytes. It sends one request and follows
+// Front returns the front cover of a release as the archive sent it: a JPEG (CheckJPEG) of at most MaxBytes. It sends one request and follows
 // its redirects; a failure isn't tried again. When ctx ends, its error is returned.
 func (c *Client) Front(ctx context.Context, release string, size Size) ([]byte, error) {
 	if !mbid.Valid(release) || size != Small && size != Large {
@@ -80,6 +80,9 @@ func (c *Client) Front(ctx context.Context, release string, size Size) ([]byte, 
 	}
 	if len(body) > MaxBytes {
 		return nil, fmt.Errorf("the cover is over %d bytes: %w", MaxBytes, ErrUpstream)
+	}
+	if err := CheckJPEG(body); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUpstream, err)
 	}
 	return body, nil
 }
