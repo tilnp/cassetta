@@ -162,7 +162,8 @@ e2e-browsers: e2e-bin $(E2E_DEPS) ## The same tests in Firefox and in WebKit: be
 	cd $(E2E) && E2E_BROWSER=firefox npx playwright test
 	cd $(E2E) && E2E_BROWSER=webkit npx playwright test
 
-e2e-check: $(E2E_DEPS) ## Format and type checks of the e2e tests, and their helpers' unit tests
+# e2e-bin: servers.test.ts starts the servers, and kills their Playwright runner.
+e2e-check: e2e-bin $(E2E_DEPS) ## Format and type checks of the e2e tests, and their helpers' unit tests
 	cd $(E2E) && npm run format:check
 	cd $(E2E) && npm run typecheck
 	cd $(E2E) && npm run -s test:unit
