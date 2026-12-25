@@ -68,7 +68,8 @@ func (l Limits) checkRecord(i int, line []byte) error {
 		return nil
 	}
 	n := 0
-	for dec := jsontext.NewDecoder(bytes.NewReader(line)); ; {
+	// A decoder that looks for duplicate names keeps every name of an object; the one that decodes the record refuses them.
+	for dec := jsontext.NewDecoder(bytes.NewReader(line), jsontext.AllowDuplicateNames(true)); ; {
 		tok, err := dec.ReadToken()
 		if err != nil {
 			return nil //nolint:nilerr // the end, or what decoding it will refuse

@@ -276,6 +276,24 @@ func TestReaderLimitsAreExact(t *testing.T) {
 	}
 }
 
+// TestReaderRemembersNoNames: a line is held to its limits without keeping the names of its members, of which it can have millions.
+func TestReaderRemembersNoNames(t *testing.T) {
+	var line strings.Builder
+	line.WriteString(`{"x":{"0":0`)
+	for i := range 100_000 {
+		fmt.Fprintf(&line, `,"n%d":0`, i)
+	}
+	line.WriteString("}}\n")
+	b := build(t, valid(line.String()), unchanged)
+	if n := testing.AllocsPerRun(1, func() {
+		if err := readAll(t, b, limits(func(l *backupfile.Limits) { l.MaxListElements = 1000 })); !errors.Is(err, backupfile.ErrInvalid) {
+			t.Errorf("Read = %v, want ErrInvalid", err)
+		}
+	}); n > 10_000 {
+		t.Errorf("%v allocations for a line of 100,000 names", n)
+	}
+}
+
 // withoutZip64End replaces the zip64 end records, which Go's writer adds for an entry of 4 GiB or more, by a plain one: the entry's own
 // record still gives its size.
 func withoutZip64End(b []byte) []byte {
