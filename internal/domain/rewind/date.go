@@ -24,6 +24,15 @@ func (v Viewer) Date(day int64) Date {
 	return Date{}
 }
 
+// DateOfWeek is Date for what is said of a whole week, by a day of it: the week, for who may know its days or open it, else the
+// day's month, else nothing.
+func (v Viewer) DateOfWeek(day int64) Date {
+	if v.SeesDays() || v.May(Of(timeframe.Week, day)) {
+		return Date{kind: timeframe.Week, day: Of(timeframe.Week, day).First}
+	}
+	return v.Date(day)
+}
+
 // SeesDays reports whether the viewer may see what single days held.
 func (v Viewer) SeesDays() bool { return v.Admin || v.Access.SingleDays }
 
