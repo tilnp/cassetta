@@ -83,6 +83,7 @@ func (s *Service) Start(ctx context.Context, zone string) error {
 		case s.kick <- struct{}{}:
 		default: // a kick is already waiting
 		}
+		s.followUp(jctx, s.warm, "warming the statistics after the timezone change failed")
 	}()
 	return nil
 }

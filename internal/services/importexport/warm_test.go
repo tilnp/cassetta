@@ -21,7 +21,7 @@ type warmer struct {
 	at    func()
 }
 
-func (w *warmer) WarmTotals(context.Context) error {
+func (w *warmer) Warm(context.Context) error {
 	w.calls.Add(1)
 	if w.at != nil {
 		w.at()
@@ -52,7 +52,7 @@ func (f fixture) importNow(t *testing.T, data []byte) Job {
 	return j
 }
 
-// An import that stored listens warms the all-time totals once; one that stored nothing doesn't (ADR-0013).
+// An import that stored listens warms the result cache once; one that stored nothing doesn't (ADR-0013).
 func TestImportWarmsTheTotals(t *testing.T) {
 	w := &warmer{}
 	f := newFixture(t, func(o *Options) { o.Warmer = w })
@@ -74,7 +74,7 @@ func TestImportWarmFailureKeepsTheJobOK(t *testing.T) {
 	if got := f.job(t, j.ID); got.Status != persistence.ImportOK {
 		t.Fatalf("job %+v", got)
 	}
-	if !strings.Contains(f.log.String(), `"level":"WARN","msg":"warming the all-time totals after the import failed"`) {
+	if !strings.Contains(f.log.String(), `"level":"WARN","msg":"warming the statistics after the import failed"`) {
 		t.Fatalf("no warn line: %s", f.log.String())
 	}
 }
@@ -117,7 +117,7 @@ func TestImportInterruptedDoesNotWarm(t *testing.T) {
 // blockingWarmer's warm-up waits until its context ends.
 type blockingWarmer struct{ entered chan struct{} }
 
-func (w blockingWarmer) WarmTotals(ctx context.Context) error {
+func (w blockingWarmer) Warm(ctx context.Context) error {
 	close(w.entered)
 	<-ctx.Done()
 	return ctx.Err()
@@ -142,7 +142,7 @@ func TestCloseInterruptsTheImportWarmUp(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("Close didn't interrupt the warm-up")
 	}
-	if strings.Contains(f.log.String(), "warming the all-time totals") {
+	if strings.Contains(f.log.String(), "warming the statistics") {
 		t.Fatalf("a warn line: %s", f.log.String())
 	}
 }

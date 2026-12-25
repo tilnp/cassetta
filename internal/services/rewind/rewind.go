@@ -27,6 +27,7 @@ type Store interface {
 type Authorizer interface {
 	AuthorizeRewind(ctx context.Context, p rewind.Period) (rewind.Viewer, error)
 	RewindViewer(ctx context.Context) (rewind.Viewer, error)
+	Today(ctx context.Context) (int64, error)
 	TopListLimit(ctx context.Context) (int, error)
 }
 

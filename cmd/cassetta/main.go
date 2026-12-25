@@ -133,7 +133,9 @@ func serve(stderr io.Writer) int {
 	ingestSvc := ingest.NewService(store, logger)
 	periodSvc := period.NewService(store, period.Options{})
 	statsSvc := newStats(ctx, store, periodSvc) // imports and syncs warm its cache
-	defer statsSvc.Close()                      // before the database's: a read that was ended may still use it
+	rewindSvc := rewind.NewService(store, periodSvc, statsSvc.Results())
+	warm := warmer{statsSvc.WarmTotals, rewindSvc.Warm}
+	defer statsSvc.Close() // before the database's: a read that was ended may still use it
 	artSvc := art.NewService(store, art.Options{
 		Logger: logger, Dir: filepath.Join(cfg.DataDir, artDir), Archive: newArchive(userAgent("")), // never the contact
 	})
@@ -146,13 +148,13 @@ func serve(stderr io.Writer) int {
 	settingsSvc.StopWith(ctx)
 	gate := uploads.NewGate(uploads.DefaultRateBurst, uploads.DefaultRateEvery, nil) // one upload at a time, an export or a backup
 	importSvc := importexport.NewService(store, ingestSvc, lock, importexport.Options{
-		TmpDir: filepath.Join(cfg.DataDir, tmpDir), Gate: gate, Covers: artSvc, Warmer: statsSvc, Logger: logger,
+		TmpDir: filepath.Join(cfg.DataDir, tmpDir), Gate: gate, Covers: artSvc, Warmer: warm, Logger: logger,
 	})
 	if err := importSvc.CleanUp(ctx); err != nil {
 		return startupFailed(ctx, logger, "import cleanup failed", err)
 	}
 	syncSvc := lbsync.NewService(store, ingestSvc, newLB(userAgent(cfg.Contact), logger), lock,
-		lbsync.Options{Covers: artSvc, Warmer: statsSvc, Logger: logger})
+		lbsync.Options{Covers: artSvc, Warmer: warm, Logger: logger})
 	if err := syncSvc.CleanUp(ctx); err != nil {
 		return startupFailed(ctx, logger, "sync cleanup failed", err)
 	}
@@ -160,7 +162,7 @@ func serve(stderr io.Writer) int {
 	restoreSvc := backup.NewRestorer(store, lock, backup.RestoreOptions{
 		TmpDir: filepath.Join(cfg.DataDir, tmpDir), SafetyCopy: filepath.Join(cfg.DataDir, safetyCopyFile), Gate: gate,
 		OnRestored: sched.Wake, // the runs follow the restored schedule and zone
-		Warm:       statsSvc.WarmTotals, Logger: logger,
+		Warm:       warm.Warm, Logger: logger,
 	})
 	if err := restoreSvc.CleanUp(ctx); err != nil {
 		return startupFailed(ctx, logger, "restore cleanup failed", err)
@@ -179,12 +181,13 @@ func serve(stderr io.Writer) int {
 	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
 	tzSvc.OnChange(sched.Wake)
 	tzSvc.ComputeCovers(artSvc.Recompute)
+	tzSvc.WarmWith(warm.Warm)
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
-	leftoversDone := finishLeftovers(ctx, rulesDone, ingestSvc, artSvc, lock)
+	leftoversDone := finishLeftovers(ctx, rulesDone, ingestSvc, artSvc, lock, warm, logger)
 	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
-		rewind: rewind.NewService(store, periodSvc, statsSvc.Results()), viewer: periodSvc, art: artSvc, backups: backupSvc, restores: restoreSvc,
+		rewind: rewindSvc, viewer: periodSvc, art: artSvc, backups: backupSvc, restores: restoreSvc,
 	}), logger)
 	// Once the shutdown begins, an upload waiting for the job lock and a request waiting for a cover are answered (503) at
 	// once, as a JSON body still being received is (newHandler's ctx), and a running import, restore or
@@ -268,12 +271,27 @@ func ensureRules(ctx context.Context, h *health.Service, tz *timezone.Service) <
 	return done
 }
 
+// warmer reads the statistics that are opened first into the result cache, one part after the other (ADR-0013, ADR-0033).
+type warmer []func(context.Context) error
+
+// Warm runs every part, also when an earlier one failed, until ctx ends.
+func (w warmer) Warm(ctx context.Context) error {
+	var failed error
+	for _, part := range w {
+		if err := ctx.Err(); err != nil {
+			return errors.Join(failed, err)
+		}
+		failed = errors.Join(failed, part(ctx))
+	}
+	return failed
+}
+
 // finishLeftovers does in the background what a job that was killed or cut off left: it recounts the queued names
-// (ADR-0010) and computes the covers, after an upgrade too (ADR-0022). It runs after the zone check, which needs the job
+// (ADR-0010) and computes the covers, after an upgrade too (ADR-0022). Then it warms the result cache, which starts empty. It runs after the zone check, which needs the job
 // lock first. Readiness doesn't wait for it: until it is done only names and covers can be out of date, as while a job
 // runs. The channel closes when it is done or ctx ends.
 func finishLeftovers(ctx context.Context, rulesDone <-chan struct{}, names *ingest.Service, covers *art.Service,
-	lock *joblock.Lock,
+	lock *joblock.Lock, warm warmer, logger *slog.Logger,
 ) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
@@ -281,6 +299,9 @@ func finishLeftovers(ctx context.Context, rulesDone <-chan struct{}, names *inge
 		<-rulesDone
 		names.RecountAtStartup(ctx, lock, timezone.StartupBackoff)
 		covers.RecomputeAtStartup(ctx, lock, timezone.StartupBackoff)
+		if err := warm.Warm(ctx); err != nil && ctx.Err() == nil { // a shutdown is no failure
+			logger.WarnContext(ctx, "warming the statistics at the start failed", "err", err.Error())
+		}
 	}()
 	return done
 }

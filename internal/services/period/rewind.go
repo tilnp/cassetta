@@ -38,12 +38,20 @@ func (s *Service) RewindViewer(ctx context.Context) (rewind.Viewer, error) {
 			return rewind.Viewer{}, err
 		}
 	}
-	loc, err := Zone(ctx, s.store)
-	if err != nil {
+	var err error
+	if v.Today, err = s.Today(ctx); err != nil {
 		return rewind.Viewer{}, err
 	}
-	v.Today = timeframe.Today(s.now(), loc)
 	return v, nil
+}
+
+// Today is the local day in the configured zone.
+func (s *Service) Today(ctx context.Context) (int64, error) {
+	loc, err := Zone(ctx, s.store)
+	if err != nil {
+		return 0, err
+	}
+	return timeframe.Today(s.now(), loc), nil
 }
 
 // guestRewind reads the guest_rewind setting. Its errors never wrap a typed one: an unset setting is a 500.
