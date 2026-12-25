@@ -1,0 +1,76 @@
+package rewind_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/services/rewind"
+)
+
+func loyal(l *rewind.Loyal) string {
+	if l == nil {
+		return "none"
+	}
+	return fmt.Sprintf("%d: %s", l.Parts, strings.Join(names(l.Artists), ", "))
+}
+
+func TestLoyalFavourites(t *testing.T) {
+	f := newFixture(t) // June 2025 is the current month
+	month := func(m string, artists ...string) {
+		for i, a := range artists {
+			f.add(f.play(fmt.Sprintf("%s-05 10:%02d", m, i), a, "Song", "LP"))
+		}
+	}
+	month("2025-01", "Alpha", "Beta", "Hush", "Gamma")
+	month("2025-02", "Beta", "Alpha", "Hush")
+	if got := loyal(f.open(admin(t), "2025").Loyal); got != "none" {
+		t.Errorf("two months: %s", got)
+	}
+	month("2025-04", "Alpha", "Alpha", "Beta", "Hush") // nothing in March
+	month("2025-05", "Hush")                           // later hidden: nothing the charts show
+	month("2025-06", "Gamma", "Gamma", "Gamma", "Gamma")
+	f.hide("artists", "Hush")
+	f.guests(everything)
+	if got, want := loyal(f.open(admin(t), "2025").Loyal), "3: 2 Alpha 4, 3 Beta 3"; got != want {
+		t.Errorf("the current year: %s, want %s", got, want)
+	}
+	if got, want := loyal(f.open(t.Context(), "2025").Loyal), "3: 2 Alpha 4, 3 Beta 3"; got != want {
+		t.Errorf("a guest: %s, want %s", got, want)
+	}
+	for _, address := range []string{"2025-04", "2025-W14", "2024", "all"} {
+		if got := loyal(f.open(admin(t), address).Loyal); got != "none" {
+			t.Errorf("%s: %s", address, got)
+		}
+	}
+	f.now = f.at("2025-07-01 00:00") // June is over: Alpha and Beta weren't heard in it
+	if got := loyal(f.open(admin(t), "2025").Loyal); got != "none" {
+		t.Errorf("in July: %s", got)
+	}
+	month("2023-12", "Gamma", "Beta") // the current year counts for all time
+	if got, want := loyal(f.open(admin(t), "all").Loyal), "2: 1 Gamma 6, 2 Beta 4"; got != want {
+		t.Errorf("all time: %s, want %s", got, want)
+	}
+}
+
+// Rank 11 isn't loyal; the tenth's equals are.
+func TestLoyalFavouritesAreOfTheTopTen(t *testing.T) {
+	f := newFixture(t)
+	for m := 1; m <= 3; m++ {
+		for a := range 12 {
+			n := 3
+			if a == 11 {
+				n = 1
+			}
+			f.add(f.times(n, f.play(fmt.Sprintf("2025-%02d-%02d 10:00", m, a+1), fmt.Sprintf("Artist %02d", a), "Song", "LP"))...)
+		}
+	}
+	got := f.open(admin(t), "2025").Loyal
+	if got == nil || len(got.Artists) != 10 || got.Artists[0].Name != "Artist 00" || got.Artists[9].Name != "Artist 09" {
+		t.Fatalf("%s", loyal(got))
+	}
+	f.add(f.times(2, f.play("2025-02-20 10:00", "Artist 10", "Song", "LP"))...)
+	if got = f.open(admin(t), "2025").Loyal; got.Artists[0].Name != "Artist 10" || got.Artists[0].Rank != 1 {
+		t.Errorf("one of the equals plays more: %s", loyal(got))
+	}
+}

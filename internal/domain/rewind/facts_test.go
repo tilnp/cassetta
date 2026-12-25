@@ -300,6 +300,22 @@ func TestSessionsApart(t *testing.T) {
 	}
 }
 
+// A rank is 1 + how many shown artists have more plays; a hidden artist and one that wasn't heard have none.
+func TestStandings(t *testing.T) {
+	cat := Catalog{Credits: map[int64][]int64{1: {1}, 2: {2}, 3: {3}, 4: {4}}, HiddenArtists: map[int64]struct{}{4: {}}}
+	s := NewPeriodScan(cat, timeframe.Week)
+	for credit, plays := range map[int64]int{1: 5, 2: 5, 3: 2, 4: 9} {
+		for _, p := range repeat(Play{At: 0, Track: 1, Credit: credit}, plays) {
+			p.At = 0
+			s.Add(p)
+		}
+	}
+	want := []Standing{{ID: 3, Plays: 2, Rank: 3}, {ID: 1, Plays: 5, Rank: 1}, {ID: 2, Plays: 5, Rank: 1}, {ID: 4}, {ID: 9}}
+	if got := s.Standings([]int64{3, 1, 2, 4, 9}); !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
+
 // Of two pairs with as many plays, the one heard first wins, whichever of its credits that was in.
 func TestDuoHeardFirst(t *testing.T) {
 	cat := Catalog{Credits: map[int64][]int64{1: {1, 2}, 2: {3, 4}, 3: {2, 1}}}
