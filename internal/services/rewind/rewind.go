@@ -25,6 +25,7 @@ type Store interface {
 // Authorizer decides which periods the caller may open, and what else of them they may see (services/period).
 type Authorizer interface {
 	AuthorizeRewind(ctx context.Context, p rewind.Period) (rewind.Viewer, error)
+	TopListLimit(ctx context.Context) (int, error)
 }
 
 // Service answers Rewind.
@@ -46,6 +47,7 @@ type Rewind struct {
 	TopArtists  *TopArtists
 	TopReleases []Entry
 	TopTracks   []Entry
+	CoverWall   []Entry // albums with a cover, the most played first; without numbers in the API
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -58,11 +60,15 @@ func (s *Service) Period(ctx context.Context, p rewind.Period) (Rewind, error) {
 		if err != nil {
 			return Rewind{}, err
 		}
+		limit, err := s.period.TopListLimit(ctx)
+		if err != nil {
+			return Rewind{}, err
+		}
 		d, err := s.data(ctx, p, v.Today)
 		if err != nil {
 			return Rewind{}, err
 		}
-		return view{Viewer: v, period: p, data: d}.rewind(), nil
+		return view{Viewer: v, period: p, data: d, limit: limit}.rewind(), nil
 	})
 }
 
@@ -71,12 +77,14 @@ type view struct {
 	rewind.Viewer
 	*data
 	period rewind.Period
+	limit  int // how many entries of a top list they may see (ADR-0012)
 }
 
 func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
+		CoverWall: v.coverWall(),
 	}
 }
 
@@ -117,7 +125,7 @@ type data struct {
 // How many entries of each top list a period's cards need.
 const (
 	artistsRead  = 10
-	releasesRead = topEntries
+	releasesRead = 50 // the cover wall looks for covers this far down
 	tracksRead   = topEntries
 )
 
