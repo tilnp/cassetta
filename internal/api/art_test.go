@@ -30,6 +30,8 @@ func (f *fakeArt) Cover(ctx context.Context, kind art.Kind, id int64, size art.S
 	return f.cover, f.err
 }
 
+func (f *fakeArt) Addresses(context.Context) (art.Addresses, error) { return art.Addresses{}, f.err }
+
 const coverPath = "/api/art/release/7?size=small&sig=secretsignature"
 
 func getCover(t *testing.T, h http.Handler, r *http.Request) *httptest.ResponseRecorder {

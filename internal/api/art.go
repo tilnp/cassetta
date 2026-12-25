@@ -15,6 +15,7 @@ import (
 // Art answers covers; services/art implements it, deciding what the caller may see.
 type Art interface {
 	Cover(ctx context.Context, kind art.Kind, id int64, size art.Size, sig string) ([]byte, error)
+	Addresses(ctx context.Context) (art.Addresses, error)
 }
 
 // coverCacheControl lets a browser, and no proxy, keep a cover for a day (ADR-0022): one hidden since can show for as long.

@@ -8,6 +8,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api/gen"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/stats"
 )
 
@@ -50,11 +51,15 @@ func (s strictServer) GetTopArtists(ctx context.Context, req gen.GetTopArtistsRe
 	if err != nil {
 		return nil, err
 	}
+	covers, err := s.addresses(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := gen.GetTopArtists200JSONResponse{
 		Timeframe: resolved(c.Range), Total: c.Total, Artists: make([]gen.ArtistEntry, len(c.Entries)),
 	}
 	for i, e := range c.Entries {
-		out.Artists[i] = counts(e)
+		out.Artists[i] = counts(e, covers.Of(art.KindArtist, e.ID, e.CoverMBID))
 	}
 	return out, nil
 }
@@ -68,13 +73,17 @@ func (s strictServer) GetTopTracks(ctx context.Context, req gen.GetTopTracksRequ
 	if err != nil {
 		return nil, err
 	}
+	covers, err := s.addresses(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := gen.GetTopTracks200JSONResponse{
 		Timeframe: resolved(c.Range), Total: c.Total, Tracks: make([]gen.TrackEntry, len(c.Entries)),
 	}
 	for i, e := range c.Entries {
-		n := counts(e)
+		n := counts(e, covers.Of(art.KindTrack, e.ID, e.CoverMBID))
 		out.Tracks[i] = gen.TrackEntry{
-			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs,
+			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs, Cover: n.Cover,
 			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Credit: make([]gen.EntityRef, len(e.Credit)),
 		}
 		for j, a := range e.Credit { // the service already left out what a guest may not see
@@ -93,13 +102,17 @@ func (s strictServer) GetTopReleases(ctx context.Context, req gen.GetTopReleases
 	if err != nil {
 		return nil, err
 	}
+	covers, err := s.addresses(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := gen.GetTopReleases200JSONResponse{
 		Timeframe: resolved(c.Range), Total: c.Total, Releases: make([]gen.ReleaseEntry, len(c.Entries)),
 	}
 	for i, e := range c.Entries {
-		n := counts(e)
+		n := counts(e, covers.Of(art.KindRelease, e.ID, e.CoverMBID))
 		out.Releases[i] = gen.ReleaseEntry{
-			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs,
+			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs, Cover: n.Cover,
 			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Compilation: e.Compilation,
 		}
 	}
@@ -162,9 +175,21 @@ func (s strictServer) GetStreaks(ctx context.Context, req gen.GetStreaksRequestO
 	return out, nil
 }
 
-// counts is a chart entry's shared fields.
-func counts(e stats.Entry) gen.ChartCounts {
-	return gen.ChartCounts{Rank: e.Rank, Id: e.ID, Name: e.Name, Plays: e.Plays, DurationMs: e.DurationMS}
+// counts is a chart entry's shared fields. The cover's MBID itself is never sent (ADR-0012).
+func counts(e stats.Entry, cover *art.Address) gen.ChartCounts {
+	out := gen.ChartCounts{Rank: e.Rank, Id: e.ID, Name: e.Name, Plays: e.Plays, DurationMs: e.DurationMS}
+	if cover != nil {
+		out.Cover = &gen.Cover{Small: cover.Small, Large: cover.Large}
+	}
+	return out
+}
+
+// addresses are for this answer's covers; without the service, none.
+func (s strictServer) addresses(ctx context.Context) (art.Addresses, error) {
+	if s.art == nil {
+		return art.Addresses{}, nil
+	}
+	return s.art.Addresses(ctx)
 }
 
 // resolved is a timeframe as the API echoes it; all time has no days.
