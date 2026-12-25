@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -11,7 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
@@ -269,5 +273,57 @@ func TestReplaceGeneration(t *testing.T) {
 				t.Errorf("db_generation %q, covers_generation %q; want %q, %q", g, c, tc.want, tc.wantCovers)
 			}
 		})
+	}
+}
+
+// TestReplaceKeepsSessions: whoever is signed in stays so, one who signed out before the swap stays out, and the password's
+// fingerprint stays the one these sessions belong to. What the fresh database had of either is gone (ADR-0015).
+func TestReplaceKeepsSessions(t *testing.T) {
+	live, fresh := migrated(t), migrated(t)
+	s, f := sqlite.NewStore(live, sqlite.EmbeddedMigrations()), sqlite.NewStore(fresh, sqlite.EmbeddedMigrations())
+	at := time.Unix(1_700_000_000, 0)
+	kept, signedOut, foreign := newSession("kept", at), newSession("signed out", at), newSession("foreign", at)
+	kept.LastSeenAt = kept.CreatedAt.Add(time.Hour)
+	for _, err := range []error{
+		s.StartSession(t.Context(), kept, nil),
+		s.StartSession(t.Context(), signedOut, nil),
+		f.StartSession(t.Context(), signedOut, nil),
+		f.StartSession(t.Context(), foreign, nil),
+		s.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"live"`)),
+		f.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"fresh"`)),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ok, err := s.DeleteSession(t.Context(), signedOut.TokenHash); err != nil || !ok {
+		t.Fatalf("sign out: %v, %v", ok, err)
+	}
+
+	if err := s.Replace(t.Context(), fresh); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.SessionByHash(t.Context(), kept.TokenHash)
+	if err != nil || !got.CreatedAt.Equal(kept.CreatedAt) || !got.ExpiresAt.Equal(kept.ExpiresAt) || !got.LastSeenAt.Equal(kept.LastSeenAt) {
+		t.Errorf("the session is %+v, %v; want %+v", got, err, kept)
+	}
+	if n := count(t, live, "sessions"); n != 1 {
+		t.Errorf("%d sessions, want only the one signed in", n)
+	}
+	if v, err := s.Setting(t.Context(), persistence.SettingAdminCredential); err != nil || string(v) != `"live"` {
+		t.Errorf("admin_credential %s, %v; want the live one", v, err)
+	}
+}
+
+// TestReplaceWithoutCredential: a live database without a fingerprint takes none from the other one.
+func TestReplaceWithoutCredential(t *testing.T) {
+	live, fresh := migrated(t), migrated(t)
+	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+	exec(t, fresh, `INSERT INTO settings (key, value) VALUES ('admin_credential', '"fresh"')`)
+	if err := s.Replace(t.Context(), fresh); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.Setting(t.Context(), persistence.SettingAdminCredential); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("admin_credential %s, %v; want none", v, err)
 	}
 }

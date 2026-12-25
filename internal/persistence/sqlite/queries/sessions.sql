@@ -15,3 +15,6 @@ DELETE FROM sessions WHERE expires_at <= sqlc.arg(now) OR last_seen_at <= sqlc.a
 
 -- name: DeleteAllSessions :execrows
 DELETE FROM sessions;
+
+-- name: AllSessions :many
+SELECT token_hash, created_at, expires_at, last_seen_at FROM sessions;

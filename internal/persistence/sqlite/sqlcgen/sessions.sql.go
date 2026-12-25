@@ -9,6 +9,38 @@ import (
 	"context"
 )
 
+const allSessions = `-- name: AllSessions :many
+SELECT token_hash, created_at, expires_at, last_seen_at FROM sessions
+`
+
+func (q *Queries) AllSessions(ctx context.Context) ([]Session, error) {
+	rows, err := q.db.QueryContext(ctx, allSessions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Session
+	for rows.Next() {
+		var i Session
+		if err := rows.Scan(
+			&i.TokenHash,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.LastSeenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (token_hash, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?)
 `
