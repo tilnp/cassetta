@@ -75,7 +75,8 @@ R1 done, v0.1.0 released 2026-12-24 → [docs/history/r1-release-readiness.md](h
 
 Issue: [#31](https://github.com/tilnp/cassetta/issues/31). Branch `feat/m12-cover-art`, one PR. Planned and approved on 2026-12-25; the
 decisions are in [ADR-0022](adr/0022-cover-art.md#amendment-2026-12-25-the-design-for-m12). If something
-doesn't match the plan, stop and ask. Over 65 commits before part E: stop and propose a split.
+doesn't match the plan, stop and ask. If it outgrows one PR (80 commits), part 1 opens
+and the work goes on in a branch stacked on it, rebased once part 1 is merged (owner, 2026-12-25).
 
 **Start**
 
@@ -103,7 +104,7 @@ doesn't match the plan, stop and ask. Over 65 commits before part E: stop and pr
       property test: the order of the listens doesn't matter.
 - [x] 10. The store: grouped reads on the read pool, streamed (ADR-0018: memory never grows with the listens), only the
       differences written, in short transactions. `TestEachCover`, `TestReplaceCovers`.
-- [ ] 11. `Recompute`. Tests: a second run writes nothing and leaves `db_generation`; a re-mapped listen changes the cover;
+- [x] 11. `Recompute`. Tests: a second run writes nothing and leaves `db_generation`; a re-mapped listen changes the cover;
       incremental equals from scratch.
 - [ ] 12. It runs at the end of an import and a sync, before the outcome is stored. Tests: called when listens changed; a failure is
       logged and leaves the outcome; a shutdown cancels it.
