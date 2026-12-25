@@ -158,6 +158,7 @@ func serve(stderr io.Writer) int {
 	sched := lbsync.NewScheduler(syncConfig(settingsSvc), syncSvc.RunScheduled, lbsync.SchedulerOptions{Logger: logger})
 	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
 	tzSvc.OnChange(sched.Wake)
+	tzSvc.ComputeCovers(artSvc.Recompute)
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
 	leftoversDone := finishLeftovers(ctx, rulesDone, ingestSvc, artSvc, lock)
 	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{

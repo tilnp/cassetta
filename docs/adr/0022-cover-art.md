@@ -40,9 +40,10 @@ table, the client's request carries a signature, and the admin's own choice of a
 - A tie goes to the one heard first in local time, then to the MBID in byte order, never to a row id (ADR-0028).
 - Without a cover, the UI shows the initials.
 
-The three tables (`release_covers`, `track_covers`, `artist_covers`) are recomputed as a whole at the end of an import or a
-sync, and at startup when they are older than the statistics (`covers_generation` differs from `db_generation`): after an
-upgrade, or a job that was killed. One pass over everything can't differ from what a rebuild computes.
+The three tables (`release_covers`, `track_covers`, `artist_covers`) are recomputed as a whole at the end of an import, a sync
+or a change of the timezone (which can turn a tie around), and at startup when they are older than the statistics
+(`covers_generation` differs from `db_generation`): after an upgrade, or a job that was killed. One pass over everything can't
+differ from what a rebuild computes.
 
 **The address and its signature.** `/api/art/{kind}/{id}?size=…&sig=…`. The signature is an HMAC-SHA-256 with a key only the
 server has, over the kind, the id **and the cover's release MBID**. It has no nonce and no expiry, so a cover keeps its address
