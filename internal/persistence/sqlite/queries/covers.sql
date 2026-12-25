@@ -1,0 +1,23 @@
+-- ADR-0022: which cover belongs to what. What they are chosen from is read in covers.go, row by row.
+
+-- name: SetReleaseCover :exec
+-- An update, not a replacement: that would delete the row, and the covers of tracks and artists with it (CASCADE).
+INSERT INTO release_covers (release_id, mbid) VALUES (@release_id, @mbid)
+ON CONFLICT (release_id) DO UPDATE SET mbid = excluded.mbid;
+
+-- name: DeleteReleaseCover :exec
+DELETE FROM release_covers WHERE release_id = @release_id;
+
+-- name: SetTrackCover :exec
+INSERT INTO track_covers (track_id, release_id) VALUES (@track_id, @release_id)
+ON CONFLICT (track_id) DO UPDATE SET release_id = excluded.release_id;
+
+-- name: DeleteTrackCover :exec
+DELETE FROM track_covers WHERE track_id = @track_id;
+
+-- name: SetArtistCover :exec
+INSERT INTO artist_covers (artist_id, release_id) VALUES (@artist_id, @release_id)
+ON CONFLICT (artist_id) DO UPDATE SET release_id = excluded.release_id;
+
+-- name: DeleteArtistCover :exec
+DELETE FROM artist_covers WHERE artist_id = @artist_id;

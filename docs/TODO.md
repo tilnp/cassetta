@@ -101,7 +101,8 @@ doesn't match the plan, stop and ask. Over 65 commits before part E: stop and pr
 - [x] 8. `isMBID` moves from `ingest` to `internal/domain/mbid`, its test with it.
 - [x] 9. The choice as a pure function. Table tests for the rules, ties, IDs that aren't canonical, hidden and excluded albums; a
       property test: the order of the listens doesn't matter.
-- [ ] 10. The store: grouped reads on the read pool, only the differences written, in one short transaction. `TestReplaceCovers`.
+- [x] 10. The store: grouped reads on the read pool, streamed (ADR-0018: memory never grows with the listens), only the
+      differences written, in short transactions. `TestEachCover`, `TestReplaceCovers`.
 - [ ] 11. `Recompute`. Tests: a second run writes nothing and leaves `db_generation`; a re-mapped listen changes the cover;
       incremental equals from scratch.
 - [ ] 12. It runs at the end of an import and a sync, before the outcome is stored. Tests: called when listens changed; a failure is
