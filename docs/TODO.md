@@ -112,7 +112,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
       setting fails the test until it is listed or excluded.
 - [x] 14. `GET /api/backup`. Tests: guest 401; HEAD starts none; a second one 409; file name, `no-store`; an error before the first byte is a
       problem, after it the connection aborts.
-- [ ] 15. `TestBackupStalledClient`: cut off, the snapshot ends and a checkpoint completes; `TestBackupAtShutdown`: ends at once.
+- [x] 15. `TestBackupStalledClient`: cut off, the snapshot ends and a checkpoint completes; `TestBackupAtShutdown`: ends at once.
 - [ ] 16. `sqlite.OpenReadOnly`. Tests: a write fails; paths with `%`, `?` and `#`; the file's bytes unchanged, server running or stopped.
 - [ ] 17. `cassetta backup`. Tests: an older or a newer schema exits 1 and says why; a terminal refused; a broken or stalled pipe exits 1; extra
       arguments exit 2.
