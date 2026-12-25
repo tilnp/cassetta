@@ -62,8 +62,9 @@ const finishTimeout = 30 * time.Second
 // run imports the archive (ADR-0018): a verify pass reads every line under every limit before anything is written,
 // then the ingest pass stores the listens in batches through IngestBatch as an export, storing the progress after
 // each. Then it refreshes the planner's statistics if anything was inserted, recounts the names the batches queued,
-// records the outcome, deletes the upload and releases the job lock, whatever happened. A shutdown cuts off all but the last three. It reports whether
-// listens were stored and the import wasn't interrupted, so the totals are warmed once the next upload is let in.
+// computes the covers, records the outcome, deletes the upload and releases the job lock, whatever happened. A shutdown
+// cuts off all but the last three. It reports whether listens were stored and the import wasn't interrupted, so the
+// totals are warmed once the next upload is let in.
 func (s *Service) run(ctx context.Context, j job) (stored bool) {
 	start := s.opts.Now()
 	report := persistence.ImportProgress{Rejected: map[listen.Reason]int64{}}
@@ -81,6 +82,7 @@ func (s *Service) run(ctx context.Context, j job) (stored bool) {
 		s.refreshStatistics(ctx, j.id)
 	}
 	s.recount(ctx, j.id)
+	s.covers(ctx, j.id)
 
 	// The deadline starts here: what came before may have taken longer.
 	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.finishTimeout)
@@ -119,6 +121,22 @@ func (s *Service) recount(ctx context.Context, id int64) {
 			level = slog.LevelInfo
 		}
 		s.opts.Logger.Log(ctx, level, "recounting names after the import failed", "job", id, "err", err.Error())
+	}
+}
+
+// covers computes which cover belongs to what (ADR-0022), after a failed import too: it does nothing when no listen
+// changed. Like the recount it has no deadline, a shutdown cancels it at once, and its failure is only logged: the next job
+// or start computes them.
+func (s *Service) covers(ctx context.Context, id int64) {
+	if s.opts.Covers == nil {
+		return
+	}
+	if err := s.opts.Covers.Recompute(ctx); err != nil {
+		level := slog.LevelWarn
+		if ctx.Err() != nil {
+			level = slog.LevelInfo
+		}
+		s.opts.Logger.Log(ctx, level, "computing the covers after the import failed", "job", id, "err", err.Error())
 	}
 }
 

@@ -46,6 +46,7 @@ type Options struct {
 	RateBurst      int           // uploads at once before the rate limit (ADR-0020)
 	RateEvery      time.Duration // the rate limit's refill: one upload per RateEvery
 	LockWait       time.Duration // how long a received and checked upload waits for a busy job lock
+	Covers         Coverer       // computes the covers at the end of an import; nil: none
 	Warmer         Warmer        // re-warms the all-time totals after an import that stored listens; nil: none
 	Now            func() time.Time
 	Logger         *slog.Logger
@@ -54,6 +55,11 @@ type Options struct {
 // Warmer reads the all-time totals into the stats cache (services/stats, ADR-0013 amendment).
 type Warmer interface {
 	WarmTotals(ctx context.Context) error
+}
+
+// Coverer computes which cover belongs to what after listens changed (services/art, ADR-0022).
+type Coverer interface {
+	Recompute(ctx context.Context) error
 }
 
 // Defaults (ADR-0018, ADR-0020; docs/history/m5-export-import.md).
