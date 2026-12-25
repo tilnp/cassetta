@@ -6,6 +6,7 @@ What Cassetta does with your listens, and how to do the same things through its 
 - [First run](#first-run)
 - [Importing a ListenBrainz export](#importing-a-listenbrainz-export)
 - [Syncing with ListenBrainz](#syncing-with-listenbrainz)
+- [Backing up and restoring](#backing-up-and-restoring)
 - [What the statistics count](#what-the-statistics-count)
 - [Cover art](#cover-art)
 - [What guests see](#what-guests-see)
@@ -18,6 +19,8 @@ What Cassetta does with your listens, and how to do the same things through its 
    can't be changed later.
 3. Set your timezone in Settings › Timezone. It decides which day a listen belongs to.
 4. Import your export (below), then let the schedule keep up with new listens.
+
+If you have a backup of Cassetta, choose "Restore a backup" in step 2 instead. It brings the username, the timezone and the listens with it.
 
 ## Importing a ListenBrainz export
 
@@ -66,6 +69,20 @@ started by hand are limited to 5, then one every 10 minutes.
 
 A failed sync never makes the server unready. Syncs only ever connect to `api.listenbrainz.org`, over HTTPS
 ([ADR-0017](adr/0017-sync.md), [ADR-0020](adr/0020-security-baseline.md)).
+
+## Backing up and restoring
+
+**Settings › Data › Download a backup** gives you a zip with everything Cassetta can't work out again: your listens, your settings and the sync history. You can
+keep using Cassetta meanwhile. Keep the file private: it holds your whole listening history.
+
+**Restore a backup,** on the same page, puts one back. It replaces everything, so you type "replace" first. A backup of another ListenBrainz user needs one more
+confirmation, because it replaces the account too. Until the restore is done, everyone sees the old data; if it fails, nothing has changed.
+
+- **What isn't in the backup is gone,** for example listens that came later. The next sync brings the last days back, and an import or a full sync the rest.
+- **One upload runs at a time,** an import's or a restore's. During a restore, scheduled syncs are skipped.
+- **Limits:** the zip may have 1 GiB, and 8 GiB unpacked. Cassetta never makes a backup over these limits.
+
+Scheduled backups, the disk space a restore needs, and how to undo one are in [deploy.md](deploy.md#backups).
 
 ## What the statistics count
 
@@ -153,6 +170,16 @@ curl -i -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/zip
 ```bash
 curl -i -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/json' \
   -d '{"mode":"incremental"}' https://cassetta.example.org/api/syncs
+```
+
+**Back up and restore.** The backup is sent while it is made, so check that `curl` ends without an error: a part of one can't be restored. The restore
+replaces everything, answers 202, and `GET /api/restore` says how far it is. For another user's backup, add
+`&confirmUsernameMismatch=true`.
+
+```bash
+curl -f -b cookies.txt -o cassetta-backup.zip https://cassetta.example.org/api/backup
+curl -i -b cookies.txt -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/zip' \
+  -X POST -T cassetta-backup.zip 'https://cassetta.example.org/api/restore?confirmReplace=true'
 ```
 
 **Read statistics.** `/api/stats/` has `top-artists`, `top-tracks`, `top-releases` (with `limit` and `offset`), `heatmap`, `totals`

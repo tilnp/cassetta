@@ -3,17 +3,17 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz and covers from the Cover Art Archive. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M12 (cover art). `cmd/cassetta` has `serve`, `backup`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
+> Status: M9 (backup and restore). `cmd/cassetta` has `serve`, `backup`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
 > `version` (and `fake-lb` and `fake-caa` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
 > `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache),
 > `services/timezone` (also as a background job), `services/importexport`
-> (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
-> `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
+> (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/backup` (backup and restore), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
+> `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/backupfile`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
 > `internal/diskspace`, `internal/ratelimit` and `internal/synth` exist.
-> The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, backup, search
-> and `rebuild` arrive from M9 on.
+> The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, search
+> and `rebuild` are still to come.
 
 ## Layers
 
@@ -24,7 +24,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
                      middleware: request id, security headers, access log, recover, the gate (CSRF, session →
                      role, admin-only → 401), body cap, validation · problem+json · SPA + bootstrap JSON
                                │  calls
- internal/services   use cases: setup, auth, settings, ingest, importexport, uploads, backup, lbsync (sync and scheduler), stats,
+ internal/services   use cases: setup, auth, settings, ingest, importexport, uploads, lbsync (sync and scheduler), stats,
                      period, timezone, check, art, rewind, changes, search, backup, health
                                │  through interfaces
  internal/persistence          Store / Tx interfaces
@@ -46,6 +46,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
  internal/safezip    reads an uploaded zip in place (ADR-0018): central-directory scan before archive/zip, entry names,
                      bounded streams, lines under a length limit; no I/O but the archive
  internal/lbexport   what a ListenBrainz export holds, read through safezip: the username and the listens
+ internal/backupfile the format of a backup (ADR-0019): writes one, and reads one through safezip, within the same limits
  internal/caaclient  Cover Art Archive client over outbound (ADR-0022): one front cover, checked to be a small JPEG
  internal/caafake    a fake Cover Art Archive, for tests and the e2e build only
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
@@ -291,6 +292,12 @@ connection, which never goes into a log (ADR-0020).
   Before it listens, `serve` deletes the uploads a crash left there and fails their imports as interrupted; on
   shutdown it answers an upload still being received with a 503 and interrupts a running import before the database
   closes.
+- A backup (`GET /api/backup`, `cassetta backup`) is one read transaction, streamed as it is read: no job lock, no temp file. A
+  client that stops reading is cut off after 60 s, because the open transaction holds back WAL checkpoints (ADR-0019).
+- A restore (`POST /api/restore`) is received like an export, under the same guard. In the background it fills a fresh database in
+  `/data/tmp`, completes and checks it, and copies it over the live one with SQLite's online backup, in one transaction on the writer. So no
+  connection is opened again, readers keep their snapshot, and a crash leaves the old data. The replaced database stays as
+  `/data/before-restore.db`. At startup `serve` deletes what a crash left in `/data/tmp`; at a shutdown a restore that hasn't committed changes nothing.
 - Syncs run as background jobs under the job lock: `POST /api/syncs` starts one (manual, rate-limited), the
   scheduler the incremental ones (a run that finds the lock taken is recorded as skipped). Before it listens,
   `serve` fails the runs a crash left running as interrupted and clears their staging; on shutdown it stops the

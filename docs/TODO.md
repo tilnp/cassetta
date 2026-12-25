@@ -154,7 +154,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 **G. Finish**
 
-- [ ] 39. Docs: usage, deploy, README, SECURITY, CHANGELOG, architecture, design, testing.
+- [x] 39. Docs: usage, deploy, README, SECURITY, CHANGELOG, architecture, design, testing.
 - [ ] 40. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, `make docker-test`, `make e2e-browsers`.
 - [ ] 41. The PR, its link here, the handoff on the issue.
 

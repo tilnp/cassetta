@@ -19,7 +19,7 @@ In scope is whatever lets somebody get more than they should have, for example:
 
 - a visitor sees or does something that only the admin may, or that guest access has turned off
 - an artist the admin has hidden shows up for a guest
-- a crafted export, request or ListenBrainz answer runs code, reads or writes files, or takes the server down
+- a crafted export, backup, request or ListenBrainz answer runs code, reads or writes files, or takes the server down
 - a secret, a password or personal data ends up in a log or an error message
 - Cassetta can be made to connect to anything but ListenBrainz and the Cover Art Archive (`coverartarchive.org`, `archive.org` and its subdomains)
 - a cover, or anything else that is stored, is run or shown as something other than a picture
@@ -27,7 +27,7 @@ In scope is whatever lets somebody get more than they should have, for example:
 Out of scope: what the admin can do to their own server, a proxy or host that is set up against [docs/deploy.md](docs/deploy.md), plain HTTP after turning
 off secure cookies, floods that a rate limit at the proxy stops, and scanner reports without a way to exploit them.
 
-How Cassetta protects itself is in [ADR-0015](docs/adr/0015-auth-and-roles.md) (sign-in), [ADR-0018](docs/adr/0018-file-import-safety.md) (uploads),
+How Cassetta protects itself is in [ADR-0015](docs/adr/0015-auth-and-roles.md) (sign-in), [ADR-0018](docs/adr/0018-file-import-safety.md) (uploads), [ADR-0019](docs/adr/0019-backup-format.md) (backups),
 [ADR-0022](docs/adr/0022-cover-art.md) (covers) and [ADR-0020](docs/adr/0020-security-baseline.md) (everything else).
 
 ## Known limits
@@ -41,6 +41,8 @@ These are decisions, not oversights. A report about one of them is welcome if it
   title ([ADR-0010](docs/adr/0010-folding-and-title-keys.md)).
 - **A visible cover can name a hidden artist,** if the name is printed on it. The cover of a hidden album, or of an album by a hidden artist, is never sent to a
   guest ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)).
+- **A backup isn't encrypted or signed.** It holds the username and the whole listening history, but nothing to sign in with. Its checksums find damage, not
+  a file somebody changed on purpose; a restore checks everything in it like any other upload ([ADR-0019](docs/adr/0019-backup-format.md)).
 - **A browser keeps a cover for up to a day,** also when its album is hidden meanwhile ([ADR-0022](docs/adr/0022-cover-art.md)).
 - **All sign-ins share one queue** for checking passwords. A flood of them can delay the admin's own sign-in, never a session that exists.
   [Limit sign-ins at the proxy](docs/deploy.md#limit-sign-in-attempts-at-the-proxy) ([ADR-0015](docs/adr/0015-auth-and-roles.md)).

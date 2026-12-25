@@ -563,6 +563,15 @@ The eight states (ADR-0005) keep their behaviour; the look:
   primary "Upload"; the upload is a 6 px progress bar (radius 3, `accent` fill, percentage in tabular figures,
   `role=progressbar`); the running job and the report reuse stat tiles (inserted, duplicates, rejected) and a table
   of rejections per reason.
+- **Backup and Restore** (M9): two more parts of the Data page's card, each a title, one or two lines of `muted` text and one button.
+  - *Backup:* "Download a backup" starts the browser's own download; a line says that it started, or why not.
+  - *Restore:* "Restore a backup…" opens a 640 px modal: what is lost, "Download a backup" once more, the file, and a field in which "replace" is typed.
+    Only then is the danger button "Replace everything" enabled. Another user's backup asks once more in place ("Replace the account too"). A click on the
+    scrim doesn't close the modal once a file is chosen.
+  - The running restore is a progress bar under the button, in listens, then without a number while everything is checked. The outcome stays there: when, how many
+    listens and from which backup, or what failed and "Nothing was changed."
+  - *On the setup page* a second card, "Restore a backup", has the file and "Restore", without a typed word: there is nothing to lose. Success leads to the
+    overview.
 - **Settings, for everyone:** one tabbed layout for the admin and a guest (owner, 2026-12-15, review 7), each tab a
   page with its own address. The admin's tabs, in this order: Appearance, Account, Sync, Schedule, Timezone, Guest
   access, Cover art, Data, Info (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
@@ -587,7 +596,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     `LICENSE` file there), both links opening a new tab, `rel="noopener noreferrer"`.
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* (below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Cover art* (whether covers are fetched and shown, and what is sent
-    to the Cover Art Archive for it, ADR-0022); *Data* (the import, below; backup and restore join it in M9);
+    to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
     admin lands on Sign in, which would bring them back to Account).
   - **Guest access** has three groups and one Save (owner, review of PR #12; replaces "Periods shared by the
