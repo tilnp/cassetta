@@ -198,6 +198,14 @@ and `streaks`. Each takes a timeframe:
 curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2025&limit=10'
 ```
 
+**Read Rewind.** `/api/rewind/` takes a year (`2025`), a month (`2025-03`), an ISO week (`2025-W14`) or `all`, and answers with the cards of that
+period: totals and how they changed, top lists, discoveries, comebacks, milestones and more. A card with nothing to show is left out. `GET /api/rewind` lists
+the periods you may open and which of them have listens.
+
+```bash
+curl 'https://cassetta.example.org/api/rewind/2025'
+```
+
 Each entry of a top list has a `cover`: the addresses of a `small` (250 pixels) and a `large` one (500), to load as they are, or `null`. They are signed
 and can't be made up. An address answers 404 when there is no cover to show right now.
 

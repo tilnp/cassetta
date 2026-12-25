@@ -104,6 +104,7 @@ Playwright run that started them, also when it is killed.
 - at least 10,000 listens a second are resolved and stored. A whole import also receives and checks the file; its speed is shown, not checked
 - an import needs at most 64 MiB of Go heap, also for the largest export the limits allow
 - 95 % of the top lists and heatmaps answer within 250 ms, and of the totals, uncached, within 1 s
+- 95 % of Rewind's answers come within 50 ms from the cache; uncached, a week, a month or a year within 1 s and all time within 2.5 s
 - a backup and a restore need at most 64 MiB of Go heap each. The restore keeps other writes waiting for at most 30 s, and uses no more disk space than it checked for
 
 The largest export needs 12 GiB of free disk space; with less, that part is skipped. `CASSETTA_BENCH_EXPORT=<zip>` also measures an export of your own.

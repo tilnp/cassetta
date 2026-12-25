@@ -245,3 +245,17 @@ the same bounded cache, and requests for the same one share its computation.
 
 Budgets at 1M listens (p95): a warm answer ≤ 50 ms; a week, a month or a year ≤ 1 s with the history warm; all time ≤ 2.5 s; the history alone ≤ 2.5 s. The
 250 ms for the overview's top lists stay. The history and the current periods are warmed with the all-time totals.
+
+Measured on the development machine at 1M made-up listens (10 years, 4,669 artists), "cold" with the history warm, "warm" from the cache:
+
+| At 1M listens | p50 | p95 | Budget (p95) |
+|---|---|---|---|
+| the history | 822 ms | 858 ms | 2.5 s |
+| all time, cold | 1,447 ms | 1,477 ms | 2.5 s |
+| the busiest year, cold | 551 ms | 568 ms | 1 s |
+| a month of it, cold | 98 ms | 105 ms | 1 s |
+| a week of it, cold | 60 ms | 67 ms | 1 s |
+| a warm answer | 0.2 ms | 0.2 ms | 50 ms |
+
+Warming the history and the four current periods takes 2.4 s. The history keeps 0.9 MiB of the cache's 32. The warm-up holds no lock, gets at most 2 minutes
+after a job, and ends at a shutdown. Nothing warms at midnight, when the current periods get a day longer: the first request then waits the cold times.
