@@ -103,7 +103,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 8. How exact a guest's date is. `TestDatePrecision`: day, week, month, none; never finer than what the guest may open.
 - [x] 9. `PUT /api/settings/guest-access` and `GET /api/viewer` gain `rewind`. API tests: a 400 per field, 401, CSRF.
 - [x] 10. Backup format version 2. `TestRestoreVersion1`: its `guest_rewind` is filled as in slice 4; `TestEverySettingIsDecided`.
-- [ ] 10b. The way back to 0.3 with the published image: it starts, imports, and `cassetta check` passes. If a step fails, stop and ask. The result
+- [x] 10b. The way back to 0.3 with the published image: it starts, imports, and `cassetta check` passes. If a step fails, stop and ask. The result
       goes into ADR-0029, `deploy.md` and the CHANGELOG.
 - [ ] 11. The settings: Rewind's kinds with their lookbacks, the two toggles, the warning; the old group becomes "Overview: calendar periods".
       `GuestAccessCard.test.tsx`.

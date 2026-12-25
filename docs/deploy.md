@@ -504,10 +504,11 @@ the database's schema version (6) is newer than the latest this version of Casse
 No setting overrides this. Either run the newer version again, or go back in one of two ways:
 
 - **With the copy of the database** from before the upgrade: the steps below. For 0.2 and older this is the only way to the data
-  from before, because they can't restore a backup. From 0.3.0 to 0.2.0 you can also keep the current data: both use the same schema, so do only steps 1 and 3.
+  from before, because they can't restore a backup. From 0.4 to 0.3, and from 0.3.0 to 0.2.0, you can also keep the current data: both use the same schema, so do only steps 1 and 3. Guests then see what
+  they saw on the older version; what you chose for Rewind on 0.4 is kept for when you upgrade again.
 - **With a backup,** if the older version is 0.3 or newer: do step 1. In step 2 run the command below instead, which only moves the newer database aside. Do step 3, then open
   Cassetta, sign in, and choose "Restore a backup" on the setup page. Use a backup made before the upgrade: the older version may refuse one that
-  the newer version made. Step 4 is the same.
+  the newer version made. 0.3 refuses every backup made by 0.4. Step 4 is the same.
 
   ```bash
   docker run --rm -v cassetta-data:/data busybox sh -c '
