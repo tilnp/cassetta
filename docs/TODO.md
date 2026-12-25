@@ -98,7 +98,7 @@ doesn't match the plan, stop and ask. Over 65 commits before part E: stop and pr
 **B. Which cover belongs to what** (`persistence`, `services/art`, `importexport`, `lbsync`, `cmd`)
 
 - [ ] 7. Migration `00006_covers.sql`. `TestInitSchema`; the cascades; up and down on a filled database.
-- [ ] 8. `isMBID` moves from `ingest` to `internal/domain/mbid`, its test with it.
+- [x] 8. `isMBID` moves from `ingest` to `internal/domain/mbid`, its test with it.
 - [ ] 9. The choice as a pure function. Table tests for the rules, ties, IDs that aren't canonical, hidden and excluded albums; a
       property test: the order of the listens doesn't matter.
 - [ ] 10. The store: grouped reads on the read pool, only the differences written, in one short transaction. `TestReplaceCovers`.
