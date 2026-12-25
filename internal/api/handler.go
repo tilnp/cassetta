@@ -28,6 +28,7 @@ type Options struct {
 	Stats          Stats           // nil: statistics are 503
 	Viewer         ViewerService   // nil: the viewer's access is 503
 	Art            Art             // nil: covers are 503
+	Backups        Backups         // nil: backups are 503
 	// The upload's limits (ADR-0018); zero: importexport.DefaultMaxUploadBytes, UploadIdleTimeout, UploadTimeout.
 	MaxUploadBytes    int64
 	UploadIdleTimeout time.Duration
@@ -52,7 +53,7 @@ func NewHandler(opts Options) http.Handler {
 	ss := strictServer{
 		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
 		timezone: opts.Timezone, imports: opts.Imports, syncs: opts.Syncs, stats: opts.Stats, viewer: opts.Viewer,
-		art:           opts.Art,
+		art: opts.Art, backups: opts.Backups,
 		secureCookies: opts.SecureCookies,
 	}
 	v := mustValidator(ew)

@@ -32,7 +32,7 @@ func newRouter(ss strictServer, app http.Handler, ew *ErrorWriter, v *Validator)
 	gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{
 		BaseRouter: mux,
 		// API and health answers describe the current state: never cached by a browser or proxy.
-		Middlewares:      []gen.MiddlewareFunc{noStore},
+		Middlewares:      []gen.MiddlewareFunc{noStore, withHead},
 		ErrorHandlerFunc: clientError, // parameter binding
 	})
 	mux.Handle(fallbackPattern, fallback(mux, app, ew))

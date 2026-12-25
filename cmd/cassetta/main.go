@@ -23,6 +23,7 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/auth"
+	"github.com/tilnp/cassetta/internal/services/backup"
 	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/services/importexport"
 	"github.com/tilnp/cassetta/internal/services/ingest"
@@ -156,6 +157,7 @@ func serve(stderr io.Writer) int {
 	tzSvc := timezone.NewService(store, lock, logger) // one: a change wakes the startup check
 	settingsSvc := settings.NewService(store)
 	settingsSvc.StopWith(ctx)
+	backupSvc := backup.NewService(store, backup.Options{App: version.String(), Logger: logger})
 	sched := lbsync.NewScheduler(syncConfig(settingsSvc), syncSvc.RunScheduled, lbsync.SchedulerOptions{Logger: logger})
 	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
 	tzSvc.OnChange(sched.Wake)
@@ -165,7 +167,7 @@ func serve(stderr io.Writer) int {
 	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
-		viewer: periodSvc, art: artSvc,
+		viewer: periodSvc, art: artSvc, backups: backupSvc,
 	}), logger)
 	// Once the shutdown begins, an upload waiting for the job lock and a request waiting for a cover are answered (503) at
 	// once, as a JSON body still being received is (newHandler's ctx), and a running import or sync is interrupted: none
@@ -298,6 +300,7 @@ type services struct {
 	stats    api.Stats
 	viewer   api.ViewerService
 	art      api.Art
+	backups  api.Backups
 }
 
 // newStats is the statistics service: once ctx is done, what it hasn't answered yet is refused.
@@ -323,6 +326,7 @@ func newHandler(ctx context.Context, cfg config.Config, logger *slog.Logger, svc
 		Stats:          svc.stats,
 		Viewer:         svc.viewer,
 		Art:            svc.art,
+		Backups:        svc.backups,
 		Stopping:       ctx,
 		SPA:            web.Dist(),
 	})
