@@ -1,6 +1,6 @@
 # 0005. Frontend stack and view-state model
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-own-bar-charts))
 - **Date:** 2026-12-04
 
 ## Context
@@ -29,3 +29,9 @@ forget an error or empty state show blank boxes.
 
 - More up-front component work (state wrappers, skeleton modes) in M8; less layout jump and fewer blank states.
 - Node 24 is needed for the web build (`engines` in `web/package.json`).
+
+## Amendment (2026-12-25): own bar charts
+
+Owner decision for M10 (ADR-0033). Rewind's charts are bars only (days, months, years, hours, weekdays), so they are components of our own, like the
+heatmap, and Recharts isn't added. Each value can be reached and read with the keyboard and by a screen reader. A chart that needs more than bars
+is a new decision.
