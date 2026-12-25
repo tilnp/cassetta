@@ -49,7 +49,8 @@ server has, over the kind, the id **and the cover's release MBID**. It has no no
 and browsers can keep it.
 
 - It says that Cassetta gave this address out. It is not the permission: whether the caller may see the entity is checked on
-  every request that reaches the server, and a hidden one is the same 404 as a wrong signature.
+  every request that reaches the server, and a hidden one is the same 404 as a wrong signature. So is every cover for a guest
+  while no timeframe is open to guests.
 - A changed cover has another address, so browsers show it at once, with the next top list they load. An entity number that is
   used again for something else has another address too, unless it has the very same cover.
 - The MBID itself is never sent. Looked up at MusicBrainz, it could name an artist a guest must not see (ADR-0012).

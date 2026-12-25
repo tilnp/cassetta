@@ -85,6 +85,23 @@ func (s *Service) Authorize(ctx context.Context, spec timeframe.Spec) error {
 	return nil
 }
 
+// AuthorizeAny allows the admin, and a guest only while at least one timeframe is open to guests: what belongs to no
+// timeframe, a cover, is shown to those who may see some statistics. A refusal is errs.ErrForbidden; it fails closed like
+// Authorize.
+func (s *Service) AuthorizeAny(ctx context.Context) error {
+	if access.RoleOf(ctx) == access.Admin {
+		return nil
+	}
+	shown, err := s.guestKinds(ctx)
+	if err != nil {
+		return err
+	}
+	if len(timeframe.Canonical(shown)) == 0 {
+		return fmt.Errorf("period: no timeframe is open to guests: %w", errs.ErrForbidden)
+	}
+	return nil
+}
+
 // guestKinds reads the guest_timeframes setting. Its errors never wrap a typed one: an unset setting is a 500.
 func (s *Service) guestKinds(ctx context.Context) ([]timeframe.Kind, error) {
 	raw, err := s.store.Setting(ctx, persistence.SettingGuestTimeframes)

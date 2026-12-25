@@ -17,7 +17,7 @@ var errNoCover = fmt.Errorf("art: no cover: %w", errs.ErrNotFound)
 
 // Cover returns an entity's cover, a JPEG, for the address sig signs; errs.ErrNotFound when there is none to show the caller
 // now, errs.ErrUnavailable when the server stops while it is fetched. A signature only says that Cassetta gave the address
-// out: what a guest may see is decided here, every time (ADR-0012). Nothing is sent to the archive for an address that isn't
+// out: what a guest may see is decided here, every time (ADR-0012), and it is nothing while no timeframe is open to guests. Nothing is sent to the archive for an address that isn't
 // valid.
 func (s *Service) Cover(ctx context.Context, kind Kind, id int64, size Size, sig string) ([]byte, error) {
 	on, err := s.enabled(ctx)
@@ -40,6 +40,11 @@ func (s *Service) Cover(ctx context.Context, kind Kind, id int64, size Size, sig
 	}
 	if !sg.verify(sig, kind, id, c.MBID) || c.Hidden && access.RoleOf(ctx) != access.Admin {
 		return nil, errNoCover
+	}
+	if err := s.periods.AuthorizeAny(ctx); errors.Is(err, errs.ErrForbidden) {
+		return nil, errNoCover
+	} else if err != nil {
+		return nil, fmt.Errorf("art: %w", err)
 	}
 	if data, ok := s.files.get(c.MBID, size); ok {
 		return data, nil
