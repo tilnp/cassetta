@@ -25,6 +25,9 @@ type rewindTx struct {
 	q  *sqlcgen.Queries
 }
 
+// DBGeneration is the generation of the data the snapshot shows.
+func (r *rewindTx) DBGeneration(ctx context.Context) (int64, error) { return dbGeneration(ctx, r.q) }
+
 // Catalog is every credit's artists, and the hidden entities.
 func (r *rewindTx) Catalog(ctx context.Context) (rewind.Catalog, error) {
 	rows, err := r.q.RewindCredits(ctx)

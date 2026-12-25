@@ -7,7 +7,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
 > `version` (and `fake-lb` and `fake-caa` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
-> `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache),
+> `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache), `services/rewind` (Rewind's cards),
 > `services/timezone` (also as a background job), `services/importexport`
 > (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/backup` (backup and restore), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
 > `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/backupfile`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,

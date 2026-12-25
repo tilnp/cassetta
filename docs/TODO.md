@@ -116,7 +116,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 
 **D. The cards** (`services/rewind`). Every test covers the numbers, when the card is absent, admin against guest, a hidden and an excluded entity.
 
-- [ ] 15. Main card with ± %. `TestMainCardChange`: none for all time, for a previous period that isn't covered, or with 0 plays in it.
+- [x] 15. Main card with ± %. `TestMainCardChange`: none for all time, for a previous period that isn't covered, or with 0 plays in it.
 - [ ] 16. Top artists with share and "with you since", top albums, top tracks. `TestTopCards`.
 - [ ] 17. Cover wall, with the guest's cap. `TestCoverWall`.
 - [ ] 18. New discoveries. `TestDiscoveries`: absent for the periods with the first listen and all time; a find needs 5 plays.
