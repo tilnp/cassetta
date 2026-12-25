@@ -244,10 +244,43 @@ func TestBackupAtShutdown(t *testing.T) {
 		t.Error("a snapshot is still open")
 	}
 
-	rec := serve(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, Stopping: stopping, Backups: &fakeBackups{
-		write: func(ctx context.Context, _ io.Writer) error { return ctx.Err() },
-	}}), backupReq(t, http.MethodGet))
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("a download during the shutdown: %d, want 503", rec.Code)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		rec := serve(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, Stopping: stopping, Backups: &fakeBackups{
+			write: func(ctx context.Context, _ io.Writer) error { return ctx.Err() },
+		}}), backupReq(t, method))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("%s during the shutdown: %d, want 503", method, rec.Code)
+		}
+	}
+}
+
+// TestShutdownBeforeTheFirstByte: a download that hasn't begun is answered like every other request during a shutdown.
+func TestShutdownBeforeTheFirstByte(t *testing.T) {
+	stopping, stop := context.WithCancel(t.Context())
+	defer stop()
+	begun := make(chan struct{})
+	srv := httptest.NewServer(api.NewHandler(api.Options{Auth: &fakeAuth{}, Stopping: stopping, Backups: &fakeBackups{
+		write: func(ctx context.Context, _ io.Writer) error {
+			close(begun)
+			<-ctx.Done()
+			return ctx.Err()
+		},
+	}}))
+	defer srv.Close()
+	go func() {
+		<-begun
+		stop()
+	}()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/api/backup", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := srv.Client().Do(asAdminReq(req))
+	if err != nil {
+		t.Fatalf("no answer: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if body, err := io.ReadAll(resp.Body); err != nil || resp.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("%d %q (%v), want a whole 503", resp.StatusCode, body, err)
 	}
 }

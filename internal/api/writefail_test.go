@@ -3,7 +3,11 @@ package api_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -49,6 +53,30 @@ func TestFailedWriteOfAStartedResponseIsNotA500(t *testing.T) {
 		}
 		if !strings.Contains(logged, "response write failed") {
 			t.Errorf("%s: the failed write was not logged: %s", path, logged)
+		}
+	}
+}
+
+// TestNoAddressInAFailedWrite: Go's text of a network error names the client's address, which is no reason.
+func TestNoAddressInAFailedWrite(t *testing.T) {
+	peer := &net.TCPAddr{IP: net.IPv4(203, 0, 113, 9), Port: 4711}
+	failed := fmt.Errorf("copy: %w", &net.OpError{Op: "write", Net: "tcp", Source: peer, Addr: peer, Err: os.ErrDeadlineExceeded})
+	for name, handler := range map[string]func(*api.ErrorWriter, http.ResponseWriter, *http.Request){
+		"response write failed": func(ew *api.ErrorWriter, w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			ew.Write(w, r, failed)
+		},
+		"request failed": func(ew *api.ErrorWriter, w http.ResponseWriter, r *http.Request) { ew.Write(w, r, failed) },
+	} {
+		var buf bytes.Buffer
+		ew := api.NewErrorWriter(testLogger(&buf))
+		func() {
+			defer func() { _ = recover() }()
+			api.AccessLog(testLogger(&buf))(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler(ew, w, r) })).
+				ServeHTTP(httptest.NewRecorder(), newReq(t, http.MethodGet, "/", nil))
+		}()
+		if log := buf.String(); !strings.Contains(log, name) || !strings.Contains(log, "copy: write tcp: i/o timeout") || strings.Contains(log, "203.0.113.9") {
+			t.Errorf("%s: %s", name, log)
 		}
 	}
 }

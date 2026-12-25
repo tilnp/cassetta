@@ -7,8 +7,10 @@ import (
 	"errors"
 	"log/slog"
 	"math"
+	"net"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 )
@@ -153,7 +155,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 		ew.logger.LogAttrs(r.Context(), slog.LevelDebug, "request canceled by the client",
 			slog.String("requestId", RequestIDFrom(r.Context())),
 			slog.String("method", logMethod(r)),
-			slog.String("err", err.Error()),
+			slog.String("err", logText(err)),
 		)
 		panic(http.ErrAbortHandler)
 	}
@@ -161,7 +163,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 		ew.logger.LogAttrs(r.Context(), slog.LevelWarn, "response write failed",
 			slog.String("requestId", RequestIDFrom(r.Context())),
 			slog.String("method", logMethod(r)),
-			slog.String("err", err.Error()),
+			slog.String("err", logText(err)),
 		)
 		panic(http.ErrAbortHandler)
 	}
@@ -174,7 +176,7 @@ func (ew *ErrorWriter) Write(w http.ResponseWriter, r *http.Request, err error) 
 		slog.String("requestId", RequestIDFrom(r.Context())),
 		slog.String("method", logMethod(r)),
 		slog.Int("status", status),
-		slog.String("err", err.Error()),
+		slog.String("err", logText(err)),
 	)
 
 	p := newProblem(r, status)
@@ -202,6 +204,16 @@ func (ew *ErrorWriter) WriteStatus(w http.ResponseWriter, r *http.Request, statu
 		return
 	}
 	writeProblem(w, newProblem(r, status))
+}
+
+// logText is err's text without the addresses that Go puts into a network error: the client's is personal data (ADR-0020).
+func logText(err error) string {
+	text := err.Error()
+	var op *net.OpError
+	if errors.As(err, &op) && op.Err != nil {
+		text = strings.ReplaceAll(text, op.Error(), op.Op+" "+op.Net+": "+op.Err.Error())
+	}
+	return text
 }
 
 // responseStarted reports whether the headers have been sent.
