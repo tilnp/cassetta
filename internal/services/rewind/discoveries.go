@@ -21,10 +21,7 @@ func (v view) discoveries() *Discoveries {
 	if v.news == nil {
 		return nil
 	}
-	d := &Discoveries{Artists: v.news.Artists.Shown, Releases: v.news.Releases.Shown, Tracks: v.news.Tracks.Shown}
-	if v.Admin {
-		d.Artists, d.Releases, d.Tracks = v.news.Artists.All, v.news.Releases.All, v.news.Tracks.All
-	}
+	d := &Discoveries{Artists: v.count(v.news.Artists), Releases: v.count(v.news.Releases), Tracks: v.count(v.news.Tracks)}
 	if d.Artists+d.Releases+d.Tracks == 0 {
 		return nil
 	}
