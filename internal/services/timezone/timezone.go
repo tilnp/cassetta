@@ -132,7 +132,7 @@ func (s *Service) followUp(ctx context.Context, fn func(context.Context) error, 
 	defer context.AfterFunc(s.closing, cancel)()
 	if err := fn(ctx); err != nil {
 		level := slog.LevelWarn
-		if ctx.Err() != nil {
+		if s.closing.Err() != nil { // not when it only took too long
 			level = slog.LevelInfo
 		}
 		s.log.Log(ctx, level, msg, "err", err.Error())

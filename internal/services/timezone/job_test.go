@@ -399,8 +399,11 @@ func TestCloseEndsComputingTheCovers(t *testing.T) {
 func TestAChangeWarmsTheStatistics(t *testing.T) {
 	f, log := jobFixture(t)
 	calls, fail := 0, error(nil)
-	f.svc.WarmWith(func(context.Context) error {
+	f.svc.WarmWith(func(ctx context.Context) error {
 		calls++
+		if end, ok := ctx.Deadline(); !ok || time.Until(end) > 2*time.Minute {
+			t.Errorf("warming may take until %v (%t)", end, ok)
+		}
 		release, err := f.lock.TryAcquire()
 		if err != nil {
 			t.Errorf("the job lock was held: %v", err)
