@@ -1,7 +1,10 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -26,7 +29,7 @@ func restoreBackup(t *testing.T, base, cookie, query string, data []byte) restor
 	if r.status != http.StatusAccepted || r.header.Get("Location") != "/api/restore" {
 		t.Fatalf("POST /api/restore%s: %d %s", query, r.status, r.body)
 	}
-	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(20 * time.Millisecond) {
 		r := call(t, http.MethodGet, base+"/api/restore", cookie, "")
 		var v restored
 		if r.status != 200 || json.Unmarshal([]byte(r.body), &v) != nil {
@@ -193,4 +196,82 @@ func listensIn(t *testing.T, path string) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// manyListens is an export of rob with n listens, each its own track.
+func manyListens(t *testing.T, n int) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	user, err := w.Create("user.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := user.Write([]byte(`{"user_id": 7, "username": "rob"}`)); err != nil {
+		t.Fatal(err)
+	}
+	lines, err := w.Create("listens/2023/3.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range n {
+		if _, err := fmt.Fprintf(lines, `{"listened_at": %d, "recording_msid": "msid-%d", "track_metadata": {"artist_name": "Artist %d", `+
+			`"track_name": "Song %d", "release_name": "Album %d"}}`+"\n", 1678376068+i*60, i, i%50, i, i%500); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// The command backs up beside a serve that is importing (owner, 2026-12-25), from a process of its own: it waits for nothing, the
+// import isn't disturbed, and the backup, a state in the middle of the import, restores.
+func TestBackupCommandWhileImporting(t *testing.T) {
+	setServeEnv(t)
+	dir := t.TempDir()
+	t.Setenv("CASSETTA_DATA_DIR", dir)
+	addr, stderr, stop := startServe(t)
+	base := "http://" + addr
+	waitForReady(t, addr, stderr)
+	cookie := login(t, base)
+	if r := call(t, http.MethodPost, base+"/api/setup", cookie, `{"lbUsername":"rob"}`); r.status/100 != 2 {
+		t.Fatalf("POST /api/setup: %d %s", r.status, r.body)
+	}
+	const n = 10_000
+	r := postExport(t, base+"/api/imports", cookie, manyListens(t, n))
+	if r.status != 202 {
+		t.Fatalf("POST /api/imports: %d %s", r.status, r.body)
+	}
+	job := base + r.header.Get("Location")
+	waitUntil(t, "the import stores listens", func() bool {
+		var j importJob
+		r := call(t, http.MethodGet, job, cookie, "")
+		return json.Unmarshal([]byte(r.body), &j) == nil && j.Inserted > 0
+	})
+	cmd := commandProcess(t, "backup", dir)
+	var errOut bytes.Buffer
+	cmd.Stderr = &errOut
+	saved, err := cmd.Output()
+	if err != nil || errOut.Len() != 0 {
+		t.Fatalf("the backup: %v, stderr %q", err, errOut.String())
+	}
+	if j := pollImport(t, job, cookie); j.Status != "ok" || j.Inserted != n {
+		t.Fatalf("the import beside the backup: %+v", j)
+	}
+	stop()
+
+	t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
+	addr, stderr, _ = startServe(t)
+	base = "http://" + addr
+	waitForReady(t, addr, stderr)
+	v := restoreBackup(t, base, login(t, base), "", saved)
+	if v.Status != "ok" || v.Listens == 0 || v.Listens >= n {
+		t.Fatalf("the restore: %+v, want some of the %d listens: the backup began while they were stored", v, n)
+	}
+	want := fmt.Sprintf(`"plays":%d,`, v.Listens)
+	if r := call(t, http.MethodGet, base+"/api/stats/totals?timeframe=all-time", "", ""); r.status != 200 || !strings.Contains(r.body, want) {
+		t.Errorf("the totals: %d %s, want %s", r.status, r.body, want)
+	}
 }
