@@ -28,19 +28,24 @@ func TestServeAnswersStatsBeforeSetup(t *testing.T) {
 	}
 }
 
-// serve tells a guest what it may use: a new installation's guest access (ADR-0014 amendment 2026-12-14), and today
+// serve tells a guest what it may use: a new installation's guest access (ADR-0014 amendment 2026-12-14, ADR-0034), and today
 // in the configured zone (UTC by default; the date before or after the call, should midnight pass during it).
 func TestServeAnswersTheViewer(t *testing.T) {
 	setServeEnv(t)
 	addr, stderr, _ := startServe(t)
 	waitForReady(t, addr, stderr)
-	before := time.Now().UTC().Format(time.DateOnly)
+	before := time.Now().UTC()
 	r := call(t, http.MethodGet, "http://"+addr+"/api/viewer", "", "")
-	after := time.Now().UTC().Format(time.DateOnly)
-	want := `{"customRangeWholeMonths":true,"heatmap":true,` +
-		`"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"%s","topListLimit":10}`
+	after := time.Now().UTC()
+	// Rewind's defaults (ADR-0034): the years from 5 before this one, the months from 12 before this one.
+	want := func(now time.Time) string {
+		return fmt.Sprintf(`{"customRangeWholeMonths":true,"heatmap":true,`+
+			`"rewind":[{"from":"%04d","kind":"year"},{"from":"%04d-%02d","kind":"month"}],`+
+			`"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"%s","topListLimit":10}`,
+			now.Year()-5, now.Year()-1, now.Month(), now.Format(time.DateOnly))
+	}
 	body := strings.TrimSpace(r.body)
-	if r.status != 200 || (body != fmt.Sprintf(want, before) && body != fmt.Sprintf(want, after)) {
-		t.Fatalf("GET /api/viewer: %d %s, want %s", r.status, r.body, fmt.Sprintf(want, before))
+	if r.status != 200 || (body != want(before) && body != want(after)) {
+		t.Fatalf("GET /api/viewer: %d %s, want %s", r.status, r.body, want(before))
 	}
 }
