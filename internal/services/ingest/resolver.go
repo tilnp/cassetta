@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/mbid"
 	"github.com/tilnp/cassetta/internal/domain/resolve"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
@@ -185,36 +186,14 @@ func (r *resolver) addMBIDs(track persistence.Entity, rel *persistence.Release, 
 	return r.addMBID(persistence.KindRelease, rel.ID, releaseGroupMBID)
 }
 
-func (r *resolver) addMBID(kind persistence.Kind, id int64, mbid string) error {
-	k := entityMBID{kind, id, mbid}
-	if !isMBID(mbid) || r.mbids[k] {
+func (r *resolver) addMBID(kind persistence.Kind, id int64, value string) error {
+	k := entityMBID{kind, id, value}
+	if !mbid.Valid(value) || r.mbids[k] {
 		return nil
 	}
-	if err := r.tx.AddMBID(r.ctx, kind, id, mbid); err != nil {
+	if err := r.tx.AddMBID(r.ctx, kind, id, value); err != nil {
 		return err
 	}
 	r.mbids[k] = true
 	return nil
-}
-
-// isMBID reports whether s is an MBID in MusicBrainz's canonical form: a lowercase UUID with dashes. Only those
-// become entity attributes (they end up in URLs, ADR-0022); the listen keeps whatever its source sent.
-func isMBID(s string) bool {
-	if len(s) != 36 {
-		return false
-	}
-	for i := range len(s) {
-		c := s[i]
-		switch i {
-		case 8, 13, 18, 23:
-			if c != '-' {
-				return false
-			}
-		default:
-			if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
-				return false
-			}
-		}
-	}
-	return true
 }

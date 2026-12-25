@@ -244,15 +244,3 @@ func TestResolverMBIDs(t *testing.T) {
 		t.Fatalf("entity_mbids %q, want %q", got, want)
 	}
 }
-
-func TestIsMBID(t *testing.T) {
-	for s, want := range map[string]bool{
-		mbidA: true, resolve.VariousArtistsMBID: true, "": false, "x": false, "0383DADF-2A4E-4D10-A46A-E9E041DA8EB3": false,
-		mbidA + " ": false, "0383dadf2a4e4d10a46ae9e041da8eb3": false, "0383dadf-2a4e-4d10-a46a-e9e041da8eb": false,
-		"g383dadf-2a4e-4d10-a46a-e9e041da8eb3": false, "0383dadf-2a4e-4d10-a46a+e9e041da8eb3": false,
-	} {
-		if got := isMBID(s); got != want {
-			t.Errorf("isMBID(%q) = %v", s, got)
-		}
-	}
-}
