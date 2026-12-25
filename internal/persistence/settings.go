@@ -33,6 +33,8 @@ const (
 	// SettingArtKey is the key that signs the covers' addresses (ADR-0022): 32 random bytes in base64. A secret: never
 	// logged, sent or backed up (ADR-0019).
 	SettingArtKey = "art_key"
+	// SettingLastRestore is the restore this database comes from (services/backup, ADR-0019); unset without one.
+	SettingLastRestore = "last_restore"
 	// SettingAdminCredential is the SHA-256 of the admin's configured hash (ADR-0015): another one at startup ends
 	// every session.
 	SettingAdminCredential = "admin_credential" //nolint:gosec // a setting key, not a credential

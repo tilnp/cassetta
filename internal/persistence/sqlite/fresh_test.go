@@ -2,12 +2,14 @@ package sqlite_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"testing/fstest"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
@@ -42,8 +44,19 @@ func TestFreshDatabase(t *testing.T) {
 	if _, err := live.CurrentAccount(t.Context()); err == nil {
 		t.Error("the live database has the account before the swap")
 	}
-	if err := live.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+	opts := persistence.ReplaceOptions{Account: "alice", SafetyCopy: safetyPath(t)}
+	if err := live.Replace(t.Context(), fresh, opts); !errors.Is(err, errs.ErrAccountChanged) {
+		t.Errorf("another account than expected: %v, want ErrAccountChanged", err)
+	}
+	if _, err := live.CurrentAccount(t.Context()); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("the account after a refused swap: %v, want none", err)
+	}
+	opts.Account = ""
+	if err := live.Replace(t.Context(), fresh, opts); err != nil {
 		t.Fatal(err)
+	}
+	if len(dirNames(t, opts.SafetyCopy)) != 0 {
+		t.Error("a safety copy without an account")
 	}
 	if a, err := live.CurrentAccount(t.Context()); err != nil || a.LBUsername != "rob" {
 		t.Errorf("after the swap: %+v, %v", a, err)
@@ -70,5 +83,15 @@ func TestFreshDatabaseFails(t *testing.T) {
 	}
 	if names := dirNames(t, filepath.Join(dir, "x")); len(names) != 0 {
 		t.Errorf("left %q", names)
+	}
+}
+
+// TestSpaceToReplace: the estimate before a restore covers what the swap itself then asks for (TestReplaceNeedsSpace).
+func TestSpaceToReplace(t *testing.T) {
+	live := sqlite.NewStore(migrated(t), sqlite.EmbeddedMigrations())
+	small, err1 := live.SpaceToReplace(t.Context(), 0)
+	large, err2 := live.SpaceToReplace(t.Context(), 100<<20)
+	if err1 != nil || err2 != nil || small <= sqlite.SpaceReserve || large-small < 300<<20-1<<20 || large-small > 301<<20 {
+		t.Errorf("%d and %d (%v, %v); want three times the fresh database more", small, large, err1, err2)
 	}
 }

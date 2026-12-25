@@ -1,6 +1,7 @@
 package backup_test
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json/jsontext"
 	"errors"
@@ -121,4 +122,24 @@ func TestRestoreRefusesAccountsAndSettings(t *testing.T) {
 			t.Errorf("%s: %v, want ErrInvalid", name, err)
 		}
 	}
+}
+
+// zipOf is a zip of the files.
+func zipOf(t testing.TB, files map[string]string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for name, data := range files {
+		f, err := w.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write([]byte(data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
 }

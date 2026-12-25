@@ -30,9 +30,10 @@ const SpaceReserve = 64 << 20
 // no connection is opened again, and until the commit an error, a canceled ctx or a crash leaves the live database as it was.
 // Nobody else may write to fresh meanwhile.
 //
-// The database it replaces is kept at safetyCopy, unless it has no account: nothing was ever stored in it then (ADR-0019). With too little
-// free space for what it writes, Replace fails with errs.ErrNotEnoughSpace before it writes to the live database or the copy.
-func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, safetyCopy string) error {
+// The database it replaces is kept at opts.SafetyCopy, unless it has no account: nothing was ever stored in it then (ADR-0019). With too little
+// free space for what it writes, Replace fails with errs.ErrNotEnoughSpace before it writes to the live database or the copy, and with
+// errs.ErrAccountChanged when the live account isn't opts.Account: a setup may have finished meanwhile.
+func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, opts persistence.ReplaceOptions) error {
 	f, ok := fresh.(*Fresh)
 	if !ok {
 		return errors.New("sqlite: replace: not a database of FreshDatabase")
@@ -43,14 +44,23 @@ func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, sa
 		return fmt.Errorf("sqlite: replace: %w", err)
 	}
 	defer func() { _ = conn.Close() }() // back to the pool
+	account, err := currentUsername(ctx, conn)
+	if err != nil {
+		return fmt.Errorf("sqlite: replace: %w", err)
+	}
+	if account != opts.Account {
+		return fmt.Errorf("sqlite: replace: %w", errs.ErrAccountChanged)
+	}
 	if err := carryOver(ctx, sqlcgen.New(conn), from); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
 	}
 	if err := s.enoughSpace(ctx, conn, from); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
 	}
-	if err := s.keepOld(ctx, conn, safetyCopy); err != nil {
-		return fmt.Errorf("sqlite: replace: safety copy: %w", err)
+	if account != "" {
+		if err := s.keepOld(ctx, conn, opts.SafetyCopy); err != nil {
+			return fmt.Errorf("sqlite: replace: safety copy: %w", err)
+		}
 	}
 	if err := s.copyPages(ctx, conn, "swap", func(c backuper) (*sqlite.Backup, error) { return c.NewRestore(from.path) }); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
@@ -123,23 +133,52 @@ func keepSessions(ctx context.Context, t *Tx, sessions []sqlcgen.Session, creden
 	return nil
 }
 
-// enoughSpace checks that the disk has room for what the swap writes: the safety copy, the write-ahead log with every page of
-// from, and what the live file grows by when that log is moved into it.
-func (s *Store) enoughSpace(ctx context.Context, live *sql.Conn, from *DB) error {
-	var pages, pageSize, freshPages int64
-	if err := live.QueryRowContext(ctx, "SELECT page_count, page_size FROM pragma_page_count, pragma_page_size").Scan(&pages, &pageSize); err != nil {
-		return err
+// currentUsername is the username of the current account as q sees it, "" without one.
+func currentUsername(ctx context.Context, q sqlcgen.DBTX) (string, error) {
+	a, err := sqlcgen.New(q).CurrentAccount(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
 	}
-	if err := from.Write.QueryRowContext(ctx, "PRAGMA page_count").Scan(&freshPages); err != nil {
-		return err
+	return a.LbUsername, err
+}
+
+// SpaceToReplace is about how much free space it takes to make a fresh database of freshBytes and replace the live one with it.
+func (s *Store) SpaceToReplace(ctx context.Context, freshBytes int64) (int64, error) {
+	need, err := s.swapSpace(ctx, s.db.Read, freshBytes)
+	if err != nil {
+		return 0, fmt.Errorf("sqlite: space for a replacement: %w", err)
+	}
+	return freshBytes + need, nil
+}
+
+// swapSpace is how much free space the swap needs for a fresh database of freshBytes: the safety copy, the write-ahead log with
+// every page of the fresh database, and what the live file grows by when that log is moved into it.
+func (s *Store) swapSpace(ctx context.Context, live interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, freshBytes int64,
+) (int64, error) {
+	var pages, pageSize int64
+	if err := live.QueryRowContext(ctx, "SELECT page_count, page_size FROM pragma_page_count, pragma_page_size").Scan(&pages, &pageSize); err != nil {
+		return 0, err
 	}
 	fi, err := os.Stat(s.db.path)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	const walFrame, walHeader = 24, 32 // bytes besides the page, https://sqlite.org/fileformat2.html#the_write_ahead_log
-	fresh := freshPages * pageSize
-	need := pages*pageSize + fresh + freshPages*walFrame + walHeader + max(0, fresh-fi.Size()) + SpaceReserve
+	return pages*pageSize + freshBytes + freshBytes/pageSize*walFrame + walHeader + max(0, freshBytes-fi.Size()) + SpaceReserve, nil
+}
+
+// enoughSpace checks that the disk has room for what the swap writes.
+func (s *Store) enoughSpace(ctx context.Context, live *sql.Conn, from *DB) error {
+	var fresh int64
+	if err := from.Write.QueryRowContext(ctx, "SELECT page_count * page_size FROM pragma_page_count, pragma_page_size").Scan(&fresh); err != nil {
+		return err
+	}
+	need, err := s.swapSpace(ctx, live, fresh)
+	if err != nil {
+		return err
+	}
 	free, err := s.freeSpace(filepath.Dir(s.db.path))
 	if err != nil {
 		return err
@@ -153,12 +192,6 @@ func (s *Store) enoughSpace(ctx context.Context, live *sql.Conn, from *DB) error
 // keepOld copies the live database, whose writer is conn, to path. The new copy takes the place of the previous one only when it
 // is complete and on the disk; until then it has another name.
 func (s *Store) keepOld(ctx context.Context, conn *sql.Conn, path string) (err error) {
-	switch _, err := sqlcgen.New(conn).CurrentAccount(ctx); {
-	case errors.Is(err, sql.ErrNoRows):
-		return nil
-	case err != nil:
-		return err
-	}
 	tmp := path + ".tmp"
 	if err := removeDatabase(tmp); err != nil { // of a crash
 		return err

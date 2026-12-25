@@ -24,6 +24,9 @@ const (
 	manifestFile  = "manifest.json"
 )
 
+// HoldsListens reports whether the i-th file of a manifest holds listens.
+func HoldsListens(i int) bool { return i >= len(fixedFiles) }
+
 // Limits bound a backup. They are the same for writing and for reading one.
 type Limits struct {
 	MaxZipBytes       int64
