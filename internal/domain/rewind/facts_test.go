@@ -164,16 +164,12 @@ func recountFacts(cat Catalog, kind timeframe.Kind, plays []Play, news []First, 
 		}
 	}
 	weeks, mondays := within(timeframe.Week)
-	for i, ps := range weeks { // the first to reach the highest number
-		for j := range ps {
-			n := int64(0)
-			for _, p := range ps[:j+1] {
-				if p.Track == ps[j].Track {
-					n++
-				}
-			}
-			if !has(cat.HiddenTracks, ps[j].Track) && n >= 10 && n > f.Repeat.Plays {
-				f.Repeat = Repeat{Track: ps[j].Track, Plays: n, Week: mondays[i]}
+	firstOf := func(track int64) int { return slices.IndexFunc(plays, func(p Play) bool { return p.Track == track }) }
+	for i, ps := range weeks { // of equals the track heard first in the period
+		for _, c := range chart(ps, trackOf, cat.HiddenTracks) {
+			if more := cmp.Compare(c.Plays, f.Repeat.Plays); c.Plays >= 10 && (more > 0 || more == 0 && firstOf(c.ID) < firstOf(f.Repeat.Track)) {
+				at := ps[slices.IndexFunc(ps, func(p Play) bool { return p.Track == c.ID })].At
+				f.Repeat = Repeat{Track: c.ID, Plays: c.Plays, Week: mondays[i], First: at}
 			}
 		}
 	}
@@ -247,7 +243,8 @@ func recountFacts(cat Catalog, kind timeframe.Kind, plays []Play, news []First, 
 			for j > 0 && slices.Contains(artistsOf(plays[j-1]), a) {
 				j--
 			}
-			if n := int64(i - j + 1); !has(cat.HiddenArtists, a) && n >= 10 && n > f.Binge.Plays {
+			n := int64(i - j + 1) // of equals the artist heard first in the period
+			if more := cmp.Compare(n, f.Binge.Plays); !has(cat.HiddenArtists, a) && n >= 10 && (more > 0 || more == 0 && order[a] < order[f.Binge.Artist]) {
 				f.Binge = Binge{Artist: a, Plays: n, Start: plays[j].At}
 			}
 		}
@@ -285,6 +282,28 @@ func TestDuoOfALongCreditWithAHiddenArtist(t *testing.T) {
 	cat := Catalog{Credits: map[int64][]int64{1: all}, HiddenArtists: map[int64]struct{}{33: {}}}
 	if got := facts(cat, timeframe.Week, repeat(Play{At: 1_700_000_000, Track: 1, Credit: 1}, 10), nil, nil).Duo; got != (Duo{}) {
 		t.Errorf("%+v", got)
+	}
+}
+
+// Of equals the one heard first in the period is on repeat, and in the biggest binge, not the one that got there first.
+func TestEqualsHeardFirst(t *testing.T) {
+	const monday = 1_736_121_600 // 2025-01-06
+	at := func(n int, p Play) []Play {
+		out := repeat(p, n)
+		for i := range out {
+			out[i].At = p.At + int64(i)
+		}
+		return out
+	}
+	cat := Catalog{Credits: map[int64][]int64{1: {1}, 2: {2}, 3: {3}, 4: {2, 1}}}
+	plays := slices.Concat(at(1, Play{At: monday, Track: 1, Credit: 1}), at(1, Play{At: monday + 50, Track: 3, Credit: 3}),
+		at(10, Play{At: monday + 100, Track: 2, Credit: 4}), at(1, Play{At: monday + 200, Track: 3, Credit: 3}), at(9, Play{At: monday + 300, Track: 1, Credit: 1}))
+	got := facts(cat, timeframe.Month, plays, nil, nil)
+	if want := (Repeat{Track: 1, Plays: 10, Week: 20_094, First: monday}); got.Repeat != want {
+		t.Errorf("on repeat: %+v, want %+v", got.Repeat, want)
+	}
+	if want := (Binge{Artist: 1, Plays: 10, Start: monday + 100}); got.Binge != want {
+		t.Errorf("the binge: %+v, want %+v", got.Binge, want)
 	}
 }
 
