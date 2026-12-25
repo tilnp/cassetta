@@ -1,7 +1,17 @@
 package backup
 
+import (
+	"context"
+	"log/slog"
+
+	"github.com/tilnp/cassetta/internal/backupfile"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
 // SettingLists are the settings in a backup and those left out.
 func SettingLists() (kept, left []string) { return keptSettings, leftSettings }
 
 // Fill reads a backup into a fresh database.
-var Fill = fill
+func Fill(ctx context.Context, a *backupfile.Archive, db persistence.FreshDatabase) error {
+	return fill(ctx, a, db, slog.New(slog.DiscardHandler), func(int64) {})
+}

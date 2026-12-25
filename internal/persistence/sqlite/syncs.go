@@ -74,6 +74,27 @@ func (s *Store) FinishSyncRun(ctx context.Context, id int64, status persistence.
 	return nil
 }
 
+// AddSyncRun stores a run that has ended.
+func (s *Store) AddSyncRun(ctx context.Context, r persistence.SyncRun) error {
+	rejected, err := rejectedJSON(r.Rejected)
+	if err != nil {
+		return err
+	}
+	p := sqlcgen.AddSyncRunParams{
+		AccountID: r.AccountID, Mode: string(r.Mode), Status: string(r.Status), StartedAt: r.StartedAt.Unix(),
+		FinishedAt: sql.NullInt64{Int64: r.FinishedAt.Unix(), Valid: true}, Fetched: r.Fetched, Inserted: r.Inserted,
+		Updated: r.Updated, Vanished: r.Vanished, Rejected: rejected, Error: nullString(r.Error),
+	}
+	if c := r.Reconciliation; c != nil {
+		p.LbCount = sql.NullInt64{Int64: c.LBCount, Valid: true}
+		p.LocalCount = sql.NullInt64{Int64: c.LocalCount, Valid: true}
+	}
+	if err := s.writeQ.AddSyncRun(ctx, p); err != nil {
+		return fmt.Errorf("sqlite: add sync run: %w", err)
+	}
+	return nil
+}
+
 // SyncRun reads a run; errs.ErrNotFound when there is none.
 func (s *Store) SyncRun(ctx context.Context, id int64) (persistence.SyncRun, error) {
 	r, err := s.read.SyncRun(ctx, id)

@@ -10,6 +10,8 @@ type FreshDatabase interface {
 	SettingsStore
 	CoverStore
 	Checker
+	// AddSyncRun stores a sync run that has ended, under a new id.
+	AddSyncRun(ctx context.Context, r SyncRun) error
 	// Discard closes and deletes it. A database that has replaced the live one is discarded too: only a copy of it did.
 	Discard() error
 }

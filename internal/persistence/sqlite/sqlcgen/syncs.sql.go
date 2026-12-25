@@ -10,6 +10,47 @@ import (
 	"database/sql"
 )
 
+const addSyncRun = `-- name: AddSyncRun :exec
+INSERT INTO sync_runs (account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
+  lb_count, local_count, error)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type AddSyncRunParams struct {
+	AccountID  int64
+	Mode       string
+	Status     string
+	StartedAt  int64
+	FinishedAt sql.NullInt64
+	Fetched    int64
+	Inserted   int64
+	Updated    int64
+	Vanished   int64
+	Rejected   sql.NullString
+	LbCount    sql.NullInt64
+	LocalCount sql.NullInt64
+	Error      sql.NullString
+}
+
+func (q *Queries) AddSyncRun(ctx context.Context, arg AddSyncRunParams) error {
+	_, err := q.db.ExecContext(ctx, addSyncRun,
+		arg.AccountID,
+		arg.Mode,
+		arg.Status,
+		arg.StartedAt,
+		arg.FinishedAt,
+		arg.Fetched,
+		arg.Inserted,
+		arg.Updated,
+		arg.Vanished,
+		arg.Rejected,
+		arg.LbCount,
+		arg.LocalCount,
+		arg.Error,
+	)
+	return err
+}
+
 const countListens = `-- name: CountListens :one
 SELECT COUNT(*) FROM listens WHERE account_id = ?
 `
