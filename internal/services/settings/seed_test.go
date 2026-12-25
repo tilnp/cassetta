@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/settings"
@@ -17,6 +18,10 @@ type fakeStore struct {
 	persistence.SettingsStore
 	seeded map[string]json.RawMessage
 	err    error
+}
+
+func (f *fakeStore) Setting(context.Context, string) (json.RawMessage, error) {
+	return nil, errs.ErrNotFound // a fresh database
 }
 
 func (f *fakeStore) SeedSettings(_ context.Context, v map[string]json.RawMessage) error {
@@ -39,8 +44,10 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingGuestTimeframes: `["last-30-days","last-365-days","month","year","all-time"]`,
 		persistence.SettingGuestHeatmap:    `true`,
 		persistence.SettingGuestShowMore:   `false`,
-		persistence.SettingSyncSchedule:    `{"enabled":true,"intervalHours":6}`,
-		persistence.SettingCoverArt:        `true`,
+		persistence.SettingGuestRewind: `{"year":{"enabled":true,"unlimited":false,"lookback":5},"month":{"enabled":true,"unlimited":false,"lookback":12},` +
+			`"week":{"enabled":false,"unlimited":false,"lookback":4},"allTime":false,"singleDays":false,"listeningHabits":false}`,
+		persistence.SettingSyncSchedule: `{"enabled":true,"intervalHours":6}`,
+		persistence.SettingCoverArt:     `true`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Defaults has %d keys, want %d: %v", len(got), len(want), got)

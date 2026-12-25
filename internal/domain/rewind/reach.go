@@ -5,8 +5,8 @@ import "github.com/tilnp/cassetta/internal/domain/timeframe"
 // Reach is how far back a guest may go in a kind of Rewind (ADR-0034): the current period and Previous ones before it, or every
 // one. Previous counts only without All. All time has none.
 type Reach struct {
-	All      bool
-	Previous int
+	All      bool `json:"unlimited"`
+	Previous int  `json:"lookback"`
 }
 
 // Allows reports whether p is within the reach: not in the future, and not too far back. It doesn't depend on what was heard

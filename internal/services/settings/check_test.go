@@ -3,11 +3,17 @@ package settings_test
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
+
+// rewindWith is the default of guest_rewind with the first old replaced.
+func rewindWith(old, replacement string) string {
+	return strings.Replace(string(settings.Defaults(nil)[persistence.SettingGuestRewind]), old, replacement, 1)
+}
 
 // A value from outside the settings API (a backup) is held to the API's rules and stored as the API stores it.
 func TestCheck(t *testing.T) {
@@ -16,6 +22,13 @@ func TestCheck(t *testing.T) {
 		{persistence.SettingGuestTimeframes, `["all-time", "month"]`, `["month","all-time"]`},
 		{persistence.SettingGuestTimeframes, `[]`, `[]`},
 		{persistence.SettingGuestHeatmap, `true`, `true`},
+		{
+			persistence.SettingGuestRewind,
+			`{"allTime": true, "singleDays": true, "listeningHabits": false, "week": {"lookback": 0, "unlimited": true, "enabled": true},
+				"month": {"enabled": false, "unlimited": false, "lookback": 999}, "year": {"enabled": true, "unlimited": false, "lookback": 1}}`,
+			`{"year":{"enabled":true,"unlimited":false,"lookback":1},"month":{"enabled":false,"unlimited":false,"lookback":999},` +
+				`"week":{"enabled":true,"unlimited":true,"lookback":0},"allTime":true,"singleDays":true,"listeningHabits":false}`,
+		},
 		{persistence.SettingGuestShowMore, `false`, `false`},
 		{persistence.SettingCoverArt, `false`, `false`},
 		{persistence.SettingSyncSchedule, `{"intervalHours": 24, "enabled": false}`, `{"enabled":false,"intervalHours":24}`},
@@ -49,6 +62,19 @@ func TestCheck(t *testing.T) {
 		{persistence.SettingAdminCredential, `"x"`},
 		{persistence.SettingDBGeneration, `1`},
 		{"unheard_of", `1`},
+		{persistence.SettingGuestRewind, `null`},
+		{persistence.SettingGuestRewind, `{}`},
+		{persistence.SettingGuestRewind, rewindWith(`"lookback":5`, `"lookback":1000`)},
+		{persistence.SettingGuestRewind, rewindWith(`"lookback":5`, `"lookback":-1`)},
+		{persistence.SettingGuestRewind, rewindWith(`"lookback":5`, `"lookback":null`)},
+		{persistence.SettingGuestRewind, rewindWith(`"lookback":5`, `"lookback":"5"`)},
+		{persistence.SettingGuestRewind, rewindWith(`,"lookback":5`, ``)},
+		{persistence.SettingGuestRewind, rewindWith(`"unlimited":false,`, ``)},
+		{persistence.SettingGuestRewind, rewindWith(`"enabled":true,`, ``)},
+		{persistence.SettingGuestRewind, rewindWith(`"allTime":false,`, ``)},
+		{persistence.SettingGuestRewind, rewindWith(`"singleDays":false,`, ``)},
+		{persistence.SettingGuestRewind, rewindWith(`,"listeningHabits":false`, ``)},
+		{persistence.SettingGuestRewind, rewindWith(`"allTime":false`, `"allTime":false,"day":true`)},
 	} {
 		if got, err := settings.Check(tt.key, json.RawMessage(tt.value)); !errors.Is(err, settings.ErrInvalid) {
 			t.Errorf("%s %s = %s, %v; want ErrInvalid", tt.key, tt.value, got, err)
@@ -61,7 +87,7 @@ func TestCheckTakesTheDefaults(t *testing.T) {
 	defaults := settings.Defaults(nil)
 	for _, key := range []string{
 		persistence.SettingTimezone, persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore,
-		persistence.SettingSyncSchedule, persistence.SettingCoverArt,
+		persistence.SettingSyncSchedule, persistence.SettingCoverArt, persistence.SettingGuestRewind,
 	} {
 		if got, err := settings.Check(key, defaults[key]); err != nil || string(got) != string(defaults[key]) {
 			t.Errorf("%s: %s, %v; want %s", key, got, err, defaults[key])

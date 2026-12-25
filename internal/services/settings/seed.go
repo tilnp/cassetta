@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/keys"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
@@ -17,7 +20,7 @@ import (
 // Defaults are the settings of a fresh installation. The timezone comes from CASSETTA_TIMEZONE (ADR-0014); the
 // credit rules are credits.DefaultRules (ADR-0008); key_version is the binary's (ADR-0028); guests may use
 // timeframe.DefaultGuestKinds and see the heatmap but only the top 10 of a top list (ADR-0014 amendment
-// 2026-12-14); the sync runs every 6 hours (DefaultSyncSchedule); covers are shown (ADR-0022).
+// 2026-12-14), and Rewind as rewind.AccessFromKinds has it (ADR-0034); the sync runs every 6 hours (DefaultSyncSchedule); covers are shown (ADR-0022).
 func Defaults(tz *time.Location) map[string]json.RawMessage {
 	if tz == nil {
 		tz = time.UTC
@@ -32,14 +35,27 @@ func Defaults(tz *time.Location) map[string]json.RawMessage {
 		persistence.SettingGuestTimeframes: mustJSON(timeframe.DefaultGuestKinds()),
 		persistence.SettingGuestHeatmap:    mustJSON(true),
 		persistence.SettingGuestShowMore:   mustJSON(false),
+		persistence.SettingGuestRewind:     mustJSON(rewind.AccessFromKinds(timeframe.DefaultGuestKinds())),
 		persistence.SettingSyncSchedule:    mustJSON(DefaultSyncSchedule()),
 		persistence.SettingCoverArt:        mustJSON(true),
 	}
 }
 
-// Seed stores every default whose setting is unset; the admin's values stay.
+// Seed stores every default whose setting is unset; the admin's values stay. What guests may see of Rewind starts from the
+// timeframe kinds they may use, if those are stored already: the installation is older than Rewind (ADR-0034).
 func Seed(ctx context.Context, store persistence.SettingsStore, tz *time.Location) error {
-	if err := store.SeedSettings(ctx, Defaults(tz)); err != nil {
+	values := Defaults(tz)
+	switch raw, err := store.Setting(ctx, persistence.SettingGuestTimeframes); {
+	case err == nil:
+		var kinds []timeframe.Kind
+		if json.Unmarshal(raw, &kinds) != nil {
+			kinds = nil // damaged: guests are refused every timeframe, so Rewind opens none either
+		}
+		values[persistence.SettingGuestRewind] = mustJSON(rewind.AccessFromKinds(kinds))
+	case !errors.Is(err, errs.ErrNotFound):
+		return fmt.Errorf("settings: seed: %w", err)
+	}
+	if err := store.SeedSettings(ctx, values); err != nil {
 		return fmt.Errorf("settings: seed: %w", err)
 	}
 	return nil
