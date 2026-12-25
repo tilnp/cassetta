@@ -135,7 +135,7 @@ func operationsOf(t *testing.T, spec *openapi3.T) []operation {
 				sec = *op.Security
 			}
 			ops = append(ops, operation{
-				method: method, path: pathParam.ReplaceAllString(path, "1") + requiredQuery(t, op),
+				method: method, path: pathParam.ReplaceAllStringFunc(path, pathValue(op)) + requiredQuery(t, op),
 				body: op.RequestBody != nil, adminOnly: len(sec) == 1 && isSessionOnly(sec[0]),
 			})
 		}
@@ -144,8 +144,18 @@ func operationsOf(t *testing.T, spec *openapi3.T) []operation {
 	return ops
 }
 
-// requiredQuery is a query string with a valid value for each required query parameter of op ("" without one): an
-// enum's first value, so a request reaches the handler.
+// pathValue gives a "{name}" of op's path a valid value: an enum's first one, else 1.
+func pathValue(op *openapi3.Operation) func(string) string {
+	return func(name string) string {
+		if p := op.Parameters.GetByInAndName(openapi3.ParameterInPath, strings.Trim(name, "{}")); p != nil && len(p.Schema.Value.Enum) > 0 {
+			return fmt.Sprint(p.Schema.Value.Enum[0])
+		}
+		return "1"
+	}
+}
+
+// requiredQuery is a query string with a valid value for each required query parameter of op ("" without one): its
+// example or an enum's first value, so a request reaches the handler.
 func requiredQuery(t *testing.T, op *openapi3.Operation) string {
 	t.Helper()
 	q := url.Values{}
@@ -154,8 +164,12 @@ func requiredQuery(t *testing.T, op *openapi3.Operation) string {
 		if p == nil || p.In != openapi3.ParameterInQuery || !p.Required {
 			continue
 		}
+		if p.Example != nil {
+			q.Set(p.Name, fmt.Sprint(p.Example))
+			continue
+		}
 		if p.Schema == nil || p.Schema.Value == nil || len(p.Schema.Value.Enum) == 0 {
-			t.Fatalf("%s: required query parameter %s has no enum: give requiredQuery a value for it", op.OperationID, p.Name)
+			t.Fatalf("%s: required query parameter %s has neither an example nor an enum: give it one", op.OperationID, p.Name)
 		}
 		q.Set(p.Name, fmt.Sprint(p.Schema.Value.Enum[0]))
 	}

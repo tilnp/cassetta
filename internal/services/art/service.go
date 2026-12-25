@@ -4,7 +4,27 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/caaclient"
 	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// Kind is what an entity with a cover is.
+type Kind = persistence.Kind
+
+// The kinds.
+const (
+	KindRelease = persistence.KindRelease
+	KindTrack   = persistence.KindTrack
+	KindArtist  = persistence.KindArtist
+)
+
+// Size is a cover's size.
+type Size = caaclient.Size
+
+// The sizes.
+const (
+	Small = caaclient.Small // at most 250 pixels a side
+	Large = caaclient.Large // at most 500
 )
 
 // Store is what the service needs of the database.

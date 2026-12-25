@@ -24,6 +24,7 @@ type strictServer struct {
 	syncs         Syncer
 	stats         Stats
 	viewer        ViewerService
+	art           Art
 	secureCookies bool
 }
 
