@@ -60,6 +60,7 @@ type Rewind struct {
 	DeepDives   []DeepDive
 	Loyal       *Loyal
 	Climbers    *Climbers
+	Duo         *Duo
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -96,7 +97,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(),
 	}
 }
 
@@ -331,6 +332,9 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	}
 	for _, g := range d.gaps {
 		artists = append(artists, g.Artist)
+	}
+	if d.facts.Duo.Plays > 0 {
+		artists = append(artists, d.facts.Duo.A, d.facts.Duo.B)
 	}
 	for _, a := range d.favourites {
 		artists = append(artists, a.ID)
