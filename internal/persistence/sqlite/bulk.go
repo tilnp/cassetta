@@ -21,7 +21,7 @@ func (s *Store) AfterBulkWrite(ctx context.Context, kind persistence.BulkKind) e
 		return fmt.Errorf("sqlite: unknown bulk write kind %q", kind)
 	}
 	if err := s.bulkExec(ctx, query); err != nil {
-		return s.writeError(fmt.Errorf("sqlite: after %s: %w", kind, err))
+		return fmt.Errorf("sqlite: after %s: %w", kind, err)
 	}
 	return nil
 }

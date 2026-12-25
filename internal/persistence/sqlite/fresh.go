@@ -19,7 +19,7 @@ type Fresh struct {
 }
 
 // FreshDatabase makes an empty database with the binary's schema in dir, readable by its owner only. A full disk is
-// errs.ErrNotEnoughSpace, here and in every write to it: filling it is what takes the room.
+// errs.ErrNotEnoughSpace, here and in what NameFullDisk is given.
 func (s *Store) FreshDatabase(ctx context.Context, dir string) (_ persistence.FreshDatabase, err error) {
 	f, err := os.CreateTemp(dir, FreshPattern)
 	if err != nil {
@@ -41,10 +41,11 @@ func (s *Store) FreshDatabase(ctx context.Context, dir string) (_ persistence.Fr
 	if err := Migrate(ctx, db, s.migrations); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	fresh := NewStore(db, s.migrations)
-	fresh.writeError = noSpace
-	return &Fresh{Store: fresh, db: db}, nil
+	return &Fresh{Store: NewStore(db, s.migrations), db: db}, nil
 }
+
+// NameFullDisk adds errs.ErrNotEnoughSpace to an error that says the disk is full. A read can find it so too: SQLite sorts in a file.
+func (f *Fresh) NameFullDisk(err error) error { return noSpace(err) }
 
 // Discard closes and deletes the database.
 func (f *Fresh) Discard() error {

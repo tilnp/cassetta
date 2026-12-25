@@ -116,7 +116,10 @@ func (r *Restorer) restore(ctx context.Context, j job) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { r.warn(ctx, "the restore's database was not deleted", fresh.Discard()) }()
+	defer func() {
+		err = fresh.NameFullDisk(err)
+		r.warn(ctx, "the restore's database was not deleted", fresh.Discard())
+	}()
 	if err := fill(ctx, j.archive, fresh, r.opts.Logger, r.progress); err != nil {
 		return err
 	}

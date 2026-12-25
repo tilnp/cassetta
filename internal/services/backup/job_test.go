@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -51,6 +53,13 @@ func (panics) AfterBulkWrite(_ context.Context, kind persistence.BulkKind) error
 	return nil
 }
 
+// full is a fresh database whose last read finds the disk full, where SQLite puts a large sort.
+type full struct{ persistence.FreshDatabase }
+
+func (full) Check(context.Context, func(persistence.CheckTx) error) error {
+	return fmt.Errorf("sqlite: check: %w", syscall.ENOSPC)
+}
+
 // TestRestoreFails: each error class, with the live database, the lock, the guard and the disk as before, and nothing of the
 // backup in the log.
 func TestRestoreFails(t *testing.T) {
@@ -79,7 +88,13 @@ func TestRestoreFails(t *testing.T) {
 			},
 			want: backup.ClassTooLarge,
 		},
-		"a full disk":         {body: good, edit: fails(errs.ErrNotEnoughSpace), want: backup.ClassNotEnoughSpace},
+		"a full disk": {body: good, edit: fails(errs.ErrNotEnoughSpace), want: backup.ClassNotEnoughSpace},
+		"a disk full for a read": {
+			body: good, want: backup.ClassNotEnoughSpace,
+			edit: func(_ *backup.RestoreOptions, s *backup.LiveStore) {
+				*s = tampered{LiveStore: *s, fresh: func(db persistence.FreshDatabase) persistence.FreshDatabase { return full{db} }}
+			},
+		},
 		"a setup meanwhile":   {body: good, edit: fails(errs.ErrAccountChanged), want: backup.ClassAccountChanged},
 		"an error of another": {body: good, edit: fails(errors.New("disk I/O error")), want: backup.ClassInternal},
 		"a panic": {

@@ -12,6 +12,8 @@ type FreshDatabase interface {
 	Checker
 	// AddSyncRun stores a sync run that has ended, under a new id.
 	AddSyncRun(ctx context.Context, r SyncRun) error
+	// NameFullDisk adds errs.ErrNotEnoughSpace to err, an error of using the database, if it says that the disk is full.
+	NameFullDisk(err error) error
 	// Discard closes and deletes it. A database that has replaced the live one is discarded too: only a copy of it did.
 	Discard() error
 }
