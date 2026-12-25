@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -16,9 +17,22 @@ func artHeaders(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, artPrefix) {
 			setArtHeaders(w.Header())
 			w = &artWriter{ResponseWriter: w}
+			joinIfNoneMatch(r.Header)
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// joinIfNoneMatch makes one line of several If-None-Match lines, which mean the same (RFC 9110 section 5.3), and drops an empty
+// one: the generated parameter takes exactly one value.
+func joinIfNoneMatch(h http.Header) {
+	const name = "If-None-Match"
+	lines := slices.DeleteFunc(h.Values(name), func(v string) bool { return v == "" })
+	if len(lines) == 0 {
+		h.Del(name)
+		return
+	}
+	h.Set(name, strings.Join(lines, ", "))
 }
 
 func setArtHeaders(h http.Header) {
