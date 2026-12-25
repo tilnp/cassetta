@@ -39,12 +39,19 @@ type Service struct {
 	jobs   sync.WaitGroup // a change's job; Add only under mu, while not closed
 	kick   chan struct{}  // wakes EnsureRulesAtStartup's wait after a change
 
-	onChange func() // see OnChange
+	onChange func()                      // see OnChange
+	covers   func(context.Context) error // see ComputeCovers
+	closing  context.Context             // ends when Close begins
+	stop     context.CancelFunc
 }
 
 // NewService returns the timezone service.
 func NewService(store Store, lock Locker, log *slog.Logger) *Service {
-	return &Service{store: store, lock: lock, log: log, status: Status{State: StateIdle}, kick: make(chan struct{}, 1)}
+	closing, stop := context.WithCancel(context.Background())
+	return &Service{
+		store: store, lock: lock, log: log, status: Status{State: StateIdle}, kick: make(chan struct{}, 1),
+		closing: closing, stop: stop,
+	}
 }
 
 // invalidZone never quotes the name.
@@ -88,6 +95,7 @@ func (s *Service) set(ctx context.Context, value json.RawMessage, loc *time.Loca
 	}
 	s.log.InfoContext(ctx, "timezone rebuild", "listens", changed)
 	s.afterRebuild(ctx)
+	s.computeCovers(ctx)
 	if s.onChange != nil {
 		s.onChange()
 	}
@@ -97,6 +105,25 @@ func (s *Service) set(ctx context.Context, value json.RawMessage, loc *time.Loca
 // OnChange registers fn, called after each committed change of the zone: it wakes the sync scheduler, whose runs
 // follow the zone (ADR-0017). Register it before the service is used.
 func (s *Service) OnChange(fn func()) { s.onChange = fn }
+
+// ComputeCovers registers fn (art.Service.Recompute), called after each committed change of the zone, under the job lock: a
+// tie between covers goes to what was heard first in local time (ADR-0022). Close cancels it. Register it before the service
+// is used. A rebuild at startup (EnsureRules) doesn't call it: the startup computes the covers itself.
+func (s *Service) ComputeCovers(fn func(context.Context) error) { s.covers = fn }
+
+// computeCovers calls the registered function. A failure is only logged: the zone is changed, and the next job or start
+// computes the covers.
+func (s *Service) computeCovers(ctx context.Context) {
+	if s.covers == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(s.closing, cancel)()
+	if err := s.covers(ctx); err != nil {
+		s.log.WarnContext(ctx, "computing the covers after the timezone change failed", "err", err.Error())
+	}
+}
 
 // EnsureRules makes every local_ts follow this binary's rules for the configured zone (ADR-0014). Under the job lock
 // it compares the stored timezone_rules with domain/time.Fingerprint of the zone; when they are absent, don't decode

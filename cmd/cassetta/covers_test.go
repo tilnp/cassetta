@@ -90,6 +90,27 @@ func TestCoversAfterUpgrade(t *testing.T) {
 	}
 }
 
+// After a change of the timezone the covers are computed anew: a tie goes to what was heard first in local time (ADR-0022).
+func TestATimezoneChangeComputesTheCovers(t *testing.T) {
+	setServeEnv(t)
+	dir := v5DataDir(t)
+	t.Setenv("CASSETTA_DATA_DIR", dir)
+	addr, stderr, stop := startServe(t)
+	base := "http://" + addr
+	waitForReady(t, addr, stderr)
+	waitForLog(t, stderr, "covers computed")
+	cookie := login(t, base)
+	if r := call(t, http.MethodPut, base+"/api/settings/timezone", cookie, `{"timezone":"Asia/Kolkata"}`); r.status != 202 {
+		t.Fatalf("PUT timezone: %d %s", r.status, r.body)
+	}
+	waitUntil(t, "the covers", func() bool { return strings.Count(stderr.String(), "covers computed") == 2 })
+	stop()
+	if got := oneValue(t, `SELECT (SELECT value FROM settings WHERE key = 'covers_generation') =
+		(SELECT value FROM settings WHERE key = 'db_generation')`, dir); got != "1" {
+		t.Error("the covers are older than the statistics")
+	}
+}
+
 // serve makes the key that signs the covers' addresses at its first start and keeps it on the next (ADR-0022).
 func TestServeKeepsTheArtKey(t *testing.T) {
 	setServeEnv(t)

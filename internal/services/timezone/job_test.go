@@ -335,3 +335,58 @@ func TestOnChangeAfterACommittedChange(t *testing.T) {
 		t.Fatalf("%d calls: a failed change called the hook", n)
 	}
 }
+
+// A committed change computes the covers anew, as a tie goes to what was heard first in local time (ADR-0022): still under
+// the job lock, before the change is reported done. A failure of that is logged and leaves the change; a failed change
+// computes nothing.
+func TestAChangeComputesTheCovers(t *testing.T) {
+	f, log := jobFixture(t)
+	calls, fail := 0, error(nil)
+	f.svc.ComputeCovers(func(context.Context) error {
+		calls++
+		if _, err := f.lock.TryAcquire(); !errors.Is(err, errs.ErrBusy) {
+			t.Errorf("the job lock was free: %v", err)
+		}
+		f.wantLocalTS(t, "America/New_York")
+		if got := f.svc.Status(); got.State != StateRunning {
+			t.Errorf("reported %+v before the covers were done", got)
+		}
+		return fail
+	})
+	for range 2 {
+		if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+			t.Fatal(err)
+		}
+		f.svc.Wait()
+		if got := f.svc.Status(); got.State != StateOK {
+			t.Fatalf("Status = %+v, want ok", got)
+		}
+		fail = errors.New("disk full")
+	}
+	if calls != 2 || strings.Count(log.String(), "computing the covers after the timezone change failed") != 1 {
+		t.Fatalf("computed %d times, log %s", calls, log)
+	}
+	f.store.during = func() error { return errors.New("disk full") }
+	if err := f.svc.Set(t.Context(), "Europe/Ljubljana"); err == nil || calls != 2 {
+		t.Fatalf("a failed change: %v, computed %d times", err, calls)
+	}
+}
+
+// A shutdown doesn't wait for the covers: the next start computes them.
+func TestCloseEndsComputingTheCovers(t *testing.T) {
+	f, _ := jobFixture(t)
+	entered := make(chan struct{})
+	f.svc.ComputeCovers(func(ctx context.Context) error {
+		close(entered)
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	<-entered
+	f.svc.Close()
+	if got := f.svc.Status(); got.State != StateOK {
+		t.Fatalf("Status = %+v, want ok: the zone is changed", got)
+	}
+}

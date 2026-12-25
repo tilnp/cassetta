@@ -122,7 +122,7 @@ rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves
 Requests for one result at the same time share its read; each gets at most 55 s, and a 503 at once at a shutdown. An import or sync that changed listens ends by warming the all-time
 totals (`WarmTotals`; Apply joins in M11). Before setup every statistic is empty.
 
-**Covers** (`services/art`, ADR-0022): at the end of an import or sync, and at startup when `covers_generation` differs from
+**Covers** (`services/art`, ADR-0022): at the end of an import, a sync or a timezone change, and at startup when `covers_generation` differs from
 `db_generation`, `Recompute` works out which cover belongs to every album, track and artist, in one pass over the listens, and
 writes the differences. The charts' entries carry an address per cover, signed over kind, id and the cover's MBID, which
 itself is never sent. `Cover` answers `GET /api/art/{kind}/{id}`: the setting, the entity's current cover, the signature,
