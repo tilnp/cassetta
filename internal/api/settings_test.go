@@ -67,13 +67,13 @@ func getSettings(t *testing.T, h http.Handler, r *http.Request) (int, string) {
 func TestGetSettings(t *testing.T) {
 	h, store := settingsHandler(t)
 	req := func() *http.Request { return asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)) }
-	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("a fresh database: %d %s", code, body)
 	}
 	if _, err := store.CreateAccount(t.Context(), "rob", true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":"rob","timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"idle","zone":null}}`) {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":"rob","timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("after setup: %d %s", code, body)
 	}
 	if code, _ := getSettings(t, h, newReq(t, http.MethodGet, "/api/settings", nil)); code != 401 {
@@ -105,7 +105,7 @@ func TestSetTimezoneThroughTheAPI(t *testing.T) {
 	}
 	tz.Wait()
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"America/New_York","syncSchedule":{"enabled":true,"intervalHours":6},"timezoneRebuild":{"state":"ok","zone":"America/New_York"}}`) {
+	if !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"America/New_York","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"ok","zone":"America/New_York"}}`) {
 		t.Fatalf("settings after the change: %s", body)
 	}
 }
@@ -175,7 +175,7 @@ func TestSetGuestAccessThroughTheAPI(t *testing.T) {
 		t.Fatalf("PUT = %d %s", code, body)
 	}
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !strings.HasPrefix(body, `{"guestAccess":{"heatmap":true,"showMore":true,"timeframes":["last-7-days","day","all-time"]},`) {
+	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"showMore":true,"timeframes":["last-7-days","day","all-time"]},`) {
 		t.Fatalf("settings: %s", body)
 	}
 	if code, body := putGuestAccess(t, h, `{"timeframes":[],"heatmap":false,"showMore":false}`); code != 200 ||
@@ -206,7 +206,7 @@ func TestSetGuestAccessValidatesThroughTheAPI(t *testing.T) {
 		}
 	}
 	_, body := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !strings.HasPrefix(body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},`) {
+	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},`) {
 		t.Fatalf("an invalid change was stored: %s", body)
 	}
 }
@@ -346,5 +346,50 @@ func TestSettingsWhileARebuildEnds(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, `"timezone":"Europe/Ljubljana"`) ||
 		!strings.Contains(body, `"timezoneRebuild":{"state":"running","zone":"Asia/Tokyo"}`) {
 		t.Fatalf("got %d %s, want the old zone with the change still running", code, body)
+	}
+}
+
+// PUT /api/settings/cover-art stores the setting and answers it; a guest is a 401, a request without the CSRF header a 403,
+// a missing or wrong field a 400 that names it.
+func TestSetCoverArtThroughTheAPI(t *testing.T) {
+	h, _ := settingsHandler(t)
+	put := func(body string, admin, csrf bool) (int, string) {
+		t.Helper()
+		r := newReq(t, http.MethodPut, "/api/settings/cover-art", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if admin {
+			r = asAdminReq(r)
+		}
+		if csrf {
+			r.Header.Set(api.CSRFHeader, "1")
+		}
+		rec := serve(t, h, r)
+		validateResponse(t, r, rec)
+		return rec.Code, strings.TrimSpace(rec.Body.String())
+	}
+	stored := func() bool {
+		t.Helper()
+		_, body := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
+		return strings.Contains(body, `"coverArt":{"enabled":true}`)
+	}
+	if code, _ := put(`{"enabled":false}`, false, true); code != 401 || !stored() {
+		t.Errorf("a guest: %d, stored on: %v; want 401 and no change", code, stored())
+	}
+	if code, _ := put(`{"enabled":false}`, true, false); code != 403 || !stored() {
+		t.Errorf("without the CSRF header: %d, stored on: %v; want 403 and no change", code, stored())
+	}
+	for body, field := range map[string]string{
+		`{}`: `{"path":"/enabled","rule":"required"}`, `{"enabled":"no"}`: `{"path":"/enabled","rule":"type"}`,
+		`{"enabled":null}`: `"path":"/enabled"`,
+	} {
+		if code, resp := put(body, true, true); code != 400 || !strings.Contains(resp, field) || !stored() {
+			t.Errorf("%s: %d %s, want 400 with %s and no change", body, code, resp, field)
+		}
+	}
+	for _, on := range []bool{false, true} {
+		body := fmt.Sprintf(`{"enabled":%v}`, on)
+		if code, resp := put(body, true, true); code != 200 || resp != body || stored() != on {
+			t.Errorf("%s: %d %s, stored on: %v", body, code, resp, stored())
+		}
 	}
 }

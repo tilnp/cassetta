@@ -50,7 +50,7 @@ func TestReadOnAFreshDatabase(t *testing.T) {
 	}
 	want := settings.Settings{
 		Timezone: "Europe/Ljubljana", GuestAccess: settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true},
-		SyncSchedule: settings.SyncSchedule{Enabled: true, IntervalHours: 6},
+		SyncSchedule: settings.SyncSchedule{Enabled: true, IntervalHours: 6}, CoverArt: true,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Read = %+v, want %+v", got, want)

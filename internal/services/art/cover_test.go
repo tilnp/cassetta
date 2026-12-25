@@ -5,16 +5,19 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/caaclient"
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -260,5 +263,43 @@ func TestCoverSetsTheFilesTime(t *testing.T) {
 	}
 	if fi, err := os.Stat(path); err != nil || time.Since(fi.ModTime()) > time.Hour {
 		t.Errorf("the file's time: %v, %v; want now", fi.ModTime(), err)
+	}
+}
+
+// Switching covers off counts for the fetches that still wait for their turn too: from then on nothing is sent.
+func TestSwitchingOffEndsTheQueue(t *testing.T) {
+	f := newCoverFixture(t)
+	var ls []listen.Raw
+	for i := range 6 {
+		ls = append(ls, heard(int64(1000+i), "A", "T", fmt.Sprintf("R%d", i), mbidN(i)))
+	}
+	f.ingest(ls...)
+	f.recompute()
+	s, err := f.svc.signer(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := range 6 {
+		var id int64
+		if err := f.db.Read.QueryRowContext(t.Context(), `SELECT release_id FROM release_covers WHERE mbid = ?`, mbidN(i)).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		wg.Go(func() {
+			_, _ = f.svc.Cover(t.Context(), persistence.KindRelease, id, caaclient.Small, s.sign(persistence.KindRelease, id, mbidN(i)))
+		})
+	}
+	for queued := 0; queued < 5; time.Sleep(time.Millisecond) { // the first may be done already
+		f.svc.fetcher.mu.Lock()
+		queued = len(f.svc.fetcher.calls)
+		f.svc.fetcher.mu.Unlock()
+	}
+	if err := f.store.SetSetting(t.Context(), persistence.SettingCoverArt, json.RawMessage(`false`)); err != nil {
+		t.Fatal(err)
+	}
+	sent := f.archive.requests()
+	wg.Wait()
+	if got := f.archive.requests(); got != sent {
+		t.Errorf("%d requests after covers were switched off, %d before", got, sent)
 	}
 }

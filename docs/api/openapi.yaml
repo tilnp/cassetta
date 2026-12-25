@@ -369,6 +369,41 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/settings/cover-art:
+    put:
+      operationId: setCoverArt
+      tags: [settings]
+      summary: Switch covers on or off
+      description: |
+        Whether covers are fetched from the Cover Art Archive and shown, to guests and the admin (ADR-0022). Off, nothing is
+        sent to the archive, every chart entry's `cover` is null and every address of a cover is a 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoverArt"
+      responses:
+        "200":
+          description: The setting stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoverArt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/imports:
     post:
       operationId: startImport
@@ -1000,7 +1035,7 @@ components:
     Settings:
       type: object
       additionalProperties: false
-      required: [lbUsername, timezone, timezoneRebuild, guestAccess, syncSchedule]
+      required: [lbUsername, timezone, timezoneRebuild, guestAccess, syncSchedule, coverArt]
       properties:
         lbUsername:
           type: [string, "null"]
@@ -1014,6 +1049,16 @@ components:
           $ref: "#/components/schemas/GuestAccess"
         syncSchedule:
           $ref: "#/components/schemas/SyncSchedule"
+        coverArt:
+          $ref: "#/components/schemas/CoverArt"
+    CoverArt:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
+          description: Whether covers are fetched and shown (ADR-0022).
     SyncSchedule:
       type: object
       additionalProperties: false

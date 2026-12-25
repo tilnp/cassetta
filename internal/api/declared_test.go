@@ -18,6 +18,7 @@ var validBodies = map[string]string{
 	"PUT /api/settings/timezone":      `{"timezone":"UTC"}`,
 	"PUT /api/settings/guest-access":  `{"timeframes":["year"],"heatmap":false}`,
 	"PUT /api/settings/sync-schedule": `{"enabled":true,"intervalHours":6}`,
+	"PUT /api/settings/cover-art":     `{"enabled":false}`,
 	"POST /api/imports":               "PK\x03\x04 an upload is not validated",
 	"POST /api/syncs":                 `{"mode":"incremental"}`,
 }

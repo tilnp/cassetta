@@ -215,6 +215,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/cover-art": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch covers on or off
+         * @description Whether covers are fetched from the Cover Art Archive and shown, to guests and the admin (ADR-0022). Off, nothing is
+         *     sent to the archive, every chart entry's `cover` is null and every address of a cover is a 404.
+         */
+        put: operations["setCoverArt"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -530,6 +551,11 @@ export interface components {
             timezoneRebuild: components["schemas"]["TimezoneRebuild"];
             guestAccess: components["schemas"]["GuestAccess"];
             syncSchedule: components["schemas"]["SyncSchedule"];
+            coverArt: components["schemas"]["CoverArt"];
+        };
+        CoverArt: {
+            /** @description Whether covers are fetched and shown (ADR-0022). */
+            enabled: boolean;
         };
         SyncSchedule: {
             enabled: boolean;
@@ -1414,6 +1440,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncSchedule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    setCoverArt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverArt"];
+            };
+        };
+        responses: {
+            /** @description The setting stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverArt"];
                 };
             };
             400: components["responses"]["BadRequest"];

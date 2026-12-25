@@ -48,6 +48,7 @@ type Settings struct {
 	Timezone     string // the IANA zone of local_ts
 	GuestAccess  GuestAccess
 	SyncSchedule SyncSchedule
+	CoverArt     bool // whether covers are fetched and shown (ADR-0022)
 }
 
 // GuestAccess is what guests may see (ADR-0014 amendments 2026-12-13 and 2026-12-14).
@@ -96,6 +97,9 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	}
 	if !out.SyncSchedule.valid() {
 		return Settings{}, fmt.Errorf("settings: %s has an invalid interval", persistence.SettingSyncSchedule)
+	}
+	if out.CoverArt, err = s.readBool(ctx, persistence.SettingCoverArt); err != nil {
+		return Settings{}, err
 	}
 	return out, nil
 }
