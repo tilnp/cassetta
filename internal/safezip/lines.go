@@ -13,11 +13,12 @@ import (
 // one (the longest line seen in a ListenBrainz export is 2,754 bytes).
 var ErrLineTooLong = errors.New("safezip: a line over the length limit")
 
-// lineReader splits JSONL into lines in one fixed buffer: a line is at most maxLine bytes without its line break
+// lineReader splits JSONL into lines, with memory for the longest one so far: a line is at most maxLine bytes without its line break
 // (\n, or \r\n), else ErrLineTooLong. Blank lines (only spaces, tabs and CRs: JSON whitespace) are skipped. It is
-// reused for every entry of a pass, so its buffer is allocated once.
+// reused for every entry of a pass, so its buffers are too.
 type lineReader struct {
 	br      *bufio.Reader
+	long    []byte // a line that is longer than br's buffer
 	maxLine int
 	lines   int // lines read since the context was checked, blank ones included
 	read    int // their bytes
@@ -30,9 +31,11 @@ const (
 	cancelBytes = 256 << 10
 )
 
+// lineBuffer is the size of the reader's own buffer: far more than any real line.
+const lineBuffer = 64 << 10
+
 func newLineReader(maxLine int) *lineReader {
-	// Room for a line at the limit and its \r\n: a full buffer without a \n is over the limit.
-	return &lineReader{br: bufio.NewReaderSize(nil, maxLine+2), maxLine: maxLine}
+	return &lineReader{br: bufio.NewReaderSize(nil, min(maxLine+2, lineBuffer)), maxLine: maxLine}
 }
 
 // reset reads from r next.
@@ -49,11 +52,9 @@ func (l *lineReader) next(ctx context.Context) ([]byte, error) {
 			}
 			l.lines, l.read = 0, 0
 		}
-		raw, err := l.br.ReadSlice('\n')
+		raw, err := l.raw()
 		l.read += len(raw)
 		switch {
-		case errors.Is(err, bufio.ErrBufferFull):
-			return nil, ErrLineTooLong
 		case err != nil && !errors.Is(err, io.EOF):
 			return nil, err
 		case err != nil && len(raw) == 0:
@@ -70,6 +71,26 @@ func (l *lineReader) next(ctx context.Context) ([]byte, error) {
 			continue
 		}
 		return line, nil // after a last line without a \n, the next call gets io.EOF
+	}
+}
+
+// raw returns the next line with its line break; without one only together with an error, as bufio.Reader.ReadSlice. It gives up with
+// ErrLineTooLong once a line can't be within the limit, its \r\n included.
+func (l *lineReader) raw() ([]byte, error) {
+	part, err := l.br.ReadSlice('\n')
+	if !errors.Is(err, bufio.ErrBufferFull) {
+		return part, err
+	}
+	l.long = l.long[:0]
+	for {
+		if len(l.long)+len(part) > l.maxLine+2 {
+			return nil, ErrLineTooLong
+		}
+		l.long = append(l.long, part...)
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return l.long, err
+		}
+		part, err = l.br.ReadSlice('\n')
 	}
 }
 

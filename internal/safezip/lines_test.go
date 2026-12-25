@@ -116,3 +116,42 @@ func FuzzLineReader(f *testing.F) {
 		}
 	})
 }
+
+// The limit is exact past the reader's own buffer too, and the lines around a long one are whole.
+func TestLineReaderLongLines(t *testing.T) {
+	const limit = 3 * lineBuffer
+	for _, n := range []int{lineBuffer - 1, lineBuffer, lineBuffer + 1, 2 * lineBuffer, limit} {
+		long := strings.Repeat("x", n)
+		for _, end := range []string{"\n", "\r\n"} {
+			got, err := readLines(strings.NewReader("a"+end+long+end+"b"+end+long), limit)
+			if err != nil || !slices.Equal(got, []string{"a", long, "b", long}) {
+				t.Errorf("%d bytes and %q: %d lines, %v", n, end, len(got), err)
+			}
+		}
+	}
+	for _, end := range []string{"", "\n", "\r", "\r\n"} {
+		if _, err := readLines(strings.NewReader(strings.Repeat("x", limit+1)+end), limit); !errors.Is(err, ErrLineTooLong) {
+			t.Errorf("over the limit with %q: %v, want ErrLineTooLong", end, err)
+		}
+	}
+	broken := errors.New("broken")
+	in := io.MultiReader(strings.NewReader(strings.Repeat("x", 2*lineBuffer)), iotest.ErrReader(broken))
+	if _, err := readLines(in, limit); !errors.Is(err, broken) {
+		t.Errorf("a read error in a long line: %v", err)
+	}
+}
+
+// A high limit costs nothing until a line needs it: a backup's is 32 MiB (ADR-0019).
+func TestLineReaderMemory(t *testing.T) {
+	r := testing.Benchmark(func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := readLines(strings.NewReader("a\nb\n"), 32<<20); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	if got := r.AllocedBytesPerOp(); got > 2*lineBuffer {
+		t.Errorf("two short lines took %d bytes, want at most %d", got, 2*lineBuffer)
+	}
+}
