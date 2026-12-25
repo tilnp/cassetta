@@ -13,11 +13,10 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/lbexport"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
 var (
-	// errBadArchive is a zip this reader refuses: malformed, truncated, unsafe or unsupported.
-	errBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "archive"}}}
 	// errNotExport is a zip that is no ListenBrainz export: no user.json naming a valid username, within its limit.
 	errNotExport = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "export"}}}
 	// errUsernameMismatch is an export of another ListenBrainz user, uploaded without the confirmation: a problem
@@ -32,11 +31,11 @@ var (
 // the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun, at any point; errs.ErrBusy while
 // another upload is received or its import runs (the upload guard: one at a time), before the body is read;
 // errs.ErrSetupRequired without a current account; *errs.RateLimitedError past the upload rate limit, which every upload
-// that is read counts (ADR-0020); then the upload is streamed to a temp file (see receive); then the archive's
+// that is read counts (ADR-0020); then the upload is streamed to a temp file (uploads.Intake.Receive); then the archive's
 // structure is checked (a 400 "archive"), and its user.json (a 400 "export"); an export of another ListenBrainz
 // user than the account's needs confirmUsernameMismatch (else a 400 of the problem type username-mismatch naming
 // it, ADR-0006, ADR-0016). Only then is the global job lock taken, so a slow upload blocks no sync: while another
-// job holds it, Start waits up to LockWait (see acquire); errs.ErrBusy if it still runs then, and the upload's
+// job holds it, Start waits up to LockWait (uploads.Intake.Acquire); errs.ErrBusy if it still runs then, and the upload's
 // rate-limit token is given back. Under the lock the account must still be the one the upload was checked against
 // (else errs.ErrAccountChanged). Then the import is recorded as running and Start returns it, while the job (see run) imports
 // it in the background, without ctx's cancellation but with its values. The job holds the job lock and the upload
@@ -45,13 +44,13 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	if err := access.RequireAdmin(ctx); err != nil {
 		return Job{}, fmt.Errorf("importexport: %w", err)
 	}
-	if err := s.begin(); err != nil {
+	if err := s.uploads.Begin(); err != nil {
 		return Job{}, err
 	}
 	started := false
 	defer func() {
 		if !started {
-			s.end()
+			s.uploads.End()
 		}
 	}()
 	acct, err := s.currentAccount(ctx)
@@ -61,7 +60,7 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	if wait := s.uploads.Take(); wait > 0 {
 		return Job{}, &errs.RateLimitedError{RetryAfter: wait}
 	}
-	file, size, err := s.receive(ctx, body)
+	file, size, err := s.uploads.Receive(ctx, body)
 	if err != nil {
 		return Job{}, err
 	}
@@ -82,7 +81,7 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 	if !confirmUsernameMismatch && !account.SameUser(username, acct.LBUsername) {
 		return Job{}, errUsernameMismatch
 	}
-	release, err := s.acquire(ctx)
+	release, err := s.uploads.Acquire(ctx, s.lock)
 	if errors.Is(err, errs.ErrBusy) {
 		s.uploads.Refund() // the upload was fine, only the timing was not: the client sends it again
 	}
@@ -106,14 +105,14 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 		return Job{}, err
 	}
 	jctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	s.setRunning(id, cancel)
+	s.uploads.SetRunning(cancel)
 	started = true
 	s.opts.Logger.InfoContext(ctx, "import started", "job", id, "bytes", size)
 	go func() {
-		defer s.jobs.Done() // last: Wait and Close cover the warm-up too
+		defer s.uploads.Done() // last: Wait and Close cover the warm-up too
 		stored := func() bool {
-			defer s.free() // the next upload may start once the job has ended
-			defer s.clearRunning(id)
+			defer s.uploads.Free() // the next upload may start once the job has ended
+			defer s.uploads.ClearRunning()
 			defer cancel()
 			return s.run(jctx, job{id: id, account: acct.ID, file: file, archive: archive, release: release})
 		}()
@@ -122,36 +121,6 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 		}
 	}()
 	return Job{ID: id, AccountID: acct.ID, Status: StatusRunning, Bytes: size, CreatedAt: time.Unix(now.Unix(), 0)}, nil
-}
-
-// lockPoll is how often acquire tries the job lock again.
-const lockPoll = 100 * time.Millisecond
-
-// acquire takes the job lock, waiting up to LockWait while another job holds it: then errs.ErrBusy. A client that
-// goes away ends the wait with ctx's error, and Close with errs.ErrUnavailable.
-func (s *Service) acquire(ctx context.Context) (func() error, error) {
-	timeout := time.NewTimer(s.opts.LockWait)
-	defer timeout.Stop()
-	poll := time.NewTicker(lockPoll)
-	defer poll.Stop()
-	for {
-		release, err := s.lock.TryAcquire()
-		if !errors.Is(err, errs.ErrBusy) {
-			if err != nil {
-				return nil, fmt.Errorf("importexport: %w", err)
-			}
-			return release, nil
-		}
-		select {
-		case <-poll.C:
-		case <-timeout.C:
-			return nil, fmt.Errorf("importexport: the job lock stayed busy: %w", err)
-		case <-ctx.Done():
-			return nil, fmt.Errorf("importexport: waiting for the job lock: %w", ctx.Err())
-		case <-s.quit:
-			return nil, errClosing
-		}
-	}
 }
 
 // currentAccount is the account an import goes to; without one (before setup), errs.ErrSetupRequired.
@@ -168,9 +137,9 @@ func (s *Service) currentAccount(ctx context.Context) (persistence.Account, erro
 func openError(err error) error {
 	switch {
 	case errors.Is(err, lbexport.ErrNotZip):
-		return errors.Join(errNotZip, err)
+		return errors.Join(uploads.ErrNotZip, err)
 	case errors.Is(err, lbexport.ErrArchive):
-		return errors.Join(errBadArchive, err)
+		return errors.Join(uploads.ErrBadArchive, err)
 	default:
 		return err
 	}
@@ -183,7 +152,7 @@ func userError(err error) error {
 	case errors.Is(err, lbexport.ErrNotExport), errors.Is(err, lbexport.ErrTooLarge):
 		return errors.Join(errNotExport, err)
 	case errors.Is(err, lbexport.ErrArchive):
-		return errors.Join(errBadArchive, err)
+		return errors.Join(uploads.ErrBadArchive, err)
 	default:
 		return err
 	}
@@ -201,73 +170,11 @@ func (s *Service) Job(ctx context.Context, id int64) (Job, error) {
 	return jobOf(j), nil
 }
 
-// begin admits an upload and counts it in: errs.ErrUnavailable once Close has begun (the Add would race with
-// Close's Wait), errs.ErrBusy while another upload is received or its import runs. This upload guard, not the job
-// lock, covers the upload (ADR-0018): one at a time keeps one upload in TmpDir and one import's memory, and a slow
-// upload holds no job lock. free (or end, for a refused one) lets the next one in.
-func (s *Service) begin() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.closed {
-		return errClosing
-	}
-	if s.uploading {
-		return fmt.Errorf("importexport: another upload or import: %w", errs.ErrBusy)
-	}
-	s.uploading = true
-	s.jobs.Add(1)
-	return nil
-}
-
-// end releases the upload guard and counts the upload out once Start refused it.
-func (s *Service) end() {
-	s.free()
-	s.jobs.Done()
-}
-
-// free releases the upload guard: the next upload may start.
-func (s *Service) free() {
-	s.mu.Lock()
-	s.uploading = false
-	s.mu.Unlock()
-}
-
-// setRunning records the running job and how to interrupt it. Once Close has begun, which may have found no job
-// to cancel while Start still read its upload, the job is interrupted at once: it fails as interrupted.
-func (s *Service) setRunning(id int64, cancel context.CancelFunc) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.running, s.cancel = id, cancel
-	if s.closed {
-		cancel()
-	}
-}
-
-// clearRunning forgets job id, unless another job runs by now (none can before end).
-func (s *Service) clearRunning(id int64) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.running == id {
-		s.running, s.cancel = 0, nil
-	}
-}
-
 // Wait waits for a running import.
-func (s *Service) Wait() { s.jobs.Wait() }
+func (s *Service) Wait() { s.uploads.Wait() }
 
 // Close refuses every later import (errs.ErrUnavailable), interrupts a running one (it fails as interrupted: the
 // batches it stored stay, and importing the export again completes it, ADR-0006; one that has stored them all keeps its
 // outcome, see run), ends an upload being received and a wait for the job lock (errs.ErrUnavailable) and waits for them.
 // serve calls it when the HTTP shutdown begins, and again before it closes the database: a second call only waits.
-func (s *Service) Close() {
-	s.mu.Lock()
-	if !s.closed {
-		close(s.quit)
-	}
-	s.closed = true
-	if s.cancel != nil {
-		s.cancel()
-	}
-	s.mu.Unlock()
-	s.jobs.Wait()
-}
+func (s *Service) Close() { s.uploads.Close() }

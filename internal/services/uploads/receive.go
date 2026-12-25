@@ -1,4 +1,4 @@
-package importexport
+package uploads
 
 import (
 	"context"
@@ -8,39 +8,38 @@ import (
 	"os"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
-	"github.com/tilnp/cassetta/internal/lbexport"
+	"github.com/tilnp/cassetta/internal/safezip"
 )
-
-// tempPattern names an upload in TmpDir; CleanUp removes what matches it at startup.
-const tempPattern = "import-*.zip"
 
 // Fixed validation errors: they name the rule, never the upload.
 var (
-	errNotZip  = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "zip"}}}
-	errBadRead = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "read"}}}
+	ErrNotZip = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "zip"}}}
+	// ErrBadArchive is a zip its reader refuses: malformed, truncated, unsafe or unsupported.
+	ErrBadArchive = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "archive"}}}
+	errBadRead    = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "read"}}}
 )
 
-// receive streams the upload to a new file in TmpDir (0600, the directory 0700) and returns it open for reading,
+// Receive streams the upload to a new file in Dir (0600, the directory 0700) and returns it open for reading,
 // with its size. The magic bytes are checked first, so nothing that isn't a zip is written (ADR-0018); then at
-// most MaxUploadBytes are accepted in all (errs.ErrTooLarge past it, also when the body's own cap says so). The
+// most MaxBytes are accepted in all (errs.ErrTooLarge past it, also when the body's own cap says so). The
 // body is never held in memory. Close ends it with errs.ErrUnavailable (see untilClose). On any failure no file is left.
-func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size int64, err error) {
-	body, stop := s.untilClose(body)
+func (in *Intake) Receive(ctx context.Context, body io.Reader) (_ *os.File, size int64, err error) {
+	body, stop := in.untilClose(body)
 	defer stop()
 	// Not io.ReadFull: its io.ErrUnexpectedEOF for a complete body under 4 bytes is also net/http's for one cut off.
 	head, err := io.ReadAll(io.LimitReader(body, 4))
 	if err != nil {
 		return nil, 0, readError(ctx, err)
 	}
-	if !lbexport.HasMagic(head) { // a shorter body has none
-		return nil, 0, errNotZip
+	if !safezip.HasMagic(head) { // a shorter body has none
+		return nil, 0, ErrNotZip
 	}
-	if err := os.MkdirAll(s.opts.TmpDir, 0o700); err != nil {
-		return nil, 0, fmt.Errorf("importexport: create the temp directory: %w", err)
+	if err := os.MkdirAll(in.opts.Dir, 0o700); err != nil {
+		return nil, 0, fmt.Errorf("uploads: create the temp directory: %w", err)
 	}
-	f, err := os.CreateTemp(s.opts.TmpDir, tempPattern)
+	f, err := os.CreateTemp(in.opts.Dir, in.opts.Pattern)
 	if err != nil {
-		return nil, 0, fmt.Errorf("importexport: create the temp file: %w", err)
+		return nil, 0, fmt.Errorf("uploads: create the temp file: %w", err)
 	}
 	defer func() {
 		if err != nil {
@@ -49,16 +48,16 @@ func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size
 		}
 	}()
 	if _, err := f.Write(head); err != nil {
-		return nil, 0, fmt.Errorf("importexport: write the temp file: %w", err)
+		return nil, 0, fmt.Errorf("uploads: write the temp file: %w", err)
 	}
 	// One byte past the cap tells an upload at the cap from one over it.
-	n, err := io.Copy(onlyWriter{f}, io.LimitReader(onlyReader{body}, s.opts.MaxUploadBytes-int64(len(head))+1))
+	n, err := io.Copy(onlyWriter{f}, io.LimitReader(onlyReader{body}, in.opts.MaxBytes-int64(len(head))+1))
 	size = int64(len(head)) + n
 	switch {
-	case errors.Is(err, errs.ErrTooLarge), err == nil && size > s.opts.MaxUploadBytes:
-		return nil, 0, fmt.Errorf("importexport: the upload is over its cap: %w", errs.ErrTooLarge)
+	case errors.Is(err, errs.ErrTooLarge), err == nil && size > in.opts.MaxBytes:
+		return nil, 0, fmt.Errorf("uploads: the upload is over its cap: %w", errs.ErrTooLarge)
 	case errors.Is(err, errWrite):
-		return nil, 0, fmt.Errorf("importexport: write the temp file: %w", err)
+		return nil, 0, fmt.Errorf("uploads: write the temp file: %w", err)
 	case err != nil:
 		return nil, 0, readError(ctx, err)
 	}
@@ -66,7 +65,7 @@ func (s *Service) receive(ctx context.Context, body io.Reader) (_ *os.File, size
 }
 
 // readError is a body that couldn't be read: a 400, unless the client hung up, which its request's canceled context
-// says (ADR-0025), or the service is closing (errs.ErrUnavailable, a 503). A read past its deadline (the api's idle or absolute upload timeout) is a 400 even then: net/http
+// says (ADR-0025), or the intake is closing (errs.ErrUnavailable, a 503). A read past its deadline (the api's idle or absolute upload timeout) is a 400 even then: net/http
 // cancels the context for it too, but the client is still there to be told. The read error itself is dropped: its
 // text may hold anything.
 func readError(ctx context.Context, err error) error {
@@ -77,7 +76,7 @@ func readError(ctx context.Context, err error) error {
 		return errBadRead
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return fmt.Errorf("importexport: the upload stopped: %w", ctxErr)
+		return fmt.Errorf("uploads: the upload stopped: %w", ctxErr)
 	}
 	return errBadRead
 }
@@ -88,26 +87,26 @@ type interruptible interface{ Interrupt() }
 // untilClose reads body until Close begins: from then on every read fails with errs.ErrUnavailable, also one that waits
 // for the client if body is interruptible, so an upload of up to an hour never holds up a shutdown. The caller calls
 // stop when it is done with body, which is not touched after that.
-func (s *Service) untilClose(body io.Reader) (r io.Reader, stop func()) {
+func (in *Intake) untilClose(body io.Reader) (r io.Reader, stop func()) {
 	b, ok := body.(interruptible)
 	if !ok {
-		return closingReader{r: body, quit: s.quit}, func() {}
+		return closingReader{r: body, quit: in.quit}, func() {}
 	}
 	done, ended := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(ended)
 		select {
-		case <-s.quit:
+		case <-in.quit:
 			b.Interrupt()
 		case <-done:
 			select {
-			case <-s.quit: // both were ready: the body still has to be told, or its client holds the answer up
+			case <-in.quit: // both were ready: the body still has to be told, or its client holds the answer up
 				b.Interrupt()
 			default:
 			}
 		}
 	}()
-	return closingReader{r: body, quit: s.quit}, func() {
+	return closingReader{r: body, quit: in.quit}, func() {
 		close(done)
 		<-ended
 	}
@@ -139,10 +138,10 @@ func (c closingReader) closing() bool {
 	}
 }
 
-var errClosing = fmt.Errorf("importexport: shutting down: %w", errs.ErrUnavailable)
+var errClosing = fmt.Errorf("uploads: shutting down: %w", errs.ErrUnavailable)
 
 // errWrite marks a failed write to the temp file, so io.Copy's error tells the file from the body.
-var errWrite = errors.New("importexport: write failed")
+var errWrite = errors.New("uploads: write failed")
 
 // onlyWriter hides the file's ReadFrom, so io.Copy reads the body through its own buffer and every write error is
 // the file's (marked errWrite).

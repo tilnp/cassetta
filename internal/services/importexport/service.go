@@ -6,14 +6,13 @@ package importexport
 import (
 	"context"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/lbexport"
 	"github.com/tilnp/cassetta/internal/persistence"
-	"github.com/tilnp/cassetta/internal/ratelimit"
 	"github.com/tilnp/cassetta/internal/services/ingest"
+	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
 // Store is what an import reads and writes besides the listens.
@@ -31,9 +30,10 @@ type Ingester interface {
 }
 
 // Locker is the global job lock (joblock.Lock).
-type Locker interface {
-	TryAcquire() (release func() error, err error)
-}
+type Locker = uploads.Locker
+
+// tempPattern names an upload in TmpDir; CleanUp removes what matches it at startup.
+const tempPattern = "import-*.zip"
 
 // Options configure the import. Zero values take the defaults (DefaultOptions) except TmpDir, which is required.
 type Options struct {
@@ -43,8 +43,7 @@ type Options struct {
 	MaxMalformed   int64         // malformed lines after which an import fails
 	BatchSize      int           // listens per IngestBatch
 	MaxBatchBytes  int           // a batch is stored once its listens hold about this many bytes decoded
-	RateBurst      int           // uploads at once before the rate limit (ADR-0020)
-	RateEvery      time.Duration // the rate limit's refill: one upload per RateEvery
+	Gate           *uploads.Gate // lets one upload in at a time, a restore's too; nil: the import's own
 	LockWait       time.Duration // how long a received and checked upload waits for a busy job lock
 	Covers         Coverer       // computes the covers at the end of an import; nil: none
 	Warmer         Warmer        // re-warms the all-time totals after an import that stored listens; nil: none
@@ -64,19 +63,20 @@ type Coverer interface {
 
 // Defaults (ADR-0018, ADR-0020; docs/history/m5-export-import.md).
 const (
-	DefaultMaxUploadBytes = 1 << 30
+	DefaultMaxUploadBytes = uploads.DefaultMaxBytes
 	DefaultMaxMalformed   = 1_000
 	DefaultBatchSize      = 1_000
 	DefaultMaxBatchBytes  = 8 << 20 // bounds a batch of long lines: 1,000 of 1 MiB would be 1 GiB
-	DefaultRateBurst      = 5
-	DefaultRateEvery      = 10 * time.Minute
-	DefaultLockWait       = 20 * time.Second // a job that ends within it refuses no upload; below a proxy's 60 s
+	DefaultLockWait       = uploads.DefaultLockWait
 )
 
 // withDefaults fills the zero options.
 func (o Options) withDefaults() Options {
 	if o.MaxUploadBytes == 0 {
 		o.MaxUploadBytes = DefaultMaxUploadBytes
+	}
+	if o.LockWait == 0 {
+		o.LockWait = DefaultLockWait
 	}
 	if o.Limits == (lbexport.Limits{}) {
 		o.Limits = lbexport.DefaultLimits()
@@ -89,15 +89,6 @@ func (o Options) withDefaults() Options {
 	}
 	if o.MaxBatchBytes == 0 {
 		o.MaxBatchBytes = DefaultMaxBatchBytes
-	}
-	if o.RateBurst == 0 {
-		o.RateBurst = DefaultRateBurst
-	}
-	if o.RateEvery == 0 {
-		o.RateEvery = DefaultRateEvery
-	}
-	if o.LockWait == 0 {
-		o.LockWait = DefaultLockWait
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -114,25 +105,18 @@ type Service struct {
 	ingester Ingester
 	lock     Locker
 	opts     Options
-	uploads  *ratelimit.Bucket // every upload that is read takes a token (ADR-0020)
+	uploads  *uploads.Intake // the upload guard, the uploads and the running job
 
 	finishTimeout time.Duration // the finishTimeout constant; a test shortens it
-
-	quit      chan struct{} // closed when Close begins: an upload and a wait for the job lock end
-	mu        sync.Mutex
-	closed    bool               // Close has begun: no import starts
-	uploading bool               // the upload guard: an upload is received or checked, or its import runs
-	jobs      sync.WaitGroup     // Start's work and its job; Add only under mu, while not closed
-	running   int64              // the running job's id; 0 when none runs
-	cancel    context.CancelFunc // interrupts the running job
 }
 
 // NewService returns the import service.
 func NewService(store Store, ingester Ingester, lock Locker, opts Options) *Service {
 	opts = opts.withDefaults()
 	return &Service{
-		store: store, ingester: ingester, lock: lock, opts: opts,
-		uploads: ratelimit.New(opts.RateBurst, opts.RateEvery, opts.Now), quit: make(chan struct{}),
-		finishTimeout: finishTimeout,
+		store: store, ingester: ingester, lock: lock, opts: opts, finishTimeout: finishTimeout,
+		uploads: uploads.NewIntake(uploads.Options{
+			Dir: opts.TmpDir, Pattern: tempPattern, MaxBytes: opts.MaxUploadBytes, LockWait: opts.LockWait, Gate: opts.Gate, Now: opts.Now,
+		}),
 	}
 }

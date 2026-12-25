@@ -154,13 +154,13 @@ func (s *Service) warm(id int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), warmTimeout)
 	defer cancel()
 	select {
-	case <-s.quit:
+	case <-s.uploads.Closing():
 		return
 	default:
 	}
 	go func() { // Close interrupts it; the goroutine ends with the warm-up
 		select {
-		case <-s.quit:
+		case <-s.uploads.Closing():
 			cancel()
 		case <-ctx.Done():
 		}
