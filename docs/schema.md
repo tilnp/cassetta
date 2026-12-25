@@ -3,8 +3,9 @@
 The target schema, designed up front so later features don't need a redesign. Migration `00001_init.sql` (M3,
 `internal/persistence/sqlite/migrations`) creates the iteration-1 tables below and `00002_import_progress.sql` (M5)
 adds `import_jobs.total`, `00004_stale_entities.sql` adds `stale_entities` and `00005_artist_indexes.sql` the indexes on
-the columns that name an artist; later iterations add theirs in new migrations. The migrations are the source of truth
-and this page explains them; the later-iteration tables are still the plan. Reasons are in the ADRs referenced per table.
+the columns that name an artist, `00006_covers.sql` (M12) the three cover tables; later iterations add theirs in new
+migrations. The migrations are the source of truth and this page explains them; the later-iteration tables are still the
+plan. Reasons are in the ADRs referenced per table.
 
 Conventions:
 - Times are unix seconds (UTC) unless named `local_ts`. JSON columns are `TEXT` holding JSON. JSON that is part of a
@@ -85,7 +86,7 @@ CREATE TABLE entity_mbids (
   mbid       TEXT    NOT NULL,                   -- by kind: artist (its credit_artists.mbid, lent by mb_artists),
                                                  -- release-group (the submitter's release_group_mbid), recording
                                                  -- (recording_mbid); only canonical MBIDs (lowercase UUIDs)
-  is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),  -- unused until cover art (M12)
+  is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),  -- unused
   PRIMARY KEY (kind, entity_id, mbid)
 ) WITHOUT ROWID;
 CREATE INDEX entity_mbids_mbid ON entity_mbids(kind, mbid);
@@ -168,8 +169,12 @@ CREATE TABLE settings (                              -- timezone, timezone_rules
                                                      -- kinds guests may use), guest_heatmap (ADR-0014: whether
                                                      -- guests see plays per day), guest_show_more (ADR-0012:
                                                      -- guests' top lists go to 25, not 10), sync_schedule ({enabled,
-                                                     -- intervalHours}), admin_credential (ADR-0015: SHA-256 of
-                                                     -- the configured hash), theme, separators, never-split list,
+                                                     -- intervalHours}), cover_art (ADR-0022: on or off), art_key
+                                                     -- (ADR-0022: signs cover addresses; never logged, sent or
+                                                     -- backed up), covers_generation (ADR-0022: the db_generation
+                                                     -- the cover tables were computed at),
+                                                     -- admin_credential (ADR-0015: SHA-256 of the configured
+                                                     -- hash), theme, separators, never-split list,
                                                      -- key_version, db_generation (ADR-0013: bumped by
                                                      -- stats-changing writes only), …
   value TEXT NOT NULL                                -- JSON. Never the LB username (that is accounts).
@@ -247,6 +252,22 @@ CREATE TABLE stale_entities (                        -- 00004: the work queue of
   entity_id INTEGER NOT NULL,                        -- listens, recounted once at the end of the job; empty when no
   PRIMARY KEY (what, entity_id)                      -- job runs. No FK: the entity may be gone by then
 ) WITHOUT ROWID;
+
+-- 00006 (M12), ADR-0022: which cover belongs to what. Derived from the listens, recomputed as a whole. No row: no cover.
+CREATE TABLE release_covers (
+  release_id INTEGER PRIMARY KEY REFERENCES releases ON DELETE CASCADE,
+  mbid       TEXT    NOT NULL                        -- the caa_release_mbid most of its listens carry; canonical
+);
+CREATE TABLE track_covers (                          -- its most-played shown album that has a cover
+  track_id   INTEGER PRIMARY KEY REFERENCES tracks ON DELETE CASCADE,
+  release_id INTEGER NOT NULL REFERENCES release_covers ON DELETE CASCADE
+);
+CREATE INDEX track_covers_release ON track_covers(release_id);
+CREATE TABLE artist_covers (                         -- their own most-played shown album that has a cover
+  artist_id  INTEGER PRIMARY KEY REFERENCES artists ON DELETE CASCADE,
+  release_id INTEGER NOT NULL REFERENCES release_covers ON DELETE CASCADE
+);
+CREATE INDEX artist_covers_release ON artist_covers(release_id);
 ```
 
 ## Later iterations
@@ -283,12 +304,10 @@ CREATE TABLE track_release_rules (
   PRIMARY KEY (track_id, from_release_id)
 );
 
--- Iteration 2 (M12) / 3: art, pins, suggestions, themes. Each entity reference also stores a *_ref JSON column
--- (entity_ref, or a_ref / b_ref for pairs) so a rebuild can re-resolve it (ADR-0028).
+-- Iteration 2 (M11: images, the admin's own choice of a cover) / 3: art, pins, suggestions, themes. Each entity
+-- reference also stores a *_ref JSON column (entity_ref, or a_ref / b_ref for pairs) so a rebuild can re-resolve it (ADR-0028).
 CREATE TABLE images (kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL, source TEXT NOT NULL,
                      mbid TEXT, PRIMARY KEY (kind, entity_id));
-CREATE TABLE image_cache (key TEXT PRIMARY KEY, path TEXT NOT NULL, bytes INTEGER NOT NULL, fetched_at INTEGER NOT NULL,
-                          last_accessed INTEGER NOT NULL);
 CREATE TABLE home_pins (slot INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL);
 CREATE TABLE suggestion_dismissals (kind TEXT NOT NULL, a_id INTEGER NOT NULL, b_id INTEGER NOT NULL,
                                     a_ref TEXT NOT NULL, b_ref TEXT NOT NULL, PRIMARY KEY (kind, a_id, b_id));
@@ -312,9 +331,11 @@ CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
 - Keys are unique per scope and point at existing entities; `entity_mbids` has no orphans.
 - No orphaned entities: every track, release and credit is used by a listen of some account, and every artist by a
   credit, a release, a track or a key scope (a key scoped under it after a merge still routes its listens)
-  (ADR-0016, ADR-0017). From M11/M12: images, home pins, suggestion dismissals and
+  (ADR-0016, ADR-0017). From M11: images, home pins, suggestion dismissals and
   track release rules point only at existing entities.
 - Credit JSON columns are in canonical form (re-serializing changes nothing).
+- A cover's MBID is canonical (a lowercase UUID), and the album a track or an artist takes its cover from is shown, as is
+  its album artist (ADR-0022).
 - `excluded` bit 2 matches the visibility of the listen's track, release and credit artists.
 - `settings.timezone` names an IANA zone by its canonical name (`domain/time.LoadZone`: not `""`, `Local`,
   `localtime`, `posixrules`, `posix/…`, `right/…` or a path such as `Europe/./Berlin`), and `local_ts` equals

@@ -1,6 +1,7 @@
 # 0028. Edits survive rebuilds
 
-- **Status:** Accepted (the rebuild command lands with the changes engine, M11)
+- **Status:** Accepted (the rebuild command lands with the changes engine, M11); amended 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-cover-art))
 - **Date:** 2026-12-04
 
 ## Context
@@ -38,3 +39,10 @@ at rows that no longer exist after a rebuild.
 
 - Changes carry more data than ids alone.
 - A key-rule change is a version bump + rebuild, never an in-place migration of keys.
+
+## Amendment (2026-12-25): cover art
+
+Owner decisions at the start of M12 (ADR-0022). Which cover belongs to an album, a track or an artist is derived from the listens. A
+rebuild recomputes it and makes a new key for the cover addresses, so an address from before the rebuild can't show another
+entity's cover. Incremental equals rebuilt holds for the cover tables too. The admin's own choice of a cover (`images`, with its
+`entity_ref`) comes with M11.

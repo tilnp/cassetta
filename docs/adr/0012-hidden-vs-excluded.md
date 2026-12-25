@@ -5,7 +5,8 @@
   [Amendment](#amendment-2026-12-13-what-a-guest-sees-besides-entities) and
   [Amendment](#amendment-2026-12-13-where-a-guest-sees-statistics)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-overview-redesign)) and 2026-12-20 (see
-  [Amendment](#amendment-2026-12-20-the-day-timeframes-and-single-days))
+  [Amendment](#amendment-2026-12-20-the-day-timeframes-and-single-days)) and 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-cover-art-for-guests))
 - **Date:** 2026-12-04
 
 ## Context
@@ -156,3 +157,17 @@ same day: the first version took the owner's "day view" for a per-day page and n
   the month minus the last 30 days is 1 December. With the heatmap on, a guest sees each day's plays anyway.
 - **Accepted limit:** the owner accepts this; the allowed periods stay as they are, with no mitigation. The guest
   access settings get a short hint that says so.
+
+## Amendment (2026-12-25): cover art for guests
+
+Owner decisions at the start of M12 (ADR-0022).
+
+- **A guest gets a cover only for what they may see.** The cover of a hidden or excluded album, track or artist, or of an album or a
+  track filed under a hidden artist, is a 404 for a guest, the same as for an address that was never valid. The admin gets it.
+- **A hidden album never stands in.** The cover of a track or an artist never comes from a hidden or excluded album, or from one
+  filed under a hidden artist, for the admin either: one choice serves both roles (ADR-0013's cache stays role-free).
+- **The release's MBID is never sent**, to anyone: it could be looked up and name a hidden featured artist.
+- **Accepted limit: what is printed on a cover.** A visible album's cover can show the name or face of a hidden featured artist.
+  Cassetta can't tell. The admin can hide the album or switch covers off.
+- **Accepted limit: a day in the browser.** A cover a guest already loaded can stay in that browser for up to a day after it was
+  hidden.
