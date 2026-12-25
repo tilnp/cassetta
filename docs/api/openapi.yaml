@@ -37,6 +37,8 @@ tags:
     description: Syncing listens from ListenBrainz (ADR-0017).
   - name: stats
     description: Statistics of the current account for a timeframe (ADR-0013, ADR-0014), for guests and the admin.
+  - name: art
+    description: Cover art (ADR-0022), for guests and the admin.
 paths:
   /livez:
     get:
@@ -767,6 +769,94 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/art/{kind}/{id}:
+    get:
+      operationId: getCover
+      tags: [art]
+      summary: An entity's cover
+      description: |
+        The cover of a release, a track or an artist as a JPEG (ADR-0022), at an address the charts gave out: `sig` signs the
+        kind, the id and the cover, so an entity whose cover changes gets another address. The signature is no permission: a
+        guest gets a 404 for whatever is hidden from them, however they got the address (ADR-0012).
+
+        404 is every "no cover now": a wrong signature, an entity without a cover or hidden from guests, covers switched off,
+        the archive busy or down. A cover that isn't stored yet is fetched, which takes up to 10 seconds. 503 only when the
+        server stops meanwhile.
+      security: [{}, {session: []}]
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          description: What the entity is.
+          schema:
+            type: string
+            enum: [release, track, artist]
+        - name: id
+          in: path
+          required: true
+          description: The entity's id.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: size
+          in: query
+          required: true
+          description: At most 250 pixels a side (small) or 500 (large).
+          schema:
+            type: string
+            enum: [small, large]
+        - name: sig
+          in: query
+          required: true
+          description: The address's signature. A malformed one is a wrong one, a 404.
+          schema:
+            type: string
+            maxLength: 64
+          example: 3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The `ETag` of a cover the client has.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The cover.
+          headers:
+            Cache-Control:
+              description: The browser keeps it for a day, then asks again.
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The client's cover is still the entity's cover.
+          headers:
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+            ETag:
+              required: true
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":

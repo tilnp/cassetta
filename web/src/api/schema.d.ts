@@ -459,6 +459,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/art/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An entity's cover
+         * @description The cover of a release, a track or an artist as a JPEG (ADR-0022), at an address the charts gave out: `sig` signs the
+         *     kind, the id and the cover, so an entity whose cover changes gets another address. The signature is no permission: a
+         *     guest gets a 404 for whatever is hidden from them, however they got the address (ADR-0012).
+         *
+         *     404 is every "no cover now": a wrong signature, an entity without a cover or hidden from guests, covers switched off,
+         *     the archive busy or down. A cover that isn't stored yet is fetched, which takes up to 10 seconds. 503 only when the
+         *     server stops meanwhile.
+         */
+        get: operations["getCover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1839,6 +1865,58 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getCover: {
+        parameters: {
+            query: {
+                /** @description At most 250 pixels a side (small) or 500 (large). */
+                size: "small" | "large";
+                /**
+                 * @description The address's signature. A malformed one is a wrong one, a 404.
+                 * @example 3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+                 */
+                sig: string;
+            };
+            header?: {
+                /** @description The `ETag` of a cover the client has. */
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description What the entity is. */
+                kind: "release" | "track" | "artist";
+                /** @description The entity's id. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cover. */
+            200: {
+                headers: {
+                    /** @description The browser keeps it for a day, then asks again. */
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The client's cover is still the entity's cover. */
+            304: {
+                headers: {
+                    "Cache-Control": string;
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
