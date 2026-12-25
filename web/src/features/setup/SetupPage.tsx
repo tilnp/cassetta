@@ -28,13 +28,13 @@ function usernameError(rule: string | undefined): string | undefined {
 }
 
 // SetupPage names the account (ADR-0015), or restores a backup that names it (ADR-0019).
-export function SetupPage({ pollMs = 1000 }: { pollMs?: number }) {
+export function SetupPage() {
   const status = useSetupStatus();
   const run = useRunSetup();
   const navigate = useNavigate();
   const [name, setName] = useState("");
 
-  const restoring = useRestore(pollMs).data?.status === "running";
+  const restoring = useRestore().data?.status === "running";
 
   if (status.data?.complete && !run.isPending) return <Navigate to="/" replace />;
 
@@ -95,7 +95,7 @@ export function SetupPage({ pollMs = 1000 }: { pollMs?: number }) {
             Moving from another server, or back to an earlier version? Upload its backup instead: it
             brings the account, the listens and the settings.
           </p>
-          <RestoreStatus pollMs={pollMs} />
+          <RestoreStatus />
           {!restoring && <RestoreForm replacing={false} />}
         </div>
       </Card>
