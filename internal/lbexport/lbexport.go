@@ -7,10 +7,10 @@ package lbexport
 
 import (
 	"archive/zip"
-	"bytes"
-	"errors"
-	"fmt"
 	"io"
+	"strings"
+
+	"github.com/tilnp/cassetta/internal/safezip"
 )
 
 // Limits bound what reading an export may cost. The defaults stay far above a real export (ADR-0018 amendment:
@@ -32,69 +32,58 @@ func DefaultLimits() Limits {
 	}
 }
 
-// Errors. Wrapped errors add a fixed reason for the log, never input.
+// Errors of the archive's reader (safezip). Wrapped errors add a fixed reason for the log, never input.
 var (
-	// ErrNotZip: the data doesn't start with a zip local file header (the magic bytes PK\x03\x04).
-	ErrNotZip = errors.New("lbexport: not a zip archive")
-	// ErrArchive: a zip this reader refuses: malformed, truncated, unsafe or unsupported.
-	ErrArchive = errors.New("lbexport: an invalid or unsupported zip archive")
+	ErrNotZip      = safezip.ErrNotZip
+	ErrArchive     = safezip.ErrArchive
+	ErrNested      = safezip.ErrNested
+	ErrTooLarge    = safezip.ErrTooLarge
+	ErrLineTooLong = safezip.ErrLineTooLong
 )
 
-// magic is the signature of a zip local file header, which every non-empty archive starts with.
-var magic = []byte("PK\x03\x04")
-
 // HasMagic reports whether b starts with the zip magic bytes.
-func HasMagic(b []byte) bool { return bytes.HasPrefix(b, magic) }
+func HasMagic(b []byte) bool { return safezip.HasMagic(b) }
+
+// The entries read (ADR-0018); every other entry is ignored, never opened. The month files are found by walking
+// listens/, not by assuming a name pattern (ADR-0006).
+const (
+	userEntry     = "user.json"
+	listensPrefix = "listens/"
+	listensSuffix = ".jsonl"
+)
+
+func isListens(name string) bool {
+	return strings.HasPrefix(name, listensPrefix) && strings.HasSuffix(name, listensSuffix)
+}
 
 // Archive is an opened export.
 type Archive struct {
-	src     *source
-	zr      *zip.Reader
-	limits  Limits
-	user    *zip.File   // user.json; nil when the archive has none
-	listens []*zip.File // listens/**/*.jsonl, in archive order
+	zip         *safezip.Archive
+	maxUserJSON int64
+	user        *zip.File   // user.json; nil when the archive has none
+	listens     []*zip.File // listens/**/*.jsonl, in archive order
 }
 
-// Open checks the archive's structure and entry names and returns it for reading. Before archive/zip parses
-// anything, the central directory is scanned (see scanDirectory), so the entry and directory limits hold for any
-// input. No entry's data is read. A read error of r is returned as such, never as ErrArchive (see source).
+// Open checks the archive's structure and entry names (safezip.Open) and returns it for reading. No entry's data is read. A
+// read error of r is returned as such, never as ErrArchive.
 func Open(r io.ReaderAt, size int64, limits Limits) (*Archive, error) {
-	src := &source{r: r, size: size}
-	a, err := open(src, size, limits)
-	if err != nil {
-		return nil, src.blame(err)
-	}
-	return a, nil
-}
-
-func open(r *source, size int64, limits Limits) (*Archive, error) {
-	head := make([]byte, len(magic))
-	if size < int64(len(magic)) {
-		return nil, ErrNotZip
-	}
-	if _, err := r.ReadAt(head, 0); err != nil {
-		return nil, fmt.Errorf("%w: read the header", ErrArchive)
-	}
-	if !HasMagic(head) {
-		return nil, ErrNotZip
-	}
-	directoryOffset, err := scanDirectory(r, size, limits)
+	z, err := safezip.Open(r, size, safezip.Limits{
+		MaxEntries: limits.MaxEntries, MaxDirectoryBytes: limits.MaxDirectoryBytes, MaxEntryBytes: limits.MaxEntryBytes,
+		MaxTotalBytes: limits.MaxTotalBytes, MaxLineBytes: limits.MaxLineBytes,
+	}, func(name string) bool { return name == userEntry || isListens(name) })
 	if err != nil {
 		return nil, err
 	}
-	zr, err := zip.NewReader(r, size)
-	if err != nil {
-		return nil, fmt.Errorf("%w: archive/zip refused it", ErrArchive) // its text may quote a name
-	}
-	a := &Archive{src: r, zr: zr, limits: limits}
-	if err := a.selectEntries(); err != nil {
-		return nil, err
-	}
-	if err := a.checkData(directoryOffset); err != nil {
-		return nil, err
+	a := &Archive{zip: z, maxUserJSON: limits.MaxUserJSONBytes}
+	for _, f := range z.Files() {
+		if f.Name == userEntry {
+			a.user = f
+		} else {
+			a.listens = append(a.listens, f)
+		}
 	}
 	return a, nil
 }
 
 // Entries is the number of entries in the archive.
-func (a *Archive) Entries() int { return len(a.zr.File) }
+func (a *Archive) Entries() int { return a.zip.Entries() }

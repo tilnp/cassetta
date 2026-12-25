@@ -13,10 +13,10 @@ func (a *Archive) ListenEntries() []string {
 
 // ReadListenEntries reads every listen entry whole in one pass, through the bounded reader.
 func (a *Archive) ReadListenEntries() ([][]byte, error) {
-	p := a.newPass()
+	p := a.zip.NewPass()
 	var out [][]byte
 	for _, f := range a.listens {
-		rc, err := p.open(f)
+		rc, err := p.Open(f)
 		if err != nil {
 			return out, err
 		}

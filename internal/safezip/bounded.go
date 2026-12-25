@@ -1,4 +1,4 @@
-package lbexport
+package safezip
 
 import (
 	"archive/zip"
@@ -8,23 +8,25 @@ import (
 )
 
 // ErrTooLarge means more uncompressed bytes than a limit allows, counted while reading (ADR-0018).
-var ErrTooLarge = errors.New("lbexport: over an uncompressed size limit")
+var ErrTooLarge = errors.New("safezip: over an uncompressed size limit")
 
-// pass is one read through the archive: the total limit counts every byte read in it.
-type pass struct {
+// Pass is one read through the archive: the total limit counts every byte read in it.
+type Pass struct {
 	limits Limits
 	total  int64 // uncompressed bytes read so far
+	lines  *lineReader
 }
 
-func (a *Archive) newPass() *pass { return &pass{limits: a.limits} }
+// NewPass begins a pass.
+func (a *Archive) NewPass() *Pass { return &Pass{limits: a.limits} }
 
-// open opens an entry for reading: its uncompressed bytes count against the entry's limit and the pass's total.
-func (p *pass) open(f *zip.File) (io.ReadCloser, error) {
-	return p.openLimited(f, p.limits.MaxEntryBytes)
+// Open opens an entry for reading: its uncompressed bytes count against the entry's limit and the pass's total.
+func (p *Pass) Open(f *zip.File) (io.ReadCloser, error) {
+	return p.OpenLimited(f, p.limits.MaxEntryBytes)
 }
 
-// openLimited is open with another per-entry limit.
-func (p *pass) openLimited(f *zip.File, entryMax int64) (io.ReadCloser, error) {
+// OpenLimited is Open with another per-entry limit.
+func (p *Pass) OpenLimited(f *zip.File, entryMax int64) (io.ReadCloser, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return nil, fmt.Errorf("%w: an entry can't be opened", ErrArchive) // a bad local header, an unknown method
@@ -36,7 +38,7 @@ func (p *pass) openLimited(f *zip.File, entryMax int64) (io.ReadCloser, error) {
 // ErrTooLarge past the entry's or the pass's limit. It reads at most one byte past a limit.
 type bounded struct {
 	rc   io.ReadCloser
-	p    *pass
+	p    *Pass
 	left int64 // bytes the entry may still yield
 }
 

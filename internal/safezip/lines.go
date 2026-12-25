@@ -1,6 +1,7 @@
-package lbexport
+package safezip
 
 import (
+	"archive/zip"
 	"bufio"
 	"bytes"
 	"context"
@@ -8,9 +9,9 @@ import (
 	"io"
 )
 
-// ErrLineTooLong means a JSONL line longer than the limit (ADR-0018). It fails the import: no ListenBrainz export
-// has one (the longest line seen is 2,754 bytes).
-var ErrLineTooLong = errors.New("lbexport: a line over the length limit")
+// ErrLineTooLong means a JSONL line longer than the limit (ADR-0018). It fails the read: no real file has
+// one (the longest line seen in a ListenBrainz export is 2,754 bytes).
+var ErrLineTooLong = errors.New("safezip: a line over the length limit")
 
 // lineReader splits JSONL into lines in one fixed buffer: a line is at most maxLine bytes without its line break
 // (\n, or \r\n), else ErrLineTooLong. Blank lines (only spaces, tabs and CRs: JSON whitespace) are skipped. It is
@@ -21,6 +22,13 @@ type lineReader struct {
 	lines   int // lines read since the context was checked, blank ones included
 	read    int // their bytes
 }
+
+// cancelEvery and cancelBytes are how many lines, blank ones included, and how many bytes of them are read at most between
+// checks of the context: a line of the longest length can take as long to decode as thousands of others.
+const (
+	cancelEvery = 256
+	cancelBytes = 256 << 10
+)
 
 func newLineReader(maxLine int) *lineReader {
 	// Room for a line at the limit and its \r\n: a full buffer without a \n is over the limit.
@@ -62,5 +70,42 @@ func (l *lineReader) next(ctx context.Context) ([]byte, error) {
 			continue
 		}
 		return line, nil // after a last line without a \n, the next call gets io.EOF
+	}
+}
+
+// EachLine calls fn with every non-blank line of an entry, within the limits: uncompressed bytes per entry and in the pass,
+// and the line length. A line is valid only during its call. It stops at the first error: fn's, ctx's, or one of
+// ErrTooLarge, ErrLineTooLong, ErrNested and ErrArchive.
+func (p *Pass) EachLine(ctx context.Context, f *zip.File, fn func(line []byte) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	rc, err := p.Open(f)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rc.Close() }()
+	if p.lines == nil {
+		p.lines = newLineReader(p.limits.MaxLineBytes)
+	}
+	p.lines.reset(rc)
+	head, err := p.lines.br.Peek(len(magic))
+	if err != nil && !errors.Is(err, io.EOF) { // a shorter entry is no zip
+		return err
+	}
+	if HasMagic(head) {
+		return ErrNested
+	}
+	for {
+		line, err := p.lines.next(ctx)
+		if errors.Is(err, io.EOF) {
+			return ctx.Err() // canceled during the last lines: the caller must not take the entry as complete
+		}
+		if err != nil {
+			return err
+		}
+		if err := fn(line); err != nil {
+			return err
+		}
 	}
 }
