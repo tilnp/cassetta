@@ -35,6 +35,8 @@ tags:
     description: Importing a ListenBrainz export (ADR-0018).
   - name: syncs
     description: Syncing listens from ListenBrainz (ADR-0017).
+  - name: backup
+    description: Backing Cassetta up (ADR-0019).
   - name: stats
     description: Statistics of the current account for a timeframe (ADR-0013, ADR-0014), for guests and the admin.
   - name: art
@@ -400,6 +402,39 @@ paths:
           $ref: "#/components/responses/ContentTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/backup:
+    get:
+      operationId: getBackup
+      tags: [backup]
+      summary: Download a backup
+      description: |
+        A zip (ADR-0019) of one state of the database: the accounts, the listens as they were received, the admin's settings and
+        the finished syncs. It holds no session, password or key. It is written while it is sent, so its size isn't known
+        before, and a failure after its first bytes breaks the connection off: such a file is refused by a restore. A client that takes
+        nothing for 60 s, or isn't done after an hour, is cut off too. One backup is downloaded at a time (409). HEAD
+        answers as GET would, without making a backup.
+      responses:
+        "200":
+          description: The backup.
+          headers:
+            Content-Disposition:
+              description: The file's name, with the time in UTC.
+              required: true
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
