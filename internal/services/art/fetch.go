@@ -1,10 +1,12 @@
 package art
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -19,6 +21,14 @@ const (
 	maxRunning = 4                      // fetches at once
 	startEvery = 500 * time.Millisecond // 2 fetches start per second
 	fetchLimit = 30 * time.Second       // one fetch, its redirects included
+)
+
+// How gently the archive is asked after it failed (ADR-0022).
+const (
+	busyPause   = 5 * time.Minute  // after a 429 or 503 that names no time
+	failPause   = 5 * time.Minute  // after maxFailures in a row
+	maxFailures = 5                // in a row; one more after the pause pauses again
+	failedFor   = 10 * time.Minute // a cover that couldn't be fetched isn't tried again for as long
 )
 
 // errNoneNow means there is no cover to show now, whatever the reason: the archive has none, is slow or down, or too many
@@ -47,6 +57,10 @@ type fetcher struct {
 	calls   map[string]*call // by coverName
 	waiting int              // requests
 	next    time.Time        // when the next fetch may start
+
+	pausedUntil time.Time            // no fetch starts before
+	failures    int                  // in a row
+	failed      map[string]time.Time // by coverName: when to try it again
 }
 
 // call is a fetch and what came of it, readable once done is closed.
@@ -60,7 +74,7 @@ func newFetcher(archive Archive, files *files, log *slog.Logger, now func() time
 	ctx, cancel := context.WithCancel(context.Background())
 	return &fetcher{
 		archive: archive, files: files, log: log, now: now, slots: make(chan struct{}, maxRunning),
-		ctx: ctx, cancel: cancel, calls: map[string]*call{},
+		ctx: ctx, cancel: cancel, calls: map[string]*call{}, failed: map[string]time.Time{},
 	}
 }
 
@@ -73,6 +87,9 @@ func (f *fetcher) close() {
 // get fetches a cover that isn't stored, or joins the fetch that already does. The error is errNoneNow, or ctx's when the
 // caller left.
 func (f *fetcher) get(ctx context.Context, mbid string, size caaclient.Size) ([]byte, error) {
+	if f.files.missing(mbid) {
+		return nil, errNoneNow
+	}
 	c, err := f.join(mbid, size)
 	if err != nil {
 		return nil, err
@@ -104,7 +121,7 @@ func (f *fetcher) join(mbid string, size caaclient.Size) (*call, error) {
 	key := coverName(mbid, size)
 	c, ok := f.calls[key]
 	if !ok {
-		if len(f.calls) >= maxWaiting {
+		if now := f.now(); len(f.calls) >= maxWaiting || now.Before(f.pausedUntil) || now.Before(f.failed[key]) {
 			return nil, errNoneNow
 		}
 		c = &call{done: make(chan struct{})}
@@ -126,6 +143,7 @@ func (f *fetcher) fetch(mbid string, size caaclient.Size) (data []byte, err erro
 	defer func() {
 		if v := recover(); v != nil { // logged without its value, which may quote the archive's answer (ADR-0020)
 			f.log.Error("fetching a cover panicked", "panic", fmt.Sprintf("%T", v), "stack", string(debug.Stack()))
+			f.failure(coverName(mbid, size))
 			data, err = nil, errNoneNow
 		}
 	}()
@@ -145,34 +163,81 @@ func (f *fetcher) fetch(mbid string, size caaclient.Size) (data []byte, err erro
 	ctx, cancel := context.WithTimeout(f.ctx, fetchLimit)
 	defer cancel()
 	data, err = f.archive.Front(ctx, mbid, size)
+	var busy *caaclient.BusyError
 	switch {
 	case err == nil:
+		f.success()
 		if err := f.files.put(mbid, size, data); err != nil {
 			f.log.Warn("a cover could not be stored", "err", err.Error())
 		}
 		return data, nil
 	case errors.Is(err, caaclient.ErrNoCover):
+		f.success()
 		if err := f.files.setMissing(mbid); err != nil {
 			f.log.Warn("a missing cover could not be noted", "err", err.Error())
 		}
-	case f.ctx.Err() == nil:
+	case f.ctx.Err() != nil: // closed
+	case errors.As(err, &busy):
+		f.pause(cmp.Or(min(busy.RetryAfter, caaclient.MaxRetryAfter), busyPause))
+	default:
 		f.log.Warn("a cover could not be fetched", "err", err.Error())
+		f.failure(coverName(mbid, size))
 	}
 	return nil, errNoneNow
 }
 
-// turn waits until the next fetch may start; false when the fetcher was closed.
+// success notes that the archive answered as it should: with a cover, or that it has none.
+func (f *fetcher) success() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failures = 0
+}
+
+// failure notes that a cover couldn't be fetched, and pauses after the fifth in a row.
+func (f *fetcher) failure(key string) {
+	f.mu.Lock()
+	now := f.now()
+	maps.DeleteFunc(f.failed, func(_ string, again time.Time) bool { return !now.Before(again) })
+	f.failed[key] = now.Add(failedFor)
+	f.failures++
+	down := f.failures >= maxFailures
+	f.mu.Unlock()
+	if down {
+		f.pause(failPause)
+	}
+}
+
+// pause lets no fetch start for a while: those still waiting for their turn are given up. A longer pause isn't shortened.
+func (f *fetcher) pause(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	until := f.now().Add(d)
+	if !until.After(f.pausedUntil) {
+		return
+	}
+	f.pausedUntil = until
+	f.log.Warn("fetching covers is paused", "seconds", int64(d.Seconds()))
+}
+
+// turn waits until the next fetch may start; false when the fetcher was closed or pauses.
 func (f *fetcher) turn() bool {
 	f.mu.Lock()
-	wait := max(0, f.next.Sub(f.now()))
-	f.next = f.now().Add(wait + startEvery)
+	now := f.now()
+	if now.Before(f.pausedUntil) { // it takes no turn from a fetch after the pause
+		f.mu.Unlock()
+		return false
+	}
+	wait := max(0, f.next.Sub(now))
+	f.next = now.Add(wait + startEvery)
 	f.mu.Unlock()
 	t := time.NewTimer(wait)
 	defer t.Stop()
 	select {
 	case <-t.C:
-		return f.ctx.Err() == nil
 	case <-f.ctx.Done():
 		return false
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.ctx.Err() == nil && !f.now().Before(f.pausedUntil)
 }
