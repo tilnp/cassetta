@@ -11,6 +11,7 @@ import (
 var fuzzLimits = backupfile.Limits{
 	MaxZipBytes: 1 << 20, MaxEntries: 8, MaxDirectoryBytes: 4 << 10, MaxEntryBytes: 32 << 10, MaxTotalBytes: 64 << 10,
 	MaxLineBytes: 1 << 10, MaxManifestBytes: 4 << 10, MaxAccounts: 2,
+	MaxShortLineBytes: 1 << 10, MaxListElements: 100,
 }
 
 // FuzzReadBackup feeds any bytes to the reader (ADR-0019, ADR-0023): never a panic, never more than the limits, and what it

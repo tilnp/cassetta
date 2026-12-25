@@ -4,10 +4,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -228,24 +232,114 @@ func TestReader(t *testing.T) {
 func TestReaderLimits(t *testing.T) {
 	bomb := build(t, valid(strings.Repeat(listenLine, 5000)), unchanged)
 	long := build(t, valid(`{"artistName":"`+strings.Repeat("a", 2000)+`"}`+"\n"), unchanged)
+	lists := func(n int) []byte { // n elements in all, 3 bytes each: decoded they take many times as much
+		return build(t, valid(`{"artistNames":["",""],"mapping":{"artistMbids":[""],"artists":[{}`+strings.Repeat(",{}", n-4)+`]}}`+"\n"), unchanged)
+	}
+	longName := build(t, append([]file{{"accounts.ndjson", `{"username":"` + strings.Repeat("a", 2000) + `"}` + "\n"}}, valid(listenLine)[1:]...), unchanged)
 	twoAccounts := build(t, append([]file{{"accounts.ndjson", accountLine + accountLine}}, valid(listenLine)[1:]...), unchanged)
 	for name, tc := range map[string]struct {
 		zip  []byte
 		edit func(l *backupfile.Limits)
 		want error
 	}{
-		"one file":     {bomb, func(l *backupfile.Limits) { l.MaxEntryBytes = 100_000 }, backupfile.ErrTooLarge},
-		"all unpacked": {bomb, func(l *backupfile.Limits) { l.MaxTotalBytes = 100_000 }, backupfile.ErrTooLarge},
-		"one line":     {long, func(l *backupfile.Limits) { l.MaxLineBytes = 1000 }, backupfile.ErrLineTooLong},
-		"the manifest": {bomb, func(l *backupfile.Limits) { l.MaxManifestBytes = 100 }, backupfile.ErrTooLarge},
-		"the accounts": {twoAccounts, func(l *backupfile.Limits) { l.MaxAccounts = 1 }, backupfile.ErrTooLarge},
-		"the entries":  {bomb, func(l *backupfile.Limits) { l.MaxEntries = 4 }, safezip.ErrArchive},
+		"one file":             {bomb, func(l *backupfile.Limits) { l.MaxEntryBytes = 100_000 }, backupfile.ErrTooLarge},
+		"all unpacked":         {bomb, func(l *backupfile.Limits) { l.MaxTotalBytes = 100_000 }, backupfile.ErrTooLarge},
+		"one line":             {long, func(l *backupfile.Limits) { l.MaxLineBytes = 1000 }, backupfile.ErrLineTooLong},
+		"the manifest":         {bomb, func(l *backupfile.Limits) { l.MaxManifestBytes = 100 }, backupfile.ErrTooLarge},
+		"the accounts":         {twoAccounts, func(l *backupfile.Limits) { l.MaxAccounts = 1 }, backupfile.ErrTooLarge},
+		"a long account":       {longName, func(l *backupfile.Limits) { l.MaxShortLineBytes = 1000 }, backupfile.ErrTooLarge},
+		"the lists":            {lists(1001), func(l *backupfile.Limits) { l.MaxListElements = 1000 }, backupfile.ErrTooLarge},
+		"the lists by default": {lists(400_001), func(*backupfile.Limits) {}, backupfile.ErrTooLarge},
+		"the entries":          {bomb, func(l *backupfile.Limits) { l.MaxEntries = 4 }, safezip.ErrArchive},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := readAll(t, tc.zip, limits(tc.edit)); !errors.Is(err, tc.want) {
 				t.Errorf("err = %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestReaderLimitsAreExact: what is just within the limits of a record is read.
+func TestReaderLimitsAreExact(t *testing.T) {
+	line := `{"artistNames":["",""],"mapping":{"artistMbids":["a"],"artists":[{"name":"b"}` + strings.Repeat(`,{"name":""}`, 996) + `]}}`
+	account := strings.TrimSpace(accountLine)
+	b := build(t, valid(line+"\n"), unchanged)
+	if err := readAll(t, b, limits(func(l *backupfile.Limits) { l.MaxListElements, l.MaxShortLineBytes = 1000, len(account) })); err != nil {
+		t.Errorf("at the limits: %v", err)
+	}
+	if err := readAll(t, b, limits(func(l *backupfile.Limits) { l.MaxListElements = 999 })); !errors.Is(err, backupfile.ErrTooLarge) {
+		t.Errorf("one element more: %v, want ErrTooLarge", err)
+	}
+	if err := readAll(t, b, limits(func(l *backupfile.Limits) { l.MaxShortLineBytes = len(account) - 1 })); !errors.Is(err, backupfile.ErrTooLarge) {
+		t.Errorf("one byte more: %v, want ErrTooLarge", err)
+	}
+}
+
+// withoutZip64End replaces the zip64 end records, which Go's writer adds for an entry of 4 GiB or more, by a plain one: the entry's own
+// record still gives its size.
+func withoutZip64End(b []byte) []byte {
+	const end64, locator, end = 56, 20, 22
+	at := len(b) - end64 - locator - end
+	le := binary.LittleEndian
+	if at < 0 || le.Uint32(b[at:]) != 0x06064b50 {
+		return b
+	}
+	out := slices.Clone(b[:at])
+	out = le.AppendUint32(out, 0x06054b50)
+	out = append(out, 0, 0, 0, 0)
+	out = append(out, b[at+24:at+26]...) // the number of entries, twice
+	out = append(out, b[at+32:at+34]...)
+	out = append(out, b[at+40:at+44]...) // the directory's size and offset
+	out = append(out, b[at+48:at+52]...)
+	return append(out, 0, 0)
+}
+
+// TestOpenRefusesClaimedSizes: a manifest that claims more than the limits is refused before anything is unpacked or its sizes are
+// added up, also when the zip claims the same.
+func TestOpenRefusesClaimedSizes(t *testing.T) {
+	claim := func(sizes ...int64) []byte {
+		var buf bytes.Buffer
+		z := zip.NewWriter(&buf)
+		files := valid("")
+		m := backupfile.Manifest{Format: backupfile.Format, Version: backupfile.Version}
+		for i, f := range files[:3] {
+			sizes = slices.Insert(sizes, i, int64(len(f.data)))
+		}
+		for i, n := range sizes {
+			name, data := fmt.Sprintf("listens/%06d.ndjson", i-2), ""
+			if i < 3 {
+				name, data = files[i].name, files[i].data
+			}
+			w, err := z.CreateRaw(&zip.FileHeader{Name: name, Method: zip.Store, CompressedSize64: uint64(len(data)), UncompressedSize64: uint64(n)}) //nolint:gosec // the test's sizes
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = io.WriteString(w, data)
+			m.Files = append(m.Files, backupfile.File{Name: name, Bytes: n})
+		}
+		w, err1 := z.Create("manifest.json")
+		data, err2 := json.Marshal(m)
+		if err := errors.Join(err1, err2); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write(data)
+		if err := z.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return withoutZip64End(buf.Bytes())
+	}
+	for name, sizes := range map[string][]int64{
+		"one file":         {512<<20 + 1},
+		"all together":     slices.Repeat([]int64{512 << 20}, 17),
+		"a sum that wraps": slices.Repeat([]int64{1 << 62}, 4),
+	} {
+		if _, err := open(claim(sizes...), backupfile.DefaultLimits()); !errors.Is(err, backupfile.ErrTooLarge) {
+			t.Errorf("%s: %v, want ErrTooLarge", name, err)
+		}
+	}
+	if _, err := open(claim(512<<20), backupfile.DefaultLimits()); err != nil {
+		t.Errorf("at the limit: %v", err)
 	}
 }
 

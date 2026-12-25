@@ -102,7 +102,13 @@ func (a *Archive) match(byName map[string]*zip.File) error {
 	if len(a.manifest.Files) < len(fixedFiles) || len(a.manifest.Files) != len(byName)-1 {
 		return fmt.Errorf("%w: missing or extra files", ErrInvalid)
 	}
+	var total int64
 	for i, m := range a.manifest.Files {
+		// Before anybody adds the sizes up. The records are at most as many as the bytes.
+		if m.Bytes > a.limits.MaxEntryBytes || total > a.limits.MaxTotalBytes-m.Bytes {
+			return fmt.Errorf("%w: the sizes it gives", ErrTooLarge)
+		}
+		total += max(0, m.Bytes)
 		f := byName[m.Name]
 		if m.Name != fileName(i) || f == nil {
 			return fmt.Errorf("%w: missing or unknown files", ErrInvalid)
@@ -184,7 +190,9 @@ func (a *Archive) readFile(ctx context.Context, p *safezip.Pass, i int, fn func(
 		got.Bytes += int64(len(line)) + 1
 		_, _ = sum.Write(line) // never fails
 		_, _ = sum.Write([]byte{'\n'})
-		handlerErr = fn(line)
+		if handlerErr = a.limits.checkRecord(i, line); handlerErr == nil {
+			handlerErr = fn(line)
+		}
 		return handlerErr
 	})
 	if handlerErr != nil {

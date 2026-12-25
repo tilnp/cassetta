@@ -71,7 +71,8 @@ can change them.
 
 **Limits**, fixed constants like the import's (ADR-0018): 1 GiB for the zip, 8 GiB unpacked, 512 MiB per file, 32 MiB per line (a sync can
 store a mapping larger than the import's 1 MiB line). The unpacked total is twice the import's, since the largest import could otherwise make a
-backup that can't be restored. Making a backup stops with an error at the same limits, so a finished one can always be restored. For the same
+backup that can't be restored. Two limits bound what one record takes in memory, whatever its line's size: 400,000 elements in all lists of a listen
+(an import's line of 1 MiB can't hold more), and 64 KiB for any other record. The sizes a manifest claims are held to the limits before they are added up. Making a backup stops with an error at the same limits, so a finished one can always be restored. For the same
 reason there is none without a current account (`setup-required`) or with a damaged setting.
 
 **Making one.** One read transaction gives a consistent state while Cassetta runs, and the zip is streamed as it is read: no stop, no job lock, no
