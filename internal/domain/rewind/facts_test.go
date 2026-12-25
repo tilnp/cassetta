@@ -233,7 +233,10 @@ func recountFacts(cat Catalog, kind timeframe.Kind, plays []Play, news []First, 
 		if i > 0 && plays[i].At-plays[i-1].At >= 1800 {
 			start = i
 		}
-		if secs := plays[i].At - plays[start].At + min(plays[i].DurationMS/1000, 1800); i == 0 || secs > f.Session.Seconds {
+		if i+1 < len(plays) && plays[i+1].At-plays[i].At < 1800 {
+			continue // not over yet
+		}
+		if secs := plays[i].At - plays[start].At + min(plays[i].DurationMS/1000, 1800); f.Session.Plays == 0 || secs > f.Session.Seconds {
 			f.Session = Session{Start: plays[start].At, Seconds: secs, Plays: int64(i - start + 1)}
 		}
 	}
@@ -292,6 +295,8 @@ func TestSessionsApart(t *testing.T) {
 	}{
 		{"half an hour", []Play{play(0), play(1800)}, Session{Start: 0, Seconds: 60, Plays: 1}},
 		{"a second less", []Play{play(0), play(1799)}, Session{Start: 0, Seconds: 1859, Plays: 2}},
+		{"a long track is skipped", []Play{{At: 0, Track: 1, Credit: 1, DurationMS: 1_500_000}, play(300), play(480), play(660)}, Session{Start: 0, Seconds: 720, Plays: 4}},
+		{"a longer one than that", []Play{{At: 0, Track: 1, Credit: 1, DurationMS: 1_500_000}, play(300), play(9000), play(10_000)}, Session{Start: 9000, Seconds: 1060, Plays: 2}},
 		{"the second is longer", []Play{play(0), play(9000), play(9100)}, Session{Start: 9000, Seconds: 160, Plays: 2}},
 	} {
 		if got := facts(Catalog{}, timeframe.Week, tc.plays, nil, nil).Session; got != tc.want {
