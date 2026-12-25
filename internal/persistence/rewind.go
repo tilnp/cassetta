@@ -15,6 +15,7 @@ type RewindStore interface {
 
 // RewindTx reads a snapshot.
 type RewindTx interface {
+	GenerationReader
 	// Catalog is every credit's artists, and the hidden entities (ADR-0012).
 	Catalog(ctx context.Context) (rewind.Catalog, error)
 	// EachPlay calls fn with each of the range's counted listens in the order they were heard: by local_ts, then
