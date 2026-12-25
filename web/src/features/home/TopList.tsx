@@ -115,7 +115,7 @@ const ROW_ART = "size-[var(--row-art,2.5rem)] rounded-sm";
 // Cover is an entry's art (docs/design.md, Cover art): its initials, and over them in the same box its cover, when it has
 // one and once it is loaded.
 function Cover({ row, updatedAt, lead }: { row: Row; updatedAt: number; lead?: boolean }) {
-  const src = lead ? undefined : row.cover?.small;
+  const src = lead ? row.cover?.large : row.cover?.small;
   return (
     <span
       aria-hidden="true"

@@ -297,8 +297,8 @@ labelled), its first column sticky.
   so nothing shifts; one that isn't square is cropped to the box. A cover that can't be shown leaves the initials, without
   a message, and is tried again when the list next refreshes. It has no text of its own: the name is beside it.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
-  feature tile at the top of the card: a **square** cover as wide as its column (a big picture: the placeholder until
-  M12) with the name
+  feature tile at the top of the card: a **square** cover as wide as its column (a big picture: the cover's 500 px size, a
+  row's is the 250 px one) with the name
   (20 px 600, `on-art`), the sub-line and the plays (13 px, `on-art` at 85 %) over its bottom, on a dark gradient
   (owner, 2026-12-15, layout A): `art-shade` at 72 % under the text, fading to transparent over the 40 px above it, so the text
   keeps a contrast of at least 4.5 : 1 over any art, a white cover included (measured, e2e `home.spec.ts`). The

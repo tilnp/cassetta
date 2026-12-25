@@ -487,4 +487,30 @@ describe("covers (ADR-0022)", () => {
     });
     expect(first.querySelector("img")).toHaveClass("opacity-0");
   });
+
+  it("shows the lead tile's large cover under its text", async () => {
+    server.use(
+      http.get("/api/stats/top-artists", () =>
+        HttpResponse.json({
+          timeframe: tf,
+          total: 2,
+          artists: [1, 2].map((id) => ({
+            ...artist(id),
+            cover: { small: `/s/${String(id)}`, large: `/l/${String(id)}` },
+          })),
+        }),
+      ),
+    );
+    renderAt("/", <TopList kind="artists" timeframe={month} />);
+    const region = card("Top artists");
+    await within(region).findByText("Artist 1");
+    const [lead, row] = within(region).getAllByRole("listitem");
+    const img = lead?.querySelector("[data-lead-art] img");
+    expect(img).toHaveAttribute("src", "/l/1");
+    expect(img).toHaveClass("object-cover", "size-full");
+    const text = lead?.querySelector("[data-lead-text]");
+    if (!img || !text) throw new Error("no lead tile");
+    expect(img.compareDocumentPosition(text)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(row?.querySelector("img")).toHaveAttribute("src", "/s/2");
+  });
 });

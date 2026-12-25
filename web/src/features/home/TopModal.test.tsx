@@ -7,7 +7,7 @@ import type { Schemas } from "../../api/client";
 import { AppRoutes } from "../../AppRoutes";
 import { problem, useCharts, useViewer } from "../../test/handlers";
 import { expectFullWidthArt } from "../../test/lead";
-import { renderAt } from "../../test/render";
+import { renderAt, resetTab, showTab } from "../../test/render";
 import { server } from "../../test/server";
 import { shownText } from "../../test/text";
 
@@ -248,5 +248,35 @@ describe("TopModal", () => {
     renderOverview("/?timeframe=last-30-days&top=artists");
     await screen.findByRole("dialog");
     expect(await within(dialog()).findByText("No plays in this timeframe.")).toBeInTheDocument();
+  });
+
+  it("shows covers, the lead tile's a large one, and tries a failed one again after a refresh", async () => {
+    server.use(
+      http.get("/api/stats/top-tracks", ({ request }) => {
+        const limit = Number(new URL(request.url).searchParams.get("limit"));
+        const tracks = Array.from({ length: limit }, (_, i) => ({
+          ...artist(i + 1),
+          name: `Song ${String(i + 1)}`,
+          artist: { id: 1, name: "Solo" },
+          credit: [],
+          cover: { small: `/s/${String(i + 1)}`, large: `/l/${String(i + 1)}` },
+        }));
+        return HttpResponse.json({ timeframe: tf, total: 25, tracks });
+      }),
+    );
+    renderOverview("/?timeframe=last-30-days&top=tracks");
+    await screen.findByRole("dialog");
+    await within(dialog()).findByText("Song 25");
+    const covers = () => [...dialog().querySelectorAll("img")].map((i) => i.getAttribute("src"));
+    const all = ["/l/1", ...Array.from({ length: 24 }, (_, i) => `/s/${String(i + 2)}`)];
+    expect(covers()).toEqual(all);
+    for (const img of [...dialog().querySelectorAll("img")].slice(0, 2)) fireEvent.error(img);
+    expect(covers()).toEqual(all.slice(2));
+    showTab(false);
+    showTab(true);
+    await waitFor(() => {
+      expect(covers()).toEqual(all);
+    });
+    resetTab();
   });
 });
