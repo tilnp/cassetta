@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -130,14 +131,30 @@ func (r *rewindTx) eachPair(ctx context.Context, query string, fn func(a, b int6
 	return rows.Err()
 }
 
-// Describe is what a top list says of each of the entities.
+// Describe is what a top list says of each of the entities. They are read in chunks: a statement has a limited number of variables.
 func (r *rewindTx) Describe(ctx context.Context, kind persistence.Kind, sr persistence.StatsRange, ids []int64) (map[int64]persistence.ChartEntry, error) {
-	if len(ids) == 0 {
-		return map[int64]persistence.ChartEntry{}, nil
+	out := make(map[int64]persistence.ChartEntry, len(ids))
+	for chunk := range slices.Chunk(ids, int(chunkSize)) {
+		entries, err := r.described(ctx, kind, sr, chunk)
+		if err != nil {
+			return nil, fmt.Errorf("sqlite: rewind: describe: %w", err)
+		}
+		for _, e := range entries {
+			out[e.ID] = e
+		}
 	}
+	for _, id := range ids {
+		if _, ok := out[id]; !ok {
+			return nil, fmt.Errorf("sqlite: rewind: describe: no %s %d", kind, id)
+		}
+	}
+	return out, nil
+}
+
+func (r *rewindTx) described(ctx context.Context, kind persistence.Kind, sr persistence.StatsRange, ids []int64) ([]persistence.ChartEntry, error) {
 	entries, err := r.entries(ctx, kind, ids)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: rewind: describe: %w", err)
+		return nil, err
 	}
 	if kind == persistence.KindTrack {
 		at := make(map[int64]int, len(entries))
@@ -146,25 +163,13 @@ func (r *rewindTx) Describe(ctx context.Context, kind persistence.Kind, sr persi
 		}
 		credits, err := r.q.TopTrackCredits(ctx, sqlcgen.TopTrackCreditsParams{AccountID: sr.AccountID, LocalTs: sr.Start, LocalTs_2: sr.End, Ids: ids})
 		if err != nil {
-			return nil, fmt.Errorf("sqlite: rewind: describe: credits: %w", err)
+			return nil, fmt.Errorf("credits: %w", err)
 		}
 		if err := attachCredits(entries, at, credits); err != nil {
 			return nil, err
 		}
 	}
-	if err := attachCovers(ctx, r.q, kind, entries); err != nil {
-		return nil, err
-	}
-	out := make(map[int64]persistence.ChartEntry, len(entries))
-	for _, e := range entries {
-		out[e.ID] = e
-	}
-	for _, id := range ids {
-		if _, ok := out[id]; !ok {
-			return nil, fmt.Errorf("sqlite: rewind: describe: no %s %d", kind, id)
-		}
-	}
-	return out, nil
+	return entries, attachCovers(ctx, r.q, kind, entries)
 }
 
 // entries are the entities' names, with the artist a track or a release is filed under.

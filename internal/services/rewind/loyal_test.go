@@ -74,3 +74,18 @@ func TestLoyalFavouritesAreOfTheTopTen(t *testing.T) {
 		t.Errorf("one of the equals plays more: %s", loyal(got))
 	}
 }
+
+// Of equals the ones heard first in the year are shown (ADR-0033), however many there are.
+func TestLoyalFavouritesOfManyEquals(t *testing.T) {
+	f := newFixture(t)
+	for m := 1; m <= 3; m++ {
+		for a := range 12 {
+			f.add(f.play(fmt.Sprintf("2025-%02d-%02d 10:00", m, a+1), fmt.Sprintf("Artist %02d", 12-a), "Song", "LP"))
+		}
+	}
+	got := f.open(admin(t), "2025").Loyal
+	want := "3: 1 Artist 12 3, 1 Artist 11 3, 1 Artist 10 3, 1 Artist 09 3, 1 Artist 08 3, 1 Artist 07 3, 1 Artist 06 3, 1 Artist 05 3, 1 Artist 04 3, 1 Artist 03 3"
+	if loyal(got) != want {
+		t.Errorf("%s, want %s", loyal(got), want)
+	}
+}
