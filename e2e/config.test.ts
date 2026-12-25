@@ -31,6 +31,7 @@ test("the e2e servers get only the config's own CASSETTA_ variables", () => {
       E2E_PORT: "18090",
       E2E_LB_PORT: "18091",
       E2E_CAA_PORT: "18092",
+      E2E_EMPTY_PORT: "18093",
     },
   });
   const { servers, dockerURL } = JSON.parse(out) as {
@@ -42,10 +43,10 @@ test("the e2e servers get only the config's own CASSETTA_ variables", () => {
     "http://127.0.0.1:1",
     "loading the config changed the process's environment",
   );
-  assert.equal(servers.length, 3);
-  // No test may reach the real services: the server is pointed at both fakes.
+  assert.equal(servers.length, 4);
+  // No test may reach the real services: both servers are pointed at both fakes.
   for (const name of ["CASSETTA_E2E_LB_BASE_URL", "CASSETTA_E2E_CAA_BASE_URL"])
-    assert.ok(servers.at(-1)?.own.includes(name), name);
+    for (const app of servers.slice(2)) assert.ok(app.own.includes(name), name);
   for (const { inherited, own } of servers) {
     assert.ok(own.length > 0);
     assert.deepEqual(inherited, own);
@@ -67,6 +68,7 @@ function projectBrowsers(browser: string | undefined): { name: string; browser: 
     E2E_PORT: "18090",
     E2E_LB_PORT: "18091",
     E2E_CAA_PORT: "18092",
+    E2E_EMPTY_PORT: "18093",
   };
   delete env["E2E_BROWSER"];
   if (browser !== undefined) env["E2E_BROWSER"] = browser;
@@ -89,7 +91,7 @@ test("E2E_BROWSER picks the browser of every project, Chromium by default", () =
   ] as const) {
     assert.deepEqual(
       projectBrowsers(value),
-      ["first-run", "import", "guest-access", "covers", want].map((name) => ({
+      ["first-run", "import", "guest-access", "covers", want, "backup"].map((name) => ({
         name,
         browser: want,
       })),
@@ -135,8 +137,9 @@ test("only the WebKit run switches Cross-Origin-Opener-Policy off", () => {
         E2E_PORT: "18090",
         E2E_LB_PORT: "18091",
         E2E_CAA_PORT: "18092",
+        E2E_EMPTY_PORT: "18093",
       },
     });
-    assert.deepEqual(JSON.parse(out), [null, null, want], `E2E_BROWSER=${browser}`);
+    assert.deepEqual(JSON.parse(out), [null, null, want, want], `E2E_BROWSER=${browser}`);
   }
 });

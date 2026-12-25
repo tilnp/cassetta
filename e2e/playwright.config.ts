@@ -33,18 +33,43 @@ const dataDir = process.env["E2E_DATA_DIR"];
 // The ports of the server, the fake ListenBrainz and the fake Cover Art Archive (`cassetta-e2e fake-lb` and `fake-caa`, an
 // e2e build only; the server syncs with the one and gets covers from the other, never from the real ones): E2E_PORT,
 // E2E_LB_PORT and E2E_CAA_PORT, else free ones picked once per run (workers inherit them too).
-const { port, lbPort, caaPort } = e2ePorts(process.env);
+const { port, lbPort, caaPort, emptyPort } = e2ePorts(process.env);
 // The browser every project runs in (E2E_BROWSER), and its preset.
 const browser = e2eBrowser(process.env);
-const baseURL = `http://127.0.0.1:${port}`;
+export const baseURL = `http://127.0.0.1:${port}`;
 const lbBaseURL = `http://127.0.0.1:${lbPort}`;
 export const caaBaseURL = `http://127.0.0.1:${caaPort}`;
+// A second server without an account, for the restore on the setup page (E2E_EMPTY_PORT, its data next to the other's).
+export const emptyBaseURL = `http://127.0.0.1:${emptyPort}`;
 export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
 
 // Test-only admin credentials (ADR-0015): the hash (cheapest accepted argon2id parameters) of this password.
 export const adminPassword = "e2e admin password, test only";
 const adminPasswordHash =
   "$argon2id$v=19$m=19456,t=1,p=1$Y2Fzc2V0dGEtZTJlLXNhbHQ$+/4HKQGVsHjMdC0C36BrUxoVA2gTrgRtblr5boA66yE";
+
+// app is a Cassetta server of its own at url, on the data directory dir.
+function app(url: string, dir: string) {
+  return {
+    command: endsWithRunner("../bin/cassetta-e2e serve"),
+    url: `${url}/readyz`,
+    reuseExistingServer: false,
+    timeout: 30_000,
+    stdout: "ignore" as const,
+    stderr: "pipe" as const,
+    env: serverEnv({
+      CASSETTA_ADMIN_PASSWORD_HASH: adminPasswordHash,
+      CASSETTA_DATA_DIR: dir,
+      CASSETTA_LISTEN_ADDR: new URL(url).host,
+      CASSETTA_SECURE_COOKIES: "false",
+      CASSETTA_LOG_LEVEL: "warn",
+      CASSETTA_E2E_LB_BASE_URL: lbBaseURL,
+      CASSETTA_E2E_CAA_BASE_URL: caaBaseURL,
+      // WebKit can stall on the first page with Cross-Origin-Opener-Policy (ADR-0023, until #134 is done).
+      ...(browser.name === "webkit" ? { CASSETTA_E2E_NO_COOP: "true" } : {}),
+    }),
+  };
+}
 
 export default defineConfig({
   testDir: "tests",
@@ -55,7 +80,8 @@ export default defineConfig({
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
   // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
   // guest access and puts the default back), then covers (which takes the fake archive down and switches covers off, and puts
-  // both back), then everything else, in a project named after the browser.
+  // both back), then everything else, in a project named after the browser, and last backup (a restore replaces everything,
+  // the import that the others look at with it).
   projects: [
     { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...browser.device } },
     {
@@ -78,8 +104,14 @@ export default defineConfig({
     },
     {
       name: browser.name,
-      testIgnore: /(first-run|import|guest-access|covers)\.spec\.ts$/,
+      testIgnore: /(first-run|import|guest-access|covers|backup)\.spec\.ts$/,
       dependencies: ["covers"],
+      use: { ...browser.device },
+    },
+    {
+      name: "backup",
+      testMatch: /backup\.spec\.ts$/,
+      dependencies: [browser.name],
       use: { ...browser.device },
     },
   ],
@@ -102,24 +134,7 @@ export default defineConfig({
       stderr: "pipe",
       env: serverEnv({ CASSETTA_E2E_FAKE_CAA_ADDR: `127.0.0.1:${caaPort}` }),
     },
-    {
-      command: endsWithRunner("../bin/cassetta-e2e serve"),
-      url: `${baseURL}/readyz`,
-      reuseExistingServer: false,
-      timeout: 30_000,
-      stdout: "ignore",
-      stderr: "pipe",
-      env: serverEnv({
-        CASSETTA_ADMIN_PASSWORD_HASH: adminPasswordHash,
-        CASSETTA_DATA_DIR: dataDir,
-        CASSETTA_LISTEN_ADDR: `127.0.0.1:${port}`,
-        CASSETTA_SECURE_COOKIES: "false",
-        CASSETTA_LOG_LEVEL: "warn",
-        CASSETTA_E2E_LB_BASE_URL: lbBaseURL,
-        CASSETTA_E2E_CAA_BASE_URL: caaBaseURL,
-        // WebKit can stall on the first page with Cross-Origin-Opener-Policy (ADR-0023, until #134 is done).
-        ...(browser.name === "webkit" ? { CASSETTA_E2E_NO_COOP: "true" } : {}),
-      }),
-    },
+    app(emptyBaseURL, `${dataDir}-empty`),
+    app(baseURL, dataDir),
   ],
 });
