@@ -59,6 +59,7 @@ type Rewind struct {
 	OnRepeat    *OnRepeat
 	DeepDives   []DeepDive
 	Loyal       *Loyal
+	Climbers    *Climbers
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -95,7 +96,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(),
 	}
 }
 
@@ -128,7 +129,10 @@ func (s span) key(account int64) stats.Key {
 type data struct {
 	span  span // of the facts
 	facts *rewind.Facts
-	prev  *rewind.Facts // of the days it is compared with; nil without a comparison
+	prev  *rewind.Facts     // of the days it is compared with; nil when nothing was heard on them
+	whole bool              // whether the listens reach back to the first of those days
+	was   []rewind.Standing // how the top artists stood on them
+	out   []Move            // the top artists of those days that aren't any more
 
 	artists, releases, tracks []Entry
 	since                     int64 // the day the first of artists was first heard, ever
@@ -155,6 +159,9 @@ func (d *data) Size() int {
 	n := d.facts.Size()
 	if d.prev != nil {
 		n += d.prev.Size()
+	}
+	for _, m := range d.out {
+		n += stats.SizeOfEntries([]Entry{m.Artist})
 	}
 	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.tracks) + d.sizeOfAbout()
 }
@@ -296,14 +303,17 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 	d.gaps = gapsIn(sp, h)
 	ids, parts := loyalOf(sp, d.facts.Buckets)
 	d.favourites, d.parts = now.Standings(ids), parts
-	// Compared only when the listens reach back to the first of the days it is compared with (ADR-0033).
-	if sp.prev != nil && h.Plays > 0 && timeframe.DayOf(h.First.At) <= sp.prev.first {
+	if sp.prev != nil {
 		prev, err := scan("", *sp.prev)
 		if err != nil {
 			return nil, err
 		}
 		if f := prev.Result(nil, nil); f.Plays > 0 {
-			d.prev = f
+			d.prev, d.whole = f, timeframe.DayOf(h.First.At) <= sp.prev.first
+			d.was = prev.Standings(top)
+			if d.out, err = left(ctx, tx, sp.prev.of(account), now, top); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := d.describe(ctx, tx, days{sp.first, sp.last}.of(account)); err != nil {

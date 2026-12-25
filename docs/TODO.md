@@ -128,7 +128,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 24. On repeat. `TestOnRepeat`.
 - [x] 25. Deep dives. `TestDeepDives`.
 - [x] 26. Loyal favourites. `TestLoyalFavourites`.
-- [ ] 27. Climbers and fallers, against the span of slice 2. `TestClimbers`.
+- [x] 27. Climbers and fallers, against the span of slice 2. `TestClimbers`.
 - [ ] 28. Best duo. `TestBestDuo`.
 - [ ] 29. Your milestones: plays and listening time. `TestPlayMilestones`: a guest never gets the track.
 - [ ] 30. Artist, album and track milestones. `TestEntityMilestones`.
