@@ -90,7 +90,9 @@ func TestFrontErrors(t *testing.T) {
 		want   error
 		wait   time.Duration // of a BusyError
 	}{
-		"none":                 {answer: caafake.Response{Status: 404}, want: caaclient.ErrNoCover},
+		"none": {answer: caafake.Response{Status: 404}, want: caaclient.ErrNoCover},
+		// The archive knows a cover, its storage has none now: that isn't the archive's "no cover", which is remembered.
+		"none at the storage":  {answer: caafake.Response{Status: 307, Header: http.Header{"Location": {"/elsewhere"}}}, want: caaclient.ErrUpstream},
 		"429":                  {answer: caafake.Response{Status: 429}, want: caaclient.ErrBusy},
 		"429 with seconds":     {answer: caafake.Response{Status: 429, Header: after("120")}, want: caaclient.ErrBusy, wait: 2 * time.Minute},
 		"503 with a date":      {answer: caafake.Response{Status: 503, Header: after(now.Add(90 * time.Second).Format(http.TimeFormat))}, want: caaclient.ErrBusy, wait: 90 * time.Second},

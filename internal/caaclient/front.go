@@ -29,7 +29,7 @@ const MaxBytes = 2 << 20
 // Error classes. An error wraps one of these and never quotes the archive's answer, the release or an address (ADR-0020).
 var (
 	ErrBadRequest  = errors.New("caaclient: not an MBID or not a size the archive is asked for")
-	ErrNoCover     = errors.New("caaclient: the release has no cover")
+	ErrNoCover     = errors.New("caaclient: the release has no cover") // the archive's own 404, not one after its redirect
 	ErrBusy        = errors.New("caaclient: the archive asks to wait") // always a *BusyError
 	ErrUpstream    = errors.New("caaclient: the archive answered something unexpected")
 	ErrUnreachable = errors.New("caaclient: the archive could not be reached")
@@ -68,6 +68,9 @@ func (c *Client) Front(ctx context.Context, release string, size Size) ([]byte, 
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
+		if resp.Request.Response != nil { // after a redirect: the archive has a cover, its storage doesn't find it now
+			return nil, fmt.Errorf("status 404 after a redirect: %w", ErrUpstream)
+		}
 		return nil, ErrNoCover
 	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
 		return nil, &BusyError{RetryAfter: c.retryAfter(resp.Header)}
