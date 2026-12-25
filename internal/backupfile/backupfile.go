@@ -3,7 +3,9 @@
 package backupfile
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
+	"fmt"
 
 	"github.com/tilnp/cassetta/internal/safezip"
 )
@@ -37,6 +39,8 @@ type Limits struct {
 	MaxLineBytes      int   // of one record, without its line break
 	MaxManifestBytes  int64
 	MaxAccounts       int // the only records a reader keeps
+	MaxShortLineBytes int // of a record other than a listen
+	MaxListElements   int // in all lists of a listen together: an element's 3 bytes take many times as much memory
 }
 
 // DefaultLimits are the limits of ADR-0019.
@@ -44,11 +48,42 @@ func DefaultLimits() Limits {
 	return Limits{
 		MaxZipBytes: 1 << 30, MaxEntries: 100, MaxDirectoryBytes: 64 << 10, MaxEntryBytes: 512 << 20, MaxTotalBytes: 8 << 30,
 		MaxLineBytes: 32 << 20, MaxManifestBytes: 64 << 10, MaxAccounts: 100,
+		// More elements than an import's line of 1 MiB can hold.
+		MaxShortLineBytes: 64 << 10, MaxListElements: 400_000,
 	}
 }
 
 // ErrTooLarge means more data than a limit allows, while writing or reading.
 var ErrTooLarge = safezip.ErrTooLarge
+
+// checkRecord holds a record of the i-th file to the limits on what it takes in memory, before it is decoded.
+func (l Limits) checkRecord(i int, line []byte) error {
+	if !HoldsListens(i) {
+		if len(line) > l.MaxShortLineBytes {
+			return fmt.Errorf("%w: a record", ErrTooLarge)
+		}
+		return nil
+	}
+	if len(line) <= 2*l.MaxListElements { // an element takes at least 2 bytes, with its comma
+		return nil
+	}
+	n := 0
+	for dec := jsontext.NewDecoder(bytes.NewReader(line)); ; {
+		tok, err := dec.ReadToken()
+		if err != nil {
+			return nil //nolint:nilerr // the end, or what decoding it will refuse
+		}
+		if k := tok.Kind(); k == '{' || k == '[' {
+			continue // counted at its end
+		}
+		if in, _ := dec.StackIndex(dec.StackDepth()); in != '[' {
+			continue
+		}
+		if n++; n > l.MaxListElements {
+			return fmt.Errorf("%w: the lists of a listen", ErrTooLarge)
+		}
+	}
+}
 
 // Account is a line of accounts.ndjson. Times are Unix seconds, here and below.
 type Account struct {

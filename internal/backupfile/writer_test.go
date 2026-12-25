@@ -197,6 +197,24 @@ func TestWriterRefusesOverLimit(t *testing.T) {
 	}
 }
 
+// TestWriterRefusesWhatNoReaderTakes: the limits on one record's size in memory.
+func TestWriterRefusesWhatNoReaderTakes(t *testing.T) {
+	l := limits(func(l *backupfile.Limits) { l.MaxListElements, l.MaxShortLineBytes = 3, 100 })
+	big := listenAt(1)
+	big.ArtistNames, big.Mapping.ArtistMBIDs = []string{"a", "b"}, []string{"c"}
+	big.Mapping.Artists = []backupfile.MappedArtist{{Name: "d"}}
+	if err := backupfile.NewWriter(io.Discard, l, "dev", madeAt).Listen(big); !errors.Is(err, backupfile.ErrTooLarge) {
+		t.Errorf("4 list elements: %v, want ErrTooLarge", err)
+	}
+	big.ArtistNames = big.ArtistNames[:1]
+	if err := backupfile.NewWriter(io.Discard, l, "dev", madeAt).Listen(big); err != nil {
+		t.Errorf("3 list elements: %v", err)
+	}
+	if err := backupfile.NewWriter(io.Discard, l, "dev", madeAt).Account(backupfile.Account{Username: strings.Repeat("a", 100)}); !errors.Is(err, backupfile.ErrTooLarge) {
+		t.Errorf("a long account: %v, want ErrTooLarge", err)
+	}
+}
+
 // TestWriterRefusesTooManyAccounts: a restore keeps the accounts in memory, so their number is limited too.
 func TestWriterRefusesTooManyAccounts(t *testing.T) {
 	w := backupfile.NewWriter(io.Discard, limits(func(l *backupfile.Limits) { l.MaxAccounts = 1 }), "dev", madeAt)

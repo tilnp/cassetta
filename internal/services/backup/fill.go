@@ -202,7 +202,7 @@ func rawListen(l backupfile.Listen) (raw listen.Raw, size int, valid bool) {
 	}
 	submitted := len(l.ArtistName) + len(l.TrackName) + len(l.ReleaseName) + len(l.ReleaseArtistName) + len(l.ReleaseGroupMBID)
 	for _, n := range l.ArtistNames {
-		submitted += len(n)
+		submitted += len(n) + 3 // its quotes and a comma or bracket count too, as in the limit an import and a sync apply
 	}
 	const listItem = 48 // about what an element of a list holds besides its text
 	size = submitted + len(l.RecordingMSID) + len(l.Mapping.RecordingMBID) + len(l.Mapping.ReleaseMBID) + len(l.Mapping.CAAReleaseMBID) +

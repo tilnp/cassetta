@@ -90,6 +90,9 @@ func (w *Writer) record(section int, v any) error {
 		if len(line) > w.limits.MaxLineBytes {
 			return fmt.Errorf("%w: one line", ErrTooLarge)
 		}
+		if err := w.limits.checkRecord(section, line); err != nil {
+			return err
+		}
 		line = append(line, '\n')
 		if section == sectionListens && (w.listens == 0 || w.file().Bytes+int64(len(line)) > w.limits.MaxEntryBytes) {
 			w.listens++
