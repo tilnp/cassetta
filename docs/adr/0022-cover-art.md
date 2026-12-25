@@ -71,7 +71,7 @@ request.
 | The archive says | Cassetta |
 |---|---|
 | 404 from `coverartarchive.org` itself | remembers for 30 days that there is no cover, across restarts |
-| 429 or 503 | pauses every fetch for `Retry-After`, at most 1 h (5 min when it names no time) |
+| 429 or 503 | pauses every fetch for `Retry-After`, at most 1 h (5 min when it names no time), and tries that cover again after 10 min at the earliest |
 | any other failure, a 404 after its redirect included | tries that cover again after 10 min; 5 failures in a row pause every fetch for 5 min |
 
 Stored covers are served during a pause. The archive sees `cassetta/<version>`, without `CASSETTA_CONTACT`: its redirects would

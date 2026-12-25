@@ -169,7 +169,8 @@ func (f *fetcher) fetch(mbid string, size caaclient.Size) (data []byte, err erro
 	if data, ok := f.files.get(mbid, size); ok {
 		return data, nil
 	}
-	if f.files.missing(mbid) || !f.turn() || !f.allowed(f.ctx) {
+	// Paused is asked last: reading the setting can wait for the database, and a pause may begin meanwhile.
+	if f.files.missing(mbid) || !f.turn() || !f.allowed(f.ctx) || f.paused() {
 		return nil, errNoneNow
 	}
 	ctx, cancel := context.WithTimeout(f.ctx, fetchLimit)
@@ -190,6 +191,7 @@ func (f *fetcher) fetch(mbid string, size caaclient.Size) (data []byte, err erro
 		}
 	case f.ctx.Err() != nil: // closed
 	case errors.As(err, &busy):
+		f.putOff(coverName(mbid, size)) // when only this cover's host is busy, the others go first after the pause
 		f.pause(cmp.Or(min(busy.RetryAfter, caaclient.MaxRetryAfter), busyPause))
 	default:
 		f.log.Warn("a cover could not be fetched", "err", err.Error())
@@ -205,12 +207,19 @@ func (f *fetcher) success() {
 	f.failures = 0
 }
 
-// failure notes that a cover couldn't be fetched, and pauses after the fifth in a row.
-func (f *fetcher) failure(key string) {
+// putOff lets a cover be tried again only after failedFor.
+func (f *fetcher) putOff(key string) {
 	f.mu.Lock()
+	defer f.mu.Unlock()
 	now := f.now()
 	maps.DeleteFunc(f.failed, func(_ string, again time.Time) bool { return !now.Before(again) })
 	f.failed[key] = now.Add(failedFor)
+}
+
+// failure notes that a cover couldn't be fetched, and pauses after the fifth in a row.
+func (f *fetcher) failure(key string) {
+	f.putOff(key)
+	f.mu.Lock()
 	f.failures++
 	down := f.failures >= maxFailures
 	f.mu.Unlock()
@@ -229,6 +238,13 @@ func (f *fetcher) pause(d time.Duration) {
 	}
 	f.pausedUntil = until
 	f.log.Warn("fetching covers is paused", "seconds", int64(d.Seconds()))
+}
+
+// paused says whether no fetch may start now.
+func (f *fetcher) paused() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.now().Before(f.pausedUntil)
 }
 
 // turn waits until the next fetch may start; false when the fetcher was closed or pauses.

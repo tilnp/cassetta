@@ -60,7 +60,7 @@ func TestABusyArchivePausesEveryFetch(t *testing.T) {
 					t.Errorf("asked a second before %v were over", want)
 				}
 				time.Sleep(time.Second)
-				if !asks(t, f, a, 0) { // the same cover too: it did nothing wrong
+				if !asks(t, f, a, 3) {
 					t.Errorf("not asked after %v", want)
 				}
 				if got := strings.Count(log.String(), "pause"); got != 1 {
@@ -69,6 +69,50 @@ func TestABusyArchivePausesEveryFetch(t *testing.T) {
 			})
 		})
 	}
+}
+
+// The cover that got the 503 waits 10 min like any other that failed: when only its own host is busy, it doesn't start the next
+// pause before the others had their turn.
+func TestABusyCoverLetsTheOthersGoFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := &stubArchive{answer: func(mbid string, _ caaclient.Size) ([]byte, error) {
+			if mbid == mbidN(0) {
+				return nil, &caaclient.BusyError{RetryAfter: time.Minute}
+			}
+			return stubPicture, nil
+		}}
+		f, _ := testFetcher(t, a)
+		if !asks(t, f, a, 0) {
+			t.Fatal("the archive wasn't asked")
+		}
+		time.Sleep(time.Minute)
+		if asks(t, f, a, 0) {
+			t.Error("asked for the busy cover again right after the pause")
+		}
+		if !asks(t, f, a, 1) {
+			t.Error("another cover had no turn after the pause")
+		}
+		time.Sleep(9 * time.Minute)
+		if !asks(t, f, a, 0) {
+			t.Error("not asked for the busy cover after 10 min")
+		}
+	})
+}
+
+// A fetch that is held up right before its request (the database is slow to say whether covers are on) sends nothing into a
+// pause that began meanwhile.
+func TestAPauseStopsAFetchAboutToStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := &stubArchive{}
+		f, _ := testFetcher(t, a)
+		f.allowed = func(context.Context) bool {
+			f.pause(time.Hour)
+			return true
+		}
+		if asks(t, f, a, 0) {
+			t.Error("asked during the pause")
+		}
+	})
 }
 
 // Fetches that wait for their turn when a pause begins are given up at once; the archive gets no more requests.
