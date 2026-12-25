@@ -52,7 +52,7 @@ func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, op
 		return fmt.Errorf("sqlite: replace: %w", errs.ErrAccountChanged)
 	}
 	if err := placeCopy(opts.SafetyCopy); err != nil { // of a swap that was killed
-		return fmt.Errorf("sqlite: replace: the last safety copy: %w", err)
+		return fmt.Errorf("sqlite: replace: the last safety copy: %w", noSpace(err))
 	}
 	if err := carryOver(ctx, sqlcgen.New(conn), from); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", noSpace(err))
@@ -62,6 +62,7 @@ func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, op
 	}
 	if account != "" {
 		if err := s.keepOld(ctx, conn, opts.SafetyCopy); err != nil {
+			_ = os.Remove(opts.SafetyCopy + persistence.UnplacedSuffix) // nothing was replaced: the previous copy stays
 			return fmt.Errorf("sqlite: replace: safety copy: %w", noSpace(err))
 		}
 	}
