@@ -58,6 +58,7 @@ type Rewind struct {
 	TopDays     *TopDays
 	OnRepeat    *OnRepeat
 	DeepDives   []DeepDive
+	Loyal       *Loyal
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -94,7 +95,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(),
 	}
 }
 
@@ -135,6 +136,9 @@ type data struct {
 	news *rewind.NewDay // what was first heard in the period; nil when it isn't said (discoveries)
 
 	gaps []rewind.Gap // the comebacks
+
+	favourites []rewind.Standing // the artists in the top of every part of the period, and
+	parts      int               // how many parts that were
 
 	about map[persistence.Kind]map[int64]Entry // the entities that a card names by their id
 }
@@ -290,6 +294,8 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 	d.facts = now.Result(news, top)
 	d.news = newIn(sp, h)
 	d.gaps = gapsIn(sp, h)
+	ids, parts := loyalOf(sp, d.facts.Buckets)
+	d.favourites, d.parts = now.Standings(ids), parts
 	// Compared only when the listens reach back to the first of the days it is compared with (ADR-0033).
 	if sp.prev != nil && h.Plays > 0 && timeframe.DayOf(h.First.At) <= sp.prev.first {
 		prev, err := scan("", *sp.prev)
@@ -316,6 +322,9 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	for _, g := range d.gaps {
 		artists = append(artists, g.Artist)
 	}
+	for _, a := range d.favourites {
+		artists = append(artists, a.ID)
+	}
 	tracks := []int64{d.facts.Repeat.Track}
 	if d.span.kind == timeframe.Year { // the track of each month
 		for _, b := range d.facts.Buckets {
@@ -340,7 +349,10 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 // settle puts equals in the order of their names and cuts the lists: until the names were read, best kept every equal of the
 // last one.
 func (d *data) settle(kind timeframe.Kind) {
-	d.gaps = settled(d.gaps, comebacksOf(kind), compareGaps, func(g rewind.Gap) string { return d.about[persistence.KindArtist][g.Artist].Name })
+	name := func(id int64) string { return d.about[persistence.KindArtist][id].Name }
+	d.favourites = settled(d.favourites, maxLoyal, func(a, b rewind.Standing) int { return cmp.Compare(a.Rank, b.Rank) },
+		func(a rewind.Standing) string { return name(a.ID) })
+	d.gaps = settled(d.gaps, comebacksOf(kind), compareGaps, func(g rewind.Gap) string { return name(g.Artist) })
 }
 
 // best are the first n of a list in the order of compare, and every equal of the last of them.
