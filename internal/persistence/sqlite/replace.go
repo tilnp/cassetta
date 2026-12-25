@@ -2,9 +2,13 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strconv"
 
 	"modernc.org/sqlite"
@@ -22,7 +26,9 @@ const replacePages = 1024
 // readers keep the snapshot they have and see the new data with their next transaction, no connection is opened again, and
 // until the commit an error, a canceled ctx or a crash leaves the live database as it was. Nobody else may write to from
 // meanwhile.
-func (s *Store) Replace(ctx context.Context, from *DB) error {
+//
+// The database it replaces is kept at safetyCopy, unless it has no account: nothing was ever stored in it then (ADR-0019).
+func (s *Store) Replace(ctx context.Context, from *DB, safetyCopy string) error {
 	conn, err := s.db.Write.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
@@ -31,7 +37,10 @@ func (s *Store) Replace(ctx context.Context, from *DB) error {
 	if err := carryOver(ctx, sqlcgen.New(conn), from); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
 	}
-	if err := conn.Raw(func(c any) error { return s.copyFrom(ctx, c, from.path) }); err != nil {
+	if err := s.keepOld(ctx, conn, safetyCopy); err != nil {
+		return fmt.Errorf("sqlite: replace: safety copy: %w", err)
+	}
+	if err := s.copyPages(ctx, conn, "swap", func(c backuper) (*sqlite.Backup, error) { return c.NewRestore(from.path) }); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
 	}
 	// The write-ahead log holds the whole new database: move it into the file and give its space back. The data is committed whether that works or
@@ -102,32 +111,94 @@ func keepSessions(ctx context.Context, t *Tx, sessions []sqlcgen.Session, creden
 	return nil
 }
 
-// restorer is the driver's connection.
-type restorer interface {
-	NewRestore(srcURI string) (*sqlite.Backup, error)
-}
-
-// copyFrom copies the database file at path over the one c is connected to.
-func (s *Store) copyFrom(ctx context.Context, c any, path string) (err error) {
-	r, ok := c.(restorer)
-	if !ok {
-		return errors.New("the driver has no online backup")
+// keepOld copies the live database, whose writer is conn, to path. The new copy takes the place of the previous one only when it
+// is complete and on the disk; until then it has another name.
+func (s *Store) keepOld(ctx context.Context, conn *sql.Conn, path string) (err error) {
+	switch _, err := sqlcgen.New(conn).CurrentAccount(ctx); {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return err
 	}
-	b, err := r.NewRestore(path)
+	tmp := path + ".tmp"
+	if err := removeDatabase(tmp); err != nil { // of a crash
+		return err
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, removeDatabase(tmp))
+		}
+	}()
+	// SQLite would create it readable for others.
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // a fixed name in the data folder
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, b.Finish()) }() // the last step has committed; before it, this rolls back
-	for more := true; more; {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if more, err = b.Step(replacePages); err != nil {
-			return err
-		}
-		if s.afterCopy != nil {
-			s.afterCopy(b.Remaining())
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := s.copyPages(ctx, conn, "safety copy", func(c backuper) (*sqlite.Backup, error) { return c.NewBackup(tmp) }); err != nil {
+		return err
+	}
+	if err := syncPath(tmp); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return err
+	}
+	return syncPath(filepath.Dir(path))
+}
+
+// syncPath writes a file, or a folder's names, to the disk.
+func syncPath(path string) error {
+	f, err := os.Open(path) //nolint:gosec // a fixed name in the data folder
+	if err != nil {
+		return err
+	}
+	return errors.Join(f.Sync(), f.Close())
+}
+
+// removeDatabase deletes a database file and what SQLite keeps beside it.
+func removeDatabase(path string) error {
+	var all error
+	for _, suffix := range []string{"", "-journal", "-wal", "-shm"} {
+		if err := os.Remove(path + suffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			all = errors.Join(all, err)
 		}
 	}
-	return nil
+	return all
+}
+
+// backuper is the driver's connection.
+type backuper interface {
+	NewBackup(dstURI string) (*sqlite.Backup, error)
+	NewRestore(srcURI string) (*sqlite.Backup, error)
+}
+
+// copyPages copies a whole database with SQLite's online backup, which start begins on conn. what names the copy for the
+// tests' hook.
+func (s *Store) copyPages(ctx context.Context, conn *sql.Conn, what string, start func(backuper) (*sqlite.Backup, error)) error {
+	return conn.Raw(func(c any) (err error) {
+		d, ok := c.(backuper)
+		if !ok {
+			return errors.New("the driver has no online backup")
+		}
+		b, err := start(d)
+		if err != nil {
+			return err
+		}
+		defer func() { err = errors.Join(err, b.Finish()) }() // the last step has committed; before it, this rolls back
+		for more := true; more; {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if more, err = b.Step(replacePages); err != nil {
+				return err
+			}
+			if s.afterCopy != nil {
+				s.afterCopy(what, b.Remaining())
+			}
+		}
+		return nil
+	})
 }
