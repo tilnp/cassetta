@@ -84,7 +84,7 @@ doesn't match the plan, stop and ask. Over 65 commits before part E: stop and pr
 
 **A. Reaching the archive** (`internal/outbound`, `internal/caaclient`, `internal/caafake`)
 
-- [ ] 1. `Policy.Subdomains`. `TestClientAllowsSubdomains`: `dn1.ca.archive.org` passes; `evilarchive.org`, `archive.org.evil.test`,
+- [x] 1. `Policy.Subdomains`. `TestClientAllowsSubdomains`: `dn1.ca.archive.org` passes; `evilarchive.org`, `archive.org.evil.test`,
       http, another port and user info are refused before a dial.
 - [ ] 2. `TestRedirectToAPrivateAddressIsRefused`: a redirect to an allowed subdomain whose DNS answer is private, also one that
       changes between lookups. It pins the check in the dialler's `Control` hook, so it passes at once.

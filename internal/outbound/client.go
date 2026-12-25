@@ -31,6 +31,9 @@ type Policy struct {
 	// Hosts are the host names requests may go to, as in a URL's host without the port (a literal IPv6 address in
 	// brackets).
 	Hosts []string
+	// Subdomains are domains whose subdomains, at any depth, are allowed as well: "example.org" allows a.b.example.org, not
+	// example.org itself (that goes into Hosts) nor evilexample.org.
+	Subdomains []string
 	// AllowLoopback lets an e2e build reach the fake servers on loopback addresses (ADR-0020); never set otherwise.
 	AllowLoopback bool
 	// Timeout bounds a whole request, the body's reading included; zero: DefaultTimeout.
@@ -67,7 +70,7 @@ func NewClient(p Policy) *http.Client {
 		hosts[i] = strings.TrimSuffix(strings.TrimPrefix(h, "["), "]")
 	}
 	return &http.Client{
-		Transport: &guard{next: tr, hosts: hosts, loopback: p.AllowLoopback},
+		Transport: &guard{next: tr, hosts: hosts, domains: slices.Clone(p.Subdomains), loopback: p.AllowLoopback},
 		// A redirect's request goes through the guard (and the dialler) like the first one.
 		CheckRedirect: func(_ *http.Request, via []*http.Request) error {
 			if len(via) > MaxRedirects {
@@ -102,6 +105,7 @@ func Dialer(allowLoopback bool) *net.Dialer {
 type guard struct {
 	next     *http.Transport
 	hosts    []string // without brackets
+	domains  []string // whose subdomains are allowed
 	loopback bool     // an e2e build: http and any port too
 }
 
@@ -131,5 +135,22 @@ func (g *guard) allowed(u *url.URL) bool {
 		return false
 	}
 	host := u.Hostname()
-	return slices.ContainsFunc(g.hosts, func(h string) bool { return strings.EqualFold(h, host) })
+	return slices.ContainsFunc(g.hosts, func(h string) bool { return strings.EqualFold(h, host) }) ||
+		slices.ContainsFunc(g.domains, func(d string) bool { return subdomain(host, d) })
+}
+
+// subdomain reports whether host is one or more labels of letters, digits and dashes, a dot, and domain.
+func subdomain(host, domain string) bool {
+	n := len(host) - len(domain) - 1
+	if domain == "" || n < 1 || host[n] != '.' || !strings.EqualFold(host[n+1:], domain) {
+		return false
+	}
+	for label := range strings.SplitSeq(host[:n], ".") {
+		if label == "" || strings.ContainsFunc(label, func(r rune) bool {
+			return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-'
+		}) {
+			return false
+		}
+	}
+	return true
 }
