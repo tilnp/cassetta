@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -24,11 +24,16 @@ async function requests(): Promise<number> {
   return Number(await (await fetch(`${caaBaseURL}/e2e/requests`)).text());
 }
 
-// forgetCovers deletes the server's stored covers, as an admin may at any time.
-function forgetCovers(): void {
+// coverDir is where the server stores covers.
+function coverDir(): string {
   const dir = process.env["E2E_DATA_DIR"];
   if (!dir) throw new Error("no data directory");
-  rmSync(join(dir, "cache", "art"), { recursive: true, force: true });
+  return join(dir, "cache", "art");
+}
+
+// forgetCovers deletes the server's stored covers, as an admin may at any time.
+function forgetCovers(): void {
+  rmSync(coverDir(), { recursive: true, force: true });
 }
 
 // expectCover: the picture is loaded, size pixels wide, and shown.
@@ -91,37 +96,6 @@ test("a cover opened on its own is a picture and nothing else", async ({ page })
   });
 });
 
-test("without the archive the lists show initials, then the covers once it is back", async ({
-  browser,
-  page,
-}) => {
-  forgetCovers();
-  await archive("down");
-  await page.goto(overview);
-  const lead = list(page, "artists").locator("[data-lead]");
-  await expect(lead).toContainText("EA"); // E2E Artist's initials
-  await expect(page.locator("main img")).toHaveCount(0);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  expect((await page.request.get("/readyz")).status()).toBe(200);
-
-  // The tab shown again asks for the lists again, and so for the covers (the archive said when: in a second).
-  await archive("up");
-  await expect(async () => {
-    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
-    await expect(lead.locator("img")).toHaveCSS("opacity", "1", { timeout: 1_000 });
-  }).toPass();
-  await expectCovers(page);
-
-  // Stored covers don't need the archive, in a browser that hasn't seen them either.
-  await archive("down");
-  const context = await browser.newContext();
-  const other = await context.newPage();
-  await other.goto(overview);
-  await expectCovers(other);
-  await context.close();
-  await archive("up");
-});
-
 test("switched off, nobody sees a cover and the archive isn't asked", async ({ browser, page }) => {
   await signIn(page);
   await setCovers(page, false);
@@ -140,4 +114,31 @@ test("switched off, nobody sees a cover and the archive isn't asked", async ({ b
   await page.goto(overview);
   await expectCovers(page);
   expect(await requests()).toBe(before + 2); // the album's two sizes, each once
+});
+
+// Last: the server asks for a cover that got a 503 again only after 10 minutes (the Go tests wait for that), so this puts the
+// stored ones back.
+test("without the archive the lists show initials, and the covers already stored", async ({
+  browser,
+  page,
+}) => {
+  const dir = coverDir();
+  renameSync(dir, `${dir}-aside`);
+  await archive("down");
+  await page.goto(overview);
+  await expect(list(page, "artists").locator("[data-lead]")).toContainText("EA"); // E2E Artist's initials
+  await expect(page.locator("main img")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect((await page.request.get("/readyz")).status()).toBe(200);
+
+  forgetCovers();
+  renameSync(`${dir}-aside`, dir);
+  const before = await requests();
+  const context = await browser.newContext(); // a browser that hasn't seen them
+  const other = await context.newPage();
+  await other.goto(overview);
+  await expectCovers(other);
+  expect(await requests()).toBe(before);
+  await context.close();
+  await archive("up");
 });
