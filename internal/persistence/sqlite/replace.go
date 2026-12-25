@@ -44,13 +44,25 @@ func (s *Store) Replace(ctx context.Context, from *DB) error {
 // Replace holds, so nothing in the process changes it until the swap is done.
 //
 // db_generation becomes one that neither database had, so no statistic cached for the old data is served for the new
-// (ADR-0013); covers computed for from's data stay current (ADR-0022).
+// (ADR-0013); covers computed for from's data stay current (ADR-0022). The sessions are the live ones, and so is the password's
+// fingerprint, which says whom they belong to (ADR-0015).
 func carryOver(ctx context.Context, live *sqlcgen.Queries, from *DB) error {
 	old, err := dbGeneration(ctx, live)
 	if err != nil {
 		return err
 	}
+	sessions, err := live.AllSessions(ctx)
+	if err != nil {
+		return fmt.Errorf("sessions: %w", err)
+	}
+	credential, err := setting(ctx, live, persistence.SettingAdminCredential)
+	if err != nil && !errors.Is(err, errs.ErrNotFound) {
+		return err
+	}
 	return NewStore(from, nil).write(ctx, func(t *Tx) error {
+		if err := keepSessions(ctx, t, sessions, credential); err != nil {
+			return err
+		}
 		g, err := dbGeneration(ctx, t.q)
 		if err != nil {
 			return err
@@ -69,6 +81,25 @@ func carryOver(ctx context.Context, live *sqlcgen.Queries, from *DB) error {
 		}
 		return t.SetSetting(ctx, persistence.SettingCoversGeneration, next)
 	})
+}
+
+// keepSessions makes sessions the only ones in the database t writes to, and credential its admin_credential (nil: none).
+func keepSessions(ctx context.Context, t *Tx, sessions []sqlcgen.Session, credential json.RawMessage) error {
+	if _, err := t.q.DeleteAllSessions(ctx); err != nil {
+		return fmt.Errorf("sessions: %w", err)
+	}
+	for _, se := range sessions {
+		if err := t.q.CreateSession(ctx, sqlcgen.CreateSessionParams(se)); err != nil {
+			return fmt.Errorf("sessions: %w", err)
+		}
+	}
+	if credential != nil {
+		return t.SetSetting(ctx, persistence.SettingAdminCredential, credential)
+	}
+	if err := t.q.DeleteSetting(ctx, persistence.SettingAdminCredential); err != nil {
+		return fmt.Errorf("admin_credential: %w", err)
+	}
+	return nil
 }
 
 // restorer is the driver's connection.
