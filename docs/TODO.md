@@ -132,7 +132,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 28. Best duo. `TestBestDuo`.
 - [x] 29. Your milestones: plays and listening time. `TestPlayMilestones`: a guest never gets the track.
 - [x] 30. Artist, album and track milestones. `TestEntityMilestones`.
-- [ ] 31. Longest session and biggest binge. `TestSessionAndBinge`.
+- [x] 31. Longest session and biggest binge. `TestSessionAndBinge`.
 - [ ] 32. Bookends. `TestBookendsAreAdminOnly`: a guest never gets the card, with every setting on and nothing hidden.
 
 **E. The API and warming**
