@@ -108,7 +108,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 - [x] 12. The store streams accounts, settings, runs and listens in one snapshot. `TestBackupSnapshot`: writes during the read don't show;
       memory doesn't grow with the listens.
-- [ ] 13. `backup.Write` with a list of the settings it takes. `TestBackupLeavesOut`: no session, art key, fingerprint or running sync; a new
+- [x] 13. `backup.Write` with a list of the settings it takes. `TestBackupLeavesOut`: no session, art key, fingerprint or running sync; a new
       setting fails the test until it is listed or excluded.
 - [ ] 14. `GET /api/backup`. Tests: guest 401; HEAD starts none; a second one 409; file name, `no-store`; an error before the first byte is a
       problem, after it the connection aborts.
