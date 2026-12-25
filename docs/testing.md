@@ -30,7 +30,7 @@ How Cassetta is tested, which command runs what, and where a new test goes. The 
 | `make sqlc-check` | The generated query code is current |
 | `make go-fmt-check`, `make go-lint`, `make go-test`, `make go-vuln` | Go: format, lint, tests with the race detector, known vulnerabilities |
 | `make web-check` | Web: format, lint, types, tests, `npm audit` |
-| `make e2e-check`, `make e2e` | The browser tests' own format, types and helpers; then the tests in Chromium |
+| `make e2e-check`, `make e2e` | The browser tests' own format, types and helpers, and that their servers end with the run; then the tests in Chromium |
 
 A pull request runs `make check` and `make e2e-browsers` on GitHub, and `make docker-test` if it goes into `main`
 ([ADR-0032](adr/0032-releases-and-ci.md)). They must pass before it is merged. The same commands on your machine find a problem earlier. After a failed browser test the
@@ -89,7 +89,8 @@ make e2e-bin && (cd e2e && E2E_BROWSER=firefox npx playwright test)
 In WebKit the test server leaves out the `Cross-Origin-Opener-Policy` header, because a WebKit bug makes some page loads stall on it
 ([#134](https://github.com/tilnp/cassetta/issues/134)). The released app always sends it.
 
-The test servers listen on free ports. `E2E_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` fix them, for example to look at a running test instance.
+The test servers listen on free ports. `E2E_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` fix them, for example to look at a running test instance. They end with the
+Playwright run that started them, also when it is killed.
 
 ## The benchmarks
 

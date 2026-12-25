@@ -20,6 +20,14 @@ function serverEnv(own: Record<string, string>): Record<string, string> {
   const unset = Object.fromEntries(inherited.map((name) => [name, undefined]));
   return { ...unset, ...own } as Record<string, string>;
 }
+// The command that starts a server which ends with the runner, however that ends (#132). Playwright stops its servers only
+// when it exits by itself: a SIGTERM (`timeout`, the pre-push hook) or SIGKILL leaves them running, since each has a process
+// group of its own. But each server's stdin is a pipe whose other end only the runner holds, so a background reader kills
+// the group when that closes. It reads a copy (file descriptor 3), because a shell gives background commands /dev/null as
+// stdin. Its output goes nowhere: with the server's, Playwright would wait for it too.
+function endsWithRunner(command: string): string {
+  return `exec 3<&0; (read -r _ <&3; kill -KILL 0) >/dev/null 2>&1 & exec ${command} 3<&-`;
+}
 process.env["E2E_DATA_DIR"] ??= mkdtempSync(join(tmpdir(), "cassetta-e2e-"));
 const dataDir = process.env["E2E_DATA_DIR"];
 // The ports of the server, the fake ListenBrainz and the fake Cover Art Archive (`cassetta-e2e fake-lb` and `fake-caa`, an
@@ -77,7 +85,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "../bin/cassetta-e2e fake-lb",
+      command: endsWithRunner("../bin/cassetta-e2e fake-lb"),
       url: `${lbBaseURL}/1/user/${lbUser}/listen-count`,
       reuseExistingServer: false,
       timeout: 30_000,
@@ -86,7 +94,7 @@ export default defineConfig({
       env: serverEnv({ CASSETTA_E2E_FAKE_LB_ADDR: `127.0.0.1:${lbPort}` }),
     },
     {
-      command: "../bin/cassetta-e2e fake-caa",
+      command: endsWithRunner("../bin/cassetta-e2e fake-caa"),
       url: `${caaBaseURL}/e2e/requests`,
       reuseExistingServer: false,
       timeout: 30_000,
@@ -95,7 +103,7 @@ export default defineConfig({
       env: serverEnv({ CASSETTA_E2E_FAKE_CAA_ADDR: `127.0.0.1:${caaPort}` }),
     },
     {
-      command: "../bin/cassetta-e2e serve",
+      command: endsWithRunner("../bin/cassetta-e2e serve"),
       url: `${baseURL}/readyz`,
       reuseExistingServer: false,
       timeout: 30_000,
