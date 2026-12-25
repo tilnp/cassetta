@@ -9,7 +9,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
 > `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache),
 > `services/timezone` (also as a background job), `services/importexport`
-> (the export import, a background job), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
+> (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
 > `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
 > `internal/diskspace`, `internal/ratelimit` and `internal/synth` exist.
 > The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, backup, search
@@ -24,7 +24,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
                      middleware: request id, security headers, access log, recover, the gate (CSRF, session →
                      role, admin-only → 401), body cap, validation · problem+json · SPA + bootstrap JSON
                                │  calls
- internal/services   use cases: setup, auth, settings, ingest, importexport, lbsync (sync and scheduler), stats,
+ internal/services   use cases: setup, auth, settings, ingest, importexport, uploads, backup, lbsync (sync and scheduler), stats,
                      period, timezone, check, art, rewind, changes, search, backup, health
                                │  through interfaces
  internal/persistence          Store / Tx interfaces

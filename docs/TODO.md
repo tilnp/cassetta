@@ -119,7 +119,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 **D. Restoring** (`services/uploads`, `services/backup`, `services/lbsync`, `internal/api`, `cmd/cassetta`)
 
-- [ ] 18. The upload guard, rate limit and receiving move from `importexport` to `services/uploads`; the import's tests stay. `TestOneUploadAtATime`
+- [x] 18. The upload guard, rate limit and receiving move from `importexport` to `services/uploads`; the import's tests stay. `TestOneUploadAtATime`
       across both.
 - [ ] 19. The fresh database, from a factory `cmd` wires in. `TestFreshDatabase`: the current schema; discarded on a failure.
 - [ ] 20. Settings and accounts, by the rules of the settings API. `TestRestoreSettings`: unknown key, kind, zone, interval; two current accounts;

@@ -89,8 +89,8 @@ func TestImportWarmsAfterTheOutcome(t *testing.T) {
 	var admitted error
 	w.at = func() {
 		status, free = f.job(t, int64(f.count(t, "SELECT MAX(id) FROM import_jobs"))).Status, f.lockFree(t)
-		if admitted = f.svc.begin(); admitted == nil {
-			f.svc.end()
+		if admitted = f.svc.uploads.Begin(); admitted == nil {
+			f.svc.uploads.End()
 		}
 	}
 	f.importNow(t, sample(t))

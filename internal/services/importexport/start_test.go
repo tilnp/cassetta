@@ -18,6 +18,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/ingest"
+	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
 func adminCtx(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }
@@ -193,7 +194,7 @@ func TestStartWaitsForTheLock(t *testing.T) {
 func TestStartGivesTheTokenBackWhenTheLockStaysBusy(t *testing.T) {
 	clock := newFakeClock()
 	f := newFixture(t, func(o *Options) {
-		o.RateBurst, o.RateEvery, o.Now, o.LockWait = 1, 10*time.Minute, clock.now, 200*time.Millisecond
+		o.Gate, o.LockWait = uploads.NewGate(1, 10*time.Minute, clock.now), 200*time.Millisecond
 	})
 	release, err := f.lock.TryAcquire() // a job that outlasts the wait
 	if err != nil {
@@ -466,7 +467,7 @@ func (c *fakeClock) add(d time.Duration) { c.unix.Add(int64(d / time.Second)) }
 // the body is read (a 409 while another upload or import runs) costs nothing.
 func TestStartIsRateLimited(t *testing.T) {
 	clock := newFakeClock()
-	f := newFixture(t, func(o *Options) { o.RateBurst, o.RateEvery, o.Now = 2, 10*time.Minute, clock.now })
+	f := newFixture(t, func(o *Options) { o.Gate = uploads.NewGate(2, 10*time.Minute, clock.now) })
 	ctx := adminCtx(t)
 	if _, err := f.svc.Start(ctx, bytes.NewReader([]byte("not a zip")), false); err == nil {
 		t.Fatal("a text upload started")
@@ -508,17 +509,7 @@ func TestDuplicates(t *testing.T) {
 }
 
 // waitClosed waits until Close has begun.
-func waitClosed(f fixture) {
-	for {
-		f.svc.mu.Lock()
-		closed := f.svc.closed
-		f.svc.mu.Unlock()
-		if closed {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-}
+func waitClosed(f fixture) { <-f.svc.uploads.Closing() }
 
 // interruptibleBody is an upload whose client has stalled: a Read waits until Interrupt, as the api's body does.
 type interruptibleBody struct {

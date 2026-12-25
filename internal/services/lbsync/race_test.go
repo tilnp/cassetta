@@ -14,6 +14,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/importexport"
+	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
 // jobCounter counts the jobs that run at once: from the record of a sync or an import to its outcome.
@@ -93,7 +94,7 @@ func TestImportAndSyncNeverRunTogether(t *testing.T) {
 	})
 	t.Cleanup(svc.Close)
 	imp := importexport.NewService(store, f.ingest, f.lock, importexport.Options{
-		TmpDir: t.TempDir(), LockWait: time.Millisecond, RateBurst: 100,
+		TmpDir: t.TempDir(), LockWait: time.Millisecond, Gate: uploads.NewGate(100, uploads.DefaultRateEvery, nil),
 	})
 	t.Cleanup(imp.Close)
 	export := robExport(t)

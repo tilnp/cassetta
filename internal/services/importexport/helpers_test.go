@@ -3,6 +3,7 @@ package importexport
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/lbexport"
@@ -20,6 +22,7 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/settings"
+	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
 // fixture is the import service over a real database with the current account "rob".
@@ -29,6 +32,7 @@ type fixture struct {
 	db      *sqlite.DB
 	dir     string // the data directory
 	lock    *joblock.Lock
+	gate    *uploads.Gate
 	log     *syncBuffer
 	account int64
 }
@@ -62,10 +66,13 @@ func newFixture(t *testing.T, edit ...func(*Options)) fixture {
 	for _, e := range edit {
 		e(&opts)
 	}
+	if opts.Gate == nil {
+		opts.Gate = uploads.NewGate(uploads.DefaultRateBurst, uploads.DefaultRateEvery, opts.Now)
+	}
 	lock := joblock.New(dir)
 	svc := NewService(store, ingest.NewService(store, logger), lock, opts)
 	t.Cleanup(svc.Close)
-	return fixture{svc: svc, store: store, db: db, dir: dir, lock: lock, log: log, account: acct.ID}
+	return fixture{svc: svc, store: store, db: db, dir: dir, lock: lock, gate: opts.Gate, log: log, account: acct.ID}
 }
 
 // line is one export line: a listen of artist's track at ts (the msid is derived from them).
@@ -219,10 +226,7 @@ func (f fixture) lockFree(t *testing.T) bool {
 // idle reports whether the job lock can be taken and the upload guard is free: no upload or import is under way.
 func (f fixture) idle(t *testing.T) bool {
 	t.Helper()
-	f.svc.mu.Lock()
-	uploading := f.svc.uploading
-	f.svc.mu.Unlock()
-	return !uploading && f.lockFree(t)
+	return !f.gate.Busy() && f.lockFree(t)
 }
 
 type syncBuffer struct {
@@ -244,3 +248,29 @@ func (s *syncBuffer) String() string {
 
 // defaultLimits are lbexport's defaults, for tests that change one.
 func defaultLimits() lbexport.Limits { return lbexport.DefaultLimits() }
+
+// tmpFiles lists what the temp directory holds.
+func tmpFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+// wantRule checks err is a 400 for the body's rule.
+func wantRule(t *testing.T, err error, rule string) {
+	t.Helper()
+	var ve *errs.ValidationError
+	if !errors.As(err, &ve) || len(ve.Fields) != 1 || ve.Fields[0] != (errs.FieldError{Rule: rule}) {
+		t.Fatalf("err = %v, want 400 %s", err, rule)
+	}
+}
