@@ -65,6 +65,7 @@ type Rewind struct {
 	Reached     Reached
 	Session     *Session
 	Binge       *Binge
+	Bookends    *Bookends
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -101,7 +102,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(), Milestones: v.milestones(), Reached: v.reached(), Session: v.session(), Binge: v.binge(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(), Milestones: v.milestones(), Reached: v.reached(), Session: v.session(), Binge: v.binge(), Bookends: v.bookends(),
 	}
 }
 
