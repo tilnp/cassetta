@@ -14,8 +14,12 @@ import (
 // keySize is the size of the key that signs the covers' addresses (ADR-0022).
 const keySize = 32
 
-// errDamagedKey is a stored value that is no key. It never quotes the value.
-var errDamagedKey = errors.New("art: the stored key isn't one")
+// Why there is no key: before the first start, or a stored value that is none, which the error never quotes. Neither wraps a
+// typed error: without a key an answer is a 500, not a 404.
+var (
+	errNoKey      = errors.New("art: no key is stored")
+	errDamagedKey = errors.New("art: the stored key isn't one")
+)
 
 // EnsureKey makes the key at the first start and keeps it from then on. A damaged one is replaced: the addresses given
 // out with it are invalid either way. serve calls it before the first request.
@@ -24,7 +28,7 @@ func (s *Service) EnsureKey(ctx context.Context) error {
 	case errors.Is(err, errDamagedKey):
 		s.log.WarnContext(ctx, "the key that signs the covers' addresses was damaged: a new one replaces it")
 		return s.newKey(ctx)
-	case errors.Is(err, errs.ErrNotFound):
+	case errors.Is(err, errNoKey):
 		return s.newKey(ctx)
 	default:
 		return err
@@ -35,6 +39,9 @@ func (s *Service) EnsureKey(ctx context.Context) error {
 // process while the server runs.
 func (s *Service) key(ctx context.Context) ([]byte, error) {
 	v, err := s.store.Setting(ctx, persistence.SettingArtKey)
+	if errors.Is(err, errs.ErrNotFound) {
+		return nil, errNoKey
+	}
 	if err != nil {
 		return nil, fmt.Errorf("art: key: %w", err)
 	}

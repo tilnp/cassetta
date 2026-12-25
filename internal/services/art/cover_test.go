@@ -1,0 +1,268 @@
+package art
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/tilnp/cassetta/internal/caaclient"
+	"github.com/tilnp/cassetta/internal/domain/access"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// coverFixture has the album R by A with the track T, all with cover A, and an archive that has a picture of everything.
+type coverFixture struct {
+	*fixture
+	archive *stubArchive
+	ids     map[persistence.Kind]int64
+}
+
+func newCoverFixture(t *testing.T) *coverFixture {
+	t.Helper()
+	f := &coverFixture{fixture: newFixture(t), archive: &stubArchive{}}
+	f.svc = NewService(f.store, Options{
+		Logger: slog.New(slog.NewJSONHandler(f.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		Dir:    filepath.Join(t.TempDir(), "art"), Archive: f.archive,
+	})
+	t.Cleanup(f.svc.Close)
+	f.ensureKey()
+	f.ingest(heard(100, "A", "T", "R", mbidA))
+	f.recompute()
+	f.ids = map[persistence.Kind]int64{}
+	for kind, table := range map[persistence.Kind]string{
+		persistence.KindRelease: "releases", persistence.KindTrack: "tracks", persistence.KindArtist: "artists",
+	} {
+		var id int64
+		if err := f.db.Read.QueryRowContext(t.Context(), "SELECT id FROM "+table).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		f.ids[kind] = id
+	}
+	return f
+}
+
+// address is the signature Cassetta gives out for an entity with a cover.
+func (f *coverFixture) address(kind persistence.Kind, mbid string) string {
+	f.t.Helper()
+	s, err := f.svc.signer(f.t.Context())
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return s.sign(kind, f.ids[kind], mbid)
+}
+
+func (f *coverFixture) cover(ctx context.Context, kind persistence.Kind, sig string) ([]byte, error) {
+	return f.svc.Cover(ctx, kind, f.ids[kind], caaclient.Small, sig)
+}
+
+func asAdmin(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }
+
+var allKinds = []persistence.Kind{persistence.KindRelease, persistence.KindTrack, persistence.KindArtist}
+
+// A guest and the admin get the cover of what they may both see, fetched once.
+func TestCover(t *testing.T) {
+	f := newCoverFixture(t)
+	for _, kind := range allKinds {
+		for name, ctx := range map[string]context.Context{"guest": t.Context(), "admin": asAdmin(t)} {
+			if got, err := f.cover(ctx, kind, f.address(kind, mbidA)); err != nil || !bytes.Equal(got, stubPicture) {
+				t.Errorf("%s, %s: %d bytes, %v", kind, name, len(got), err)
+			}
+		}
+	}
+	if got := f.archive.requests(); got != 1 {
+		t.Errorf("%d requests, want 1: they are the same cover", got)
+	}
+}
+
+// Only the address that was given out works: for this kind, entity and cover. The archive isn't asked for another one.
+func TestCoverNeedsItsSignature(t *testing.T) {
+	f := newCoverFixture(t)
+	release := persistence.KindRelease
+	for name, sig := range map[string]string{
+		"none": "", "garbage": "x", "of another kind": f.address(persistence.KindTrack, mbidA), "of another cover": f.address(release, mbidB),
+	} {
+		if _, err := f.cover(asAdmin(t), release, sig); !errors.Is(err, errs.ErrNotFound) {
+			t.Errorf("a signature %s: %v, want ErrNotFound", name, err)
+		}
+	}
+	if _, err := f.svc.Cover(t.Context(), release, f.ids[release]+1, caaclient.Small, f.address(release, mbidA)); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("another entity: %v, want ErrNotFound", err)
+	}
+	if got := f.archive.requests(); got != 0 {
+		t.Errorf("%d requests, want none", got)
+	}
+}
+
+// An entity hidden since a guest got its address is the same error as a wrong signature, also with the cover stored. The
+// admin still gets the cover of the entity itself.
+func TestCoverOfSomethingHidden(t *testing.T) {
+	for name, tc := range map[string]struct {
+		hide  string
+		admin map[persistence.Kind]bool // still gets one: a hidden album stands in for nobody (ADR-0012)
+	}{
+		"the album hidden":    {`UPDATE releases SET visibility = 1`, map[persistence.Kind]bool{persistence.KindRelease: true}},
+		"the album excluded":  {`UPDATE releases SET visibility = 2`, map[persistence.Kind]bool{persistence.KindRelease: true}},
+		"the artist hidden":   {`UPDATE artists SET visibility = 1`, map[persistence.Kind]bool{persistence.KindRelease: true}},
+		"the artist excluded": {`UPDATE artists SET visibility = 2`, map[persistence.Kind]bool{persistence.KindRelease: true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newCoverFixture(t)
+			for _, kind := range allKinds {
+				if _, err := f.cover(t.Context(), kind, f.address(kind, mbidA)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.exec(tc.hide)
+			for _, kind := range allKinds {
+				_, hidden := f.cover(t.Context(), kind, f.address(kind, mbidA))
+				_, wrong := f.cover(t.Context(), kind, "x")
+				if !errors.Is(hidden, errs.ErrNotFound) || hidden.Error() != wrong.Error() {
+					t.Errorf("%s, a guest: %v; with a wrong signature %v: want the same ErrNotFound", kind, hidden, wrong)
+				}
+				if _, err := f.cover(asAdmin(t), kind, f.address(kind, mbidA)); (err == nil) != tc.admin[kind] {
+					t.Errorf("%s, the admin: %v, want a cover: %v", kind, err, tc.admin[kind])
+				}
+			}
+		})
+	}
+}
+
+// Only the track is hidden: a guest gets the album's cover and not the track's.
+func TestCoverOfAHiddenTrack(t *testing.T) {
+	f := newCoverFixture(t)
+	f.exec(`UPDATE tracks SET visibility = 1`)
+	if _, err := f.cover(t.Context(), persistence.KindTrack, f.address(persistence.KindTrack, mbidA)); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("a guest, the track: %v, want ErrNotFound", err)
+	}
+	if _, err := f.cover(t.Context(), persistence.KindRelease, f.address(persistence.KindRelease, mbidA)); err != nil {
+		t.Errorf("a guest, the album: %v", err)
+	}
+	if _, err := f.cover(asAdmin(t), persistence.KindTrack, f.address(persistence.KindTrack, mbidA)); err != nil {
+		t.Errorf("the admin, the track: %v", err)
+	}
+}
+
+// A changed cover has another address; the old one is gone.
+func TestAChangedCoverHasAnotherAddress(t *testing.T) {
+	f := newCoverFixture(t)
+	old := f.address(persistence.KindRelease, mbidA)
+	if _, err := f.cover(t.Context(), persistence.KindRelease, old); err != nil {
+		t.Fatal(err)
+	}
+	f.ingest(heard(100, "A", "T", "R", mbidB)) // the listen was mapped anew
+	f.recompute()
+	if _, err := f.cover(t.Context(), persistence.KindRelease, old); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("the old address: %v, want ErrNotFound", err)
+	}
+	if _, err := f.cover(t.Context(), persistence.KindRelease, f.address(persistence.KindRelease, mbidB)); err != nil {
+		t.Errorf("the new address: %v", err)
+	}
+}
+
+// SQLite may give a deleted entity's number to a new one: the old address doesn't show the new one's cover.
+func TestAReusedNumberHasAnotherAddress(t *testing.T) {
+	f := newCoverFixture(t)
+	old := f.address(persistence.KindRelease, mbidA)
+	f.exec(`DELETE FROM listens`, `DELETE FROM releases`)
+	f.ingest(heard(200, "B", "U", "S", mbidB))
+	f.recompute()
+	var id int64
+	if err := f.db.Read.QueryRowContext(t.Context(), `SELECT id FROM releases WHERE title = 'S'`).Scan(&id); err != nil || id != f.ids[persistence.KindRelease] {
+		t.Fatalf("the new album has the number %d, %v; the test needs the old one's, %d", id, err, f.ids[persistence.KindRelease])
+	}
+	if _, err := f.cover(t.Context(), persistence.KindRelease, old); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("the old address: %v, want ErrNotFound", err)
+	}
+	if _, err := f.cover(t.Context(), persistence.KindRelease, f.address(persistence.KindRelease, mbidB)); err != nil {
+		t.Errorf("the new album's address: %v", err)
+	}
+}
+
+// Switched off, nothing is sent to the archive and nobody gets a cover, a stored one neither.
+func TestCoversSwitchedOff(t *testing.T) {
+	f := newCoverFixture(t)
+	sig := f.address(persistence.KindRelease, mbidA)
+	if err := f.store.SetSetting(t.Context(), persistence.SettingCoverArt, json.RawMessage(`false`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.cover(asAdmin(t), persistence.KindRelease, sig); !errors.Is(err, errs.ErrNotFound) || f.archive.requests() != 0 {
+		t.Errorf("switched off: %v after %d requests, want ErrNotFound after none", err, f.archive.requests())
+	}
+	if err := f.store.SetSetting(t.Context(), persistence.SettingCoverArt, json.RawMessage(`true`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
+		t.Errorf("switched on again: %v", err)
+	}
+	if err := f.store.SetSetting(t.Context(), persistence.SettingCoverArt, json.RawMessage(`false`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.cover(asAdmin(t), persistence.KindRelease, sig); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("a stored cover, switched off: %v, want ErrNotFound", err)
+	}
+}
+
+// A setting or a key that can't be read is an internal error, never a 404 that hides it, and nothing is sent.
+func TestCoverWithoutItsSettings(t *testing.T) {
+	for _, stmt := range []string{
+		`DELETE FROM settings WHERE key = 'cover_art'`, `UPDATE settings SET value = 'null' WHERE key = 'cover_art'`,
+		`UPDATE settings SET value = '"yes"' WHERE key = 'cover_art'`, `DELETE FROM settings WHERE key = 'art_key'`,
+	} {
+		f := newCoverFixture(t)
+		sig := f.address(persistence.KindRelease, mbidA)
+		f.exec(stmt)
+		if _, err := f.cover(asAdmin(t), persistence.KindRelease, sig); err == nil || errors.Is(err, errs.ErrNotFound) || f.archive.requests() != 0 {
+			t.Errorf("%s: %v after %d requests, want an internal error after none", stmt, err, f.archive.requests())
+		}
+	}
+}
+
+// Whatever keeps the archive from giving a cover, the caller sees that there is none now.
+func TestCoverWhileTheArchiveIsDown(t *testing.T) {
+	f := newCoverFixture(t)
+	f.archive.answer = func(string, caaclient.Size) ([]byte, error) { return nil, errDown }
+	if _, err := f.cover(t.Context(), persistence.KindRelease, f.address(persistence.KindRelease, mbidA)); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("%v, want ErrNotFound", err)
+	}
+	if strings.Contains(f.log.String(), mbidA) {
+		t.Error("the release is in the log")
+	}
+}
+
+// An MBID in the database that isn't one is no cover: it would be part of a file's name and of the archive's address.
+func TestCoverWithABadMBID(t *testing.T) {
+	f := newCoverFixture(t)
+	bad := "../../../../../../../../../../../etc/p"
+	f.exec(`UPDATE release_covers SET mbid = '` + bad + `'`)
+	if _, err := f.cover(asAdmin(t), persistence.KindRelease, f.address(persistence.KindRelease, bad)); !errors.Is(err, errs.ErrNotFound) || f.archive.requests() != 0 {
+		t.Errorf("%v after %d requests, want ErrNotFound after none", err, f.archive.requests())
+	}
+}
+
+// Serving a stored cover counts as its last use.
+func TestCoverSetsTheFilesTime(t *testing.T) {
+	f := newCoverFixture(t)
+	sig := f.address(persistence.KindRelease, mbidA)
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(f.svc.files.dir, coverName(mbidA, caaclient.Small))
+	old := time.Now().Add(-48 * time.Hour)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(path); err != nil || time.Since(fi.ModTime()) > time.Hour {
+		t.Errorf("the file's time: %v, %v; want now", fi.ModTime(), err)
+	}
+}

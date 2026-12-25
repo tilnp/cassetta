@@ -128,7 +128,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 - [x] 22. The fetcher: shared, 4 at once, 2 per second, 10 s, 32 waiting. One test per limit; a caller who leaves doesn't end the fetch.
 - [x] 23. Pauses and the 10 min memory. Tests: 429 and 503 with and without `Retry-After`, over 1 h, 5 failures, recovery; stored covers
       are still served.
-- [ ] 24. `Cover`. Tests per step and role: hidden since is the same 404 for a guest as a wrong signature; the admin gets the cover;
+- [x] 24. `Cover`. Tests per step and role: hidden since is the same 404 for a guest as a wrong signature; the admin gets the cover;
       switched off, nothing is sent; a changed cover and a reused entity number make the old address a 404.
 - [ ] 25. Shutdown: waiting requests get a 503 at once, `Close` waits for running fetches. Test with `-race`.
 

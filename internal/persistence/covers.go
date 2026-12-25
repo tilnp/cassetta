@@ -27,6 +27,12 @@ type CoverChange struct {
 	ReleaseID int64  // of a track or an artist; the release must have a cover
 }
 
+// EntityCover is the cover an entity has now.
+type EntityCover struct {
+	MBID   string // the cover's release MBID; never sent to anyone (ADR-0012)
+	Hidden bool   // the entity or the artist it is filed under is hidden or excluded: not for guests
+}
+
 // CoverStore holds which cover belongs to what (ADR-0022).
 type CoverStore interface {
 	// EachCover calls fn with every candidate the account's counted listens give the entities of a kind, and with every
@@ -37,4 +43,7 @@ type CoverStore interface {
 	// ReplaceCovers stores the changes in one transaction and bumps db_generation, since charts carry covers
 	// (ADR-0013). None: it does nothing. A release that loses its cover takes it from the tracks and artists too.
 	ReplaceCovers(ctx context.Context, kind Kind, changes []CoverChange) error
+	// CoverOf returns an entity's cover; errs.ErrNotFound when it has none, or when the album it is from is hidden or
+	// excluded now.
+	CoverOf(ctx context.Context, kind Kind, id int64) (EntityCover, error)
 }

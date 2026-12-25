@@ -87,7 +87,7 @@ func (f *fetcher) close() {
 // get fetches a cover that isn't stored, or joins the fetch that already does. The error is errNoneNow, or ctx's when the
 // caller left.
 func (f *fetcher) get(ctx context.Context, mbid string, size caaclient.Size) ([]byte, error) {
-	if f.files.missing(mbid) {
+	if f.archive == nil || f.files.missing(mbid) {
 		return nil, errNoneNow
 	}
 	c, err := f.join(mbid, size)
