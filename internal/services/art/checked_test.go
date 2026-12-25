@@ -179,3 +179,33 @@ func TestATrustedCoverDoesntWait(t *testing.T) {
 	close(end)
 	wg.Wait()
 }
+
+// Only what was refused is removed: a cover stored under the same name while the check ran stays.
+func TestOnlyTheRefusedFileIsRemoved(t *testing.T) {
+	picture := caafake.Picture(mbidA, 250)
+	for name, bad := range map[string][]byte{
+		"cut off":   picture[:len(picture)/2],
+		"too large": append(bytes.Clone(picture), make([]byte, caaclient.MaxBytes)...),
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, dir := newFiles(t)
+			c.mustPut(t, mbidA, caaclient.Small, picture)
+			path := filepath.Join(dir, coverName(mbidA, caaclient.Small))
+			if err := os.WriteFile(path, bad, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			c.check = func(data []byte) error {
+				if len(data) != len(picture) { // the first check: the cover is replaced meanwhile
+					c.mustPut(t, mbidA, caaclient.Small, picture)
+				}
+				return caaclient.CheckJPEG(data)
+			}
+			if _, ok := c.get(mbidA, caaclient.Small); ok {
+				t.Error("the refused file was served")
+			}
+			if got, ok := c.get(mbidA, caaclient.Small); !ok || !bytes.Equal(got, picture) {
+				t.Error("the cover stored meanwhile is gone")
+			}
+		})
+	}
+}
