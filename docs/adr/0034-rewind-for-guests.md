@@ -45,6 +45,7 @@ if its Rewind is open to guests, else the month, else none. A guest never gets a
 | Clock, weekdays | with "Listening habits" |
 | Top days and longest streak | with "Single days" |
 | Bookends | never, whatever is allowed or hidden: the first and last listen are exact listens |
+| Longest session, biggest binge | yes, their day only with "Single days", else no date at all: they are what one day held |
 | Your milestones | without the track of the listen |
 | Cover wall | 9 covers, 18 with "Show more"; the other cards are never longer than their lists, so the cap on top lists (ADR-0012) doesn't touch them |
 | every other card | yes, its dates by the rule above |

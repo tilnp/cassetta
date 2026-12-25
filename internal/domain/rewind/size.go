@@ -1,6 +1,38 @@
 package rewind
 
-import "unsafe" // Sizeof only
+import (
+	"fmt"
+	"unsafe" // Sizeof only
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+)
+
+// MaxBytes is about how much memory the catalog, and each scan of the listens, may take. A history of a million listens needs a
+// tenth of it; an import that was made for it could need any amount (ADR-0033).
+const MaxBytes = 128 << 20
+
+// ErrTooLarge ends a computation that would take more than that.
+var ErrTooLarge = fmt.Errorf("rewind: too many artists, albums and tracks to compute: %w", errs.ErrUnavailable)
+
+// About how much memory an entry of these maps takes, with what it points to.
+const (
+	bytesPerShare = 64
+	bytesPerTally = 112
+	bytesPerRun   = 64
+	bytesPerPair  = 40
+)
+
+// Size is about how much memory the scan takes so far, in bytes.
+func (s *HistoryScan) Size() int {
+	return s.h.Size() + bytesPerTally*(len(s.artists)+len(s.releases)+len(s.tracks))
+}
+
+// Size is about how much memory the scan takes so far, in bytes.
+func (s *PeriodScan) Size() int {
+	shares := len(s.artists) + len(s.releases) + len(s.tracks) + len(s.credits) + len(s.perAlbum) +
+		len(s.bucketArtists) + len(s.bucketTracks) + len(s.weekTracks)
+	return bytesOf(s.f.Days) + bytesOf(s.f.Buckets) + bytesPerShare*shares + bytesPerRun*len(s.runs) + bytesPerPair*len(s.onAlbum)
+}
 
 // Size is about how much memory the history's lists take, in bytes: the result cache is bounded by it (ADR-0013).
 func (h *History) Size() int {

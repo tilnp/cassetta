@@ -17,8 +17,9 @@ type RewindStore interface {
 type RewindTx interface {
 	GenerationReader
 	ChartReader
-	// Catalog is every credit's artists, and the hidden entities (ADR-0012).
-	Catalog(ctx context.Context) (rewind.Catalog, error)
+	// Catalog is every credit's artists, and the hidden entities (ADR-0012); rewind.ErrTooLarge if it takes more than about
+	// maxBytes of memory.
+	Catalog(ctx context.Context, maxBytes int) (rewind.Catalog, error)
 	// Describe is what a top list says of each of the entities, hidden ones too, without rank, plays and time: a track's credit is
 	// the one with the most plays in the range, where it must have been heard. An id that isn't there is an error.
 	Describe(ctx context.Context, kind Kind, r StatsRange, ids []int64) (map[int64]ChartEntry, error)
