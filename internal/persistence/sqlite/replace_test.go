@@ -1,9 +1,14 @@
 package sqlite_test
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"os"
+	osexec "os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -29,6 +34,14 @@ func artistsNamed(t *testing.T, q interface {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// brokenBesidesFiller is violations without the artists fillArtists adds, which no listen names.
+func brokenBesidesFiller(t *testing.T, db *sqlite.DB) map[string][]int64 {
+	t.Helper()
+	got := violations(t, db)
+	delete(got, "orphan_artist")
+	return got
 }
 
 // TestReplace: the live database becomes a copy of the other one. The pools that are open see it without being opened again,
@@ -82,5 +95,142 @@ func TestReplace(t *testing.T) {
 	}
 	if n := artistsNamed(t, fresh.Read, "later"); n != 0 {
 		t.Error("the source took the live database's write")
+	}
+}
+
+// TestReplaceCanceled: a shutdown between two steps leaves the old data, and the writer free for the next write.
+func TestReplaceCanceled(t *testing.T) {
+	live, fresh := catalogFixture(t), migrated(t)
+	fillArtists(t, live, "old", 100)
+	fillArtists(t, fresh, "new", 5000)
+	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	left := 0
+	sqlite.SetAfterCopy(s, func(remaining int) { left = remaining; cancel() })
+
+	if err := s.Replace(ctx, fresh); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Replace = %v, want context.Canceled", err)
+	}
+	if left == 0 {
+		t.Fatal("the copy was already complete")
+	}
+	if o, n := artistsNamed(t, live.Read, "old"), artistsNamed(t, live.Read, "new"); o != 100 || n != 0 {
+		t.Errorf("%d old and %d new artists, want 100 and 0", o, n)
+	}
+	if got := brokenBesidesFiller(t, live); len(got) != 0 {
+		t.Errorf("violations: %v", got)
+	}
+	exec(t, live, `INSERT INTO artists (name, created_at) VALUES ('later', 0)`)
+
+	sqlite.SetAfterCopy(s, nil)
+	if err := s.Replace(t.Context(), fresh); err != nil {
+		t.Fatalf("a second try: %v", err)
+	}
+	if n := artistsNamed(t, live.Read, "new"); n != 5000 {
+		t.Errorf("after the second try: %d new artists, want 5000", n)
+	}
+}
+
+// replaceEnv names the folder in which this test binary, started again, replaces live.db by fresh.db (TestReplaceKilled);
+// replaceStopEnv is the step after which it stops: "first" or "last".
+const (
+	replaceEnv     = "CASSETTA_TEST_REPLACE_DIR"
+	replaceStopEnv = "CASSETTA_TEST_REPLACE_STOP"
+)
+
+func TestMain(m *testing.M) {
+	if dir := os.Getenv(replaceEnv); dir != "" {
+		if err := replaceAndHang(dir, os.Getenv(replaceStopEnv)); err != nil {
+			fmt.Println(err)
+		}
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
+
+// replaceAndHang prints "stopped" after the step it stops at, and waits there to be killed.
+func replaceAndHang(dir, stop string) error {
+	ctx := context.Background()
+	live, err := sqlite.Open(ctx, filepath.Join(dir, "live.db"))
+	if err != nil {
+		return err
+	}
+	fresh, err := sqlite.Open(ctx, filepath.Join(dir, "fresh.db"))
+	if err != nil {
+		return err
+	}
+	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+	sqlite.SetAfterCopy(s, func(remaining int) {
+		if stop == "last" && remaining > 0 {
+			return
+		}
+		fmt.Println("stopped")
+		select {}
+	})
+	return s.Replace(ctx, fresh)
+}
+
+// openMigrated opens the database file at path with this version's schema.
+func openMigrated(t *testing.T, path string) *sqlite.DB {
+	t.Helper()
+	db, err := sqlite.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+// TestReplaceKilled: a process killed in the middle of the copy leaves the old database, one killed right after the last step
+// the new one; never a mix.
+func TestReplaceKilled(t *testing.T) {
+	for stop, want := range map[string]struct{ old, fresh int }{"first": {100, 0}, "last": {0, 5000}} {
+		t.Run(stop, func(t *testing.T) {
+			dir := t.TempDir()
+			live := openMigrated(t, filepath.Join(dir, "live.db"))
+			fresh := openMigrated(t, filepath.Join(dir, "fresh.db"))
+			fillCatalog(t, live)
+			fillArtists(t, live, "old", 100)
+			fillArtists(t, fresh, "new", 5000)
+			if err := errors.Join(live.Close(), fresh.Close()); err != nil {
+				t.Fatal(err)
+			}
+
+			cmd := osexec.CommandContext(t.Context(), os.Args[0], "-test.run=^$") //nolint:gosec // re-runs this test binary as the helper
+			cmd.Env = append(os.Environ(), replaceEnv+"="+dir, replaceStopEnv+"="+stop)
+			out, err := cmd.StdoutPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			line, _ := bufio.NewReader(out).ReadString('\n')
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			if line != "stopped\n" {
+				t.Fatalf("the helper: %q", line)
+			}
+			wal, err := os.Stat(filepath.Join(dir, "live.db-wal"))
+			if err != nil || wal.Size() < 1<<20 {
+				t.Fatalf("the write-ahead log holds nothing of the copy: %v, %v", wal, err)
+			}
+
+			live = openMigrated(t, filepath.Join(dir, "live.db"))
+			if o, n := artistsNamed(t, live.Read, "old"), artistsNamed(t, live.Read, "new"); o != want.old || n != want.fresh {
+				t.Errorf("%d old and %d new artists, want %d and %d", o, n, want.old, want.fresh)
+			}
+			if got := brokenBesidesFiller(t, live); len(got) != 0 {
+				t.Errorf("violations: %v", got)
+			}
+			var integrity string
+			if err := live.Write.QueryRowContext(t.Context(), "PRAGMA integrity_check").Scan(&integrity); err != nil || integrity != "ok" {
+				t.Errorf("integrity %q, %v", integrity, err)
+			}
+		})
 	}
 }
