@@ -83,8 +83,8 @@ func (s *Service) newJob(ctx context.Context, acct persistence.Account, req Requ
 // can use up the other's time.
 const finishTimeout = 30 * time.Second
 
-// warmTimeout bounds the warm-up of the all-time totals after a sync.
-const warmTimeout = 30 * time.Second
+// warmTimeout bounds the warm-up after a sync: seconds at 1M listens, longer on a small machine.
+const warmTimeout = 2 * time.Minute
 
 // run runs a recorded sync and records its outcome: a failed full or range sync's staging cleared, the planner's
 // statistics refreshed if listens changed, the names the sync queued recounted, the covers computed, a full sync
@@ -175,17 +175,17 @@ func (s *Service) covers(ctx context.Context, j *job) {
 	}
 }
 
-// warm fills the result cache with the all-time totals after a sync changed listens (ADR-0013), once its outcome is
-// stored and the job lock is free, so a cold totals query holds up neither. Close interrupts it, and after a shutdown
-// it doesn't start: the cache ends with the process. A failure is logged; the dashboard computes them cold instead.
+// warm fills the result cache with what is opened first after a sync changed listens (ADR-0013, ADR-0033), once its outcome is
+// stored and the job lock is free, so a cold read holds up neither. Close interrupts it, and after a shutdown
+// it doesn't start: the cache ends with the process. A failure is logged; the pages compute it cold instead.
 func (s *Service) warm(ctx context.Context, id int64) {
 	if s.opts.Warmer == nil || ctx.Err() != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, warmTimeout)
 	defer cancel()
-	if err := s.opts.Warmer.WarmTotals(ctx); err != nil && !errors.Is(err, context.Canceled) { // Close: not a failure
-		s.opts.Logger.WarnContext(ctx, "warming the all-time totals after the sync failed", "run", id, "err", err.Error())
+	if err := s.opts.Warmer.Warm(ctx); err != nil && !errors.Is(err, context.Canceled) { // Close: not a failure
+		s.opts.Logger.WarnContext(ctx, "warming the statistics after the sync failed", "run", id, "err", err.Error())
 	}
 }
 

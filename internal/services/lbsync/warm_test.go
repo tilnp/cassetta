@@ -9,7 +9,7 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
-// A sync that changed listens warms the all-time totals once (ADR-0013), incremental or full; one that changed
+// A sync that changed listens warms the result cache once (ADR-0013), incremental or full; one that changed
 // nothing doesn't.
 func TestSyncWarmsTheTotals(t *testing.T) {
 	f := newFixture(t)
@@ -37,7 +37,7 @@ func TestSyncWarmFailureKeepsTheRunOK(t *testing.T) {
 	if run := f.incremental(t); run.Status != persistence.SyncOK || run.Inserted != 1 {
 		t.Fatalf("run %+v", run)
 	}
-	if !strings.Contains(f.log.String(), `"level":"WARN","msg":"warming the all-time totals after the sync failed"`) {
+	if !strings.Contains(f.log.String(), `"level":"WARN","msg":"warming the statistics after the sync failed"`) {
 		t.Fatalf("no warn line: %s", f.log.String())
 	}
 }
@@ -96,7 +96,7 @@ func TestSyncInterruptedDoesNotWarm(t *testing.T) {
 // blockingWarmer's warm-up waits until its context ends.
 type blockingWarmer struct{ entered chan struct{} }
 
-func (w blockingWarmer) WarmTotals(ctx context.Context) error {
+func (w blockingWarmer) Warm(ctx context.Context) error {
 	close(w.entered)
 	<-ctx.Done()
 	return ctx.Err()
@@ -123,7 +123,7 @@ func TestCloseInterruptsTheSyncWarmUp(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("Close didn't interrupt the warm-up")
 	}
-	if strings.Contains(f.log.String(), "warming the all-time totals") {
+	if strings.Contains(f.log.String(), "warming the statistics") {
 		t.Fatalf("a warn line: %s", f.log.String())
 	}
 }

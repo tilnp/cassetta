@@ -7,16 +7,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/period"
+	rewindservice "github.com/tilnp/cassetta/internal/services/rewind"
 	"github.com/tilnp/cassetta/internal/services/stats"
 )
 
 // Rewind's budgets at 1M listens (ADR-0033), p95.
 const (
 	historyBudget     = 2500 * time.Millisecond
+	rewindWarmBudget  = 50 * time.Millisecond
 	rewindBudget      = time.Second             // a week, a month or a year, with the history warm
 	rewindAllTimeCold = 2500 * time.Millisecond // all time, with the history warm
 )
@@ -97,6 +101,64 @@ func benchRewind(t *testing.T, store *sqlite.Store, account int64, enforce bool)
 		report(t, "rewind: scan of "+p.String(), measure(t, func() error { _, err := scan(r, kind); return err }), rewindBudget, enforce)
 	}
 	runtime.KeepAlive(h)
+	benchAnswers(t, store, busiest.First, all.Days[len(all.Days)-1].Day, enforce)
+}
+
+// benchAnswers times whole answers of the service, top lists included, with the history warm: cold ones, each of a period or a day
+// that wasn't asked for yet, and warm ones. year is a day of the busiest year, last the last day with a listen.
+func benchAnswers(t *testing.T, store *sqlite.Store, year, last int64, enforce bool) {
+	t.Helper()
+	ctx := access.WithRole(t.Context(), access.Admin)
+	today := last
+	now := func() time.Time { return timeframe.DayTime(today).Add(12 * time.Hour) }
+	p := period.NewService(store, period.Options{Now: now})
+	st := stats.NewService(store, p, stats.Options{Now: now})
+	defer st.Close()
+	svc := rewindservice.NewService(store, p, st.Results())
+	start := time.Now()
+	if err := svc.Warm(ctx); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("rewind: warming the history and the current periods takes %s ms", ms(time.Since(start)))
+	open := func(p rewind.Period) time.Duration {
+		start := time.Now()
+		r, err := svc.Period(ctx, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Main.Plays == 0 {
+			t.Fatalf("%s is empty: it measures nothing", p)
+		}
+		return time.Since(start)
+	}
+	of := rewind.Of(timeframe.Year, year)
+	for _, kind := range []timeframe.Kind{timeframe.AllTime, timeframe.Year, timeframe.Month, timeframe.Week} {
+		var cold []time.Duration
+		switch kind {
+		case timeframe.AllTime: // its answer is of a day
+			for range 10 {
+				today++
+				cold = append(cold, open(rewind.Of(kind, today)))
+			}
+		case timeframe.Year: // the current one's too: the busiest, on its last days
+			for today = of.Last - 10; today < of.Last; today++ {
+				cold = append(cold, open(of))
+			}
+			today = last
+		default:
+			for q := rewind.Of(kind, year+7); q.Last <= of.Last; q, _ = q.Next() {
+				cold = append(cold, open(q))
+			}
+		}
+		budget := rewindBudget
+		if kind == timeframe.AllTime {
+			budget = rewindAllTimeCold
+		}
+		report(t, "rewind: a cold answer, "+string(kind), percentiles(cold), budget, enforce)
+	}
+	for _, q := range []rewind.Period{rewind.Of(timeframe.AllTime, today), of} {
+		report(t, "rewind: a warm answer, "+q.String(), measure(t, func() error { open(q); return nil }), rewindWarmBudget, enforce)
+	}
 }
 
 // liveHeap is what is reachable now.

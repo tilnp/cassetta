@@ -156,6 +156,10 @@ func measure(t *testing.T, fn func() error) timing {
 		}
 		d[i] = time.Since(start)
 	}
+	return percentiles(d)
+}
+
+func percentiles(d []time.Duration) timing {
 	slices.Sort(d)
 	rank := func(p float64) time.Duration { return d[int(math.Ceil(p*float64(len(d))))-1] }
 	return timing{p50: rank(0.50), p95: rank(0.95), max: d[len(d)-1]}
