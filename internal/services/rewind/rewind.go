@@ -61,6 +61,7 @@ type Rewind struct {
 	Loyal       *Loyal
 	Climbers    *Climbers
 	Duo         *Duo
+	Milestones  *Milestones
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -97,7 +98,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(), Milestones: v.milestones(),
 	}
 }
 
@@ -145,6 +146,12 @@ type data struct {
 	favourites []rewind.Standing // the artists in the top of every part of the period, and
 	parts      int               // how many parts that were
 
+	playMarks   []rewind.PlayMark
+	minuteMarks []rewind.MinuteMark
+
+	// The listens that the admin sees as they were, each with its own credit; hidden ones too, so never for a guest.
+	listens map[heard]Entry
+
 	about map[persistence.Kind]map[int64]Entry // the entities that a card names by their id
 }
 
@@ -168,6 +175,9 @@ func (d *data) Size() int {
 }
 
 func (d *data) sizeOfAbout() (n int) {
+	for _, e := range d.listens {
+		n += stats.SizeOfEntries([]Entry{e})
+	}
 	for _, entities := range d.about {
 		for _, e := range entities {
 			n += stats.SizeOfEntries([]Entry{e})
@@ -302,6 +312,8 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 	d.facts = now.Result(news, top)
 	d.news = newIn(sp, h)
 	d.gaps = gapsIn(sp, h)
+	d.playMarks = slices.Clone(within(h.PlayMarks, sp, func(m rewind.PlayMark) int64 { return m.At }))
+	d.minuteMarks = slices.Clone(within(h.MinuteMarks, sp, func(m rewind.MinuteMark) int64 { return m.At }))
 	ids, parts := loyalOf(sp, d.facts.Buckets)
 	d.favourites, d.parts = now.Standings(ids), parts
 	if sp.prev != nil {
@@ -317,7 +329,11 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 			}
 		}
 	}
-	if err := d.describe(ctx, tx, days{sp.first, sp.last}.of(account)); err != nil {
+	r := days{sp.first, sp.last}.of(account)
+	if err := d.describe(ctx, tx, r); err != nil {
+		return nil, err
+	}
+	if err := d.describeListens(ctx, tx, r, cat); err != nil {
 		return nil, err
 	}
 	d.settle(sp.kind)
@@ -352,8 +368,7 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	}
 	d.about = map[persistence.Kind]map[int64]Entry{}
 	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists, persistence.KindRelease: releases, persistence.KindTrack: tracks} {
-		slices.Sort(ids)
-		if d.about[kind], err = tx.Describe(ctx, kind, r, slices.Compact(ids)); err != nil {
+		if d.about[kind], err = tx.Describe(ctx, kind, r, unique(ids)); err != nil {
 			return err
 		}
 	}
