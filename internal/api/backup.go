@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api/gen"
@@ -28,8 +30,85 @@ func (s strictServer) GetBackup(ctx context.Context, _ gen.GetBackupRequestObjec
 			return nil
 		}), s.backups.CanDownload(ctx)
 	}
-	return backupResponse(func(w http.ResponseWriter) error { return s.backups.Download(ctx, w) }), nil
+	return backupResponse(func(w http.ResponseWriter) error { return s.download.run(ctx, w, s.backups.Download) }), nil
 }
+
+// Download limits (ADR-0019): a backup holds a snapshot of the database open until its client has taken it.
+const (
+	BackupIdleTimeout = WriteTimeout // the longest wait for the client to take the next bytes
+	BackupTimeout     = time.Hour    // the longest a download may take in all
+)
+
+// downloadLimits bound a streamed answer.
+type downloadLimits struct {
+	idle     time.Duration
+	total    time.Duration
+	stopping context.Context // done once the server shuts down: the download ends at once
+}
+
+// run lets write send an answer to w that may take longer than the server's fixed timeouts, within the limits. Past them, or once
+// the server shuts down, w's writes fail, also one that waits for the client, and the context write gets is done.
+func (l downloadLimits) run(ctx context.Context, w http.ResponseWriter, write func(context.Context, io.Writer) error) error {
+	if l.stopping.Err() != nil {
+		return errs.ErrUnavailable
+	}
+	end := time.Now().Add(l.total)
+	ctx, cancel := context.WithDeadline(ctx, end)
+	defer cancel()
+	d := &downloadWriter{w: w, rc: http.NewResponseController(w), idle: l.idle, end: end}
+	defer context.AfterFunc(l.stopping, func() {
+		cancel()
+		d.interrupt()
+	})()
+	err := write(ctx, d)
+	if err != nil && l.stopping.Err() != nil {
+		return errors.Join(errs.ErrUnavailable, err)
+	}
+	return err
+}
+
+// downloadWriter moves the connection's write deadline before each write.
+type downloadWriter struct {
+	w    http.ResponseWriter
+	rc   *http.ResponseController
+	idle time.Duration
+	end  time.Time
+
+	mu          sync.Mutex // never held during a write; guards what follows and the write deadline
+	interrupted bool
+}
+
+func (d *downloadWriter) Write(p []byte) (int, error) {
+	if err := d.extend(); err != nil {
+		return 0, err
+	}
+	return d.w.Write(p)
+}
+
+func (d *downloadWriter) extend() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := time.Now()
+	if d.interrupted || !now.Before(d.end) {
+		return errDownloadCut
+	}
+	deadline := now.Add(d.idle)
+	if deadline.After(d.end) {
+		deadline = d.end
+	}
+	_ = d.rc.SetWriteDeadline(deadline) // a writer without deadlines (a test's recorder) keeps the server's own timeouts
+	return nil
+}
+
+// interrupt fails a write that waits for the client, and every later one.
+func (d *downloadWriter) interrupt() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.interrupted = true
+	_ = d.rc.SetWriteDeadline(time.Now())
+}
+
+var errDownloadCut = errors.New("api: the download took longer than its limit, or the server is shutting down")
 
 // backupResponse answers with the file it writes. The headers go out with the first byte: an error before it is answered with
 // a problem, one after it breaks the connection off (ErrorWriter.Write), so a part never looks like a whole file.

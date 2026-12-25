@@ -3,16 +3,23 @@ package api_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/backup"
 )
 
 // fakeBackups downloads what write writes.
@@ -124,5 +131,123 @@ func TestBackupErrorAfterTheFirstByte(t *testing.T) {
 	srv.Close() // waits for the handler, which logs
 	if !strings.Contains(log.String(), "disk I/O error") {
 		t.Errorf("the reason isn't logged: %s", &log)
+	}
+}
+
+// stalledDownload serves a backup of a database that is far larger than what the connection buffers, and starts to download it
+// without reading on. ended gets the time the handler took once it ends.
+func stalledDownload(t *testing.T, opts api.Options) (db *sqlite.DB, ended <-chan time.Duration) {
+	t.Helper()
+	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	random := make([]byte, 3<<20)
+	_, _ = rand.Read(random) // never fails; nothing a zip makes smaller
+	if _, err := db.Write.ExecContext(t.Context(), `INSERT INTO accounts (id, lb_username, created_at, is_current) VALUES (1, 'rob', 0, 1);
+		INSERT INTO artists (id, name, created_at) VALUES (1, 'A', 0);
+		INSERT INTO tracks (id, artist_id, title, created_at) VALUES (1, 1, 'T', 0);
+		INSERT INTO credits (id, raw_name, primary_artist_id, display_name) VALUES (1, 'A', 1, 'A')`); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 6 {
+		if _, err := db.Write.ExecContext(t.Context(), `INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name,
+			origin, local_ts, track_id, credit_id) VALUES (1, ?, 'm', 'A', ?, 'api', 0, 1, 1)`, i, base64.StdEncoding.EncodeToString(random)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opts.Auth = &fakeAuth{}
+	opts.Backups = backup.NewService(sqlite.NewStore(db, sqlite.EmbeddedMigrations()), backup.Options{})
+	h := api.NewHandler(opts)
+	done := make(chan time.Duration, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		defer func() { done <- time.Since(start) }()
+		h.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	r := asAdminReq(newReq(t, http.MethodGet, srv.URL+"/api/backup", nil))
+	if err := r.Write(conn); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadFull(conn, make([]byte, 1000)); err != nil { // it has begun
+		t.Fatal(err)
+	}
+	return db, done
+}
+
+// checkpointed reports whether the whole write-ahead log can be moved into the database file: no open snapshot needs it.
+func checkpointed(t *testing.T, db *sqlite.DB) bool {
+	t.Helper()
+	var busy, frames, moved int
+	if err := db.Write.QueryRowContext(t.Context(), "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &frames, &moved); err != nil {
+		t.Fatal(err)
+	}
+	return busy == 0
+}
+
+func within(t *testing.T, ended <-chan time.Duration, limit time.Duration) time.Duration {
+	t.Helper()
+	select {
+	case took := <-ended:
+		return took
+	case <-time.After(limit):
+		t.Fatalf("the download still runs after %v", limit)
+		return 0
+	}
+}
+
+// TestBackupStalledClient: a client that takes nothing, or is too slow in all, is cut off, and with it the snapshot that would
+// make the write-ahead log grow without end (ADR-0019).
+func TestBackupStalledClient(t *testing.T) {
+	for name, opts := range map[string]api.Options{
+		"idle":  {BackupIdleTimeout: 300 * time.Millisecond},
+		"total": {BackupTimeout: 300 * time.Millisecond},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db, ended := stalledDownload(t, opts)
+			if took := within(t, ended, 10*time.Second); took < 300*time.Millisecond {
+				t.Errorf("cut off after %v, want the limit's 300 ms", took)
+			}
+			if _, err := db.Write.ExecContext(t.Context(), `UPDATE accounts SET created_at = 1`); err != nil {
+				t.Fatal(err)
+			}
+			if !checkpointed(t, db) {
+				t.Error("a snapshot is still open")
+			}
+		})
+	}
+}
+
+// TestBackupAtShutdown: a download doesn't hold the shutdown up, also when its client takes nothing.
+func TestBackupAtShutdown(t *testing.T) {
+	stopping, stop := context.WithCancel(t.Context())
+	defer stop()
+	db, ended := stalledDownload(t, api.Options{Stopping: stopping})
+	select {
+	case <-ended:
+		t.Fatal("the download ended before the shutdown")
+	case <-time.After(300 * time.Millisecond):
+	}
+	stop()
+	within(t, ended, 2*time.Second)
+	if !checkpointed(t, db) {
+		t.Error("a snapshot is still open")
+	}
+
+	rec := serve(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, Stopping: stopping, Backups: &fakeBackups{
+		write: func(ctx context.Context, _ io.Writer) error { return ctx.Err() },
+	}}), backupReq(t, http.MethodGet))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("a download during the shutdown: %d, want 503", rec.Code)
 	}
 }

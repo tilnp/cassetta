@@ -33,8 +33,11 @@ type Options struct {
 	MaxUploadBytes    int64
 	UploadIdleTimeout time.Duration
 	UploadTimeout     time.Duration
+	// A backup download's limits (ADR-0019); zero: BackupIdleTimeout, BackupTimeout.
+	BackupIdleTimeout time.Duration
+	BackupTimeout     time.Duration
 	// Stopping is done once the server begins to shut down: request bodies still being received are then answered with a
-	// 503 (ADR-0020); nil: never. Uploads are the import service's to end (Close).
+	// 503 (ADR-0020), and a backup being downloaded ends; nil: never. Uploads are the import service's to end (Close).
 	Stopping context.Context
 	SPA      fs.FS // the built frontend (web/dist); nil: unknown paths are 404
 }
@@ -50,10 +53,14 @@ func NewHandler(opts Options) http.Handler {
 	if opts.SPA != nil {
 		app = newSPA(opts.SPA, Bootstrap{Version: opts.Version}, ew)
 	}
+	stopping := opts.Stopping
+	if stopping == nil {
+		stopping = context.Background()
+	}
 	ss := strictServer{
 		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
 		timezone: opts.Timezone, imports: opts.Imports, syncs: opts.Syncs, stats: opts.Stats, viewer: opts.Viewer,
-		art: opts.Art, backups: opts.Backups,
+		art: opts.Art, backups: opts.Backups, download: opts.downloadLimits(stopping),
 		secureCookies: opts.SecureCookies,
 	}
 	v := mustValidator(ew)
@@ -64,10 +71,6 @@ func NewHandler(opts Options) http.Handler {
 	// Innermost first; the request reaches them in the reverse order. The gate runs before the body is read; an
 	// upload skips StrictJSON.
 	validated := v.Middleware(Routed(mux))
-	stopping := opts.Stopping
-	if stopping == nil {
-		stopping = context.Background()
-	}
 	h := StrictJSON(stopping, MaxBodyBytes, ew)(validated)
 	h = streamUploads(v, opts.uploadLimits(), ew, validated)(h)
 	h = gate.Middleware(h)
@@ -90,6 +93,18 @@ func (o Options) uploadLimits() uploadLimits {
 	}
 	if l.total == 0 {
 		l.total = UploadTimeout
+	}
+	return l
+}
+
+// downloadLimits are the options' download limits, defaults filled in.
+func (o Options) downloadLimits(stopping context.Context) downloadLimits {
+	l := downloadLimits{idle: o.BackupIdleTimeout, total: o.BackupTimeout, stopping: stopping}
+	if l.idle == 0 {
+		l.idle = BackupIdleTimeout
+	}
+	if l.total == 0 {
+		l.total = BackupTimeout
 	}
 	return l
 }
