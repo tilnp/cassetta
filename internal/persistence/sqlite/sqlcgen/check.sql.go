@@ -9,6 +9,65 @@ import (
 	"context"
 )
 
+const artistCoversFromHiddenAlbums = `-- name: ArtistCoversFromHiddenAlbums :many
+SELECT c.artist_id FROM artist_covers c JOIN releases r ON r.id = c.release_id JOIN artists a ON a.id = r.artist_id
+WHERE r.visibility != 0 OR a.visibility != 0 ORDER BY c.artist_id
+`
+
+func (q *Queries) ArtistCoversFromHiddenAlbums(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, artistCoversFromHiddenAlbums)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var artist_id int64
+		if err := rows.Scan(&artist_id); err != nil {
+			return nil, err
+		}
+		items = append(items, artist_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const coversWithoutAnMBID = `-- name: CoversWithoutAnMBID :many
+SELECT release_id FROM release_covers WHERE length(mbid) != 36 OR mbid GLOB '*[^-0-9a-f]*'
+  OR substr(mbid, 9, 1) || substr(mbid, 14, 1) || substr(mbid, 19, 1) || substr(mbid, 24, 1) != '----'
+  OR length(replace(mbid, '-', '')) != 32
+ORDER BY release_id
+`
+
+// Anything but a lowercase UUID with its four dashes (domain/mbid.Valid): it goes into a URL and a file name (ADR-0022).
+func (q *Queries) CoversWithoutAnMBID(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, coversWithoutAnMBID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var release_id int64
+		if err := rows.Scan(&release_id); err != nil {
+			return nil, err
+		}
+		items = append(items, release_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const creditJSON = `-- name: CreditJSON :many
 SELECT id, artist_names, mb_artists, title_feats FROM credits WHERE id > ? ORDER BY id LIMIT ?
 `
@@ -321,6 +380,35 @@ func (q *Queries) OrphanTracks(ctx context.Context) ([]int64, error) {
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const trackCoversFromHiddenAlbums = `-- name: TrackCoversFromHiddenAlbums :many
+SELECT c.track_id FROM track_covers c JOIN releases r ON r.id = c.release_id JOIN artists a ON a.id = r.artist_id
+WHERE r.visibility != 0 OR a.visibility != 0 ORDER BY c.track_id
+`
+
+// A track's or an artist's cover never comes from an album that is hidden or excluded, or filed under an artist who is.
+func (q *Queries) TrackCoversFromHiddenAlbums(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, trackCoversFromHiddenAlbums)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var track_id int64
+		if err := rows.Scan(&track_id); err != nil {
+			return nil, err
+		}
+		items = append(items, track_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
