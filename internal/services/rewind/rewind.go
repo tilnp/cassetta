@@ -53,6 +53,8 @@ type Rewind struct {
 	Comebacks   []Comeback
 	Breakdown   *Breakdown
 	Diversity   *Diversity
+	Clock       *Clock
+	Weekdays    *Weekdays
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -89,7 +91,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(),
 	}
 }
 
