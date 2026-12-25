@@ -2,10 +2,10 @@ package sqlite_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -105,18 +105,48 @@ func TestFreshDatabaseIsFull(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = fresh.Discard() }()
+	a, err := fresh.CreateAccount(t.Context(), "a", false, time.Unix(0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := sqlite.SetMaxPages(t.Context(), fresh, 1); err != nil { // SQLite keeps it at the pages there are
 		t.Fatal(err)
 	}
-	err = fresh.Write(t.Context(), func(tx persistence.Tx) error {
-		for i := range 1000 {
-			if _, err := tx.CreateArtist(t.Context(), strconv.Itoa(i), strings.Repeat("x", 1000), time.Unix(0, 0)); err != nil {
+	long := strings.Repeat("x", 1<<20)
+	for name, write := range map[string]func() error{
+		"Write": func() error {
+			return fresh.Write(t.Context(), func(tx persistence.Tx) error {
+				_, err := tx.CreateArtist(t.Context(), "a", long, time.Unix(0, 0))
 				return err
-			}
+			})
+		},
+		"CreateAccount": func() error {
+			_, err := fresh.CreateAccount(t.Context(), long, true, time.Unix(0, 0))
+			return err
+		},
+		"SetSetting": func() error { return fresh.SetSetting(t.Context(), "a", json.RawMessage(`"`+long+`"`)) },
+		"SetSettings": func() error {
+			return fresh.SetSettings(t.Context(), map[string]json.RawMessage{"a": json.RawMessage(`"` + long + `"`)})
+		},
+		"SeedSettings": func() error {
+			return fresh.SeedSettings(t.Context(), map[string]json.RawMessage{"a": json.RawMessage(`"` + long + `"`)})
+		},
+		"AddSyncRun": func() error {
+			return fresh.AddSyncRun(t.Context(), persistence.SyncRun{AccountID: a.ID, Mode: persistence.SyncFull, Status: persistence.SyncFailed, Error: long})
+		},
+	} {
+		if err := write(); !errors.Is(err, errs.ErrNotEnoughSpace) {
+			t.Errorf("%s: %v, want ErrNotEnoughSpace", name, err)
 		}
-		return nil
-	})
-	if !errors.Is(err, errs.ErrNotEnoughSpace) {
-		t.Errorf("%v, want ErrNotEnoughSpace", err)
+	}
+}
+
+// TestALiveDatabaseIsFull: a full disk is no answer a client can act on when a request writes to the live database (ADR-0025).
+func TestALiveDatabaseIsFull(t *testing.T) {
+	db := migrated(t)
+	exec(t, db, "PRAGMA max_page_count = 1")
+	err := sqlite.NewStore(db, nil).SetSetting(t.Context(), "a", json.RawMessage(`"`+strings.Repeat("x", 1<<20)+`"`))
+	if err == nil || errors.Is(err, errs.ErrNotEnoughSpace) {
+		t.Errorf("%v, want SQLite's own error", err)
 	}
 }

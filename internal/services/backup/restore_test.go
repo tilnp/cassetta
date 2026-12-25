@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"path/filepath"
 	"slices"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -204,6 +207,17 @@ func TestStartReadsNothingUnconfirmed(t *testing.T) {
 	}
 	if _, err := f.Restore(t.Context()); !errors.Is(err, errs.ErrUnauthorized) {
 		t.Errorf("a guest's look: %v, want ErrUnauthorized", err)
+	}
+}
+
+// TestAFullDiskDuringTheUpload is told as such, as later in a restore.
+func TestAFullDiskDuringTheUpload(t *testing.T) {
+	full := fmt.Errorf("uploads: %w", &fs.PathError{Op: "write", Path: "/data/tmp/restore-1.zip", Err: syscall.ENOSPC})
+	if err := backup.UploadError(full); !errors.Is(err, errs.ErrNotEnoughSpace) {
+		t.Errorf("%v, want ErrNotEnoughSpace", err)
+	}
+	if err := backup.UploadError(errs.ErrTooLarge); !errors.Is(err, errs.ErrTooLarge) || errors.Is(err, errs.ErrNotEnoughSpace) {
+		t.Errorf("another error: %v", err)
 	}
 }
 

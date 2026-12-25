@@ -15,6 +15,8 @@ type Store struct {
 	read       *sqlcgen.Queries // on the read pool
 	writeQ     *sqlcgen.Queries // on the writer, outside a transaction (single statements)
 
+	writeError func(error) error // names the error of a failed write further; none in production but a fresh database's
+
 	bulkExec  func(ctx context.Context, query string) error // AfterBulkWrite's statement (maintain in production)
 	afterRank func(ctx context.Context)                     // tests only: runs in TopTracks after its rank query
 	freeSpace func(dir string) (int64, error)               // diskspace.Free in production
@@ -26,6 +28,7 @@ func NewStore(db *DB, migrations fs.FS) *Store {
 	s := &Store{db: db, migrations: migrations, read: sqlcgen.New(db.Read), writeQ: sqlcgen.New(db.Write)}
 	s.bulkExec = s.maintain
 	s.freeSpace = diskspace.Free
+	s.writeError = func(err error) error { return err }
 	return s
 }
 

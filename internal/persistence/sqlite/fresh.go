@@ -18,16 +18,17 @@ type Fresh struct {
 	db *DB
 }
 
-// FreshDatabase makes an empty database with the binary's schema in dir, readable by its owner only.
+// FreshDatabase makes an empty database with the binary's schema in dir, readable by its owner only. A full disk is
+// errs.ErrNotEnoughSpace, here and in every write to it: filling it is what takes the room.
 func (s *Store) FreshDatabase(ctx context.Context, dir string) (_ persistence.FreshDatabase, err error) {
 	f, err := os.CreateTemp(dir, FreshPattern)
 	if err != nil {
-		return nil, fmt.Errorf("sqlite: fresh database: %w", err)
+		return nil, noSpace(fmt.Errorf("sqlite: fresh database: %w", err))
 	}
 	path := f.Name()
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, removeDatabase(path))
+			err = errors.Join(noSpace(err), removeDatabase(path))
 		}
 	}()
 	if err := f.Close(); err != nil {
@@ -40,17 +41,9 @@ func (s *Store) FreshDatabase(ctx context.Context, dir string) (_ persistence.Fr
 	if err := Migrate(ctx, db, s.migrations); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	return &Fresh{Store: NewStore(db, s.migrations), db: db}, nil
-}
-
-// Write is Store.Write; a full disk is errs.ErrNotEnoughSpace, since filling the database is what takes the room.
-func (f *Fresh) Write(ctx context.Context, fn func(persistence.Tx) error) error {
-	return noSpace(f.Store.Write(ctx, fn))
-}
-
-// AfterBulkWrite is Store.AfterBulkWrite; for a full disk see Write.
-func (f *Fresh) AfterBulkWrite(ctx context.Context, kind persistence.BulkKind) error {
-	return noSpace(f.Store.AfterBulkWrite(ctx, kind))
+	fresh := NewStore(db, s.migrations)
+	fresh.writeError = noSpace
+	return &Fresh{Store: fresh, db: db}, nil
 }
 
 // Discard closes and deletes the database.

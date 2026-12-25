@@ -22,7 +22,7 @@ func (s *Store) CreateAccount(ctx context.Context, lbUsername string, current bo
 		return persistence.Account{}, fmt.Errorf("sqlite: create account: %w", errs.ErrConflict)
 	}
 	if err != nil {
-		return persistence.Account{}, fmt.Errorf("sqlite: create account: %w", err)
+		return persistence.Account{}, s.writeError(fmt.Errorf("sqlite: create account: %w", err))
 	}
 	return persistence.Account{ID: id, LBUsername: lbUsername, CreatedAt: time.Unix(now.Unix(), 0), IsCurrent: current}, nil
 }

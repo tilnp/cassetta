@@ -90,7 +90,7 @@ func (s *Store) AddSyncRun(ctx context.Context, r persistence.SyncRun) error {
 		p.LocalCount = sql.NullInt64{Int64: c.LocalCount, Valid: true}
 	}
 	if err := s.writeQ.AddSyncRun(ctx, p); err != nil {
-		return fmt.Errorf("sqlite: add sync run: %w", err)
+		return s.writeError(fmt.Errorf("sqlite: add sync run: %w", err))
 	}
 	return nil
 }
