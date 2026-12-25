@@ -565,8 +565,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
   of rejections per reason.
 - **Settings, for everyone:** one tabbed layout for the admin and a guest (owner, 2026-12-15, review 7), each tab a
   page with its own address. The admin's tabs, in this order: Appearance, Account, Sync, Schedule, Timezone, Guest
-  access, Data, Info (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
-  `/settings/timezone`, `/settings/guest-access`, `/settings/data`, `/settings/info`); a guest's: Appearance, Sign in
+  access, Cover art, Data, Info (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
+  `/settings/timezone`, `/settings/guest-access`, `/settings/cover-art`, `/settings/data`, `/settings/info`); a guest's: Appearance, Sign in
   (`/settings/sign-in`), Info; `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
   left (links to the tabs, the current one marked `aria-current="page"`), the tab's page on the right, max 48 rem; on
   phones the index is a horizontal row of links under the title that scrolls sideways, and the current tab is
@@ -586,7 +586,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
     bootstrap element; "dev" in a development build), Source code (the GitHub repository) and License (MIT, the
     `LICENSE` file there), both links opening a new tab, `rel="noopener noreferrer"`.
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* (below); *Sync* (start a sync, the latest runs);
-    *Schedule* (scheduled syncs and their interval); *Data* (the import, below; backup and restore join it in M9);
+    *Schedule* (scheduled syncs and their interval); *Cover art* (whether covers are fetched and shown, and what is sent
+    to the Cover Art Archive for it, ADR-0022); *Data* (the import, below; backup and restore join it in M9);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
     admin lands on Sign in, which would bring them back to Account).
   - **Guest access** has three groups and one Save (owner, review of PR #12; replaces "Periods shared by the

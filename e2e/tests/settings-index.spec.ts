@@ -14,6 +14,7 @@ const PAGES = [
   "schedule",
   "timezone",
   "guest-access",
+  "cover-art",
   "data",
   "info",
 ];
