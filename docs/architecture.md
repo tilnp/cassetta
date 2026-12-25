@@ -3,7 +3,7 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz and covers from the Cover Art Archive. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M12 (cover art). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
+> Status: M12 (cover art). `cmd/cassetta` has `serve`, `backup`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
 > `version` (and `fake-lb` and `fake-caa` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
@@ -51,7 +51,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
  internal/diskspace  how much a process can still write to a file system
  internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
- cmd/cassetta        serve | healthcheck | hash-password | check | rotate-art-key | rebuild | version (+ fake-lb and
+ cmd/cassetta        serve | backup | healthcheck | hash-password | check | rotate-art-key | rebuild | version (+ fake-lb and
                      fake-caa in the e2e build)
 ```
 

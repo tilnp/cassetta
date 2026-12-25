@@ -114,7 +114,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
       problem, after it the connection aborts.
 - [x] 15. `TestBackupStalledClient`: cut off, the snapshot ends and a checkpoint completes; `TestBackupAtShutdown`: ends at once.
 - [x] 16. `sqlite.OpenReadOnly`. Tests: a write fails; paths with `%`, `?` and `#`; the file's bytes unchanged, server running or stopped.
-- [ ] 17. `cassetta backup`. Tests: an older or a newer schema exits 1 and says why; a terminal refused; a broken or stalled pipe exits 1; extra
+- [x] 17. `cassetta backup`. Tests: an older or a newer schema exits 1 and says why; a terminal refused; a broken or stalled pipe exits 1; extra
       arguments exit 2.
 
 **D. Restoring** (`services/uploads`, `services/backup`, `services/lbsync`, `internal/api`, `cmd/cassetta`)

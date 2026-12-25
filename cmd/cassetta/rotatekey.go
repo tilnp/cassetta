@@ -33,7 +33,7 @@ func rotateArtKey(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
-	db, err := openCurrent(ctx, cfg.DataDir)
+	db, err := openCurrent(ctx, cfg.DataDir, sqlite.Open)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta rotate-art-key: %v\n", err)
 		return 1

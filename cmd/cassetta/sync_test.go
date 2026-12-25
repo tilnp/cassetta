@@ -35,6 +35,9 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	if cmd := os.Getenv(commandEnv); cmd != "" { // a test's child process (commandProcess)
+		os.Exit(run([]string{cmd}, os.Stdout, os.Stderr))
+	}
 	lbServer = httptest.NewServer(lbfake.New())
 	newLB = func(userAgent string, logger *slog.Logger) lbsync.LB {
 		lbMu.Lock()
