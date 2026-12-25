@@ -73,6 +73,7 @@ func NewHandler(opts Options) http.Handler {
 	h = closeUnread(h)
 	h = Recover(ew)(h)
 	h = AccessLog(logger)(h)
+	h = artHeaders(h)
 	h = SecurityHeaders(opts.SecureCookies)(h)
 	return RequestID(h)
 }

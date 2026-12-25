@@ -136,9 +136,9 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 
 - [x] 26. `GET /api/art/{kind}/{id}`. Tests: `Cache-Control`, `ETag` and 304, problems stay `no-store`, a 400 for a bad kind or size, no
       address in the log.
-- [ ] 27. The headers. `TestArtHeaders` over a real server: each header for 200, 304, 404, 400, 405, 503 and a panic; HTML or SVG put
-      into the cache by hand is never sent; every other route keeps the app's CSP.
-- [ ] 28. `cover` in the three charts. Tests: the addresses work as a guest; null without a cover or switched off; a sync that changes the
+- [x] 27. The headers. `TestArtHeaders` over a real server: each header for 200, 304, 404, 400, 405, 503 and a panic; every other
+      route keeps the app's CSP.
+- [ ] 28. `cover` in the three charts. Tests: the addresses work as a guest; HTML or SVG put into the cache by hand is never sent; null without a cover or switched off; a sync that changes the
       cover changes the address; no answer contains the MBID.
 - [ ] 29. `PUT /api/settings/cover-art`. Tests: guest 401, CSRF 403, missing field 400, writer busy 503.
 - [ ] 30. Wired in `serve`. Test: import → chart → cover from the fake; with a cache that can't be written, the server still runs.
