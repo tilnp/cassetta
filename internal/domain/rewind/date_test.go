@@ -3,6 +3,7 @@ package rewind_test
 import (
 	"math/rand/v2"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
@@ -63,6 +64,27 @@ func TestDateIsNeverFinerThanWhatIsOpen(t *testing.T) {
 			if o := v.Date(other).String(); o != got && (p.Kind != timeframe.Month || !v.May(rewind.Of(timeframe.Week, other))) {
 				t.Fatalf("%+v: %s tells days apart: %s", v.Access, got, o)
 			}
+		}
+	}
+}
+
+// What is said of a week is never a day, and else as exact as a date.
+func TestDateOfWeek(t *testing.T) {
+	day := timeframe.DayOf(time.Date(2025, 3, 6, 0, 0, 0, 0, time.UTC).Unix())
+	open := rewind.KindAccess{Enabled: true, Reach: rewind.Reach{All: true}}
+	for _, tc := range []struct {
+		v    rewind.Viewer
+		want string
+	}{
+		{rewind.Viewer{Admin: true}, "2025-W10"},
+		{rewind.Viewer{Access: rewind.Access{SingleDays: true}}, "2025-W10"},
+		{rewind.Viewer{Access: rewind.Access{Month: open, Week: open}}, "2025-W10"},
+		{rewind.Viewer{Access: rewind.Access{Month: open}}, "2025-03"},
+		{rewind.Viewer{Access: rewind.Access{Year: open}}, ""},
+	} {
+		tc.v.Today = day + 400
+		if got := tc.v.DateOfWeek(day).String(); got != tc.want {
+			t.Errorf("%+v: %q, want %q", tc.v, got, tc.want)
 		}
 	}
 }

@@ -56,6 +56,7 @@ type Rewind struct {
 	Clock       *Clock
 	Weekdays    *Weekdays
 	TopDays     *TopDays
+	OnRepeat    *OnRepeat
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -92,7 +93,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(),
 	}
 }
 
@@ -314,7 +315,7 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	for _, g := range d.gaps {
 		artists = append(artists, g.Artist)
 	}
-	var tracks []int64
+	tracks := []int64{d.facts.Repeat.Track}
 	if d.span.kind == timeframe.Year { // the track of each month
 		for _, b := range d.facts.Buckets {
 			tracks = append(tracks, b.Track)
