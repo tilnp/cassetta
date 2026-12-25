@@ -25,6 +25,8 @@ const readConns = 8
 type DB struct {
 	Write *sql.DB
 	Read  *sql.DB
+
+	path string // the database file
 }
 
 // pragmas are set by the driver on every new connection, so no pooled connection can miss one.
@@ -69,7 +71,7 @@ func Open(ctx context.Context, path string) (*DB, error) {
 		_ = r.Close()
 		return nil, fmt.Errorf("sqlite: ping reader: %w", err)
 	}
-	return &DB{Write: w, Read: r}, nil
+	return &DB{Write: w, Read: r, path: path}, nil
 }
 
 // Close closes both pools.
