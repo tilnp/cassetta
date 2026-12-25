@@ -2,6 +2,7 @@ package art
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -28,6 +29,11 @@ type files struct {
 	mu   sync.Mutex // held while a file is written or removed, so a temporary one found under it is a leftover
 	used int64      // bytes of covers, as last counted plus what was stored since; too high after a deletion by hand
 
+	checking sync.Mutex // held while a stored cover is checked: one at a time
+	seenMu   sync.Mutex
+	seen     map[string]checked // by name: what was checked since the start
+
+	check        func([]byte) error      // tests: instead of caaclient.CheckJPEG
 	afterWrite   func(name string) error // tests: called before a written file gets its name
 	beforeRemove func(name string)       // tests: called before a cover is evicted
 }
@@ -51,8 +57,16 @@ func coverName(mbid string, size caaclient.Size) string {
 	return mbid + "-" + strconv.Itoa(int(size)) + ".jpg"
 }
 
-// get returns a stored cover and notes that it was served. A file that isn't a picture within the limits (damaged, or put
-// there by something else) counts as not stored and is removed.
+// checked is what came of checking a stored cover. It counts for exactly this content, so a file that changed is checked again;
+// its time says nothing, serving it sets that.
+type checked struct {
+	sum [sha256.Size]byte
+	ok  bool
+}
+
+// get returns a stored cover and notes that it was served. It is checked the first time and trusted from then on, until the
+// file changes or is removed. One that isn't a picture within the limits (damaged, or put there by something else) counts
+// as not stored and is removed.
 func (c *files) get(mbid string, size caaclient.Size) ([]byte, bool) {
 	root, err := os.OpenRoot(c.dir)
 	if err != nil {
@@ -62,15 +76,64 @@ func (c *files) get(mbid string, size caaclient.Size) ([]byte, bool) {
 	name := coverName(mbid, size)
 	data, err := read(root, name)
 	if err != nil {
+		c.forget(name)
 		return nil, false
 	}
-	if caaclient.CheckJPEG(data) != nil {
-		_ = root.Remove(name)
+	if !c.trusted(root, name, data) {
 		return nil, false
 	}
 	now := c.now()
 	_ = root.Chtimes(name, now, now) // it may have been evicted meanwhile; the cover is in memory
 	return data, true
+}
+
+// trusted says whether a stored cover's content is a picture within the limits. Those that wait for the check of the same
+// content take its result. The one that refuses it removes the file; the others don't, it may be another one by then.
+func (c *files) trusted(root *os.Root, name string, data []byte) bool {
+	sum := sha256.Sum256(data)
+	if ok, known := c.result(name, sum); known {
+		return ok
+	}
+	c.checking.Lock()
+	defer c.checking.Unlock()
+	if ok, known := c.result(name, sum); known {
+		return ok
+	}
+	ok := c.checkJPEG(data) == nil
+	if !ok {
+		_ = root.Remove(name)
+	}
+	c.seenMu.Lock()
+	defer c.seenMu.Unlock()
+	if c.seen == nil {
+		c.seen = map[string]checked{}
+	}
+	c.seen[name] = checked{sum: sum, ok: ok}
+	return ok
+}
+
+// result is what came of checking this content before, if it was.
+func (c *files) result(name string, sum [sha256.Size]byte) (ok, known bool) {
+	c.seenMu.Lock()
+	defer c.seenMu.Unlock()
+	was, found := c.seen[name]
+	return was.ok, found && was.sum == sum
+}
+
+// forget drops the trust in a cover that is gone. That a content was refused stays: some may still hold it.
+func (c *files) forget(name string) {
+	c.seenMu.Lock()
+	defer c.seenMu.Unlock()
+	if c.seen[name].ok {
+		delete(c.seen, name)
+	}
+}
+
+func (c *files) checkJPEG(data []byte) error {
+	if c.check != nil {
+		return c.check(data)
+	}
+	return caaclient.CheckJPEG(data)
 }
 
 // read reads a regular file, at most one byte more than a cover may have: then CheckJPEG or the caller refuses it.
@@ -176,6 +239,7 @@ func (c *files) sweep(root *os.Root) {
 			continue
 		}
 		if root.Remove(f.name) == nil {
+			c.forget(f.name)
 			c.used -= f.size
 		}
 	}

@@ -128,7 +128,7 @@ writes the differences. The charts' entries carry an address per cover, signed o
 itself is never sent. `Cover` answers `GET /api/art/{kind}/{id}`: the setting, the entity's current cover, the signature,
 what the caller may see, the stored file, and only then a fetch. The fetcher shares equal requests, keeps the archive's pace
 and pauses when the archive asks for it. Files live in `<data dir>/cache/art` through an `os.Root`; bytes are checked to be a
-JPEG when they arrive and again when they are read. A middleware puts the stricter headers on everything under `/api/art/`.
+JPEG when they arrive, and a stored file again the first time it is served after a start or a change. A middleware puts the stricter headers on everything under `/api/art/`.
 
 **Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a
 `VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural

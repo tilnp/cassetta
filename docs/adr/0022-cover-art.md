@@ -65,6 +65,7 @@ before invalid; pages get new ones with their next top list. It changes:
 **Files.** Covers are stored in `/data/cache/art` as the archive sent them, at most 512 MiB. The one served longest ago goes
 first: Cassetta sets a file's modification time itself when it serves it. It never relies on the access time, which `noatime`,
 `relatime` and ZFS's `atime=off` leave stale. The directory can be deleted at any time and is not in the backup.
+A stored file is checked to be a cover once per start, not every time it is served (ADR-0020).
 
 **Fetching.** A cover is fetched when it is first shown. The request waits for it for at most 10 s, and equal requests share one
 fetch. At most 32 requests wait. At most 4 fetches run at once and 2 start per second; a failed one isn't tried again within the
