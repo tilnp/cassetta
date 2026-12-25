@@ -28,7 +28,7 @@ Updated in every change that starts, finishes or defers something.
 | I1R | Iteration 1 review: full-area bug review and security review (findings only) | 1 | done | #14 |
 | I1F | Iteration 1 fix phase: 10 fix PRs | 1 | done | #15, #16, #17, #18, #19, #20, #21, #22, #24, #25 |
 | R1 | Release readiness and repo cleanup, in six PRs | – | done | #115, #119, #120, #121, #124, #126 |
-| M12 | Cover art proxy | 2 | in progress | |
+| M12 | Cover art proxy | 2 | done | #129 |
 | M9 | Backup export/import | 2 | todo | |
 | M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
 | M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
@@ -56,7 +56,7 @@ Updated in every change that starts, finishes or defers something.
 | Rewind (any period) | P1 | 2 | M10 | todo | |
 | Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
-| Cover art proxy | P2 | 2 | M12 | in progress | |
+| Cover art proxy | P2 | 2 | M12 | done | #129 |
 | Admin panel: hidden items, merged items | P1 | 2 | M11b | todo | |
 | Themes (built-in presets, custom editor, contrast check) | P2 | 3 | Iter. 3 | todo | |
 | Keyboard shortcuts (central registry, help overlay) | P2 | 3 | Iter. 3 | todo | |
@@ -164,7 +164,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 - [x] 38c. A cover's address names its cover, and the signature is verified before the entity is looked up. `TestTheSignatureComesFirst`.
 - [x] 38d. Found in their review: only the refused file is removed (`TestOnlyTheRefusedFileIsRemoved`); the wait for a check ends with
       the request, at a shutdown and after 10 s (`TestTheWaitForACheckEnds`).
-- [ ] 39. Reviews (`/code-review`, `/security-review`, two `bug-reviewer` passes), fixes, `make docker-test`, `make e2e-browsers`, PR.
+- [x] 39. Reviews (`/code-review`, `/security-review`, two `bug-reviewer` passes), fixes, `make docker-test`, `make e2e-browsers`, PR #129.
 
 ## Iterations 2 and 3
 
@@ -173,7 +173,7 @@ and the tests already known.
 
 **Iteration 2** ([#113](https://github.com/tilnp/cassetta/issues/113)), in this order (owner, 2026-12-18):
 
-1. M12 cover art proxy: [#31](https://github.com/tilnp/cassetta/issues/31)
+1. M12 cover art proxy (done, PR #129): [#31](https://github.com/tilnp/cassetta/issues/31)
 2. M9 backup export and import: [#32](https://github.com/tilnp/cassetta/issues/32)
 3. M10 Rewind, planned from the owner's spec: [#33](https://github.com/tilnp/cassetta/issues/33)
 4. M11a changes engine, edit operations, Apply, rebuild (backend): [#34](https://github.com/tilnp/cassetta/issues/34)
