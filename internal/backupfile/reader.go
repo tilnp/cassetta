@@ -22,6 +22,8 @@ var (
 	ErrNotBackup = errors.New("backupfile: not a Cassetta backup")
 	// ErrInvalid: a backup that is incomplete, damaged, or not as its format says.
 	ErrInvalid = errors.New("backupfile: an invalid backup")
+	// ErrNewer: a backup in a format version this binary doesn't know yet.
+	ErrNewer = errors.New("backupfile: a newer format version")
 	// ErrLineTooLong: a line over the limit.
 	ErrLineTooLong = safezip.ErrLineTooLong
 )
@@ -51,7 +53,7 @@ func Open(r io.ReaderAt, size int64, limits Limits) (*Archive, error) {
 	return a, nil
 }
 
-func (a *Archive) blame(err error) error { return a.zip.Blame(err, ErrNotBackup, ErrInvalid) }
+func (a *Archive) blame(err error) error { return a.zip.Blame(err, ErrNotBackup, ErrInvalid, ErrNewer) }
 
 func (a *Archive) open() error {
 	byName := make(map[string]*zip.File, len(a.zip.Files()))
@@ -66,17 +68,22 @@ func (a *Archive) open() error {
 	if err != nil {
 		return err
 	}
-	var head struct {
-		Format string `json:"format"`
+	var head struct { // what every version's manifest has
+		Format  string         `json:"format"`
+		Version jsontext.Value `json:"version"`
 	}
 	if jsontext.Value(data).Kind() != '{' || jsonv2.Unmarshal(data, &head) != nil || head.Format != Format {
 		return fmt.Errorf("%w: another manifest", ErrNotBackup)
 	}
+	var version int64
+	if jsonv2.Unmarshal(head.Version, &version) != nil || version < 1 {
+		return fmt.Errorf("%w: no version", ErrInvalid)
+	}
+	if version > Version {
+		return fmt.Errorf("%w: %d, this one knows %d", ErrNewer, version, Version)
+	}
 	if err := decode(data, &a.manifest); err != nil {
 		return fmt.Errorf("%w: the manifest", err)
-	}
-	if a.manifest.Version != Version {
-		return fmt.Errorf("%w: an unknown version", ErrInvalid)
 	}
 	return a.match(byName)
 }

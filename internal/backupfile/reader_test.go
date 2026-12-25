@@ -289,3 +289,27 @@ func TestReaderDiskError(t *testing.T) {
 		t.Errorf("Read = %v, want the disk's error only", err)
 	}
 }
+
+// TestNewerFormatRefused: a backup of a later format version is told apart from a damaged one, whatever else it holds, so the
+// admin learns that a newer Cassetta is what it needs (ADR-0019).
+func TestNewerFormatRefused(t *testing.T) {
+	for name, zip := range map[string][]byte{
+		"only the version": build(t, valid(listenLine), func(m *backupfile.Manifest) { m.Version = backupfile.Version + 1 }),
+		"another manifest": zipOf(t, []file{{"manifest.json", `{"format":"cassetta-backup","version":7,"files":{"a":1},"new":null}`}}),
+		"other files": build(t, append(valid(listenLine), file{"merges.ndjson", "{}\n"}), func(m *backupfile.Manifest) {
+			m.Version = 2
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := open(zip, backupfile.DefaultLimits()); !errors.Is(err, backupfile.ErrNewer) || errors.Is(err, backupfile.ErrInvalid) {
+				t.Errorf("err = %v, want ErrNewer", err)
+			}
+		})
+	}
+	for _, version := range []string{`"2"`, `2.5`, `99999999999999999999`, `null`, `-1`, `[]`} {
+		b := zipOf(t, []file{{"manifest.json", `{"format":"cassetta-backup","version":` + version + `}`}})
+		if _, err := open(b, backupfile.DefaultLimits()); err == nil || errors.Is(err, backupfile.ErrNewer) {
+			t.Errorf("version %s: %v, want another refusal", version, err)
+		}
+	}
+}
