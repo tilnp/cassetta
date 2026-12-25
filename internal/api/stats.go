@@ -59,7 +59,7 @@ func (s strictServer) GetTopArtists(ctx context.Context, req gen.GetTopArtistsRe
 		Timeframe: resolved(c.Range), Total: c.Total, Artists: make([]gen.ArtistEntry, len(c.Entries)),
 	}
 	for i, e := range c.Entries {
-		out.Artists[i] = counts(e, covers.Of(art.KindArtist, e.ID, e.CoverMBID))
+		out.Artists[i] = artistEntry(e, covers)
 	}
 	return out, nil
 }
@@ -81,14 +81,7 @@ func (s strictServer) GetTopTracks(ctx context.Context, req gen.GetTopTracksRequ
 		Timeframe: resolved(c.Range), Total: c.Total, Tracks: make([]gen.TrackEntry, len(c.Entries)),
 	}
 	for i, e := range c.Entries {
-		n := counts(e, covers.Of(art.KindTrack, e.ID, e.CoverMBID))
-		out.Tracks[i] = gen.TrackEntry{
-			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs, Cover: n.Cover,
-			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Credit: make([]gen.EntityRef, len(e.Credit)),
-		}
-		for j, a := range e.Credit { // the service already left out what a guest may not see
-			out.Tracks[i].Credit[j] = gen.EntityRef{Id: a.ID, Name: a.Name}
-		}
+		out.Tracks[i] = trackEntry(e, covers)
 	}
 	return out, nil
 }
@@ -110,11 +103,7 @@ func (s strictServer) GetTopReleases(ctx context.Context, req gen.GetTopReleases
 		Timeframe: resolved(c.Range), Total: c.Total, Releases: make([]gen.ReleaseEntry, len(c.Entries)),
 	}
 	for i, e := range c.Entries {
-		n := counts(e, covers.Of(art.KindRelease, e.ID, e.CoverMBID))
-		out.Releases[i] = gen.ReleaseEntry{
-			Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs, Cover: n.Cover,
-			Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Compilation: e.Compilation,
-		}
+		out.Releases[i] = releaseEntry(e, covers)
 	}
 	return out, nil
 }
@@ -173,6 +162,30 @@ func (s strictServer) GetStreaks(ctx context.Context, req gen.GetStreaksRequestO
 		out.Current = &c
 	}
 	return out, nil
+}
+
+func artistEntry(e stats.Entry, covers art.Addresses) gen.ArtistEntry {
+	return counts(e, covers.Of(art.KindArtist, e.ID, e.CoverMBID))
+}
+
+func trackEntry(e stats.Entry, covers art.Addresses) gen.TrackEntry {
+	n := counts(e, covers.Of(art.KindTrack, e.ID, e.CoverMBID))
+	out := gen.TrackEntry{
+		Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs, Cover: n.Cover,
+		Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Credit: make([]gen.EntityRef, len(e.Credit)),
+	}
+	for i, a := range e.Credit { // the service already left out what a guest may not see
+		out.Credit[i] = gen.EntityRef{Id: a.ID, Name: a.Name}
+	}
+	return out
+}
+
+func releaseEntry(e stats.Entry, covers art.Addresses) gen.ReleaseEntry {
+	n := counts(e, covers.Of(art.KindRelease, e.ID, e.CoverMBID))
+	return gen.ReleaseEntry{
+		Rank: n.Rank, Id: n.Id, Name: n.Name, Plays: n.Plays, DurationMs: n.DurationMs, Cover: n.Cover,
+		Artist: gen.EntityRef{Id: e.ArtistID, Name: e.ArtistName}, Compilation: e.Compilation,
+	}
 }
 
 // counts is a chart entry's shared fields. The cover's MBID itself is never sent (ADR-0012).

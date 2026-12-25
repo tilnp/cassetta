@@ -39,6 +39,8 @@ tags:
     description: Backing Cassetta up and restoring a backup (ADR-0019).
   - name: stats
     description: Statistics of the current account for a timeframe (ADR-0013, ADR-0014), for guests and the admin.
+  - name: rewind
+    description: Rewind, the cards of a week, a month, a year or all time (ADR-0033, ADR-0034), for guests and the admin.
   - name: art
     description: Cover art (ADR-0022), for guests and the admin.
 paths:
@@ -942,6 +944,45 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/rewind/{period}:
+    get:
+      operationId: getRewind
+      tags: [rewind]
+      summary: A period's Rewind
+      description: |
+        Every card of the period that the viewer gets (ADR-0033). A card without enough data is absent, and so is one a guest
+        may not see (ADR-0034), without saying which of the two it is. A period without listens has only `main`, all 0.
+
+        A guest may open only the periods in `GET /api/viewer`'s `rewind`. Every other one is the same 403: a kind that is off, one
+        too far back, one in the future, with or without listens. Hidden entities are in no ranked card, for the admin either;
+        their listens count in the plays, the listening time, the days, the clock, the weekdays and the sessions.
+      security: [{}, {session: []}]
+      parameters:
+        - name: period
+          in: path
+          required: true
+          description: |
+            A year (`2025`), a month (`2025-03`), an ISO week (`2025-W14`) or `all`; years 0001 to 9999. Anything else, a day too, is
+            a 400 `format`.
+          schema:
+            type: string
+            maxLength: 10
+          example: 2025-03
+      responses:
+        "200":
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Rewind"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/art/{kind}/{id}:
     get:
       operationId: getCover
@@ -1626,6 +1667,810 @@ components:
           type: integer
           format: int64
         name:
+          type: string
+    Rewind:
+      type: object
+      additionalProperties: false
+      required: [period, main]
+      description: |
+        A period's cards. A card that is absent has nothing to show, or isn't for this viewer.
+      properties:
+        period:
+          $ref: "#/components/schemas/RewindPeriod"
+        main:
+          $ref: "#/components/schemas/RewindMain"
+        topArtists:
+          $ref: "#/components/schemas/RewindTopArtists"
+        topReleases:
+          description: |
+            The five albums with the most plays.
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ReleaseEntry"
+        topTracks:
+          description: |
+            The five tracks with the most plays.
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/TrackEntry"
+        coverWall:
+          description: |
+            The albums with the most plays that have a cover, the most played first; a guest without "Show more" gets 9 (ADR-0034). Absent
+            with fewer than 9, or while covers are switched off.
+          type: array
+          minItems: 9
+          maxItems: 18
+          items:
+            $ref: "#/components/schemas/RewindRelease"
+        breakdown:
+          $ref: "#/components/schemas/RewindBreakdown"
+        discoveries:
+          $ref: "#/components/schemas/RewindDiscoveries"
+        climbers:
+          $ref: "#/components/schemas/RewindClimbers"
+        clock:
+          $ref: "#/components/schemas/RewindClock"
+        weekdays:
+          $ref: "#/components/schemas/RewindWeekdays"
+        onRepeat:
+          $ref: "#/components/schemas/RewindOnRepeat"
+        comebacks:
+          description: |
+            Artists heard again after at least half a year, the longest gap first.
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/RewindComeback"
+        milestones:
+          $ref: "#/components/schemas/RewindMilestones"
+        topDays:
+          $ref: "#/components/schemas/RewindTopDays"
+        duo:
+          $ref: "#/components/schemas/RewindDuo"
+        diversity:
+          $ref: "#/components/schemas/RewindDiversity"
+        artistMilestones:
+          description: |
+            Round numbers of plays that artists reached in the period, the highest first, each artist once.
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/RewindArtistMilestone"
+        releaseMilestones:
+          description: |
+            The same for albums.
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/RewindReleaseMilestone"
+        trackMilestones:
+          description: |
+            The same for tracks.
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/RewindTrackMilestone"
+        deepDives:
+          description: |
+            Albums with at least five different tracks played, the most first.
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/RewindDeepDive"
+        loyal:
+          $ref: "#/components/schemas/RewindLoyal"
+        binge:
+          $ref: "#/components/schemas/RewindBinge"
+        session:
+          $ref: "#/components/schemas/RewindSession"
+        bookends:
+          $ref: "#/components/schemas/RewindBookends"
+    RewindPeriod:
+      type: object
+      additionalProperties: false
+      required: [address, kind, first, last]
+      properties:
+        address:
+          description: |
+            As in the path, such as `2025`.
+          type: string
+        kind:
+          $ref: "#/components/schemas/RewindKind"
+        first:
+          description: |
+            Its first local day; null for all time.
+          type: [string, "null"]
+          format: date
+        last:
+          description: |
+            Its last local day, included, also when that is still to come; null for all time.
+          type: [string, "null"]
+          format: date
+    RewindDate:
+      type: string
+      description: |
+        A date as exactly as the viewer may know it (ADR-0034): a day (`2025-03-14`), or the address of the ISO week (`2025-W11`) or of the
+        month (`2025-03`) it lies in. The admin always gets the day, except of what is said of a whole week.
+    RewindMain:
+      type: object
+      additionalProperties: false
+      required: [plays, durationMs, daysActive, artists, releases, tracks, change]
+      description: |
+        What was heard in the period, up to today.
+      properties:
+        plays:
+          type: integer
+          format: int64
+          minimum: 0
+        durationMs:
+          description: |
+            The listening time (an unknown duration counts 0).
+          type: integer
+          format: int64
+          minimum: 0
+        daysActive:
+          description: |
+            The days with at least one listen.
+          type: integer
+          format: int64
+          minimum: 0
+        artists:
+          description: |
+            The distinct artists; a guest's leaves out hidden ones, as do `releases` and `tracks`.
+          type: integer
+          format: int64
+          minimum: 0
+        releases:
+          type: integer
+          format: int64
+          minimum: 0
+        tracks:
+          type: integer
+          format: int64
+          minimum: 0
+        change:
+          description: |
+            Null for all time, when the history doesn't reach back to the first day it would be compared with, and when nothing was
+            heard on those days.
+          oneOf:
+            - $ref: "#/components/schemas/RewindChange"
+            - type: "null"
+    RewindChange:
+      type: object
+      additionalProperties: false
+      required: [with, sameDays, plays, durationMs, daysActive, artists, releases, tracks]
+      description: |
+        How the numbers changed, in percent, rounded; null for one that was 0.
+      properties:
+        with:
+          description: |
+            The address of the previous period.
+          type: string
+        sameDays:
+          description: |
+            Whether only its same days count, up to today's date, because the period isn't over.
+          type: boolean
+        plays:
+          type: [integer, "null"]
+          format: int64
+        durationMs:
+          type: [integer, "null"]
+          format: int64
+        daysActive:
+          type: [integer, "null"]
+          format: int64
+        artists:
+          type: [integer, "null"]
+          format: int64
+        releases:
+          type: [integer, "null"]
+          format: int64
+        tracks:
+          type: [integer, "null"]
+          format: int64
+    RewindArtist:
+      type: object
+      additionalProperties: false
+      required: [id, name, cover]
+      description: |
+        An artist a card names.
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        cover:
+          description: |
+            As in `ChartCounts`.
+          oneOf:
+            - $ref: "#/components/schemas/Cover"
+            - type: "null"
+    RewindTrack:
+      type: object
+      additionalProperties: false
+      required: [id, name, cover, artist, credit]
+      description: |
+        A track a card names; a guest's name and credit are filtered as in the charts (ADR-0012).
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        cover:
+          description: |
+            As in `ChartCounts`.
+          oneOf:
+            - $ref: "#/components/schemas/Cover"
+            - type: "null"
+        artist:
+          $ref: "#/components/schemas/EntityRef"
+        credit:
+          description: |
+            As in `TrackEntry`; of a single listen, the credit it had.
+          type: array
+          items:
+            $ref: "#/components/schemas/EntityRef"
+    RewindRelease:
+      type: object
+      additionalProperties: false
+      required: [id, name, cover, artist, compilation]
+      description: |
+        An album a card names.
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        cover:
+          description: |
+            As in `ChartCounts`.
+          oneOf:
+            - $ref: "#/components/schemas/Cover"
+            - type: "null"
+        artist:
+          description: |
+            The release's album artist (ADR-0009).
+          $ref: "#/components/schemas/EntityRef"
+        compilation:
+          type: boolean
+    RewindArtistPlays:
+      type: object
+      additionalProperties: false
+      required: [artist, plays]
+      properties:
+        artist:
+          $ref: "#/components/schemas/RewindArtist"
+        plays:
+          type: integer
+          format: int64
+          minimum: 0
+    RewindTopArtists:
+      type: object
+      additionalProperties: false
+      required: [artists, share, since]
+      description: |
+        The five artists with the most plays.
+      properties:
+        artists:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/ArtistEntry"
+        share:
+          description: |
+            The first artist's part of all plays.
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        since:
+          description: |
+            When the first artist was first heard, ever. Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindBreakdown:
+      type: object
+      additionalProperties: false
+      required: [by, bars]
+      description: |
+        The period in parts, up to today, those without listens too. For guests, days need "Single days", months and years that those kinds
+        are open at all.
+      properties:
+        by:
+          description: |
+            A week's and a month's parts are days, a year's months, all time's years.
+          type: string
+          enum: [day, month, year]
+        bars:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/RewindBar"
+    RewindBar:
+      type: object
+      additionalProperties: false
+      required: [of, plays, durationMs, track]
+      properties:
+        of:
+          description: |
+            The day (`2025-03-14`) or the address of the month or the year.
+          type: string
+        plays:
+          type: integer
+          format: int64
+          minimum: 0
+        durationMs:
+          type: integer
+          format: int64
+          minimum: 0
+        track:
+          description: |
+            A month's most played track; null for a day or a year, and when the charts show nothing of the month.
+          oneOf:
+            - $ref: "#/components/schemas/RewindTrack"
+            - type: "null"
+    RewindDiscoveries:
+      type: object
+      additionalProperties: false
+      required: [artists, releases, tracks, find, top]
+      description: |
+        What was heard for the first time ever. Absent for all time and for a period with the first listen, where everything is new.
+      properties:
+        artists:
+          description: |
+            The new artists; a guest's leaves out hidden ones, as do `releases` and `tracks`.
+          type: integer
+          format: int64
+          minimum: 0
+        releases:
+          type: integer
+          format: int64
+          minimum: 0
+        tracks:
+          type: integer
+          format: int64
+          minimum: 0
+        find:
+          description: |
+            The new artist with the most plays in the period; null below 5.
+          oneOf:
+            - $ref: "#/components/schemas/RewindArtistPlays"
+            - type: "null"
+        top:
+          description: |
+            The new artists with the most plays.
+          type: array
+          items:
+            $ref: "#/components/schemas/RewindArtistPlays"
+    RewindClimbers:
+      type: object
+      additionalProperties: false
+      required: [in, out]
+      description: |
+        The changes in the ten most played artists against the same days of the previous period.
+      properties:
+        in:
+          description: |
+            Those of the ten with another rank than before, by their rank now.
+          type: array
+          items:
+            $ref: "#/components/schemas/RewindMove"
+        out:
+          description: |
+            Those that were among the ten and aren't any more.
+          type: array
+          items:
+            $ref: "#/components/schemas/RewindMove"
+    RewindMove:
+      type: object
+      additionalProperties: false
+      required: [artist, was, now]
+      properties:
+        artist:
+          $ref: "#/components/schemas/RewindArtist"
+        was:
+          description: |
+            The rank before; 0 when it wasn't played.
+          type: integer
+          format: int64
+          minimum: 0
+        now:
+          description: |
+            The rank now; 0 when it wasn't played.
+          type: integer
+          format: int64
+          minimum: 0
+    RewindClock:
+      type: object
+      additionalProperties: false
+      required: [hours, peak]
+      description: |
+        The plays per hour of the day, in the configured zone. For guests with "Listening habits" only.
+      properties:
+        hours:
+          description: |
+            From midnight.
+          type: array
+          minItems: 24
+          maxItems: 24
+          items:
+            type: integer
+            format: int64
+        peak:
+          description: |
+            The hour with the most plays.
+          type: integer
+          minimum: 0
+          maximum: 23
+    RewindWeekdays:
+      type: object
+      additionalProperties: false
+      required: [days, peak]
+      description: |
+        The plays per weekday. Not in a week; for guests with "Listening habits" only.
+      properties:
+        days:
+          description: |
+            From Monday.
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            type: integer
+            format: int64
+        peak:
+          description: |
+            The weekday with the most plays, 0 is Monday.
+          type: integer
+          minimum: 0
+          maximum: 6
+    RewindOnRepeat:
+      type: object
+      additionalProperties: false
+      required: [track, plays, week]
+      description: |
+        The track with the most plays within one ISO week, at least 10. Not in a week.
+      properties:
+        track:
+          $ref: "#/components/schemas/RewindTrack"
+        plays:
+          description: |
+            In that week.
+          type: integer
+          format: int64
+          minimum: 0
+        week:
+          description: |
+            The week. Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindComeback:
+      type: object
+      additionalProperties: false
+      required: [artist, months, last, back]
+      properties:
+        artist:
+          $ref: "#/components/schemas/RewindArtist"
+        months:
+          description: |
+            How many whole months it wasn't heard.
+          type: integer
+          format: int64
+          minimum: 0
+        last:
+          description: |
+            The last listen before. Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+        back:
+          description: |
+            The first one after. Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindMilestones:
+      type: object
+      additionalProperties: false
+      required: [plays, minutes]
+      description: |
+        The round numbers of all plays and of the listening time that were reached in the period, in that order; at least one of the two.
+      properties:
+        plays:
+          type: array
+          items:
+            $ref: "#/components/schemas/RewindPlayMilestone"
+        minutes:
+          type: array
+          items:
+            $ref: "#/components/schemas/RewindMinuteMilestone"
+    RewindPlayMilestone:
+      type: object
+      additionalProperties: false
+      required: [plays, date, track]
+      properties:
+        plays:
+          description: |
+            Counted from the first listen ever.
+          type: integer
+          format: int64
+          minimum: 0
+        date:
+          description: |
+            Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+        track:
+          description: |
+            The track of that listen, for the admin only, also when it is hidden; null for a guest, always.
+          oneOf:
+            - $ref: "#/components/schemas/RewindTrack"
+            - type: "null"
+    RewindMinuteMilestone:
+      type: object
+      additionalProperties: false
+      required: [minutes, date]
+      properties:
+        minutes:
+          description: |
+            Counted from the first listen ever.
+          type: integer
+          format: int64
+          minimum: 0
+        date:
+          description: |
+            Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindTopDays:
+      type: object
+      additionalProperties: false
+      required: [days, streak]
+      description: |
+        The days with the most plays. Not in a week; for guests with "Single days" only.
+      properties:
+        days:
+          description: |
+            The most plays first.
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/RewindDay"
+        streak:
+          description: |
+            The longest run of days with a listen within the period.
+          $ref: "#/components/schemas/Streak"
+    RewindDay:
+      type: object
+      additionalProperties: false
+      required: [date, plays, durationMs]
+      properties:
+        date:
+          type: string
+          format: date
+        plays:
+          type: integer
+          format: int64
+          minimum: 0
+        durationMs:
+          type: integer
+          format: int64
+          minimum: 0
+    RewindDuo:
+      type: object
+      additionalProperties: false
+      required: [artists, plays]
+      description: |
+        The two artists credited together most, at least 10 times.
+      properties:
+        artists:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/RewindArtist"
+        plays:
+          description: |
+            The plays with both.
+          type: integer
+          format: int64
+          minimum: 0
+    RewindDiversity:
+      type: object
+      additionalProperties: false
+      required: [share, top, playedOnce]
+      description: |
+        How much of the period its top artists were.
+      properties:
+        share:
+          description: |
+            The part of the plays with at least one of the top artists; a play that two of them share counts once.
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        top:
+          description: |
+            How many artists that is: 10, or all there were.
+          type: integer
+          format: int64
+          minimum: 0
+        playedOnce:
+          description: |
+            The artists played only once.
+          type: integer
+          format: int64
+          minimum: 0
+    RewindArtistMilestone:
+      type: object
+      additionalProperties: false
+      required: [artist, plays, date]
+      properties:
+        artist:
+          $ref: "#/components/schemas/RewindArtist"
+        plays:
+          description: |
+            Ever, up to that listen.
+          type: integer
+          format: int64
+          minimum: 0
+        date:
+          description: |
+            Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindReleaseMilestone:
+      type: object
+      additionalProperties: false
+      required: [release, plays, date]
+      properties:
+        release:
+          $ref: "#/components/schemas/RewindRelease"
+        plays:
+          description: |
+            Ever, up to that listen.
+          type: integer
+          format: int64
+          minimum: 0
+        date:
+          description: |
+            Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindTrackMilestone:
+      type: object
+      additionalProperties: false
+      required: [track, plays, date]
+      properties:
+        track:
+          $ref: "#/components/schemas/RewindTrack"
+        plays:
+          description: |
+            Ever, up to that listen.
+          type: integer
+          format: int64
+          minimum: 0
+        date:
+          description: |
+            Null when the viewer may know nothing of it.
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindDeepDive:
+      type: object
+      additionalProperties: false
+      required: [release, tracks]
+      properties:
+        release:
+          $ref: "#/components/schemas/RewindRelease"
+        tracks:
+          description: |
+            How many different tracks of it were played.
+          type: integer
+          format: int64
+          minimum: 0
+    RewindLoyal:
+      type: object
+      additionalProperties: false
+      required: [artists, parts]
+      description: |
+        The artists in the top ten of every full month of a year (at least 3), or of every year of all time (at least 2).
+      properties:
+        artists:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/RewindArtist"
+        parts:
+          description: |
+            How many months or years those were.
+          type: integer
+          format: int64
+          minimum: 0
+    RewindBinge:
+      type: object
+      additionalProperties: false
+      required: [artist, plays, date]
+      description: |
+        The artist heard most times in a row, at least 10.
+      properties:
+        artist:
+          $ref: "#/components/schemas/RewindArtist"
+        plays:
+          type: integer
+          format: int64
+          minimum: 0
+        date:
+          description: |
+            The day it began; null for a guest without "Single days".
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindSession:
+      type: object
+      additionalProperties: false
+      required: [seconds, plays, date]
+      description: |
+        The longest run of listens that began less than 30 minutes apart.
+      properties:
+        seconds:
+          description: |
+            To the end of its last listen, which counts for at most 30 minutes.
+          type: integer
+          format: int64
+          minimum: 0
+        plays:
+          type: integer
+          format: int64
+          minimum: 0
+        date:
+          description: |
+            The day it began; null for a guest without "Single days".
+          oneOf:
+            - $ref: "#/components/schemas/RewindDate"
+            - type: "null"
+    RewindBookends:
+      type: object
+      additionalProperties: false
+      required: [first, last]
+      description: |
+        The first and the last listen of a year, or the first one of all time, also when it is hidden. For the admin only: a guest never gets it.
+      properties:
+        first:
+          $ref: "#/components/schemas/RewindListen"
+        last:
+          description: |
+            Null for all time and while the year isn't over.
+          oneOf:
+            - $ref: "#/components/schemas/RewindListen"
+            - type: "null"
+    RewindListen:
+      type: object
+      additionalProperties: false
+      required: [track, at]
+      properties:
+        track:
+          $ref: "#/components/schemas/RewindTrack"
+        at:
+          description: |
+            Its local date and time, `2025-01-01T00:05:12`.
           type: string
     Cover:
       type: object
