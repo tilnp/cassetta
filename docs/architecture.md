@@ -1,18 +1,18 @@
 # Architecture
 
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
-and pulls listens from ListenBrainz. This page is the map; the reasons are in the [ADRs](adr/README.md).
+and pulls listens from ListenBrainz and covers from the Cover Art Archive. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M7 (stats API). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password` and
-> `version` (and `fake-lb` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
+> Status: M12 (cover art). `cmd/cassetta` has `serve`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
+> `version` (and `fake-lb` and `fake-caa` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
 > `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache),
 > `services/timezone` (also as a background job), `services/importexport`
-> (the export import, a background job), `services/lbsync` (the sync and its scheduler), `services/check`,
-> `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/joblock`,
+> (the export import, a background job), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
+> `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
 > `internal/ratelimit` and `internal/synth` exist.
-> The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, images, backup, search
+> The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, backup, search
 > and `rebuild` arrive from M9 on.
 
 ## Layers
@@ -25,7 +25,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
                      role, admin-only → 401), body cap, validation · problem+json · SPA + bootstrap JSON
                                │  calls
  internal/services   use cases: setup, auth, settings, ingest, importexport, lbsync (sync and scheduler), stats,
-                     period, timezone, check, rewind, changes, search, images, backup, health
+                     period, timezone, check, art, rewind, changes, search, backup, health
                                │  through interfaces
  internal/persistence          Store / Tx interfaces
         ▲
@@ -33,7 +33,7 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
  internal/persistence/sqlite   goose migrations · sqlc queries (queries/ → sqlcgen/) · store implementation
 
  internal/domain     types, typed errors (domain/errs, mapped to problem+json by api), Period; pure logic: keys,
-                     credits (split), resolve (one listen → entity keys), time (LocalTS), search (SearchFold),
+                     credits (split), mbid (canonical MBIDs), resolve (one listen → entity keys), time (LocalTS), search (SearchFold),
                      listen (the raw listen and its identity rules, ADR-0006), access (roles in a context),
                      password (argon2id PHC hashes), account (LB username rules), timeframe (kinds);
                      importable by every layer, imports nothing outside internal/domain
@@ -44,9 +44,12 @@ and pulls listens from ListenBrainz. This page is the map; the reasons are in th
  internal/lbfake     a fake ListenBrainz API server, for tests and the e2e build only (never in the release binary)
  internal/lbexport   reads an uploaded ListenBrainz export in place (ADR-0018): central-directory scan before
                      archive/zip, entry names, bounded streams, lines under a length limit; no I/O but the archive
+ internal/caaclient  Cover Art Archive client over outbound (ADR-0022): one front cover, checked to be a small JPEG
+ internal/caafake    a fake Cover Art Archive, for tests and the e2e build only
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
  internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
- cmd/cassetta        serve | healthcheck | hash-password | check | rebuild | version (+ fake-lb in the e2e build)
+ cmd/cassetta        serve | healthcheck | hash-password | check | rotate-art-key | rebuild | version (+ fake-lb and
+                     fake-caa in the e2e build)
 ```
 
 Dependencies point inward only: `api → services → persistence` (interfaces) `← persistence/sqlite`; only `cmd/…`
@@ -118,6 +121,14 @@ count never reveals a hidden entity (ADR-0012). Results are cached in memory (at
 rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached.
 Requests for one result at the same time share its read; each gets at most 55 s, and a 503 at once at a shutdown. An import or sync that changed listens ends by warming the all-time
 totals (`WarmTotals`; Apply joins in M11). Before setup every statistic is empty.
+
+**Covers** (`services/art`, ADR-0022): at the end of an import or sync, and at startup when `covers_generation` differs from
+`db_generation`, `Recompute` works out which cover belongs to every album, track and artist, in one pass over the listens, and
+writes the differences. The charts' entries carry an address per cover, signed over kind, id and the cover's MBID, which
+itself is never sent. `Cover` answers `GET /api/art/{kind}/{id}`: the setting, the entity's current cover, the signature,
+what the caller may see, the stored file, and only then a fetch. The fetcher shares equal requests, keeps the archive's pace
+and pauses when the archive asks for it. Files live in `<data dir>/cache/art` through an `os.Root`; bytes are checked to be a
+JPEG when they arrive and again when they are read. A middleware puts the stricter headers on everything under `/api/art/`.
 
 **Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a
 `VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural

@@ -158,7 +158,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 
 **G. Finish**
 
-- [ ] 38. Docs: usage, deploy, README, SECURITY, CHANGELOG, architecture, design.
+- [x] 38. Docs: usage, deploy, README, SECURITY, CHANGELOG, architecture, design.
 - [ ] 39. Reviews (`/code-review`, `/security-review`, two `bug-reviewer` passes), fixes, `make docker-test`, `make e2e-browsers`, PR.
 
 ## Iterations 2 and 3
