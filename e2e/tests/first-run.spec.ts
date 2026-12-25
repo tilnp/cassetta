@@ -20,6 +20,9 @@ test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
   await page.getByLabel("Password").fill(adminPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Set up Cassetta" })).toBeVisible();
+  // Settled first (a11y.spec.ts).
+  await expect(page.getByLabel("Backup (.zip)")).toBeVisible();
+  await expect(page.getByText("Checking for a restore…")).toBeHidden();
   await expectAccessible(page);
 
   // Scheduled syncs off before the account exists: one due during the tests would take the job lock.

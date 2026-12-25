@@ -46,13 +46,14 @@ async function waitFor(ms: number, condition: () => boolean | Promise<boolean>):
 
 // #132: a runner ended from outside (`timeout`, the pre-push hook, a closed terminal) runs no teardown, and its servers
 // have process groups of their own, so they ran on until the machine restarted. The real config and suite, killed as soon as
-// the app's server, the last of the three, is ready.
+// the app's server, the last of the four, is ready.
 for (const signal of ["SIGKILL", "SIGTERM"] as const) {
   test(`the servers end when the Playwright runner is ended by ${signal}`, async () => {
     assert.ok(existsSync(join(import.meta.dirname, "../bin/cassetta-e2e")), "run make e2e-bin");
     const dir = mkdtempSync(join(tmpdir(), "cassetta-e2e-killed-"));
     const env: NodeJS.ProcessEnv = { ...process.env, E2E_BROWSER: "chromium", E2E_DATA_DIR: dir };
-    for (const name of ["E2E_PORT", "E2E_LB_PORT", "E2E_CAA_PORT"]) delete env[name];
+    for (const name of ["E2E_PORT", "E2E_LB_PORT", "E2E_CAA_PORT", "E2E_EMPTY_PORT"])
+      delete env[name];
     const { port } = e2ePorts(env);
     // The runner itself, not npx, which would be another process between.
     const cli = join(import.meta.dirname, "node_modules/@playwright/test/cli.js");
@@ -71,7 +72,7 @@ for (const signal of ["SIGKILL", "SIGTERM"] as const) {
       const up = await waitFor(30_000, () => ready(`http://127.0.0.1:${port}/readyz`));
       assert.ok(up, `the app's server didn't start:\n${output}`);
       groups = serverGroups(runner.pid ?? 0);
-      assert.equal(groups.length, 3, `the runner's servers:\n${output}`);
+      assert.equal(groups.length, 4, `the runner's servers:\n${output}`);
 
       runner.kill(signal);
       assert.deepEqual(await exited, [null, signal]);

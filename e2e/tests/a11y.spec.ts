@@ -32,9 +32,7 @@ const adminPages: [string, string, string?][] = [
 
 async function settled(page: Page, heading: string) {
   await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-  await expect(
-    page.getByRole("status").filter({ hasText: /^Loading |Checking your session/ }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /^Loading |^Checking / })).toHaveCount(0);
 }
 
 // At the desktop default and at a phone's width (the rail becomes the bottom bar, docs/design.md).

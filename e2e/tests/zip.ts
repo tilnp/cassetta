@@ -88,3 +88,20 @@ export function lbExport(user: string): Buffer {
     ["listens/2023/11.jsonl", lines.join("\n") + "\n"],
   ]);
 }
+
+// oneMoreListen is an export of user with one listen that lbExport doesn't have.
+export function oneMoreListen(user: string): Buffer {
+  const listen = {
+    listened_at: 1_700_100_000,
+    recording_msid: "e2e-msid-more",
+    track_metadata: {
+      artist_name: "Another Artist",
+      track_name: "Another Song",
+      additional_info: {},
+    },
+  };
+  return zip([
+    ["user.json", JSON.stringify({ username: user })],
+    ["listens/2023/11.jsonl", JSON.stringify(listen) + "\n"],
+  ]);
+}

@@ -84,6 +84,13 @@ export function expectSameGeometry(got: {
 // motion makes the scheme switch instant: axe would otherwise measure colors halfway through their transition.
 export async function expectAccessible(page: Page): Promise<void> {
   const { default: AxeBuilder } = await import("@axe-core/playwright");
+  // Playwright's Firefox (1572) crashes, at once or a moment later, when a script reads the element references of ARIA
+  // attributes, such as ariaLabelledByElements, on some pages (the setup page always). axe reads them; without them it uses
+  // the attributes, the only way Cassetta sets them.
+  await page.evaluate(() => {
+    for (const name of Object.getOwnPropertyNames(Element.prototype))
+      if (/^aria[A-Za-z]+Elements?$/.test(name)) Reflect.deleteProperty(Element.prototype, name);
+  });
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const result = await new AxeBuilder({ page }).analyze();

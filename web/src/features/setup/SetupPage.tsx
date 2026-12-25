@@ -89,7 +89,7 @@ export function SetupPage({ pollMs = 1000 }: { pollMs?: number }) {
           </Button>
         </form>
       )}
-      <Card title="Restore a backup" headingId="setup-restore" className="mt-4">
+      <Card title="Restore a backup" headingId="setup-restore">
         <div className="flex flex-col gap-4">
           <p className="text-muted text-sm">
             Moving from another server, or back to an earlier version? Upload its backup instead: it
