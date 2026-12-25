@@ -1,6 +1,8 @@
 package rewind
 
 import (
+	jsonv2 "encoding/json/v2"
+	"errors"
 	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
@@ -43,4 +45,42 @@ func (a Access) Valid() bool {
 		}
 	}
 	return true
+}
+
+// errAccess never quotes what was read.
+var errAccess = errors.New("rewind: not an access")
+
+// ParseAccess reads a stored or restored Access: every member is there, no other, and every reach is one the settings offer.
+func ParseAccess(raw []byte) (Access, error) {
+	type kind struct {
+		Enabled   *bool `json:"enabled"`
+		Unlimited *bool `json:"unlimited"`
+		Lookback  *int  `json:"lookback"`
+	}
+	var v struct {
+		Year            kind  `json:"year"`
+		Month           kind  `json:"month"`
+		Week            kind  `json:"week"`
+		AllTime         *bool `json:"allTime"`
+		SingleDays      *bool `json:"singleDays"`
+		ListeningHabits *bool `json:"listeningHabits"`
+	}
+	err := jsonv2.Unmarshal(raw, &v, jsonv2.RejectUnknownMembers(true))
+	if err != nil || v.AllTime == nil || v.SingleDays == nil || v.ListeningHabits == nil {
+		return Access{}, errAccess
+	}
+	out := Access{AllTime: *v.AllTime, SingleDays: *v.SingleDays, ListeningHabits: *v.ListeningHabits}
+	for _, k := range []struct {
+		from kind
+		to   *KindAccess
+	}{{v.Year, &out.Year}, {v.Month, &out.Month}, {v.Week, &out.Week}} {
+		if k.from.Enabled == nil || k.from.Unlimited == nil || k.from.Lookback == nil {
+			return Access{}, errAccess
+		}
+		*k.to = KindAccess{Enabled: *k.from.Enabled, Reach: Reach{All: *k.from.Unlimited, Previous: *k.from.Lookback}}
+	}
+	if !out.Valid() {
+		return Access{}, errAccess
+	}
+	return out, nil
 }
