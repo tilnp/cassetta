@@ -292,8 +292,10 @@ labelled), its first column sticky.
   ellipsis (CSS only: the text itself stays whole); its full text is in `title`, so a desktop shows it on hover, and
   screen readers read the whole text, once (the `title` adds no second announcement; e2e `home.spec.ts`). The lead
   tile's overlaid name and sub-line do the same.
-- **Cover placeholders** until M12: a `surface-2` square with the entity's initials (two letters, 13 px 600,
-  `muted`). The art, when it comes (M12), fades in over the placeholder in the same box, so nothing shifts.
+- **Cover art** (M12, ADR-0022): every entry has a `surface-2` square with its initials (two letters, 13 px 600,
+  `muted`). Its cover, if it has one, loads once it is near the window and fades in over them in 150 ms, in the same box,
+  so nothing shifts; one that isn't square is cropped to the box. A cover that can't be shown leaves the initials, without
+  a message, and is tried again when the list next refreshes. It has no text of its own: the name is beside it.
 - **Lead entry** (the artists and albums cards; in the "Show more" dialog every list, the tracks too): rank 1 is a
   feature tile at the top of the card: a **square** cover as wide as its column (a big picture: the placeholder until
   M12) with the name

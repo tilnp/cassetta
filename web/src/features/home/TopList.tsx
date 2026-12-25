@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, type ReactNode, type Ref } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
 import { useSearchParams } from "react-router";
 
-import type { ApiClient } from "../../api/client";
+import type { ApiClient, Schemas } from "../../api/client";
 import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
 import { overviewRefresh } from "../../api/refresh";
@@ -28,6 +28,7 @@ export interface Row {
   name: string;
   sub?: string | undefined;
   plays: number;
+  cover: Schemas["Cover"] | null;
 }
 
 export interface Page {
@@ -111,16 +112,43 @@ export function initials(name: string): string {
 // overview's 40 px.
 const ROW_ART = "size-[var(--row-art,2.5rem)] rounded-sm";
 
-function Cover({ name, lead }: { name: string; lead?: boolean }) {
+// Cover is an entry's art (docs/design.md, Cover art): its initials, and over them in the same box its cover, when it has
+// one and once it is loaded.
+function Cover({ row, updatedAt, lead }: { row: Row; updatedAt: number; lead?: boolean }) {
+  const src = lead ? undefined : row.cover?.small;
   return (
     <span
       aria-hidden="true"
-      className={`bg-surface-2 text-muted grid shrink-0 place-items-center font-semibold ${
-        lead ? "absolute inset-0 text-3xl" : `${ROW_ART} text-[0.8125rem]`
+      className={`bg-surface-2 text-muted grid shrink-0 place-items-center overflow-hidden font-semibold ${
+        lead ? "absolute inset-0 text-3xl" : `relative ${ROW_ART} text-[0.8125rem]`
       }`}
     >
-      {initials(name)}
+      {initials(row.name)}
+      {src && <Picture key={src} src={src} updatedAt={updatedAt} />}
     </span>
+  );
+}
+
+// Picture fades the cover at src in when it is loaded. One that fails (every "no cover now" is a 404, ADR-0022) leaves the
+// initials, until the chart is asked for again: updatedAt is when it was.
+function Picture({ src, updatedAt }: { src: string; updatedAt: number }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failedAt, setFailedAt] = useState<number>();
+  if (failedAt === updatedAt) return null;
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onLoad={() => {
+        setLoaded(true);
+      }}
+      onError={() => {
+        setFailedAt(updatedAt);
+      }}
+      className={`absolute inset-0 size-full object-cover transition-opacity duration-150 ${loaded ? "opacity-100" : "opacity-0"}`}
+    />
   );
 }
 
@@ -142,14 +170,16 @@ const rowClass = (continues: boolean) =>
   `${ROW} ${continues ? "lg:border-t-0" : "first:border-t-0"}`;
 
 // RankedRow is a chart entry (docs/design.md): rank (unless `ranked` is false: the overview's artists and albums),
-// cover placeholder, name over its sub-line, plays.
+// cover, name over its sub-line, plays. updatedAt is when the chart was asked for last.
 export function RankedRow({
   row,
+  updatedAt,
   ranked = true,
   continues = false,
   focusRef,
 }: {
   row: Row;
+  updatedAt: number;
   ranked?: boolean;
   continues?: boolean;
   focusRef?: Ref<HTMLLIElement> | undefined;
@@ -168,7 +198,7 @@ export function RankedRow({
           {rank(row.rank)}
         </span>
       )}
-      <Cover name={row.name} />
+      <Cover row={row} updatedAt={updatedAt} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-medium" title={row.name}>
           {row.name}
@@ -186,11 +216,19 @@ export function RankedRow({
 
 // LeadTile is rank 1 of the artists and albums, in the dialog of every list (docs/design.md, Lead entry): a square
 // cover as wide as the column, the name, sub-line and plays over its bottom on a dark gradient.
-export function LeadTile({ row, ranked = true }: { row: Row; ranked?: boolean }) {
+export function LeadTile({
+  row,
+  updatedAt,
+  ranked = true,
+}: {
+  row: Row;
+  updatedAt: number;
+  ranked?: boolean;
+}) {
   return (
     <li data-lead="true" className="mb-2">
       <span data-lead-art className={`block ${LEAD_ART}`}>
-        <Cover name={row.name} lead />
+        <Cover row={row} updatedAt={updatedAt} lead />
         <span
           data-lead-text
           className={`absolute inset-x-0 bottom-0 flex items-end gap-3 px-3 pb-3 text-on-art ${LEAD_SHADE}`}
@@ -356,9 +394,19 @@ export function TopList({ kind, timeframe }: { kind: ChartKind; timeframe: Timef
           <ol className={LIST}>
             {page.rows.map((row, i) =>
               i === 0 && hasLead(kind) ? (
-                <LeadTile key={row.id} row={row} ranked={ranked(kind)} />
+                <LeadTile
+                  key={row.id}
+                  row={row}
+                  updatedAt={chart.dataUpdatedAt}
+                  ranked={ranked(kind)}
+                />
               ) : (
-                <RankedRow key={row.id} row={row} ranked={ranked(kind)} />
+                <RankedRow
+                  key={row.id}
+                  row={row}
+                  updatedAt={chart.dataUpdatedAt}
+                  ranked={ranked(kind)}
+                />
               ),
             )}
           </ol>

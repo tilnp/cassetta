@@ -45,7 +45,7 @@ function Column({ start, children }: { start: number; children: ReactNode }) {
   );
 }
 
-function Columns({ rows }: { rows: Row[] }) {
+function Columns({ rows, updatedAt }: { rows: Row[]; updatedAt: number }) {
   return (
     <div data-top-columns className={BODY}>
       {COLUMNS.map(([from, to]) => {
@@ -55,9 +55,14 @@ function Columns({ rows }: { rows: Row[] }) {
           <Column key={from} start={from + 1}>
             {part.map((row, i) =>
               from === 0 && i === 0 ? (
-                <LeadTile key={row.id} row={row} />
+                <LeadTile key={row.id} row={row} updatedAt={updatedAt} />
               ) : (
-                <RankedRow key={row.id} row={row} continues={from > 0 && i === 0} />
+                <RankedRow
+                  key={row.id}
+                  row={row}
+                  updatedAt={updatedAt}
+                  continues={from > 0 && i === 0}
+                />
               ),
             )}
           </Column>
@@ -176,7 +181,7 @@ function TopDialog({
               <p className="text-muted py-6 text-center text-sm">No plays in this timeframe.</p>
             }
           >
-            {(page) => <Columns rows={page.rows} />}
+            {(page) => <Columns rows={page.rows} updatedAt={chart.dataUpdatedAt} />}
           </QueryView>
         </div>
       </div>
