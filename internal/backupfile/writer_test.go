@@ -106,7 +106,7 @@ func TestWriter(t *testing.T) {
 	if err := json.Unmarshal([]byte(files["manifest.json"]), &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.Format != "cassetta-backup" || m.Version != 1 || m.App != "1.2.3" || m.CreatedAt != madeAt.Unix() || len(m.Files) != 4 {
+	if m.Format != "cassetta-backup" || m.Version != 2 || m.App != "1.2.3" || m.CreatedAt != madeAt.Unix() || len(m.Files) != 4 {
 		t.Errorf("manifest %+v", m)
 	}
 	for i, f := range m.Files {
