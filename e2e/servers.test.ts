@@ -82,7 +82,9 @@ for (const signal of ["SIGKILL", "SIGTERM"] as const) {
       runner.kill("SIGKILL");
       await exited;
       for (const pgid of groups.filter(groupExists)) process.kill(-pgid, "SIGKILL");
-      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      for (const d of [dir, `${dir}-empty`])
+        // each server's data
+        rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 }
