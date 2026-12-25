@@ -42,3 +42,32 @@ JOIN release_covers c ON c.release_id = t.release_id
 JOIN releases r ON r.id = t.release_id
 JOIN artists a ON a.id = r.artist_id
 WHERE t.artist_id IN (sqlc.slice('ids')) AND r.visibility = 0 AND a.visibility = 0;
+
+-- One entity's cover, for the address that asks for it: from the same albums as in a chart. hidden is whether the entity,
+-- or the artist it is filed under, is hidden or excluded as it is now.
+
+-- name: ReleaseCover :one
+SELECT c.mbid, CAST(r.visibility != 0 OR a.visibility != 0 AS BOOLEAN) AS hidden
+FROM release_covers c
+JOIN releases r ON r.id = c.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE c.release_id = @id;
+
+-- name: TrackCover :one
+SELECT c.mbid, CAST(x.visibility != 0 OR xa.visibility != 0 AS BOOLEAN) AS hidden
+FROM track_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+JOIN tracks x ON x.id = t.track_id
+JOIN artists xa ON xa.id = x.artist_id
+WHERE t.track_id = @id AND r.visibility = 0 AND a.visibility = 0;
+
+-- name: ArtistCover :one
+SELECT c.mbid, CAST(x.visibility != 0 AS BOOLEAN) AS hidden
+FROM artist_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+JOIN artists x ON x.id = t.artist_id
+WHERE t.artist_id = @id AND r.visibility = 0 AND a.visibility = 0;

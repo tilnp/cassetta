@@ -28,8 +28,8 @@ func (f *fixture) ensureKey() []byte {
 // The key is made once: 32 random bytes, another one per database, the same after a restart, in no log line.
 func TestEnsureKey(t *testing.T) {
 	f, other := newFixture(t), newFixture(t)
-	if _, err := f.svc.key(t.Context()); !errors.Is(err, errs.ErrNotFound) {
-		t.Fatalf("the key before the first start: %v, want ErrNotFound", err)
+	if _, err := f.svc.key(t.Context()); !errors.Is(err, errNoKey) || errors.Is(err, errs.ErrNotFound) {
+		t.Fatalf("the key before the first start: %v, want errNoKey", err)
 	}
 	gen := f.generation()
 	k := f.ensureKey()

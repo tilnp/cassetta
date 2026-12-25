@@ -40,6 +40,7 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingGuestHeatmap:    `true`,
 		persistence.SettingGuestShowMore:   `false`,
 		persistence.SettingSyncSchedule:    `{"enabled":true,"intervalHours":6}`,
+		persistence.SettingCoverArt:        `true`,
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Defaults has %d keys, want %d: %v", len(got), len(want), got)

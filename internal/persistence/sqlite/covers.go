@@ -2,8 +2,11 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
@@ -149,4 +152,29 @@ func attachCovers(ctx context.Context, q *sqlcgen.Queries, kind persistence.Kind
 		entries[i].CoverMBID = mbids[e.ID]
 	}
 	return wrap("covers of a chart", err)
+}
+
+// CoverOf reads one entity's cover by primary key.
+func (s *Store) CoverOf(ctx context.Context, kind persistence.Kind, id int64) (c persistence.EntityCover, err error) {
+	q := sqlcgen.New(s.db.Read)
+	switch kind {
+	case persistence.KindRelease:
+		var r sqlcgen.ReleaseCoverRow
+		r, err = q.ReleaseCover(ctx, id)
+		c = persistence.EntityCover{MBID: r.Mbid, Hidden: r.Hidden}
+	case persistence.KindTrack:
+		var r sqlcgen.TrackCoverRow
+		r, err = q.TrackCover(ctx, id)
+		c = persistence.EntityCover{MBID: r.Mbid, Hidden: r.Hidden}
+	case persistence.KindArtist:
+		var r sqlcgen.ArtistCoverRow
+		r, err = q.ArtistCover(ctx, id)
+		c = persistence.EntityCover{MBID: r.Mbid, Hidden: r.Hidden}
+	default:
+		return c, fmt.Errorf("sqlite: the cover of an unknown kind %q", kind)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return c, fmt.Errorf("sqlite: cover: %w", errs.ErrNotFound)
+	}
+	return c, wrap("cover", err)
 }

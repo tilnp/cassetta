@@ -10,6 +10,28 @@ import (
 	"strings"
 )
 
+const artistCover = `-- name: ArtistCover :one
+SELECT c.mbid, CAST(x.visibility != 0 AS BOOLEAN) AS hidden
+FROM artist_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+JOIN artists x ON x.id = t.artist_id
+WHERE t.artist_id = ?1 AND r.visibility = 0 AND a.visibility = 0
+`
+
+type ArtistCoverRow struct {
+	Mbid   string
+	Hidden bool
+}
+
+func (q *Queries) ArtistCover(ctx context.Context, id int64) (ArtistCoverRow, error) {
+	row := q.db.QueryRowContext(ctx, artistCover, id)
+	var i ArtistCoverRow
+	err := row.Scan(&i.Mbid, &i.Hidden)
+	return i, err
+}
+
 const artistCoversOf = `-- name: ArtistCoversOf :many
 SELECT t.artist_id AS id, c.mbid
 FROM artist_covers t
@@ -82,6 +104,29 @@ DELETE FROM track_covers WHERE track_id = ?1
 func (q *Queries) DeleteTrackCover(ctx context.Context, trackID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteTrackCover, trackID)
 	return err
+}
+
+const releaseCover = `-- name: ReleaseCover :one
+
+SELECT c.mbid, CAST(r.visibility != 0 OR a.visibility != 0 AS BOOLEAN) AS hidden
+FROM release_covers c
+JOIN releases r ON r.id = c.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE c.release_id = ?1
+`
+
+type ReleaseCoverRow struct {
+	Mbid   string
+	Hidden bool
+}
+
+// One entity's cover, for the address that asks for it: from the same albums as in a chart. hidden is whether the entity,
+// or the artist it is filed under, is hidden or excluded as it is now.
+func (q *Queries) ReleaseCover(ctx context.Context, id int64) (ReleaseCoverRow, error) {
+	row := q.db.QueryRowContext(ctx, releaseCover, id)
+	var i ReleaseCoverRow
+	err := row.Scan(&i.Mbid, &i.Hidden)
+	return i, err
 }
 
 const releaseCoversOf = `-- name: ReleaseCoversOf :many
@@ -174,6 +219,29 @@ type SetTrackCoverParams struct {
 func (q *Queries) SetTrackCover(ctx context.Context, arg SetTrackCoverParams) error {
 	_, err := q.db.ExecContext(ctx, setTrackCover, arg.TrackID, arg.ReleaseID)
 	return err
+}
+
+const trackCover = `-- name: TrackCover :one
+SELECT c.mbid, CAST(x.visibility != 0 OR xa.visibility != 0 AS BOOLEAN) AS hidden
+FROM track_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+JOIN tracks x ON x.id = t.track_id
+JOIN artists xa ON xa.id = x.artist_id
+WHERE t.track_id = ?1 AND r.visibility = 0 AND a.visibility = 0
+`
+
+type TrackCoverRow struct {
+	Mbid   string
+	Hidden bool
+}
+
+func (q *Queries) TrackCover(ctx context.Context, id int64) (TrackCoverRow, error) {
+	row := q.db.QueryRowContext(ctx, trackCover, id)
+	var i TrackCoverRow
+	err := row.Scan(&i.Mbid, &i.Hidden)
+	return i, err
 }
 
 const trackCoversOf = `-- name: TrackCoversOf :many

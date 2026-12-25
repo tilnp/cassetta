@@ -28,6 +28,8 @@ const (
 	// SettingCoversGeneration is the db_generation the covers were computed at (ADR-0022); at another one, or unset, they
 	// are computed again.
 	SettingCoversGeneration = "covers_generation"
+	// SettingCoverArt is whether covers are fetched and shown (a JSON boolean; ADR-0022).
+	SettingCoverArt = "cover_art"
 	// SettingArtKey is the key that signs the covers' addresses (ADR-0022): 32 random bytes in base64. A secret: never
 	// logged, sent or backed up (ADR-0019).
 	SettingArtKey = "art_key"
