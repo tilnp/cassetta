@@ -44,3 +44,8 @@ SELECT COUNT(*) FROM listens WHERE account_id = ?;
 SELECT id, account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
   lb_count, local_count, error
 FROM sync_runs WHERE status <> 'running' ORDER BY id;
+
+-- name: AddSyncRun :exec
+INSERT INTO sync_runs (account_id, mode, status, started_at, finished_at, fetched, inserted, updated, vanished, rejected,
+  lb_count, local_count, error)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
