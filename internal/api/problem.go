@@ -52,12 +52,13 @@ const problemTypeBase = "https://github.com/tilnp/cassetta/blob/main/docs/api/pr
 var problemTypes = map[errs.ProblemType]struct{ title, detail string }{
 	errs.ProblemUsernameMismatch: {
 		"Username mismatch",
-		"The export is of another ListenBrainz user than the account's. Upload it again with " +
-			"confirmUsernameMismatch=true to import it anyway.",
+		"The file is of another ListenBrainz user than the account's. Upload it again with " +
+			"confirmUsernameMismatch=true to use it anyway.",
 	},
 	errs.ProblemJobRunning: {
 		"Another job is running",
-		"An upload, an import, a sync or a timezone change is running. Try again when it ends.",
+		"An upload, an import, a restore, a sync, a timezone change or the work after a start is running. " +
+			"Try again when it ends.",
 	},
 	errs.ProblemSetupRequired: {
 		"Setup required",
@@ -65,7 +66,15 @@ var problemTypes = map[errs.ProblemType]struct{ title, detail string }{
 	},
 	errs.ProblemAccountChanged: {
 		"Account changed",
-		"The ListenBrainz account changed during the upload. Nothing was imported; upload the export again.",
+		"The ListenBrainz account changed during the upload. Nothing else was changed; upload the file again.",
+	},
+	errs.ProblemBackupTooNew: {
+		"Backup too new",
+		"The backup was made by a newer version of Cassetta. Nothing was changed; update Cassetta, then restore the backup.",
+	},
+	errs.ProblemNotEnoughSpace: {
+		"Not enough disk space",
+		"The disk has too little free space for the restore. Nothing was changed; free some space, then try again.",
 	},
 }
 
@@ -81,6 +90,8 @@ func problemTypeOf(err error) errs.ProblemType {
 		return errs.ProblemSetupRequired
 	case errors.Is(err, errs.ErrAccountChanged):
 		return errs.ProblemAccountChanged
+	case errors.Is(err, errs.ErrNotEnoughSpace):
+		return errs.ProblemNotEnoughSpace
 	default:
 		return ""
 	}

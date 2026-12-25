@@ -26,6 +26,7 @@ type strictServer struct {
 	viewer        ViewerService
 	art           Art
 	backups       Backups
+	restores      Restores
 	download      downloadLimits
 	secureCookies bool
 }
