@@ -5,8 +5,11 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"log"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"regexp"
 	"testing"
 	"time"
 
@@ -24,6 +27,37 @@ func TestHTTPServerHasTimeouts(t *testing.T) {
 	}
 	if api.ShutdownTimeout >= 10*time.Second {
 		t.Errorf("shutdown timeout %v must end before Docker's default 10 s stop grace period", api.ShutdownTimeout)
+	}
+}
+
+// The server's own errors, which net/http reports, are in the log in full: they are about Cassetta's code, not about what another
+// server sent, and are needed to find a mistake. None goes to Go's standard logger, of which only the source is kept.
+func TestHTTPServerLogsItsOwnErrorsInFull(t *testing.T) {
+	var buf, std bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&std)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	srv := httptest.NewUnstartedServer(nil)
+	srv.Config = api.NewHTTPServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+		w.WriteHeader(http.StatusTeapot)
+	}), testLogger(&buf))
+	srv.Start()
+	status, _, _ := send(t, srv, http.MethodGet, "/", "")
+	srv.Close() // the request has ended: its line is written
+	if status != http.StatusNoContent {
+		t.Fatalf("status %d", status)
+	}
+	lines := logLines(t, &buf)
+	if len(lines) != 1 || lines[0]["level"] != "WARN" {
+		t.Fatalf("log lines %v, want one warning", lines)
+	}
+	want := regexp.MustCompile(`^http: superfluous response\.WriteHeader call from \S+TestHTTPServerLogsItsOwnErrorsInFull\S* \(server_test\.go:\d+\)$`)
+	if msg, _ := lines[0]["msg"].(string); !want.MatchString(msg) {
+		t.Errorf("msg %q, want net/http's whole message", msg)
+	}
+	if std.Len() != 0 {
+		t.Errorf("in Go's standard log: %q", std.String())
 	}
 }
 
