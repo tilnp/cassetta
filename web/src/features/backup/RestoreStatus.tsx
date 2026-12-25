@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-import { useRestore } from "../../api/backup";
+import { useRefreshAfterRestore, useRestore } from "../../api/backup";
 import type { Schemas } from "../../api/client";
 import { useSettings } from "../../api/settings";
 import { Progress } from "../../components/upload";
@@ -59,6 +59,7 @@ function Restored({ restore }: { restore: Schemas["Restore"] }) {
 export function RestoreStatus({ pollMs = 1000 }: { pollMs?: number }) {
   const query = useRestore(pollMs);
   const restore = query.data;
+  useRefreshAfterRestore(restore?.status);
   if (restore === undefined) {
     if (query.isError)
       return <ErrorView error={query.error} onRetry={() => void query.refetch()} />;
