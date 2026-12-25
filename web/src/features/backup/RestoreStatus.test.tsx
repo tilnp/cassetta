@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import type { Schemas } from "../../api/client";
 import {
@@ -239,9 +239,42 @@ describe("after a restore", () => {
     );
   });
 
+  const later = { startedAt: "2026-12-24T11:00:00Z" };
+  it.each([
+    ["one that ended before the page saw it run", noRestore, restore({ status: "ok" })],
+    ["a later one", restore({ status: "ok" }), restore({ status: "ok", ...later })],
+    [
+      "one that a later one hides, which failed",
+      restore(),
+      restore({ status: "failed", error: "invalidBackup", ...later }),
+    ],
+  ])("does so after %s", async (_, before, after) => {
+    useSession("admin");
+    useRestore(after);
+    const { client } = renderAt(DATA, <Follow />, "admin");
+    await act(async () => {
+      client.setQueryData(restoreKey, before);
+      client.setQueryData(["stats", "totals"], { plays: 1 });
+      await delay(5); // the page hears of it in a later task
+    });
+    act(() => {
+      client.setQueryData(restoreKey, after);
+    });
+    await waitFor(() => {
+      expect(client.getQueryData(["stats", "totals"])).toBeUndefined();
+    });
+  });
+
   it("asks for nothing again when the page opens after it", async () => {
     useRestore(restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" }));
-    const { client } = renderAt(DATA, <RestoreStatus />, "admin");
+    const { client } = renderAt(
+      DATA,
+      <>
+        <Follow />
+        <RestoreStatus />
+      </>,
+      "admin",
+    );
     client.setQueryData(["stats", "totals"], { plays: 1 });
     await screen.findByText(/400 listens restored/);
     expect(client.getQueryData(["stats", "totals"])).toEqual({ plays: 1 });

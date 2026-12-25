@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 
 import { useRestore } from "../../api/backup";
@@ -34,6 +34,8 @@ export function SetupPage() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
 
+  const progress = useRef<HTMLDivElement>(null);
+  const showProgress = () => progress.current?.focus(); // the form, which has the focus, goes
   const restoring = useRestore().data?.status === "running";
 
   if (status.data?.complete && !run.isPending) return <Navigate to="/" replace />;
@@ -95,8 +97,10 @@ export function SetupPage() {
             Moving from another server, or back to an earlier version? Upload its backup instead: it
             brings the account, the listens and the settings.
           </p>
-          <RestoreStatus />
-          {!restoring && <RestoreForm replacing={false} />}
+          <div ref={progress} tabIndex={-1}>
+            <RestoreStatus />
+          </div>
+          {!restoring && <RestoreForm replacing={false} onStarted={showProgress} />}
         </div>
       </Card>
       {status.isError && <ErrorView error={status.error} onRetry={() => void status.refetch()} />}

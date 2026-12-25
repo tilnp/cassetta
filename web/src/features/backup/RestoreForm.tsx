@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 
-import { restoreKey, restoreStarted } from "../../api/backup";
+import { askForStarted, restoreStarted } from "../../api/backup";
 import { ApiError } from "../../api/errors";
 import { genericFailure } from "../../api/messages";
 import { fieldErrors, problemType } from "../../api/problems";
@@ -56,6 +56,13 @@ export function RestoreForm({
   const uploading = progress !== null;
   const ready = file !== null && (!replacing || word === "replace");
   const mismatch = problemType(error) === "username-mismatch";
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   function start(anotherUser: boolean) {
     if (!ready) return;
@@ -68,9 +75,8 @@ export function RestoreForm({
         restoreStarted(client, restore);
         onStarted?.();
       })
-      .then(() => {
-        // Without an answer (a lost connection, a cancel at the last moment) it may run all the same.
-        if (!started) void client.invalidateQueries({ queryKey: restoreKey });
+      .then(async () => {
+        if (!started && (await askForStarted(client)) && mounted.current) onStarted?.();
       });
   }
 

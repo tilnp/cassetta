@@ -35,6 +35,16 @@ async function submit(dialog: HTMLElement) {
   await userEvent.click(replace(dialog));
 }
 
+// The dialog would hide it, and its focus goes to the progress.
+async function showsProgress() {
+  const text = await screen.findByText("100 of 400 listens");
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement).toContainElement(text);
+}
+
 describe("RestoreSection (Settings › Data)", () => {
   beforeEach(() => {
     useSession("admin");
@@ -114,7 +124,7 @@ describe("RestoreSection (Settings › Data)", () => {
     );
     renderAt(DATA);
     await submit(await open());
-    expect(await screen.findByText("100 of 400 listens")).toBeInTheDocument();
+    await showsProgress();
   });
 
   it("shows a restore that started just as its upload was canceled", async () => {
@@ -128,7 +138,7 @@ describe("RestoreSection (Settings › Data)", () => {
     const dialog = await open();
     await submit(dialog);
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(await screen.findByText("100 of 400 listens")).toBeInTheDocument();
+    await showsProgress();
   });
 
   it("isn't misled by an answer from before the restore started", async () => {

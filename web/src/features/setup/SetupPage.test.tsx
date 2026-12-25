@@ -149,12 +149,32 @@ describe("first-run setup", () => {
       expect(
         await screen.findByRole("progressbar", { name: "Restore progress" }),
       ).toBeInTheDocument();
+      expect(document.activeElement).not.toBe(document.body); // the button that had the focus is gone
+      expect(document.activeElement).toContainElement(
+        screen.getByRole("progressbar", { name: "Restore progress" }),
+      );
       expect(asked).toBe("");
       expect(screen.queryByRole("button", { name: "Restore" })).toBeNull(); // one at a time
       expect(screen.queryByRole("button", { name: "Save and continue" })).toBeNull();
       useSetup(true);
       useSettings();
       useRestore(restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" }));
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Overview" }, { timeout: 3000 }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows the overview after one that ended before its lost answer was made up for", async () => {
+      server.use(
+        http.post("/api/restore", () => {
+          useSetup(true);
+          useSettings();
+          useRestore(restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" }));
+          return HttpResponse.error();
+        }),
+      );
+      renderAt("/setup");
+      await upload();
       expect(
         await screen.findByRole("heading", { level: 1, name: "Overview" }, { timeout: 3000 }),
       ).toBeInTheDocument();
