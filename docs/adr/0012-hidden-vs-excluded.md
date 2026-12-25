@@ -181,5 +181,5 @@ Owner decisions for M10; the whole list is in [ADR-0034](0034-rewind-for-guests.
 - **Exact listens.** The first and the last track of a period (bookends) are for the admin only. A guest sees that the 50,000th listen was reached, never which
   track it was. The admin sees the true listen, also when its track is hidden, since leaving it out would show a wrong one.
 - **The cap on a guest's top lists** applies to the wall of covers too: 9, or 18 with `guest_show_more`.
-- **Accepted limits:** the five of ADR-0034, and that Rewind's limits on how far back a guest may go don't apply to the statistics API, which answers the
+- **Accepted limits:** those of ADR-0034, and that Rewind's limits on how far back a guest may go don't apply to the statistics API, which answers the
   calendar kinds in `guest_timeframes`.
