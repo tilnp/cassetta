@@ -27,7 +27,15 @@ func violations(t *testing.T, db *sqlite.DB) map[string][]int64 {
 // TestViolations: the clean fixture breaks no invariant; each broken one is reported by name with its row ids
 // (docs/schema.md, Invariants).
 func TestViolations(t *testing.T) {
-	if got := violations(t, catalogFixture(t)); len(got) != 0 {
+	// Covers for the release, the track and the artist, as they should be.
+	covers := []string{
+		`INSERT INTO release_covers (release_id, mbid) VALUES (1, '` + coverMBID + `')`,
+		`INSERT INTO track_covers (track_id, release_id) VALUES (1, 1)`,
+		`INSERT INTO artist_covers (artist_id, release_id) VALUES (1, 1)`,
+	}
+	clean := catalogFixture(t)
+	exec(t, clean, covers...)
+	if got := violations(t, clean); len(got) != 0 {
 		t.Fatalf("the clean fixture: %v", got)
 	}
 	listen := func(credit, track string) string {
@@ -96,6 +104,26 @@ func TestViolations(t *testing.T) {
 		"excluded through a credited artist": {
 			[]string{"UPDATE artists SET visibility = 2 WHERE id = 2", "UPDATE listens SET excluded = 2 WHERE id = 2"},
 			map[string][]int64{"excluded_bit": {1}},
+		},
+		"covers from a hidden album": {
+			append(slices.Clone(covers), "UPDATE releases SET visibility = 1"),
+			map[string][]int64{"cover_hidden_album:track": {1}, "cover_hidden_album:artist": {1}},
+		},
+		"covers from an album filed under a hidden artist": {
+			append(slices.Clone(covers), "UPDATE artists SET visibility = 1 WHERE id = 1"),
+			map[string][]int64{"cover_hidden_album:track": {1}, "cover_hidden_album:artist": {1}},
+		},
+		"covers whose MBID isn't canonical": {
+			[]string{
+				`INSERT INTO releases (id, artist_id, title, created_at) VALUES (2, 1, 'S', 0), (3, 1, 'U', 0), (4, 1, 'V', 0),
+				   (5, 1, 'W', 0)`,
+				`UPDATE listens SET release_id = 2 WHERE id = 2`,
+				`INSERT INTO release_keys (scope_artist_id, key, release_id) VALUES (1, 's', 2)`,
+				`INSERT INTO release_covers (release_id, mbid) VALUES (1, '../../etc/passwd'),
+				   (2, 'AAAAAAAA-0000-4000-8000-000000000001'), (3, 'aaaaaaaa00004000800000000000000000-01'),
+				   (4, 'aaaaaaaa-0000-4000-8000-0000000000-1'), (5, '` + coverMBID + `')`,
+			},
+			map[string][]int64{"cover_mbid": {1, 2, 3, 4}, "orphan_release": {3, 4, 5}},
 		},
 		"two current accounts": {
 			[]string{"DROP INDEX accounts_one_current", "UPDATE accounts SET is_current = 1"},

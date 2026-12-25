@@ -16,7 +16,8 @@ type CheckTx interface {
 	// Violations runs the invariants SQL checks by itself and returns the offending row ids of each broken one by
 	// name, ascending and distinct; unbroken invariants are left out. Names: foreign_key:<table> (rowids, none in a
 	// table without rowids), credit_without_artists, credit_primary, mbid_orphan:<kind> (entity ids), orphan_track,
-	// orphan_release, orphan_credit, orphan_artist, excluded_bit (listen ids), current_account.
+	// orphan_release, orphan_credit, orphan_artist, excluded_bit (listen ids), current_account, cover_mbid (release ids),
+	// cover_hidden_album:track and :artist (their ids).
 	Violations(ctx context.Context) (map[string][]int64, error)
 	// Setting is key's value; errs.ErrNotFound when it is unset.
 	Setting(ctx context.Context, key string) (json.RawMessage, error)

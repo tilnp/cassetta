@@ -55,5 +55,21 @@ SELECT id FROM listens l WHERE ((l.excluded & 2) = 2) != (
 SELECT id FROM accounts WHERE is_current = 1 AND (SELECT count(*) FROM accounts WHERE is_current = 1) > 1
 ORDER BY id;
 
+-- name: CoversWithoutAnMBID :many
+-- Anything but a lowercase UUID with its four dashes (domain/mbid.Valid): it goes into a URL and a file name (ADR-0022).
+SELECT release_id FROM release_covers WHERE length(mbid) != 36 OR mbid GLOB '*[^-0-9a-f]*'
+  OR substr(mbid, 9, 1) || substr(mbid, 14, 1) || substr(mbid, 19, 1) || substr(mbid, 24, 1) != '----'
+  OR length(replace(mbid, '-', '')) != 32
+ORDER BY release_id;
+
+-- name: TrackCoversFromHiddenAlbums :many
+-- A track's or an artist's cover never comes from an album that is hidden or excluded, or filed under an artist who is.
+SELECT c.track_id FROM track_covers c JOIN releases r ON r.id = c.release_id JOIN artists a ON a.id = r.artist_id
+WHERE r.visibility != 0 OR a.visibility != 0 ORDER BY c.track_id;
+
+-- name: ArtistCoversFromHiddenAlbums :many
+SELECT c.artist_id FROM artist_covers c JOIN releases r ON r.id = c.release_id JOIN artists a ON a.id = r.artist_id
+WHERE r.visibility != 0 OR a.visibility != 0 ORDER BY c.artist_id;
+
 -- name: CreditJSON :many
 SELECT id, artist_names, mb_artists, title_feats FROM credits WHERE id > ? ORDER BY id LIMIT ?;

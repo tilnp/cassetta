@@ -40,6 +40,10 @@ func (c *checkTx) Violations(ctx context.Context) (map[string][]int64, error) {
 		"orphan_artist":          c.q.OrphanArtists,
 		"excluded_bit":           c.q.ExcludedMismatches,
 		"current_account":        c.q.CurrentAccountsIfMany,
+
+		"cover_mbid":                c.q.CoversWithoutAnMBID,
+		"cover_hidden_album:track":  c.q.TrackCoversFromHiddenAlbums,
+		"cover_hidden_album:artist": c.q.ArtistCoversFromHiddenAlbums,
 	} {
 		ids, err := query(ctx)
 		if err != nil {
