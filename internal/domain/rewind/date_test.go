@@ -1,0 +1,68 @@
+package rewind_test
+
+import (
+	"math/rand/v2"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/rewind"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+)
+
+// A guest's date is as exact as what they may open: the day with "Single days", else the week if that week's Rewind is open to
+// them, else the month, else none (ADR-0034). The admin's is the day.
+func TestDatePrecision(t *testing.T) {
+	today := day(t, "2026-12-25")
+	open := func(previous int) rewind.KindAccess {
+		return rewind.KindAccess{Enabled: true, Reach: rewind.Reach{Previous: previous}}
+	}
+	every := rewind.KindAccess{Enabled: true, Reach: rewind.Reach{All: true}}
+	for _, c := range []struct {
+		name   string
+		viewer rewind.Viewer
+		date   string
+		want   string // as the date is written
+	}{
+		{"the admin", rewind.Viewer{Admin: true}, "2026-12-08", "2026-12-08"},
+		{"single days", rewind.Viewer{Access: rewind.Access{SingleDays: true}}, "1999-01-02", "1999-01-02"},
+		{"a week that is open", rewind.Viewer{Access: rewind.Access{Week: open(4), Month: open(12)}}, "2026-12-08", "2026-W50"},
+		{"a week too far back, its month open", rewind.Viewer{Access: rewind.Access{Week: open(4), Month: open(12)}}, "2026-03-04", "2026-03"},
+		{"weeks off", rewind.Viewer{Access: rewind.Access{Month: open(0)}}, "2026-12-08", "2026-12"},
+		{"weeks off, though with a reach", rewind.Viewer{Access: rewind.Access{Week: rewind.KindAccess{Reach: rewind.Reach{All: true}}, Month: every}}, "2026-12-08", "2026-12"},
+		{"a month too far back", rewind.Viewer{Access: rewind.Access{Month: open(12), Year: every}}, "2025-11-30", ""},
+		{"years and all time name no date", rewind.Viewer{Access: rewind.Access{Year: every, AllTime: true, ListeningHabits: true}}, "2026-12-08", ""},
+		{"the week lies in two months", rewind.Viewer{Access: rewind.Access{Week: every}}, "2025-12-31", "2026-W01"},
+		{"nothing open", rewind.Viewer{}, "2026-12-25", ""},
+	} {
+		c.viewer.Today = today
+		if got := c.viewer.Date(day(t, c.date)).String(); got != c.want {
+			t.Errorf("%s: %s is %q, want %q", c.name, c.date, got, c.want)
+		}
+	}
+}
+
+// Whatever the settings are, a guest's date is never finer than a period they may open that contains it. It doesn't tell the days
+// of that period apart, except that a month's days in a week that is open are named by the week (an accepted limit, ADR-0034).
+func TestDateIsNeverFinerThanWhatIsOpen(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // random settings, the same every run
+	today := day(t, "2026-12-25")
+	kind := func() rewind.KindAccess {
+		return rewind.KindAccess{Enabled: rng.IntN(2) == 0, Reach: rewind.Reach{All: rng.IntN(4) == 0, Previous: rng.IntN(20)}}
+	}
+	for range 20_000 {
+		v := rewind.Viewer{Today: today, Access: rewind.Access{Year: kind(), Month: kind(), Week: kind(), AllTime: rng.IntN(2) == 0, ListeningHabits: true}}
+		d := today - int64(rng.IntN(800))
+		got := v.Date(d).String()
+		if got == "" {
+			continue
+		}
+		p := parse(t, got) // a day would be refused
+		if !v.May(p) || !p.Contains(d) {
+			t.Fatalf("%+v: day %d is %s, which isn't open or doesn't contain it", v.Access, d, got)
+		}
+		for other := p.First; other <= p.Last; other++ {
+			if o := v.Date(other).String(); o != got && (p.Kind != timeframe.Month || !v.May(rewind.Of(timeframe.Week, other))) {
+				t.Fatalf("%+v: %s tells days apart: %s", v.Access, got, o)
+			}
+		}
+	}
+}
