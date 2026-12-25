@@ -35,6 +35,8 @@ are computed in the background. A shutdown ends that at once.
 **The order of listens** is their local time; at the same local second `listened_at`, then ListenBrainz's id (`recording_msid`). Nothing depends on row ids, so
 a rebuild gives the same 50,000th listen (ADR-0028).
 
+Among equals the one heard first in the period comes first, except in the top lists, which are the overview's (by name).
+
 **Comparisons** (± %, climbers and fallers) are with "the same days" of the previous period: a past period with the whole previous one, the
 current one with the previous one's days up to today's date. Today counts on both sides, so the change reads slightly low until the evening. A year goes by the
 date, a month by the day's number, a week by the weekday; a day the previous period doesn't have ends at its last one (31 March is compared with all of
@@ -58,10 +60,10 @@ that was 0 there has none either.
 | Deep dives | not a week | albums with at least 5 different tracks played; "N tracks played", never "completed" |
 | Loyal favourites | year, all | in the top 10 of every full month of the year (at least 3), or of every year (at least 2); a month or year without listens doesn't count |
 | Climbers and fallers | week, month, year | changes of rank into and out of the top 10 |
-| Best duo | all | two artists credited together at least 10 times |
+| Best duo | all | two artists credited together at least 10 times; a credit of more than 32 artists, a compilation's list, makes no pairs |
 | Your milestones | all | plays: 1,000, 5,000, 10,000, 25,000, 50,000, then every 50,000; minutes: 10,000, 25,000, 50,000, 100,000, then every 100,000 |
 | Artist, album, track milestones | all | at most 3 each; artists 100, 250, 500, 1,000, then every 1,000; albums 50, 100, 250, 500, then every 500; tracks 25, 50, 100, then every 100 |
-| Longest session | all | listens less than 30 minutes apart |
+| Longest session | all | listens that began less than 30 minutes apart; it lasts to the end of the last one, which counts for at most 30 minutes |
 | Biggest binge | all | at least 10 plays in a row with the same artist |
 | Bookends | year, all | the first and the last track of the period; a current year and all time the first only |
 

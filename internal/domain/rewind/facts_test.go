@@ -1,0 +1,315 @@
+package rewind
+
+import (
+	"cmp"
+	"math/rand/v2"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+)
+
+func facts(cat Catalog, kind timeframe.Kind, plays []Play, news []First, top []int64) *Facts {
+	s := NewPeriodScan(cat, kind)
+	for _, p := range plays {
+		s.Add(p)
+	}
+	return s.Result(news, top)
+}
+
+func TestFactsAreEmptyWithoutListens(t *testing.T) {
+	if f := facts(Catalog{}, timeframe.Year, nil, nil, nil); !reflect.DeepEqual(f, &Facts{}) {
+		t.Fatalf("no listens: %+v", f)
+	}
+}
+
+// TestPeriodScan: the one pass finds what a plain recount finds, one question at a time, for random listens.
+func TestPeriodScan(t *testing.T) {
+	seen := map[string]int{} // what the random listens had, so that the comparison means something
+	for seed := range uint64(80) {
+		r := rand.New(rand.NewPCG(seed, 13)) //nolint:gosec // a repeatable test, not a secret
+		cat, plays := randomListens(r)
+		kind := []timeframe.Kind{timeframe.AllTime, timeframe.Year, timeframe.Month, timeframe.Week}[seed%4]
+		if len(plays) > 0 && kind != timeframe.AllTime { // the busiest period of its kind
+			per := map[int64][]Play{}
+			var best []Play
+			for _, p := range plays {
+				first := Of(kind, timeframe.DayOf(p.At)).First
+				if per[first] = append(per[first], p); len(per[first]) > len(best) {
+					best = per[first]
+				}
+			}
+			plays = best
+		}
+		var news []First
+		var top []int64
+		for a := range int64(13) {
+			if !has(cat.HiddenArtists, a) && r.IntN(2) == 0 {
+				news = append(news, First{ID: a})
+				top = append(top, a)
+			}
+		}
+		got, want := facts(cat, kind, plays, news, top), recountFacts(cat, kind, plays, news, top)
+		gv, wv := reflect.ValueOf(*got), reflect.ValueOf(*want)
+		for i := range gv.NumField() {
+			name := gv.Type().Field(i).Name
+			if g, w := gv.Field(i).Interface(), wv.Field(i).Interface(); !reflect.DeepEqual(g, w) {
+				t.Fatalf("seed %d, %s: %s:\n%v\nwant\n%v", seed, kind, name, g, w)
+			}
+			if !wv.Field(i).IsZero() {
+				seen[name]++
+			}
+		}
+	}
+	for i := range reflect.TypeFor[Facts]().NumField() {
+		if name := reflect.TypeFor[Facts]().Field(i).Name; seen[name] < 10 {
+			t.Errorf("only %d of the random periods had %s", seen[name], name)
+		}
+	}
+}
+
+// recountFacts answers each question on its own, slowly.
+func recountFacts(cat Catalog, kind timeframe.Kind, plays []Play, news []First, top []int64) *Facts {
+	f := &Facts{}
+	if len(plays) == 0 {
+		return f
+	}
+	f.First, f.Last, f.Plays = plays[0], plays[len(plays)-1], int64(len(plays))
+	artistsOf := func(p Play) []int64 { return cat.Credits[p.Credit] }
+	trackOf := func(p Play) []int64 { return []int64{p.Track} }
+	releaseOf := func(p Play) []int64 {
+		if p.Release == 0 {
+			return nil
+		}
+		return []int64{p.Release}
+	}
+	// chart is every shown entity by plays, equals in the order they were first heard.
+	chart := func(plays []Play, of func(Play) []int64, hidden map[int64]struct{}) (out []Ranked) {
+		at := map[int64]int{}
+		for _, p := range plays {
+			for _, id := range of(p) {
+				if has(hidden, id) {
+					continue
+				}
+				if _, ok := at[id]; !ok {
+					at[id] = len(out)
+					out = append(out, Ranked{ID: id})
+				}
+				out[at[id]].Plays++
+			}
+		}
+		slices.SortStableFunc(out, func(a, b Ranked) int { return cmp.Compare(b.Plays, a.Plays) })
+		return out
+	}
+	both := func(of func(Play) []int64, hidden map[int64]struct{}, keep func(Ranked) bool) (c Counts) {
+		for _, e := range chart(plays, of, nil) {
+			if keep(e) {
+				c.All++
+				if !has(hidden, e.ID) {
+					c.Shown++
+				}
+			}
+		}
+		return c
+	}
+	every := func(Ranked) bool { return true }
+	f.Artists, f.Releases, f.Tracks = both(artistsOf, cat.HiddenArtists, every), both(releaseOf, cat.HiddenReleases, every), both(trackOf, cat.HiddenTracks, every)
+	f.PlayedOnce = both(artistsOf, cat.HiddenArtists, func(e Ranked) bool { return e.Plays == 1 })
+
+	perDay := map[int64][]Play{}
+	for _, p := range plays {
+		f.DurationMS += p.DurationMS
+		perDay[p.At/86400] = append(perDay[p.At/86400], p)
+		f.Hours[p.At%86400/3600]++
+		if slices.ContainsFunc(artistsOf(p), func(a int64) bool { return slices.Contains(top, a) }) {
+			f.TopPlays++
+		}
+	}
+	for day := plays[0].At / 86400; day <= f.Last.At/86400; day++ {
+		if ps := perDay[day]; ps != nil {
+			d := Day{Day: day, Plays: int64(len(ps))}
+			for _, p := range ps {
+				d.DurationMS += p.DurationMS
+			}
+			f.Days = append(f.Days, d)
+		}
+	}
+
+	within := func(kind timeframe.Kind) (out [][]Play, firsts []int64) { // the plays of each part of the period
+		for _, p := range plays {
+			first := Of(kind, p.At/86400).First
+			if len(firsts) == 0 || firsts[len(firsts)-1] != first {
+				out, firsts = append(out, nil), append(firsts, first)
+			}
+			out[len(out)-1] = append(out[len(out)-1], p)
+		}
+		return out, firsts
+	}
+	if part := map[timeframe.Kind]timeframe.Kind{timeframe.Year: timeframe.Month, timeframe.AllTime: timeframe.Year}[kind]; part != "" {
+		parts, firsts := within(part)
+		for i, ps := range parts {
+			b := Bucket{First: firsts[i]}
+			if c := chart(ps, trackOf, cat.HiddenTracks); len(c) > 0 {
+				b.Track, b.TrackPlays = c[0].ID, c[0].Plays
+			}
+			c := chart(ps, artistsOf, cat.HiddenArtists)
+			for j, a := range c {
+				if j < 10 || a.Plays == c[9].Plays {
+					b.Artists = append(b.Artists, a.ID)
+				}
+			}
+			f.Buckets = append(f.Buckets, b)
+		}
+	}
+	weeks, mondays := within(timeframe.Week)
+	for i, ps := range weeks { // the first to reach the highest number
+		for j := range ps {
+			n := int64(0)
+			for _, p := range ps[:j+1] {
+				if p.Track == ps[j].Track {
+					n++
+				}
+			}
+			if !has(cat.HiddenTracks, ps[j].Track) && n >= 10 && n > f.Repeat.Plays {
+				f.Repeat = Repeat{Track: ps[j].Track, Plays: n, Week: mondays[i]}
+			}
+		}
+	}
+
+	type pair struct{ a, b int64 }
+	order := map[int64]int{}
+	for _, p := range plays {
+		for _, a := range artistsOf(p) {
+			if _, ok := order[a]; !ok {
+				order[a] = len(order)
+			}
+		}
+	}
+	var pairs []pair
+	plays2 := map[pair]int64{}
+	for _, p := range plays {
+		var now []pair
+		for _, a := range artistsOf(p) {
+			for _, b := range artistsOf(p) {
+				if order[a] < order[b] && !has(cat.HiddenArtists, a) && !has(cat.HiddenArtists, b) {
+					if plays2[pair{a, b}]++; plays2[pair{a, b}] == 1 {
+						now = append(now, pair{a, b})
+					}
+				}
+			}
+		}
+		slices.SortFunc(now, func(x, y pair) int {
+			return cmp.Or(cmp.Compare(order[x.a], order[y.a]), cmp.Compare(order[x.b], order[y.b]))
+		})
+		pairs = append(pairs, now...)
+	}
+	for _, p := range pairs {
+		if n := plays2[p]; n >= 10 && n > f.Duo.Plays {
+			f.Duo = Duo{A: p.a, B: p.b, Plays: n}
+		}
+	}
+
+	for _, r := range chart(plays, releaseOf, cat.HiddenReleases) {
+		tracks := map[int64]struct{}{}
+		for _, p := range plays {
+			if p.Release == r.ID && !has(cat.HiddenTracks, p.Track) {
+				tracks[p.Track] = struct{}{}
+			}
+		}
+		if len(tracks) >= 5 {
+			f.DeepDives = append(f.DeepDives, DeepDive{Release: r.ID, Tracks: int64(len(tracks))})
+		}
+	}
+	heard := func(release int64) int {
+		return slices.IndexFunc(plays, func(p Play) bool { return p.Release == release })
+	}
+	slices.SortFunc(f.DeepDives, func(a, b DeepDive) int {
+		return cmp.Or(cmp.Compare(b.Tracks, a.Tracks), cmp.Compare(heard(a.Release), heard(b.Release)))
+	})
+	f.DeepDives = f.DeepDives[:min(5, len(f.DeepDives))]
+
+	for i, start := 0, 0; i < len(plays); i++ {
+		if i > 0 && plays[i].At-plays[i-1].At >= 1800 {
+			start = i
+		}
+		if secs := plays[i].At - plays[start].At + min(plays[i].DurationMS/1000, 1800); i == 0 || secs > f.Session.Seconds {
+			f.Session = Session{Start: plays[start].At, Seconds: secs, Plays: int64(i - start + 1)}
+		}
+	}
+	for i := range plays { // the run of each artist that ends here
+		for _, a := range artistsOf(plays[i]) {
+			j := i
+			for j > 0 && slices.Contains(artistsOf(plays[j-1]), a) {
+				j--
+			}
+			if n := int64(i - j + 1); !has(cat.HiddenArtists, a) && n >= 10 && n > f.Binge.Plays {
+				f.Binge = Binge{Artist: a, Plays: n, Start: plays[j].At}
+			}
+		}
+	}
+	for _, a := range chart(plays, artistsOf, cat.HiddenArtists) {
+		if len(f.NewArtists) < 5 && slices.ContainsFunc(news, func(n First) bool { return n.ID == a.ID }) {
+			f.NewArtists = append(f.NewArtists, a)
+		}
+	}
+	return f
+}
+
+// Up to maxDuoArtists artists in a credit make pairs; a longer list, a compilation's, makes none, however large.
+func TestDuoOfALongCredit(t *testing.T) {
+	credit := func(n int64) (ids []int64) {
+		for id := range n {
+			ids = append(ids, id+1)
+		}
+		return ids
+	}
+	for n, want := range map[int64]Duo{32: {A: 1, B: 2, Plays: 10}, 33: {}, 3000: {}} {
+		cat := Catalog{Credits: map[int64][]int64{1: credit(n)}}
+		if got := facts(cat, timeframe.Week, repeat(Play{At: 1_700_000_000, Track: 1, Credit: 1}, 10), nil, nil).Duo; got != want {
+			t.Errorf("%d artists: %+v, want %+v", n, got, want)
+		}
+	}
+}
+
+// One listen with an absurd length isn't the longest session; one without a length lasts no time.
+func TestSessionOfOneListen(t *testing.T) {
+	for ms, want := range map[int64]int64{0: 0, 90_000: 90, 86_400_000: 1800} {
+		got := facts(Catalog{}, timeframe.Week, []Play{{At: 500, Track: 1, Credit: 1, DurationMS: ms}}, nil, nil).Session
+		if got != (Session{Start: 500, Seconds: want, Plays: 1}) {
+			t.Errorf("%d ms: %+v, want %d s", ms, got, want)
+		}
+	}
+}
+
+// Listens half an hour apart are two sessions; of two as long, the first is the longest.
+func TestSessionsApart(t *testing.T) {
+	play := func(at int64) Play { return Play{At: at, Track: 1, Credit: 1, DurationMS: 60_000} }
+	for _, tc := range []struct {
+		name  string
+		plays []Play
+		want  Session
+	}{
+		{"half an hour", []Play{play(0), play(1800)}, Session{Start: 0, Seconds: 60, Plays: 1}},
+		{"a second less", []Play{play(0), play(1799)}, Session{Start: 0, Seconds: 1859, Plays: 2}},
+		{"the second is longer", []Play{play(0), play(9000), play(9100)}, Session{Start: 9000, Seconds: 160, Plays: 2}},
+	} {
+		if got := facts(Catalog{}, timeframe.Week, tc.plays, nil, nil).Session; got != tc.want {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// Of two pairs with as many plays, the one heard first wins, whichever of its credits that was in.
+func TestDuoHeardFirst(t *testing.T) {
+	cat := Catalog{Credits: map[int64][]int64{1: {1, 2}, 2: {3, 4}, 3: {2, 1}}}
+	var plays []Play
+	for i, credit := range []int64{1, 2, 3} {
+		plays = append(plays, repeat(Play{At: int64(i) * 6000, Track: 1, Credit: credit}, []int{5, 10, 5}[i])...)
+	}
+	for range 50 { // a map's order is different each time
+		if got := facts(cat, timeframe.Week, plays, nil, nil).Duo; got != (Duo{A: 1, B: 2, Plays: 10}) {
+			t.Fatalf("%+v", got)
+		}
+	}
+}
