@@ -89,7 +89,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 - [x] 1. `Store.Replace` copies a database over the live one with SQLite's online backup, 1,024 pages at a time. `TestReplace`: the pools see
       the new rows without reopening; a reader with an open snapshot still sees the old ones.
 - [x] 2. All or nothing. `TestReplaceCanceled`; `TestReplaceKilled`: a child process killed mid-copy leaves the old data, and every invariant holds.
-- [ ] 3. `db_generation` grows past the live one, `covers_generation` follows. `TestReplaceGeneration`.
+- [x] 3. `db_generation` grows past the live one, `covers_generation` follows. `TestReplaceGeneration`.
 - [ ] 4. Sessions and `admin_credential` are carried over. `TestReplaceKeepsSessions`; one signed out before the swap stays signed out.
 - [ ] 5. The safety copy, mode 0600. `TestSafetyCopy`: opens with the old data; replaces the previous one only when complete; none without an account.
 - [ ] 6. Free space. `TestReplaceNeedsSpace`: refused, nothing written, live data unchanged; `TestReplacePeak`: what is really used stays

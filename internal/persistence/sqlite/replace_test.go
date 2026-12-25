@@ -234,3 +234,40 @@ func TestReplaceKilled(t *testing.T) {
 		})
 	}
 }
+
+// TestReplaceGeneration: the restored data has a generation neither database had, so no cached statistic of the old data
+// is taken for one of the new (ADR-0013). Covers computed for the restored data stay current; others stay due.
+func TestReplaceGeneration(t *testing.T) {
+	for name, tc := range map[string]struct {
+		live, fresh, covers string // "" is unset
+		want, wantCovers    string
+	}{
+		"the live one is higher":  {live: "7", fresh: "2", covers: "2", want: "8", wantCovers: "8"},
+		"the fresh one is higher": {live: "2", fresh: "9", covers: "9", want: "10", wantCovers: "10"},
+		"equal":                   {live: "4", fresh: "4", covers: "4", want: "5", wantCovers: "5"},
+		"neither has one":         {want: "1"},
+		"covers of older data":    {live: "7", fresh: "3", covers: "2", want: "8", wantCovers: "2"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			live, fresh := migrated(t), migrated(t)
+			set := func(db *sqlite.DB, key, value string) {
+				if value != "" {
+					exec(t, db, `INSERT OR REPLACE INTO settings (key, value) VALUES ('`+key+`', '`+value+`')`)
+				}
+			}
+			set(live, "db_generation", tc.live)
+			set(live, "covers_generation", tc.live)
+			set(fresh, "db_generation", tc.fresh)
+			set(fresh, "covers_generation", tc.covers)
+			if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh); err != nil {
+				t.Fatal(err)
+			}
+			get := func(key string) string {
+				return strings.Join(queryStrings(t, live, `SELECT value FROM settings WHERE key = ?`, key), ",")
+			}
+			if g, c := get("db_generation"), get("covers_generation"); g != tc.want || c != tc.wantCovers {
+				t.Errorf("db_generation %q, covers_generation %q; want %q, %q", g, c, tc.want, tc.wantCovers)
+			}
+		})
+	}
+}
