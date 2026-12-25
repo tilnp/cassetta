@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	osexec "os/exec"
 	"path/filepath"
@@ -495,6 +496,32 @@ func TestSafetyCopyOfAFailedSwap(t *testing.T) {
 	})
 	if err := sqlite.Replace(ctx, s, fresh, path); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Replace = %v, want context.Canceled", err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "the previous copy" || len(dirNames(t, path)) != 1 { //nolint:gosec // the test's own path
+		t.Errorf("the previous copy: %.20q, %v; files %q", b, err, dirNames(t, path))
+	}
+}
+
+// TestSafetyCopyThatFailsAtItsEnd: nor does one whose own copy can't be finished, here since its folder can't be synced.
+func TestSafetyCopyThatFailsAtItsEnd(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root may open every folder")
+	}
+	live, fresh := catalogFixture(t), migrated(t)
+	path := safetyPath(t)
+	if err := os.WriteFile(path, []byte("the previous copy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(path)
+	if err := os.Chmod(dir, 0o300); err != nil { //nolint:gosec // a folder
+		t.Fatal(err)
+	}
+	err := sqlite.Replace(t.Context(), sqlite.NewStore(live, sqlite.EmbeddedMigrations()), fresh, path)
+	if err2 := os.Chmod(dir, 0o700); err2 != nil { //nolint:gosec // a folder, to be listed and deleted
+		t.Fatal(err2)
+	}
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("Replace = %v, want the folder's error", err)
 	}
 	if b, err := os.ReadFile(path); err != nil || string(b) != "the previous copy" || len(dirNames(t, path)) != 1 { //nolint:gosec // the test's own path
 		t.Errorf("the previous copy: %.20q, %v; files %q", b, err, dirNames(t, path))
