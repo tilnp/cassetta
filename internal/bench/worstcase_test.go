@@ -24,6 +24,7 @@ import (
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/lbexport"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/importexport"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/settings"
@@ -36,8 +37,9 @@ const worstCaseDisk = 3
 // maxImportRSS bounds what the worst case adds to the process's peak memory: SQLite allocates outside the Go heap.
 const maxImportRSS = 256 << 20
 
-// worstCaseLines writes the lines of a crafted export: every listen spells the title of one track another way, each at
-// the listen limit (ADR-0018), size bytes in all, in month files under the entry limit.
+// worstCaseLines writes the lines of a crafted export: every listen spells the title of one track another way and names
+// another cover of its release, each at the listen limit (ADR-0018; LB's mapping doesn't count), size bytes in all, in
+// month files under the entry limit.
 func worstCaseLines(w io.Writer, size int64) (listens int64, err error) {
 	zw := zip.NewWriter(w)
 	zw.RegisterCompressor(zip.Deflate, func(w io.Writer) (io.WriteCloser, error) { return flate.NewWriter(w, flate.BestSpeed) })
@@ -50,10 +52,11 @@ func worstCaseLines(w io.Writer, size int64) (listens int64, err error) {
 	}
 	const (
 		before = `{"listened_at":%d,"recording_msid":"m%d","track_metadata":{`
-		meta   = `"artist_name":"A","track_name":"`
-		after  = `","additional_info":{}}}`
+		meta   = `"artist_name":"A","release_name":"R","track_name":"`
+		after  = `","additional_info":{}`
+		mapped = `,"mbid_mapping":{"caa_release_mbid":"00000000-0000-4000-8000-%012x"}}}`
 	)
-	title := []byte(strings.Repeat("a", listen.MaxSubmittedBytes-len(`{`+meta+`","additional_info":{}}`)))
+	title := []byte(strings.Repeat("a", listen.MaxSubmittedBytes-len(`{`+meta+after+`}`)))
 	var (
 		entry io.Writer
 		month int
@@ -68,6 +71,7 @@ func worstCaseLines(w io.Writer, size int64) (listens int64, err error) {
 		}
 		line := fmt.Appendf(nil, before, 1_000_000_000+listens, listens)
 		line = append(append(append(line, meta...), title...), after...)
+		line = fmt.Appendf(line, mapped, listens)
 		n := int64(len(line)) + 1
 		if entry == nil || left < 2*n {
 			if entry, err = zw.Create("listens/" + strconv.Itoa(2002+month/12) + "/" + strconv.Itoa(month%12+1) + ".jsonl"); err != nil {
@@ -201,7 +205,10 @@ func TestBenchWorstCaseImport(t *testing.T) {
 	limits := lbexport.DefaultLimits()
 	limits.MaxTotalBytes = size
 	svc := importexport.NewService(store, ingest.NewService(store, logger), joblock.New(dir),
-		importexport.Options{TmpDir: filepath.Join(dir, "tmp"), Limits: limits, Logger: logger})
+		importexport.Options{
+			TmpDir: filepath.Join(dir, "tmp"), Limits: limits, Logger: logger,
+			Covers: art.NewService(store, art.Options{Logger: logger}),
+		})
 	defer svc.Close()
 
 	path := filepath.Join(dir, "export.zip")
@@ -266,9 +273,9 @@ func TestBenchWorstCaseImport(t *testing.T) {
 	if grown := procStatus("VmHWM") - before; grown > maxImportRSS {
 		t.Errorf("the process's memory grew by %d MiB, over %d MiB (ADR-0018)", grown>>20, maxImportRSS>>20)
 	}
-	var tracks, queued int
-	if err := db.Read.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM tracks), (SELECT COUNT(*) FROM stale_entities)`).
-		Scan(&tracks, &queued); err != nil || tracks != 1 || queued != 0 {
-		t.Fatalf("%d tracks, %d names queued, %v; want one track, recounted", tracks, queued, err)
+	var tracks, queued, covers int
+	if err := db.Read.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM tracks), (SELECT COUNT(*) FROM stale_entities),
+		(SELECT COUNT(*) FROM track_covers)`).Scan(&tracks, &queued, &covers); err != nil || tracks != 1 || queued != 0 || covers != 1 {
+		t.Fatalf("%d tracks, %d names queued, %d covers, %v; want one track, recounted, with a cover", tracks, queued, covers, err)
 	}
 }

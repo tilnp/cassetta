@@ -21,11 +21,12 @@ var coverRows = map[persistence.Kind]string{
 		UNION ALL
 		SELECT release_id, mbid, release_id, 0, 0, 0, 1 FROM release_covers
 		ORDER BY 1`,
+	// The index has every column; after ANALYZE SQLite would choose one that hasn't (ADR-0013).
 	persistence.KindTrack: `
 		SELECT p.track_id, c.mbid, p.release_id, p.plays, p.first, r.visibility != 0 OR a.visibility != 0, 0
 		FROM (
 		  SELECT track_id, release_id, COUNT(*) AS plays, MIN(local_ts) AS first
-		  FROM listens
+		  FROM listens INDEXED BY listens_stats
 		  WHERE account_id = ?1 AND excluded = 0 AND release_id IS NOT NULL
 		  GROUP BY track_id, release_id
 		) p

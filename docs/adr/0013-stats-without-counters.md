@@ -180,6 +180,24 @@ over every listen of the range and the page tracks' listens for the vote. Going 
 | totals, cold | 44.8 ms | 32.1 ms |
 | totals, warm (admin and guest) | < 0.1 ms | |
 
+## M12 measurements (2026-12-25)
+
+`make bench` on the development machine, with covers (ADR-0022): the 1M listens name a cover on 60 % of them, as a real export
+does, and the ingest rate includes computing which cover belongs to what, as a job does.
+
+| At 1M listens | Measured | Bound |
+|---|---|---|
+| ingest, names recounted and covers computed | 80.4 s: 12,433 listens/s | 10,000/s |
+| of it, computing every cover | 1.9 s | 10 s |
+| computing the covers again after a sync | 2.1 s | 10 s |
+| top artists / releases / tracks, each entry with its cover, p95 all time | 121.2 / 118.3 / 195.7 ms | 250 ms |
+| peak Go heap, an import of 1M listens / the largest crafted export | 6 / 21 MiB | 64 MiB |
+| `cassetta check` | 7.6 s, 0.04 s of it the covers | |
+
+The crafted export now names another cover in each of its 413,505 listens. The query for the tracks' covers names its index
+(`INDEXED BY listens_stats`): with the statistics of `ANALYZE`, SQLite chose one without the release, and the whole
+computation took 3.5 s instead of 2.1 s.
+
 ## Consequences
 
 - Stats are always consistent with edits; the cache is invalidated by every stats-changing write (generation bump),

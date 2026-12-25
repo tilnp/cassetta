@@ -1,6 +1,10 @@
 package sqlite
 
-import "context"
+import (
+	"context"
+
+	"github.com/tilnp/cassetta/internal/persistence"
+)
 
 // SetBulkExec replaces the statement runner of AfterBulkWrite, so a test can record what runs.
 func SetBulkExec(s *Store, exec func(ctx context.Context, query string) error) { s.bulkExec = exec }
@@ -15,3 +19,6 @@ func SetChunkSize(n int64) (restore func()) {
 // SetAfterRank runs fn in TopTracks between its rank query and the next one (the credit vote or the count), so a
 // test can cancel the context or write in between.
 func SetAfterRank(s *Store, fn func(ctx context.Context)) { s.afterRank = fn }
+
+// CoverRows is the query EachCover runs for a kind.
+func CoverRows(kind persistence.Kind) string { return coverRows[kind] }

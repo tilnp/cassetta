@@ -17,6 +17,7 @@ import (
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/check"
 	"github.com/tilnp/cassetta/internal/services/importexport"
 	"github.com/tilnp/cassetta/internal/services/ingest"
@@ -106,7 +107,7 @@ func TestBenchImport(t *testing.T) {
 	tzSvc.Close()
 
 	cfg := synth.M0(1)
-	cfg.Variants = variants
+	cfg.Variants, cfg.Covers = variants, synth.RealCovers
 	exportPath := filepath.Join(dir, "export.zip")
 	timed(t, "writing the synthetic export", func() error {
 		f, err := os.Create(exportPath)
@@ -130,7 +131,10 @@ func TestBenchImport(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	svc := importexport.NewService(store, ingest.NewService(store, logger), lock,
-		importexport.Options{TmpDir: filepath.Join(dir, "tmp"), Logger: logger})
+		importexport.Options{
+			TmpDir: filepath.Join(dir, "tmp"), Logger: logger,
+			Covers: art.NewService(store, art.Options{Logger: logger}),
+		})
 	defer svc.Close()
 	upload, err := os.Open(exportPath)
 	if err != nil {

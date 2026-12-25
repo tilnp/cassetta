@@ -203,3 +203,24 @@ func TestReplaceCovers(t *testing.T) {
 		t.Fatalf("a failed replacement: generation %d, want %d", g, before)
 	}
 }
+
+// With the statistics of 1M listens, SQLite would read a track's listens through an index without their release: 1.8 s
+// instead of 0.5 s (ADR-0013). The query names the one that has every column.
+func TestTrackCoversReadACoveringIndex(t *testing.T) {
+	db := migrated(t)
+	exec(t, db,
+		`ANALYZE`,
+		`DELETE FROM sqlite_stat1`,
+		`INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES
+		   ('listens', 'listens_track', '1000000 1000000 27 21 1 1 1'),
+		   ('listens', 'listens_credit', '1000000 1000000 117 1 1 1'),
+		   ('listens', 'listens_release', '1000000 1000000 89 1 1 1'),
+		   ('listens', 'listens_stats', '1000000 1000000 1 1 1 1 1 1'),
+		   ('listens', 'sqlite_autoindex_listens_1', '1000000 1000000 1 1')`,
+		`ANALYZE sqlite_schema`, // loads them
+	)
+	steps := planSteps(t, db, sqlite.CoverRows(persistence.KindTrack), 1)
+	if !slices.Contains(steps, "SEARCH listens USING COVERING INDEX listens_stats (account_id=?)") {
+		t.Errorf("the plan reads the listens another way: %q", steps)
+	}
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/check"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/settings"
@@ -31,9 +32,12 @@ const batchSize = 1_000
 // variants is the share of listens that spell their names in another case: their names must be recounted.
 const variants = 0.3
 
+// maxRecompute bounds computing every cover (ADR-0022): above it, stop and ask the owner.
+const maxRecompute = 10 * time.Second
+
 // TestBenchIngest ingests the M0 shape's 1M listens in batches of 1,000 through IngestBatch, 30 % of them in a second
-// spelling, and recounts the names at the end, as a job does: the rate includes it. Then it times the operations that
-// run on a database that size.
+// spelling, recounts the names at the end and computes the covers, as a job does: the rate includes both. Then it times
+// the operations that run on a database that size.
 func TestBenchIngest(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
@@ -54,9 +58,10 @@ func TestBenchIngest(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := ingest.NewService(store, slog.New(slog.DiscardHandler))
+	covers := art.NewService(store, art.Options{Logger: slog.New(slog.DiscardHandler)})
 
 	cfg := synth.M0(1)
-	cfg.Variants = variants
+	cfg.Variants, cfg.Covers = variants, synth.RealCovers
 	var (
 		batch    []listen.Raw
 		inserted int
@@ -76,8 +81,16 @@ func TestBenchIngest(t *testing.T) {
 	if err := svc.Recount(ctx); err != nil {
 		t.Fatal(err)
 	}
+	recounted := time.Since(start)
+	if err := covers.Recompute(ctx); err != nil {
+		t.Fatal(err)
+	}
 	elapsed := time.Since(start)
-	t.Logf("of it, the recount of the names at the end: %s", (elapsed - batches).Round(time.Millisecond))
+	t.Logf("of it, the recount of the names at the end: %s", (recounted - batches).Round(time.Millisecond))
+	t.Logf("of it, computing every cover: %s (at most %s)", (elapsed - recounted).Round(time.Millisecond), maxRecompute)
+	if elapsed-recounted > maxRecompute {
+		t.Errorf("computing every cover took %s, over %s (ADR-0022): stop and ask the owner", elapsed-recounted, maxRecompute)
+	}
 	rate := float64(inserted) / elapsed.Seconds()
 	t.Logf("ingest: %d listens in %s: %.0f listens/s (floor %d)", inserted, elapsed.Round(time.Millisecond), rate, minRate)
 	if rate < minRate {
@@ -102,6 +115,7 @@ func TestBenchIngest(t *testing.T) {
 		}
 		return svc.Recount(ctx)
 	})
+	timed(t, "computing the covers again after that batch", func() error { return covers.Recompute(ctx) })
 
 	for _, q := range []string{
 		`INSERT INTO credits (id, raw_name, primary_artist_id, display_name) VALUES (1000000, 'x', 1, 'x')`,
