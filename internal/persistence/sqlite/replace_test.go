@@ -82,7 +82,7 @@ func TestReplace(t *testing.T) {
 		}
 	})
 
-	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+	if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), safetyPath(t)); err != nil {
 		t.Fatal(err)
 	}
 	if steps < 2 {
@@ -128,7 +128,7 @@ func TestReplaceCanceled(t *testing.T) {
 		}
 	})
 
-	if err := s.Replace(ctx, fresh, safetyPath(t)); !errors.Is(err, context.Canceled) {
+	if err := s.Replace(ctx, sqlite.AsFresh(fresh), safetyPath(t)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Replace = %v, want context.Canceled", err)
 	}
 	if left == 0 {
@@ -143,7 +143,7 @@ func TestReplaceCanceled(t *testing.T) {
 	exec(t, live, `INSERT INTO artists (name, created_at) VALUES ('later', 0)`)
 
 	sqlite.SetAfterCopy(s, nil)
-	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+	if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), safetyPath(t)); err != nil {
 		t.Fatalf("a second try: %v", err)
 	}
 	if n := artistsNamed(t, live.Read, "new"); n != 5000 {
@@ -187,7 +187,7 @@ func replaceAndHang(dir, stop string) error {
 		fmt.Println("stopped")
 		select {}
 	})
-	return s.Replace(ctx, fresh, filepath.Join(dir, "before-restore.db"))
+	return s.Replace(ctx, sqlite.AsFresh(fresh), filepath.Join(dir, "before-restore.db"))
 }
 
 // openMigrated opens the database file at path with this version's schema.
@@ -278,7 +278,7 @@ func TestReplaceGeneration(t *testing.T) {
 			set(live, "covers_generation", tc.live)
 			set(fresh, "db_generation", tc.fresh)
 			set(fresh, "covers_generation", tc.covers)
-			if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+			if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), sqlite.AsFresh(fresh), safetyPath(t)); err != nil {
 				t.Fatal(err)
 			}
 			get := func(key string) string {
@@ -315,7 +315,7 @@ func TestReplaceKeepsSessions(t *testing.T) {
 		t.Fatalf("sign out: %v, %v", ok, err)
 	}
 
-	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+	if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), safetyPath(t)); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.SessionByHash(t.Context(), kept.TokenHash)
@@ -335,7 +335,7 @@ func TestReplaceWithoutCredential(t *testing.T) {
 	live, fresh := migrated(t), migrated(t)
 	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
 	exec(t, fresh, `INSERT INTO settings (key, value) VALUES ('admin_credential', '"fresh"')`)
-	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+	if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), safetyPath(t)); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := s.Setting(t.Context(), persistence.SettingAdminCredential); !errors.Is(err, errs.ErrNotFound) {
@@ -380,7 +380,7 @@ func TestSafetyCopy(t *testing.T) {
 			t.Errorf("the previous copy was touched before the new one was complete: %v", err)
 		}
 	})
-	if err := s.Replace(t.Context(), fresh, path); err != nil {
+	if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), path); err != nil {
 		t.Fatal(err)
 	}
 	if steps < 2 {
@@ -437,7 +437,7 @@ func TestSafetyCopyFails(t *testing.T) {
 				}
 				sqlite.SetAfterCopy(s, func(string, int) { cancel() })
 			}
-			if err := s.Replace(ctx, fresh, path); err == nil {
+			if err := s.Replace(ctx, sqlite.AsFresh(fresh), path); err == nil {
 				t.Fatal("replaced without a safety copy")
 			}
 			if n := count(t, live, "listens"); n != 2 {
@@ -465,7 +465,7 @@ func TestSafetyCopyAfterACrash(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh, path); err != nil {
+	if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), sqlite.AsFresh(fresh), path); err != nil {
 		t.Fatal(err)
 	}
 	if names := dirNames(t, path); len(names) != 1 || names[0] != "before-restore.db" {
@@ -481,7 +481,7 @@ func TestNoSafetyCopyWithoutAccount(t *testing.T) {
 	if err := os.WriteFile(path, []byte("the previous copy"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh, path); err != nil {
+	if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), sqlite.AsFresh(fresh), path); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(path); err != nil || string(b) != "the previous copy" { //nolint:gosec // the test's own path
@@ -522,7 +522,7 @@ func TestReplaceNeedsSpace(t *testing.T) {
 			before := size(t, livePath)
 
 			sqlite.SetFreeSpace(s, 1<<20)
-			if err := s.Replace(t.Context(), fresh, path); !errors.Is(err, errs.ErrNotEnoughSpace) {
+			if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), path); !errors.Is(err, errs.ErrNotEnoughSpace) {
 				t.Fatalf("Replace with 1 MiB free = %v, want ErrNotEnoughSpace", err)
 			}
 			if o, n := artistsNamed(t, live.Read, "old"), artistsNamed(t, live.Read, "new"); o != tc.old || n != 0 {
@@ -540,7 +540,7 @@ func TestReplaceNeedsSpace(t *testing.T) {
 					wal = size(t, livePath+"-wal")
 				}
 			})
-			if err := s.Replace(t.Context(), fresh, path); err != nil {
+			if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), path); err != nil {
 				t.Fatal(err)
 			}
 			if left := size(t, livePath+"-wal"); left != 0 {
@@ -556,11 +556,11 @@ func TestReplaceNeedsSpace(t *testing.T) {
 			exec(t, again, "PRAGMA wal_checkpoint(TRUNCATE)")
 			s = sqlite.NewStore(again, sqlite.EmbeddedMigrations())
 			sqlite.SetFreeSpace(s, used)
-			if err := s.Replace(t.Context(), fresh, safetyPath(t)); !errors.Is(err, errs.ErrNotEnoughSpace) {
+			if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), safetyPath(t)); !errors.Is(err, errs.ErrNotEnoughSpace) {
 				t.Errorf("Replace with just what it writes free = %v, want ErrNotEnoughSpace: it must leave some", err)
 			}
 			sqlite.SetFreeSpace(s, used+used/10+sqlite.SpaceReserve)
-			if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+			if err := s.Replace(t.Context(), sqlite.AsFresh(fresh), safetyPath(t)); err != nil {
 				t.Errorf("Replace with a tenth more and the reserve: %v", err)
 			}
 		})

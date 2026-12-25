@@ -29,3 +29,6 @@ func SetAfterCopy(s *Store, fn func(what string, remaining int)) { s.afterCopy =
 
 // SetFreeSpace makes Replace find n free bytes on the disk.
 func SetFreeSpace(s *Store, n int64) { s.freeSpace = func(string) (int64, error) { return n, nil } }
+
+// AsFresh makes Replace take a database a test has filled.
+func AsFresh(db *DB) *Fresh { return &Fresh{Store: NewStore(db, EmbeddedMigrations()), db: db} }
