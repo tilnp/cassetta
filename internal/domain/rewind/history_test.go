@@ -115,6 +115,22 @@ func TestHistoryGaps(t *testing.T) {
 	}
 }
 
+func TestGapMonths(t *testing.T) {
+	for _, tc := range []struct {
+		last, back string
+		want       int
+	}{
+		{"2024-01-15 10:00:00", "2024-07-15 10:00:00", 6},
+		{"2024-01-15 10:00:00", "2024-08-15 09:59:59", 6},
+		{"2023-08-31 10:00:00", "2024-02-29 10:00:00", 6},
+		{"2021-11-20 10:00:00", "2024-02-19 10:00:00", 26},
+	} {
+		if got := (Gap{Last: at(t, tc.last), Back: at(t, tc.back)}).Months(); got != tc.want {
+			t.Errorf("%s to %s: %d months, want %d", tc.last, tc.back, got, tc.want)
+		}
+	}
+}
+
 // TestHistory: the one pass finds what a plain recount of each entity's listens finds, for random listens with hidden
 // artists, albums and tracks, several artists in a credit, listens without an album and at the same second.
 func TestHistory(t *testing.T) {

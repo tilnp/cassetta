@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"math"
 	"slices"
 
@@ -51,6 +50,7 @@ type Rewind struct {
 	TopTracks   []Entry
 	CoverWall   []Entry // albums with a cover, the most played first; without numbers in the API
 	Discoveries *Discoveries
+	Comebacks   []Comeback
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -87,7 +87,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(),
 	}
 }
 
@@ -126,6 +126,8 @@ type data struct {
 
 	news *rewind.NewDay // what was first heard in the period; nil when it isn't said (discoveries)
 
+	gaps []rewind.Gap // the comebacks
+
 	about map[persistence.Kind]map[int64]Entry // the entities that a card names by their id
 }
 
@@ -142,9 +144,16 @@ func (d *data) Size() int {
 	if d.prev != nil {
 		n += d.prev.Size()
 	}
-	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.tracks) +
-		stats.SizeOfEntries(slices.Concat(slices.Collect(maps.Values(d.about[persistence.KindArtist])),
-			slices.Collect(maps.Values(d.about[persistence.KindRelease])), slices.Collect(maps.Values(d.about[persistence.KindTrack]))))
+	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.tracks) + d.sizeOfAbout()
+}
+
+func (d *data) sizeOfAbout() (n int) {
+	for _, entities := range d.about {
+		for _, e := range entities {
+			n += stats.SizeOfEntries([]Entry{e})
+		}
+	}
+	return n
 }
 
 // history is the listens' history, and the generation of the data it was read from.
@@ -268,6 +277,7 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 	news := within(h.Artists, sp, func(f rewind.First) int64 { return f.At })
 	d.facts = now.Result(news, nil)
 	d.news = newIn(sp, h)
+	d.gaps = gapsIn(sp, h)
 	// Compared only when the listens reach back to the first of the days it is compared with (ADR-0033).
 	if sp.prev != nil && h.Plays > 0 && timeframe.DayOf(h.First.At) <= sp.prev.first {
 		prev, err := scan("", *sp.prev)
@@ -278,7 +288,11 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 			d.prev = f
 		}
 	}
-	return d, d.describe(ctx, tx, days{sp.first, sp.last}.of(account))
+	if err := d.describe(ctx, tx, days{sp.first, sp.last}.of(account)); err != nil {
+		return nil, err
+	}
+	d.settle(sp.kind)
+	return d, nil
 }
 
 // describe reads what the cards say of the entities they name by id.
@@ -286,6 +300,9 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	var artists []int64
 	for _, a := range d.facts.NewArtists {
 		artists = append(artists, a.ID)
+	}
+	for _, g := range d.gaps {
+		artists = append(artists, g.Artist)
 	}
 	d.about = map[persistence.Kind]map[int64]Entry{}
 	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists} {
@@ -295,6 +312,27 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 		}
 	}
 	return nil
+}
+
+// settle puts equals in the order of their names and cuts the lists: until the names were read, best kept every equal of the
+// last one.
+func (d *data) settle(kind timeframe.Kind) {
+	d.gaps = settled(d.gaps, comebacksOf(kind), compareGaps, func(g rewind.Gap) string { return d.about[persistence.KindArtist][g.Artist].Name })
+}
+
+// best are the first n of a list in the order of compare, and every equal of the last of them.
+func best[T any](list []T, n int, compare func(a, b T) int) []T {
+	list = slices.Clone(list)
+	slices.SortStableFunc(list, compare)
+	for n < len(list) && n > 0 && compare(list[n-1], list[n]) == 0 {
+		n++
+	}
+	return slices.Clone(list[:min(n, len(list))])
+}
+
+func settled[T any](list []T, n int, compare func(a, b T) int, name func(T) string) []T {
+	slices.SortStableFunc(list, func(a, b T) int { return cmp.Or(compare(a, b), cmp.Compare(name(a), name(b))) })
+	return list[:min(n, len(list))]
 }
 
 // artist is an artist a card names, with its plays there.
