@@ -1,0 +1,60 @@
+package art
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
+)
+
+// keySize is the size of the key that signs the covers' addresses (ADR-0022).
+const keySize = 32
+
+// errDamagedKey is a stored value that is no key. It never quotes the value.
+var errDamagedKey = errors.New("art: the stored key isn't one")
+
+// EnsureKey makes the key at the first start and keeps it from then on. A damaged one is replaced: the addresses given
+// out with it are invalid either way. serve calls it before the first request.
+func (s *Service) EnsureKey(ctx context.Context) error {
+	switch _, err := s.key(ctx); {
+	case errors.Is(err, errDamagedKey):
+		s.log.WarnContext(ctx, "the key that signs the covers' addresses was damaged: a new one replaces it")
+		return s.newKey(ctx)
+	case errors.Is(err, errs.ErrNotFound):
+		return s.newKey(ctx)
+	default:
+		return err
+	}
+}
+
+// key reads the key. It is read again for every answer, never kept: `cassetta rotate-art-key` changes it from another
+// process while the server runs.
+func (s *Service) key(ctx context.Context) ([]byte, error) {
+	v, err := s.store.Setting(ctx, persistence.SettingArtKey)
+	if err != nil {
+		return nil, fmt.Errorf("art: key: %w", err)
+	}
+	var k []byte // base64 in JSON
+	if json.Unmarshal(v, &k) != nil || len(k) != keySize {
+		return nil, errDamagedKey
+	}
+	return k, nil
+}
+
+// newKey stores a new random key.
+func (s *Service) newKey(ctx context.Context) error {
+	k := make([]byte, keySize)
+	_, _ = rand.Read(k) // never fails (crypto/rand)
+	v, err := json.Marshal(k)
+	if err != nil {
+		return fmt.Errorf("art: key: %w", err)
+	}
+	if err := s.store.SetSetting(ctx, persistence.SettingArtKey, v); err != nil {
+		return fmt.Errorf("art: store the key: %w", err)
+	}
+	return nil
+}

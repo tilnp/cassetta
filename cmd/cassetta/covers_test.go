@@ -3,6 +3,7 @@ package main
 import (
 	"io/fs"
 	"log/slog"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -76,5 +77,25 @@ func TestCoversAfterUpgrade(t *testing.T) {
 		(SELECT count(*) FROM artist_covers)`, dir)
 	if want := coverMBID + "11"; got != want {
 		t.Fatalf("covers %q, want %q", got, want)
+	}
+}
+
+// serve makes the key that signs the covers' addresses at its first start and keeps it on the next (ADR-0022).
+func TestServeKeepsTheArtKey(t *testing.T) {
+	setServeEnv(t)
+	dir := t.TempDir()
+	t.Setenv("CASSETTA_DATA_DIR", dir)
+	var keys []string
+	for range 2 {
+		addr, stderr, stop := startServe(t)
+		waitForReady(t, addr, stderr)
+		stop()
+		keys = append(keys, oneValue(t, `SELECT value FROM settings WHERE key = 'art_key'`, dir))
+		if strings.Contains(stderr.String(), strings.Trim(keys[0], `"`)) {
+			t.Error("the key is in the log")
+		}
+	}
+	if len(keys[0]) < 32 || keys[0] != keys[1] {
+		t.Errorf("a key of %d characters, the same after a restart: %v", len(keys[0]), keys[0] == keys[1])
 	}
 }

@@ -121,6 +121,9 @@ func serve(stderr io.Writer) int {
 	statsSvc := newStats(ctx, store, periodSvc) // imports and syncs warm its cache
 	defer statsSvc.Close()                      // before the database's: a read that was ended may still use it
 	artSvc := art.NewService(store, art.Options{Logger: logger})
+	if err := artSvc.EnsureKey(ctx); err != nil {
+		return startupFailed(ctx, logger, "database unavailable", err)
+	}
 	importSvc := importexport.NewService(store, ingestSvc, lock,
 		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Covers: artSvc, Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
