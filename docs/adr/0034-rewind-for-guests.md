@@ -1,0 +1,75 @@
+# 0034. What guests see in Rewind
+
+- **Status:** Accepted
+- **Date:** 2026-12-25
+
+## Context
+
+Rewind says more about the owner than the overview: single days, hours, sessions, the exact 50,000th listen. The overview's guest access is a list of
+timeframe kinds (`guest_timeframes`, ADR-0014) without a limit on how far back they go. That is too coarse for pages that name weeks and months
+one by one.
+
+## Decision
+
+**One setting of its own, `guest_rewind`**, set with the other guest access settings in one write (ADR-0015):
+
+| | Default | How far back |
+|---|---|---|
+| Year | on | the current one and 5 before it |
+| Month | on | the current one and 12 before it |
+| Week | off | the current one and 4 before it |
+| All time | off | no limit |
+| Single days | off | |
+| Listening habits | off | |
+
+- How far back is a number from 0 to 999, or every period. The current period is always included.
+- **An existing installation** gets it once, from `guest_timeframes`: a kind that is off there starts off, one that is on gets the default above, all
+  time starts off. `guest_timeframes` is only read. From then on the two are independent.
+- The settings page warns when a finer kind reaches further back than a coarser one, and saves it anyway.
+- Unset or malformed, it fails closed (a 500), like the other guest settings.
+
+**The statistics API stays as it is.** `/api/stats/*` still answers a guest the calendar kinds in `guest_timeframes`. Accepted limit: Rewind's limits
+don't apply there. Whoever wants them to hold turns the calendar periods off for the overview; the settings page says so.
+
+**One refusal.** A kind that is off, a period too far back and one in the future are the same 403, whether or not the period has listens.
+
+**Dates.** Every date a guest gets goes through one function, which gives the finest one the guest may open: the day with "Single days", else the week
+if its Rewind is open to guests, else the month, else none. A guest never gets a time of day.
+
+**Per card:**
+
+| Card | A guest gets it |
+|---|---|
+| Breakdown by days | with "Single days" |
+| Breakdown by months, by years | when guests may open months, years; how far back doesn't matter |
+| Clock, weekdays | with "Listening habits" |
+| Top days and longest streak | with "Single days" |
+| Bookends | never, whatever is allowed or hidden: the first and last listen are exact listens |
+| Your milestones | without the track of the listen |
+| Cover wall | 9 covers, 18 with "Show more"; the other cards are never longer than their lists, so the cap on top lists (ADR-0012) doesn't touch them |
+| every other card | yes, its dates by the rule above |
+
+**Hidden entities** (ADR-0012) are in no ranked card or list, for the admin either. Their listens count in the plays, listening time, days, clock,
+weekdays and sessions. A guest's distinct counts leave them out, and a guest's credits and titles are filtered as on the overview. The admin's bookends and play
+milestones show the true listen, also a hidden one.
+
+**What the viewer may open** is in `GET /api/viewer`, so the web app shows only that. The services enforce it.
+
+**Covers.** A guest gets covers while any timeframe or any kind of Rewind is open to guests (ADR-0022).
+
+## Accepted limits
+
+Owner decisions, not mitigated:
+
+- Someone who looks every day can work out each day's plays.
+- Comparisons say something about the period just before the oldest one a guest may open.
+- Cards use listens from outside the periods a guest may open: when an artist was first heard, how long a comeback's gap was, which number a milestone has.
+- A finer kind that reaches further back than a coarser one can rebuild most of a period that isn't open.
+- With the heatmap on and "Single days" off, the biggest day is still the darkest cell of the heatmap.
+
+## Consequences
+
+- All rules are in `services/period`; the cards ask it and decide nothing themselves.
+- Tests: a table of periods against settings; no date finer than what is open, for random settings; random catalogs with hidden entities, whose
+  names, ids and exact dates never appear in a guest's answer.
+- The setting joins the backup, whose format version becomes 2 (ADR-0019).

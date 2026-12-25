@@ -1,7 +1,8 @@
 # 0013. Stats without counters
 
 - **Status:** Accepted; amended 2026-12-04 after the M0 benchmark (see [Amendment](#amendment-2026-12-04)) and
-  2026-12-23 (see [Amendment](#amendment-2026-12-23-limits-on-a-requests-statistics))
+  2026-12-23 (see [Amendment](#amendment-2026-12-23-limits-on-a-requests-statistics)) and 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-rewind))
 - **Date:** 2026-12-04
 
 ## Context
@@ -235,3 +236,12 @@ computation took 3.5 s instead of 2.1 s.
   own. The number is bounded per list, timeframe and `db_generation`: 55 pages with the cap of 10, 325 with 25. Measured with
   the cap of 10: 144 requests at once started 55 reads, and the server stayed ready (`/readyz`). Not done: reading a guest's
   whole capped list once and cutting the pages from it.
+
+## Amendment (2026-12-25): Rewind
+
+For M10 ([ADR-0033](0033-rewind-computation.md)). Rewind needs what happened before a period, which no `GROUP BY` over the period can answer. It still adds no counter
+and no table: one pass over all counted listens per `db_generation` gives its history, one pass over a period's listens the rest. Both are entries of
+the same bounded cache, and requests for the same one share its computation.
+
+Budgets at 1M listens (p95): a warm answer ≤ 50 ms; a week, a month or a year ≤ 1 s with the history warm; all time ≤ 2.5 s; the history alone ≤ 2.5 s. The
+250 ms for the overview's top lists stay. The history and the current periods are warmed with the all-time totals.

@@ -6,7 +6,8 @@
   [Amendment](#amendment-2026-12-23-a-queued-login-at-a-shutdown),
   [Amendment](#amendment-2026-12-23-the-wait-for-the-databases-writer),
   [Amendment](#amendment-2026-12-23-accepted-limits-of-the-sign-in-limiter)) and 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-sessions-survive-a-restore))
+  [Amendment](#amendment-2026-12-25-sessions-survive-a-restore),
+  [Amendment](#amendment-2026-12-25-guest-access-to-rewind))
 - **Date:** 2026-12-04
 
 ## Context
@@ -200,3 +201,9 @@ with the other accepted limits once it exists (R1).
 Owner decision for M9 (ADR-0019). A backup holds no session. A restore keeps the sessions the server has at that moment: they are carried over in the
 swap, so one signed out before it stays signed out. The admin is the same person before and after, since the password comes from the environment, and the
 page that started the restore can show how it ended. To end every session, change the password.
+
+## Amendment (2026-12-25): guest access to Rewind
+
+For M10 (ADR-0034). `services/period` decides Rewind's guest rules too: which period a guest may open, how exact a date may be, "Single days" and "Listening
+habits". Each fails closed. `PUT /api/settings/guest-access` sets `guest_rewind` in the same write as the other guest settings, and `GET /api/viewer` answers which
+kinds of Rewind the viewer may open and from which period on. A guest who may open only Rewind counts as one who may see statistics, so they get covers.

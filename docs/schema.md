@@ -168,7 +168,9 @@ CREATE TABLE settings (                              -- timezone, timezone_rules
                                                      -- Go release), guest_timeframes (ADR-0014: the timeframe
                                                      -- kinds guests may use), guest_heatmap (ADR-0014: whether
                                                      -- guests see plays per day), guest_show_more (ADR-0012:
-                                                     -- guests' top lists go to 25, not 10), sync_schedule ({enabled,
+                                                     -- guests' top lists go to 25, not 10), guest_rewind
+                                                     -- (ADR-0034: which Rewinds guests may open and how far back,
+                                                     -- single days, listening habits), sync_schedule ({enabled,
                                                      -- intervalHours}), cover_art (ADR-0022: on or off), art_key
                                                      -- (ADR-0022: signs cover addresses; never logged, sent or
                                                      -- backed up), covers_generation (ADR-0022: the db_generation
