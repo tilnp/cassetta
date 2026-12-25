@@ -8,7 +8,7 @@ GO_TOOL  := go tool -modfile=tools/go.mod
 # Not ./... or ./web/...: npm packages may ship Go code under web/node_modules, which must not be tested, linted or scanned.
 GO_PKGS  := ./cmd/... ./internal/... ./web
 # The packages with files only an e2e build compiles (ADR-0020): tested and linted with the tag as well.
-E2E_GO_PKGS := ./internal/lbclient/... ./cmd/cassetta/...
+E2E_GO_PKGS := ./internal/lbclient/... ./internal/caaclient/... ./cmd/cassetta/...
 WEB      := web
 WEB_DEPS := $(WEB)/node_modules/.package-lock.json
 # The Go binary embeds the web bundle (package web), so every Go target needs it built first.
