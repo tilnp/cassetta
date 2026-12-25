@@ -191,3 +191,45 @@ func TestRedirectsAreCheckedAgainstTheAllowlist(t *testing.T) {
 		t.Fatalf("6 redirects: %v, want ErrTooManyRedirects", err)
 	}
 }
+
+// ADR-0020 (amendment of 2026-12-25): a domain can be allowed with all its subdomains, compared by whole labels. The
+// cover archive redirects to hosts that change. Everything else about the URL is checked as for a listed host, before
+// DNS or a dial.
+func TestClientAllowsSubdomains(t *testing.T) {
+	c := outbound.NewClient(outbound.Policy{Hosts: []string{"covers.example"}, Subdomains: []string{"archive.example"}})
+	for _, url := range []string{
+		"https://covers.example/",
+		"https://dn1.ca.archive.example/",
+		"https://IA6.us.Archive.Example/",
+		"https://dn1.archive.example:443/",
+	} {
+		if !outbound.Allowed(t, c, url) {
+			t.Errorf("%s is refused", url)
+		}
+	}
+	for _, url := range []string{
+		"https://archive.example/", // the domain itself is listed in Hosts, or not allowed
+		"https://evilarchive.example/",
+		"https://archive.example.evil.test/",
+		"https://dn1.covers.example/", // a listed host brings no subdomains
+		"https://.archive.example/",
+		"https://dn1..archive.example/",
+		"https://dn1.archive.example./",
+		"http://dn1.archive.example/",
+		"https://dn1.archive.example:8443/",
+		"https://user:secret@dn1.archive.example/",
+		"https://evil.test/dn1.archive.example",
+		"https://evil.test?.archive.example",
+	} {
+		if outbound.Allowed(t, c, url) {
+			t.Errorf("%s is allowed", url)
+		}
+		if err := get(t, c, url); !errors.Is(err, outbound.ErrNotAllowed) {
+			t.Errorf("GET %s: %v, want ErrNotAllowed", url, err)
+		}
+	}
+	// An empty entry would allow every host with a dot at its start or end: it allows nothing.
+	if outbound.Allowed(t, outbound.NewClient(outbound.Policy{Subdomains: []string{"", "."}}), "https://evil.test/") {
+		t.Error("an empty domain allows a host")
+	}
+}
