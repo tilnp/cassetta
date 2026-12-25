@@ -40,7 +40,11 @@ func loyalOf(sp span, parts []rewind.Bucket) (artists []int64, n int) {
 		if n++; n == 1 {
 			artists = slices.Clone(b.Artists)
 		}
-		artists = slices.DeleteFunc(artists, func(a int64) bool { return !slices.Contains(b.Artists, a) })
+		top := make(map[int64]struct{}, len(b.Artists))
+		for _, a := range b.Artists {
+			top[a] = struct{}{}
+		}
+		artists = slices.DeleteFunc(artists, func(a int64) bool { _, ok := top[a]; return !ok })
 	}
 	if least == 0 || n < least {
 		return nil, 0

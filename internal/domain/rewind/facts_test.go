@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
@@ -350,6 +351,45 @@ func TestStandings(t *testing.T) {
 	want := []Standing{{ID: 3, Plays: 2, Rank: 3}, {ID: 1, Plays: 5, Rank: 1}, {ID: 2, Plays: 5, Rank: 1}, {ID: 4}, {ID: 9}}
 	if got := s.Standings([]int64{3, 1, 2, 4, 9}); !slices.Equal(got, want) {
 		t.Errorf("%v, want %v", got, want)
+	}
+}
+
+// The first of the asked ones by rank, equals in the order they were first heard.
+func TestLeading(t *testing.T) {
+	cat := Catalog{Credits: map[int64][]int64{1: {1}, 2: {2}, 3: {3}, 4: {4}, 5: {5}}, HiddenArtists: map[int64]struct{}{4: {}}}
+	s := NewPeriodScan(cat, timeframe.Week)
+	for _, c := range []Ranked{{3, 2}, {5, 2}, {2, 2}, {4, 9}, {1, 3}} {
+		for _, p := range repeat(Play{Track: 1, Credit: c.ID}, int(c.Plays)) {
+			p.At = 0
+			s.Add(p)
+		}
+	}
+	want := []Standing{{ID: 1, Plays: 3, Rank: 1}, {ID: 3, Plays: 2, Rank: 2}, {ID: 2, Plays: 2, Rank: 2}}
+	for n, want := range map[int][]Standing{0: nil, 2: want[:2], 3: want, 9: want} {
+		if got := s.Leading([]int64{1, 2, 3, 4, 9}, n); !slices.Equal(got, want) {
+			t.Errorf("%d: %v, want %v", n, got, want)
+		}
+	}
+}
+
+// Every artist can be asked for: the time doesn't grow with the square of how many there are.
+func TestStandingsOfMany(t *testing.T) {
+	const n = 200_000
+	cat, ids := Catalog{Credits: map[int64][]int64{}}, []int64{}
+	for id := range int64(n) {
+		cat.Credits[id+1] = []int64{id + 1}
+		ids = append(ids, id+1)
+	}
+	s := NewPeriodScan(cat, timeframe.Week)
+	for _, id := range ids {
+		s.Add(Play{Track: 1, Credit: id})
+	}
+	start := time.Now()
+	if got := s.Standings(ids); got[n-1] != (Standing{ID: n, Plays: 1, Rank: 1}) {
+		t.Errorf("%+v", got[n-1])
+	}
+	if took := time.Since(start); took > 20*time.Second { // minutes with the square
+		t.Errorf("took %s", took)
 	}
 }
 
