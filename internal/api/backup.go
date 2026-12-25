@@ -24,6 +24,9 @@ func (s strictServer) GetBackup(ctx context.Context, _ gen.GetBackupRequestObjec
 	if s.backups == nil {
 		return nil, errs.ErrUnavailable
 	}
+	if s.download.stopping.Err() != nil {
+		return nil, errs.ErrUnavailable
+	}
 	if isHead(ctx) {
 		return backupResponse(func(w http.ResponseWriter) error {
 			w.WriteHeader(http.StatusOK)
@@ -49,18 +52,23 @@ type downloadLimits struct {
 // run lets write send an answer to w that may take longer than the server's fixed timeouts, within the limits. Past them, or once
 // the server shuts down, w's writes fail, also one that waits for the client, and the context write gets is done.
 func (l downloadLimits) run(ctx context.Context, w http.ResponseWriter, write func(context.Context, io.Writer) error) error {
-	if l.stopping.Err() != nil {
-		return errs.ErrUnavailable
-	}
 	end := time.Now().Add(l.total)
 	ctx, cancel := context.WithDeadline(ctx, end)
 	defer cancel()
 	d := &downloadWriter{w: w, rc: http.NewResponseController(w), idle: l.idle, end: end}
-	defer context.AfterFunc(l.stopping, func() {
+	interrupted := make(chan struct{})
+	stop := context.AfterFunc(l.stopping, func() {
+		defer close(interrupted)
 		cancel()
 		d.interrupt()
-	})()
+	})
 	err := write(ctx, d)
+	if !stop() {
+		<-interrupted // it moves the write deadline, which must not happen after the answer's end or to the next one
+	}
+	if err == nil || !responseStarted(w) {
+		_ = d.rc.SetWriteDeadline(time.Now().Add(l.idle)) // what is left to send: the end of the file, or a problem instead of it
+	}
 	if err != nil && l.stopping.Err() != nil {
 		return errors.Join(errs.ErrUnavailable, err)
 	}
