@@ -57,6 +57,16 @@ type Gap struct {
 	Artist, Last, Back, Fifth int64
 }
 
+// Months is how many whole months the gap lasted.
+func (g Gap) Months() int {
+	from, to := time.Unix(g.Last, 0).UTC(), time.Unix(g.Back, 0).UTC()
+	n := (to.Year()-from.Year())*12 + int(to.Month()) - int(from.Month())
+	if monthsLater(g.Last, n) > g.Back {
+		n--
+	}
+	return n
+}
+
 // PlayMark is a milestone of all plays: the listen that reached it.
 type PlayMark struct {
 	Plays, At, Track, Credit int64
