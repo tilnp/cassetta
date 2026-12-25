@@ -20,6 +20,7 @@ import (
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/auth"
 	"github.com/tilnp/cassetta/internal/services/health"
 	"github.com/tilnp/cassetta/internal/services/importexport"
@@ -119,13 +120,14 @@ func serve(stderr io.Writer) int {
 	periodSvc := period.NewService(store, period.Options{})
 	statsSvc := newStats(ctx, store, periodSvc) // imports and syncs warm its cache
 	defer statsSvc.Close()                      // before the database's: a read that was ended may still use it
+	artSvc := art.NewService(store, art.Options{Logger: logger})
 	importSvc := importexport.NewService(store, ingestSvc, lock,
-		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Warmer: statsSvc, Logger: logger})
+		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Covers: artSvc, Warmer: statsSvc, Logger: logger})
 	if err := importSvc.CleanUp(ctx); err != nil {
 		return startupFailed(ctx, logger, "import cleanup failed", err)
 	}
 	syncSvc := lbsync.NewService(store, ingestSvc, newLB(userAgent(cfg.Contact), logger), lock,
-		lbsync.Options{Warmer: statsSvc, Logger: logger})
+		lbsync.Options{Covers: artSvc, Warmer: statsSvc, Logger: logger})
 	if err := syncSvc.CleanUp(ctx); err != nil {
 		return startupFailed(ctx, logger, "sync cleanup failed", err)
 	}
@@ -145,7 +147,7 @@ func serve(stderr io.Writer) int {
 	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
 	tzSvc.OnChange(sched.Wake)
 	rulesDone := ensureRules(ctx, healthSvc, tzSvc)
-	recountDone := recountLeftovers(ctx, rulesDone, ingestSvc, lock)
+	leftoversDone := finishLeftovers(ctx, rulesDone, ingestSvc, artSvc, lock)
 	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
@@ -159,7 +161,7 @@ func serve(stderr io.Writer) int {
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
-	<-recountDone
+	<-leftoversDone
 	importSvc.Close() // waits: an interrupted import is recorded (failed, interrupted) before the database closes
 	sched.Close()     // waits, as the sync service does: an interrupted sync is recorded before the database closes
 	syncSvc.Close()
@@ -225,15 +227,19 @@ func ensureRules(ctx context.Context, h *health.Service, tz *timezone.Service) <
 	return done
 }
 
-// recountLeftovers recounts the names a job that was killed or cut off left in the queue (ADR-0010) in the background,
-// after the zone check, which needs the job lock first. Readiness doesn't wait for it: until it is done only names can be
-// out of date, as while a job runs. The channel closes when it is done or ctx ends.
-func recountLeftovers(ctx context.Context, rulesDone <-chan struct{}, s *ingest.Service, lock *joblock.Lock) <-chan struct{} {
+// finishLeftovers does in the background what a job that was killed or cut off left: it recounts the queued names
+// (ADR-0010) and computes the covers, after an upgrade too (ADR-0022). It runs after the zone check, which needs the job
+// lock first. Readiness doesn't wait for it: until it is done only names and covers can be out of date, as while a job
+// runs. The channel closes when it is done or ctx ends.
+func finishLeftovers(ctx context.Context, rulesDone <-chan struct{}, names *ingest.Service, covers *art.Service,
+	lock *joblock.Lock,
+) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
 		<-rulesDone
-		s.RecountAtStartup(ctx, lock, timezone.StartupBackoff)
+		names.RecountAtStartup(ctx, lock, timezone.StartupBackoff)
+		covers.RecomputeAtStartup(ctx, lock, timezone.StartupBackoff)
 	}()
 	return done
 }
