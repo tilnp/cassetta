@@ -125,7 +125,7 @@ test("a guest without periods gets one empty state", async ({ page }) => {
   await expect(page.getByRole("region", { name: "All time" })).toHaveCount(0);
 });
 
-// docs/design.md (Guest access): the card's three groups; "Show more (top 25)" lets guests open the top 25, which the
+// docs/design.md (Guest access): the card's four groups; "Show more (top 25)" lets guests open the top 25, which the
 // server allows them too (GET /api/viewer's topListLimit).
 test("the admin lets guests see the top 25 from the card", async ({ browser, page }) => {
   const admin = await browser.newPage();
@@ -136,7 +136,8 @@ test("the admin lets guests see the top 25 from the card", async ({ browser, pag
   await admin.goto("/settings/guest-access");
   const card = admin.getByRole("region", { name: "Guest access" });
   await expect(card.getByRole("group", { name: "Overview periods" })).toBeVisible();
-  await expect(card.getByRole("group", { name: "Rewind periods" })).toBeVisible();
+  await expect(card.getByRole("group", { name: "Overview: calendar periods" })).toBeVisible();
+  await expect(card.getByRole("group", { name: "Rewind", exact: true })).toBeVisible();
   await card
     .getByRole("group", { name: "Revealing details" })
     .getByRole("checkbox", { name: "Show more (top 25)" })
