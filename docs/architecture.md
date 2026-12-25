@@ -241,6 +241,11 @@ server error: the error writer logs `request canceled by the client` at debug an
 way, so the `request` line says `aborted: true` with status 0 at info, and nothing is logged as a 500 (ADR-0025). A
 cancellation while the client is still there stays a 500.
 
+What Cassetta's own HTTP server reports (`http.Server.ErrorLog`) is logged in full, at warn. Of a line that a library writes to
+Go's standard logger only the source position is kept (`a library wrote to Go's standard log, its text is left out`, with `source`, such
+as `transport.go:2668`): Go's HTTP client can't be given a logger and quotes there what another server sent on an idle
+connection, which never goes into a log (ADR-0020).
+
 ## Runtime layout
 
 - One process, one port (`CASSETTA_LISTEN_ADDR`, default `:8080`), behind a TLS reverse proxy.

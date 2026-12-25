@@ -18,6 +18,11 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 - The database's schema changes with this version. [Copy the database first](docs/deploy.md#upgrading): the version before can't use it afterwards. Covers of
   the listens you have appear without a new import.
 
+### Fixed
+
+- What another server sends without being asked no longer gets into the log. When ListenBrainz sent something on a connection that was not in use, the
+  start of it was logged. Now the log only says that it happened.
+
 ## [0.1.0] - 2026-12-24
 
 The first release.
