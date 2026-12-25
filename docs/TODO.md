@@ -90,7 +90,7 @@ doesn't match the plan, stop and ask. Over 65 commits before part E: stop and pr
       changes between lookups. It pins the check in the dialler's `Control` hook, so it passes at once.
 - [x] 3. `caafake`: the redirect chain, 404, 429, 503, slow and broken bodies. One test per behaviour.
 - [x] 4. The endpoint by build. `TestDefaultBuildIgnoresTheE2EBaseURL`, and with `-tags e2e` that it is used (`E2E_GO_PKGS`).
-- [ ] 5. `Front`. Tests: address, User-Agent without the contact, 2 MiB cap, cut-off body; 404, 429 and 503 with `Retry-After`, another
+- [x] 5. `Front`. Tests: address, User-Agent without the contact, 2 MiB cap, cut-off body; 404, 429 and 503 with `Retry-After`, another
       status and a refused redirect as typed errors; no error text quotes the address.
 - [ ] 6. `CheckJPEG`. Tests: a valid one; PNG, HTML and a truncated one refused; a header that claims 65,000 × 65,000 refused without
       allocating; `FuzzCheckJPEG`.
