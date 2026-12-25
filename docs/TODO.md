@@ -88,7 +88,7 @@ doesn't match the plan, stop and ask. Over 65 commits before part E: stop and pr
       http, another port and user info are refused before a dial.
 - [x] 2. `TestRedirectToAPrivateAddressIsRefused`: a redirect to an allowed subdomain whose DNS answer is private, also one that
       changes between lookups. It pins the check in the dialler's `Control` hook, so it passes at once.
-- [ ] 3. `caafake`: the redirect chain, 404, 429, 503, slow and broken bodies. One test per behaviour.
+- [x] 3. `caafake`: the redirect chain, 404, 429, 503, slow and broken bodies. One test per behaviour.
 - [ ] 4. The endpoint by build. `TestDefaultBuildIgnoresTheE2EBaseURL`, and with `-tags e2e` that it is used (`E2E_GO_PKGS`).
 - [ ] 5. `Front`. Tests: address, User-Agent without the contact, 2 MiB cap, cut-off body; 404, 429 and 503 with `Retry-After`, another
       status and a refused redirect as typed errors; no error text quotes the address.
