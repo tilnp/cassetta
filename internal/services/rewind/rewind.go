@@ -36,11 +36,13 @@ type Service struct {
 	store   Store
 	period  Authorizer
 	results *stats.Results
+	// maxBytes bounds the memory of the catalog and of each scan, about.
+	maxBytes int
 }
 
 // NewService returns the service. results keeps what it computes, together with the statistics.
 func NewService(store Store, period Authorizer, results *stats.Results) *Service {
-	return &Service{store: store, period: period, results: results}
+	return &Service{store: store, period: period, results: results, maxBytes: rewind.MaxBytes}
 }
 
 // Rewind is a period's cards as the caller may see them. A card without enough data is nil.
@@ -239,39 +241,53 @@ func (s *Service) data(ctx context.Context, p rewind.Period, today int64) (*data
 func (s *Service) history(ctx context.Context, account int64) (*history, error) {
 	return stats.Cached(ctx, s.results, stats.Key{Op: "rewind-history", Account: account}, func(ctx context.Context) (h *history, err error) {
 		err = s.store.RewindSnapshot(ctx, func(tx persistence.RewindTx) error {
-			cat, err := tx.Catalog(ctx)
+			cat, err := tx.Catalog(ctx, s.maxBytes)
 			if err != nil {
 				return err
 			}
-			h, err = readHistory(ctx, tx, cat, account)
+			h, err = s.readHistory(ctx, tx, cat, account)
 			return err
 		})
 		return h, err
 	})
 }
 
-func readHistory(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, account int64) (*history, error) {
+func (s *Service) readHistory(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, account int64) (*history, error) {
 	gen, err := tx.DBGeneration(ctx)
 	if err != nil {
 		return nil, err
 	}
 	scan := rewind.NewHistoryScan(cat)
 	everything := persistence.StatsRange{AccountID: account, Start: math.MinInt64, End: math.MaxInt64}
-	if err := tx.EachPlay(ctx, everything, func(p rewind.Play) error { scan.Add(p); return nil }); err != nil {
+	if err := tx.EachPlay(ctx, everything, s.into(scan)); err != nil {
 		return nil, err
 	}
 	return &history{History: scan.Result(), gen: gen}, nil
 }
 
+// into adds each listen to a scan, until that takes too much memory.
+func (s *Service) into(scan interface {
+	Add(p rewind.Play)
+	Size() int
+},
+) func(rewind.Play) error {
+	return func(p rewind.Play) error {
+		if scan.Add(p); scan.Size() > s.maxBytes {
+			return rewind.ErrTooLarge
+		}
+		return nil
+	}
+}
+
 // read reads a span's data from one snapshot, whose generation must be h's (errMoved); without h it reads the history there too.
 func (s *Service) read(ctx context.Context, account int64, sp span, h *history) (d *data, err error) {
 	err = s.store.RewindSnapshot(ctx, func(tx persistence.RewindTx) error {
-		cat, err := tx.Catalog(ctx)
+		cat, err := tx.Catalog(ctx, s.maxBytes)
 		if err != nil {
 			return err
 		}
 		if h == nil {
-			if h, err = readHistory(ctx, tx, cat, account); err != nil {
+			if h, err = s.readHistory(ctx, tx, cat, account); err != nil {
 				return err
 			}
 		} else if gen, err := tx.DBGeneration(ctx); err != nil {
@@ -279,17 +295,17 @@ func (s *Service) read(ctx context.Context, account int64, sp span, h *history) 
 		} else if gen != h.gen {
 			return errMoved
 		}
-		d, err = compute(ctx, tx, cat, account, sp, h.History)
+		d, err = s.compute(ctx, tx, cat, account, sp, h.History)
 		return err
 	})
 	return d, err
 }
 
 // compute makes a span's data from a snapshot and the history of the same generation.
-func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, account int64, sp span, h *rewind.History) (*data, error) {
+func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, account int64, sp span, h *rewind.History) (*data, error) {
 	scan := func(kind timeframe.Kind, d days) (*rewind.PeriodScan, error) {
 		scan := rewind.NewPeriodScan(cat, kind)
-		return scan, tx.EachPlay(ctx, d.of(account), func(p rewind.Play) error { scan.Add(p); return nil })
+		return scan, tx.EachPlay(ctx, d.of(account), s.into(scan))
 	}
 	now, err := scan(sp.kind, days{sp.first, sp.last})
 	if err != nil {

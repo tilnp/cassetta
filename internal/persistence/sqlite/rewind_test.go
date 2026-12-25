@@ -5,10 +5,12 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -79,13 +81,48 @@ func TestRewindCatalog(t *testing.T) {
 		HiddenArtists: set(3, 4), HiddenReleases: set(2, 3), HiddenTracks: set(2, 3), // also those filed under a hidden artist
 	}
 	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
-		got, err := tx.Catalog(t.Context())
+		got, err := tx.Catalog(t.Context(), rewind.MaxBytes)
 		if err == nil && !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v", got, want)
 		}
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An import can credit a thousand artists per listen: the catalog is read row by row, and only until it is too large.
+func TestRewindCatalogIsBounded(t *testing.T) {
+	db := catalogFixture(t)
+	exec(t, db,
+		`WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i < 1009) INSERT INTO artists (id, name, visibility, created_at) SELECT i, 'x'||i, 1, 0 FROM n`,
+		`WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i < 209) INSERT INTO credits (id, raw_name, primary_artist_id, display_name) SELECT i, 'x'||i, 10, 'x' FROM n`,
+		`INSERT INTO credit_artists (credit_id, position, artist_id, credited_name) SELECT c.id, a.id, a.id, 'x' FROM credits c, artists a WHERE c.id >= 10 AND a.id >= 10`)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	const rows = 200 * 1000 * 8 // bytes that the artists of the credits take at least
+	read := func(maxBytes int) (alloc uint64, err error) {
+		err = s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			_, err := tx.Catalog(t.Context(), maxBytes)
+			runtime.ReadMemStats(&after)
+			alloc = after.TotalAlloc - before.TotalAlloc
+			return err
+		})
+		return alloc, err
+	}
+	if _, err := read(2 * rows); err != nil {
+		t.Errorf("within the bound: %v", err)
+	}
+	for _, maxBytes := range []int{rows / 100, rows + 15_000} { // among the credits, and among the hidden artists
+		if _, err := read(maxBytes); !errors.Is(err, rewind.ErrTooLarge) || !errors.Is(err, errs.ErrUnavailable) {
+			t.Errorf("%d bytes: %v", maxBytes, err)
+		}
+	}
+	full, _ := read(2 * rows)
+	early, _ := read(rows / 100)
+	if early > full/20 {
+		t.Errorf("a catalog that is too large took %d bytes, a whole one %d", early, full)
 	}
 }
 
@@ -178,7 +215,7 @@ func TestRewindErrors(t *testing.T) {
 		if _, err := tx.DBGeneration(canceled); !errors.Is(err, context.Canceled) {
 			t.Errorf("a canceled generation: %v", err)
 		}
-		if _, err := tx.Catalog(canceled); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "sqlite: rewind: ") {
+		if _, err := tx.Catalog(canceled, rewind.MaxBytes); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "sqlite: rewind: ") {
 			t.Errorf("a canceled catalog: %v", err)
 		}
 		if err := tx.EachPlay(canceled, allOfAccount1, func(rewind.Play) error { return nil }); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "sqlite: rewind: ") {

@@ -30,7 +30,7 @@ func benchRewind(t *testing.T, store *sqlite.Store, account int64, enforce bool)
 	t.Helper()
 	read := func() (h *rewind.History, err error) {
 		err = store.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
-			cat, err := tx.Catalog(t.Context())
+			cat, err := tx.Catalog(t.Context(), rewind.MaxBytes)
 			if err != nil {
 				return err
 			}
@@ -61,7 +61,7 @@ func benchRewind(t *testing.T, store *sqlite.Store, account int64, enforce bool)
 
 	scan := func(r persistence.StatsRange, kind timeframe.Kind) (f *rewind.Facts, err error) {
 		err = store.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
-			cat, err := tx.Catalog(t.Context())
+			cat, err := tx.Catalog(t.Context(), rewind.MaxBytes)
 			if err != nil {
 				return err
 			}
