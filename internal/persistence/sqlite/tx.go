@@ -77,8 +77,10 @@ func (s *Store) finish(ctx context.Context, fn func(context.Context, *Tx) error)
 }
 
 // DBGeneration reads db_generation from the read pool; 0 before the first bump of a database never seeded.
-func (s *Store) DBGeneration(ctx context.Context) (int64, error) {
-	v, err := setting(ctx, s.read, persistence.SettingDBGeneration)
+func (s *Store) DBGeneration(ctx context.Context) (int64, error) { return dbGeneration(ctx, s.read) }
+
+func dbGeneration(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+	v, err := setting(ctx, q, persistence.SettingDBGeneration)
 	if errors.Is(err, errs.ErrNotFound) {
 		return 0, nil
 	}
