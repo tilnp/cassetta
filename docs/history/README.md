@@ -1,7 +1,7 @@
 # History
 
-How Cassetta was built up to v0.1.0: slices, reviews, owner decisions and handoffs, moved out of
-[docs/TODO.md](../TODO.md) on 2026-12-23, R1 on 2026-12-25. Nothing here is a plan any more. What is still open has a
+How Cassetta was built: slices, reviews, owner decisions and handoffs, moved out of
+[docs/TODO.md](../TODO.md) on 2026-12-23, R1 and M12 on 2026-12-25. Nothing here is a plan any more. What is still open has a
 GitHub issue; what was decided is in the [ADRs](../adr/README.md). A finding marked "becomes a GitHub issue in R1" was
 filed, or had been fixed by then, or belongs to [R1 part 2](r1-release-readiness.md).
 
@@ -19,5 +19,6 @@ filed, or had been fixed by then, or belongs to [R1 part 2](r1-release-readiness
 - [Iteration 1 review: areas, findings, decisions, plan](iteration-1-review.md)
 - [Iteration 1 fix phase: the ten PRs](iteration-1-fixes.md)
 - [R1: release readiness and repo cleanup, the six PRs up to v0.1.0](r1-release-readiness.md)
+- [M12: cover art](m12-cover-art.md)
 - [Questions to the owner and their answers](questions.md)
 - [PWA: install criteria and today's caching (2026-12-23)](pwa-findings.md)
