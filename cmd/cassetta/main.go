@@ -29,6 +29,7 @@ import (
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/lbsync"
 	"github.com/tilnp/cassetta/internal/services/period"
+	"github.com/tilnp/cassetta/internal/services/rewind"
 	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/services/setup"
 	"github.com/tilnp/cassetta/internal/services/stats"
@@ -183,7 +184,7 @@ func serve(stderr io.Writer) int {
 	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
-		viewer: periodSvc, art: artSvc, backups: backupSvc, restores: restoreSvc,
+		rewind: rewind.NewService(store, periodSvc, statsSvc.Results()), viewer: periodSvc, art: artSvc, backups: backupSvc, restores: restoreSvc,
 	}), logger)
 	// Once the shutdown begins, an upload waiting for the job lock and a request waiting for a cover are answered (503) at
 	// once, as a JSON body still being received is (newHandler's ctx), and a running import, restore or
@@ -316,6 +317,7 @@ type services struct {
 	imports  api.Importer
 	syncs    api.Syncer
 	stats    api.Stats
+	rewind   api.Rewind
 	viewer   api.ViewerService
 	art      api.Art
 	backups  api.Backups
@@ -343,6 +345,7 @@ func newHandler(ctx context.Context, cfg config.Config, logger *slog.Logger, svc
 		Imports:        svc.imports,
 		Syncs:          svc.syncs,
 		Stats:          svc.stats,
+		Rewind:         svc.rewind,
 		Viewer:         svc.viewer,
 		Art:            svc.art,
 		Backups:        svc.backups,

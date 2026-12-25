@@ -28,6 +28,20 @@ func TestServeAnswersStatsBeforeSetup(t *testing.T) {
 	}
 }
 
+// serve answers Rewind before setup: no listens, and the default guest access (ADR-0034).
+func TestServeAnswersRewindBeforeSetup(t *testing.T) {
+	setServeEnv(t)
+	addr, stderr, _ := startServe(t)
+	waitForReady(t, addr, stderr)
+	year := time.Now().UTC().Format("2006")
+	if r := call(t, http.MethodGet, "http://"+addr+"/api/rewind/"+year, "", ""); r.status != 200 || !strings.Contains(r.body, `"plays":0`) {
+		t.Errorf("a guest, this year: %d %s", r.status, r.body)
+	}
+	if r := call(t, http.MethodGet, "http://"+addr+"/api/rewind/all", "", ""); r.status != 403 {
+		t.Errorf("a guest, all time: %d %s", r.status, r.body)
+	}
+}
+
 // serve tells a guest what it may use: a new installation's guest access (ADR-0014 amendment 2026-12-14, ADR-0034), and today
 // in the configured zone (UTC by default; the date before or after the call, should midnight pass during it).
 func TestServeAnswersTheViewer(t *testing.T) {

@@ -23,6 +23,7 @@ type strictServer struct {
 	imports       Importer
 	syncs         Syncer
 	stats         Stats
+	rewind        Rewind
 	viewer        ViewerService
 	art           Art
 	backups       Backups
