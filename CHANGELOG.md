@@ -14,6 +14,11 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 - **Guests and Rewind:** what guests may open in Rewind is a new setting, in Settings › Guest access. After the upgrade it follows the calendar periods you allow guests now:
   if the year or the month is on, guests may open that Rewind, 5 years or 12 months back.
 
+### Added
+
+- **Rewind in the API:** `GET /api/rewind/{period}` answers with a week, a month, a year or all time as cards ([how](docs/usage.md#the-api)). Its page isn't there yet.
+- **Settings › Guest access:** which Rewinds guests may open, how far back, and whether they see single days and listening habits.
+
 ## [0.3.0] - 2026-12-25
 
 Backups, made while Cassetta runs, and restoring them.

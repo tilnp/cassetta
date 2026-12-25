@@ -144,7 +144,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 
 **F. Finish**
 
-- [ ] 37. The bench's numbers in ADR-0013; usage, SECURITY, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
+- [x] 37. The bench's numbers in ADR-0013; usage, SECURITY, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
 - [ ] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
       `make e2e-browsers`, the PR "M10 Rewind (part 1)", the handoff on the issue.
 

@@ -30,7 +30,7 @@ out of a copy, in the service. The limits of ADR-0013 on a request's statistics 
 are computed in the background. A shutdown ends that at once.
 
 **Budgets** at 1M listens (p95): a warm answer ≤ 50 ms; a week, a month or a year ≤ 1 s once the history is warm; all time ≤ 2.5 s; the history alone
-≤ 2.5 s. They are estimates until `make bench` has measured them.
+≤ 2.5 s. `make bench` checks them; the measurements are in ADR-0013.
 
 **The order of listens** is their local time; at the same local second `listened_at`, then ListenBrainz's id (`recording_msid`). Nothing depends on row ids, so
 a rebuild gives the same 50,000th listen (ADR-0028).
