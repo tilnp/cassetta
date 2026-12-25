@@ -34,8 +34,13 @@ type files struct {
 // maxFiles caps the stored covers (ADR-0022).
 const maxFiles = 512 << 20
 
-// tempPrefix starts the names of files still being written.
-const tempPrefix = "tmp-"
+// missingFor is how long a release the archive has no cover for isn't asked about again (ADR-0022).
+const missingFor = 30 * 24 * time.Hour
+
+const (
+	tempPrefix    = "tmp-"  // starts the names of files still being written
+	missingSuffix = ".none" // an empty file: the archive had no cover for the release when it was last changed
+)
 
 func coverName(mbid string, size caaclient.Size) string {
 	return mbid + "-" + strconv.Itoa(int(size)) + ".jpg"
@@ -86,12 +91,9 @@ func read(root *os.Root, name string) ([]byte, error) {
 func (c *files) put(mbid string, size caaclient.Size, data []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if err := os.MkdirAll(c.dir, 0o700); err != nil {
-		return cacheError("make the directory", err)
-	}
-	root, err := os.OpenRoot(c.dir)
+	root, err := c.open()
 	if err != nil {
-		return cacheError("open the directory", err)
+		return err
 	}
 	defer func() { _ = root.Close() }()
 	temp, name, replaced := tempPrefix+rand.Text(), coverName(mbid, size), int64(0)
@@ -124,8 +126,9 @@ func (c *files) cleanUp() {
 	c.sweep(root)
 }
 
-// sweep counts the covers again and, over the cap, removes the ones served longest ago, down to 1/16 under it. One from the
-// future (the clock was set back) counts as the oldest: nobody knows when it was served. The caller holds mu.
+// sweep counts the covers again and removes leftover temporary files and notes out of date. Over the cap, it removes the
+// covers served longest ago, down to 1/16 under it. One from the future (the clock was set back) counts as the oldest:
+// nobody knows when it was served. The caller holds mu.
 func (c *files) sweep(root *os.Root) {
 	type cover struct {
 		name   string
@@ -135,27 +138,23 @@ func (c *files) sweep(root *os.Root) {
 	var covers []cover
 	c.used = 0
 	now := c.now()
-	_ = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
-		switch {
-		case path == ".":
-			return err
-		case d.IsDir():
-			return fs.SkipDir // not ours
-		case strings.HasPrefix(path, tempPrefix):
-			_ = root.Remove(path)
-			return nil
-		case !strings.HasSuffix(path, ".jpg"):
-			return nil
+	entries, _ := fs.ReadDir(root.FS(), ".") // what could be read
+	for _, e := range entries {
+		fi, err := e.Info()
+		if err != nil || e.IsDir() { // gone meanwhile, or not ours
+			continue
 		}
-		if fi, err := d.Info(); err == nil {
-			f := cover{name: path, size: fi.Size(), served: fi.ModTime()}
+		switch name := e.Name(); {
+		case strings.HasPrefix(name, tempPrefix), strings.HasSuffix(name, missingSuffix) && !c.current(fi):
+			_ = root.Remove(name)
+		case strings.HasSuffix(name, ".jpg"):
+			f := cover{name: name, size: fi.Size(), served: fi.ModTime()}
 			if f.served.After(now) {
 				f.served = time.Time{}
 			}
 			covers, c.used = append(covers, f), c.used+f.size
 		}
-		return nil
-	})
+	}
 	if c.max <= 0 || c.used <= c.max {
 		return
 	}
@@ -168,6 +167,57 @@ func (c *files) sweep(root *os.Root) {
 			c.used -= f.size
 		}
 	}
+}
+
+// missing says whether the archive had no cover for the release in the last 30 days.
+func (c *files) missing(mbid string) bool {
+	root, err := os.OpenRoot(c.dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = root.Close() }()
+	fi, err := root.Lstat(mbid + missingSuffix)
+	return err == nil && fi.Mode().IsRegular() && c.current(fi)
+}
+
+// current says whether a note of a missing cover still counts: not after 30 days, nor from the future (the clock was set
+// back).
+func (c *files) current(note fs.FileInfo) bool {
+	age := c.now().Sub(note.ModTime())
+	return age >= 0 && age < missingFor
+}
+
+// setMissing notes that the archive has no cover for the release now. The error names no file.
+func (c *files) setMissing(mbid string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	root, err := c.open()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	name := mbid + missingSuffix
+	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return cacheError("write", err)
+	}
+	now := c.now()
+	if err := errors.Join(f.Close(), root.Chtimes(name, now, now)); err != nil {
+		return cacheError("write", err)
+	}
+	return nil
+}
+
+// open opens the directory for a write and makes it if it isn't there.
+func (c *files) open() (*os.Root, error) {
+	if err := os.MkdirAll(c.dir, 0o700); err != nil {
+		return nil, cacheError("make the directory", err)
+	}
+	root, err := os.OpenRoot(c.dir)
+	if err != nil {
+		return nil, cacheError("open the directory", err)
+	}
+	return root, nil
 }
 
 func (c *files) write(root *os.Root, name string, data []byte) error {
