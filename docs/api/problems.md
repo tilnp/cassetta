@@ -46,7 +46,7 @@ converted.
 | Returned by | `POST /api/restore` (`startRestore`) |
 
 During a restore the disk holds the new database, a copy of the replaced one and SQLite's write-ahead log next to the
-live database: about three times the database's size must be free ([docs/deploy.md](../deploy.md)). The restore checks that before it starts
+live database: up to four times the database's size must be free ([docs/deploy.md](../deploy.md#restoring-a-backup)). The restore checks that before it starts
 and again, exactly, before it replaces anything.
 
 ## job-running

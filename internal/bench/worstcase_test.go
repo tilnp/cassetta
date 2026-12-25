@@ -109,7 +109,7 @@ func diskDir(t *testing.T, need int64) string {
 	t.Helper()
 	cache, err := os.UserCacheDir()
 	if err != nil {
-		t.Skipf("no directory for the worst case: %v", err)
+		t.Skipf("SKIPPED, nothing was measured: no directory for it: %v", err)
 	}
 	if err := os.MkdirAll(cache, 0o700); err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func diskDir(t *testing.T, need int64) string {
 		t.Fatal(err)
 	}
 	if free < need {
-		t.Skipf("SKIPPED, the worst case wasn't measured: it needs %d GiB free in %s, which has %d GiB",
+		t.Skipf("SKIPPED, nothing was measured: it needs %d GiB free in %s, which has %d GiB",
 			need>>30, cache, free>>30)
 	}
 	dir, err := os.MkdirTemp(cache, "cassetta-bench-")

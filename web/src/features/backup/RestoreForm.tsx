@@ -16,7 +16,7 @@ function restoreFailure(error: unknown, admin: boolean): string {
     case "backup-too-new":
       return "This backup was made by a newer version of Cassetta. Update Cassetta, then restore it.";
     case "not-enough-space":
-      return "The disk has too little free space: a restore needs about three times the database's size.";
+      return "The disk has too little free space: a restore needs up to four times the database's size.";
     case "job-running":
       return "Another upload or job is running. Try again when it ends.";
     case "account-changed":

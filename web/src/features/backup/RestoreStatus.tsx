@@ -11,7 +11,7 @@ const ERRORS: Record<Schemas["RestoreError"], string> = {
   invalidBackup: "The backup is incomplete or damaged.",
   tooLarge: "The backup is over a size limit (8 GiB unpacked).",
   notEnoughSpace:
-    "The disk has too little free space: a restore needs about three times the database's size.",
+    "The disk has too little free space: a restore needs up to four times the database's size.",
   accountChanged: "The setup was finished meanwhile.",
   interrupted: "The server stopped while it ran.",
   internal: "Something went wrong; the server log has the details.",
