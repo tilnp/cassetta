@@ -91,7 +91,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 **A. Periods** (`internal/domain/rewind`, `internal/domain/timeframe`)
 
 - [x] 1. Read and write `2025`, `2025-03`, `2025-W14` and `all`; previous and next. `TestPeriod`: week 53, New Year, a day refused; `FuzzPeriod`.
-- [ ] 2. The span a period is compared with, today included. `TestPreviousSpan`: 31 March, 29 February, 25 December of a leap year, week 53.
+- [x] 2. The span a period is compared with, today included. `TestPreviousSpan`: 31 March, 29 February, 25 December of a leap year, week 53.
 - [ ] 3. The window a lookback opens. `TestLookbackWindow`: 0, n and "all"; never before the first listen.
 
 **B. Guest access** (`services/settings`, `services/period`, `services/art`, `services/backup`, `internal/api`, `web`)
