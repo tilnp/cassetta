@@ -1,9 +1,11 @@
 package rewind_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/rewind"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
 
 // A guest may open the kinds that are on, as far back as each goes, and nothing in the future; the admin anything (ADR-0034).
@@ -29,5 +31,35 @@ func TestViewerMay(t *testing.T) {
 	guest.Access.AllTime = true
 	if !guest.May(parse(t, "all")) {
 		t.Error("a guest may not open all time, though it is on")
+	}
+}
+
+func TestOpenings(t *testing.T) {
+	today := day(t, "2026-12-25")
+	for _, c := range []struct {
+		name   string
+		viewer rewind.Viewer
+		want   string
+	}{
+		{"the admin", rewind.Viewer{Admin: true}, "[all-time year month week]"},
+		{"nothing", rewind.Viewer{Access: rewind.Access{SingleDays: true, ListeningHabits: true}}, "[]"},
+		{"the defaults", rewind.Viewer{Access: rewind.AccessFromKinds(timeframe.DefaultGuestKinds())}, "[year from 2021 month from 2025-12]"},
+		{"all time and every week", rewind.Viewer{Access: rewind.Access{
+			AllTime: true, Week: rewind.KindAccess{Enabled: true, Reach: rewind.Reach{All: true, Previous: 3}},
+		}}, "[all-time week]"},
+		{"this week only", rewind.Viewer{Access: rewind.Access{Week: rewind.KindAccess{Enabled: true}}}, "[week from 2026-W52]"},
+	} {
+		c.viewer.Today = today
+		open := c.viewer.Openings()
+		got := make([]string, len(open))
+		for i, o := range open {
+			got[i] = string(o.Kind)
+			if o.From != nil {
+				got[i] += " from " + o.From.String()
+			}
+		}
+		if fmt.Sprint(got) != c.want || open == nil {
+			t.Errorf("%s: %v, want %s", c.name, got, c.want)
+		}
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -49,7 +50,9 @@ func TestReadOnAFreshDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := settings.Settings{
-		Timezone: "Europe/Ljubljana", GuestAccess: settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true},
+		Timezone: "Europe/Ljubljana", GuestAccess: settings.GuestAccess{
+			Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, Rewind: rewind.AccessFromKinds(timeframe.DefaultGuestKinds()),
+		},
 		SyncSchedule: settings.SyncSchedule{Enabled: true, IntervalHours: 6}, CoverArt: true,
 	}
 	if !reflect.DeepEqual(got, want) {

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/boundwait"
 	"github.com/tilnp/cassetta/internal/services/settings"
@@ -24,7 +25,7 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 			return err
 		},
 		"guest access": func(ctx context.Context, s *settings.Service) error {
-			_, err := s.SetGuestAccess(ctx, settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: &yes, ShowMore: &yes})
+			_, err := s.SetGuestAccess(ctx, settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: &yes, ShowMore: &yes, Rewind: new(rewind.Access)})
 			return err
 		},
 		"cover art": func(ctx context.Context, s *settings.Service) error {

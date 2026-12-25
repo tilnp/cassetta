@@ -27,6 +27,7 @@ function viewer(over: Partial<Schemas["Viewer"]> = {}): Schemas["Viewer"] {
     timeframes: ALL,
     heatmap: true,
     customRangeWholeMonths: false,
+    rewind: [],
     topListLimit: 500,
     today: "2026-12-13",
     ...over,

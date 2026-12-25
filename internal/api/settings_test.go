@@ -67,13 +67,13 @@ func getSettings(t *testing.T, h http.Handler, r *http.Request) (int, string) {
 func TestGetSettings(t *testing.T) {
 	h, store := settingsHandler(t)
 	req := func() *http.Request { return asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)) }
-	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"idle","zone":null}}`) {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"rewind":`+defaultRewind+`,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("a fresh database: %d %s", code, body)
 	}
 	if _, err := store.CreateAccount(t.Context(), "rob", true, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":"rob","timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"idle","zone":null}}`) {
+	if code, body := getSettings(t, h, req()); code != 200 || !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"rewind":`+defaultRewind+`,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":"rob","timezone":"Europe/Ljubljana","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"idle","zone":null}}`) {
 		t.Fatalf("after setup: %d %s", code, body)
 	}
 	if code, _ := getSettings(t, h, newReq(t, http.MethodGet, "/api/settings", nil)); code != 401 {
@@ -105,7 +105,7 @@ func TestSetTimezoneThroughTheAPI(t *testing.T) {
 	}
 	tz.Wait()
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"America/New_York","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"ok","zone":"America/New_York"}}`) {
+	if !sameJSON(t, body, `{"guestAccess":{"heatmap":true,"rewind":`+defaultRewind+`,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},"lbUsername":null,"timezone":"America/New_York","syncSchedule":{"enabled":true,"intervalHours":6},"coverArt":{"enabled":true},"timezoneRebuild":{"state":"ok","zone":"America/New_York"}}`) {
 		t.Fatalf("settings after the change: %s", body)
 	}
 }
@@ -158,6 +158,14 @@ func TestSetTimezoneWithoutAServiceIs503(t *testing.T) {
 	}
 }
 
+// What guests may see of Rewind as the API writes it: the default, and another one.
+const (
+	defaultRewind = `{"allTime":false,"listeningHabits":false,"month":{"enabled":true,"lookback":12,"unlimited":false},"singleDays":false,` +
+		`"week":{"enabled":false,"lookback":4,"unlimited":false},"year":{"enabled":true,"lookback":5,"unlimited":false}}`
+	otherRewind = `{"allTime":true,"listeningHabits":true,"month":{"enabled":false,"lookback":0,"unlimited":false},"singleDays":true,` +
+		`"week":{"enabled":true,"lookback":999,"unlimited":true},"year":{"enabled":true,"lookback":1,"unlimited":false}}`
+)
+
 func putGuestAccess(t *testing.T, h http.Handler, body string) (int, string) {
 	t.Helper()
 	r := asAdminReq(newReq(t, http.MethodPut, "/api/settings/guest-access", strings.NewReader(body)))
@@ -170,43 +178,92 @@ func putGuestAccess(t *testing.T, h http.Handler, body string) (int, string) {
 
 func TestSetGuestAccessThroughTheAPI(t *testing.T) {
 	h, _ := settingsHandler(t)
-	code, body := putGuestAccess(t, h, `{"timeframes":["all-time","day","last-7-days"],"heatmap":true,"showMore":true}`)
-	if code != 200 || body != `{"heatmap":true,"showMore":true,"timeframes":["last-7-days","day","all-time"]}` {
+	code, body := putGuestAccess(t, h, `{"timeframes":["all-time","day","last-7-days"],"heatmap":true,"showMore":true,"rewind":`+otherRewind+`}`)
+	if code != 200 || body != `{"heatmap":true,"rewind":`+otherRewind+`,"showMore":true,"timeframes":["last-7-days","day","all-time"]}` {
 		t.Fatalf("PUT = %d %s", code, body)
 	}
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"showMore":true,"timeframes":["last-7-days","day","all-time"]},`) {
+	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"rewind":`+otherRewind+`,"showMore":true,"timeframes":["last-7-days","day","all-time"]},`) {
 		t.Fatalf("settings: %s", body)
 	}
-	if code, body := putGuestAccess(t, h, `{"timeframes":[],"heatmap":false,"showMore":false}`); code != 200 ||
-		body != `{"heatmap":false,"showMore":false,"timeframes":[]}` {
+	if code, body := putGuestAccess(t, h, `{"timeframes":[],"heatmap":false,"showMore":false,"rewind":`+defaultRewind+`}`); code != 200 ||
+		body != `{"heatmap":false,"rewind":`+defaultRewind+`,"showMore":false,"timeframes":[]}` {
 		t.Fatalf("an empty list: %d %s", code, body)
+	}
+}
+
+// Only the admin changes it, and only with the CSRF header (ADR-0015).
+func TestSetGuestAccessRefusals(t *testing.T) {
+	h, _ := settingsHandler(t)
+	body := `{"timeframes":[],"heatmap":false,"showMore":false,"rewind":` + otherRewind + `}`
+	for name, c := range map[string]struct {
+		admin, csrf bool
+		code        int
+	}{"a guest": {false, true, http.StatusUnauthorized}, "no CSRF header": {true, false, http.StatusForbidden}} {
+		r := newReq(t, http.MethodPut, "/api/settings/guest-access", strings.NewReader(body))
+		if c.admin {
+			r = asAdminReq(r)
+		}
+		r.Header.Set("Content-Type", "application/json")
+		if c.csrf {
+			r.Header.Set(api.CSRFHeader, "1")
+		}
+		rec := serve(t, h, r)
+		validateResponse(t, r, rec)
+		if rec.Code != c.code {
+			t.Errorf("%s: %d, want %d", name, rec.Code, c.code)
+		}
+	}
+	if _, got := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil))); !strings.Contains(got, `"rewind":`+defaultRewind) {
+		t.Errorf("a refused change was stored: %s", got)
 	}
 }
 
 func TestSetGuestAccessValidatesThroughTheAPI(t *testing.T) {
 	h, _ := settingsHandler(t)
 	for body, path := range map[string]string{
-		`{"timeframes":["year","decade"],"heatmap":true,"showMore":true}`:  "/timeframes/1",
-		`{"timeframes":["year","year"],"heatmap":true,"showMore":true}`:    "/timeframes",
-		`{"timeframes":null,"heatmap":true,"showMore":true}`:               "/timeframes",
-		`{"heatmap":true,"showMore":true}`:                                 "/timeframes",
-		`{"timeframes":"all-time","heatmap":true,"showMore":true}`:         "/timeframes",
-		`{"timeframes":["year"],"showMore":true}`:                          "/heatmap",
-		`{"timeframes":["year"],"heatmap":"decade","showMore":true}`:       "/heatmap",
-		`{"timeframes":["year"],"heatmap":null,"showMore":true}`:           "/heatmap",
-		`{"timeframes":["year"],"heatmap":true}`:                           "/showMore",
-		`{"timeframes":["year"],"heatmap":true,"showMore":"decade"}`:       "/showMore",
-		`{"timeframes":["year"],"heatmap":true,"showMore":null}`:           "/showMore",
-		`{"timeframes":["year"],"heatmap":true,"showMore":true,"other":1}`: "",
+		`{"timeframes":["year","decade"],"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:  "/timeframes/1",
+		`{"timeframes":["year","year"],"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:    "/timeframes",
+		`{"timeframes":null,"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:               "/timeframes",
+		`{"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:                                 "/timeframes",
+		`{"timeframes":"all-time","heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:         "/timeframes",
+		`{"timeframes":["year"],"showMore":true,"rewind":` + defaultRewind + `}`:                          "/heatmap",
+		`{"timeframes":["year"],"heatmap":"decade","showMore":true,"rewind":` + defaultRewind + `}`:       "/heatmap",
+		`{"timeframes":["year"],"heatmap":null,"showMore":true,"rewind":` + defaultRewind + `}`:           "/heatmap",
+		`{"timeframes":["year"],"heatmap":true,"rewind":` + defaultRewind + `}`:                           "/showMore",
+		`{"timeframes":["year"],"heatmap":true,"showMore":"decade","rewind":` + defaultRewind + `}`:       "/showMore",
+		`{"timeframes":["year"],"heatmap":true,"showMore":null,"rewind":` + defaultRewind + `}`:           "/showMore",
+		`{"timeframes":["year"],"heatmap":true,"showMore":true,"other":1,"rewind":` + defaultRewind + `}`: "",
+		`{"timeframes":["year"],"heatmap":true,"showMore":true}`:                                          "/rewind",
 	} {
 		code, resp := putGuestAccess(t, h, body)
 		if code != http.StatusBadRequest || !strings.Contains(resp, `"path":"`+path+`"`) || strings.Contains(resp, "decade") {
 			t.Errorf("%s: %d %s, want 400 naming %q without the value", body, code, resp, path)
 		}
 	}
+	for change, path := range map[string]string{ // of the default, one at a time
+		`"allTime":false` + "\n" + `"allTime":null`:                     "/allTime",
+		`"allTime":false,` + "\n":                                       "/allTime",
+		`"singleDays":false,` + "\n":                                    "/singleDays",
+		`"listeningHabits":false` + "\n" + `"listeningHabits":"decade"`: "/listeningHabits",
+		`"year":` + "\n" + `"years":`:                                   "",
+		`"lookback":12` + "\n" + `"lookback":1000`:                      "/month/lookback",
+		`"lookback":12` + "\n" + `"lookback":-1`:                        "/month/lookback",
+		`"lookback":12` + "\n" + `"lookback":1.5`:                       "/month/lookback",
+		`"lookback":12` + "\n" + `"lookback":"decade"`:                  "/month/lookback",
+		`"lookback":12` + "\n" + `"lookback":null`:                      "/month/lookback",
+		`,"lookback":12` + "\n":                                         "/month/lookback",
+		`"unlimited":false}` + "\n" + `"unlimited":false,"decade":1}`:   "/month",
+	} {
+		old, replacement, _ := strings.Cut(change, "\n")
+		body := `{"timeframes":[],"heatmap":true,"showMore":true,"rewind":` + strings.Replace(defaultRewind, old, replacement, 1) + `}`
+		code, resp := putGuestAccess(t, h, body)
+		if code != http.StatusBadRequest || !strings.Contains(resp, `"path":"/rewind`+path+`"`) || strings.Contains(resp, `decade"`) && path != "/month" {
+			t.Errorf("%s: %d %s, want 400 naming /rewind%s without the value", body, code, resp, path)
+		}
+	}
 	_, body := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},`) {
+	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"rewind":`+defaultRewind+`,"showMore":false,"timeframes":["last-30-days","last-365-days","month","year","all-time"]},`) {
 		t.Fatalf("an invalid change was stored: %s", body)
 	}
 }

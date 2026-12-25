@@ -5,6 +5,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api/gen"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/services/timezone"
@@ -49,7 +50,8 @@ func (s strictServer) SetGuestAccess(ctx context.Context, req gen.SetGuestAccess
 	if req.Body == nil { // the validator requires the body; never reached
 		return nil, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "required"}}}
 	}
-	in := settings.GuestAccessInput{Heatmap: &req.Body.Heatmap, ShowMore: &req.Body.ShowMore}
+	rw := rewindIn(req.Body.Rewind)
+	in := settings.GuestAccessInput{Heatmap: &req.Body.Heatmap, ShowMore: &req.Body.ShowMore, Rewind: &rw}
 	if req.Body.Timeframes != nil {
 		in.Timeframes = make([]string, len(req.Body.Timeframes))
 		for i, k := range req.Body.Timeframes {
@@ -64,7 +66,25 @@ func (s strictServer) SetGuestAccess(ctx context.Context, req gen.SetGuestAccess
 }
 
 func guestAccessOut(ga settings.GuestAccess) gen.GuestAccess {
-	return gen.GuestAccess{Timeframes: kindsOut(ga.Timeframes), Heatmap: ga.Heatmap, ShowMore: ga.ShowMore}
+	return gen.GuestAccess{Timeframes: kindsOut(ga.Timeframes), Heatmap: ga.Heatmap, ShowMore: ga.ShowMore, Rewind: rewindOut(ga.Rewind)}
+}
+
+func rewindIn(r gen.GuestRewind) rewind.Access {
+	kind := func(k gen.GuestRewindKind) rewind.KindAccess {
+		return rewind.KindAccess{Enabled: k.Enabled, Reach: rewind.Reach{All: k.Unlimited, Previous: k.Lookback}}
+	}
+	return rewind.Access{
+		Year: kind(r.Year), Month: kind(r.Month), Week: kind(r.Week), AllTime: r.AllTime, SingleDays: r.SingleDays, ListeningHabits: r.ListeningHabits,
+	}
+}
+
+func rewindOut(a rewind.Access) gen.GuestRewind {
+	kind := func(k rewind.KindAccess) gen.GuestRewindKind {
+		return gen.GuestRewindKind{Enabled: k.Enabled, Unlimited: k.All, Lookback: k.Previous}
+	}
+	return gen.GuestRewind{
+		Year: kind(a.Year), Month: kind(a.Month), Week: kind(a.Week), AllTime: a.AllTime, SingleDays: a.SingleDays, ListeningHabits: a.ListeningHabits,
+	}
 }
 
 // kindsOut is a list of timeframe kinds in the API's form; never nil (an empty list is [], not null).

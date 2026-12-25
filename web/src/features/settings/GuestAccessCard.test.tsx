@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { problem, settings } from "../../test/handlers";
+import { guestRewind, problem, settings } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { GuestAccessCard } from "./GuestAccessCard";
@@ -18,8 +18,12 @@ const overview = (name: string) =>
 const rewind = (name: string) => within(group("Rewind periods")).getByRole("checkbox", { name });
 const detail = (name: string) => within(group("Revealing details")).getByRole("checkbox", { name });
 
+const storedRewind = guestRewind({ allTime: true });
+
 const access = (timeframes: string[], heatmap = false, showMore = false) =>
-  settings({ guestAccess: { timeframes: timeframes as never, heatmap, showMore } });
+  settings({
+    guestAccess: { timeframes: timeframes as never, heatmap, showMore, rewind: storedRewind },
+  });
 
 function captureSave() {
   const sent: unknown[] = [];
@@ -97,7 +101,12 @@ describe("GuestAccessCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     expect(await screen.findByText("Guest access saved.")).toBeInTheDocument();
     expect(sent).toEqual([
-      { timeframes: ["last-7-days", "week", "all-time"], heatmap: true, showMore: true },
+      {
+        timeframes: ["last-7-days", "week", "all-time"],
+        heatmap: true,
+        showMore: true,
+        rewind: storedRewind,
+      },
     ]);
   });
 
@@ -168,7 +177,9 @@ describe("GuestAccessCard", () => {
     await userEvent.click(detail("Activity heatmap"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    expect(sent).toEqual([{ timeframes: ["year"], heatmap: false, showMore: false }]);
+    expect(sent).toEqual([
+      { timeframes: ["year"], heatmap: false, showMore: false, rewind: storedRewind },
+    ]);
   });
 
   it("keeps the stored show more when another choice is saved", async () => {
@@ -177,7 +188,9 @@ describe("GuestAccessCard", () => {
     await userEvent.click(detail("Activity heatmap"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    expect(sent).toEqual([{ timeframes: ["year"], heatmap: false, showMore: true }]);
+    expect(sent).toEqual([
+      { timeframes: ["year"], heatmap: false, showMore: true, rewind: storedRewind },
+    ]);
   });
 
   it("says guests see no statistics on the overview when none of its periods is chosen", async () => {
@@ -190,7 +203,9 @@ describe("GuestAccessCard", () => {
     await userEvent.click(rewind("Year"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    expect(sent).toEqual([{ timeframes: [], heatmap: false, showMore: false }]);
+    expect(sent).toEqual([
+      { timeframes: [], heatmap: false, showMore: false, rewind: storedRewind },
+    ]);
   });
 
   it("turns show more on and off", async () => {
@@ -199,7 +214,9 @@ describe("GuestAccessCard", () => {
     await userEvent.click(detail("Show more (top 25)"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    expect(sent).toEqual([{ timeframes: ["year"], heatmap: true, showMore: false }]);
+    expect(sent).toEqual([
+      { timeframes: ["year"], heatmap: true, showMore: false, rewind: storedRewind },
+    ]);
   });
 
   it("shows the admin a failure with its request id", async () => {
