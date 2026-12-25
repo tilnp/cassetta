@@ -46,7 +46,7 @@ func TestTheLeastRecentlyServedGoesFirst(t *testing.T) {
 	if got := stored(t, dir, 17); len(got) != 16 {
 		t.Fatalf("at the cap: %d covers, want all 16", len(got))
 	}
-	c.get(mbidN(0), caaclient.Small) // served again: no longer the oldest
+	c.has(mbidN(0), caaclient.Small) // served again: no longer the oldest
 	c.mustPut(t, mbidN(16), caaclient.Small, picture)
 	if got, want := stored(t, dir, 17), []int{0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}; !slices.Equal(got, want) {
 		t.Errorf("stored %v, want %v: 1 and 2 were served longest ago", got, want)
@@ -153,7 +153,7 @@ func TestACoverServedBeforeItsTurnToGoStays(t *testing.T) {
 	}
 	c.beforeRemove = func(name string) {
 		if name == coverName(mbidN(1), caaclient.Small) {
-			c.get(mbidN(1), caaclient.Small)
+			c.has(mbidN(1), caaclient.Small)
 		}
 	}
 	c.max = int64(8 * len(picture))

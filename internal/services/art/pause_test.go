@@ -145,7 +145,7 @@ func TestStoredCoversDuringAPause(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.pause(time.Hour)
-		if _, ok := f.files.get(mbidA, caaclient.Small); !ok {
+		if _, ok := f.files.has(mbidA, caaclient.Small); !ok {
 			t.Error("a stored cover is gone during a pause")
 		}
 	})
@@ -173,7 +173,7 @@ func TestAFailedCoverIsTriedAgainAfterTenMinutes(t *testing.T) {
 		if !asks(t, f, a, 0) {
 			t.Error("not asked for the failed cover after 10 min")
 		}
-		if _, ok := f.files.get(mbidN(0), caaclient.Small); !ok {
+		if _, ok := f.files.has(mbidN(0), caaclient.Small); !ok {
 			t.Error("the second try stored nothing")
 		}
 	})

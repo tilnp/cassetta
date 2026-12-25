@@ -105,7 +105,7 @@ func TestFetchStoresTheCover(t *testing.T) {
 		if err != nil || !bytes.Equal(got, stubPicture) {
 			t.Fatalf("%d bytes, %v", len(got), err)
 		}
-		if stored, ok := f.files.get(mbidA, caaclient.Small); !ok || !bytes.Equal(stored, stubPicture) {
+		if stored, ok := f.files.has(mbidA, caaclient.Small); !ok || !bytes.Equal(stored, stubPicture) {
 			t.Error("the cover wasn't stored")
 		}
 	})
@@ -190,7 +190,7 @@ func TestARequestWaitsTenSeconds(t *testing.T) {
 			t.Errorf("%v after %v, want errNoneNow after 10 s", err, waited)
 		}
 		time.Sleep(6 * time.Second)
-		if _, ok := f.files.get(mbidA, caaclient.Small); !ok {
+		if _, ok := f.files.has(mbidA, caaclient.Small); !ok {
 			t.Error("the fetch ended with the wait")
 		}
 	})
@@ -210,7 +210,7 @@ func TestACallerWhoLeavesDoesNotEndTheFetch(t *testing.T) {
 			t.Errorf("the caller who left: %v", err)
 		}
 		time.Sleep(3 * time.Second)
-		if _, ok := f.files.get(mbidA, caaclient.Small); !ok || a.requests() != 1 {
+		if _, ok := f.files.has(mbidA, caaclient.Small); !ok || a.requests() != 1 {
 			t.Errorf("stored %v after %d requests, want the cover after one", ok, a.requests())
 		}
 	})

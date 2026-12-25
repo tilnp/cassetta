@@ -1,6 +1,7 @@
 package art
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
@@ -29,7 +30,8 @@ type files struct {
 	mu   sync.Mutex // held while a file is written or removed, so a temporary one found under it is a leftover
 	used int64      // bytes of covers, as last counted plus what was stored since; too high after a deletion by hand
 
-	checking sync.Mutex // held while a stored cover is checked: one at a time
+	slotOnce sync.Once
+	slot     chan struct{} // held while a stored cover is checked: one at a time
 	seenMu   sync.Mutex
 	seen     map[string]checked // by name: what was checked since the start
 
@@ -60,47 +62,87 @@ func coverName(mbid string, size caaclient.Size) string {
 // checked is what came of checking a stored cover. It counts for exactly this content, so a file that changed is checked again;
 // its time says nothing, serving it sets that.
 type checked struct {
-	sum [sha256.Size]byte
-	ok  bool
+	sum     [sha256.Size]byte
+	verdict verdict
 }
+
+// errNotStored means that a cover isn't stored, or not as a picture within the limits.
+var errNotStored = errors.New("art: the cover isn't stored")
 
 // get returns a stored cover and notes that it was served. It is checked the first time and trusted from then on, until the
 // file changes or is removed. One that isn't a picture within the limits (damaged, or put there by something else) counts
-// as not stored and is removed.
-func (c *files) get(mbid string, size caaclient.Size) ([]byte, bool) {
+// as not stored and is removed. The error is errNotStored, or ctx's when it ends while another cover is checked.
+func (c *files) get(ctx context.Context, mbid string, size caaclient.Size) ([]byte, error) {
 	root, err := os.OpenRoot(c.dir)
 	if err != nil {
-		return nil, false
+		return nil, errNotStored
 	}
 	defer func() { _ = root.Close() }()
 	name := coverName(mbid, size)
-	data, err := read(root, name)
-	if err != nil {
-		c.forget(name)
-		return nil, false
+	data, _, seen := c.look(root, name)
+	if seen == unchecked { // read again when it is its turn: a request that waits holds no cover
+		if data, seen, err = c.checkInTurn(ctx, root, name); err != nil {
+			return nil, err
+		}
 	}
-	if !c.trusted(root, name, data) {
-		return nil, false
+	if seen != trusted {
+		return nil, errNotStored
 	}
 	now := c.now()
 	_ = root.Chtimes(name, now, now) // it may have been evicted meanwhile; the cover is in memory
-	return data, true
+	return data, nil
 }
 
-// trusted says whether a stored cover's content is a picture within the limits. Those that wait for the check of the same
-// content take its result.
-func (c *files) trusted(root *os.Root, name string, data []byte) bool {
-	sum := sha256.Sum256(data)
-	if ok, known := c.result(name, sum); known {
-		return ok
+// verdict is what is known of a stored cover's content.
+type verdict int
+
+const (
+	unchecked verdict = iota
+	trusted
+	refused // or there is no file
+)
+
+// look reads a stored cover and says what came of checking this content before.
+func (c *files) look(root *os.Root, name string) (data []byte, sum [sha256.Size]byte, v verdict) {
+	data, err := read(root, name)
+	if err != nil {
+		c.forget(name)
+		return nil, sum, refused
 	}
-	c.checking.Lock()
-	defer c.checking.Unlock()
-	if ok, known := c.result(name, sum); known {
-		return ok
+	sum = sha256.Sum256(data)
+	c.seenMu.Lock()
+	defer c.seenMu.Unlock()
+	if was, found := c.seen[name]; found && was.sum == sum {
+		return data, sum, was.verdict
 	}
-	ok := c.checkJPEG(data) == nil && len(data) <= caaclient.MaxBytes
-	if !ok {
+	return data, sum, unchecked
+}
+
+// checkInTurn checks a stored cover once no other one is being checked, unless that was done meanwhile. The error is ctx's.
+func (c *files) checkInTurn(ctx context.Context, root *os.Root, name string) ([]byte, verdict, error) {
+	c.slotOnce.Do(func() { c.slot = make(chan struct{}, 1) })
+	select {
+	case c.slot <- struct{}{}: // free: ctx doesn't matter
+	default:
+		select {
+		case c.slot <- struct{}{}:
+		case <-ctx.Done():
+			return nil, unchecked, ctx.Err()
+		}
+	}
+	defer func() { <-c.slot }()
+	data, sum, seen := c.look(root, name)
+	if seen == unchecked {
+		seen = c.inspect(root, name, data, sum)
+	}
+	return data, seen, nil
+}
+
+// inspect checks a stored cover's content, notes the result and removes a file that is no cover. The caller has the slot.
+func (c *files) inspect(root *os.Root, name string, data []byte, sum [sha256.Size]byte) verdict {
+	v := trusted
+	if c.checkJPEG(data) != nil || len(data) > caaclient.MaxBytes {
+		v = refused
 		c.discard(root, name, sum)
 	}
 	c.seenMu.Lock()
@@ -108,33 +150,25 @@ func (c *files) trusted(root *os.Root, name string, data []byte) bool {
 	if c.seen == nil {
 		c.seen = map[string]checked{}
 	}
-	c.seen[name] = checked{sum: sum, ok: ok}
-	return ok
+	c.seen[name] = checked{sum: sum, verdict: v}
+	return v
 }
 
 // discard removes a file whose content was refused, unless it has another content by now: a cover may have been stored in its
 // place.
-func (c *files) discard(root *os.Root, name string, refused [sha256.Size]byte) {
+func (c *files) discard(root *os.Root, name string, sum [sha256.Size]byte) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if data, err := read(root, name); err == nil && sha256.Sum256(data) == refused {
+	if data, err := read(root, name); err == nil && sha256.Sum256(data) == sum {
 		_ = root.Remove(name)
 	}
-}
-
-// result is what came of checking this content before, if it was.
-func (c *files) result(name string, sum [sha256.Size]byte) (ok, known bool) {
-	c.seenMu.Lock()
-	defer c.seenMu.Unlock()
-	was, found := c.seen[name]
-	return was.ok, found && was.sum == sum
 }
 
 // forget drops the trust in a cover that is gone. That a content was refused stays: some may still hold it.
 func (c *files) forget(name string) {
 	c.seenMu.Lock()
 	defer c.seenMu.Unlock()
-	if c.seen[name].ok {
+	if c.seen[name].verdict == trusted {
 		delete(c.seen, name)
 	}
 }
@@ -146,7 +180,7 @@ func (c *files) checkJPEG(data []byte) error {
 	return caaclient.CheckJPEG(data)
 }
 
-// read reads a regular file, at most one byte more than a cover may have: then trusted refuses it.
+// read reads a regular file, at most one byte more than a cover may have: then inspect refuses it.
 func read(root *os.Root, name string) ([]byte, error) {
 	if fi, err := root.Lstat(name); err != nil || !fi.Mode().IsRegular() { // opening a pipe would wait
 		return nil, errors.Join(err, fs.ErrInvalid)

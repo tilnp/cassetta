@@ -2,6 +2,7 @@ package art
 
 import (
 	"bytes"
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -27,6 +28,12 @@ func (c *files) mustPut(t *testing.T, mbid string, size caaclient.Size, data []b
 	}
 }
 
+// has is get without a limit to the wait.
+func (c *files) has(mbid string, size caaclient.Size) ([]byte, bool) {
+	data, err := c.get(context.Background(), mbid, size)
+	return data, err == nil
+}
+
 // names lists the directory.
 func names(t *testing.T, dir string) []string {
 	t.Helper()
@@ -43,26 +50,26 @@ func names(t *testing.T, dir string) []string {
 
 func TestFilesRoundTrip(t *testing.T) {
 	c, dir := newFiles(t)
-	if _, ok := c.get(mbidA, caaclient.Small); ok {
+	if _, ok := c.has(mbidA, caaclient.Small); ok {
 		t.Fatal("a cover from a cache that doesn't exist")
 	}
 	small, large := caafake.Picture(mbidA, 250), caafake.Picture(mbidA, 500)
 	c.mustPut(t, mbidA, caaclient.Small, small)
-	if _, ok := c.get(mbidA, caaclient.Large); ok {
+	if _, ok := c.has(mbidA, caaclient.Large); ok {
 		t.Error("the small cover was found as the large one")
 	}
 	c.mustPut(t, mbidA, caaclient.Large, large)
 	for size, want := range map[caaclient.Size][]byte{caaclient.Small: small, caaclient.Large: large} {
-		if got, ok := c.get(mbidA, size); !ok || !bytes.Equal(got, want) {
+		if got, ok := c.has(mbidA, size); !ok || !bytes.Equal(got, want) {
 			t.Errorf("size %d: %d bytes, %v; want the %d stored", size, len(got), ok, len(want))
 		}
 	}
-	if _, ok := c.get(mbidB, caaclient.Small); ok {
+	if _, ok := c.has(mbidB, caaclient.Small); ok {
 		t.Error("another release's cover was found")
 	}
 	other := caafake.Picture(mbidB, 250)
 	c.mustPut(t, mbidA, caaclient.Small, other) // replaces it
-	if got, _ := c.get(mbidA, caaclient.Small); !bytes.Equal(got, other) {
+	if got, _ := c.has(mbidA, caaclient.Small); !bytes.Equal(got, other) {
 		t.Error("a second put didn't replace the cover")
 	}
 	if got := names(t, dir); !slices.Equal(got, []string{mbidA + "-250.jpg", mbidA + "-500.jpg"}) {
@@ -101,7 +108,7 @@ func TestServingSetsTheFilesTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.now = func() time.Time { return testNow.Add(time.Hour) }
-	if _, ok := c.get(mbidA, caaclient.Small); !ok {
+	if _, ok := c.has(mbidA, caaclient.Small); !ok {
 		t.Fatal("the cover is gone")
 	}
 	if got, want := mtime(), testNow.Add(time.Hour); !got.Equal(want) {
@@ -126,7 +133,7 @@ func TestDamagedFilesAreNotCovers(t *testing.T) {
 			if err := os.WriteFile(path, content, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if got, ok := c.get(mbidA, caaclient.Small); ok {
+			if got, ok := c.has(mbidA, caaclient.Small); ok {
 				t.Fatalf("served %d bytes", len(got))
 			}
 			if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -150,12 +157,12 @@ func TestOnlyRegularFilesAreCovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{mbidA, mbidB} {
-		if _, ok := c.get(id, caaclient.Small); ok {
+		if _, ok := c.has(id, caaclient.Small); ok {
 			t.Errorf("%s was served", id)
 		}
 	}
 	c.mustPut(t, mbidB, caaclient.Small, caafake.Picture(mbidB, 250)) // replaces the link, not what it points at
-	if _, ok := c.get(mbidB, caaclient.Small); !ok {
+	if _, ok := c.has(mbidB, caaclient.Small); !ok {
 		t.Error("the cover stored over the link is gone")
 	}
 }
@@ -167,11 +174,11 @@ func TestTheDirectoryMayBeDeleted(t *testing.T) {
 	if err := os.RemoveAll(filepath.Dir(dir)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := c.get(mbidA, caaclient.Small); ok {
+	if _, ok := c.has(mbidA, caaclient.Small); ok {
 		t.Error("a deleted cover was served")
 	}
 	c.mustPut(t, mbidA, caaclient.Small, caafake.Picture(mbidA, 250))
-	if _, ok := c.get(mbidA, caaclient.Small); !ok {
+	if _, ok := c.has(mbidA, caaclient.Small); !ok {
 		t.Error("a cover stored after the directory was deleted is gone")
 	}
 }
@@ -193,7 +200,7 @@ func TestAFailedWriteLeavesNoHalfFile(t *testing.T) {
 	if got := names(t, dir); len(got) != 0 {
 		t.Errorf("files left: %q", got)
 	}
-	if _, ok := c.get(mbidA, caaclient.Small); ok {
+	if _, ok := c.has(mbidA, caaclient.Small); ok {
 		t.Error("a cover that wasn't stored was served")
 	}
 }
@@ -208,7 +215,7 @@ func TestFilesWithoutADirectory(t *testing.T) {
 	if err := c.put(mbidA, caaclient.Small, caafake.Picture(mbidA, 250)); err == nil || strings.Contains(err.Error(), blocked) {
 		t.Errorf("put: %v, want an error that names no path", err)
 	}
-	if _, ok := c.get(mbidA, caaclient.Small); ok {
+	if _, ok := c.has(mbidA, caaclient.Small); ok {
 		t.Error("a cover without a directory")
 	}
 }
