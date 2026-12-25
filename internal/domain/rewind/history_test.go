@@ -142,6 +142,9 @@ func randomListens(r *rand.Rand) (Catalog, []Play) {
 			cat.Credits[c+1] = append(cat.Credits[c+1], int64(a+1))
 		}
 	}
+	for a := int64(100); a < 200; a++ { // heard once or twice
+		cat.Credits[a] = []int64{a}
+	}
 	hide := func(set map[int64]struct{}, n int64) {
 		for id := range n {
 			if r.IntN(6) == 0 {
@@ -165,6 +168,9 @@ func randomListens(r *rand.Rand) (Catalog, []Play) {
 		plays[i] = Play{
 			At: now, Track: 1 + r.Int64N(1+r.Int64N(tracks)), Release: r.Int64N(releases + 1), Credit: 1 + r.Int64N(1+r.Int64N(credits)),
 			DurationMS: r.Int64N(20 * 60_000),
+		}
+		if r.IntN(100) == 0 {
+			plays[i].Credit = 100 + r.Int64N(100)
 		}
 	}
 	return cat, plays
