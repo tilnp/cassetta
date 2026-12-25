@@ -135,7 +135,7 @@ func TestFreshDatabaseIsFull(t *testing.T) {
 			return fresh.AddSyncRun(t.Context(), persistence.SyncRun{AccountID: a.ID, Mode: persistence.SyncFull, Status: persistence.SyncFailed, Error: long})
 		},
 	} {
-		if err := write(); !errors.Is(err, errs.ErrNotEnoughSpace) {
+		if err := fresh.NameFullDisk(write()); !errors.Is(err, errs.ErrNotEnoughSpace) {
 			t.Errorf("%s: %v, want ErrNotEnoughSpace", name, err)
 		}
 	}

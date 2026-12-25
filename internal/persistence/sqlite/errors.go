@@ -27,6 +27,9 @@ func isBusy(err error) bool {
 
 // noSpace adds errs.ErrNotEnoughSpace to an error of SQLite or the system that says the disk is full.
 func noSpace(err error) error {
+	if errors.Is(err, errs.ErrNotEnoughSpace) {
+		return err
+	}
 	var e *sqlite.Error
 	if errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_FULL || errors.Is(err, syscall.ENOSPC) {
 		return errors.Join(err, errs.ErrNotEnoughSpace)

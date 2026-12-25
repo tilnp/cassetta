@@ -30,10 +30,6 @@ func (s *Store) Write(ctx context.Context, fn func(persistence.Tx) error) error 
 
 // write is Write for the store's own methods, which use the concrete Tx.
 func (s *Store) write(ctx context.Context, fn func(*Tx) error) error {
-	return s.writeError(s.transact(ctx, fn))
-}
-
-func (s *Store) transact(ctx context.Context, fn func(*Tx) error) error {
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("sqlite: begin: %w", err)
