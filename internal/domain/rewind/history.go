@@ -26,6 +26,7 @@ type Catalog struct {
 type History struct {
 	Plays       int64
 	First       Play     // the first listen ever; zero without listens
+	Days        []int64  // the days with a listen
 	Artists     []First  // when each artist was first heard, in that order
 	NewDays     []NewDay // the days on which something was heard for the first time
 	Gaps        []Gap    // by the time the artist came back
@@ -157,6 +158,9 @@ func (s *HistoryScan) Add(p Play) {
 	h := &s.h
 	if h.Plays == 0 {
 		h.First = p
+	}
+	if day := timeframe.DayOf(p.At); len(h.Days) == 0 || h.Days[len(h.Days)-1] != day {
+		h.Days = append(h.Days, day)
 	}
 	if h.Plays++; h.Plays == s.nextPlay {
 		h.PlayMarks = append(h.PlayMarks, PlayMark{h.Plays, p.At, p.Track, p.Credit})

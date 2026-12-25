@@ -549,6 +549,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rewind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The periods of Rewind
+         * @description The periods the viewer may open (ADR-0034) and which of them have listens. A guest learns nothing of the others, not even
+         *     that there are listens. No kind is open to a guest: `kinds` is empty.
+         */
+        get: operations["getRewindPeriods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rewind/{period}": {
         parameters: {
             query?: never;
@@ -1018,6 +1039,22 @@ export interface components {
             binge?: components["schemas"]["RewindBinge"];
             session?: components["schemas"]["RewindSession"];
             bookends?: components["schemas"]["RewindBookends"];
+        };
+        RewindPeriods: {
+            /** @description The kinds the viewer may open, in the order of `RewindKind`. */
+            kinds: components["schemas"]["RewindOffer"][];
+        };
+        RewindOffer: {
+            kind: components["schemas"]["RewindKind"];
+            /**
+             * @description The address of the earliest period: as far back as the viewer may go, but not before the one with the first listen. The
+             *     current one without listens.
+             */
+            from: string;
+            /** @description The address of the current period, the last one. */
+            to: string;
+            /** @description The addresses of those from `from` to `to` that have listens, the latest first. */
+            heard: string[];
         };
         RewindPeriod: {
             /** @description As in the path, such as `2025`. */
@@ -2595,6 +2632,28 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getRewindPeriods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The periods. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewindPeriods"];
+                };
+            };
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };
