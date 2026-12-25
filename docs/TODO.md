@@ -122,7 +122,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
       other; a new key works without a restart.
 - [x] 19. The file cache. Tests: round trip; a crash leaves no half file; a deleted or damaged file counts as not cached; serving sets
       the file's time.
-- [ ] 20. The 512 MiB cap. Tests: the least recently served goes first; the size is counted again at startup; leftover temporary files
+- [x] 20. The 512 MiB cap. Tests: the least recently served goes first; the size is counted again at startup; leftover temporary files
       are removed.
 - [ ] 21. A 404 is remembered for 30 days, across restarts. Test with a fake clock.
 - [ ] 22. The fetcher: shared, 4 at once, 2 per second, 10 s, 32 waiting. One test per limit; a caller who leaves doesn't end the fetch.

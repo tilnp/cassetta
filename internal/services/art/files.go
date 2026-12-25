@@ -7,7 +7,10 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -19,10 +22,17 @@ import (
 // last served. Names are made from an MBID that mbid.Valid accepts and a size, never from a request.
 type files struct {
 	dir string
+	max int64 // bytes of covers; 0: no limit
 	now func() time.Time
+
+	mu   sync.Mutex // held while a file is written or removed, so a temporary one found under it is a leftover
+	used int64      // bytes of covers, as last counted plus what was stored since; too high after a deletion by hand
 
 	afterWrite func(name string) error // tests: called before a written file gets its name
 }
+
+// maxFiles caps the stored covers (ADR-0022).
+const maxFiles = 512 << 20
 
 // tempPrefix starts the names of files still being written.
 const tempPrefix = "tmp-"
@@ -74,6 +84,8 @@ func read(root *os.Root, name string) ([]byte, error) {
 // put stores a cover that CheckJPEG accepted. It is written under another name first, so a crash leaves no half cover. The
 // error names no file.
 func (c *files) put(mbid string, size caaclient.Size, data []byte) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if err := os.MkdirAll(c.dir, 0o700); err != nil {
 		return cacheError("make the directory", err)
 	}
@@ -82,16 +94,80 @@ func (c *files) put(mbid string, size caaclient.Size, data []byte) error {
 		return cacheError("open the directory", err)
 	}
 	defer func() { _ = root.Close() }()
-	temp := tempPrefix + rand.Text()
+	temp, name, replaced := tempPrefix+rand.Text(), coverName(mbid, size), int64(0)
+	if fi, err := root.Lstat(name); err == nil && fi.Mode().IsRegular() {
+		replaced = fi.Size()
+	}
 	if err := c.write(root, temp, data); err != nil {
 		_ = root.Remove(temp)
 		return cacheError("write", err)
 	}
-	if err := root.Rename(temp, coverName(mbid, size)); err != nil {
+	if err := root.Rename(temp, name); err != nil {
 		_ = root.Remove(temp)
 		return cacheError("rename", err)
 	}
+	if c.used += int64(len(data)) - replaced; c.max > 0 && c.used > c.max {
+		c.sweep(root)
+	}
 	return nil
+}
+
+// cleanUp counts the stored covers and removes what a crash left half written. serve calls it before the first request.
+func (c *files) cleanUp() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	root, err := os.OpenRoot(c.dir)
+	if err != nil {
+		return // nothing stored yet
+	}
+	defer func() { _ = root.Close() }()
+	c.sweep(root)
+}
+
+// sweep counts the covers again and, over the cap, removes the ones served longest ago, down to 1/16 under it. One from the
+// future (the clock was set back) counts as the oldest: nobody knows when it was served. The caller holds mu.
+func (c *files) sweep(root *os.Root) {
+	type cover struct {
+		name   string
+		size   int64
+		served time.Time
+	}
+	var covers []cover
+	c.used = 0
+	now := c.now()
+	_ = fs.WalkDir(root.FS(), ".", func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case path == ".":
+			return err
+		case d.IsDir():
+			return fs.SkipDir // not ours
+		case strings.HasPrefix(path, tempPrefix):
+			_ = root.Remove(path)
+			return nil
+		case !strings.HasSuffix(path, ".jpg"):
+			return nil
+		}
+		if fi, err := d.Info(); err == nil {
+			f := cover{name: path, size: fi.Size(), served: fi.ModTime()}
+			if f.served.After(now) {
+				f.served = time.Time{}
+			}
+			covers, c.used = append(covers, f), c.used+f.size
+		}
+		return nil
+	})
+	if c.max <= 0 || c.used <= c.max {
+		return
+	}
+	slices.SortFunc(covers, func(a, b cover) int { return a.served.Compare(b.served) })
+	for _, f := range covers {
+		if c.used <= c.max-c.max/16 {
+			return
+		}
+		if root.Remove(f.name) == nil {
+			c.used -= f.size
+		}
+	}
 }
 
 func (c *files) write(root *os.Root, name string, data []byte) error {

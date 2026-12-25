@@ -55,7 +55,10 @@ func newFixture(t *testing.T) *fixture {
 	log := &bytes.Buffer{}
 	return &fixture{
 		t: t, store: store, db: db, log: log, acct: a.ID,
-		svc: NewService(store, Options{Logger: slog.New(slog.NewJSONHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug}))}),
+		svc: NewService(store, Options{
+			Logger: slog.New(slog.NewJSONHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug})),
+			Dir:    filepath.Join(t.TempDir(), "art"), Now: func() time.Time { return testNow },
+		}),
 	}
 }
 
