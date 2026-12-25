@@ -47,7 +47,8 @@ func NewService(store Store, o Options) *Service {
 	}
 }
 
-// Close ends the running fetches and waits for them.
+// Close answers the requests that wait for a cover (errs.ErrUnavailable), ends the running fetches and waits for them. Stored
+// covers are still served.
 func (s *Service) Close() { s.fetcher.close() }
 
 // CleanUp removes what a crash left of the stored covers and counts them. Call it before the first request.
