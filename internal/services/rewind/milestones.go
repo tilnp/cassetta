@@ -62,6 +62,9 @@ func (d *data) describeListens(ctx context.Context, tx persistence.RewindTx, r p
 	for _, p := range d.playMarks {
 		listens = append(listens, heard{p.Track, p.Credit})
 	}
+	if d.facts.Plays > 0 {
+		listens = append(listens, heard{d.facts.First.Track, d.facts.First.Credit}, heard{d.facts.Last.Track, d.facts.Last.Credit})
+	}
 	var tracks, artists []int64
 	for _, h := range listens {
 		tracks = append(tracks, h.track)
