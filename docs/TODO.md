@@ -113,7 +113,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 - [x] 14. `cassetta check`: a track's or an artist's cover comes from a shown album; IDs are canonical. One broken database per invariant.
 - [x] 15. The charts carry the cover's MBID internally. Tests: per list; none when its album or album artist is hidden; the cached
       entry stays role-free.
-- [ ] 16. `make bench`: the recompute at 1M listens, the import floor, the charts' p95. The numbers go into ADR-0013.
+- [x] 16. `make bench`: the recompute at 1M listens, the import floor, the charts' p95. The numbers go into ADR-0013.
 
 **C. Serving covers** (`services/art`)
 

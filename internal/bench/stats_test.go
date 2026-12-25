@@ -21,6 +21,7 @@ import (
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/importexport"
 	"github.com/tilnp/cassetta/internal/services/ingest"
 	"github.com/tilnp/cassetta/internal/services/period"
@@ -48,7 +49,9 @@ func TestBenchStats(t *testing.T) {
 	var batch []listen.Raw
 	inserted := 0
 	timed(t, "ingesting 1M synthetic listens", func() error {
-		for l := range synth.M0(1).Listen {
+		cfg := synth.M0(1)
+		cfg.Covers = synth.RealCovers
+		for l := range cfg.Listen {
 			if batch = append(batch, l); len(batch) == batchSize {
 				inserted += ingestBatch(ctx, t, svc, batch)
 				batch = nil
@@ -58,6 +61,9 @@ func TestBenchStats(t *testing.T) {
 			inserted += ingestBatch(ctx, t, svc, batch)
 		}
 		return nil
+	})
+	timed(t, "computing the covers, which the charts carry", func() error {
+		return art.NewService(store, art.Options{Logger: slog.New(slog.DiscardHandler)}).Recompute(ctx)
 	})
 	timed(t, "ANALYZE", func() error { return store.AfterBulkWrite(ctx, persistence.BulkImport) })
 	t.Logf("%d listens", inserted)
@@ -76,7 +82,7 @@ func TestBenchStatsExport(t *testing.T) {
 	store, acct := benchDB(t)
 	logger := slog.New(slog.DiscardHandler)
 	imp := importexport.NewService(store, ingest.NewService(store, logger), joblock.New(t.TempDir()),
-		importexport.Options{TmpDir: t.TempDir(), Logger: logger})
+		importexport.Options{TmpDir: t.TempDir(), Logger: logger, Covers: art.NewService(store, art.Options{Logger: logger})})
 	defer imp.Close()
 	f, err := os.Open(path) //nolint:gosec // the operator's own file, named by the environment
 	if err != nil {

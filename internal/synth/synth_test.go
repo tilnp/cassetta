@@ -2,6 +2,7 @@ package synth
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -90,9 +91,43 @@ func TestShape(t *testing.T) {
 	}
 }
 
+// TestCovers: with Covers, most mapped listens of a release name its cover, some releases' listens name two, and nothing
+// else about the listens changes.
+func TestCovers(t *testing.T) {
+	c := small(1)
+	plain := dump(c)
+	c.Covers = RealCovers
+	named, perRelease := 0, map[string]map[string]bool{}
+	var without []string
+	for l := range c.Listen {
+		if id := l.Mapping.CAAReleaseMBID; id != "" {
+			if named++; l.ReleaseName == "" || l.Mapping.RecordingMBID == "" {
+				t.Fatalf("a cover on a listen without a release or without a mapping: %+v", l)
+			}
+			if perRelease[l.ReleaseName] == nil {
+				perRelease[l.ReleaseName] = map[string]bool{}
+			}
+			perRelease[l.ReleaseName][id] = true
+		}
+		l.Mapping.CAAReleaseMBID = ""
+		without = append(without, fmt.Sprintf("%+v", l))
+	}
+	if share := float64(named) / float64(c.Listens); share < 0.4 || share > 0.8 {
+		t.Errorf("%.0f %% of listens name a cover, want about 60 %%", share*100)
+	}
+	if !slices.ContainsFunc(slices.Collect(maps.Values(perRelease)), func(ids map[string]bool) bool { return len(ids) > 1 }) {
+		t.Error("no release's listens name different covers: nothing to choose from")
+	}
+	if !slices.Equal(plain, without) {
+		t.Error("the covers changed something else about the listens")
+	}
+}
+
 func TestMBIDsAreCanonical(t *testing.T) {
-	for l := range small(3).Listen {
-		for _, id := range append([]string{l.ReleaseGroupMBID, l.Mapping.RecordingMBID}, l.Mapping.ArtistMBIDs...) {
+	c := small(3)
+	c.Covers = RealCovers
+	for l := range c.Listen {
+		for _, id := range append([]string{l.ReleaseGroupMBID, l.Mapping.RecordingMBID, l.Mapping.CAAReleaseMBID}, l.Mapping.ArtistMBIDs...) {
 			if id != "" && !canonical(id) {
 				t.Fatalf("MBID %q isn't a lowercase UUID", id)
 			}

@@ -1,5 +1,5 @@
 // Package synth generates seeded synthetic listens shaped like the M0 benchmark (ADR-0013): Zipf popularity over
-// tracks, about 30 % multi-artist credits, releases (some compilations) and MBIDs, years denser towards the present.
+// tracks, about 30 % multi-artist credits, releases (some compilations), covers and MBIDs, years denser towards the present.
 // For benchmarks, tests and the docs' screenshots (Demo): the same Config always gives the same listens.
 package synth
 
@@ -29,6 +29,9 @@ type Config struct {
 	// Variants is the share of listens that spell their artists, track and release in another case ("ARTIST 1"): the
 	// same entities, whose display names must be recounted. The listens are otherwise the same with any share.
 	Variants float64
+	// Covers is the share of releases whose mapped listens name a cover (RealCovers: as in a real export). The listens
+	// are otherwise the same with any share.
+	Covers float64
 	// Demo gives invented names and a daily rhythm (Demo). Variants has no effect on such names.
 	Demo bool
 }
@@ -52,6 +55,7 @@ type credit struct {
 
 type release struct {
 	name, albumArtist, mbid string
+	covers                  []string // the MBIDs its mapped listens name as the release with a cover: none, one or two
 }
 
 type track struct {
@@ -64,6 +68,16 @@ type track struct {
 
 // mappedShare is the share of a mapped track's listens that carry LB's mapping.
 const mappedShare = 0.9
+
+// RealCovers is the share of releases with a cover that makes about 60 % of all listens name one, as in a real export.
+const RealCovers = 0.87
+
+// Of the releases with a cover, the share whose listens name two editions, and the share of their listens that name the
+// second.
+const (
+	editionsShare      = 0.2
+	secondEditionShare = 0.3
+)
 
 type catalog struct {
 	artists  []artist
@@ -78,6 +92,8 @@ func (c Config) Listen(yield func(listen.Raw) bool) {
 	cat := c.catalog(r)
 	popular := newZipf(r, 1.07, len(cat.tracks))
 	spelling := rand.New(rand.NewSource(c.Seed + 1)) //nolint:gosec // test data, not security
+	art := rand.New(rand.NewSource(c.Seed + 3))      //nolint:gosec // test data, not security
+	cat.addCovers(art, c.Covers)
 	from, span := c.From.Unix(), float64(c.To.Unix()-c.From.Unix())
 	step := 1 / float64(c.Listens)
 	var daily rhythm
@@ -108,6 +124,9 @@ func (c Config) Listen(yield func(listen.Raw) bool) {
 				l.Mapping.ArtistMBIDs = append(l.Mapping.ArtistMBIDs, cat.artists[a].mbid)
 				l.Mapping.MBArtists = append(l.Mapping.MBArtists,
 					credits.MBArtist{CreditName: cat.artists[a].name, MBID: cat.artists[a].mbid})
+			}
+			if t.release >= 0 {
+				l.Mapping.CAAReleaseMBID = cat.releases[t.release].cover(art)
 			}
 		}
 		if spelling.Float64() < c.Variants {
@@ -219,6 +238,31 @@ func (c Config) catalog(r *rand.Rand) catalog {
 		cat.tracks = append(cat.tracks, t)
 	}
 	return cat
+}
+
+// addCovers gives a share of the releases a cover, from a stream of its own: the rest of the catalog doesn't depend on it.
+func (cat *catalog) addCovers(r *rand.Rand, share float64) {
+	for i := range cat.releases {
+		if r.Float64() >= share {
+			continue
+		}
+		cat.releases[i].covers = []string{mbid(r)}
+		if r.Float64() < editionsShare {
+			cat.releases[i].covers = append(cat.releases[i].covers, mbid(r))
+		}
+	}
+}
+
+// cover is the MBID one listen names, "" without a cover.
+func (rel release) cover(r *rand.Rand) string {
+	switch {
+	case len(rel.covers) == 0:
+		return ""
+	case len(rel.covers) > 1 && r.Float64() < secondEditionShare:
+		return rel.covers[1]
+	default:
+		return rel.covers[0]
+	}
 }
 
 // mbid is a random canonical (lowercase, version 4) UUID.
