@@ -157,10 +157,10 @@ func (f *fixture) hide(table, name string) {
 	f.change(fmt.Sprintf("UPDATE %s SET visibility = 1 WHERE %s = '%s'", table, col, name))
 }
 
-// exclude marks listens excluded by hand (bit 1) by their track title.
-func (f *fixture) exclude(title string) {
+// excludeGone excludes the listens of the tracks called "Gone" by hand (bit 1).
+func (f *fixture) excludeGone() {
 	f.t.Helper()
-	f.change(fmt.Sprintf("UPDATE listens SET excluded = 1 WHERE track_name = '%s'", title))
+	f.change("UPDATE listens SET excluded = 1 WHERE track_name = 'Gone'")
 }
 
 func admin(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }

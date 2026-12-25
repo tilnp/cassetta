@@ -51,6 +51,7 @@ type Rewind struct {
 	CoverWall   []Entry // albums with a cover, the most played first; without numbers in the API
 	Discoveries *Discoveries
 	Comebacks   []Comeback
+	Breakdown   *Breakdown
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -87,7 +88,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(),
 	}
 }
 
@@ -118,6 +119,7 @@ func (s span) key(account int64) stats.Key {
 // data is what a period's cards are made of, the same for everyone who may open it: it names no hidden entity, except where a
 // field says so, and nobody modifies it.
 type data struct {
+	span  span // of the facts
 	facts *rewind.Facts
 	prev  *rewind.Facts // of the days it is compared with; nil without a comparison
 
@@ -258,7 +260,7 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 	if err != nil {
 		return nil, err
 	}
-	d := &data{}
+	d := &data{span: sp}
 	for _, list := range []struct {
 		read    func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error)
 		limit   int
@@ -304,8 +306,15 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	for _, g := range d.gaps {
 		artists = append(artists, g.Artist)
 	}
+	var tracks []int64
+	if d.span.kind == timeframe.Year { // the track of each month
+		for _, b := range d.facts.Buckets {
+			tracks = append(tracks, b.Track)
+		}
+	}
+	tracks = slices.DeleteFunc(tracks, func(id int64) bool { return id == 0 })
 	d.about = map[persistence.Kind]map[int64]Entry{}
-	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists} {
+	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists, persistence.KindTrack: tracks} {
 		slices.Sort(ids)
 		if d.about[kind], err = tx.Describe(ctx, kind, r, slices.Compact(ids)); err != nil {
 			return err
@@ -340,6 +349,16 @@ func (d *data) artist(a rewind.Ranked) Entry {
 	e := d.about[persistence.KindArtist][a.ID]
 	e.Plays = a.Plays
 	return e
+}
+
+// track is a track a card names, with its plays there, as the viewer sees it; nil for none.
+func (v view) track(id, plays int64) *Entry {
+	if id == 0 {
+		return nil
+	}
+	e := v.about[persistence.KindTrack][id]
+	e.Plays = plays
+	return &v.shown([]Entry{e}, stats.UntitledTrack, 1)[0]
 }
 
 // within are the parts of a history that lie in the span; at is an element's time, by which they are in order.
