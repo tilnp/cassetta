@@ -58,6 +58,13 @@ func postExport(t *testing.T, url, cookie string, data []byte) reply {
 	req.Header.Set("Content-Type", "application/zip")
 	req.Header.Set("X-Cassetta-CSRF", "1")
 	req.Header.Set("Cookie", cookie)
+	status, header, b := do(t, req)
+	return reply{status: status, body: strings.TrimSpace(string(b)), header: header}
+}
+
+// do sends a request and reads the whole answer.
+func do(t *testing.T, req *http.Request) (status int, header http.Header, body []byte) {
+	t.Helper()
 	resp, err := (&http.Client{Transport: &http.Transport{}, Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +74,7 @@ func postExport(t *testing.T, url, cookie string, data []byte) reply {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return reply{status: resp.StatusCode, body: strings.TrimSpace(string(b)), header: resp.Header}
+	return resp.StatusCode, resp.Header, b
 }
 
 // importJob is the part of an import the test reads.
@@ -289,10 +296,12 @@ func TestServeAnswersALockWaitAtShutdown(t *testing.T) {
 func TestServeAnswersAnUploadAtShutdown(t *testing.T) {
 	for _, c := range []struct {
 		name  string
+		path  string
 		pause time.Duration // between two bytes of the upload
 	}{
-		{"stalled", time.Hour},
-		{"trickling", 20 * time.Millisecond},
+		{"stalled", "/api/imports", time.Hour},
+		{"trickling", "/api/imports", 20 * time.Millisecond},
+		{"a backup", "/api/restore?confirmReplace=true", time.Hour},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			setServeEnv(t)
@@ -317,8 +326,8 @@ func TestServeAnswersAnUploadAtShutdown(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = conn.Close() }()
-			if _, err := fmt.Fprintf(conn, "POST /api/imports HTTP/1.1\r\nHost: %s\r\nContent-Type: application/zip\r\n"+
-				"X-Cassetta-CSRF: 1\r\nCookie: %s\r\nContent-Length: 1000000\r\n\r\nPK\x03\x04", addr, cookie); err != nil {
+			if _, err := fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: %s\r\nContent-Type: application/zip\r\n"+
+				"X-Cassetta-CSRF: 1\r\nCookie: %s\r\nContent-Length: 1000000\r\n\r\nPK\x03\x04", c.path, addr, cookie); err != nil {
 				t.Fatal(err)
 			}
 			done := make(chan struct{})
