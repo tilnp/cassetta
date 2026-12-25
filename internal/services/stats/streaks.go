@@ -35,7 +35,7 @@ type Streaks struct {
 // Any other error of that check fails closed. It also counts the days with plays and the average daily plays
 // (averageDays), for every caller.
 func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
-	return answer(ctx, s, func(ctx context.Context) (Streaks, error) { return s.readStreaks(ctx, q) })
+	return answer(ctx, s.results, func(ctx context.Context) (Streaks, error) { return s.readStreaks(ctx, q) })
 }
 
 func (s *Service) readStreaks(ctx context.Context, q Query) (Streaks, error) {
