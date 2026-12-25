@@ -20,7 +20,9 @@ export, keeps up with new listens and shows what you listened to, in any period.
 - **Songs, not database rows.** The single and the album version of a song count as one track, and a song by two artists counts for both.
 - **Public or private.** Anyone with the address can be a guest. You choose which periods guests see, whether they see the heatmap, or that they
   see nothing. The server enforces it.
-- **Small.** One container and one SQLite file, for one ListenBrainz user. It connects to ListenBrainz and nothing else.
+- **With covers.** Album covers come from the [Cover Art Archive](https://coverartarchive.org) through your server, so visitors' browsers never
+  contact it. One switch turns them off.
+- **Small.** One container and one SQLite file, for one ListenBrainz user. It connects to ListenBrainz and the Cover Art Archive, and nothing else.
 
 | Top tracks | Guest access | On a phone |
 |---|---|---|
@@ -28,7 +30,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
 
 The screenshots show made-up listens.
 
-**Planned next:** cover art, backups, a yearly (or any other period's) Rewind, search, and editing: merging, renaming and hiding artists, albums and
+**Planned next:** backups, a yearly (or any other period's) Rewind, search, and editing: merging, renaming and hiding artists, albums and
 tracks. [docs/TODO.md](docs/TODO.md) has the details.
 
 ## Quick start

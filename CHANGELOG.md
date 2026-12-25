@@ -5,6 +5,19 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Album covers in the top lists, from the Cover Art Archive. **After the update your server also connects to `coverartarchive.org` and `archive.org`**, and
+  uses up to 512 MiB in `/data/cache/art`. Visitors' browsers never contact the archive. Settings › Cover art turns covers off
+  ([what is sent](docs/usage.md#cover-art)).
+- `cassetta rotate-art-key` makes every address of a cover given out so far invalid.
+- The API's top lists have the addresses of each entry's cover, and `GET /api/art/{kind}/{id}` answers them.
+
+### Changed
+
+- The database's schema changes with this version. [Copy the database first](docs/deploy.md#upgrading): the version before can't use it afterwards. Covers of
+  the listens you have appear without a new import.
+
 ## [0.1.0] - 2026-12-24
 
 The first release.

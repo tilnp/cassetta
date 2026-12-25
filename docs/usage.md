@@ -7,6 +7,7 @@ What Cassetta does with your listens, and how to do the same things through its 
 - [Importing a ListenBrainz export](#importing-a-listenbrainz-export)
 - [Syncing with ListenBrainz](#syncing-with-listenbrainz)
 - [What the statistics count](#what-the-statistics-count)
+- [Cover art](#cover-art)
 - [What guests see](#what-guests-see)
 - [The API](#the-api)
 
@@ -63,7 +64,7 @@ is normal (`lbBehind`), because that count can lag by days.
 ListenBrainz asks its clients not to page through whole histories, so a full sync is never scheduled. Run it rarely. Syncs
 started by hand are limited to 5, then one every 10 minutes.
 
-A failed sync never makes the server unready. Cassetta only ever connects to `api.listenbrainz.org`, over HTTPS
+A failed sync never makes the server unready. Syncs only ever connect to `api.listenbrainz.org`, over HTTPS
 ([ADR-0017](adr/0017-sync.md), [ADR-0020](adr/0020-security-baseline.md)).
 
 ## What the statistics count
@@ -83,6 +84,20 @@ A failed sync never makes the server unready. Cassetta only ever connects to `ap
 lists, but its plays still count in the totals. An excluded listen counts nowhere. The pages to hide and exclude things come
 with the editing features; until then nothing is hidden or excluded.
 
+## Cover art
+
+The top lists show album covers from the [Cover Art Archive](https://coverartarchive.org), for the releases ListenBrainz has matched your listens to.
+
+- **An album** has the cover most of its listens name. **A track** has the cover of its most-played album that has one, **an artist** that of their own most-played
+  such album, counted over your whole history. What has no cover shows its initials.
+- **Covers come in as they are first shown,** two a second at most. So the first visit to a list can show initials for some entries. The
+  next time the list refreshes, they have their covers.
+- **If the archive can't be reached,** stored covers are still shown, and the others show initials until it is back.
+
+When a cover is first needed, your server asks the archive for it by the release's MusicBrainz ID, and tells it Cassetta's name and version. It sends
+nothing else, and visitors' browsers never contact the archive. **Settings › Cover art** turns covers off: then nothing is sent, and everyone
+sees initials ([ADR-0022](adr/0022-cover-art.md)).
+
 ## What guests see
 
 Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, and through the API also the periods meant
@@ -97,7 +112,8 @@ for Rewind, which has no page yet. **Settings › Guest access** decides how muc
 | Entries per top list | 10. "Show more" raises it to 25 |
 
 The server enforces these rules, not only the pages. Guests never see a hidden artist, also not in a credit or in a "feat." part
-of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release".
+of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release". The cover of
+a hidden album, or of a hidden artist's album, is never sent to a guest; a name printed on another cover is a [known limit](../SECURITY.md#known-limits).
 
 Turning off Day doesn't make single days secret: they can be worked out by comparing other periods. This is a
 [known limit](../SECURITY.md#known-limits).
@@ -150,6 +166,9 @@ and `streaks`. Each takes a timeframe:
 ```bash
 curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2025&limit=10'
 ```
+
+Each entry of a top list has a `cover`: the addresses of a `small` (250 pixels) and a `large` one (500), to load as they are, or `null`. They are signed
+and can't be made up. An address answers 404 when there is no cover to show right now.
 
 Without a session this is a guest's request: a period guests may not use answers 403. `GET /api/viewer` says what the caller
 may use.

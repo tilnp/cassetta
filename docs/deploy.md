@@ -8,6 +8,7 @@ One Docker image, one volume, no other service. This page is for the person who 
 - [Compose, behind Nginx Proxy Manager](#compose-behind-nginx-proxy-manager)
 - [Another reverse proxy](#another-reverse-proxy)
 - [Settings](#settings)
+- [Cover art](#cover-art)
 - [Health checks](#health-checks)
 - [Backups](#backups)
 - [Upgrading](#upgrading)
@@ -256,7 +257,7 @@ Trust the gateway only while the port is published on 127.0.0.1, as above. Other
 ## Settings
 
 Cassetta reads these environment variables when it starts. An empty value means the default. An invalid one stops it, with a message
-that names the variable and never its value. What you change while it runs (timezone, schedule, guest access) is in the web app's settings.
+that names the variable and never its value. What you change while it runs (timezone, schedule, guest access, cover art) is in the web app's settings.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -267,7 +268,7 @@ that names the variable and never its value. What you change while it runs (time
 | `CASSETTA_TRUSTED_PROXIES` | (none) | Comma-separated CIDRs of reverse proxies whose `X-Forwarded-For` names the client (for the sign-in wait); an IPv4 network in its IPv4 form (`10.0.0.0/8`), an IPv4-mapped one (`::ffff:10.0.0.0/104`) is refused |
 | `CASSETTA_SECURE_COOKIES` | `true` | `false` only for plain HTTP on a trusted network (the session cookie loses `Secure` and its `__Host-` prefix; no HSTS) |
 | `CASSETTA_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
-| `CASSETTA_CONTACT` | (none) | Your email address or an http(s) URL, sent to ListenBrainz in the User-Agent (`cassetta/<version> (<contact>)`) so it can reach you about your requests; never logged. Unset: `cassetta/<version>` |
+| `CASSETTA_CONTACT` | (none) | Your email address or an http(s) URL, sent to ListenBrainz in the User-Agent (`cassetta/<version> (<contact>)`) so it can reach you about your requests; never sent to the Cover Art Archive, never logged. Unset: `cassetta/<version>` |
 | `SQLITE_TMPDIR` | `/data` in the image, else the system's | Where SQLite puts the temp files of large sorts (deleted at once); a very large import needs about as much space there as the database |
 
 Each variable can also come from a file, for example a Docker secret: add `_FILE` to the name and give the file's path. This doesn't apply
@@ -282,6 +283,23 @@ follows a `$`: write each `$` as `$$` in `compose.yaml`, or put the hash in a fi
 **Sessions** last 30 days, or until 7 days pass without a request. After 5 failed sign-ins from one address, each further attempt has to
 wait: 1 second at first, then twice as long each time, up to 15 minutes. There is no lockout.
 
+## Cover art
+
+Album covers come from the Cover Art Archive ([what is sent](usage.md#cover-art)). Settings › Cover art turns them off.
+
+- **Outgoing connections.** Cassetta connects over HTTPS (port 443) to `api.listenbrainz.org`, and for covers to `coverartarchive.org`, `archive.org` and
+  subdomains of `archive.org`, whose names change. If a firewall blocks the last three, everything else works, and entries show initials.
+  Cassetta doesn't use a proxy for outgoing connections.
+- **Disk space.** Covers are stored in `/data/cache/art`, at most 512 MiB. The ones not shown for the longest time go first. You can delete the
+  directory at any time, also while Cassetta runs, and leave it out of a backup: covers are fetched again.
+- **A cover that changed at the archive** for the same release is fetched again only after its file is gone. Delete the directory to get it now.
+- **The addresses of covers are signed,** so nobody can ask for others than the lists show. To make every address given out so far invalid, for example after
+  the database got into other hands, make a new key. Cassetta can keep running; open pages show the covers again after their next refresh:
+
+  ```bash
+  docker exec cassetta /cassetta rotate-art-key
+  ```
+
 ## Health checks
 
 | Check | Healthy means |
@@ -290,7 +308,8 @@ wait: 1 second at first, then twice as long each time, up to 15 minutes. There i
 | `GET /readyz` | The database answers, its schema fits this version, and the work at startup is done. 503 until then. |
 | `docker ps` | The image asks `/readyz` by itself and shows `healthy`. |
 
-Both addresses need no sign-in, so a monitor such as Uptime Kuma can use them. ListenBrainz being down never makes Cassetta unhealthy.
+Both addresses need no sign-in, so a monitor such as Uptime Kuma can use them. ListenBrainz or the Cover Art Archive being down never makes Cassetta
+unhealthy.
 
 To check the database itself, run this. It only reads, and exits with 1 if something is wrong:
 
@@ -303,7 +322,7 @@ docker exec cassetta /cassetta check
 Cassetta can't make backups itself yet; that is planned. Until then, copy the database **with Cassetta stopped**: `docker stop cassetta`, step 2 of
 [Upgrading](#upgrading), then `docker start cassetta`. A copy made while it runs can be useless.
 
-The copy holds everything: your listens, settings and sessions. Keep it as private as the server. To put one back, follow steps 2 to 4
+The copy holds everything but the stored covers, which are fetched again: your listens, settings and sessions. Keep it as private as the server. To put one back, follow steps 2 to 4
 of [Going back to an older version](#going-back-to-an-older-version), with Cassetta stopped and removed. This also works on a new server, whose volume is
 still empty. In step 3, start the version the copy is from or a newer one.
 

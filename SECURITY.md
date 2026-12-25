@@ -21,13 +21,14 @@ In scope is whatever lets somebody get more than they should have, for example:
 - an artist the admin has hidden shows up for a guest
 - a crafted export, request or ListenBrainz answer runs code, reads or writes files, or takes the server down
 - a secret, a password or personal data ends up in a log or an error message
-- Cassetta can be made to connect to anything but ListenBrainz
+- Cassetta can be made to connect to anything but ListenBrainz and the Cover Art Archive (`coverartarchive.org`, `archive.org` and its subdomains)
+- a cover, or anything else that is stored, is run or shown as something other than a picture
 
 Out of scope: what the admin can do to their own server, a proxy or host that is set up against [docs/deploy.md](docs/deploy.md), plain HTTP after turning
 off secure cookies, floods that a rate limit at the proxy stops, and scanner reports without a way to exploit them.
 
-How Cassetta protects itself is in [ADR-0015](docs/adr/0015-auth-and-roles.md) (sign-in), [ADR-0018](docs/adr/0018-file-import-safety.md) (uploads) and
-[ADR-0020](docs/adr/0020-security-baseline.md) (everything else).
+How Cassetta protects itself is in [ADR-0015](docs/adr/0015-auth-and-roles.md) (sign-in), [ADR-0018](docs/adr/0018-file-import-safety.md) (uploads),
+[ADR-0022](docs/adr/0022-cover-art.md) (covers) and [ADR-0020](docs/adr/0020-security-baseline.md) (everything else).
 
 ## Known limits
 
@@ -38,6 +39,9 @@ These are decisions, not oversights. A report about one of them is welcome if it
 - **Guests can work out when your history begins,** from the average daily plays of all time ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)).
 - **Hiding an artist is best effort for malformed titles.** The usual ways to write "feat." are recognised everywhere; a broken one can leave the name in a
   title ([ADR-0010](docs/adr/0010-folding-and-title-keys.md)).
+- **A visible cover can name a hidden artist,** if the name is printed on it. The cover of a hidden album, or of an album by a hidden artist, is never sent to a
+  guest ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)).
+- **A browser keeps a cover for up to a day,** also when its album is hidden meanwhile ([ADR-0022](docs/adr/0022-cover-art.md)).
 - **All sign-ins share one queue** for checking passwords. A flood of them can delay the admin's own sign-in, never a session that exists.
   [Limit sign-ins at the proxy](docs/deploy.md#limit-sign-in-attempts-at-the-proxy) ([ADR-0015](docs/adr/0015-auth-and-roles.md)).
 - **The sign-in limiter's memory is bounded.** It keeps track of a limited number of clients, and forgets each one after a day
