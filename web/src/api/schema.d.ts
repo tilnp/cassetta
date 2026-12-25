@@ -493,8 +493,8 @@ export interface paths {
          *     kind, the id and the cover, so an entity whose cover changes gets another address. The signature is no permission: a
          *     guest gets a 404 for whatever is hidden from them, however they got the address (ADR-0012).
          *
-         *     404 is every "no cover now": a wrong signature, an entity without a cover or hidden from guests, covers switched off,
-         *     the archive busy or down. A cover that isn't stored yet is fetched, which takes up to 10 seconds. 503 only when the
+         *     404 is every "no cover now": a wrong signature, an entity without a cover or hidden from guests, a guest while no
+         *     timeframe is open to guests, covers switched off, the archive busy or down. A cover that isn't stored yet is fetched, which takes up to 10 seconds. 503 only when the
          *     server stops meanwhile.
          */
         get: operations["getCover"];

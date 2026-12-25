@@ -7,6 +7,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/caaclient"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/period"
 )
 
 // Kind is what an entity with a cover is.
@@ -52,6 +53,7 @@ type Service struct {
 	batch   int // batchSize; tests lower it
 	files   *files
 	fetcher *fetcher
+	periods *period.Service
 }
 
 // NewService returns the service.
@@ -63,7 +65,7 @@ func NewService(store Store, o Options) *Service {
 		o.Now = time.Now
 	}
 	stored := &files{dir: o.Dir, max: maxFiles, now: o.Now}
-	s := &Service{store: store, log: o.Logger, batch: batchSize, files: stored}
+	s := &Service{store: store, log: o.Logger, batch: batchSize, files: stored, periods: period.NewService(store, period.Options{})}
 	s.fetcher = newFetcher(o.Archive, stored, func(ctx context.Context) bool {
 		on, err := s.enabled(ctx)
 		return err == nil && on // Cover reports the error to the next request

@@ -134,6 +134,34 @@ func TestCoverOfSomethingHidden(t *testing.T) {
 	}
 }
 
+// While no timeframe is open to guests they see no statistics, so no cover either, whatever address they kept. The admin does.
+func TestCoverWhileGuestsSeeNothing(t *testing.T) {
+	f := newCoverFixture(t)
+	sig := f.address(persistence.KindRelease, mbidA)
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
+		t.Fatal(err)
+	}
+	for _, kinds := range []string{`[]`, `null`, `["decade"]`} {
+		f.exec(`UPDATE settings SET value = '` + kinds + `' WHERE key = 'guest_timeframes'`)
+		_, closed := f.cover(t.Context(), persistence.KindRelease, sig)
+		_, wrong := f.cover(t.Context(), persistence.KindRelease, "x")
+		if !errors.Is(closed, errs.ErrNotFound) || closed.Error() != wrong.Error() {
+			t.Errorf("%s: %v; with a wrong signature %v: want the same ErrNotFound", kinds, closed, wrong)
+		}
+		if _, err := f.cover(asAdmin(t), persistence.KindRelease, sig); err != nil {
+			t.Errorf("%s: the admin: %v", kinds, err)
+		}
+	}
+	f.exec(`UPDATE settings SET value = '["year"]' WHERE key = 'guest_timeframes'`)
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
+		t.Errorf("one timeframe is open: %v", err)
+	}
+	f.exec(`DELETE FROM settings WHERE key = 'guest_timeframes'`)
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err == nil || errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("without the setting: %v, want an internal error", err)
+	}
+}
+
 // Only the track is hidden: a guest gets the album's cover and not the track's.
 func TestCoverOfAHiddenTrack(t *testing.T) {
 	f := newCoverFixture(t)
