@@ -18,6 +18,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -191,9 +192,42 @@ func TestCoverOfSomethingHidden(t *testing.T) {
 	}
 }
 
-// While no timeframe is open to guests they see no statistics, so no cover either, whatever address they kept. The admin does.
+// rewindOpen is the setting guest_rewind with only the kinds a year, a week and all time on or off.
+func (f *coverFixture) rewindOpen(year, week, allTime bool) {
+	f.t.Helper()
+	raw, err := json.Marshal(rewind.Access{Year: rewind.KindAccess{Enabled: year}, Week: rewind.KindAccess{Enabled: week}, AllTime: allTime, SingleDays: true})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.exec(`UPDATE settings SET value = '` + string(raw) + `' WHERE key = 'guest_rewind'`)
+}
+
+// A guest who may open nothing but Rewind sees its covers (ADR-0034); without any kind of it they see none.
+func TestGuestCoverWithRewindOnly(t *testing.T) {
+	f := newCoverFixture(t)
+	sig := f.address(persistence.KindRelease, mbidA)
+	f.exec(`UPDATE settings SET value = '[]' WHERE key = 'guest_timeframes'`)
+	for _, c := range []struct{ year, week, allTime bool }{{true, false, false}, {false, true, false}, {false, false, true}} {
+		f.rewindOpen(c.year, c.week, c.allTime)
+		if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
+			t.Errorf("with %+v: %v", c, err)
+		}
+	}
+	f.rewindOpen(false, false, false)
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); !errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("with nothing open: %v, want ErrNotFound", err)
+	}
+	f.exec(`UPDATE settings SET value = '{}' WHERE key = 'guest_rewind'`)
+	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err == nil || errors.Is(err, errs.ErrNotFound) {
+		t.Errorf("with a damaged setting: %v, want an internal error", err)
+	}
+}
+
+// While neither a timeframe nor Rewind is open to guests they see no statistics, so no cover either, whatever address they
+// kept. The admin does.
 func TestCoverWhileGuestsSeeNothing(t *testing.T) {
 	f := newCoverFixture(t)
+	f.rewindOpen(false, false, false)
 	sig := f.address(persistence.KindRelease, mbidA)
 	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
 		t.Fatal(err)
