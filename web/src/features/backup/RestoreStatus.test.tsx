@@ -4,8 +4,10 @@ import { http, HttpResponse } from "msw";
 
 import type { Schemas } from "../../api/client";
 import {
+  importJob,
   problem,
   restore,
+  settings,
   useRestore,
   useSession,
   useSettings,
@@ -15,6 +17,7 @@ import {
 import { failRefetch, renderAt } from "../../test/render";
 import { server } from "../../test/server";
 import { restoreKey } from "../../api/backup";
+import { SetupGate } from "../setup/SetupGate";
 import { RestoreStatus } from "./RestoreStatus";
 
 const DATA = "/settings/data";
@@ -114,5 +117,92 @@ describe("RestoreStatus", () => {
     await failRefetch(client, restoreKey);
     expect(screen.getByRole("progressbar", { name: "Restore progress" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// Everything the page knew was of the replaced database.
+describe("after a restore", () => {
+  beforeEach(() => {
+    useSession("admin");
+    useSetup(true);
+    useSettings({ lbUsername: "before", timezone: "UTC" });
+    useSyncs();
+  });
+
+  it("asks for everything again: statistics, settings and the setup's status", async () => {
+    let done = false;
+    useRestore(restore({ listens: 400 }));
+    const asked: string[] = [];
+    server.use(
+      http.get("/api/setup", () => {
+        asked.push("setup");
+        return HttpResponse.json({ complete: true });
+      }),
+      http.get("/api/settings", () => {
+        asked.push("settings");
+        return HttpResponse.json(
+          settings({
+            lbUsername: done ? "after" : "before",
+            timezone: done ? "Asia/Kolkata" : "UTC",
+          }),
+        );
+      }),
+      http.get("/api/restore", () =>
+        HttpResponse.json(
+          done
+            ? restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" })
+            : restore({ listens: 400 }),
+        ),
+      ),
+    );
+    const { client } = renderAt(
+      DATA,
+      <SetupGate>
+        <RestoreStatus pollMs={10} />
+      </SetupGate>,
+      "admin",
+    );
+    client.setQueryData(["stats", "totals"], { plays: 1 });
+    await screen.findByRole("progressbar", { name: "Restore progress" });
+    asked.length = 0;
+    done = true;
+    // The time is in the restored timezone.
+    expect(await screen.findByText(/400 listens restored/)).toHaveTextContent("15:31");
+    await waitFor(() => {
+      expect(new Set(asked)).toEqual(new Set(["settings", "setup"]));
+    });
+    expect(client.getQueryData(["stats", "totals"])).toBeUndefined();
+    expect(client.getQueryData(["session"])).toEqual({ role: "admin" });
+  });
+
+  it("asks for nothing again when the page opens after it", async () => {
+    useRestore(restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" }));
+    const { client } = renderAt(DATA, <RestoreStatus />, "admin");
+    client.setQueryData(["stats", "totals"], { plays: 1 });
+    await screen.findByText(/400 listens restored/);
+    expect(client.getQueryData(["stats", "totals"])).toEqual({ plays: 1 });
+  });
+
+  it("forgets the import that the address names, which the restore removed", async () => {
+    server.use(
+      http.get("/api/imports/7", () => HttpResponse.json(importJob({ status: "ok" }))),
+      http.post("/api/restore", () => {
+        useRestore(restore());
+        return HttpResponse.json(restore(), { status: 202 });
+      }),
+    );
+    useRestore();
+    renderAt("/settings/data?job=7");
+    await screen.findByRole("region", { name: "Import finished" });
+    await userEvent.click(await screen.findByRole("button", { name: "Restore a backup…" }));
+    const dialog = screen.getByRole("dialog", { name: "Restore a backup" });
+    await userEvent.upload(
+      within(dialog).getByLabelText("Backup (.zip)"),
+      new File(["PK"], "b.zip", { type: "application/zip" }),
+    );
+    await userEvent.type(within(dialog).getByLabelText(/Type “replace”/), "replace");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Replace everything" }));
+    await screen.findByRole("progressbar", { name: "Restore progress" });
+    expect(screen.queryByRole("region", { name: "Import finished" })).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { restoreKey, useRestore } from "../../api/backup";
 import type { Schemas } from "../../api/client";
@@ -12,6 +13,7 @@ import { RestoreStatus } from "./RestoreStatus";
 // RestoreSection replaces everything with a backup (ADR-0019), in Settings › Data.
 export function RestoreSection({ pollMs = 1000 }: { pollMs?: number }) {
   const client = useQueryClient();
+  const navigate = useNavigate();
   const running = useRestore(pollMs).data?.status === "running";
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(false);
@@ -21,6 +23,7 @@ export function RestoreSection({ pollMs = 1000 }: { pollMs?: number }) {
   }, []);
   function started(restore: Schemas["Restore"]) {
     client.setQueryData(restoreKey, restore);
+    void navigate({ search: "" }, { replace: true }); // the import it may name goes with the replaced database
     close();
   }
   return (
