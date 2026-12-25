@@ -134,7 +134,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
       text names every holder of the lock ([#58](https://github.com/tilnp/cassetta/issues/58)).
 - [x] 28. Wired in `serve`. `TestServeRestores`: the scheduler follows, the totals are warm, old cover addresses are 404; on an empty
       installation too.
-- [ ] 29. `TestBackupCommandWhileImporting`: beside a `serve` that imports, and the result restores.
+- [x] 29. `TestBackupCommandWhileImporting`: beside a `serve` that imports, and the result restores.
 
 **E. Web app**
 

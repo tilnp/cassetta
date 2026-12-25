@@ -87,7 +87,7 @@ type importJob struct {
 // pollImport reads the import at url until it is no longer running.
 func pollImport(t *testing.T, url, cookie string) importJob {
 	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); ; {
+	for deadline := time.Now().Add(time.Minute); ; { // far past what it takes, also on a busy machine
 		r := call(t, http.MethodGet, url, cookie, "")
 		var j importJob
 		if r.status != 200 || json.Unmarshal([]byte(r.body), &j) != nil {
