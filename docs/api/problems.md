@@ -41,9 +41,9 @@ doesn't count against the sync's rate limit, nor the upload's.
 | Status | 409 |
 | Title | Setup required |
 | Detail | No ListenBrainz account is set up yet. Finish the setup first. |
-| Returned by | `POST /api/imports` (`startImport`), `POST /api/syncs` (`startSync`) |
+| Returned by | `POST /api/imports` (`startImport`), `POST /api/syncs` (`startSync`), `GET /api/backup` (`getBackup`) |
 
-There is no account to import into or to sync: `POST /api/setup` names it. Trying again before that doesn't help.
+There is no account to import into, to sync or to back up: `POST /api/setup` names it. Trying again before that doesn't help.
 
 ## account-changed
 

@@ -7,11 +7,14 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"io"
+	"slices"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/backupfile"
 	"github.com/tilnp/cassetta/internal/domain/credits"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/settings"
 )
 
 // keptSettings are the settings in a backup: those the admin can change, by key.
@@ -34,7 +37,8 @@ type WriteOptions struct {
 	Now    time.Time
 }
 
-// Write writes a backup of one snapshot of src to w, as a stream. It asks for no role: the API does (Service), and whoever can
+// Write writes a backup of one snapshot of src to w, as a stream. What a restore would refuse is refused here: errs.ErrSetupRequired
+// without a current account, before anything is written, and an error for a damaged setting. It asks for no role: the API does (Service), and whoever can
 // run the command can read the database. On an error what was written isn't a complete backup. The snapshot is open until w
 // has taken everything, so the caller bounds how long w may take.
 func Write(ctx context.Context, src persistence.BackupSource, w io.Writer, opts WriteOptions) error {
@@ -58,20 +62,28 @@ func writeRecords(ctx context.Context, tx persistence.BackupTx, b *backupfile.Wr
 	if err != nil {
 		return err
 	}
+	if !slices.ContainsFunc(accounts, func(a persistence.Account) bool { return a.IsCurrent }) {
+		return fmt.Errorf("backup: %w", errs.ErrSetupRequired)
+	}
 	for _, a := range accounts {
 		if err := b.Account(backupfile.Account{ID: a.ID, Username: a.LBUsername, CreatedAt: a.CreatedAt.Unix(), Current: a.IsCurrent}); err != nil {
 			return err
 		}
 	}
-	settings, err := tx.Settings(ctx)
+	stored, err := tx.Settings(ctx)
 	if err != nil {
 		return err
 	}
 	for _, key := range keptSettings {
-		if v, ok := settings[key]; ok {
-			if err := b.Setting(backupfile.Setting{Key: key, Value: jsontext.Value(v)}); err != nil {
-				return err
-			}
+		v, ok := stored[key]
+		if !ok {
+			continue
+		}
+		if v, err = settings.Check(key, v); err != nil {
+			return fmt.Errorf("backup: the stored %s: %w", key, err)
+		}
+		if err := b.Setting(backupfile.Setting{Key: key, Value: jsontext.Value(v)}); err != nil {
+			return err
 		}
 	}
 	runs, err := tx.FinishedSyncRuns(ctx)

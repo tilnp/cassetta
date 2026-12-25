@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/backupfile"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/backup"
 )
@@ -194,3 +195,23 @@ func TestWriteStops(t *testing.T) {
 type writerFunc func([]byte) (int, error)
 
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+// TestWriteRefusesWhatARestoreWould: a finished backup can always be restored (ADR-0019).
+func TestWriteRefusesWhatARestoreWould(t *testing.T) {
+	store, db := testStore(t)
+	svc := backup.NewService(store, backup.Options{})
+	var buf bytes.Buffer
+	for name, err := range map[string]error{
+		"Write":       backup.Write(t.Context(), store, &buf, backup.WriteOptions{}),
+		"Download":    svc.Download(asAdmin(t), &buf),
+		"CanDownload": svc.CanDownload(asAdmin(t)),
+	} {
+		if !errors.Is(err, errs.ErrSetupRequired) || buf.Len() != 0 {
+			t.Errorf("%s without an account: %v and %d bytes, want ErrSetupRequired and none", name, err, buf.Len())
+		}
+	}
+	sqlExec(t, db, fillCatalog, `UPDATE settings SET value = '"Secret/Zone"' WHERE key = 'timezone'`)
+	if err := backup.Write(t.Context(), store, &buf, backup.WriteOptions{}); err == nil || strings.Contains(err.Error(), "Secret") {
+		t.Errorf("a damaged setting: %v, want an error without its value", err)
+	}
+}

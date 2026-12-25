@@ -71,7 +71,8 @@ can change them.
 
 **Limits**, fixed constants like the import's (ADR-0018): 1 GiB for the zip, 8 GiB unpacked, 512 MiB per file, 32 MiB per line (a sync can
 store a mapping larger than the import's 1 MiB line). The unpacked total is twice the import's, since the largest import could otherwise make a
-backup that can't be restored. Making a backup stops with an error at the same limits, so a finished one can always be restored.
+backup that can't be restored. Making a backup stops with an error at the same limits, so a finished one can always be restored. For the same
+reason there is none without a current account (`setup-required`) or with a damaged setting.
 
 **Making one.** One read transaction gives a consistent state while Cassetta runs, and the zip is streamed as it is read: no stop, no job lock, no
 temporary file. A backup made during an import holds the listens stored so far.

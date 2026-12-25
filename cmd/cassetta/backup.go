@@ -14,6 +14,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/backup"
 	"github.com/tilnp/cassetta/internal/version"
@@ -67,6 +68,9 @@ func backupCmd(args []string, stdout, stderr io.Writer) int {
 	defer func() { _ = db.Close() }()
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	err = backup.Write(ctx, store, &pacedWriter{ctx: ctx, w: stdout, idle: backupIdle}, backup.WriteOptions{App: version.String()})
+	if errors.Is(err, errs.ErrSetupRequired) {
+		return fail("no ListenBrainz account is set up yet: there is nothing to back up")
+	}
 	if err != nil {
 		if ctx.Err() != nil {
 			err = context.Cause(ctx)
