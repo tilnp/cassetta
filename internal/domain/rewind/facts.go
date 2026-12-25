@@ -281,6 +281,31 @@ func (s *PeriodScan) addToSession(p Play) {
 	}
 }
 
+// Standing is an artist's plays and rank among the shown ones, as in a top list: 1 + how many have more; 0 when it wasn't
+// played.
+type Standing struct {
+	ID, Plays, Rank int64
+}
+
+// Standings are the artists' standings, in the order asked for.
+func (s *PeriodScan) Standings(ids []int64) []Standing {
+	out := make([]Standing, len(ids))
+	for i, id := range ids {
+		out[i].ID = id
+		a := s.artists[id]
+		if a == nil || a.hidden {
+			continue
+		}
+		out[i].Plays, out[i].Rank = a.plays, 1
+		for _, other := range s.artists {
+			if !other.hidden && other.plays > a.plays {
+				out[i].Rank++
+			}
+		}
+	}
+	return out
+}
+
 // Result is the facts of the listens added. news are the artists first heard in the period, top the period's top artists.
 // The scan is over then.
 func (s *PeriodScan) Result(news []First, top []int64) *Facts {

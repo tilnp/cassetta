@@ -127,7 +127,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 23. Top days and longest streak, behind "Single days". `TestTopDays`.
 - [x] 24. On repeat. `TestOnRepeat`.
 - [x] 25. Deep dives. `TestDeepDives`.
-- [ ] 26. Loyal favourites. `TestLoyalFavourites`.
+- [x] 26. Loyal favourites. `TestLoyalFavourites`.
 - [ ] 27. Climbers and fallers, against the span of slice 2. `TestClimbers`.
 - [ ] 28. Best duo. `TestBestDuo`.
 - [ ] 29. Your milestones: plays and listening time. `TestPlayMilestones`: a guest never gets the track.
