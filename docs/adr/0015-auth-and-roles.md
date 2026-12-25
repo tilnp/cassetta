@@ -5,7 +5,8 @@
   [Amendment](#amendment-2026-12-14-the-top-list-cap)) and 2026-12-23 (see
   [Amendment](#amendment-2026-12-23-a-queued-login-at-a-shutdown),
   [Amendment](#amendment-2026-12-23-the-wait-for-the-databases-writer),
-  [Amendment](#amendment-2026-12-23-accepted-limits-of-the-sign-in-limiter))
+  [Amendment](#amendment-2026-12-23-accepted-limits-of-the-sign-in-limiter)) and 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-sessions-survive-a-restore))
 - **Date:** 2026-12-04
 
 ## Context
@@ -193,3 +194,9 @@ with the other accepted limits once it exists (R1).
 - **The 24 hours count from the last admitted attempt.** A refused attempt doesn't extend them, so a client that kept trying
   is forgotten up to 15 minutes (the longest wait) earlier than 24 hours after its last try. Accepted because an attacker
   gains nothing real: a fresh start after a day of waiting.
+
+## Amendment (2026-12-25): sessions survive a restore
+
+Owner decision for M9 (ADR-0019). A backup holds no session. A restore keeps the sessions the server has at that moment: they are carried over in the
+swap, so one signed out before it stays signed out. The admin is the same person before and after, since the password comes from the environment, and the
+page that started the restore can show how it ended. To end every session, change the password.

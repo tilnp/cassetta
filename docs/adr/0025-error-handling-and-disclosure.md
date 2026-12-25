@@ -1,6 +1,6 @@
 # 0025. Error handling and disclosure
 
-- **Status:** Accepted
+- **Status:** Accepted; amended, last 2026-12-25 (see the amendments below)
 - **Date:** 2026-12-04
 
 ## Context
@@ -68,3 +68,11 @@ wasn't done to wait for another job, which never helps.
   upload). They answer the admin only, since the operations are the admin's.
 - Any other conflict stays the generic 409, such as a second setup.
 - A new type is added to the spec and problems.md first; a test compares that page with the texts the server sends.
+
+## Amendment (2026-12-25): problem types of a restore
+
+For M9 (ADR-0019), two problems the admin can act on:
+
+- `backup-too-new`, a 400: a newer version of Cassetta made the backup. Restore it with that version or a newer one.
+- `not-enough-space`, a 409: the data volume has too little free space for the restore. Nothing was changed. It names no size and no path; the
+  server's log has the sizes.

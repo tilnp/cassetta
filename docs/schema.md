@@ -174,7 +174,8 @@ CREATE TABLE settings (                              -- timezone, timezone_rules
                                                      -- backed up), covers_generation (ADR-0022: the db_generation
                                                      -- the cover tables were computed at),
                                                      -- admin_credential (ADR-0015: SHA-256 of the configured
-                                                     -- hash), theme, separators, never-split list,
+                                                     -- hash), last_restore (ADR-0019: when the last restore ended
+                                                     -- and what it restored), theme, separators, never-split list,
                                                      -- key_version, db_generation (ADR-0013: bumped by
                                                      -- stats-changing writes only), …
   value TEXT NOT NULL                                -- JSON. Never the LB username (that is accounts).

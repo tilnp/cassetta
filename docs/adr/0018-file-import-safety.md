@@ -3,7 +3,8 @@
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)) and
   2026-12-08 with the implementation and the owner's decisions on its review (see
   [Amendment](#amendment-2026-12-08-the-implementation)) and 2026-12-22 (see
-  [Amendment](#amendment-2026-12-22-the-outcome-and-analyze))
+  [Amendment](#amendment-2026-12-22-the-outcome-and-analyze)) and 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-a-restores-upload))
 - **Date:** 2026-12-04
 
 ## Context
@@ -195,3 +196,9 @@ read deadline to now; a body that has just ended is left alone, and the import t
 An upload refused before its body has ended (401, 409, 415, 400, 503) is answered at once too, with `Connection: close`:
 to keep the connection, net/http would first wait for the rest of the body, up to the read deadline if the client stalls.
 The server reads on for at most 0.5 s after such an answer, so that the client gets it; a stalled one holds no shutdown up.
+
+## Amendment (2026-12-25): a restore's upload
+
+For M9 (ADR-0019). A backup is uploaded as an export is: the same guard (one upload at a time, of either kind, until its job ends), rate limit, caps on
+time, magic bytes, checks of the archive's structure and names, and wait for the job lock. Nothing in it is extracted. Its own limits are 8 GiB unpacked, 512 MiB per
+file and 32 MiB per line. It needs no verify pass: it fills a fresh database, so a bad line in the middle leaves the live one untouched.

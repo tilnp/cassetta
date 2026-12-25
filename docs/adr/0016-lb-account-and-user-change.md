@@ -1,6 +1,7 @@
 # 0016. ListenBrainz account and user change
 
-- **Status:** Accepted; the user change itself isn't planned (amendment 2026-12-23)
+- **Status:** Accepted; the user change itself isn't planned (amendment 2026-12-23); amended 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-restoring-another-users-backup))
 - **Date:** 2026-12-04
 
 ## Context
@@ -46,3 +47,14 @@ two paths above stay the rules for the day it is planned, together with:
 - `GET /api/syncs/{id}` answers for a dormant account's run too; whether it should is decided then.
 - Until then nothing makes an account dormant or changes the current one, so only tests reach the problem
   `account-changed` (ADR-0025). M9 checks whether restoring another user's backup during an upload can reach it.
+
+## Amendment (2026-12-25): restoring another user's backup
+
+Owner decision for M9 (ADR-0019).
+
+- **Allowed on purpose:** restoring the backup of another ListenBrainz user than the current account's. It needs a second confirmation, and it replaces the
+  account as part of replacing everything.
+- **It is not the user change** that the amendment of 2026-12-23 took out of the plan. Nothing is kept: no dormant account, no listens of the old user, no
+  switching back. (The safety copy is a file for undoing the restore, not an account.) The user change stays an idea, with its rules above.
+- **`account-changed` is still reached by tests only.** An import and a restore share the upload guard, so no restore runs while an import's upload is
+  received. A sync could have met another account: it read the account before it took the job lock. It now reads it again under the lock (ADR-0017).
