@@ -10,8 +10,8 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
 > `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache),
 > `services/timezone` (also as a background job), `services/importexport`
 > (the export import, a background job), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
-> `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
-> `internal/ratelimit` and `internal/synth` exist.
+> `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
+> `internal/diskspace`, `internal/ratelimit` and `internal/synth` exist.
 > The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, backup, search
 > and `rebuild` arrive from M9 on.
 
@@ -43,11 +43,13 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
                      port, the address checked after DNS resolution, no proxy, redirects re-checked
  internal/lbclient   ListenBrainz API client over outbound (ADR-0017): pages by max_ts, pacing, retries, Walk
  internal/lbfake     a fake ListenBrainz API server, for tests and the e2e build only (never in the release binary)
- internal/lbexport   reads an uploaded ListenBrainz export in place (ADR-0018): central-directory scan before
-                     archive/zip, entry names, bounded streams, lines under a length limit; no I/O but the archive
+ internal/safezip    reads an uploaded zip in place (ADR-0018): central-directory scan before archive/zip, entry names,
+                     bounded streams, lines under a length limit; no I/O but the archive
+ internal/lbexport   what a ListenBrainz export holds, read through safezip: the username and the listens
  internal/caaclient  Cover Art Archive client over outbound (ADR-0022): one front cover, checked to be a small JPEG
  internal/caafake    a fake Cover Art Archive, for tests and the e2e build only
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
+ internal/diskspace  how much a process can still write to a file system
  internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
  cmd/cassetta        serve | healthcheck | hash-password | check | rotate-art-key | rebuild | version (+ fake-lb and
                      fake-caa in the e2e build)

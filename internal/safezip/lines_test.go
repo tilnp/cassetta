@@ -1,4 +1,4 @@
-package lbexport
+package safezip
 
 import (
 	"context"

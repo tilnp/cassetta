@@ -19,14 +19,14 @@ var ErrNotExport = errors.New("lbexport: not a ListenBrainz export")
 // object as DecodeLB reads a listen: strict, unknown members ignored.
 func (a *Archive) Username() (string, error) {
 	name, err := a.username()
-	return name, a.src.blame(err)
+	return name, a.zip.Blame(err, ErrNotExport)
 }
 
 func (a *Archive) username() (string, error) {
 	if a.user == nil {
 		return "", fmt.Errorf("%w: no user.json", ErrNotExport)
 	}
-	rc, err := a.newPass().openLimited(a.user, a.limits.MaxUserJSONBytes)
+	rc, err := a.zip.NewPass().OpenLimited(a.user, a.maxUserJSON)
 	if err != nil {
 		return "", err
 	}
