@@ -122,6 +122,62 @@ func TestAFileFromTheFutureGoesFirst(t *testing.T) {
 	}
 }
 
+// A cover served while the sweep runs is the newest, not one from the future.
+func TestACoverServedDuringASweepStays(t *testing.T) {
+	picture := caafake.Picture(mbidA, 250)
+	c, dir := capped(t, 16, picture)
+	for i := range 16 {
+		c.mustPut(t, mbidN(i), caaclient.Small, picture)
+	}
+	later := c.now()
+	c.now = func() time.Time { // the sweep looks at the clock once; the oldest is served right then
+		served := later.Add(time.Second)
+		if err := os.Chtimes(filepath.Join(dir, coverName(mbidN(0), caaclient.Small)), served, served); err != nil {
+			t.Error(err)
+		}
+		return later
+	}
+	c.max = int64(8 * len(picture))
+	c.cleanUp()
+	if got, want := stored(t, dir, 16), []int{0, 10, 11, 12, 13, 14, 15}; !slices.Equal(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+}
+
+// One served after it was listed stays too.
+func TestACoverServedBeforeItsTurnToGoStays(t *testing.T) {
+	picture := caafake.Picture(mbidA, 250)
+	c, dir := capped(t, 16, picture)
+	for i := range 16 {
+		c.mustPut(t, mbidN(i), caaclient.Small, picture)
+	}
+	c.beforeRemove = func(name string) {
+		if name == coverName(mbidN(1), caaclient.Small) {
+			c.get(mbidN(1), caaclient.Small)
+		}
+	}
+	c.max = int64(8 * len(picture))
+	c.cleanUp()
+	if got, want := stored(t, dir, 16), []int{1, 10, 11, 12, 13, 14, 15}; !slices.Equal(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+}
+
+// A clock corrected by a little doesn't make the covers served last the first to go.
+func TestAClockSetBackALittle(t *testing.T) {
+	picture := caafake.Picture(mbidA, 250)
+	c, dir := capped(t, 16, picture)
+	for i := range 16 {
+		c.mustPut(t, mbidN(i), caaclient.Small, picture)
+	}
+	back := c.now().Add(-5 * time.Minute) // the last four are from the future now
+	c.now = func() time.Time { return back }
+	c.mustPut(t, mbidN(16), caaclient.Small, picture)
+	if got, want := stored(t, dir, 17), []int{2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}; !slices.Equal(got, want) {
+		t.Errorf("stored %v, want %v", got, want)
+	}
+}
+
 // The service keeps at most 512 MiB (ADR-0022).
 func TestTheServicesCap(t *testing.T) {
 	if got := newFixture(t).svc.files.max; got != 512<<20 {
