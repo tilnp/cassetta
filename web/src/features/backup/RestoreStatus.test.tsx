@@ -203,6 +203,8 @@ describe("after a restore", () => {
     await userEvent.type(within(dialog).getByLabelText(/Type “replace”/), "replace");
     await userEvent.click(within(dialog).getByRole("button", { name: "Replace everything" }));
     await screen.findByRole("progressbar", { name: "Restore progress" });
-    expect(screen.queryByRole("region", { name: "Import finished" })).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "Import finished" })).toBeNull();
+    });
   });
 });

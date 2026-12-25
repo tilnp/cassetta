@@ -1,6 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 
-import type { Schemas } from "../../api/client";
+import { restoreKey } from "../../api/backup";
 import { ApiError } from "../../api/errors";
 import { genericFailure } from "../../api/messages";
 import { fieldErrors, problemType } from "../../api/problems";
@@ -39,11 +40,12 @@ export function RestoreForm({
   onCancel,
 }: {
   replacing: boolean;
-  onStarted: (restore: Schemas["Restore"]) => void;
+  onStarted?: () => void;
   onFile?: (chosen: boolean) => void;
   onCancel?: () => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
+  const client = useQueryClient();
   const [word, setWord] = useState("");
   const upload = useZipUpload("/api/restore");
   const admin = useIsAdmin();
@@ -56,7 +58,10 @@ export function RestoreForm({
     if (!ready) return;
     const confirm = replacing ? ["confirmReplace"] : [];
     if (anotherUser) confirm.push("confirmUsernameMismatch");
-    void upload.start(file, confirm, onStarted);
+    void upload.start(file, confirm, (restore) => {
+      client.setQueryData(restoreKey, restore); // RestoreStatus follows it from here
+      onStarted?.();
+    });
   }
 
   function submit(e: SubmitEvent<HTMLFormElement>) {

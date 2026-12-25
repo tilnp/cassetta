@@ -143,7 +143,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 - [x] 32. The restore dialog with the typed word. Tests: wrong word, each refusal, another user's backup.
 - [x] 33. Progress and outcome. Tests: every view state, a reload meanwhile, each error class.
 - [x] 34. After a restore every query is refreshed. Test: overview, settings and setup status.
-- [ ] 35. Setup page: "Restore a backup". Tests: a guest gets the sign-in; success leads to the overview.
+- [x] 35. Setup page: "Restore a backup". Tests: a guest gets the sign-in; success leads to the overview.
 
 **F. End to end**
 

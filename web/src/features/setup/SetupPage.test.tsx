@@ -4,6 +4,8 @@ import { http, HttpResponse } from "msw";
 
 import {
   problem,
+  restore,
+  useRestore,
   useSession,
   useSettings,
   useSetup,
@@ -23,6 +25,7 @@ describe("first-run setup", () => {
     useSession("admin");
     useSetup(false);
     useTotals();
+    useRestore();
   });
 
   it("sends the admin to setup until it is done", async () => {
@@ -101,5 +104,82 @@ describe("first-run setup", () => {
     useSetup(true);
     renderAt("/setup");
     expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+  });
+
+  // ADR-0019: there is nothing to lose yet, so no word is typed.
+  describe("restoring a backup instead", () => {
+    async function upload() {
+      const region = await screen.findByRole("region", { name: "Restore a backup" });
+      expect(within(region).queryByLabelText(/Type “replace”/)).toBeNull();
+      expect(within(region).getByRole("button", { name: "Restore" })).toBeDisabled();
+      await userEvent.upload(
+        within(region).getByLabelText("Backup (.zip)"),
+        new File(["PK"], "b.zip", { type: "application/zip" }),
+      );
+      await userEvent.click(within(region).getByRole("button", { name: "Restore" }));
+      return region;
+    }
+
+    it("follows the restore, then shows the overview", async () => {
+      let asked = "none";
+      server.use(
+        http.post("/api/restore", ({ request }) => {
+          asked = new URL(request.url).search;
+          return HttpResponse.json(restore({ listens: 100 }), { status: 202 });
+        }),
+      );
+      renderAt("/setup");
+      await upload();
+      expect(
+        await screen.findByRole("progressbar", { name: "Restore progress" }),
+      ).toBeInTheDocument();
+      expect(asked).toBe("");
+      expect(screen.queryByRole("button", { name: "Restore" })).toBeNull(); // one at a time
+      expect(screen.queryByRole("button", { name: "Save and continue" })).toBeNull();
+      useSetup(true);
+      useSettings();
+      useRestore(restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" }));
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Overview" }, { timeout: 3000 }),
+      ).toBeInTheDocument();
+    });
+
+    it("says why it was refused, and why it failed", async () => {
+      server.use(
+        http.post("/api/restore", () =>
+          problem(400, {}, { errors: [{ path: "", rule: "backup" }] }),
+        ),
+      );
+      renderAt("/setup");
+      const region = await upload();
+      expect(await within(region).findByRole("alert")).toHaveTextContent(
+        "This zip isn't a backup of Cassetta, or it is damaged.",
+      );
+      useRestore(restore({ status: "failed", error: "invalidBackup" }));
+      server.use(http.post("/api/restore", () => HttpResponse.json(restore(), { status: 202 })));
+      await userEvent.click(within(region).getByRole("button", { name: "Restore" }));
+      expect(await screen.findByText("The restore failed", {}, { timeout: 3000 })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Save and continue" })).toBeEnabled();
+    });
+
+    it("sends to Settings when the setup was finished meanwhile", async () => {
+      server.use(
+        http.post("/api/restore", () =>
+          problem(400, {}, { errors: [{ path: "confirmReplace", rule: "required" }] }),
+        ),
+      );
+      renderAt("/setup");
+      const region = await upload();
+      expect(await within(region).findByRole("alert")).toHaveTextContent(
+        "Cassetta has an account now.",
+      );
+    });
+
+    it("is the admin's: a guest gets the sign-in", async () => {
+      useSession("guest");
+      renderAt("/setup");
+      expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Restore a backup" })).toBeNull();
+    });
   });
 });
