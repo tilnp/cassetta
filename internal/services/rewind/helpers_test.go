@@ -178,3 +178,20 @@ func (f *fixture) open(ctx context.Context, address string) rewind.Rewind {
 	}
 	return r
 }
+
+// times are n listens like l, a minute apart.
+func (f *fixture) times(n int, l listen.Raw) []listen.Raw {
+	f.t.Helper()
+	at, err := l.ListenedAt.Int64()
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	out := make([]listen.Raw, n)
+	for i := range out {
+		f.n++
+		out[i] = l
+		out[i].ListenedAt = json.Number(strconv.FormatInt(at+int64(i)*60, 10))
+		out[i].RecordingMSID = fmt.Sprintf("00000000-0000-4000-8000-%012d", f.n)
+	}
+	return out
+}
