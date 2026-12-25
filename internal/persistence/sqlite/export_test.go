@@ -22,3 +22,6 @@ func SetAfterRank(s *Store, fn func(ctx context.Context)) { s.afterRank = fn }
 
 // CoverRows is the query EachCover runs for a kind.
 func CoverRows(kind persistence.Kind) string { return coverRows[kind] }
+
+// SetAfterCopy runs fn after every step of Replace's copy, with the number of pages still to come.
+func SetAfterCopy(s *Store, fn func(remaining int)) { s.afterCopy = fn }

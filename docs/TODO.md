@@ -86,7 +86,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 **A. The swap** (`internal/persistence/sqlite`, `internal/diskspace`)
 
-- [ ] 1. `Store.Replace` copies a database over the live one with SQLite's online backup, 1,024 pages at a time. `TestReplace`: the pools see
+- [x] 1. `Store.Replace` copies a database over the live one with SQLite's online backup, 1,024 pages at a time. `TestReplace`: the pools see
       the new rows without reopening; a reader with an open snapshot still sees the old ones.
 - [ ] 2. All or nothing. `TestReplaceCanceled`; `TestReplaceKilled`: a child process killed mid-copy leaves the old data, and every invariant holds.
 - [ ] 3. `db_generation` grows past the live one, `covers_generation` follows. `TestReplaceGeneration`.
