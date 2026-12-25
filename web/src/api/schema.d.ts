@@ -1010,10 +1010,11 @@ export interface components {
                  *     (malformed body: not valid JSON, not UTF-8, or an escaped lone UTF-16 surrogate), "trailingData"
                  *     (anything after the body's JSON value), "read" (the body could not be read), "utf8" (a path or
                  *     query parameter that isn't UTF-8 once percent-decoded), "nonEmpty" (an empty parameter value), "ianaZone" (not an IANA zone name), "zip" (an upload that is no zip archive
-                 *     by its magic bytes), "archive" (a zip the import refuses: malformed, truncated, unsafe or
-                 *     unsupported), "export" (a zip that is no ListenBrainz export: no user.json naming a valid
-                 *     username), "usernameMismatch" (an export of another ListenBrainz user than the account's,
-                 *     uploaded without confirmUsernameMismatch), "rangeOnly" (from or to in a sync that is no
+                 *     by its magic bytes), "archive" (a zip that is malformed, truncated, unsafe or unsupported),
+                 *     "export" (a zip that is no ListenBrainz export: no user.json naming a valid username), "backup"
+                 *     (a zip that is no backup of Cassetta, or a damaged one), "version" (a backup in a format newer than
+                 *     this version's), "usernameMismatch" (an export or a backup of another ListenBrainz user than the
+                 *     account's, uploaded without confirmUsernameMismatch), "rangeOnly" (from or to in a sync that is no
                  *     range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
                  *     timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
                  *     "notBeforeFrom" (a custom timeframe's to before its from), "format" (a malformed or nonexistent
