@@ -409,8 +409,8 @@ describe("covers (ADR-0022)", () => {
               id === 3
                 ? null
                 : {
-                    small: `/api/art/track/${String(id)}?size=small&sig=${sig()}`,
-                    large: `/api/art/track/${String(id)}?size=large&sig=${sig()}`,
+                    small: `/api/art/track/${String(id)}?size=small&cover=c&sig=${sig()}`,
+                    large: `/api/art/track/${String(id)}?size=large&cover=c&sig=${sig()}`,
                   },
           })),
         });
@@ -439,7 +439,7 @@ describe("covers (ADR-0022)", () => {
     const [first, , third] = await items();
     const img = first?.querySelector("img");
     if (!img) throw new Error("no cover");
-    expect(img).toHaveAttribute("src", "/api/art/track/1?size=small&sig=s");
+    expect(img).toHaveAttribute("src", "/api/art/track/1?size=small&cover=c&sig=s");
     expect(img).toHaveAttribute("loading", "lazy");
     expect(img).toHaveAttribute("alt", ""); // the name is beside it
     expect(img).toHaveClass("opacity-0", "transition-opacity");

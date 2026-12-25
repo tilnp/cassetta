@@ -17,7 +17,7 @@ import (
 
 type panickingArt struct{}
 
-func (panickingArt) Cover(context.Context, art.Kind, int64, art.Size, string) ([]byte, error) {
+func (panickingArt) Cover(context.Context, art.Kind, int64, art.Size, art.Signed) ([]byte, error) {
 	panic("a bug")
 }
 
@@ -74,7 +74,7 @@ func TestArtHeaders(t *testing.T) {
 		"HEAD":           {art: cover, method: http.MethodHead, status: 200, contentType: "image/jpeg"},
 		"not modified":   {art: cover, match: "*", status: 304, contentType: ""}, // net/http sends none
 		"no cover":       {art: &fakeArt{err: errs.ErrNotFound}, status: 404, contentType: problem},
-		"a bad kind":     {art: cover, path: "/api/art/album/7?size=small&sig=x", status: 400, contentType: problem},
+		"a bad kind":     {art: cover, path: "/api/art/album/7?size=small&cover=x&sig=x", status: 400, contentType: problem},
 		"no such path":   {art: cover, path: "/api/art/release", status: 404, contentType: problem},
 		"another method": {art: cover, method: http.MethodDelete, status: 405, contentType: problem},
 		"a failure":      {art: &fakeArt{err: io.ErrUnexpectedEOF}, status: 500, contentType: problem},

@@ -124,9 +124,9 @@ totals (`WarmTotals`; Apply joins in M11). Before setup every statistic is empty
 
 **Covers** (`services/art`, ADR-0022): at the end of an import, a sync or a timezone change, and at startup when `covers_generation` differs from
 `db_generation`, `Recompute` works out which cover belongs to every album, track and artist, in one pass over the listens, and
-writes the differences. The charts' entries carry an address per cover, signed over kind, id and the cover's MBID, which
-itself is never sent. `Cover` answers `GET /api/art/{kind}/{id}`: the setting, the entity's current cover, the signature,
-what the caller may see, the stored file, and only then a fetch. The fetcher shares equal requests, keeps the archive's pace
+writes the differences. The charts' entries carry an address per cover: an opaque value made from the cover's MBID, which
+itself is never sent, and a signature over kind, id and that value. `Cover` answers `GET /api/art/{kind}/{id}`: the setting, the
+signature, the entity's current cover, what the caller may see, the stored file, and only then a fetch. The fetcher shares equal requests, keeps the archive's pace
 and pauses when the archive asks for it. Files live in `<data dir>/cache/art` through an `os.Root`; bytes are checked to be a
 JPEG when they arrive, and a stored file again the first time it is served after a start or a change. A middleware puts the stricter headers on everything under `/api/art/`.
 

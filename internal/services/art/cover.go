@@ -15,16 +15,24 @@ import (
 // errNoCover is every "no cover now" (ADR-0022): one error, so nothing tells a wrong address from something hidden.
 var errNoCover = fmt.Errorf("art: no cover: %w", errs.ErrNotFound)
 
-// Cover returns an entity's cover, a JPEG, for the address sig signs; errs.ErrNotFound when there is none to show the caller
-// now, errs.ErrUnavailable when the server stops while it is fetched. A signature only says that Cassetta gave the address
-// out: what a guest may see is decided here, every time (ADR-0012), and it is nothing while no timeframe is open to guests. Nothing is sent to the archive for an address that isn't
-// valid.
-func (s *Service) Cover(ctx context.Context, kind Kind, id int64, size Size, sig string) ([]byte, error) {
+// Cover returns an entity's cover, a JPEG, for an address that Cassetta signed; errs.ErrNotFound when there is none to show the
+// caller now, errs.ErrUnavailable when the server stops while it is fetched. The signature is verified first, with nothing read
+// but the setting and the key; only then is the entity looked up, and the address must be that of its cover as it is now. A
+// signature only says that Cassetta gave the address out: what a guest may see is decided here, every time (ADR-0012), and
+// it is nothing while no timeframe is open to guests. Nothing is sent to the archive for an address that isn't valid.
+func (s *Service) Cover(ctx context.Context, kind Kind, id int64, size Size, a Signed) ([]byte, error) {
 	on, err := s.enabled(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if !on {
+		return nil, errNoCover
+	}
+	sg, err := s.signer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !sg.verify(a, kind, id) {
 		return nil, errNoCover
 	}
 	c, err := s.store.CoverOf(ctx, kind, id)
@@ -34,11 +42,7 @@ func (s *Service) Cover(ctx context.Context, kind Kind, id int64, size Size, sig
 	if err != nil {
 		return nil, fmt.Errorf("art: %w", err)
 	}
-	sg, err := s.signer(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !sg.verify(sig, kind, id, c.MBID) || c.Hidden && access.RoleOf(ctx) != access.Admin {
+	if !sg.names(a, kind, id, c.MBID) || c.Hidden && access.RoleOf(ctx) != access.Admin {
 		return nil, errNoCover
 	}
 	if err := s.periods.AuthorizeAny(ctx); errors.Is(err, errs.ErrForbidden) {

@@ -45,16 +45,18 @@ or a change of the timezone (which can turn a tie around), and at startup when t
 (`covers_generation` differs from `db_generation`): after an upgrade, or a job that was killed. One pass over everything can't
 differ from what a rebuild computes.
 
-**The address and its signature.** `/api/art/{kind}/{id}?size=…&sig=…`. The signature is an HMAC-SHA-256 with a key only the
-server has, over the kind, the id **and the cover's release MBID**. It has no nonce and no expiry, so a cover keeps its address
-and browsers can keep it.
+**The address and its signature.** `/api/art/{kind}/{id}?size=…&cover=…&sig=…`. Both values are HMAC-SHA-256 with a key only the
+server has. `cover` stands for the cover: it is made from the kind, the id and the cover's release MBID. `sig` signs the kind, the
+id and `cover`. Neither has a nonce or an expiry, so a cover keeps its address and browsers can keep it.
 
+- The signature is verified first, from the address alone: until then only the setting and the key are read. Then
+  the entity is looked up, and `cover` must be the one of its cover as it is now, else a 404.
 - It says that Cassetta gave this address out. It is not the permission: whether the caller may see the entity is checked on
   every request that reaches the server, and a hidden one is the same 404 as a wrong signature. So is every cover for a guest
   while no timeframe is open to guests.
 - A changed cover has another address, so browsers show it at once, with the next top list they load. An entity number that is
   used again for something else has another address too, unless it has the very same cover.
-- The MBID itself is never sent. Looked up at MusicBrainz, it could name an artist a guest must not see (ADR-0012).
+- The MBID itself is never sent, which is why `cover` is made with the key. Looked up at MusicBrainz, it could name an artist a guest must not see (ADR-0012).
 
 **The key** is 32 random bytes, made at the first start and stored in `settings`. A new key makes every address given out
 before invalid; pages get new ones with their next top list. It changes:
