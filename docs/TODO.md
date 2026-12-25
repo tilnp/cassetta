@@ -148,7 +148,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 
 - [x] 32. Covers in the rows, over the initials. Tests: loaded, null, failed (initials), tried again after the next refresh.
 - [x] 33. The lead tiles use the large size. Tests on the overview and in the dialog.
-- [ ] 34. Settings › Cover art, admin only, saying what is sent to whom. One test per view state; saving refreshes the lists.
+- [x] 34. Settings › Cover art, admin only, saying what is sent to whom. One test per view state; saving refreshes the lists.
 
 **F. End to end**
 

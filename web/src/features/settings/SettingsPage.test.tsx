@@ -26,6 +26,7 @@ const pages = [
   ["schedule", "Schedule", ["Sync schedule"]],
   ["timezone", "Timezone", ["Timezone"]],
   ["guest-access", "Guest access", ["Guest access"]],
+  ["cover-art", "Cover art", ["Cover art"]],
   ["data", "Data", ["Data"]],
   ["info", "Info", ["Info"]],
 ] as const;

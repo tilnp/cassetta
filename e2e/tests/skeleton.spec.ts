@@ -18,6 +18,7 @@ for (const viewport of [
       ["guest-access", "Overview periods"],
       ["sync", "Latest syncs"],
       ["schedule", "Sync on a schedule"],
+      ["cover-art", "Show covers"],
     ] as const) {
       test(`the settings' ${section} page's skeleton has the loaded layout`, async ({ page }) => {
         await signIn(page);

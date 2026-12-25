@@ -65,3 +65,16 @@ export function useSaveGuestAccess() {
     },
   });
 }
+
+// useSaveCoverArt switches covers on or off; the charts are asked for again, as they carry the covers' addresses.
+export function useSaveCoverArt() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["CoverArt"]) => call(api.PUT("/api/settings/cover-art", { body })),
+    onSuccess: (coverArt) => {
+      client.setQueryData<Schemas["Settings"]>(settingsKey, (old) => old && { ...old, coverArt });
+      void client.invalidateQueries({ queryKey: ["stats"] });
+    },
+  });
+}

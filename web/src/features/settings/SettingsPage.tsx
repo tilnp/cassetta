@@ -12,6 +12,7 @@ import { SignInForm } from "../auth/SignInForm";
 import { NotFoundPage } from "../errors/NotFoundPage";
 import { AccountCard } from "./AccountCard";
 import { AppearanceCard } from "./AppearanceCard";
+import { CoverArtCard } from "./CoverArtCard";
 import { DataCard } from "./DataCard";
 import { GuestAccessCard } from "./GuestAccessCard";
 import { InfoCard } from "./InfoCard";
@@ -30,6 +31,7 @@ const ADMIN: readonly Section[] = [
   { id: "schedule", label: "Schedule" },
   { id: "timezone", label: "Timezone" },
   { id: "guest-access", label: "Guest access" },
+  { id: "cover-art", label: "Cover art" },
   { id: "data", label: "Data" },
   { id: "info", label: "Info" },
 ];
@@ -88,6 +90,7 @@ const PAGES: Record<string, () => ReactNode> = {
   appearance: () => <AppearanceCard />,
   timezone: () => <WithSettings render={(s) => <TimezoneCard settings={s} />} />,
   "guest-access": () => <WithSettings render={(s) => <GuestAccessCard settings={s} />} />,
+  "cover-art": () => <WithSettings render={(s) => <CoverArtCard settings={s} />} />,
   sync: () => <WithSettings render={(s) => <SyncCard settings={s} />} />,
   schedule: () => <WithSettings render={(s) => <ScheduleCard settings={s} />} />,
   data: () => <DataCard />,
