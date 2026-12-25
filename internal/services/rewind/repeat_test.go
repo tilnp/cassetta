@@ -49,3 +49,18 @@ func TestOnRepeat(t *testing.T) {
 		t.Errorf("a guest with the year: %s, want %s", got, want)
 	}
 }
+
+// The month of a week that lies in two is one in which the track was heard, on the year's page as on the month's.
+func TestOnRepeatInTheMonthItWasHeard(t *testing.T) {
+	f := newFixture(t)
+	f.add(f.play("2025-01-01 10:00", "Alpha", "One", "LP"))
+	f.add(f.times(10, f.play("2025-04-01 10:00", "Alpha", "Two", "LP"))...) // a Tuesday; its Monday is in March
+	months := everything
+	months.SingleDays, months.Week = false, domain.KindAccess{}
+	f.guests(months)
+	for _, address := range []string{"2025", "2025-04", "all"} {
+		if got, want := repeated(f.open(t.Context(), address).OnRepeat), "Two 10 in 2025-04"; got != want {
+			t.Errorf("%s: %s, want %s", address, got, want)
+		}
+	}
+}
