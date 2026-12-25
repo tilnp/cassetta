@@ -5,6 +5,22 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+Backups, made while Cassetta runs.
+
+### Added
+
+- **Backups:** Settings › Data › Download a backup, or `docker exec cassetta /cassetta backup > cassetta-backup.zip`, also
+  [every night](docs/deploy.md#a-backup-every-night). It holds your listens, settings and sync history, but no password and no session. Keep it private.
+- **Restoring:** in Settings › Data, or on the setup page of an empty installation. It replaces everything, and only once the whole backup has been checked. The
+  replaced database stays on the volume as `before-restore.db`, so that a restore can be [undone](docs/deploy.md#undoing-a-restore).
+  - **Disk space:** a restore needs up to four times the database's size free, or it is refused ([more](docs/deploy.md#restoring-a-backup)).
+- A backup is also a way [back to an older version](docs/deploy.md#going-back-to-an-older-version), as long as that is this one or newer. Going back to
+  0.2 still needs a copy of the database.
+
+### Changed
+
+- When an upload or a sync is refused because another job runs, the message now names every kind of job that can be the reason.
+
 ## [0.2.0] - 2026-12-25
 
 Album covers in the top lists.

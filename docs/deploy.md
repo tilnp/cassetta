@@ -11,6 +11,7 @@ One Docker image, one volume, no other service. This page is for the person who 
 - [Cover art](#cover-art)
 - [Health checks](#health-checks)
 - [Backups](#backups)
+- [Restoring a backup](#restoring-a-backup)
 - [Upgrading](#upgrading)
 - [Going back to an older version](#going-back-to-an-older-version)
 
@@ -291,7 +292,7 @@ Album covers come from the Cover Art Archive ([what is sent](usage.md#cover-art)
   subdomains of `archive.org`, whose names change. If a firewall blocks the last three, everything else works, and entries show initials.
   Cassetta doesn't use a proxy for outgoing connections.
 - **Disk space.** Covers are stored in `/data/cache/art`, at most 512 MiB. The ones not shown for the longest time go first. You can delete the
-  directory at any time, also while Cassetta runs, and leave it out of a backup: covers are fetched again.
+  directory at any time, also while Cassetta runs. It is in no backup: covers are fetched again.
 - **A cover that changed at the archive** for the same release is fetched again only after its file is gone. Delete the directory to get it now.
 - **The addresses of covers are signed,** so nobody can ask for others than the lists show. To make every address given out so far invalid, for example after
   the database got into other hands, make a new key. Cassetta can keep running; open pages show the covers again after their next refresh:
@@ -319,17 +320,124 @@ docker exec cassetta /cassetta check
 
 ## Backups
 
-Cassetta can't make backups itself yet; that is planned. Until then, copy the database **with Cassetta stopped**: `docker stop cassetta`, step 2 of
-[Upgrading](#upgrading), then `docker start cassetta`. A copy made while it runs can be useless.
+Cassetta 0.3 and newer make backups themselves, while they run. There are two ways, with the same result:
+
+- **In the browser:** sign in, then Settings › Data › Download a backup.
+- **On the server:** this writes one to a file. Don't add `-t`: a zip can't go to a terminal, so the command refuses it.
+
+  ```bash
+  docker exec cassetta /cassetta backup > cassetta-backup.zip
+  ```
+
+A backup is a zip with your listens as they were sent, your settings and the sync history. Artists, albums, statistics and covers aren't in it: they are
+worked out or fetched again after a restore.
+
+**Keep it private.** It holds your ListenBrainz username and your whole listening history. It holds no password, no hash of one and no session, so nobody
+can sign in with it. Your settings in `cassetta.env` aren't in it either: keep a copy of that file too.
+
+A backup that takes over an hour, or that nobody reads from for a minute, is cut off, so that it can't slow Cassetta down. What was
+written by then can't be restored: the command exits with 1, and a browser shows a failed download.
+
+### A backup every night
+
+Save this as `cassetta-backup.sh`, make it executable (`chmod +x cassetta-backup.sh`) and run it once by hand. It gives a file its final name only when the
+backup is complete. Then it deletes backups older than 30 days, and it never does that after a failure:
+
+```bash
+#!/bin/sh
+set -eu
+umask 077
+dir="$HOME/cassetta-backups"
+mkdir -p "$dir"
+file="$dir/cassetta-$(date +%Y%m%d-%H%M%S).zip"
+trap 'rm -f "$file.part"' EXIT
+docker exec cassetta /cassetta backup > "$file.part"
+mv "$file.part" "$file"
+find "$dir" -name 'cassetta-*.zip' -mtime +30 -delete
+```
+
+This line in `crontab -e` runs it at 4:15 every night. The user needs the right to use Docker:
+
+```text
+15 4 * * * $HOME/cassetta-backup.sh
+```
+
+Cron mails what goes wrong, if the server can send mail. Copy the backups to another machine as well: they don't help if the server's disk fails.
+
+### Copying the database instead
+
+You can also copy the database itself, but only **with Cassetta stopped**: `docker stop cassetta`, step 2 of [Upgrading](#upgrading), then
+`docker start cassetta`. A copy made while it runs can be useless.
 
 The copy holds everything but the stored covers, which are fetched again: your listens, settings and sessions. Keep it as private as the server. To put one back, follow steps 2 to 4
 of [Going back to an older version](#going-back-to-an-older-version), with Cassetta stopped and removed. This also works on a new server, whose volume is
 still empty. In step 3, start the version the copy is from or a newer one.
 
+## Restoring a backup
+
+A restore **replaces everything**: the account, the listens, the settings and the sync history. You stay signed in, and the admin password doesn't change.
+
+- **Over existing data:** Settings › Data › Restore a backup. You type "replace" to confirm.
+- **On a new server, or with an empty volume:** sign in, and choose "Restore a backup" on the setup page, instead of entering a username.
+
+The backup may come from the same version of Cassetta or an older one. One from a newer version may be refused: update Cassetta first. Everything is checked
+before anything is replaced. If the backup is damaged, or the server stops meanwhile, your data stays as it was. A million listens take a few minutes, and
+until the end the pages show the old data.
+
+**Disk space.** A restore needs **up to four times the database's size free**, on the disk that has the volume. With less it is refused before anything
+changes, and says so. It uses about three times the size while it runs, for the new database, a copy of the old one and SQLite's log. The rest is
+reserve, because the new size is only estimated at first. Afterwards the copy of the old database stays, so once its size remains in use.
+
+For example, 1 million listens are a database of about 550 MB: a restore uses about 1.6 GB, and 2.2 GB should be free. If the backup is much larger than what is there
+now, go by the size the restored database will have. This shows the size of yours and what is free:
+
+```bash
+docker run --rm -v cassetta-data:/data:ro busybox sh -c 'ls -lh /data/cassetta.db; df -h /data'
+```
+
+### Undoing a restore
+
+The database that a restore replaced stays on the volume as `/data/before-restore.db`, until the next restore replaces it. When there was no account yet, there is
+nothing to keep. To put it back:
+
+1. Stop and remove the container:
+
+   ```bash
+   docker stop cassetta
+   docker rm cassetta
+   ```
+
+2. Move the restored database aside and put the old one in its place. Go on only if the last line says `restore undone`:
+
+   ```bash
+   docker run --rm -v cassetta-data:/data busybox sh -c '
+     test -s /data/before-restore.db || exit 1
+     aside=/data/cassetta-restored-$(date +%Y%m%d-%H%M%S)
+     mkdir "$aside" && mv /data/cassetta.db* "$aside/" &&
+     mv /data/before-restore.db /data/cassetta.db &&
+     chown 65532:65532 /data/cassetta.db &&
+     echo "restore undone"'
+   ```
+
+3. Start Cassetta again, as you did before (`docker run …` or `docker compose up -d`).
+4. When everything is back, delete the restored database:
+
+   ```bash
+   docker run --rm -v cassetta-data:/data busybox sh -c 'rm -r /data/cassetta-restored-*'
+   ```
+
+**Once the restored data looks right, you can delete `before-restore.db`,** also while Cassetta runs. Until then keep it as private as the database: it holds the
+same data, sessions included.
+
+```bash
+docker run --rm -v cassetta-data:/data busybox rm /data/before-restore.db
+```
+
 ## Upgrading
 
 A new version may change the database's schema. It does so by itself when it starts, and there is no way back other than
-the data from before. So **copy the database first, with Cassetta stopped**:
+the data from before. So **copy the database first, with Cassetta stopped**. From 0.3 on, a [backup](#backups) you downloaded before the upgrade does
+too, and Cassetta needs no stop for it; going back then takes longer, and everybody has to sign in again. To upgrade from 0.2 or older you need the copy:
 
 1. Keep the version that runs now under a second name, so that you can go back. Then get the new one and stop Cassetta. Read the
    [changelog](../CHANGELOG.md) first. With Compose, look at the `image:` line in `compose.yaml`: if it names an older minor version, such as `0.1`, change it to
@@ -386,7 +494,20 @@ both schema versions:
 the database's schema version (6) is newer than the latest this version of Cassetta knows (5): run a version that knows it, or restore a copy of the database made before the upgrade
 ```
 
-No setting overrides this. Either run the newer version again, or put the copy from before the upgrade back:
+No setting overrides this. Either run the newer version again, or go back in one of two ways:
+
+- **With the copy of the database** from before the upgrade: the steps below. To go back to 0.2 or older, this is the only way.
+- **With a backup,** if the older version is 0.3 or newer: do step 1. In step 2 run the command below instead, which only moves the newer database aside. Do step 3, then open
+  Cassetta, sign in, and choose "Restore a backup" on the setup page. Use a backup made before the upgrade: the older version may refuse one that
+  the newer version made. Step 4 is the same.
+
+  ```bash
+  docker run --rm -v cassetta-data:/data busybox sh -c '
+    newer=/data/cassetta-newer-$(date +%Y%m%d-%H%M%S)
+    mkdir "$newer" && mv /data/cassetta.db* "$newer/" && echo "moved aside"'
+  ```
+
+The steps:
 
 1. Stop and remove the container:
 
@@ -423,6 +544,6 @@ No setting overrides this. Either run the newer version again, or put the copy f
    docker run --rm -v cassetta-data:/data busybox sh -c 'rm -r /data/cassetta-newer-*'
    ```
 
-Everything since the copy is gone: settings go back to what they were, and listens stored since then are missing until the
-next sync with ListenBrainz or an import brings them back. Sign-ins from before the copy count again, also one you have signed
+Everything since the copy or the backup is gone: settings go back to what they were, and listens stored since then are missing until the
+next sync with ListenBrainz or an import brings them back. With the copy, sign-ins from before it count again, also one you have signed
 out of since; to end them all, change the admin password.

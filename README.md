@@ -22,6 +22,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
   see nothing. The server enforces it.
 - **With covers.** Album covers come from the [Cover Art Archive](https://coverartarchive.org) through your server, so visitors' browsers never
   contact it. One switch turns them off.
+- **Your data stays yours.** A backup is one click or one command, while Cassetta runs, and a restore puts it back on any server.
 - **Small.** One container and one SQLite file, for one ListenBrainz user. It connects to ListenBrainz and the Cover Art Archive, and nothing else.
 
 | Top tracks | Guest access | On a phone |
@@ -30,7 +31,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
 
 The screenshots show made-up listens.
 
-**Planned next:** backups, a yearly (or any other period's) Rewind, search, and editing: merging, renaming and hiding artists, albums and
+**Planned next:** a yearly (or any other period's) Rewind, search, and editing: merging, renaming and hiding artists, albums and
 tracks. [docs/TODO.md](docs/TODO.md) has the details.
 
 ## Quick start
@@ -71,7 +72,7 @@ To remove it all again, with its data: `docker rm -f cassetta`, then `docker vol
 | For | Read |
 |---|---|
 | Using it, and its API | [docs/usage.md](docs/usage.md), [docs/api/openapi.yaml](docs/api/openapi.yaml) |
-| Running it on a server | [docs/deploy.md](docs/deploy.md): HTTPS, settings, backups, upgrades |
+| Running it on a server | [docs/deploy.md](docs/deploy.md): HTTPS, settings, backups and restores, upgrades |
 | How it is built | [docs/architecture.md](docs/architecture.md), [docs/schema.md](docs/schema.md), [docs/design.md](docs/design.md), the [decisions](docs/adr/README.md) |
 | What is done and what comes next | [docs/TODO.md](docs/TODO.md), [how iteration 1 was built](docs/history/README.md) |
 
