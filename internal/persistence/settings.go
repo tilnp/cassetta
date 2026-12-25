@@ -25,6 +25,9 @@ const (
 	SettingGuestShowMore = "guest_show_more"
 	// SettingSyncSchedule is whether and how often the ListenBrainz sync runs (ADR-0017): {enabled, intervalHours}.
 	SettingSyncSchedule = "sync_schedule"
+	// SettingCoversGeneration is the db_generation the covers were computed at (ADR-0022); at another one, or unset, they
+	// are computed again.
+	SettingCoversGeneration = "covers_generation"
 	// SettingAdminCredential is the SHA-256 of the admin's configured hash (ADR-0015): another one at startup ends
 	// every session.
 	SettingAdminCredential = "admin_credential" //nolint:gosec // a setting key, not a credential
