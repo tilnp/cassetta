@@ -27,6 +27,10 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 			_, err := s.SetGuestAccess(ctx, settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: &yes, ShowMore: &yes})
 			return err
 		},
+		"cover art": func(ctx context.Context, s *settings.Service) error {
+			_, err := s.SetCoverArt(ctx, false)
+			return err
+		},
 	}
 	ends := []struct {
 		name string

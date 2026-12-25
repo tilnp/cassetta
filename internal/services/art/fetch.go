@@ -48,7 +48,8 @@ type fetcher struct {
 	files   *files
 	log     *slog.Logger
 	now     func() time.Time
-	slots   chan struct{} // one per running fetch
+	slots   chan struct{}                  // one per running fetch
+	allowed func(ctx context.Context) bool // asked right before a request is sent: covers may be switched off by then
 
 	ctx    context.Context // ends every fetch
 	cancel context.CancelFunc
@@ -71,10 +72,10 @@ type call struct {
 	err  error
 }
 
-func newFetcher(archive Archive, files *files, log *slog.Logger, now func() time.Time) *fetcher {
+func newFetcher(archive Archive, files *files, allowed func(context.Context) bool, log *slog.Logger, now func() time.Time) *fetcher {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &fetcher{
-		archive: archive, files: files, log: log, now: now, slots: make(chan struct{}, maxRunning),
+		archive: archive, files: files, allowed: allowed, log: log, now: now, slots: make(chan struct{}, maxRunning),
 		ctx: ctx, cancel: cancel, calls: map[string]*call{}, failed: map[string]time.Time{},
 	}
 }
@@ -168,7 +169,7 @@ func (f *fetcher) fetch(mbid string, size caaclient.Size) (data []byte, err erro
 	if data, ok := f.files.get(mbid, size); ok {
 		return data, nil
 	}
-	if f.files.missing(mbid) || !f.turn() {
+	if f.files.missing(mbid) || !f.turn() || !f.allowed(f.ctx) {
 		return nil, errNoneNow
 	}
 	ctx, cancel := context.WithTimeout(f.ctx, fetchLimit)

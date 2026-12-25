@@ -146,6 +146,7 @@ export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Sett
       showMore: false,
     },
     syncSchedule: { enabled: true, intervalHours: 6 },
+    coverArt: { enabled: true },
     ...over,
   };
 }

@@ -71,7 +71,7 @@ func testFetcher(t *testing.T, a *stubArchive) (*fetcher, *bytes.Buffer) {
 	t.Helper()
 	log := &bytes.Buffer{}
 	f := newFetcher(a, &files{dir: filepath.Join(t.TempDir(), "art"), max: maxFiles, now: time.Now},
-		slog.New(slog.NewJSONHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug})), time.Now)
+		func(context.Context) bool { return true }, slog.New(slog.NewJSONHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug})), time.Now)
 	t.Cleanup(f.close)
 	return f, log
 }

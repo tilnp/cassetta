@@ -1,6 +1,7 @@
 package art
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
@@ -62,9 +63,12 @@ func NewService(store Store, o Options) *Service {
 		o.Now = time.Now
 	}
 	stored := &files{dir: o.Dir, max: maxFiles, now: o.Now}
-	return &Service{
-		store: store, log: o.Logger, batch: batchSize, files: stored, fetcher: newFetcher(o.Archive, stored, o.Logger, o.Now),
-	}
+	s := &Service{store: store, log: o.Logger, batch: batchSize, files: stored}
+	s.fetcher = newFetcher(o.Archive, stored, func(ctx context.Context) bool {
+		on, err := s.enabled(ctx)
+		return err == nil && on // Cover reports the error to the next request
+	}, o.Logger, o.Now)
+	return s
 }
 
 // Close answers the requests that wait for a cover (errs.ErrUnavailable), ends the running fetches and waits for them. Stored
