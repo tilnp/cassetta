@@ -53,3 +53,19 @@ func TestCoverWall(t *testing.T) {
 		t.Errorf("with the first one hidden: %s", got)
 	}
 }
+
+// Covers are looked for far down: many albums don't have one.
+func TestCoverWallBelowManyAlbumsWithoutACover(t *testing.T) {
+	f := newFixture(t)
+	for i := range 60 {
+		f.add(f.times(2, f.play("2025-03-01 10:00", "Alpha", "Song", fmt.Sprintf("Bare %02d", i)))...)
+	}
+	for i := range 9 {
+		f.add(f.play("2025-03-02 10:00", "Alpha", "Song", fmt.Sprintf("Album %02d", i)))
+	}
+	f.covers(9)
+	got := f.open(admin(t), "2025-03")
+	if len(got.CoverWall) != 9 || len(got.TopReleases) != 5 || got.TopReleases[0].Name != "Bare 00" {
+		t.Errorf("%d covers; the top albums: %q", len(got.CoverWall), names(got.TopReleases))
+	}
+}

@@ -52,7 +52,7 @@ that was 0 there has none either.
 |---|---|---|
 | Main | all | plays, listening time, days active, distinct artists, albums and tracks |
 | Top artists, albums, tracks | all | 5 each; the first artist with its share of the plays and its first listen ever |
-| Cover wall | all | at least 9 albums with a cover, at most 18 |
+| Cover wall | all | at least 9 albums with a cover among the 500 most played, at most 18 |
 | New discoveries | week, month, year | entities first heard in the period; not in a period that contains the first listen; the biggest find needs 5 plays |
 | Comebacks | month, year, all | back after at least 6 months, with 10 plays before and 5 after, all 5 in the period; at most 3, longest gap first; all time shows the longest one |
 | Breakdown | all | a week's and a month's days, a year's months with the track of each, all time's years |

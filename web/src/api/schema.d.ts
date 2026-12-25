@@ -1011,7 +1011,7 @@ export interface components {
             /** @description The five tracks with the most plays. */
             topTracks?: components["schemas"]["TrackEntry"][];
             /**
-             * @description The albums with the most plays that have a cover, the most played first; a guest without "Show more" gets 9 (ADR-0034). Absent
+             * @description The albums with the most plays that have a cover, the most played first, looked for among the 500 most played; a guest without "Show more" gets 9 (ADR-0034). Absent
              *     with fewer than 9, or while covers are switched off.
              */
             coverWall?: components["schemas"]["RewindRelease"][];
