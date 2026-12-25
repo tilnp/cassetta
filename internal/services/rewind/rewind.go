@@ -62,6 +62,7 @@ type Rewind struct {
 	Climbers    *Climbers
 	Duo         *Duo
 	Milestones  *Milestones
+	Reached     Reached
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -98,7 +99,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(), Milestones: v.milestones(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(), Milestones: v.milestones(), Reached: v.reached(),
 	}
 }
 
@@ -148,6 +149,7 @@ type data struct {
 
 	playMarks   []rewind.PlayMark
 	minuteMarks []rewind.MinuteMark
+	marks       map[persistence.Kind][]rewind.Mark // each entity's highest milestone in the period, the highest first
 
 	// The listens that the admin sees as they were, each with its own credit; hidden ones too, so never for a guest.
 	listens map[heard]Entry
@@ -313,6 +315,9 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 	d.news = newIn(sp, h)
 	d.gaps = gapsIn(sp, h)
 	d.playMarks = slices.Clone(within(h.PlayMarks, sp, func(m rewind.PlayMark) int64 { return m.At }))
+	d.marks = map[persistence.Kind][]rewind.Mark{
+		persistence.KindArtist: marksIn(sp, h.ArtistMarks), persistence.KindRelease: marksIn(sp, h.ReleaseMarks), persistence.KindTrack: marksIn(sp, h.TrackMarks),
+	}
 	d.minuteMarks = slices.Clone(within(h.MinuteMarks, sp, func(m rewind.MinuteMark) int64 { return m.At }))
 	ids, parts := loyalOf(sp, d.facts.Buckets)
 	d.favourites, d.parts = now.Standings(ids), parts
@@ -368,6 +373,9 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	}
 	d.about = map[persistence.Kind]map[int64]Entry{}
 	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists, persistence.KindRelease: releases, persistence.KindTrack: tracks} {
+		for _, m := range d.marks[kind] {
+			ids = append(ids, m.ID)
+		}
 		if d.about[kind], err = tx.Describe(ctx, kind, r, unique(ids)); err != nil {
 			return err
 		}
@@ -381,6 +389,9 @@ func (d *data) settle(kind timeframe.Kind) {
 	name := func(id int64) string { return d.about[persistence.KindArtist][id].Name }
 	d.favourites = settled(d.favourites, maxLoyal, func(a, b rewind.Standing) int { return cmp.Compare(a.Rank, b.Rank) },
 		func(a rewind.Standing) string { return name(a.ID) })
+	for kind, marks := range d.marks {
+		d.marks[kind] = settled(marks, maxMarks, compareMarks, func(m rewind.Mark) string { return d.about[kind][m.ID].Name })
+	}
 	d.gaps = settled(d.gaps, comebacksOf(kind), compareGaps, func(g rewind.Gap) string { return name(g.Artist) })
 }
 
