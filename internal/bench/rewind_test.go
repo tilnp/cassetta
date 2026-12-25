@@ -126,10 +126,11 @@ func benchAnswers(t *testing.T, store *sqlite.Store, year, last int64, enforce b
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Main.Plays == 0 {
-			t.Fatalf("%s is empty: it measures nothing", p)
+		took := time.Since(start)
+		if r.Main.Plays == 0 { // a real export has empty weeks
+			return 0
 		}
-		return time.Since(start)
+		return took
 	}
 	of := rewind.Of(timeframe.Year, year)
 	for _, kind := range []timeframe.Kind{timeframe.AllTime, timeframe.Year, timeframe.Month, timeframe.Week} {
@@ -147,8 +148,13 @@ func benchAnswers(t *testing.T, store *sqlite.Store, year, last int64, enforce b
 			today = last
 		default:
 			for q := rewind.Of(kind, year+7); q.Last <= of.Last; q, _ = q.Next() {
-				cold = append(cold, open(q))
+				if took := open(q); took > 0 {
+					cold = append(cold, took)
+				}
 			}
+		}
+		if len(cold) == 0 {
+			t.Fatalf("no %s has a listen: it measures nothing", kind)
 		}
 		budget := rewindBudget
 		if kind == timeframe.AllTime {
