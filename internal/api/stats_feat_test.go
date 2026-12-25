@@ -11,6 +11,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	domainlisten "github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
 
@@ -94,7 +95,7 @@ func checkHiddenFeatListens(t *testing.T, listens [][3]string) {
 	})
 	// Up to guestTopListCap entries for a guest, so none is cut off by the top-10 cap.
 	if _, err := settings.NewService(store).SetGuestAccess(access.WithRole(t.Context(), access.Admin),
-		settings.GuestAccessInput{Timeframes: []string{"all-time"}, Heatmap: new(true), ShowMore: new(true)}); err != nil {
+		settings.GuestAccessInput{Timeframes: []string{"all-time"}, Heatmap: new(true), ShowMore: new(true), Rewind: new(rewind.Access)}); err != nil {
 		t.Fatal(err)
 	}
 	get := func(op string, asAdmin bool) []byte {

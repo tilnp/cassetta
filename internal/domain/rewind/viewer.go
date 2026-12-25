@@ -19,6 +19,27 @@ func (v Viewer) May(p Period) bool {
 	return k.Enabled && k.Allows(p, v.Today)
 }
 
+// Opening is a kind of Rewind a viewer may open and the earliest period of it, nil when they may go back to the first listen.
+type Opening struct {
+	Kind timeframe.Kind
+	From *Period
+}
+
+// Openings are the kinds the viewer may open, coarse to fine; never nil.
+func (v Viewer) Openings() []Opening {
+	out := []Opening{}
+	for _, kind := range []timeframe.Kind{timeframe.AllTime, timeframe.Year, timeframe.Month, timeframe.Week} {
+		switch k := v.kind(kind); {
+		case v.Admin, k.Enabled && k.All:
+			out = append(out, Opening{Kind: kind})
+		case k.Enabled:
+			from := k.earliest(kind, v.Today)
+			out = append(out, Opening{Kind: kind, From: &from})
+		}
+	}
+	return out
+}
+
 // kind is a guest's access to a kind; all time goes back to the first listen, a kind that Rewind doesn't have is off.
 func (v Viewer) kind(k timeframe.Kind) KindAccess {
 	switch k {

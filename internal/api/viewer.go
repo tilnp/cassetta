@@ -21,8 +21,16 @@ func (s strictServer) GetViewer(ctx context.Context, _ gen.GetViewerRequestObjec
 	if err != nil {
 		return nil, err
 	}
+	open := make([]gen.ViewerRewind, len(v.Rewind))
+	for i, o := range v.Rewind {
+		open[i].Kind = gen.RewindKind(o.Kind)
+		if o.From != nil {
+			from := o.From.String()
+			open[i].From = &from
+		}
+	}
 	return gen.GetViewer200JSONResponse{
 		Timeframes: kindsOut(v.Timeframes), Heatmap: v.Heatmap, CustomRangeWholeMonths: v.CustomRangeWholeMonths,
-		TopListLimit: v.TopListLimit, Today: date(v.Today),
+		TopListLimit: v.TopListLimit, Rewind: open, Today: date(v.Today),
 	}, nil
 }
