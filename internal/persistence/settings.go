@@ -23,6 +23,8 @@ const (
 	// SettingGuestShowMore is whether guests may load a top list's top 25, not only its top 10 (a JSON boolean;
 	// ADR-0012 amendment 2026-12-14).
 	SettingGuestShowMore = "guest_show_more"
+	// SettingGuestRewind is what guests may see of Rewind (a JSON domain/rewind.Access; ADR-0034).
+	SettingGuestRewind = "guest_rewind"
 	// SettingSyncSchedule is whether and how often the ListenBrainz sync runs (ADR-0017): {enabled, intervalHours}.
 	SettingSyncSchedule = "sync_schedule"
 	// SettingCoversGeneration is the db_generation the covers were computed at (ADR-0022); at another one, or unset, they

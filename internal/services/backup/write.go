@@ -27,6 +27,7 @@ var keptSettings = []string{
 // before M11.
 var leftSettings = []string{
 	persistence.SettingAdminCredential, persistence.SettingArtKey, persistence.SettingCoversGeneration, persistence.SettingDBGeneration,
+	persistence.SettingGuestRewind, // until the format's version 2
 	persistence.SettingKeyVersion, persistence.SettingLastRestore, persistence.SettingNeverSplit, persistence.SettingSeparators, persistence.SettingTimezoneRules,
 }
 
