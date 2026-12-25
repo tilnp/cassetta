@@ -7,6 +7,8 @@ import { useSaveGuestAccess } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
 import { TIMEFRAME_KINDS, type TimeframeKind } from "../../timeframes";
+import { draftOf, rewindOf } from "./guestRewind";
+import { GuestRewindFields } from "./GuestRewindFields";
 
 const DAILY = "Reveals daily listening habits.";
 
@@ -23,8 +25,8 @@ const OVERVIEW: readonly Choice[] = [
   ["custom", "Custom range", "A guest's range covers whole calendar months."],
 ];
 
-// Rewind's periods: calendar ones, coarse to fine.
-const REWIND: readonly Choice[] = [
+// The calendar periods, coarse to fine: the statistics API answers them, the overview has no control for them.
+const CALENDAR: readonly Choice[] = [
   ["year", "Year"],
   ["month", "Month"],
   ["week", "Week", DAILY],
@@ -32,7 +34,7 @@ const REWIND: readonly Choice[] = [
 ];
 
 // The defaults (ADR-0014 amendment 2026-12-14), shown until the settings load: the overview's Month, Year and All
-// time, Rewind's year and month.
+// time, and the calendar year and month.
 const DEFAULT_KINDS: readonly TimeframeKind[] = [
   "last-30-days",
   "last-365-days",
@@ -41,15 +43,16 @@ const DEFAULT_KINDS: readonly TimeframeKind[] = [
   "month",
 ];
 
-// GuestAccessCard: what guests may see (ADR-0014, ADR-0015), saved together in one request, in three groups (owner,
-// review of PR #12): the overview's periods, Rewind's, and the revealing details, each its own toggle (the heatmap,
-// the top 25; Rewind's in M10). The admin always sees everything. The server enforces it; this only chooses.
+// GuestAccessCard: what guests may see (ADR-0014, ADR-0015), saved together in one request, in four groups (owner,
+// review of PR #12; ADR-0034): the overview's periods, its calendar periods, what guests may open in Rewind, and the
+// revealing details, each its own toggle (the heatmap, the top 25). The admin always sees everything. The server enforces it; this only chooses.
 export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
   const [chosen, setChosen] = useState<Set<TimeframeKind>>(
     () => new Set(settings?.guestAccess.timeframes ?? DEFAULT_KINDS),
   );
   const [heatmap, setHeatmap] = useState(settings?.guestAccess.heatmap ?? true);
   const [showMore, setShowMore] = useState(settings?.guestAccess.showMore ?? false);
+  const [rewind, setRewind] = useState(() => draftOf(settings?.guestAccess.rewind));
   const save = useSaveGuestAccess();
   const admin = useIsAdmin();
 
@@ -61,7 +64,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
       timeframes: TIMEFRAME_KINDS.map(([k]) => k).filter((k) => chosen.has(k)),
       heatmap,
       showMore,
-      rewind: settings.guestAccess.rewind,
+      rewind: rewindOf(rewind, settings.guestAccess.rewind),
     });
   }
 
@@ -107,10 +110,10 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
           </p>
         </Periods>
         <Periods
-          id="guest-rewind"
-          legend="Rewind periods"
-          hint="Calendar periods, for Rewind."
-          choices={REWIND}
+          id="guest-calendar"
+          legend="Overview: calendar periods"
+          hint="Any calendar year, month, week or day, however far back: how far guests may go back in Rewind doesn't apply here. The overview has no control for these periods, but Cassetta's API answers them."
+          choices={CALENDAR}
           chosen={chosen}
           disabled={!settings}
           onToggle={toggle}
@@ -119,6 +122,14 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
           Turning off Day removes that period for guests, but a single day&apos;s activity can still
           be worked out by comparing other periods.
         </p>
+        <GuestRewindFields
+          value={rewind}
+          disabled={!settings}
+          onChange={(next) => {
+            clearSaved();
+            setRewind(next);
+          }}
+        />
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-2 text-sm font-medium">Revealing details</legend>
           <CheckboxField
