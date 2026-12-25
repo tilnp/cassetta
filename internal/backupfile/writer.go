@@ -80,6 +80,9 @@ func (w *Writer) record(section int, v any) error {
 		if err := w.enter(section); err != nil {
 			return err
 		}
+		if section == sectionAccounts && w.file().Records >= int64(w.limits.MaxAccounts) {
+			return fmt.Errorf("%w: the number of accounts", ErrTooLarge)
+		}
 		line, err := jsonv2.Marshal(v, jsonv2.Deterministic(true))
 		if err != nil {
 			return errors.New("a value isn't valid JSON or UTF-8") // its text may quote the value
