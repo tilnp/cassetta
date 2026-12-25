@@ -99,6 +99,7 @@ func TestBackupCommandRefusals(t *testing.T) {
 		"no database":     {empty, nil, 1, "backup: no database"},
 		"an older schema": {v5DataDir(t), nil, 1, "cassetta serve"},
 		"a newer schema":  {newer, nil, 1, "newer version"},
+		"no account":      {checkDir(t), nil, 1, "nothing to back up"},
 		"an argument":     {empty, []string{"extra"}, 2, "usage"},
 	} {
 		var out bytes.Buffer

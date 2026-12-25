@@ -248,8 +248,9 @@ export interface paths {
          * @description A zip (ADR-0019) of one state of the database: the accounts, the listens as they were received, the admin's settings and
          *     the finished syncs. It holds no session, password or key. It is written while it is sent, so its size isn't known
          *     before, and a failure after its first bytes breaks the connection off: such a file is refused by a restore. A client that takes
-         *     nothing for 60 s, or isn't done after an hour, is cut off too. One backup is downloaded at a time (409). HEAD
-         *     answers as GET would, without making a backup.
+         *     nothing for 60 s, or isn't done after an hour, is cut off too. One backup is downloaded at a time (409), and
+         *     without an account there is nothing to back up (409 `setup-required`). HEAD answers as GET would, without making a
+         *     backup.
          */
         get: operations["getBackup"];
         put?: never;

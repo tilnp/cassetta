@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -14,6 +15,12 @@ import (
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
+// Store is what the service reads.
+type Store interface {
+	persistence.BackupSource
+	persistence.AccountStore
+}
+
 // Options configure the service. Zero values are the defaults.
 type Options struct {
 	Limits backupfile.Limits
@@ -24,7 +31,7 @@ type Options struct {
 
 // Service makes backups for the admin.
 type Service struct {
-	store persistence.BackupSource
+	store Store
 	opts  Options
 
 	mu          sync.Mutex
@@ -32,7 +39,7 @@ type Service struct {
 }
 
 // NewService returns the backup service.
-func NewService(store persistence.BackupSource, opts Options) *Service {
+func NewService(store Store, opts Options) *Service {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
@@ -43,14 +50,22 @@ func NewService(store persistence.BackupSource, opts Options) *Service {
 }
 
 // CanDownload is the error Download would begin with: errs.ErrUnauthorized for a guest, errs.ErrConflict while another
-// download runs.
+// download runs, errs.ErrSetupRequired without a current account.
 func (s *Service) CanDownload(ctx context.Context) error {
 	if err := access.RequireAdmin(ctx); err != nil {
 		return fmt.Errorf("backup: %w", err)
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.busy()
+	err := s.busy()
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	_, err = s.store.CurrentAccount(ctx)
+	if errors.Is(err, errs.ErrNotFound) {
+		return fmt.Errorf("backup: %w", errs.ErrSetupRequired)
+	}
+	return err
 }
 
 func (s *Service) busy() error {
