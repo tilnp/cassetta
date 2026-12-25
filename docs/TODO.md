@@ -96,7 +96,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 
 **B. Guest access** (`services/settings`, `services/period`, `services/art`, `services/backup`, `internal/api`, `web`)
 
-- [ ] 4. The setting `guest_rewind`, filled once from `guest_timeframes`. `TestRewindAccessFromOldKinds`: off stays off, `guest_timeframes`
+- [x] 4. The setting `guest_rewind`, filled once from `guest_timeframes`. `TestRewindAccessFromOldKinds`: off stays off, `guest_timeframes`
       unchanged, a second start changes nothing.
 - [ ] 5. `AuthorizeRewind`. `TestGuestRewindWindow`: one refusal for every reason; an unset or malformed setting fails closed.
 - [ ] 7. Covers for a guest who has only Rewind. `TestGuestCoverWithRewindOnly`; none when nothing is open. (6 was dropped in planning.)
