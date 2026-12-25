@@ -78,7 +78,7 @@ R1 done, v0.1.0 released 2026-12-24 → [docs/history/r1-release-readiness.md](h
 ## M10 Rewind
 
 Issue: [#33](https://github.com/tilnp/cassetta/issues/33). Planned and approved on 2026-12-25. Two parts, each its own PR; the decisions are in
-ADR-0033 and ADR-0034 (slice 0b). If something doesn't match the plan, stop and ask. If
+[ADR-0033](adr/0033-rewind-computation.md) and [ADR-0034](adr/0034-rewind-for-guests.md). If something doesn't match the plan, stop and ask. If
 part 1 passes 65 commits before group E, stop and propose a further split.
 
 ### Part 1: rules, guest access, computation, API (branch `feat/m10-rewind`)
@@ -86,7 +86,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 **Start**
 
 - [x] 0a. These slices, checked against the ADRs and the schema; M9's moved to the history. Test: `TestDocLinksResolve`.
-- [ ] 0b. ADR-0033 and 0034; ADR-0005, 0012, 0013, 0014, 0015 and 0019 amended, digest, `schema.md`. Same test.
+- [x] 0b. ADR-0033 and 0034; ADR-0005, 0012, 0013, 0014, 0015 and 0019 amended, digest, `schema.md`. Same test.
 
 **A. Periods** (`internal/domain/rewind`, `internal/domain/timeframe`)
 
