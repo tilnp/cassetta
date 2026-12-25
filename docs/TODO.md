@@ -154,7 +154,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 
 - [x] 35. `cassetta-e2e fake-caa` and its port. Tests: `ports.test.ts`, the command in both builds.
 - [x] 36. `covers.spec.ts`: admin and guest see covers in all three browsers; switched off; archive down; axe.
-- [ ] 37. `make screenshots` with generated covers.
+- [x] 37. `make screenshots` with generated covers.
 
 **G. Finish**
 

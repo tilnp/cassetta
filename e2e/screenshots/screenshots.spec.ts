@@ -8,11 +8,54 @@ import { csrf, signIn } from "../tests/helpers";
 const images = "../docs/images";
 const desktop = { width: 1440, height: 940 };
 
+// storeCovers has the server get every cover the pictures show from the fake archive, whose pace is the real one's (two a
+// second): a cover that isn't there within 10 seconds is a 404, asked for again.
+async function storeCovers(page: Page): Promise<void> {
+  for (const [chart, limit] of [
+    ["artists", 5],
+    ["releases", 5],
+    ["tracks", 25],
+  ] as const) {
+    const r = await page.request.get(
+      `/api/stats/top-${chart}?timeframe=last-365-days&limit=${String(limit)}`,
+    );
+    const top = (await r.json()) as Record<string, { cover: Cover | null }[]>;
+    for (const [i, { cover }] of (top[chart] ?? []).entries()) {
+      const address = i === 0 ? [cover?.small, cover?.large] : [cover?.small];
+      for (const src of address)
+        if (src)
+          await expect
+            .poll(async () => (await page.request.get(src)).status(), { timeout: 30_000 })
+            .toBe(200);
+    }
+  }
+}
+
+interface Cover {
+  small: string;
+  large: string;
+}
+
+// coversShown waits until every cover on the page is loaded.
+async function coversShown(page: Page): Promise<void> {
+  await expect(page.locator("main img").first()).toBeAttached();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.images].every(
+          (i) => (i.complete && i.naturalWidth > 0) || i.getBoundingClientRect().y > innerHeight,
+        ),
+      ),
+    )
+    .toBe(true);
+}
+
 async function overview(page: Page): Promise<void> {
   await page.goto("/?timeframe=last-365-days");
   await expect(page.getByRole("region", { name: "Top tracks" })).toContainText("plays");
   await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: /^Loading / })).toHaveCount(0);
+  await coversShown(page);
 }
 
 test("the docs' screenshots", async ({ browser, page }) => {
@@ -43,6 +86,8 @@ test("the docs' screenshots", async ({ browser, page }) => {
     { timeout: 25_000 },
   );
 
+  await storeCovers(page);
+
   const storageState = await page.context().storageState();
   for (const colorScheme of ["dark", "light"] as const) {
     const context = await browser.newContext({
@@ -62,6 +107,7 @@ test("the docs' screenshots", async ({ browser, page }) => {
         .click();
       const dialog = shot.getByRole("dialog");
       await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      await coversShown(shot);
       await shot.screenshot({ path: `${images}/top-tracks.png` });
       await shot.goto("/settings/guest-access");
       const card = shot.getByRole("region", { name: "Guest access" });

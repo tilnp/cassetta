@@ -8,5 +8,6 @@ export default defineConfig({
   ...base,
   testDir: "screenshots",
   workers: 1,
+  timeout: 120_000, // the import, then the covers at two a second
   projects: [{ name: "screenshots", use: { ...devices["Desktop Chrome"] } }],
 });

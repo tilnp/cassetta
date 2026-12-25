@@ -13,7 +13,7 @@ func Demo(seed int64, now time.Time) Config {
 	to := now.UTC().Truncate(24 * time.Hour)
 	return Config{
 		Seed: seed, Listens: 42_000, Artists: 420, Credits: 600, Tracks: 2_600, Releases: 450,
-		From: to.AddDate(-3, 0, 0), To: to, Demo: true,
+		From: to.AddDate(-3, 0, 0), To: to, Demo: true, Covers: RealCovers,
 	}
 }
 
