@@ -40,7 +40,7 @@ This runs Cassetta on your own computer, to try it. You need Docker, on an amd64
 1. Choose an admin password of at least 15 characters and make its hash. The command asks for the password twice:
 
    ```bash
-   docker run --rm -it ghcr.io/tilnp/cassetta:0.1 hash-password
+   docker run --rm -it ghcr.io/tilnp/cassetta:0.2 hash-password
    ```
 
 2. Create the file `cassetta.env` with the line it printed after the `=`, and [your timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones):
@@ -54,7 +54,7 @@ This runs Cassetta on your own computer, to try it. You need Docker, on an amd64
 
    ```bash
    docker run -d --name cassetta -p 127.0.0.1:8080:8080 -v cassetta-data:/data --env-file cassetta.env \
-     ghcr.io/tilnp/cassetta:0.1
+     ghcr.io/tilnp/cassetta:0.2
    ```
 
 4. **Before you sign in: without HTTPS this works only at `http://localhost:8080`, in Chrome or Firefox.** In Safari, or at any other
