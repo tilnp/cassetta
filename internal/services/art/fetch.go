@@ -191,8 +191,9 @@ func (f *fetcher) fetch(mbid string, size caaclient.Size) (data []byte, err erro
 		}
 	case f.ctx.Err() != nil: // closed
 	case errors.As(err, &busy):
-		f.putOff(coverName(mbid, size)) // when only this cover's host is busy, the others go first after the pause
-		f.pause(cmp.Or(min(busy.RetryAfter, caaclient.MaxRetryAfter), busyPause))
+		wait := cmp.Or(min(busy.RetryAfter, caaclient.MaxRetryAfter), busyPause)
+		f.putOff(coverName(mbid, size), wait+failedFor) // when only this cover's host is busy, the others go first after the pause
+		f.pause(wait)
 	default:
 		f.log.Warn("a cover could not be fetched", "err", err.Error())
 		f.failure(coverName(mbid, size))
@@ -207,18 +208,18 @@ func (f *fetcher) success() {
 	f.failures = 0
 }
 
-// putOff lets a cover be tried again only after failedFor.
-func (f *fetcher) putOff(key string) {
+// putOff lets a cover be tried again only after d.
+func (f *fetcher) putOff(key string, d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.now()
 	maps.DeleteFunc(f.failed, func(_ string, again time.Time) bool { return !now.Before(again) })
-	f.failed[key] = now.Add(failedFor)
+	f.failed[key] = now.Add(d)
 }
 
 // failure notes that a cover couldn't be fetched, and pauses after the fifth in a row.
 func (f *fetcher) failure(key string) {
-	f.putOff(key)
+	f.putOff(key, failedFor)
 	f.mu.Lock()
 	f.failures++
 	down := f.failures >= maxFailures

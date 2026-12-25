@@ -92,7 +92,8 @@ The top lists show album covers from the [Cover Art Archive](https://coverartarc
   such album, counted over your whole history. What has no cover shows its initials.
 - **Covers come in as they are first shown,** two a second at most. So the first visit to a list can show initials for some entries. The
   next time the list refreshes, they have their covers.
-- **If the archive can't be reached,** stored covers are still shown, and the others show initials until it is back.
+- **If the archive can't be reached,** stored covers are still shown, and the others show initials until it is back. A cover that was asked for
+  meanwhile can take 10 minutes longer.
 
 When a cover is first needed, your server asks the archive for it by the release's MusicBrainz ID, and tells it Cassetta's name and version. It sends
 nothing else, and visitors' browsers never contact the archive. **Settings › Cover art** turns covers off: then nothing is sent, and everyone
