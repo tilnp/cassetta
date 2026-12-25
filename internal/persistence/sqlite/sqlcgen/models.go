@@ -23,6 +23,11 @@ type Artist struct {
 	CreatedAt  int64
 }
 
+type ArtistCover struct {
+	ArtistID  int64
+	ReleaseID int64
+}
+
 type ArtistKey struct {
 	Key      string
 	ArtistID int64
@@ -109,6 +114,11 @@ type Release struct {
 	CreatedAt     int64
 }
 
+type ReleaseCover struct {
+	ReleaseID int64
+	Mbid      string
+}
+
 type ReleaseKey struct {
 	ScopeArtistID int64
 	Key           string
@@ -175,6 +185,11 @@ type Track struct {
 	TitleLocked int64
 	Visibility  int64
 	CreatedAt   int64
+}
+
+type TrackCover struct {
+	TrackID   int64
+	ReleaseID int64
 }
 
 type TrackKey struct {

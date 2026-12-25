@@ -32,6 +32,13 @@ func count(t *testing.T, db *sqlite.DB, table string) int {
 func catalogFixture(t *testing.T) *sqlite.DB {
 	t.Helper()
 	db := migrated(t)
+	fillCatalog(t, db)
+	return db
+}
+
+// fillCatalog inserts catalogFixture's rows.
+func fillCatalog(t *testing.T, db *sqlite.DB) {
+	t.Helper()
 	exec(t, db,
 		`INSERT INTO accounts (id, lb_username, created_at, is_current) VALUES (1, 'a', 0, 1), (2, 'b', 0, 0)`,
 		`INSERT INTO artists (id, name, created_at) VALUES (1, 'A', 0), (2, 'B', 0)`,
@@ -51,7 +58,6 @@ func catalogFixture(t *testing.T) *sqlite.DB {
 		   VALUES (1, 100, 'm', 'A', 'T')`,
 		`INSERT INTO import_jobs (account_id, status, created_at) VALUES (1, 'ok', 0)`,
 	)
-	return db
 }
 
 func TestOneCurrentAccount(t *testing.T) {
