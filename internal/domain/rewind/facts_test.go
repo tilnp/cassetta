@@ -276,6 +276,18 @@ func TestDuoOfALongCredit(t *testing.T) {
 	}
 }
 
+// The limit counts a credit's hidden artists too: hiding one of a compilation's doesn't make a duo of the others.
+func TestDuoOfALongCreditWithAHiddenArtist(t *testing.T) {
+	var all []int64
+	for id := range int64(33) {
+		all = append(all, id+1)
+	}
+	cat := Catalog{Credits: map[int64][]int64{1: all}, HiddenArtists: map[int64]struct{}{33: {}}}
+	if got := facts(cat, timeframe.Week, repeat(Play{At: 1_700_000_000, Track: 1, Credit: 1}, 10), nil, nil).Duo; got != (Duo{}) {
+		t.Errorf("%+v", got)
+	}
+}
+
 // One listen with an absurd length isn't the longest session; one without a length lasts no time.
 func TestSessionOfOneListen(t *testing.T) {
 	for ms, want := range map[int64]int64{0: 0, 90_000: 90, 86_400_000: 1800} {

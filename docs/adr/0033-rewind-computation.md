@@ -63,7 +63,7 @@ that was 0 there has none either.
 | Deep dives | not a week | albums with at least 5 different tracks played; "N tracks played", never "completed" |
 | Loyal favourites | year, all | in the top 10 of every full month of the year (at least 3), or of every year (at least 2); a month or year without listens doesn't count |
 | Climbers and fallers | week, month, year | changes of rank into and out of the top 10; needs a listen on the days compared with, but not that the history covers them |
-| Best duo | all | two artists credited together at least 10 times; a credit of more than 32 artists, a compilation's list, makes no pairs |
+| Best duo | all | two artists credited together at least 10 times; a credit of more than 32 artists, a compilation's list, hidden ones counted, makes no pairs |
 | Your milestones | all | plays: 1,000, 5,000, 10,000, 25,000, 50,000, then every 50,000; minutes: 10,000, 25,000, 50,000, 100,000, then every 100,000 |
 | Artist, album, track milestones | all | at most 3 each; artists 100, 250, 500, 1,000, then every 1,000; albums 50, 100, 250, 500, then every 500; tracks 25, 50, 100, then every 100 |
 | Longest session | all | listens that began less than 30 minutes apart; it lasts to the end of the last one, which counts for at most 30 minutes |

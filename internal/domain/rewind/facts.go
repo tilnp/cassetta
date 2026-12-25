@@ -81,7 +81,7 @@ const (
 	sessionGap    = 30 * 60
 )
 
-// maxDuoArtists: a credit with more artists than this is a compilation's list and makes no pairs. Pairs grow with the
+// maxDuoArtists: a credit with more artists than this, hidden ones counted, is a compilation's list and makes no pairs. Pairs grow with the
 // square, so a crafted credit of thousands of names would otherwise take all the memory.
 const maxDuoArtists = 32
 
@@ -417,15 +417,12 @@ func (s *PeriodScan) duo() Duo {
 
 // pairing are a credit's artists that can be a duo: shown ones with enough plays; none of a compilation's list.
 func (s *PeriodScan) pairing(credit int64) (out []int64) {
-	shown := 0
-	for _, a := range s.cat.Credits[credit] {
-		if has(s.cat.HiddenArtists, a) {
-			continue
-		}
-		if shown++; shown > maxDuoArtists {
-			return nil
-		}
-		if s.artists[a].plays >= duoPlays {
+	artists := s.cat.Credits[credit]
+	if len(artists) > maxDuoArtists {
+		return nil
+	}
+	for _, a := range artists {
+		if !has(s.cat.HiddenArtists, a) && s.artists[a].plays >= duoPlays {
 			out = append(out, a)
 		}
 	}
