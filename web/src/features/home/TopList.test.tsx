@@ -1,11 +1,11 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
 
 import type { Schemas } from "../../api/client";
 import { problem, useViewer } from "../../test/handlers";
-import { renderAt } from "../../test/render";
+import { renderAt, resetTab, showTab } from "../../test/render";
 import { server } from "../../test/server";
 import { shownText } from "../../test/text";
 import type { Timeframe } from "../../timeframes";
@@ -384,5 +384,107 @@ describe("initials", () => {
     expect(initials("ÉMILIE simon")).toBe("ÉS");
     expect(initials("(feat.)")).toBe("(");
     expect(initials("")).toBe("");
+  });
+});
+
+describe("covers (ADR-0022)", () => {
+  // serveCovers answers with three tracks: the first two have covers, the third none. It returns how often it was asked.
+  function serveCovers(sig: () => string = () => "s") {
+    const asked = { times: 0 };
+    server.use(
+      http.get("/api/stats/top-tracks", () => {
+        asked.times++;
+        return HttpResponse.json({
+          timeframe: tf,
+          total: 3,
+          tracks: [1, 2, 3].map((id) => ({
+            rank: id,
+            id,
+            name: `Song ${String(id)}`,
+            plays: 10 - id,
+            durationMs: 0,
+            artist: { id: 9, name: "Solo" },
+            credit: [],
+            cover:
+              id === 3
+                ? null
+                : {
+                    small: `/api/art/track/${String(id)}?size=small&sig=${sig()}`,
+                    large: `/api/art/track/${String(id)}?size=large&sig=${sig()}`,
+                  },
+          })),
+        });
+      }),
+    );
+    return asked;
+  }
+  const items = async () => {
+    const region = card("Top tracks");
+    await within(region).findByText("Song 1");
+    return within(region).getAllByRole("listitem");
+  };
+  const refresh = async (asked: { times: number }) => {
+    const before = asked.times;
+    showTab(false);
+    showTab(true);
+    await waitFor(() => {
+      expect(asked.times).toBe(before + 1);
+    });
+  };
+  afterEach(resetTab);
+
+  it("loads a row's small cover lazily over its initials, and shows it once loaded", async () => {
+    serveCovers();
+    renderAt("/", <TopList kind="tracks" timeframe={month} />);
+    const [first, , third] = await items();
+    const img = first?.querySelector("img");
+    if (!img) throw new Error("no cover");
+    expect(img).toHaveAttribute("src", "/api/art/track/1?size=small&sig=s");
+    expect(img).toHaveAttribute("loading", "lazy");
+    expect(img).toHaveAttribute("alt", ""); // the name is beside it
+    expect(img).toHaveClass("opacity-0", "transition-opacity");
+    expect(first).toHaveTextContent("S1");
+    fireEvent.load(img);
+    expect(img).toHaveClass("opacity-100");
+    expect(img).not.toHaveClass("opacity-0");
+    expect(third?.querySelector("img")).toBeNull(); // cover: null
+    expect(third).toHaveTextContent("S3");
+  });
+
+  it("keeps the initials when a cover fails, and tries again after the next refresh", async () => {
+    const asked = serveCovers();
+    renderAt("/", <TopList kind="tracks" timeframe={month} />);
+    const [first, second] = await items();
+    const loaded = second?.querySelector("img");
+    if (!first || !loaded) throw new Error("no cover");
+    fireEvent.load(loaded);
+    const failing = first.querySelector("img");
+    if (!failing) throw new Error("no cover");
+    fireEvent.error(failing);
+    expect(first.querySelector("img")).toBeNull();
+    expect(first).toHaveTextContent("S1");
+    await refresh(asked);
+    await waitFor(() => {
+      expect(first.querySelector("img")).not.toBeNull();
+    });
+    expect(first.querySelector("img")).toHaveClass("opacity-0");
+    expect(second?.querySelector("img")).toBe(loaded); // a shown cover stays as it is
+    expect(loaded).toHaveClass("opacity-100");
+  });
+
+  it("loads another address when an entry's cover changes", async () => {
+    let sig = "old";
+    const asked = serveCovers(() => sig);
+    renderAt("/", <TopList kind="tracks" timeframe={month} />);
+    const [first] = await items();
+    const old = first?.querySelector("img");
+    if (!first || !old) throw new Error("no cover");
+    fireEvent.load(old);
+    sig = "new";
+    await refresh(asked);
+    await waitFor(() => {
+      expect(first.querySelector("img")?.getAttribute("src")).toMatch(/sig=new$/);
+    });
+    expect(first.querySelector("img")).toHaveClass("opacity-0");
   });
 });
