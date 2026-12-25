@@ -88,7 +88,7 @@ func (c *files) get(mbid string, size caaclient.Size) ([]byte, bool) {
 }
 
 // trusted says whether a stored cover's content is a picture within the limits. Those that wait for the check of the same
-// content take its result. The one that refuses it removes the file; the others don't, it may be another one by then.
+// content take its result.
 func (c *files) trusted(root *os.Root, name string, data []byte) bool {
 	sum := sha256.Sum256(data)
 	if ok, known := c.result(name, sum); known {
@@ -99,9 +99,9 @@ func (c *files) trusted(root *os.Root, name string, data []byte) bool {
 	if ok, known := c.result(name, sum); known {
 		return ok
 	}
-	ok := c.checkJPEG(data) == nil
+	ok := c.checkJPEG(data) == nil && len(data) <= caaclient.MaxBytes
 	if !ok {
-		_ = root.Remove(name)
+		c.discard(root, name, sum)
 	}
 	c.seenMu.Lock()
 	defer c.seenMu.Unlock()
@@ -110,6 +110,16 @@ func (c *files) trusted(root *os.Root, name string, data []byte) bool {
 	}
 	c.seen[name] = checked{sum: sum, ok: ok}
 	return ok
+}
+
+// discard removes a file whose content was refused, unless it has another content by now: a cover may have been stored in its
+// place.
+func (c *files) discard(root *os.Root, name string, refused [sha256.Size]byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if data, err := read(root, name); err == nil && sha256.Sum256(data) == refused {
+		_ = root.Remove(name)
+	}
 }
 
 // result is what came of checking this content before, if it was.
@@ -136,7 +146,7 @@ func (c *files) checkJPEG(data []byte) error {
 	return caaclient.CheckJPEG(data)
 }
 
-// read reads a regular file, at most one byte more than a cover may have: then CheckJPEG or the caller refuses it.
+// read reads a regular file, at most one byte more than a cover may have: then trusted refuses it.
 func read(root *os.Root, name string) ([]byte, error) {
 	if fi, err := root.Lstat(name); err != nil || !fi.Mode().IsRegular() { // opening a pipe would wait
 		return nil, errors.Join(err, fs.ErrInvalid)
@@ -146,12 +156,7 @@ func read(root *os.Root, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, caaclient.MaxBytes+1))
-	if err == nil && len(data) > caaclient.MaxBytes {
-		_ = root.Remove(name)
-		return nil, fs.ErrInvalid
-	}
-	return data, err
+	return io.ReadAll(io.LimitReader(f, caaclient.MaxBytes+1))
 }
 
 // put stores a cover that CheckJPEG accepted. It is written under another name first, so a crash leaves no half cover. The
