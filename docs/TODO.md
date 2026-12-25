@@ -126,7 +126,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 22. Listening clock and weekdays, behind "Listening habits". `TestHabits`.
 - [x] 23. Top days and longest streak, behind "Single days". `TestTopDays`.
 - [x] 24. On repeat. `TestOnRepeat`.
-- [ ] 25. Deep dives. `TestDeepDives`.
+- [x] 25. Deep dives. `TestDeepDives`.
 - [ ] 26. Loyal favourites. `TestLoyalFavourites`.
 - [ ] 27. Climbers and fallers, against the span of slice 2. `TestClimbers`.
 - [ ] 28. Best duo. `TestBestDuo`.
