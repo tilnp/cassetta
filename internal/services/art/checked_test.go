@@ -187,30 +187,40 @@ func TestATrustedCoverDoesntWait(t *testing.T) {
 // Only what was refused is removed: a cover stored under the same name while the check ran stays.
 func TestOnlyTheRefusedFileIsRemoved(t *testing.T) {
 	picture := caafake.Picture(mbidA, 250)
-	for name, bad := range map[string][]byte{
-		"cut off":   picture[:len(picture)/2],
-		"too large": append(bytes.Clone(picture), make([]byte, caaclient.MaxBytes)...),
-	} {
-		t.Run(name, func(t *testing.T) {
-			c, dir := newFiles(t)
+	c, dir := newFiles(t)
+	c.mustPut(t, mbidA, caaclient.Small, picture)
+	if err := os.WriteFile(filepath.Join(dir, coverName(mbidA, caaclient.Small)), picture[:len(picture)/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.check = func(data []byte) error {
+		if len(data) != len(picture) { // the first check: the cover is replaced meanwhile
 			c.mustPut(t, mbidA, caaclient.Small, picture)
-			path := filepath.Join(dir, coverName(mbidA, caaclient.Small))
-			if err := os.WriteFile(path, bad, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			c.check = func(data []byte) error {
-				if len(data) != len(picture) { // the first check: the cover is replaced meanwhile
-					c.mustPut(t, mbidA, caaclient.Small, picture)
-				}
-				return caaclient.CheckJPEG(data)
-			}
-			if _, ok := c.has(mbidA, caaclient.Small); ok {
-				t.Error("the refused file was served")
-			}
-			if got, ok := c.has(mbidA, caaclient.Small); !ok || !bytes.Equal(got, picture) {
-				t.Error("the cover stored meanwhile is gone")
-			}
-		})
+		}
+		return caaclient.CheckJPEG(data)
+	}
+	if _, ok := c.has(mbidA, caaclient.Small); ok {
+		t.Error("the refused file was served")
+	}
+	if got, ok := c.has(mbidA, caaclient.Small); !ok || !bytes.Equal(got, picture) {
+		t.Error("the cover stored meanwhile is gone")
+	}
+}
+
+// A file that is too large is refused for its size, before it is decoded (ADR-0020).
+func TestATooLargeFileIsNotDecoded(t *testing.T) {
+	picture := caafake.Picture(mbidA, 250)
+	c, dir := newFiles(t)
+	c.mustPut(t, mbidA, caaclient.Small, picture)
+	path := filepath.Join(dir, coverName(mbidA, caaclient.Small))
+	if err := os.WriteFile(path, append(bytes.Clone(picture), make([]byte, caaclient.MaxBytes)...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.check = func([]byte) error { t.Error("it was decoded"); return nil }
+	if _, ok := c.has(mbidA, caaclient.Small); ok {
+		t.Error("it was served")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("it is still there: %v", err)
 	}
 }
 
