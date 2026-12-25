@@ -152,8 +152,8 @@ func TestValidationErrorCanBeOfItsOwnProblemType(t *testing.T) {
 		Type:   "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#username-mismatch",
 		Title:  "Username mismatch",
 		Status: http.StatusBadRequest,
-		Detail: "The export is of another ListenBrainz user than the account's. Upload it again with " +
-			"confirmUsernameMismatch=true to import it anyway.",
+		Detail: "The file is of another ListenBrainz user than the account's. Upload it again with " +
+			"confirmUsernameMismatch=true to use it anyway.",
 		Request: rec.Header().Get("X-Request-Id"),
 	}
 	got := head{p.Type, p.Title, p.Status, p.Detail, p.RequestID}
@@ -174,7 +174,8 @@ func TestConflictsOfTheirOwnProblemType(t *testing.T) {
 	}{
 		{
 			errs.ErrBusy, "job-running", "Another job is running",
-			"An upload, an import, a sync or a timezone change is running. Try again when it ends.",
+			"An upload, an import, a restore, a sync, a timezone change or the work after a start is running. " +
+				"Try again when it ends.",
 		},
 		{
 			errs.ErrSetupRequired, "setup-required", "Setup required",
@@ -182,7 +183,11 @@ func TestConflictsOfTheirOwnProblemType(t *testing.T) {
 		},
 		{
 			errs.ErrAccountChanged, "account-changed", "Account changed",
-			"The ListenBrainz account changed during the upload. Nothing was imported; upload the export again.",
+			"The ListenBrainz account changed during the upload. Nothing else was changed; upload the file again.",
+		},
+		{
+			errs.ErrNotEnoughSpace, "not-enough-space", "Not enough disk space",
+			"The disk has too little free space for the restore. Nothing was changed; free some space, then try again.",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -20,11 +20,12 @@ var validBodies = map[string]string{
 	"PUT /api/settings/sync-schedule": `{"enabled":true,"intervalHours":6}`,
 	"PUT /api/settings/cover-art":     `{"enabled":false}`,
 	"POST /api/imports":               "PK\x03\x04 an upload is not validated",
+	"POST /api/restore":               "PK\x03\x04 an upload is not validated",
 	"POST /api/syncs":                 `{"mode":"incremental"}`,
 }
 
 // bodyTypes are the media types of the bodies that are not JSON.
-var bodyTypes = map[string]string{"POST /api/imports": "application/zip"}
+var bodyTypes = map[string]string{"POST /api/imports": "application/zip", "POST /api/restore": "application/zip"}
 
 // overCap is a request of o over its body cap: an upload declares a length over its own cap (it is streamed, never
 // sent whole here); a JSON body is one byte over MaxBodyBytes.

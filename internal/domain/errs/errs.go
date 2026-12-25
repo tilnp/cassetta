@@ -46,6 +46,8 @@ const (
 	ProblemUsernameMismatch ProblemType = "username-mismatch"
 	// ProblemBackupTooNew is a backup in a format this version doesn't know yet (ADR-0019).
 	ProblemBackupTooNew ProblemType = "backup-too-new"
+	// ProblemNotEnoughSpace is ErrNotEnoughSpace: the disk has too little room for a restore.
+	ProblemNotEnoughSpace ProblemType = "not-enough-space"
 	// ProblemJobRunning is ErrBusy: another job holds the job lock, or another upload the upload guard.
 	ProblemJobRunning ProblemType = "job-running"
 	// ProblemSetupRequired is ErrSetupRequired: there is no account to import into or to sync yet.

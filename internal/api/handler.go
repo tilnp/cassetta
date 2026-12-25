@@ -29,6 +29,7 @@ type Options struct {
 	Viewer         ViewerService   // nil: the viewer's access is 503
 	Art            Art             // nil: covers are 503
 	Backups        Backups         // nil: backups are 503
+	Restores       Restores        // nil: restores are 503
 	// The upload's limits (ADR-0018); zero: importexport.DefaultMaxUploadBytes, UploadIdleTimeout, UploadTimeout.
 	MaxUploadBytes    int64
 	UploadIdleTimeout time.Duration
@@ -37,7 +38,7 @@ type Options struct {
 	BackupIdleTimeout time.Duration
 	BackupTimeout     time.Duration
 	// Stopping is done once the server begins to shut down: request bodies still being received are then answered with a
-	// 503 (ADR-0020), and a backup being downloaded ends; nil: never. Uploads are the import service's to end (Close).
+	// 503 (ADR-0020), and a backup being downloaded ends; nil: never. Uploads are the import and the restore service's to end (Close).
 	Stopping context.Context
 	SPA      fs.FS // the built frontend (web/dist); nil: unknown paths are 404
 }
@@ -60,7 +61,7 @@ func NewHandler(opts Options) http.Handler {
 	ss := strictServer{
 		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
 		timezone: opts.Timezone, imports: opts.Imports, syncs: opts.Syncs, stats: opts.Stats, viewer: opts.Viewer,
-		art: opts.Art, backups: opts.Backups, download: opts.downloadLimits(stopping),
+		art: opts.Art, backups: opts.Backups, restores: opts.Restores, download: opts.downloadLimits(stopping),
 		secureCookies: opts.SecureCookies,
 	}
 	v := mustValidator(ew)

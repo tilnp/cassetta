@@ -36,7 +36,7 @@ tags:
   - name: syncs
     description: Syncing listens from ListenBrainz (ADR-0017).
   - name: backup
-    description: Backing Cassetta up (ADR-0019).
+    description: Backing Cassetta up and restoring a backup (ADR-0019).
   - name: stats
     description: Statistics of the current account for a timeframe (ADR-0013, ADR-0014), for guests and the admin.
   - name: art
@@ -436,6 +436,101 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "409":
           $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/restore:
+    get:
+      operationId: getRestore
+      tags: [backup]
+      summary: The running restore, or the last one
+      description: |
+        A failed restore is known until the server restarts; else this is the one the database comes from, if any.
+      responses:
+        "200":
+          description: The restore; its status is `none` if there was none.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Restore"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    post:
+      operationId: startRestore
+      tags: [backup]
+      summary: Replace everything with a backup
+      description: |
+        The body is a backup zip (GET /api/backup, `cassetta backup`), streamed to a temp file under the upload cap (413 past
+        it: 1 GiB). The restore replaces the account, the listens and the settings; the catalog is derived again. The admin's
+        sessions stay, and the replaced database is kept as `before-restore.db` in the data directory (ADR-0019).
+
+        Checked in the request, in this order, each refusal leaving nothing behind and everything as it was: 400 naming
+        `confirmReplace` (rule `required`) without `confirmReplace=true`, before the body is read, unless there is no account
+        yet and so nothing to lose; 503 once the server is shutting down; 409 `job-running` while another upload (an
+        export's too) is received or its job runs; 429 past the rate limit that exports and backups share (5, then one per 10
+        minutes); 400 `zip`, `read` or `archive` as for an export, or `backup` (a zip that is no backup, or a damaged
+        one); 400 of the problem type `backup-too-new`; 400 of the problem type `username-mismatch`, when the backup is
+        another ListenBrainz user's than the account's and the query doesn't confirm it with
+        `confirmUsernameMismatch=true`; 409 `not-enough-space`; 409 `job-running` when another job still runs after 20 s, not
+        counted against the rate limit; 409 `account-changed` if the setup was finished during the upload.
+
+        Then 202: the restore runs in the background under the job lock (ADR-0017), into a database of its own. Every file is
+        checked against the backup's checksums and counts and the result against every invariant; only then is it
+        swapped in, in one transaction. A restore that fails or is interrupted changes nothing. GET /api/restore shows how it
+        goes.
+      parameters:
+        - name: confirmReplace
+          in: query
+          required: false
+          description: Everything stored now is replaced. Required once there is an account.
+          schema:
+            type: boolean
+            default: false
+        - name: confirmUsernameMismatch
+          in: query
+          required: false
+          description: Restore the backup of another ListenBrainz user than the account's (ADR-0016).
+          schema:
+            type: boolean
+            default: false
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              contentMediaType: application/zip
+      responses:
+        "202":
+          description: The restore has started.
+          headers:
+            Location:
+              description: Where the restore is shown.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Restore"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -1200,6 +1295,46 @@ components:
         zone:
           type: [string, "null"]
           description: The zone it sets; null when idle.
+    Restore:
+      type: object
+      additionalProperties: false
+      required: [status, total, listens, backupTime, startedAt, finishedAt, error]
+      properties:
+        status:
+          type: string
+          enum: [none, running, ok, failed]
+          description: none if there was no restore; the times are null then.
+        total:
+          type: integer
+          format: int64
+          description: The listens the backup holds.
+        listens:
+          type: integer
+          format: int64
+          description: The listens restored so far. Once all are, the catalog is derived and checked, then swapped in.
+        backupTime:
+          type: [string, "null"]
+          format: date-time
+          description: When the backup was made.
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+        finishedAt:
+          type: [string, "null"]
+          format: date-time
+          description: null while it runs.
+        error:
+          description: Why a failed restore failed; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/RestoreError"
+            - type: "null"
+    RestoreError:
+      type: string
+      enum: [invalidBackup, tooLarge, notEnoughSpace, accountChanged, interrupted, internal]
+      description: |
+        invalidBackup (incomplete or damaged), tooLarge (over a size limit), notEnoughSpace (the disk has too little room),
+        accountChanged (the setup was finished meanwhile), interrupted (the server stopped while it ran), internal
+        (anything else; the server log has the detail). None changed anything.
     ImportJob:
       type: object
       additionalProperties: false
@@ -1745,7 +1880,7 @@ components:
     Conflict:
       description: |
         Conflicts with the current state. Of a problem type of its own (docs/api/problems.md) when the client can act
-        on it: `job-running`, `setup-required` or `account-changed`; else the generic problem.
+        on it: `job-running`, `setup-required`, `account-changed` or `not-enough-space`; else the generic problem.
       content:
         application/problem+json:
           schema:

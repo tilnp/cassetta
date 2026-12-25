@@ -14,13 +14,40 @@ A typed problem keeps everything a problem of its status has, such as the `error
 |---|---|
 | Status | 400 |
 | Title | Username mismatch |
-| Detail | The export is of another ListenBrainz user than the account's. Upload it again with confirmUsernameMismatch=true to import it anyway. |
+| Detail | The file is of another ListenBrainz user than the account's. Upload it again with confirmUsernameMismatch=true to use it anyway. |
 | `errors` | `confirmUsernameMismatch`, rule `usernameMismatch` |
-| Returned by | `POST /api/imports` (`startImport`) |
+| Returned by | `POST /api/imports` (`startImport`), `POST /api/restore` (`startRestore`) |
 
-The export's `user.json` names another ListenBrainz user than the current account's (compared without case). Nothing
-is imported and nothing is left behind. The same upload with the query `confirmUsernameMismatch=true` imports the
-listens into the current account (ADR-0006, ADR-0016).
+The export's `user.json`, or the backup's account, names another ListenBrainz user than the current account's (compared
+without case). Nothing is changed and nothing is left behind. The same upload with the query
+`confirmUsernameMismatch=true` imports the export's listens into the current account (ADR-0006, ADR-0016), or replaces
+the account with the backup's, like everything else (ADR-0019).
+
+## backup-too-new
+
+| Field | Value |
+|---|---|
+| Status | 400 |
+| Title | Backup too new |
+| Detail | The backup was made by a newer version of Cassetta. Nothing was changed; update Cassetta, then restore the backup. |
+| `errors` | the body (`""`), rule `version` |
+| Returned by | `POST /api/restore` (`startRestore`) |
+
+The backup's format version is higher than the highest this version of Cassetta reads (ADR-0019). Older formats are
+converted.
+
+## not-enough-space
+
+| Field | Value |
+|---|---|
+| Status | 409 |
+| Title | Not enough disk space |
+| Detail | The disk has too little free space for the restore. Nothing was changed; free some space, then try again. |
+| Returned by | `POST /api/restore` (`startRestore`) |
+
+During a restore the disk holds the new database, a copy of the replaced one and SQLite's write-ahead log next to the
+live database: about three times the database's size must be free ([docs/deploy.md](../deploy.md)). The restore checks that before it starts
+and again, exactly, before it replaces anything.
 
 ## job-running
 
@@ -28,11 +55,12 @@ listens into the current account (ADR-0006, ADR-0016).
 |---|---|
 | Status | 409 |
 | Title | Another job is running |
-| Detail | An upload, an import, a sync or a timezone change is running. Try again when it ends. |
-| Returned by | `POST /api/imports` (`startImport`), `POST /api/syncs` (`startSync`), `PUT /api/settings/timezone` (`setTimezone`) |
+| Detail | An upload, an import, a restore, a sync, a timezone change or the work after a start is running. Try again when it ends. |
+| Returned by | `POST /api/imports` (`startImport`), `POST /api/syncs` (`startSync`), `PUT /api/settings/timezone` (`setTimezone`), `POST /api/restore` (`startRestore`) |
 
-One job runs at a time (ADR-0017), and one upload is received at a time (ADR-0018). Nothing was started, and the request
-doesn't count against the sync's rate limit, nor the upload's.
+One job runs at a time (ADR-0017), and one upload is received at a time (ADR-0018), an export's or a backup's. After a start,
+Cassetta may hold the lock for a moment to finish what the last run left (names to recount, covers, the timezone rules).
+Nothing was started, and the request doesn't count against the sync's rate limit, nor the upload's.
 
 ## setup-required
 
@@ -51,8 +79,8 @@ There is no account to import into, to sync or to back up: `POST /api/setup` nam
 |---|---|
 | Status | 409 |
 | Title | Account changed |
-| Detail | The ListenBrainz account changed during the upload. Nothing was imported; upload the export again. |
-| Returned by | `POST /api/imports` (`startImport`) |
+| Detail | The ListenBrainz account changed during the upload. Nothing else was changed; upload the file again. |
+| Returned by | `POST /api/imports` (`startImport`), `POST /api/restore` (`startRestore`) |
 
-The export was checked against the account that was current when the upload began (ADR-0018), so it isn't imported into
+The upload was checked against the account that was current when it began (ADR-0018, ADR-0019), so it isn't used with
 another one. The same upload is checked against the new account.

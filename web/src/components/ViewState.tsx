@@ -113,7 +113,8 @@ export function ErrorView({ error, onRetry }: { error: unknown; onRetry?: () => 
       return (
         <Alert title="Another job is running" tone="warning">
           <p className="text-muted">
-            An import, a sync or a timezone change is running. Try again when it ends.
+            An import, a restore, a sync, a timezone change or the work after a start is running.
+            Try again when it ends.
           </p>
           {retry}
         </Alert>

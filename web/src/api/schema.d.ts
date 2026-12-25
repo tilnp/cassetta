@@ -261,6 +261,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The running restore, or the last one
+         * @description A failed restore is known until the server restarts; else this is the one the database comes from, if any.
+         */
+        get: operations["getRestore"];
+        put?: never;
+        /**
+         * Replace everything with a backup
+         * @description The body is a backup zip (GET /api/backup, `cassetta backup`), streamed to a temp file under the upload cap (413 past
+         *     it: 1 GiB). The restore replaces the account, the listens and the settings; the catalog is derived again. The admin's
+         *     sessions stay, and the replaced database is kept as `before-restore.db` in the data directory (ADR-0019).
+         *
+         *     Checked in the request, in this order, each refusal leaving nothing behind and everything as it was: 400 naming
+         *     `confirmReplace` (rule `required`) without `confirmReplace=true`, before the body is read, unless there is no account
+         *     yet and so nothing to lose; 503 once the server is shutting down; 409 `job-running` while another upload (an
+         *     export's too) is received or its job runs; 429 past the rate limit that exports and backups share (5, then one per 10
+         *     minutes); 400 `zip`, `read` or `archive` as for an export, or `backup` (a zip that is no backup, or a damaged
+         *     one); 400 of the problem type `backup-too-new`; 400 of the problem type `username-mismatch`, when the backup is
+         *     another ListenBrainz user's than the account's and the query doesn't confirm it with
+         *     `confirmUsernameMismatch=true`; 409 `not-enough-space`; 409 `job-running` when another job still runs after 20 s, not
+         *     counted against the rate limit; 409 `account-changed` if the setup was finished during the upload.
+         *
+         *     Then 202: the restore runs in the background under the job lock (ADR-0017), into a database of its own. Every file is
+         *     checked against the backup's checksums and counts and the result against every invariant; only then is it
+         *     swapped in, in one transaction. A restore that fails or is interrupted changes nothing. GET /api/restore shows how it
+         *     goes.
+         */
+        post: operations["startRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports": {
         parameters: {
             query?: never;
@@ -648,6 +689,44 @@ export interface components {
             /** @description The zone it sets; null when idle. */
             zone: string | null;
         };
+        Restore: {
+            /**
+             * @description none if there was no restore; the times are null then.
+             * @enum {string}
+             */
+            status: "none" | "running" | "ok" | "failed";
+            /**
+             * Format: int64
+             * @description The listens the backup holds.
+             */
+            total: number;
+            /**
+             * Format: int64
+             * @description The listens restored so far. Once all are, the catalog is derived and checked, then swapped in.
+             */
+            listens: number;
+            /**
+             * Format: date-time
+             * @description When the backup was made.
+             */
+            backupTime: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description null while it runs.
+             */
+            finishedAt: string | null;
+            /** @description Why a failed restore failed; null otherwise. */
+            error: components["schemas"]["RestoreError"] | null;
+        };
+        /**
+         * @description invalidBackup (incomplete or damaged), tooLarge (over a size limit), notEnoughSpace (the disk has too little room),
+         *     accountChanged (the setup was finished meanwhile), interrupted (the server stopped while it ran), internal
+         *     (anything else; the server log has the detail). None changed anything.
+         * @enum {string}
+         */
+        RestoreError: "invalidBackup" | "tooLarge" | "notEnoughSpace" | "accountChanged" | "interrupted" | "internal";
         ImportJob: {
             /** Format: int64 */
             id: number;
@@ -1073,7 +1152,7 @@ export interface components {
         };
         /**
          * @description Conflicts with the current state. Of a problem type of its own (docs/api/problems.md) when the client can act
-         *     on it: `job-running`, `setup-required` or `account-changed`; else the generic problem.
+         *     on it: `job-running`, `setup-required`, `account-changed` or `not-enough-space`; else the generic problem.
          */
         Conflict: {
             headers: {
@@ -1531,6 +1610,69 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The restore; its status is `none` if there was none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    startRestore: {
+        parameters: {
+            query?: {
+                /** @description Everything stored now is replaced. Required once there is an account. */
+                confirmReplace?: boolean;
+                /** @description Restore the backup of another ListenBrainz user than the account's (ADR-0016). */
+                confirmUsernameMismatch?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description The restore has started. */
+            202: {
+                headers: {
+                    /** @description Where the restore is shown. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Restore"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };

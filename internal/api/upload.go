@@ -16,7 +16,7 @@ import (
 	"github.com/tilnp/cassetta/internal/services/importexport"
 )
 
-// Upload limits (ADR-0018). The cap defaults to the import service's (importexport.DefaultMaxUploadBytes).
+// Upload limits (ADR-0018). The cap, an export's and a backup's, defaults to importexport.DefaultMaxUploadBytes.
 const (
 	UploadIdleTimeout = ReadTimeout // the longest wait for the next bytes of an upload
 	UploadTimeout     = time.Hour   // the longest an upload may take in all: it holds the upload guard meanwhile
@@ -27,7 +27,7 @@ const (
 
 // streamedOperations take their body as a stream, never buffered: StrictJSON skips them and the validator checks
 // their media type but not their body, which kin-openapi would read whole (and a zip, decompress in memory).
-var streamedOperations = map[string]bool{"POST /api/imports": true}
+var streamedOperations = map[string]bool{"POST /api/imports": true, "POST /api/restore": true}
 
 // uploadLimits bound a streamed body.
 type uploadLimits struct {

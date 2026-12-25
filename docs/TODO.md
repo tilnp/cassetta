@@ -130,7 +130,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 - [x] 24. The job: progress, fixed error classes, `last_restore`. One test per class; a panic; no content in the log.
 - [x] 25. Shutdown in each phase leaves the old data; the next start removes `restore-*` and keeps the safety copy.
 - [x] 26. Sync reads the account again under the job lock. `TestSyncAfterARestore`, manual and scheduled.
-- [ ] 27. `POST` and `GET /api/restore`, the problems `backup-too-new` and `not-enough-space`. Tests: CSRF, guest 401, 413, 415. The `job-running`
+- [x] 27. `POST` and `GET /api/restore`, the problems `backup-too-new` and `not-enough-space`. Tests: CSRF, guest 401, 413, 415. The `job-running`
       text names every holder of the lock ([#58](https://github.com/tilnp/cassetta/issues/58)).
 - [ ] 28. Wired in `serve`. `TestServeRestores`: the scheduler follows, the totals are warm, old cover addresses are 404; on an empty
       installation too.
