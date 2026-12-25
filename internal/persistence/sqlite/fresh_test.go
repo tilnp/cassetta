@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -93,5 +95,28 @@ func TestSpaceToReplace(t *testing.T) {
 	large, err2 := live.SpaceToReplace(t.Context(), 100<<20)
 	if err1 != nil || err2 != nil || small <= sqlite.SpaceReserve || large-small < 300<<20-1<<20 || large-small > 301<<20 {
 		t.Errorf("%d and %d (%v, %v); want three times the fresh database more", small, large, err1, err2)
+	}
+}
+
+// TestFreshDatabaseIsFull: a full disk while it is filled is known as one.
+func TestFreshDatabaseIsFull(t *testing.T) {
+	fresh, err := sqlite.NewStore(migrated(t), sqlite.EmbeddedMigrations()).FreshDatabase(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = fresh.Discard() }()
+	if err := sqlite.SetMaxPages(t.Context(), fresh, 1); err != nil { // SQLite keeps it at the pages there are
+		t.Fatal(err)
+	}
+	err = fresh.Write(t.Context(), func(tx persistence.Tx) error {
+		for i := range 1000 {
+			if _, err := tx.CreateArtist(t.Context(), strconv.Itoa(i), strings.Repeat("x", 1000), time.Unix(0, 0)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if !errors.Is(err, errs.ErrNotEnoughSpace) {
+		t.Errorf("%v, want ErrNotEnoughSpace", err)
 	}
 }

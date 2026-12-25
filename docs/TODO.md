@@ -127,7 +127,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 - [x] 21. Listens and sync runs. `TestRoundTrip`: every raw column byte for byte; an invalid listen or one given twice fails the restore.
 - [x] 22. The end: recount, covers, a new art key, `ANALYZE`, the invariants. `TestRestoreEqualsIngest`.
 - [x] 23. `Start` and the order of its refusals, one test each, no file left; `TestRestoreAnotherUser`: nothing of the old account is left.
-- [ ] 24. The job: progress, fixed error classes, `last_restore`. One test per class; a panic; no content in the log.
+- [x] 24. The job: progress, fixed error classes, `last_restore`. One test per class; a panic; no content in the log.
 - [ ] 25. Shutdown in each phase leaves the old data; the next start removes `restore-*` and keeps the safety copy.
 - [ ] 26. Sync reads the account again under the job lock. `TestSyncAfterARestore`, manual and scheduled.
 - [ ] 27. `POST` and `GET /api/restore`, the problems `backup-too-new` and `not-enough-space`. Tests: CSRF, guest 401, 413, 415. The `job-running`
