@@ -62,6 +62,7 @@ func (l downloadLimits) run(ctx context.Context, w http.ResponseWriter, write fu
 		cancel()
 		d.interrupt()
 	})
+	defer stop() // also when write panics
 	err := write(ctx, d)
 	if !stop() {
 		<-interrupted // it moves the write deadline, which must not happen after the answer's end or to the next one

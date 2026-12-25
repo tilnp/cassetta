@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -284,3 +285,28 @@ func TestShutdownBeforeTheFirstByte(t *testing.T) {
 		t.Errorf("%d %q (%v), want a whole 503", resp.StatusCode, body, err)
 	}
 }
+
+// TestAPanicLeavesTheConnectionAlone: a shutdown later on doesn't reach into the connection of a download that has ended, whatever ended it.
+func TestAPanicLeavesTheConnectionAlone(t *testing.T) {
+	stopping, stop := context.WithCancel(t.Context())
+	defer stop()
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Stopping: stopping, Backups: &fakeBackups{
+		write: func(context.Context, io.Writer) error { panic("a bug") },
+	}})
+	w := &deadlines{ResponseWriter: httptest.NewRecorder()}
+	h.ServeHTTP(w, backupReq(t, http.MethodGet))
+	before := w.set.Load()
+	stop()
+	time.Sleep(50 * time.Millisecond)
+	if n := w.set.Load() - before; n != 0 {
+		t.Errorf("the write deadline moved %d times after the answer", n)
+	}
+}
+
+// deadlines counts how often a connection's write deadline is set.
+type deadlines struct {
+	http.ResponseWriter
+	set atomic.Int32
+}
+
+func (d *deadlines) SetWriteDeadline(time.Time) error { d.set.Add(1); return nil }
