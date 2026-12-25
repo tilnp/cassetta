@@ -15,3 +15,8 @@ func SettingLists() (kept, left []string) { return keptSettings, leftSettings }
 func Fill(ctx context.Context, a *backupfile.Archive, db persistence.FreshDatabase) error {
 	return fill(ctx, a, db, slog.New(slog.DiscardHandler), func(int64) {})
 }
+
+// Derive makes a filled database complete.
+func Derive(ctx context.Context, db persistence.FreshDatabase) error {
+	return derive(ctx, db, slog.New(slog.DiscardHandler))
+}
