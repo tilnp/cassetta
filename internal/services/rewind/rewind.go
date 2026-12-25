@@ -149,7 +149,8 @@ type data struct {
 	out   []Move            // the top artists of those days that aren't any more
 
 	artists, releases, tracks []Entry
-	since                     int64 // the day the first of artists was first heard, ever
+	wall                      []Entry // the most played albums with a cover
+	since                     int64   // the day the first of artists was first heard, ever
 
 	news *rewind.NewDay // what was first heard in the period; nil when it isn't said (discoveries)
 
@@ -171,7 +172,7 @@ type data struct {
 // How many entries of each top list a period's cards need.
 const (
 	artistsRead  = 10
-	releasesRead = 50 // the cover wall looks for covers this far down
+	releasesRead = 500 // the cover wall looks for covers this far down; only what the cards show is kept
 	tracksRead   = topEntries
 )
 
@@ -184,7 +185,7 @@ func (d *data) Size() int {
 	for _, m := range d.out {
 		n += stats.SizeOfEntries([]Entry{m.Artist})
 	}
-	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.tracks) + d.sizeOfAbout()
+	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.wall) + stats.SizeOfEntries(d.tracks) + d.sizeOfAbout()
 }
 
 func (d *data) sizeOfAbout() (n int) {
@@ -327,6 +328,7 @@ func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewi
 		}
 		*list.entries = c.Entries
 	}
+	d.releases, d.wall = slices.Clone(d.releases[:min(topEntries, len(d.releases))]), wallOf(d.releases)
 	if len(d.artists) > 0 {
 		i := slices.IndexFunc(h.Artists, func(f rewind.First) bool { return f.ID == d.artists[0].ID })
 		d.since = timeframe.DayOf(h.Artists[i].At)

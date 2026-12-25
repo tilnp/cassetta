@@ -14,14 +14,18 @@ func (v view) coverWall() []Entry {
 	if v.limit < wallCovers {
 		n = WallLeast
 	}
-	var with []Entry
-	for _, e := range v.releases {
-		if e.CoverMBID != "" {
+	if len(v.wall) < WallLeast {
+		return nil
+	}
+	return v.shown(v.wall, stats.UntitledRelease, n)
+}
+
+// wallOf are the first albums that have a cover.
+func wallOf(releases []Entry) (with []Entry) {
+	for _, e := range releases {
+		if e.CoverMBID != "" && len(with) < wallCovers {
 			with = append(with, e)
 		}
 	}
-	if len(with) < WallLeast {
-		return nil
-	}
-	return v.shown(with, stats.UntitledRelease, n)
+	return with
 }
