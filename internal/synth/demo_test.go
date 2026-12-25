@@ -67,7 +67,11 @@ func TestDemoShape(t *testing.T) {
 	}
 	var prev int64
 	perDay := map[int64]int{}
+	covers := 0
 	for l := range c.Listen {
+		if l.Mapping.CAAReleaseMBID != "" {
+			covers++
+		}
 		ts, reason := listen.Validate(l)
 		if reason != listen.Valid || ts <= prev || ts < c.From.Unix() || ts >= c.To.Unix() {
 			t.Fatalf("listen at %d after %d (%s): %+v", ts, prev, reason, l)
@@ -77,6 +81,9 @@ func TestDemoShape(t *testing.T) {
 		if h := time.Unix(ts, 0).UTC().Hour(); h < 7 {
 			t.Fatalf("a listen at %d h", h)
 		}
+	}
+	if share := float64(covers) / float64(c.Listens); share < 0.4 || share > 0.8 {
+		t.Errorf("%.0f %% of listens name a cover, want about 60 %%", share*100)
 	}
 	days := int(c.To.Sub(c.From).Hours() / 24)
 	if free := days - len(perDay); free < days/100 || free > days/5 {
