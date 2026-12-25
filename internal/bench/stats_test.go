@@ -272,4 +272,6 @@ func benchStats(t *testing.T, store *sqlite.Store, account int64, enforce bool) 
 	report(t, fmt.Sprintf("totals cold, per year (worst %s)", worstYear["totals cold"]), worst["totals cold"], coldTotalsBudget, false)
 	report(t, "totals warm (cache hit), admin", warmAdmin, 0, false)
 	report(t, "totals warm (cache hit), guest", warmGuest, 0, false)
+
+	benchRewind(t, store, account, enforce)
 }

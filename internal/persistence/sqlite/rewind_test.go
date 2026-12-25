@@ -1,0 +1,138 @@
+package sqlite_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/tilnp/cassetta/internal/domain/rewind"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+)
+
+func eachPlay(t *testing.T, s *sqlite.Store, r persistence.StatsRange) (out []rewind.Play) {
+	t.Helper()
+	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		return tx.EachPlay(t.Context(), r, func(p rewind.Play) error { out = append(out, p); return nil })
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// The order is the one they were heard in, whatever the row ids: local_ts, then listened_at (the hour a clock change
+// repeats), then recording_msid. Another account's and excluded listens aren't there, nor any outside the range.
+func TestEachPlay(t *testing.T) {
+	db := catalogFixture(t) // account 1 has a listen at 100, "m"
+	exec(t, db,
+		`INSERT INTO tracks (id, artist_id, title, created_at) VALUES (2, 1, 'T2', 0), (3, 2, 'T3', 0)`,
+		`INSERT INTO listens (id, account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts, track_id,
+		   release_id, credit_id, duration_ms, excluded) VALUES
+		   (10, 1, 101, 'z', 'A', 'T', 'api', 100, 2, NULL, 1, 7, 0),
+		   (11, 1, 101, 'a', 'A', 'T', 'api', 100, 3, 1, 1, NULL, 0),
+		   (12, 1, 90, 'z', 'A', 'T', 'api', 100, 1, 1, 1, 1, 0),
+		   (13, 1, 50, 'z', 'A', 'T', 'api', 50, 2, 1, 1, 2, 0),
+		   (14, 1, 60, 'z', 'A', 'T', 'api', 60, 2, 1, 1, 2, 1),
+		   (15, 1, 200, 'z', 'A', 'T', 'api', 200, 2, 1, 1, 3, 0)`)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	all := []rewind.Play{
+		{At: 50, Track: 2, Release: 1, Credit: 1, DurationMS: 2},
+		{At: 100, Track: 1, Release: 1, Credit: 1, DurationMS: 1},
+		{At: 100, Track: 1, Release: 1, Credit: 1},
+		{At: 100, Track: 3, Release: 1, Credit: 1},
+		{At: 100, Track: 2, Credit: 1, DurationMS: 7},
+		{At: 200, Track: 2, Release: 1, Credit: 1, DurationMS: 3},
+	}
+	if got := eachPlay(t, s, allOfAccount1); !slices.Equal(got, all) {
+		t.Errorf("all: %v, want %v", got, all)
+	}
+	if got := eachPlay(t, s, persistence.StatsRange{AccountID: 1, Start: 100, End: 200}); !slices.Equal(got, all[1:5]) {
+		t.Errorf("[100, 200): %v, want %v", got, all[1:5])
+	}
+	if got := eachPlay(t, s, persistence.StatsRange{AccountID: 3, End: 1 << 40}); got != nil {
+		t.Errorf("an account without listens: %v", got)
+	}
+}
+
+func TestRewindCatalog(t *testing.T) {
+	db := catalogFixture(t) // credit 1: artists 1 and 2
+	exec(t, db,
+		`INSERT INTO artists (id, name, visibility, created_at) VALUES (3, 'H', 1, 0), (4, 'X', 2, 0)`,
+		`INSERT INTO credits (id, raw_name, primary_artist_id, display_name) VALUES (2, 'H, A', 3, 'H, A')`,
+		`INSERT INTO credit_artists (credit_id, position, artist_id, credited_name) VALUES (2, 0, 3, 'H'), (2, 1, 1, 'A')`,
+		`INSERT INTO tracks (id, artist_id, title, visibility, created_at) VALUES (2, 3, 'T', 0, 0), (3, 1, 'U', 1, 0)`,
+		`INSERT INTO releases (id, artist_id, title, visibility, created_at) VALUES (2, 1, 'S', 1, 0), (3, 3, 'V', 0, 0)`)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	set := func(ids ...int64) map[int64]struct{} {
+		m := map[int64]struct{}{}
+		for _, id := range ids {
+			m[id] = struct{}{}
+		}
+		return m
+	}
+	want := rewind.Catalog{
+		Credits:       map[int64][]int64{1: {1, 2}, 2: {3, 1}},
+		HiddenArtists: set(3, 4), HiddenReleases: set(2, 3), HiddenTracks: set(2, 3), // also those filed under a hidden artist
+	}
+	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		got, err := tx.Catalog(t.Context())
+		if err == nil && !reflect.DeepEqual(got, want) {
+			t.Errorf("%+v, want %+v", got, want)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A listen written while a snapshot is read shows only in the next one.
+func TestRewindSnapshotIsOne(t *testing.T) {
+	db := catalogFixture(t)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	count := func(tx persistence.RewindTx) (n int) {
+		if err := tx.EachPlay(t.Context(), allOfAccount1, func(rewind.Play) error { n++; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for i, want := range []int{1, 2} {
+		_ = s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+			first := count(tx)
+			exec(t, db, `INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
+				track_id, credit_id) SELECT 1, 300 + COUNT(*), 'm', 'A', 'T', 'api', 300, 1, 1 FROM listens`)
+			if second := count(tx); first != want || second != want {
+				t.Errorf("snapshot %d: %d, then %d listens, want %d", i, first, second, want)
+			}
+			return nil
+		})
+	}
+}
+
+func TestRewindErrors(t *testing.T) {
+	s := sqlite.NewStore(catalogFixture(t), sqlite.EmbeddedMigrations())
+	stop := errors.New("stop")
+	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		return tx.EachPlay(t.Context(), allOfAccount1, func(rewind.Play) error { return stop })
+	}); !errors.Is(err, stop) {
+		t.Errorf("the callback's error: %v", err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := s.RewindSnapshot(canceled, func(persistence.RewindTx) error { return nil }); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "sqlite: rewind: ") {
+		t.Errorf("a canceled snapshot: %v", err)
+	}
+	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		if _, err := tx.Catalog(canceled); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "sqlite: rewind: ") {
+			t.Errorf("a canceled catalog: %v", err)
+		}
+		if err := tx.EachPlay(canceled, allOfAccount1, func(rewind.Play) error { return nil }); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "sqlite: rewind: ") {
+			t.Errorf("a canceled scan: %v", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
