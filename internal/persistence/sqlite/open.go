@@ -31,7 +31,11 @@ type DB struct {
 
 // pragmas are set by the driver on every new connection, so no pooled connection can miss one.
 var pragmas = "_pragma=foreign_keys(1)&_pragma=busy_timeout(" + strconv.Itoa(BusyTimeoutMS) + ")" +
-	"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
+	"&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=journal_size_limit(" + strconv.Itoa(maxIdleLog) + ")"
+
+// maxIdleLog is how large the write-ahead log's file may stay once SQLite starts it again from the beginning. Without it the file would keep
+// the size of the largest transaction, which for a restore is that of the whole database (ADR-0019).
+const maxIdleLog = 64 << 20
 
 // Open opens (creating if needed) the database file at path, an absolute path.
 //

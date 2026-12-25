@@ -45,5 +45,7 @@ For M9 (ADR-0019).
 - **A restore's swap uses SQLite's online backup API**, from the fresh database into the live one, on the writer's connection. The copy is one write
   transaction of the live database: readers keep their snapshot and see the new data with their next transaction, no connection is reopened, no file
   renamed, and a crash before the commit leaves the old data.
+- **The write-ahead log's file is cut back to 64 MiB** (`journal_size_limit`, set through the DSN) when SQLite starts it again from the beginning.
+  Without it the file would keep the size of the largest transaction, which for a swap is the whole database.
 - **`cassetta backup` opens the database read-only** (`mode=ro`). SQLite takes that only in a `file:` URI, so this one address is a URI, built with
   `net/url`, which escapes `%`, `?` and `#`. Everything else keeps opening a plain path.

@@ -170,4 +170,25 @@ func TestCleanUpAfterAKill(t *testing.T) {
 	if f.user(t) != "rob" {
 		t.Error("the live database changed")
 	}
+	// The kill may have come after the swap: the log can't say that nothing was replaced.
+	if log := f.log.String(); !strings.Contains(log, "files of an interrupted restore") || strings.Contains(log, "as it was") {
+		t.Errorf("the log: %s", log)
+	}
+}
+
+// TestCleanUpKeepsTheNewestSafetyCopy: a complete copy whose restore was killed is of a database that may have been replaced.
+func TestCleanUpKeepsTheNewestSafetyCopy(t *testing.T) {
+	f := newRestore(t, "rob")
+	path := filepath.Join(f.dir, "before-restore.db")
+	for name, data := range map[string]string{path: "older", path + ".new": "newer"} {
+		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.CleanUp(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "newer" || len(f.left(t)) != 1 { //nolint:gosec // the test's own path
+		t.Errorf("the copy: %q, %v; left %q", b, err, f.left(t))
+	}
 }

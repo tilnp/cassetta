@@ -37,3 +37,7 @@ type ReplaceOptions struct {
 	// SafetyCopy is the path where what the live database held stays, unless it had no account.
 	SafetyCopy string
 }
+
+// UnplacedSuffix ends the name of a complete safety copy until its swap has committed. One that a crash left belongs in the place of
+// SafetyCopy: the swap may have committed.
+const UnplacedSuffix = ".new"

@@ -51,8 +51,11 @@ func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, op
 	if account != opts.Account {
 		return fmt.Errorf("sqlite: replace: %w", errs.ErrAccountChanged)
 	}
+	if err := placeCopy(opts.SafetyCopy); err != nil { // of a swap that was killed
+		return fmt.Errorf("sqlite: replace: the last safety copy: %w", err)
+	}
 	if err := carryOver(ctx, sqlcgen.New(conn), from); err != nil {
-		return fmt.Errorf("sqlite: replace: %w", err)
+		return fmt.Errorf("sqlite: replace: %w", noSpace(err))
 	}
 	if err := s.enoughSpace(ctx, conn, from); err != nil {
 		return fmt.Errorf("sqlite: replace: %w", err)
@@ -62,13 +65,30 @@ func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, op
 			return fmt.Errorf("sqlite: replace: safety copy: %w", noSpace(err))
 		}
 	}
-	if err := s.copyPages(ctx, conn, "swap", func(c backuper) (*sqlite.Backup, error) { return c.NewRestore(from.path) }); err != nil {
+	err = s.copyPages(ctx, conn, "swap", func(c backuper) (*sqlite.Backup, error) { return c.NewRestore(from.path) })
+	if err != nil {
+		_ = os.Remove(opts.SafetyCopy + persistence.UnplacedSuffix) // nothing was replaced: the previous copy stays
+	} else {
+		_ = placeCopy(opts.SafetyCopy) // else the next restore or start does it: the swap is committed
+	}
+	// The write-ahead log holds the new database, or the part of it that was copied: move what is committed into the file and give the space
+	// back. A reader with an old snapshot can hold that up. Then a later checkpoint moves it, and the file shrinks to maxIdleLog.
+	_, _ = conn.ExecContext(context.WithoutCancel(ctx), "PRAGMA wal_checkpoint(TRUNCATE)")
+	if err != nil {
 		return fmt.Errorf("sqlite: replace: %w", noSpace(err))
 	}
-	// The write-ahead log holds the whole new database: move it into the file and give its space back. The data is committed whether that works or
-	// not, and a reader with an old snapshot can hold it up: SQLite then does it with a later checkpoint.
-	_, _ = conn.ExecContext(context.WithoutCancel(ctx), "PRAGMA wal_checkpoint(TRUNCATE)")
 	return nil
+}
+
+// placeCopy puts a complete safety copy in the place of the previous one, if there is one to put.
+func placeCopy(path string) error {
+	if err := os.Rename(path+persistence.UnplacedSuffix, path); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	return syncPath(filepath.Dir(path))
 }
 
 // carryOver writes into from what must not come from a restore. live reads the live database on its writer's connection, which
@@ -189,8 +209,8 @@ func (s *Store) enoughSpace(ctx context.Context, live *sql.Conn, from *DB) error
 	return nil
 }
 
-// keepOld copies the live database, whose writer is conn, to path. The new copy takes the place of the previous one only when it
-// is complete and on the disk; until then it has another name.
+// keepOld copies the live database, whose writer is conn, to a file beside path, named with persistence.UnplacedSuffix once it is
+// complete and on the disk. It takes the place of the previous copy when the swap has committed (placeCopy).
 func (s *Store) keepOld(ctx context.Context, conn *sql.Conn, path string) (err error) {
 	tmp := path + ".tmp"
 	if err := removeDatabase(tmp); err != nil { // of a crash
@@ -215,7 +235,7 @@ func (s *Store) keepOld(ctx context.Context, conn *sql.Conn, path string) (err e
 	if err := syncPath(tmp); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := os.Rename(tmp, path+persistence.UnplacedSuffix); err != nil {
 		return err
 	}
 	return syncPath(filepath.Dir(path))
