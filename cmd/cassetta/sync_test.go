@@ -13,10 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tilnp/cassetta/internal/caaclient"
+	"github.com/tilnp/cassetta/internal/caafake"
 	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/lbfake"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
+	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/lbsync"
 	"github.com/tilnp/cassetta/internal/version"
 )
@@ -26,6 +29,9 @@ import (
 var (
 	lbMu     sync.Mutex
 	lbServer *httptest.Server
+
+	// caaServer is the same for the Cover Art Archive. Without useFakeCAA it has no covers.
+	caaServer *httptest.Server
 )
 
 func TestMain(m *testing.M) {
@@ -43,8 +49,20 @@ func TestMain(m *testing.M) {
 		}
 		return c
 	}
+	caaServer = httptest.NewServer(caafake.New())
+	newArchive = func(userAgent string) art.Archive {
+		lbMu.Lock()
+		srv := caaServer
+		lbMu.Unlock()
+		c, err := caaclient.New(caaclient.Options{HTTP: srv.Client(), BaseURL: srv.URL, UserAgent: userAgent})
+		if err != nil {
+			panic(err)
+		}
+		return c
+	}
 	code := m.Run()
 	lbServer.Close()
+	caaServer.Close()
 	os.Exit(code)
 }
 
