@@ -27,9 +27,9 @@ func (s *Service) EnsureKey(ctx context.Context) error {
 	switch _, err := s.key(ctx); {
 	case errors.Is(err, errDamagedKey):
 		s.log.WarnContext(ctx, "the key that signs the covers' addresses was damaged: a new one replaces it")
-		return s.newKey(ctx)
+		return s.RotateKey(ctx)
 	case errors.Is(err, errNoKey):
-		return s.newKey(ctx)
+		return s.RotateKey(ctx)
 	default:
 		return err
 	}
@@ -52,8 +52,8 @@ func (s *Service) key(ctx context.Context) ([]byte, error) {
 	return k, nil
 }
 
-// newKey stores a new random key.
-func (s *Service) newKey(ctx context.Context) error {
+// RotateKey stores a new random key: every address given out so far ends at once.
+func (s *Service) RotateKey(ctx context.Context) error {
 	k := make([]byte, keySize)
 	_, _ = rand.Read(k) // never fails (crypto/rand)
 	v, err := json.Marshal(k)
