@@ -1,0 +1,23 @@
+package persistence
+
+import (
+	"context"
+
+	"github.com/tilnp/cassetta/internal/domain/rewind"
+)
+
+// RewindStore reads what Rewind is computed from (ADR-0033), on the read pool.
+type RewindStore interface {
+	// RewindSnapshot runs fn in one read-only snapshot: nothing written meanwhile shows, so the ids of a scan name what they
+	// named when it read them.
+	RewindSnapshot(ctx context.Context, fn func(RewindTx) error) error
+}
+
+// RewindTx reads a snapshot.
+type RewindTx interface {
+	// Catalog is every credit's artists, and the hidden entities (ADR-0012).
+	Catalog(ctx context.Context) (rewind.Catalog, error)
+	// EachPlay calls fn with each of the range's counted listens in the order they were heard: by local_ts, then
+	// listened_at, then recording_msid (ADR-0033). It keeps none of them; fn's error ends it and is returned as it is.
+	EachPlay(ctx context.Context, r StatsRange, fn func(rewind.Play) error) error
+}

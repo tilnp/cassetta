@@ -131,7 +131,7 @@ make test         # Go + web tests
 make e2e          # Playwright + axe against bin/cassetta-e2e (-tags e2e), in Chromium; part of make check
 make e2e-browsers # the same tests in Firefox and WebKit (installs both): before opening every PR
 make docker-test  # build the image and check it, run the hook and script tests on bash 3.2 (make hooks-bash32) (needs Docker): before opening every PR; DOCKER_TEST_IMAGE=<tag or digest>: check that image
-make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB (also a crafted 4 GiB export: 12 GiB of free disk or it skips), a backup and a restore (heap, disk, the swap under 30 s), stats p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes, never in `make check`
+make bench        # 1M synthetic listens (internal/bench, tag bench): ingest floor 10,000/s, bulk-op timings, import heap ≤ 64 MiB (also a crafted 4 GiB export: 12 GiB of free disk or it skips), a backup and a restore (heap, disk, the swap under 30 s), stats and Rewind p95 budgets (CASSETTA_BENCH_EXPORT=<zip>: also a real export); minutes, never in `make check`
 make fmt          # format Go and web files in place
 make notices      # rewrite THIRD_PARTY_NOTICES: after every dependency change (a test fails while it is stale)
 make screenshots  # rewrite docs/images from made-up listens: after a change to a page they show
