@@ -16,16 +16,8 @@ import (
 	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
-var (
-	// errNotExport is a zip that is no ListenBrainz export: no user.json naming a valid username, within its limit.
-	errNotExport = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "export"}}}
-	// errUsernameMismatch is an export of another ListenBrainz user, uploaded without the confirmation: a problem
-	// type of its own, which the client answers by uploading it again with confirmUsernameMismatch (ADR-0006).
-	errUsernameMismatch = &errs.ValidationError{
-		Type:   errs.ProblemUsernameMismatch,
-		Fields: []errs.FieldError{{Path: "confirmUsernameMismatch", Rule: "usernameMismatch"}},
-	}
-)
+// errNotExport is a zip that is no ListenBrainz export: no user.json naming a valid username, within its limit.
+var errNotExport = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "export"}}}
 
 // Start imports the export uploaded in body (ADR-0018). Admin only (errs.ErrUnauthorized). In this order, before
 // the job starts, each refusal leaving nothing behind: errs.ErrUnavailable once Close has begun, at any point; errs.ErrBusy while
@@ -79,7 +71,7 @@ func (s *Service) Start(ctx context.Context, body io.Reader, confirmUsernameMism
 		return Job{}, userError(err)
 	}
 	if !confirmUsernameMismatch && !account.SameUser(username, acct.LBUsername) {
-		return Job{}, errUsernameMismatch
+		return Job{}, uploads.ErrUsernameMismatch
 	}
 	release, err := s.uploads.Acquire(ctx, s.lock)
 	if errors.Is(err, errs.ErrBusy) {

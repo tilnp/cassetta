@@ -20,9 +20,20 @@ type FreshDatabase interface {
 type Replacer interface {
 	// FreshDatabase makes an empty database with this binary's schema in dir, on the live one's file system.
 	FreshDatabase(ctx context.Context, dir string) (FreshDatabase, error)
+	// SpaceToReplace is about how many bytes must be free on the disk to make a fresh database of the given size and replace the live
+	// one with it.
+	SpaceToReplace(ctx context.Context, freshBytes int64) (int64, error)
 	// Replace makes the live database a copy of from, which FreshDatabase made, in one transaction: on any error the live one is as
 	// it was. The live one keeps its sessions and the fingerprint of the admin's password, and db_generation becomes higher than
-	// both. What it held before stays at safetyCopy, a path, unless there was no account. errs.ErrNotEnoughSpace when the disk
-	// has too little room, before anything is changed.
-	Replace(ctx context.Context, from FreshDatabase, safetyCopy string) error
+	// both. errs.ErrAccountChanged when its account isn't opts.Account any more, errs.ErrNotEnoughSpace when the disk has too
+	// little room: both before anything is changed.
+	Replace(ctx context.Context, from FreshDatabase, opts ReplaceOptions) error
+}
+
+// ReplaceOptions are what Replace needs to know.
+type ReplaceOptions struct {
+	// Account is the username of the live database's current account; "" when it has none.
+	Account string
+	// SafetyCopy is the path where what the live database held stays, unless it had no account.
+	SafetyCopy string
 }

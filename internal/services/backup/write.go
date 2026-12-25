@@ -27,7 +27,7 @@ var keptSettings = []string{
 // before M11.
 var leftSettings = []string{
 	persistence.SettingAdminCredential, persistence.SettingArtKey, persistence.SettingCoversGeneration, persistence.SettingDBGeneration,
-	persistence.SettingKeyVersion, persistence.SettingNeverSplit, persistence.SettingSeparators, persistence.SettingTimezoneRules,
+	persistence.SettingKeyVersion, persistence.SettingLastRestore, persistence.SettingNeverSplit, persistence.SettingSeparators, persistence.SettingTimezoneRules,
 }
 
 // WriteOptions configure Write. Zero limits are backupfile.DefaultLimits, a zero time is now.

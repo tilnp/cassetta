@@ -19,6 +19,13 @@ var (
 	errBadRead    = &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "read"}}}
 )
 
+// ErrUsernameMismatch is the upload of another ListenBrainz user than the account's, sent without the confirmation: a problem type of
+// its own, which the client answers by sending it again with confirmUsernameMismatch (ADR-0006, ADR-0016).
+var ErrUsernameMismatch = &errs.ValidationError{
+	Type:   errs.ProblemUsernameMismatch,
+	Fields: []errs.FieldError{{Path: "confirmUsernameMismatch", Rule: "usernameMismatch"}},
+}
+
 // Receive streams the upload to a new file in Dir (0600, the directory 0700) and returns it open for reading,
 // with its size. The magic bytes are checked first, so nothing that isn't a zip is written (ADR-0018); then at
 // most MaxBytes are accepted in all (errs.ErrTooLarge past it, also when the body's own cap says so). The

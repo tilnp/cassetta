@@ -41,9 +41,11 @@ type ProblemType string
 
 // Problem types.
 const (
-	// ProblemUsernameMismatch is an export of another ListenBrainz user than the account's, uploaded without the
-	// confirmation that imports it anyway.
+	// ProblemUsernameMismatch is an export or a backup of another ListenBrainz user than the account's, uploaded without the
+	// confirmation that takes it anyway.
 	ProblemUsernameMismatch ProblemType = "username-mismatch"
+	// ProblemBackupTooNew is a backup in a format this version doesn't know yet (ADR-0019).
+	ProblemBackupTooNew ProblemType = "backup-too-new"
 	// ProblemJobRunning is ErrBusy: another job holds the job lock, or another upload the upload guard.
 	ProblemJobRunning ProblemType = "job-running"
 	// ProblemSetupRequired is ErrSetupRequired: there is no account to import into or to sync yet.

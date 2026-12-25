@@ -151,23 +151,8 @@ func (s *Service) warm(id int64) {
 	if s.opts.Warmer == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), warmTimeout)
-	defer cancel()
-	select {
-	case <-s.uploads.Closing():
-		return
-	default:
-	}
-	go func() { // Close interrupts it; the goroutine ends with the warm-up
-		select {
-		case <-s.uploads.Closing():
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
-	if err := s.opts.Warmer.WarmTotals(ctx); err != nil && !errors.Is(err, context.Canceled) { // Close: not a failure
-		s.opts.Logger.WarnContext(ctx, "warming the all-time totals after the import failed", "job", id, "err",
-			err.Error())
+	if err := s.uploads.WhileOpen(warmTimeout, s.opts.Warmer.WarmTotals); err != nil {
+		s.opts.Logger.Warn("warming the all-time totals after the import failed", "job", id, "err", err.Error())
 	}
 }
 

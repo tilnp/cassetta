@@ -190,6 +190,28 @@ func (in *Intake) ClearRunning() {
 // Closing is closed when Close begins.
 func (in *Intake) Closing() <-chan struct{} { return in.quit }
 
+// WhileOpen runs fn, which may take at most d, and cancels it when Close begins, which is no error; after that it doesn't run it.
+func (in *Intake) WhileOpen(d time.Duration, fn func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), d)
+	defer cancel()
+	select {
+	case <-in.quit:
+		return nil
+	default:
+	}
+	go func() { // ends with fn
+		select {
+		case <-in.quit:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	if err := fn(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
+}
+
 // Wait waits for an upload being received and a running job.
 func (in *Intake) Wait() { in.jobs.Wait() }
 

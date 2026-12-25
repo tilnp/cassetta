@@ -30,5 +30,11 @@ func SetAfterCopy(s *Store, fn func(what string, remaining int)) { s.afterCopy =
 // SetFreeSpace makes Replace find n free bytes on the disk.
 func SetFreeSpace(s *Store, n int64) { s.freeSpace = func(string) (int64, error) { return n, nil } }
 
-// AsFresh makes Replace take a database a test has filled.
-func AsFresh(db *DB) *Fresh { return &Fresh{Store: NewStore(db, EmbeddedMigrations()), db: db} }
+// Replace replaces s, whatever its account, with a database a test has filled.
+func Replace(ctx context.Context, s *Store, from *DB, safetyCopy string) error {
+	account, err := currentUsername(ctx, s.db.Read)
+	if err != nil {
+		return err
+	}
+	return s.Replace(ctx, &Fresh{Store: NewStore(from, EmbeddedMigrations()), db: from}, persistence.ReplaceOptions{Account: account, SafetyCopy: safetyCopy})
+}

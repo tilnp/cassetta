@@ -110,6 +110,9 @@ func (a *Archive) match(byName map[string]*zip.File) error {
 		if f.UncompressedSize64 != uint64(m.Bytes) { //nolint:gosec // a negative one is another size too
 			return fmt.Errorf("%w: a file's size", ErrInvalid)
 		}
+		if m.Records < 0 || m.Records > m.Bytes {
+			return fmt.Errorf("%w: a file's number of records", ErrInvalid)
+		}
 		a.files = append(a.files, f)
 	}
 	return nil
