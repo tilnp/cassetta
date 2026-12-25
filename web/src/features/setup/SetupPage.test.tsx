@@ -121,15 +121,30 @@ describe("first-run setup", () => {
       return region;
     }
 
-    it("follows the restore, then shows the overview", async () => {
+    // Signing in drops what the page knew as a guest: the restore is followed all the same.
+    it.each([
+      ["", "/setup"],
+      [" after a sign-in without a page load", "/login"],
+    ])("follows the restore%s, then shows the overview", async (_, path) => {
       let asked = "none";
+      if (path === "/login") useSession("guest");
+      server.use(
+        http.post("/api/session", () => {
+          useSession("admin");
+          return HttpResponse.json({ role: "admin" });
+        }),
+      );
       server.use(
         http.post("/api/restore", ({ request }) => {
           asked = new URL(request.url).search;
           return HttpResponse.json(restore({ listens: 100 }), { status: 202 });
         }),
       );
-      renderAt("/setup");
+      renderAt(path);
+      if (path === "/login") {
+        await userEvent.type(await screen.findByLabelText("Password"), "the password of the admin");
+        await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+      }
       await upload();
       expect(
         await screen.findByRole("progressbar", { name: "Restore progress" }),

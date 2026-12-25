@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { Schemas } from "./client";
 import { ApiError, call, NetworkError } from "./errors";
@@ -75,11 +75,18 @@ export function restoreStarted(client: QueryClient, restore: Restore) {
 // useFollowRestore is the layout's, so it works on every page: it polls a restore the page knows to run, also past a poll that
 // fails, and asks for nothing without one. Once it has succeeded, everything else the page knows was of the replaced database. It is
 // dropped, and what the page shows is asked for again. The session stays (ADR-0019).
+//
+// It watches the cache for that running restore, not only its query: signing in removes the query, and an observer of a
+// removed one never hears of the restore that comes after.
 export function useFollowRestore(pollMs = 1000) {
   const client = useQueryClient();
+  const running = useSyncExternalStore(
+    (changed) => client.getQueryCache().subscribe(changed),
+    () => client.getQueryData<Restore>(restoreKey)?.status === "running",
+  );
   const { data } = useQuery({
     ...useRestoreOptions(),
-    enabled: (q) => q.state.data?.status === "running",
+    enabled: running,
     refetchInterval: pollMs,
   });
   const status = data?.status;
