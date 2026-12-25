@@ -257,19 +257,25 @@ const (
 	UntitledRelease = "Untitled release"
 )
 
-// forGuests is a track or release chart as a guest sees it: titles without feat. parts (untitled when nothing is
-// left), credits without hidden artists. A copy, so the cached chart, which serves the admin too, stays as read.
+// forGuests is a track or release chart as a guest sees it. A copy, so the cached chart, which serves the admin too, stays as
+// read.
 func forGuests(c Chart, untitled string) Chart {
 	entries := make([]Entry, len(c.Entries))
 	for i, e := range c.Entries {
-		e.Name, e.Credit = keys.WithoutFeats(e.Name), shownArtists(e.Credit)
-		if e.Name == "" {
-			e.Name = untitled
-		}
-		entries[i] = e
+		entries[i] = ForGuest(e, untitled)
 	}
 	c.Entries = entries
 	return c
+}
+
+// ForGuest is a track or a release as a guest sees it: its title without feat. parts (untitled when nothing is left), its credit
+// without hidden artists.
+func ForGuest(e Entry, untitled string) Entry {
+	e.Name, e.Credit = keys.WithoutFeats(e.Name), shownArtists(e.Credit)
+	if e.Name == "" {
+		e.Name = untitled
+	}
+	return e
 }
 
 // shownArtists is a new list of the credited artists a guest may see: none that is hidden or excluded.

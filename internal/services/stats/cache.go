@@ -41,19 +41,25 @@ func sizeOf(value any) (bytes int64, ok bool) {
 	case []persistence.DayCount:
 		size += cap(v) * int(unsafe.Sizeof(persistence.DayCount{}))
 	case persistence.Chart:
-		size += cap(v.Entries) * int(unsafe.Sizeof(persistence.ChartEntry{}))
-		for _, e := range v.Entries {
-			size += len(e.Name) + len(e.ArtistName) + len(e.CoverMBID) + cap(e.Credit)*int(unsafe.Sizeof(persistence.CreditedArtist{}))
-			for _, a := range e.Credit {
-				size += len(a.Name)
-			}
-		}
+		size += SizeOfEntries(v.Entries)
 	case Sized:
 		size += v.Size()
 	default:
 		return 0, false
 	}
 	return int64(size), true
+}
+
+// SizeOfEntries is about how much memory a chart's entries take, in bytes.
+func SizeOfEntries(entries []Entry) int {
+	size := cap(entries) * int(unsafe.Sizeof(Entry{}))
+	for _, e := range entries {
+		size += len(e.Name) + len(e.ArtistName) + len(e.CoverMBID) + cap(e.Credit)*int(unsafe.Sizeof(persistence.CreditedArtist{}))
+		for _, a := range e.Credit {
+			size += len(a.Name)
+		}
+	}
+	return size
 }
 
 // cache holds results of one db_generation (ADR-0013): a newer generation drops them, so any stats-changing write,
