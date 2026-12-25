@@ -46,8 +46,8 @@ export default defineConfig({
   use: { baseURL, trace: "retain-on-failure" },
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
   // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
-  // guest access and puts the default back), then everything else, in a project
-  // named after the browser.
+  // guest access and puts the default back), then covers (which takes the fake archive down and switches covers off, and puts
+  // both back), then everything else, in a project named after the browser.
   projects: [
     { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...browser.device } },
     {
@@ -63,9 +63,15 @@ export default defineConfig({
       use: { ...browser.device },
     },
     {
-      name: browser.name,
-      testIgnore: /(first-run|import|guest-access)\.spec\.ts$/,
+      name: "covers",
+      testMatch: /covers\.spec\.ts$/,
       dependencies: ["guest-access"],
+      use: { ...browser.device },
+    },
+    {
+      name: browser.name,
+      testIgnore: /(first-run|import|guest-access|covers)\.spec\.ts$/,
+      dependencies: ["covers"],
       use: { ...browser.device },
     },
   ],
