@@ -25,9 +25,9 @@ import (
 )
 
 // source is a database as Cassetta fills it: two accounts, imported and synced listens, unusual values, finished runs.
-func source(t testing.TB, listens int) *sqlite.Store {
+func source(t testing.TB, listens int) (*sqlite.Store, *sqlite.DB) {
 	t.Helper()
-	store, _ := testStore(t)
+	store, db := testStore(t)
 	ctx := t.Context()
 	if err := settings.Seed(ctx, store, nil); err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func source(t testing.TB, listens int) *sqlite.Store {
 			t.Fatal(err)
 		}
 	}
-	return store
+	return store, db
 }
 
 func written(t testing.TB, src persistence.BackupSource) []byte {
@@ -101,7 +101,7 @@ func opened(t testing.TB, b []byte) *backupfile.Archive {
 
 // TestRoundTrip: everything a backup holds is in the restored database byte for byte, so a backup of that one is the same.
 func TestRoundTrip(t *testing.T) {
-	src := source(t, 3000)
+	src, _ := source(t, 3000)
 	first := written(t, src)
 	fresh := freshStore(t)
 	if err := backup.Fill(t.Context(), opened(t, first), fresh); err != nil {
