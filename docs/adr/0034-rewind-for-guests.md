@@ -59,12 +59,13 @@ milestones show the true listen, also a hidden one.
 
 ## Accepted limits
 
-Owner decisions, not mitigated:
+Not mitigated:
 
 - Someone who looks every day can work out each day's plays.
 - Comparisons say something about the period just before the oldest one a guest may open.
 - Cards use listens from outside the periods a guest may open: when an artist was first heard, how long a comeback's gap was, which number a milestone has.
 - A finer kind that reaches further back than a coarser one can rebuild most of a period that isn't open.
+- When the weeks a guest may open begin inside a month, a date shown as that month lies in its days before them.
 - With the heatmap on and "Single days" off, the biggest day is still the darkest cell of the heatmap.
 
 ## Consequences
