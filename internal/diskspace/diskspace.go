@@ -21,9 +21,14 @@ func Free(dir string) (int64, error) {
 		}
 		break
 	}
-	size := uint64(st.Bsize) //nolint:gosec,unconvert,nolintlint // never negative; its type depends on the system
+	return available(&st), nil
+}
+
+// available is the room st tells of.
+func available(st *syscall.Statfs_t) int64 {
+	size := blockSize(st)
 	if size == 0 || st.Bavail > math.MaxInt64/size {
-		return math.MaxInt64, nil
+		return math.MaxInt64
 	}
-	return int64(st.Bavail * size), nil //nolint:gosec // checked above
+	return int64(st.Bavail * size) //nolint:gosec // checked above
 }
