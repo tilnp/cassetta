@@ -124,7 +124,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 20. Breakdown, with its gates and each month's track. `TestBreakdown`.
 - [x] 21. Diversity. `TestDiversity`: never over 100 %.
 - [x] 22. Listening clock and weekdays, behind "Listening habits". `TestHabits`.
-- [ ] 23. Top days and longest streak, behind "Single days". `TestTopDays`.
+- [x] 23. Top days and longest streak, behind "Single days". `TestTopDays`.
 - [ ] 24. On repeat. `TestOnRepeat`.
 - [ ] 25. Deep dives. `TestDeepDives`.
 - [ ] 26. Loyal favourites. `TestLoyalFavourites`.
