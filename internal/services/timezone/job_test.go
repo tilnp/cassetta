@@ -374,7 +374,7 @@ func TestAChangeComputesTheCovers(t *testing.T) {
 
 // A shutdown doesn't wait for the covers: the next start computes them.
 func TestCloseEndsComputingTheCovers(t *testing.T) {
-	f, _ := jobFixture(t)
+	f, log := jobFixture(t)
 	entered := make(chan struct{})
 	f.svc.ComputeCovers(func(ctx context.Context) error {
 		close(entered)
@@ -388,5 +388,8 @@ func TestCloseEndsComputingTheCovers(t *testing.T) {
 	f.svc.Close()
 	if got := f.svc.Status(); got.State != StateOK {
 		t.Fatalf("Status = %+v, want ok: the zone is changed", got)
+	}
+	if strings.Contains(log.String(), `"WARN"`) {
+		t.Errorf("a shutdown is logged as a failure: %s", log)
 	}
 }

@@ -111,8 +111,8 @@ func (s *Service) OnChange(fn func()) { s.onChange = fn }
 // is used. A rebuild at startup (EnsureRules) doesn't call it: the startup computes the covers itself.
 func (s *Service) ComputeCovers(fn func(context.Context) error) { s.covers = fn }
 
-// computeCovers calls the registered function. A failure is only logged: the zone is changed, and the next job or start
-// computes the covers.
+// computeCovers calls the registered function. A failure is only logged, as a warning unless a shutdown cut it off: the zone is
+// changed, and the next job or start computes the covers.
 func (s *Service) computeCovers(ctx context.Context) {
 	if s.covers == nil {
 		return
@@ -121,7 +121,11 @@ func (s *Service) computeCovers(ctx context.Context) {
 	defer cancel()
 	defer context.AfterFunc(s.closing, cancel)()
 	if err := s.covers(ctx); err != nil {
-		s.log.WarnContext(ctx, "computing the covers after the timezone change failed", "err", err.Error())
+		level := slog.LevelWarn
+		if ctx.Err() != nil {
+			level = slog.LevelInfo
+		}
+		s.log.Log(ctx, level, "computing the covers after the timezone change failed", "err", err.Error())
 	}
 }
 
