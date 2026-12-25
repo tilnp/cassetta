@@ -48,16 +48,20 @@ type Chart struct {
 	Total   int64
 }
 
-// StatsReader answers statistics on the read pool (ADR-0013: live GROUP BY over the covering indexes). Charts leave
-// out hidden entities and tracks and releases filed under a hidden artist (ADR-0012); a hidden entity's listens
-// still count for the others. Ties are ordered by name, then id.
-type StatsReader interface {
+// ChartReader ranks a range's entities. Charts leave out hidden entities and tracks and releases filed under a hidden
+// artist (ADR-0012); a hidden entity's listens still count for the others. Ties are ordered by name, then id.
+type ChartReader interface {
 	// TopArtists ranks artists by plays, a play counting for every credited artist (ADR-0008).
 	TopArtists(ctx context.Context, r StatsRange, p Page) (Chart, error)
 	// TopTracks ranks tracks (a song across releases, ADR-0009) by plays.
 	TopTracks(ctx context.Context, r StatsRange, p Page) (Chart, error)
 	// TopReleases ranks releases by plays; listens without a release don't count.
 	TopReleases(ctx context.Context, r StatsRange, p Page) (Chart, error)
+}
+
+// StatsReader answers statistics on the read pool (ADR-0013: live GROUP BY over the covering indexes).
+type StatsReader interface {
+	ChartReader
 	// Heatmap is one entry per local day with counted listens, in day order. Hidden entities' listens count.
 	Heatmap(ctx context.Context, r StatsRange) ([]DayCount, error)
 	// Totals is the range's plays, listening time and distinct entities, counted both ways.

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/rewind"
@@ -40,9 +41,15 @@ func NewService(store Store, period Authorizer, results *stats.Results) *Service
 
 // Rewind is a period's cards as the caller may see them. A card without enough data is nil.
 type Rewind struct {
-	Period rewind.Period
-	Main   Main
+	Period      rewind.Period
+	Main        Main
+	TopArtists  *TopArtists
+	TopReleases []Entry
+	TopTracks   []Entry
 }
+
+// Entry is an artist, an album or a track with its plays, as in a top list.
+type Entry = stats.Entry
 
 // Period answers the cards of a period. A refusal is errs.ErrForbidden, the same for every reason (services/period).
 func (s *Service) Period(ctx context.Context, p rewind.Period) (Rewind, error) {
@@ -67,7 +74,10 @@ type view struct {
 }
 
 func (v view) rewind() Rewind {
-	return Rewind{Period: v.period, Main: v.main()}
+	return Rewind{
+		Period: v.period, Main: v.main(),
+		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
+	}
 }
 
 // span is the days a period is computed for, and those it is compared with.
@@ -99,7 +109,17 @@ func (s span) key(account int64) stats.Key {
 type data struct {
 	facts *rewind.Facts
 	prev  *rewind.Facts // of the days it is compared with; nil without a comparison
+
+	artists, releases, tracks []Entry
+	since                     int64 // the day the first of artists was first heard, ever
 }
+
+// How many entries of each top list a period's cards need.
+const (
+	artistsRead  = 10
+	releasesRead = topEntries
+	tracksRead   = topEntries
+)
 
 // Size is about how much memory it takes (stats.Sized).
 func (d *data) Size() int {
@@ -107,7 +127,7 @@ func (d *data) Size() int {
 	if d.prev != nil {
 		n += d.prev.Size()
 	}
-	return n
+	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.tracks)
 }
 
 // history is the listens' history, and the generation of the data it was read from.
@@ -212,7 +232,23 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 	if err != nil {
 		return nil, err
 	}
-	d := &data{facts: now.Result(nil, nil)}
+	d := &data{}
+	for _, list := range []struct {
+		read    func(context.Context, persistence.StatsRange, persistence.Page) (persistence.Chart, error)
+		limit   int
+		entries *[]Entry
+	}{{tx.TopArtists, artistsRead, &d.artists}, {tx.TopReleases, releasesRead, &d.releases}, {tx.TopTracks, tracksRead, &d.tracks}} {
+		c, err := list.read(ctx, days{sp.first, sp.last}.of(account), persistence.Page{Limit: list.limit})
+		if err != nil {
+			return nil, err
+		}
+		*list.entries = c.Entries
+	}
+	if len(d.artists) > 0 {
+		i := slices.IndexFunc(h.Artists, func(f rewind.First) bool { return f.ID == d.artists[0].ID })
+		d.since = timeframe.DayOf(h.Artists[i].At)
+	}
+	d.facts = now.Result(nil, nil)
 	// Compared only when the listens reach back to the first of the days it is compared with (ADR-0033).
 	if sp.prev != nil && h.Plays > 0 && timeframe.DayOf(h.First.At) <= sp.prev.first {
 		prev, err := scan("", *sp.prev)

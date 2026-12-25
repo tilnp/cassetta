@@ -28,6 +28,21 @@ type rewindTx struct {
 // DBGeneration is the generation of the data the snapshot shows.
 func (r *rewindTx) DBGeneration(ctx context.Context) (int64, error) { return dbGeneration(ctx, r.q) }
 
+// TopArtists ranks the range's artists by plays.
+func (r *rewindTx) TopArtists(ctx context.Context, sr persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
+	return topArtists(ctx, r.q, sr, p)
+}
+
+// TopTracks ranks the range's tracks by plays.
+func (r *rewindTx) TopTracks(ctx context.Context, sr persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
+	return topTracks(ctx, r.q, sr, p, nil)
+}
+
+// TopReleases ranks the range's releases by plays.
+func (r *rewindTx) TopReleases(ctx context.Context, sr persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
+	return topReleases(ctx, r.q, sr, p)
+}
+
 // Catalog is every credit's artists, and the hidden entities.
 func (r *rewindTx) Catalog(ctx context.Context) (rewind.Catalog, error) {
 	rows, err := r.q.RewindCredits(ctx)
