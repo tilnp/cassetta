@@ -139,7 +139,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 
 - [x] 33. `GET /api/rewind/{period}`. Tests: 400, 403, 503, the body and log line of a 5xx, no listens, before setup.
 - [x] 34. `GET /api/rewind`: the periods and which have listens. `TestRewindPeriodsForGuests`.
-- [ ] 35. `TestGuestRewindNamesNothingHidden`: random catalogs; no hidden name, id or exact date anywhere in a guest's answer.
+- [x] 35. `TestGuestRewindNamesNothingHidden`: random catalogs; no hidden name, id or exact date anywhere in a guest's answer.
 - [ ] 36. Warm after an import, a sync, a restore, a timezone change and a start. `TestRewindIsWarm`; a shutdown ends it at once.
 
 **F. Finish**
