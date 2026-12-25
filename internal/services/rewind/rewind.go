@@ -341,7 +341,7 @@ func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewi
 	}
 	d.minuteMarks = slices.Clone(within(h.MinuteMarks, sp, func(m rewind.MinuteMark) int64 { return m.At }))
 	ids, parts := loyalOf(sp, d.facts.Buckets)
-	d.favourites, d.parts = now.Standings(ids), parts
+	d.favourites, d.parts = now.Leading(ids, maxLoyal), parts
 	if sp.prev != nil {
 		prev, err := scan("", *sp.prev)
 		if err != nil {
@@ -407,12 +407,10 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	return nil
 }
 
-// settle puts equals in the order of their names and cuts the lists: until the names were read, best kept every equal of the
-// last one.
+// settle puts comebacks and milestones of the same second in the order of their names and cuts the lists: until the names were
+// read, best kept every equal of the last one.
 func (d *data) settle(kind timeframe.Kind) {
 	name := func(id int64) string { return d.about[persistence.KindArtist][id].Name }
-	d.favourites = settled(d.favourites, maxLoyal, func(a, b rewind.Standing) int { return cmp.Compare(a.Rank, b.Rank) },
-		func(a rewind.Standing) string { return name(a.ID) })
 	for kind, marks := range d.marks {
 		d.marks[kind] = settled(marks, maxMarks, compareMarks, func(m rewind.Mark) string { return d.about[kind][m.ID].Name })
 	}

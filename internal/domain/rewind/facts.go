@@ -314,21 +314,31 @@ type Standing struct {
 
 // Standings are the artists' standings, in the order asked for.
 func (s *PeriodScan) Standings(ids []int64) []Standing {
+	var shown []int64 // the plays of each shown artist, the most first
+	for _, a := range s.artists {
+		if !a.hidden {
+			shown = append(shown, a.plays)
+		}
+	}
+	slices.SortFunc(shown, func(x, y int64) int { return cmp.Compare(y, x) })
 	out := make([]Standing, len(ids))
 	for i, id := range ids {
 		out[i].ID = id
-		a := s.artists[id]
-		if a == nil || a.hidden {
-			continue
-		}
-		out[i].Plays, out[i].Rank = a.plays, 1
-		for _, other := range s.artists {
-			if !other.hidden && other.plays > a.plays {
-				out[i].Rank++
-			}
+		if a := s.artists[id]; a != nil && !a.hidden {
+			more, _ := slices.BinarySearchFunc(shown, a.plays, func(x, plays int64) int { return cmp.Compare(plays, x) })
+			out[i].Plays, out[i].Rank = a.plays, int64(more)+1
 		}
 	}
 	return out
+}
+
+// Leading are the standings of the first n of the artists, by rank; those without one are left out.
+func (s *PeriodScan) Leading(ids []int64, n int) []Standing {
+	all := slices.DeleteFunc(s.Standings(ids), func(a Standing) bool { return a.Rank == 0 })
+	slices.SortFunc(all, func(a, b Standing) int {
+		return cmp.Or(cmp.Compare(a.Rank, b.Rank), cmp.Compare(s.artists[a.ID].seq, s.artists[b.ID].seq))
+	})
+	return slices.Clone(all[:min(n, len(all))])
 }
 
 // Result is the facts of the listens added. news are the artists first heard in the period, top the period's top artists.

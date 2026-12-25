@@ -44,9 +44,13 @@ func left(ctx context.Context, tx persistence.RewindTx, before persistence.Stats
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]int64, len(c.Entries))
+	for i, a := range c.Entries {
+		ids[i] = a.ID
+	}
 	var out []Move
-	for _, a := range c.Entries {
-		rank := now.Standings([]int64{a.ID})[0]
+	for i, rank := range now.Standings(ids) {
+		a := c.Entries[i]
 		if slices.Contains(top, a.ID) || rank.Rank > 0 && rank.Rank <= artistsRead { // an equal of the tenth is still in
 			continue
 		}

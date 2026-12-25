@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"reflect"
 	"runtime"
@@ -162,6 +163,27 @@ func TestDescribe(t *testing.T) {
 		}
 		if _, err := tx.Describe(t.Context(), "genre", allOfAccount1, []int64{1}); err == nil {
 			t.Error("no error for an unknown kind")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// More entities than a statement may have variables (32,766): only an import that is made for it has so many equals.
+func TestDescribeOfMany(t *testing.T) {
+	const n = 40_000
+	db := catalogFixture(t)
+	exec(t, db, fmt.Sprintf(`WITH RECURSIVE ids(id) AS (SELECT 1000 UNION ALL SELECT id + 1 FROM ids WHERE id < %d)
+		INSERT INTO artists (id, name, created_at) SELECT id, 'N' || id, 0 FROM ids`, 1000+n-1))
+	var ids []int64
+	for id := range int64(n) {
+		ids = append(ids, 1000+id)
+	}
+	if err := sqlite.NewStore(db, sqlite.EmbeddedMigrations()).RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		got, err := tx.Describe(t.Context(), persistence.KindArtist, allOfAccount1, ids)
+		if err != nil || len(got) != n || got[1000].Name != "N1000" || got[1000+n-1].Name != fmt.Sprintf("N%d", 1000+n-1) {
+			t.Errorf("%d entities, %v", len(got), err)
 		}
 		return nil
 	}); err != nil {
