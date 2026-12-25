@@ -73,6 +73,74 @@ func (r *rewindTx) Catalog(ctx context.Context) (rewind.Catalog, error) {
 	return cat, nil
 }
 
+// Describe is what a top list says of each of the entities.
+func (r *rewindTx) Describe(ctx context.Context, kind persistence.Kind, sr persistence.StatsRange, ids []int64) (map[int64]persistence.ChartEntry, error) {
+	if len(ids) == 0 {
+		return map[int64]persistence.ChartEntry{}, nil
+	}
+	entries, err := r.entries(ctx, kind, ids)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: rewind: describe: %w", err)
+	}
+	if kind == persistence.KindTrack {
+		at := make(map[int64]int, len(entries))
+		for i, e := range entries {
+			at[e.ID] = i
+		}
+		credits, err := r.q.TopTrackCredits(ctx, sqlcgen.TopTrackCreditsParams{AccountID: sr.AccountID, LocalTs: sr.Start, LocalTs_2: sr.End, Ids: ids})
+		if err != nil {
+			return nil, fmt.Errorf("sqlite: rewind: describe: credits: %w", err)
+		}
+		if err := attachCredits(entries, at, credits); err != nil {
+			return nil, err
+		}
+	}
+	if err := attachCovers(ctx, r.q, kind, entries); err != nil {
+		return nil, err
+	}
+	out := make(map[int64]persistence.ChartEntry, len(entries))
+	for _, e := range entries {
+		out[e.ID] = e
+	}
+	for _, id := range ids {
+		if _, ok := out[id]; !ok {
+			return nil, fmt.Errorf("sqlite: rewind: describe: no %s %d", kind, id)
+		}
+	}
+	return out, nil
+}
+
+// entries are the entities' names, with the artist a track or a release is filed under.
+func (r *rewindTx) entries(ctx context.Context, kind persistence.Kind, ids []int64) (out []persistence.ChartEntry, err error) {
+	switch kind {
+	case persistence.KindArtist:
+		var rows []sqlcgen.ArtistsByIDRow
+		rows, err = r.q.ArtistsByID(ctx, ids)
+		for _, row := range rows {
+			out = append(out, persistence.ChartEntry{ID: row.ID, Name: row.Name})
+		}
+	case persistence.KindRelease:
+		var rows []sqlcgen.ReleasesByIDRow
+		rows, err = r.q.ReleasesByID(ctx, ids)
+		for _, row := range rows {
+			out = append(out, persistence.ChartEntry{
+				ID: row.ID, Name: row.Title, ArtistID: row.ArtistID, ArtistName: row.ArtistName, Compilation: row.IsCompilation == 1,
+			})
+		}
+	case persistence.KindTrack:
+		var rows []sqlcgen.TracksByIDRow
+		rows, err = r.q.TracksByID(ctx, ids)
+		for _, row := range rows {
+			out = append(out, persistence.ChartEntry{
+				ID: row.ID, Name: row.Title, ArtistID: row.ArtistID, ArtistName: row.ArtistName, Credit: []persistence.CreditedArtist{},
+			})
+		}
+	default:
+		err = fmt.Errorf("an unknown kind %q", kind)
+	}
+	return out, err
+}
+
 // eachPlay is written here and not in queries/: sqlc's code would read every row into a slice. listens_stats gives the order by
 // local_ts, so only listens at the same local second are sorted.
 const eachPlay = `SELECT local_ts, track_id, coalesce(release_id, 0), credit_id, coalesce(duration_ms, 0)

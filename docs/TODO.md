@@ -119,7 +119,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 15. Main card with ± %. `TestMainCardChange`: none for all time, for a previous period that isn't covered, or with 0 plays in it.
 - [x] 16. Top artists with share and "with you since", top albums, top tracks. `TestTopCards`.
 - [x] 17. Cover wall, with the guest's cap. `TestCoverWall`.
-- [ ] 18. New discoveries. `TestDiscoveries`: absent for the periods with the first listen and all time; a find needs 5 plays.
+- [x] 18. New discoveries. `TestDiscoveries`: absent for the periods with the first listen and all time; a find needs 5 plays.
 - [ ] 19. Comebacks. `TestComebacks`.
 - [ ] 20. Breakdown, with its gates and each month's track. `TestBreakdown`.
 - [ ] 21. Diversity. `TestDiversity`: never over 100 %.
