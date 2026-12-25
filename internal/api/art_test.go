@@ -25,14 +25,14 @@ type fakeArt struct {
 	asked []string
 }
 
-func (f *fakeArt) Cover(ctx context.Context, kind art.Kind, id int64, size art.Size, sig string) ([]byte, error) {
-	f.asked = append(f.asked, fmt.Sprintf("%s %d %d %s admin=%v", kind, id, size, sig, access.RoleOf(ctx) == access.Admin))
+func (f *fakeArt) Cover(ctx context.Context, kind art.Kind, id int64, size art.Size, a art.Signed) ([]byte, error) {
+	f.asked = append(f.asked, fmt.Sprintf("%s %d %d %s %s admin=%v", kind, id, size, a.Cover, a.Sig, access.RoleOf(ctx) == access.Admin))
 	return f.cover, f.err
 }
 
 func (f *fakeArt) Addresses(context.Context) (art.Addresses, error) { return art.Addresses{}, f.err }
 
-const coverPath = "/api/art/release/7?size=small&sig=secretsignature"
+const coverPath = "/api/art/release/7?size=small&cover=secretcover&sig=secretsignature"
 
 func getCover(t *testing.T, h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
@@ -46,9 +46,9 @@ func TestGetCover(t *testing.T) {
 	f := &fakeArt{cover: caafake.Picture("a", 250)}
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Art: f})
 	for path, want := range map[string]string{
-		coverPath: "release 7 250 secretsignature",
-		"/api/art/track/9223372036854775807?size=large&sig=x-_": "track 9223372036854775807 500 x-_",
-		"/api/art/artist/1?sig=&size=small":                     "artist 1 250 ",
+		coverPath: "release 7 250 secretcover secretsignature",
+		"/api/art/track/9223372036854775807?size=large&cover=c-_&sig=x-_": "track 9223372036854775807 500 c-_ x-_",
+		"/api/art/artist/1?sig=&cover=&size=small":                        "artist 1 250  ",
 	} {
 		for _, admin := range []bool{false, true} {
 			r := newReq(t, http.MethodGet, path, nil)
@@ -147,7 +147,7 @@ func TestCoverProblems(t *testing.T) {
 					rec.Header().Get("ETag"), tc.want)
 			}
 			decodeProblem(t, rec.Header(), rec.Body.Bytes())
-			if all := rec.Body.String() + log.String(); strings.Contains(all, "secretsignature") || strings.Contains(rec.Body.String(), "/data") {
+			if all := rec.Body.String() + log.String(); strings.Contains(all, "secretsignature") || strings.Contains(all, "secretcover") || strings.Contains(rec.Body.String(), "/data") {
 				t.Errorf("the address or a path leaked: %s", all)
 			}
 			if !strings.Contains(log.String(), `"route":"GET /api/art/{kind}/{id}"`) {
@@ -162,14 +162,16 @@ func TestCoverValidation(t *testing.T) {
 	f := &fakeArt{}
 	h := api.NewHandler(api.Options{Art: f})
 	for path, want := range map[string][]string{
-		"/api/art/album/7?size=small&sig=x":                              {"kind:enum"},
-		"/api/art/release/0?size=small&sig=x":                            {"id:minimum"},
-		"/api/art/release/abc?size=small&sig=x":                          {"id:type"},
-		"/api/art/release/7?size=huge&sig=x":                             {"size:enum"},
-		"/api/art/release/7?sig=x":                                       {"size:required"},
-		"/api/art/release/7?size=small":                                  {"sig:required"},
-		"/api/art/release/7?size=small&sig=" + strings.Repeat("a", 65):   {"sig:maxLength"},
-		"/api/art/release/99999999999999999999?size=small&sig=xsecretid": nil, // over int64: some 400
+		"/api/art/album/7?size=small&cover=c&sig=x":                              {"kind:enum"},
+		"/api/art/release/0?size=small&cover=c&sig=x":                            {"id:minimum"},
+		"/api/art/release/abc?size=small&cover=c&sig=x":                          {"id:type"},
+		"/api/art/release/7?size=huge&cover=c&sig=x":                             {"size:enum"},
+		"/api/art/release/7?cover=c&sig=x":                                       {"size:required"},
+		"/api/art/release/7?size=small&cover=c":                                  {"sig:required"},
+		"/api/art/release/7?size=small&cover=c&sig=" + strings.Repeat("a", 65):   {"sig:maxLength"},
+		"/api/art/release/7?size=small&sig=x":                                    {"cover:required"},
+		"/api/art/release/7?size=small&sig=x&cover=" + strings.Repeat("a", 65):   {"cover:maxLength"},
+		"/api/art/release/99999999999999999999?size=small&cover=c&sig=xsecretid": nil, // over int64: some 400
 	} {
 		rec := getCover(t, h, newReq(t, http.MethodGet, path, nil))
 		if got := problemFields(t, rec); rec.Code != 400 || want != nil && !slices.Equal(got, want) {

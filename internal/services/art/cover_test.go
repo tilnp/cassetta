@@ -52,14 +52,17 @@ func newCoverFixture(t *testing.T) *coverFixture {
 	return f
 }
 
-// address is the signature Cassetta gives out for an entity with a cover.
-func (f *coverFixture) address(kind persistence.Kind, mbid string) string {
+// wrong is no address Cassetta gave out.
+var wrong = Signed{Cover: "x", Sig: "x"}
+
+// address is what Cassetta signs for an entity with a cover.
+func (f *coverFixture) address(kind persistence.Kind, mbid string) Signed {
 	f.t.Helper()
 	return f.svcSign(kind, f.ids[kind], mbid)
 }
 
-func (f *coverFixture) cover(ctx context.Context, kind persistence.Kind, sig string) ([]byte, error) {
-	return f.svc.Cover(ctx, kind, f.ids[kind], caaclient.Small, sig)
+func (f *coverFixture) cover(ctx context.Context, kind persistence.Kind, a Signed) ([]byte, error) {
+	return f.svc.Cover(ctx, kind, f.ids[kind], caaclient.Small, a)
 }
 
 func asAdmin(t *testing.T) context.Context { return access.WithRole(t.Context(), access.Admin) }
@@ -85,10 +88,13 @@ func TestCover(t *testing.T) {
 func TestCoverNeedsItsSignature(t *testing.T) {
 	f := newCoverFixture(t)
 	release := persistence.KindRelease
-	for name, sig := range map[string]string{
-		"none": "", "garbage": "x", "of another kind": f.address(persistence.KindTrack, mbidA), "of another cover": f.address(release, mbidB),
+	right, other := f.address(release, mbidA), f.address(release, mbidB)
+	for name, a := range map[string]Signed{
+		"none": {}, "garbage": wrong, "of another kind": f.address(persistence.KindTrack, mbidA), "of another cover": other,
+		"missing": {Cover: right.Cover}, "without its cover": {Sig: right.Sig}, "with another cover's": {Cover: right.Cover, Sig: other.Sig},
+		"with another cover": {Cover: other.Cover, Sig: right.Sig}, "swapped": {Cover: right.Sig, Sig: right.Cover},
 	} {
-		if _, err := f.cover(asAdmin(t), release, sig); !errors.Is(err, errs.ErrNotFound) {
+		if _, err := f.cover(asAdmin(t), release, a); !errors.Is(err, errs.ErrNotFound) {
 			t.Errorf("a signature %s: %v, want ErrNotFound", name, err)
 		}
 	}
@@ -97,6 +103,57 @@ func TestCoverNeedsItsSignature(t *testing.T) {
 	}
 	if got := f.archive.requests(); got != 0 {
 		t.Errorf("%d requests, want none", got)
+	}
+}
+
+// recordingStore records what is read for an answer.
+type recordingStore struct {
+	Store
+	calls []string
+}
+
+func (s *recordingStore) Setting(ctx context.Context, key string) (json.RawMessage, error) {
+	s.calls = append(s.calls, "setting "+key)
+	return s.Store.Setting(ctx, key)
+}
+
+func (s *recordingStore) CoverOf(ctx context.Context, kind persistence.Kind, id int64) (persistence.EntityCover, error) {
+	s.calls = append(s.calls, "cover")
+	return s.Store.CoverOf(ctx, kind, id)
+}
+
+// Only an address Cassetta gave out leads to the entity: until the signature is verified, nothing is read but the setting and
+// the key.
+func TestTheSignatureComesFirst(t *testing.T) {
+	f := newCoverFixture(t)
+	f.ingest(heard(200, "B", "U", "S", "")) // an album without a cover
+	f.recompute()
+	var without int64
+	if err := f.db.Read.QueryRowContext(t.Context(), `SELECT id FROM releases WHERE title = 'S'`).Scan(&without); err != nil {
+		t.Fatal(err)
+	}
+	store := &recordingStore{Store: f.store}
+	f.svc = NewService(store, Options{Dir: filepath.Join(t.TempDir(), "art"), Archive: f.archive})
+	t.Cleanup(f.svc.Close)
+	release := persistence.KindRelease
+	right := f.address(release, mbidA)
+	steps := func(ctx context.Context, id int64, a Signed) (string, error) {
+		store.calls = nil
+		_, err := f.svc.Cover(ctx, release, id, caaclient.Small, a)
+		return strings.Join(store.calls, ", "), err
+	}
+	const first = "setting cover_art, setting art_key"
+	for name, id := range map[string]int64{"with a cover": f.ids[release], "without one": without, "of nothing": 999} {
+		for _, a := range []Signed{{}, wrong, {Cover: right.Cover, Sig: "x"}, {Cover: "x", Sig: right.Sig}, f.address(persistence.KindTrack, mbidA)} {
+			for _, ctx := range []context.Context{t.Context(), asAdmin(t)} {
+				if got, err := steps(ctx, id, a); got != first || !errors.Is(err, errs.ErrNotFound) {
+					t.Errorf("an id %s: read %q, %v; want %q and ErrNotFound", name, got, err, first)
+				}
+			}
+		}
+	}
+	if got, err := steps(t.Context(), f.ids[release], right); err != nil || !strings.HasPrefix(got, first+", cover") {
+		t.Errorf("the right address: read %q, %v", got, err)
 	}
 }
 
@@ -122,9 +179,9 @@ func TestCoverOfSomethingHidden(t *testing.T) {
 			f.exec(tc.hide)
 			for _, kind := range allKinds {
 				_, hidden := f.cover(t.Context(), kind, f.address(kind, mbidA))
-				_, wrong := f.cover(t.Context(), kind, "x")
-				if !errors.Is(hidden, errs.ErrNotFound) || hidden.Error() != wrong.Error() {
-					t.Errorf("%s, a guest: %v; with a wrong signature %v: want the same ErrNotFound", kind, hidden, wrong)
+				_, bad := f.cover(t.Context(), kind, wrong)
+				if !errors.Is(hidden, errs.ErrNotFound) || hidden.Error() != bad.Error() {
+					t.Errorf("%s, a guest: %v; with a wrong signature %v: want the same ErrNotFound", kind, hidden, bad)
 				}
 				if _, err := f.cover(asAdmin(t), kind, f.address(kind, mbidA)); (err == nil) != tc.admin[kind] {
 					t.Errorf("%s, the admin: %v, want a cover: %v", kind, err, tc.admin[kind])
@@ -144,9 +201,9 @@ func TestCoverWhileGuestsSeeNothing(t *testing.T) {
 	for _, kinds := range []string{`[]`, `null`, `["decade"]`} {
 		f.exec(`UPDATE settings SET value = '` + kinds + `' WHERE key = 'guest_timeframes'`)
 		_, closed := f.cover(t.Context(), persistence.KindRelease, sig)
-		_, wrong := f.cover(t.Context(), persistence.KindRelease, "x")
-		if !errors.Is(closed, errs.ErrNotFound) || closed.Error() != wrong.Error() {
-			t.Errorf("%s: %v; with a wrong signature %v: want the same ErrNotFound", kinds, closed, wrong)
+		_, bad := f.cover(t.Context(), persistence.KindRelease, wrong)
+		if !errors.Is(closed, errs.ErrNotFound) || closed.Error() != bad.Error() {
+			t.Errorf("%s: %v; with a wrong signature %v: want the same ErrNotFound", kinds, closed, bad)
 		}
 		if _, err := f.cover(asAdmin(t), persistence.KindRelease, sig); err != nil {
 			t.Errorf("%s: the admin: %v", kinds, err)
@@ -314,7 +371,7 @@ func TestSwitchingOffEndsTheQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 		wg.Go(func() {
-			_, _ = f.svc.Cover(t.Context(), persistence.KindRelease, id, caaclient.Small, s.sign(persistence.KindRelease, id, mbidN(i)))
+			_, _ = f.svc.Cover(t.Context(), persistence.KindRelease, id, caaclient.Small, s.address(persistence.KindRelease, id, mbidN(i)))
 		})
 	}
 	for queued := 0; queued < 5; time.Sleep(time.Millisecond) { // the first may be done already

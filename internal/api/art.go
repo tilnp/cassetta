@@ -14,7 +14,7 @@ import (
 
 // Art answers covers; services/art implements it, deciding what the caller may see.
 type Art interface {
-	Cover(ctx context.Context, kind art.Kind, id int64, size art.Size, sig string) ([]byte, error)
+	Cover(ctx context.Context, kind art.Kind, id int64, size art.Size, a art.Signed) ([]byte, error)
 	Addresses(ctx context.Context) (art.Addresses, error)
 }
 
@@ -29,7 +29,7 @@ func (s strictServer) GetCover(ctx context.Context, req gen.GetCoverRequestObjec
 	if req.Params.Size == gen.Large {
 		size = art.Large
 	}
-	cover, err := s.art.Cover(ctx, art.Kind(req.Kind), req.Id, size, req.Params.Sig)
+	cover, err := s.art.Cover(ctx, art.Kind(req.Kind), req.Id, size, art.Signed{Cover: req.Params.Cover, Sig: req.Params.Sig})
 	if err != nil {
 		return nil, err
 	}

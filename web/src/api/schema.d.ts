@@ -489,11 +489,12 @@ export interface paths {
         };
         /**
          * An entity's cover
-         * @description The cover of a release, a track or an artist as a JPEG (ADR-0022), at an address the charts gave out: `sig` signs the
-         *     kind, the id and the cover, so an entity whose cover changes gets another address. The signature is no permission: a
+         * @description The cover of a release, a track or an artist as a JPEG (ADR-0022), at an address the charts gave out: `cover` stands
+         *     for the cover and `sig` signs the kind, the id and `cover`, so an entity whose cover changes gets another address. The
+         *     signature is verified first, then `cover` must be the entity's cover as it is now. The signature is no permission: a
          *     guest gets a 404 for whatever is hidden from them, however they got the address (ADR-0012).
          *
-         *     404 is every "no cover now": a wrong signature, an entity without a cover or hidden from guests, a guest while no
+         *     404 is every "no cover now": a wrong signature, another cover than the entity's, an entity without one or hidden from guests, a guest while no
          *     timeframe is open to guests, covers switched off, the archive busy or down. A cover that isn't stored yet is fetched, which takes up to 10 seconds. 503 only when the
          *     server stops meanwhile.
          */
@@ -1946,6 +1947,11 @@ export interface operations {
             query: {
                 /** @description At most 250 pixels a side (small) or 500 (large). */
                 size: "small" | "large";
+                /**
+                 * @description Which cover it is: opaque, made by the server, never the release's MBID. A malformed one is a wrong one, a 404.
+                 * @example q83vAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+                 */
+                cover: string;
                 /**
                  * @description The address's signature. A malformed one is a wrong one, a 404.
                  * @example 3q2-7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
