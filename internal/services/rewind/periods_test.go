@@ -1,0 +1,89 @@
+package rewind_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	domain "github.com/tilnp/cassetta/internal/domain/rewind"
+)
+
+func (f *fixture) periods(ctx context.Context) string {
+	f.t.Helper()
+	offers, err := f.svc.Periods(ctx)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	out := []string{}
+	for _, o := range offers {
+		out = append(out, fmt.Sprintf("%s to %s %v", o.From, o.To, o.Heard))
+	}
+	return fmt.Sprint(out)
+}
+
+// A guest is told only of periods they may open, those with listens marked; nothing outside of them, not that there are listens.
+func TestRewindPeriodsForGuests(t *testing.T) {
+	f := newFixture(t)
+	now := "[all to all [] 2025 to 2025 [] 2025-06 to 2025-06 [] 2025-W24 to 2025-W24 []]"
+	if got := f.periods(admin(t)); got != now {
+		t.Errorf("without listens: %s", got)
+	}
+	f.add(f.play("2020-12-31 23:00", "Gone", "Gone", "LP"), f.play("2021-01-01 10:00", "Alpha", "One", "LP"),
+		f.play("2023-05-01 10:00", "Alpha", "One", "LP"), f.play("2023-05-31 10:00", "Alpha", "One", "LP"),
+		f.play("2025-05-10 10:00", "Hush", "Secret", "LP"), f.play("2025-06-14 10:00", "Alpha", "One", "LP"),
+		f.play("2025-06-16 10:00", "Alpha", "One", "LP")) // tomorrow: not yet
+	f.excludeGone()
+	f.hide("artists", "Hush")
+	all := "[all to all [all] 2021 to 2025 [2025 2023 2021] 2021-01 to 2025-06 [2025-06 2025-05 2023-05 2021-01] " +
+		"2020-W53 to 2025-W24 [2025-W24 2025-W19 2023-W22 2023-W18 2020-W53]]"
+	if got := f.periods(admin(t)); got != all {
+		t.Errorf("the admin: %s", got)
+	}
+	f.guests(everything)
+	if got := f.periods(t.Context()); got != all {
+		t.Errorf("a guest who may open everything: %s", got)
+	}
+	for name, c := range map[string]struct {
+		guests domain.Access
+		want   string
+	}{
+		"nothing": {domain.Access{SingleDays: true, ListeningHabits: true}, "[]"},
+		"this month and the last, this week": {domain.Access{
+			Month: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 1}}, Week: domain.KindAccess{Enabled: true},
+		}, "[2025-05 to 2025-06 [2025-06 2025-05] 2025-W24 to 2025-W24 [2025-W24]]"},
+		"two years, nothing heard in one": {domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 1}}}, "[2024 to 2025 [2025]]"},
+		"further back than the listens":   {domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 50}}}, "[2021 to 2025 [2025 2023 2021]]"},
+	} {
+		f.guests(c.guests)
+		if got := f.periods(t.Context()); got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+		// Everything offered can be opened (Period refuses the rest).
+		offers, err := f.svc.Periods(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range offers {
+			for _, p := range append(o.Heard, o.From, o.To) {
+				if _, err := f.svc.Period(t.Context(), p); err != nil {
+					t.Errorf("%s: %s is offered: %v", name, p, err)
+				}
+			}
+		}
+	}
+}
+
+func TestPeriodsWithoutAnAccountOrStore(t *testing.T) {
+	f := newFixtureWithoutAccount(t)
+	if got := f.periods(admin(t)); got != "[all to all [] 2025 to 2025 [] 2025-06 to 2025-06 [] 2025-W24 to 2025-W24 []]" {
+		t.Errorf("before setup: %s", got)
+	}
+	f.change("DELETE FROM settings WHERE key = 'guest_rewind'")
+	if _, err := f.svc.Periods(t.Context()); err == nil {
+		t.Error("a guest without the setting got an answer")
+	}
+	_ = f.db.Close()
+	if _, err := f.svc.Periods(admin(t)); err == nil {
+		t.Errorf("a closed database: %v", err)
+	}
+}

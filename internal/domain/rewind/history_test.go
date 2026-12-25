@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
 
 func at(t *testing.T, s string) int64 {
@@ -236,6 +238,11 @@ func recount(cat Catalog, plays []Play) *History {
 	for _, day := range slices.Sorted(maps.Keys(days)) {
 		h.NewDays = append(h.NewDays, *days[day])
 	}
+	withPlays := map[int64]struct{}{}
+	for _, p := range plays {
+		withPlays[timeframe.DayOf(p.At)] = struct{}{}
+	}
+	h.Days = slices.Sorted(maps.Keys(withPlays))
 
 	marks := func(m map[int64][]int64, hidden map[int64]struct{}, thresholds []int64) (out []Mark) {
 		for id, ts := range m {

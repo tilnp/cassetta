@@ -944,6 +944,26 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/rewind:
+    get:
+      operationId: getRewindPeriods
+      tags: [rewind]
+      summary: The periods of Rewind
+      description: |
+        The periods the viewer may open (ADR-0034) and which of them have listens. A guest learns nothing of the others, not even
+        that there are listens. No kind is open to a guest: `kinds` is empty.
+      security: [{}, {session: []}]
+      responses:
+        "200":
+          description: The periods.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RewindPeriods"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/rewind/{period}:
     get:
       operationId: getRewind
@@ -1771,6 +1791,36 @@ components:
           $ref: "#/components/schemas/RewindSession"
         bookends:
           $ref: "#/components/schemas/RewindBookends"
+    RewindPeriods:
+      type: object
+      additionalProperties: false
+      required: [kinds]
+      properties:
+        kinds:
+          type: array
+          description: The kinds the viewer may open, in the order of `RewindKind`.
+          items:
+            $ref: "#/components/schemas/RewindOffer"
+    RewindOffer:
+      type: object
+      additionalProperties: false
+      required: [kind, from, to, heard]
+      properties:
+        kind:
+          $ref: "#/components/schemas/RewindKind"
+        from:
+          type: string
+          description: |
+            The address of the earliest period: as far back as the viewer may go, but not before the one with the first listen. The
+            current one without listens.
+        to:
+          type: string
+          description: The address of the current period, the last one.
+        heard:
+          type: array
+          description: The addresses of those from `from` to `to` that have listens, the latest first.
+          items:
+            type: string
     RewindPeriod:
       type: object
       additionalProperties: false

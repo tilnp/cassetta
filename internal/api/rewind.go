@@ -14,10 +14,24 @@ import (
 	"github.com/tilnp/cassetta/internal/services/rewind"
 )
 
-// Rewind answers a period's cards (ADR-0033); services/rewind implements it, authorizing the period for the caller's role and leaving out
-// what they may not see.
+// Rewind answers a period's cards (ADR-0033) and which periods there are; services/rewind implements it, authorizing the period for
+// the caller's role and leaving out what they may not see.
 type Rewind interface {
 	Period(ctx context.Context, p domain.Period) (rewind.Rewind, error)
+	Periods(ctx context.Context) ([]domain.Offer, error)
+}
+
+func (s strictServer) GetRewindPeriods(ctx context.Context, _ gen.GetRewindPeriodsRequestObject) (gen.GetRewindPeriodsResponseObject, error) {
+	if s.rewind == nil {
+		return nil, errs.ErrUnavailable
+	}
+	offers, err := s.rewind.Periods(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetRewindPeriods200JSONResponse{Kinds: each(offers, func(o domain.Offer) gen.RewindOffer {
+		return gen.RewindOffer{Kind: gen.RewindKind(o.Kind), From: o.From.String(), To: o.To.String(), Heard: each(o.Heard, domain.Period.String)}
+	})}, nil
 }
 
 func (s strictServer) GetRewind(ctx context.Context, req gen.GetRewindRequestObject) (gen.GetRewindResponseObject, error) {

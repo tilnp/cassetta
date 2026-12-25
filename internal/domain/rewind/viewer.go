@@ -1,6 +1,10 @@
 package rewind
 
-import "github.com/tilnp/cassetta/internal/domain/timeframe"
+import (
+	"slices"
+
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+)
 
 // Viewer is who looks at Rewind, and today in the configured zone: the admin, who sees everything, or a guest with what guests
 // may see (ADR-0034).
@@ -36,6 +40,47 @@ func (v Viewer) Openings() []Opening {
 			from := k.earliest(kind, v.Today)
 			out = append(out, Opening{Kind: kind, From: &from})
 		}
+	}
+	return out
+}
+
+// Offer is a kind of Rewind a viewer may open: its periods from From to To, the current one, and which of them have listens,
+// the latest first.
+type Offer struct {
+	Kind     timeframe.Kind
+	From, To Period
+	Heard    []Period
+}
+
+// Offers are the periods to offer the viewer, in the order of Openings, never nil. days are the days with listens, in order;
+// those after today don't count.
+func (v Viewer) Offers(days []int64) []Offer {
+	n, _ := slices.BinarySearch(days, v.Today+1)
+	days = days[:n]
+	first := v.Today
+	if n > 0 {
+		first = days[0]
+	}
+	out := []Offer{}
+	for _, open := range v.Openings() {
+		reach := Reach{All: true}
+		if !v.Admin {
+			reach = v.kind(open.Kind).Reach
+		}
+		o := Offer{Kind: open.Kind}
+		o.From, o.To = Window(open.Kind, reach, v.Today, first)
+		for i := n; i > 0; {
+			p := Of(open.Kind, days[i-1])
+			if p.First < o.From.First {
+				break
+			}
+			o.Heard = append(o.Heard, p)
+			i, _ = slices.BinarySearch(days, p.First)
+			if p.Kind == timeframe.AllTime {
+				break
+			}
+		}
+		out = append(out, o)
 	}
 	return out
 }

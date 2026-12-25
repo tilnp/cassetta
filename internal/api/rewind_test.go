@@ -33,6 +33,8 @@ func (f fakeRewind) Period(_ context.Context, p domain.Period) (rewind.Rewind, e
 	return f.r, f.err
 }
 
+func (f fakeRewind) Periods(context.Context) ([]domain.Offer, error) { return nil, f.err }
+
 // everyCard is a year with every card, its covers all the LP's.
 func everyCard() rewind.Rewind {
 	id := int64(0)
@@ -274,24 +276,57 @@ func TestRewindErrors(t *testing.T) {
 		{errors.New("rewind: SELECT failed in /data/cassetta.db"), http.StatusInternalServerError},
 		{fmt.Errorf("rewind: too slow: %w", errs.ErrUnavailable), http.StatusServiceUnavailable},
 	} {
-		var log bytes.Buffer
-		r := newReq(t, http.MethodGet, "/api/rewind/2025", nil)
-		rec := serve(t, api.NewHandler(api.Options{Logger: testLogger(&log), Rewind: fakeRewind{err: tc.err}}), r)
-		validateResponse(t, r, rec)
-		p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
-		if rec.Code != tc.code || strings.Contains(rec.Body.String(), "rewind") || strings.Contains(rec.Body.String(), "SELECT") {
-			t.Errorf("%v: %d %s", tc.err, rec.Code, rec.Body)
-		}
-		var logged bool
-		for _, l := range logLines(t, &log) {
-			logged = logged || l["err"] == tc.err.Error() && l["requestId"] == p.RequestID && l["status"] == float64(tc.code)
-		}
-		if !logged {
-			t.Errorf("%v isn't in the log: %s", tc.err, log.String())
+		for _, target := range []string{"/api/rewind/2025", "/api/rewind"} {
+			failsQuietly(t, target, tc.err, tc.code)
 		}
 	}
-	r := newReq(t, http.MethodGet, "/api/rewind/2025", nil)
-	if rec := serve(t, api.NewHandler(api.Options{}), r); rec.Code != http.StatusServiceUnavailable {
-		t.Errorf("without the service: %d", rec.Code)
+	for _, target := range []string{"/api/rewind/2025", "/api/rewind"} {
+		if rec := serve(t, api.NewHandler(api.Options{}), newReq(t, http.MethodGet, target, nil)); rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("%s without the service: %d", target, rec.Code)
+		}
+	}
+}
+
+func failsQuietly(t *testing.T, target string, err error, code int) {
+	t.Helper()
+	var log bytes.Buffer
+	r := newReq(t, http.MethodGet, target, nil)
+	rec := serve(t, api.NewHandler(api.Options{Logger: testLogger(&log), Rewind: fakeRewind{err: err}}), r)
+	validateResponse(t, r, rec)
+	p := decodeProblem(t, rec.Header(), rec.Body.Bytes())
+	if rec.Code != code || strings.Contains(rec.Body.String(), "rewind") || strings.Contains(rec.Body.String(), "SELECT") {
+		t.Errorf("%s, %v: %d %s", target, err, rec.Code, rec.Body)
+	}
+	for _, l := range logLines(t, &log) {
+		if l["err"] == err.Error() && l["requestId"] == p.RequestID && l["status"] == float64(code) {
+			return
+		}
+	}
+	t.Errorf("%s: %v isn't in the log: %s", target, err, log.String())
+}
+
+func TestRewindPeriodsThroughTheAPI(t *testing.T) {
+	h := rewindHandler(t)
+	kinds := func(asAdmin bool) map[string][]string {
+		var out struct {
+			Kinds []struct {
+				Kind, From, To string
+				Heard          []string
+			}
+		}
+		if code := getStats(t, h, "/api/rewind", asAdmin, &out); code != http.StatusOK {
+			t.Fatalf("admin %t: %d", asAdmin, code)
+		}
+		m := map[string][]string{}
+		for _, k := range out.Kinds {
+			m[k.Kind] = append([]string{k.From}, k.Heard...)
+		}
+		return m
+	}
+	if got := fmt.Sprint(kinds(true)); got != "map[all-time:[all all] month:[2025-01 2025-01] week:[2025-W01 2025-W02 2025-W01] year:[2025 2025]]" {
+		t.Errorf("the admin: %s", got)
+	}
+	if got := kinds(false); len(got) != 2 || got["year"] == nil || got["month"] == nil { // the default access
+		t.Errorf("a guest: %v", got)
 	}
 }

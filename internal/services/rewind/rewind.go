@@ -26,6 +26,7 @@ type Store interface {
 // Authorizer decides which periods the caller may open, and what else of them they may see (services/period).
 type Authorizer interface {
 	AuthorizeRewind(ctx context.Context, p rewind.Period) (rewind.Viewer, error)
+	RewindViewer(ctx context.Context) (rewind.Viewer, error)
 	TopListLimit(ctx context.Context) (int, error)
 }
 
