@@ -409,7 +409,7 @@ func TestNewerFormatRefused(t *testing.T) {
 		"only the version": build(t, valid(listenLine), func(m *backupfile.Manifest) { m.Version = backupfile.Version + 1 }),
 		"another manifest": zipOf(t, []file{{"manifest.json", `{"format":"cassetta-backup","version":7,"files":{"a":1},"new":null}`}}),
 		"other files": build(t, append(valid(listenLine), file{"merges.ndjson", "{}\n"}), func(m *backupfile.Manifest) {
-			m.Version = 2
+			m.Version = backupfile.Version + 1
 		}),
 	} {
 		t.Run(name, func(t *testing.T) {
