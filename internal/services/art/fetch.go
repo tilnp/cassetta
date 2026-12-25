@@ -166,8 +166,10 @@ func (f *fetcher) fetch(mbid string, size caaclient.Size) (data []byte, err erro
 		return nil, errNoneNow
 	}
 	// Another fetch may have stored it since the caller looked.
-	if data, ok := f.files.get(mbid, size); ok {
+	if data, err := f.files.get(f.ctx, mbid, size); err == nil {
 		return data, nil
+	} else if !errors.Is(err, errNotStored) {
+		return nil, errNoneNow // closed while it waited
 	}
 	// Paused is asked last: reading the setting can wait for the database, and a pause may begin meanwhile.
 	if f.files.missing(mbid) || !f.turn() || !f.allowed(f.ctx) || f.paused() {

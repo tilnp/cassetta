@@ -10,6 +10,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/mbid"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
 
 // errNoCover is every "no cover now" (ADR-0022): one error, so nothing tells a wrong address from something hidden.
@@ -50,12 +51,25 @@ func (s *Service) Cover(ctx context.Context, kind Kind, id int64, size Size, a S
 	} else if err != nil {
 		return nil, fmt.Errorf("art: %w", err)
 	}
-	if data, ok := s.files.get(c.MBID, size); ok {
-		return data, nil
+	data, err := s.stored(ctx, c.MBID, size)
+	if errors.Is(err, errNotStored) {
+		data, err = s.fetcher.get(ctx, c.MBID, size)
 	}
-	data, err := s.fetcher.get(ctx, c.MBID, size)
 	if errors.Is(err, errNoneNow) {
 		return nil, errNoCover
+	}
+	return data, err
+}
+
+// stored returns a stored cover, or errNotStored. If it has to wait until others are checked, it waits as for a fetch: at most
+// waitLimit (then errNoneNow), and not once the server stops (boundwait.ErrStopping) or the caller left (ctx's error).
+func (s *Service) stored(ctx context.Context, mbid string, size Size) (data []byte, err error) {
+	err = boundwait.Do(ctx, s.fetcher.ctx, waitLimit, func(ctx context.Context) error {
+		data, err = s.files.get(ctx, mbid, size)
+		return err
+	})
+	if errors.Is(err, boundwait.ErrLimit) {
+		return nil, errNoneNow
 	}
 	return data, err
 }

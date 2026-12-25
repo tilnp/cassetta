@@ -162,6 +162,8 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 - [x] 38a. The server's own errors are logged in full; of a line in Go's standard log only the source position is kept.
 - [x] 38b. A stored cover is checked once per start. `TestAStoredCoverIsCheckedOnce`, `TestOneCheckAtATime`.
 - [x] 38c. A cover's address names its cover, and the signature is verified before the entity is looked up. `TestTheSignatureComesFirst`.
+- [x] 38d. Found in their review: only the refused file is removed (`TestOnlyTheRefusedFileIsRemoved`); the wait for a check ends with
+      the request, at a shutdown and after 10 s (`TestTheWaitForACheckEnds`).
 - [ ] 39. Reviews (`/code-review`, `/security-review`, two `bug-reviewer` passes), fixes, `make docker-test`, `make e2e-browsers`, PR.
 
 ## Iterations 2 and 3

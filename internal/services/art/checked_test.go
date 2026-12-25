@@ -2,16 +2,20 @@ package art
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/caaclient"
 	"github.com/tilnp/cassetta/internal/caafake"
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
 )
 
 // checks counts the checks of stored covers.
@@ -53,7 +57,7 @@ func TestAStoredCoverIsCheckedOnce(t *testing.T) {
 		t.Helper()
 		before := k.n.Load()
 		for range 3 {
-			if got, ok := c.get(mbidA, caaclient.Small); ok != (want != nil) || !bytes.Equal(got, want) {
+			if got, ok := c.has(mbidA, caaclient.Small); ok != (want != nil) || !bytes.Equal(got, want) {
 				t.Fatalf("%s: %d bytes, %v; want %d", step, len(got), ok, len(want))
 			}
 		}
@@ -74,7 +78,7 @@ func TestAStoredCoverIsCheckedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := k.n.Load()
-	c.get(mbidA, caaclient.Small)
+	c.has(mbidA, caaclient.Small)
 	if k.n.Load() == before {
 		t.Error("a changed file of the same size and time wasn't checked")
 	}
@@ -104,7 +108,7 @@ func TestOneCheckAtATime(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range 40 {
 		wg.Go(func() {
-			if _, ok := c.get(mbidN(i%4), caaclient.Small); !ok {
+			if _, ok := c.has(mbidN(i%4), caaclient.Small); !ok {
 				t.Errorf("cover %d wasn't served", i%4)
 			}
 		})
@@ -134,7 +138,7 @@ func TestADamagedFileIsCheckedOnce(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 10 {
 		wg.Go(func() { // those that come once the file is gone find nothing
-			if _, ok := c.get(mbidA, caaclient.Small); ok {
+			if _, ok := c.has(mbidA, caaclient.Small); ok {
 				t.Error("a damaged file was served")
 			}
 		})
@@ -146,7 +150,7 @@ func TestADamagedFileIsCheckedOnce(t *testing.T) {
 		t.Errorf("%d checks, want 1", got)
 	}
 	c.mustPut(t, mbidA, caaclient.Small, picture)
-	if got, ok := c.get(mbidA, caaclient.Small); !ok || !bytes.Equal(got, picture) {
+	if got, ok := c.has(mbidA, caaclient.Small); !ok || !bytes.Equal(got, picture) {
 		t.Error("the cover stored in its place wasn't served")
 	}
 }
@@ -157,17 +161,17 @@ func TestATrustedCoverDoesntWait(t *testing.T) {
 	for _, id := range []string{mbidA, mbidB} {
 		c.mustPut(t, id, caaclient.Small, caafake.Picture(id, 250))
 	}
-	if _, ok := c.get(mbidA, caaclient.Small); !ok {
+	if _, ok := c.has(mbidA, caaclient.Small); !ok {
 		t.Fatal("the first cover wasn't served")
 	}
 	started, end := make(chan struct{}), make(chan struct{})
 	start := sync.OnceFunc(func() { close(started) })
 	c.check = func([]byte) error { start(); <-end; return nil }
 	var wg sync.WaitGroup
-	wg.Go(func() { c.get(mbidB, caaclient.Small) })
+	wg.Go(func() { c.has(mbidB, caaclient.Small) })
 	<-started
 	served := make(chan bool, 1)
-	go func() { _, ok := c.get(mbidA, caaclient.Small); served <- ok }()
+	go func() { _, ok := c.has(mbidA, caaclient.Small); served <- ok }()
 	select {
 	case ok := <-served:
 		if !ok {
@@ -200,12 +204,94 @@ func TestOnlyTheRefusedFileIsRemoved(t *testing.T) {
 				}
 				return caaclient.CheckJPEG(data)
 			}
-			if _, ok := c.get(mbidA, caaclient.Small); ok {
+			if _, ok := c.has(mbidA, caaclient.Small); ok {
 				t.Error("the refused file was served")
 			}
-			if got, ok := c.get(mbidA, caaclient.Small); !ok || !bytes.Equal(got, picture) {
+			if got, ok := c.has(mbidA, caaclient.Small); !ok || !bytes.Equal(got, picture) {
 				t.Error("the cover stored meanwhile is gone")
 			}
 		})
 	}
+}
+
+// A request that waits for another cover's check goes when its client does, and is a 503 at a shutdown.
+func TestTheWaitForACheckEnds(t *testing.T) {
+	for name, tc := range map[string]struct {
+		end  func(f *coverFixture, leave context.CancelFunc)
+		want error
+	}{
+		"the client left": {func(_ *coverFixture, leave context.CancelFunc) { leave() }, context.Canceled},
+		"a shutdown":      {func(f *coverFixture, _ context.CancelFunc) { f.svc.Close() }, errs.ErrUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newCoverFixture(t)
+			c := f.svc.files
+			for _, id := range []string{mbidA, mbidB} {
+				c.mustPut(t, id, caaclient.Small, stubPicture)
+			}
+			started, end := make(chan struct{}), make(chan struct{})
+			start := sync.OnceFunc(func() { close(started) })
+			c.check = func(data []byte) error { start(); <-end; return caaclient.CheckJPEG(data) }
+			var wg sync.WaitGroup
+			defer wg.Wait()
+			defer close(end)
+			wg.Go(func() { c.has(mbidB, caaclient.Small) })
+			<-started
+			ctx, leave := context.WithCancel(t.Context())
+			defer leave()
+			got := make(chan error, 1)
+			a := f.address(persistence.KindRelease, mbidA)
+			wg.Go(func() { _, err := f.cover(ctx, persistence.KindRelease, a); got <- err })
+			select {
+			case err := <-got:
+				t.Fatalf("answered while the check ran: %v", err)
+			case <-time.After(50 * time.Millisecond):
+			}
+			tc.end(f, leave)
+			select {
+			case err := <-got:
+				if !errors.Is(err, tc.want) {
+					t.Errorf("%v, want %v", err, tc.want)
+				}
+			case <-time.After(3 * time.Second):
+				t.Error("still waiting")
+			}
+		})
+	}
+}
+
+// It waits as long as for a fetch, then there is no cover now. A fetch that waits ends with the fetcher.
+func TestTheWaitForACheckIsLimited(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := &stubArchive{}
+		f, _ := testFetcher(t, a)
+		s := &Service{files: f.files, fetcher: f}
+		for _, id := range []string{mbidA, mbidB} {
+			f.files.mustPut(t, id, caaclient.Small, stubPicture)
+		}
+		end := make(chan struct{})
+		f.files.check = func(data []byte) error { <-end; return caaclient.CheckJPEG(data) }
+		var wg sync.WaitGroup
+		wg.Go(func() { f.files.has(mbidB, caaclient.Small) })
+		synctest.Wait()
+		start := time.Now()
+		if _, err := s.stored(t.Context(), mbidA, caaclient.Small); !errors.Is(err, errNoneNow) || time.Since(start) != waitLimit {
+			t.Errorf("%v after %v, want errNoneNow after %v", err, time.Since(start), waitLimit)
+		}
+		wg.Go(func() {
+			if _, err := f.get(t.Context(), mbidA, caaclient.Small); !errors.Is(err, errs.ErrUnavailable) {
+				t.Errorf("a fetch at a shutdown: %v, want ErrUnavailable", err)
+			}
+		})
+		synctest.Wait()
+		f.close() // returns although the check still runs
+		close(end)
+		wg.Wait()
+		if a.requests() != 0 {
+			t.Errorf("%d requests for a stored cover", a.requests())
+		}
+		if _, err := s.stored(t.Context(), mbidA, caaclient.Small); err != nil {
+			t.Errorf("after the shutdown began, with no other check: %v", err)
+		}
+	})
 }
