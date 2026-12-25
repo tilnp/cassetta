@@ -71,32 +71,36 @@ func TestABusyArchivePausesEveryFetch(t *testing.T) {
 	}
 }
 
-// The cover that got the 503 waits 10 min like any other that failed: when only its own host is busy, it doesn't start the next
-// pause before the others had their turn.
+// The cover that got the 503 waits 10 min more than the others: when only its own host is busy, it doesn't start the next pause
+// before they had their turn, however long the pause is.
 func TestABusyCoverLetsTheOthersGoFirst(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		a := &stubArchive{answer: func(mbid string, _ caaclient.Size) ([]byte, error) {
-			if mbid == mbidN(0) {
-				return nil, &caaclient.BusyError{RetryAfter: time.Minute}
-			}
-			return stubPicture, nil
-		}}
-		f, _ := testFetcher(t, a)
-		if !asks(t, f, a, 0) {
-			t.Fatal("the archive wasn't asked")
-		}
-		time.Sleep(time.Minute)
-		if asks(t, f, a, 0) {
-			t.Error("asked for the busy cover again right after the pause")
-		}
-		if !asks(t, f, a, 1) {
-			t.Error("another cover had no turn after the pause")
-		}
-		time.Sleep(9 * time.Minute)
-		if !asks(t, f, a, 0) {
-			t.Error("not asked for the busy cover after 10 min")
-		}
-	})
+	for _, after := range []time.Duration{time.Minute, 10 * time.Minute, time.Hour} {
+		t.Run(after.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				a := &stubArchive{answer: func(mbid string, _ caaclient.Size) ([]byte, error) {
+					if mbid == mbidN(0) {
+						return nil, &caaclient.BusyError{RetryAfter: after}
+					}
+					return stubPicture, nil
+				}}
+				f, _ := testFetcher(t, a)
+				if !asks(t, f, a, 0) {
+					t.Fatal("the archive wasn't asked")
+				}
+				time.Sleep(after)
+				if asks(t, f, a, 0) {
+					t.Error("asked for the busy cover again right after the pause")
+				}
+				if !asks(t, f, a, 1) {
+					t.Error("another cover had no turn after the pause")
+				}
+				time.Sleep(10 * time.Minute)
+				if !asks(t, f, a, 0) {
+					t.Error("not asked for the busy cover 10 min after the pause")
+				}
+			})
+		})
+	}
 }
 
 // A fetch that is held up right before its request (the database is slow to say whether covers are on) sends nothing into a
