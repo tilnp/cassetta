@@ -89,3 +89,17 @@ func TestLoyalFavouritesOfManyEquals(t *testing.T) {
 		t.Errorf("%s, want %s", loyal(got), want)
 	}
 }
+
+// A month counts once it is over: not yet on its last day, and at midnight on New Year's Eve also for the year that was kept.
+func TestLoyalFavouritesOnAMonthsLastDay(t *testing.T) {
+	f := newFixture(t)
+	for _, day := range []string{"2025-01-05", "2025-02-05", "2025-12-05"} {
+		f.add(f.play(day+" 10:00", "Alpha", "Song", "LP"))
+	}
+	for now, want := range map[string]string{"2025-12-31 23:59": "none", "2026-01-01 00:00": "3: 1 Alpha 3"} {
+		f.now = f.at(now)
+		if got := loyal(f.open(admin(t), "2025").Loyal); got != want {
+			t.Errorf("%s: %s, want %s", now, got, want)
+		}
+	}
+}

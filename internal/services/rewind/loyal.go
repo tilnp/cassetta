@@ -34,7 +34,7 @@ func (v view) loyal() *Loyal {
 func loyalOf(sp span, parts []rewind.Bucket) (artists []int64, n int) {
 	least := map[timeframe.Kind]int{timeframe.Year: 3, timeframe.AllTime: 2}[sp.kind]
 	for _, b := range parts {
-		if len(b.Artists) == 0 || sp.kind == timeframe.Year && rewind.Of(timeframe.Month, b.First).Last > sp.last {
+		if len(b.Artists) == 0 || sp.kind == timeframe.Year && !sp.over && rewind.Of(timeframe.Month, b.First).Last >= sp.last {
 			continue
 		}
 		if n++; n == 1 {

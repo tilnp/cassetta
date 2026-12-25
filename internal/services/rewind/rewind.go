@@ -114,6 +114,7 @@ func (v view) rewind() Rewind {
 type span struct {
 	kind        timeframe.Kind
 	first, last int64
+	over        bool // whether last is over, not today
 	prev        *days
 }
 
@@ -125,11 +126,14 @@ func (d days) of(account int64) persistence.StatsRange {
 
 // key names the span's data. The kind belongs to it: on 1 January the current year and the current month are the same days. So
 // do the days it is compared with: February's last day is compared with January up to that date, and a day later the
-// whole February with the whole January.
+// whole February with the whole January. And so does whether it is over: on 31 December the year has the same days as later on.
 func (s span) key(account int64) stats.Key {
 	op := "rewind-" + string(s.kind)
 	if s.prev != nil {
 		op = fmt.Sprintf("%s-%d-%d", op, s.prev.first, s.prev.last)
+	}
+	if s.over {
+		op += "-over"
 	}
 	return stats.Key{Op: op, Account: account, Start: s.first, End: s.last}
 }
@@ -212,7 +216,7 @@ func (s *Service) data(ctx context.Context, p rewind.Period, today int64) (*data
 	if sp.first, sp.last, begun = p.Span(today); !begun {
 		return none, nil
 	}
-	sp.kind = p.Kind
+	sp.kind, sp.over = p.Kind, sp.last < today
 	if first, last, ok := p.PreviousSpan(today); ok {
 		sp.prev = &days{first, last}
 	}
