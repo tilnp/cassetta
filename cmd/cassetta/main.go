@@ -33,15 +33,18 @@ import (
 	"github.com/tilnp/cassetta/internal/services/setup"
 	"github.com/tilnp/cassetta/internal/services/stats"
 	"github.com/tilnp/cassetta/internal/services/timezone"
+	"github.com/tilnp/cassetta/internal/services/uploads"
 	"github.com/tilnp/cassetta/internal/version"
 	"github.com/tilnp/cassetta/web"
 )
 
-// What the data directory holds: the database, the uploads and the stored covers, which a backup leaves out (ADR-0022).
+// What the data directory holds: the database, the one the last restore replaced (ADR-0019), the uploads and the stored covers,
+// which a backup leaves out (ADR-0022).
 const (
-	dbFile = "cassetta.db"
-	tmpDir = "tmp"
-	artDir = "cache/art"
+	dbFile         = "cassetta.db"
+	safetyCopyFile = "before-restore.db"
+	tmpDir         = "tmp"
+	artDir         = "cache/art"
 )
 
 const usage = `usage: cassetta <command>
@@ -123,8 +126,8 @@ func serve(stderr io.Writer) int {
 		return startupFailed(ctx, logger, "database unavailable", err)
 	}
 
-	// Before the server listens and before the startup zone check takes the job lock: the uploads, imports and syncs
-	// a crash interrupted are cleaned up (ADR-0017, ADR-0018).
+	// Before the server listens and before the startup zone check takes the job lock: the uploads, imports, syncs
+	// and restores a crash interrupted are cleaned up (ADR-0017, ADR-0018, ADR-0019).
 	lock := joblock.New(cfg.DataDir)
 	ingestSvc := ingest.NewService(store, logger)
 	periodSvc := period.NewService(store, period.Options{})
@@ -138,8 +141,12 @@ func serve(stderr io.Writer) int {
 		return startupFailed(ctx, logger, "database unavailable", err)
 	}
 	artSvc.CleanUp()
-	importSvc := importexport.NewService(store, ingestSvc, lock,
-		importexport.Options{TmpDir: filepath.Join(cfg.DataDir, tmpDir), Covers: artSvc, Warmer: statsSvc, Logger: logger})
+	settingsSvc := settings.NewService(store)
+	settingsSvc.StopWith(ctx)
+	gate := uploads.NewGate(uploads.DefaultRateBurst, uploads.DefaultRateEvery, nil) // one upload at a time, an export or a backup
+	importSvc := importexport.NewService(store, ingestSvc, lock, importexport.Options{
+		TmpDir: filepath.Join(cfg.DataDir, tmpDir), Gate: gate, Covers: artSvc, Warmer: statsSvc, Logger: logger,
+	})
 	if err := importSvc.CleanUp(ctx); err != nil {
 		return startupFailed(ctx, logger, "import cleanup failed", err)
 	}
@@ -147,6 +154,15 @@ func serve(stderr io.Writer) int {
 		lbsync.Options{Covers: artSvc, Warmer: statsSvc, Logger: logger})
 	if err := syncSvc.CleanUp(ctx); err != nil {
 		return startupFailed(ctx, logger, "sync cleanup failed", err)
+	}
+	sched := lbsync.NewScheduler(syncConfig(settingsSvc), syncSvc.RunScheduled, lbsync.SchedulerOptions{Logger: logger})
+	restoreSvc := backup.NewRestorer(store, lock, backup.RestoreOptions{
+		TmpDir: filepath.Join(cfg.DataDir, tmpDir), SafetyCopy: filepath.Join(cfg.DataDir, safetyCopyFile), Gate: gate,
+		OnRestored: sched.Wake, // the runs follow the restored schedule and zone
+		Warm:       statsSvc.WarmTotals, Logger: logger,
+	})
+	if err := restoreSvc.CleanUp(ctx); err != nil {
+		return startupFailed(ctx, logger, "restore cleanup failed", err)
 	}
 
 	var lc net.ListenConfig
@@ -158,10 +174,7 @@ func serve(stderr io.Writer) int {
 
 	healthSvc := health.NewService(store, logger)
 	tzSvc := timezone.NewService(store, lock, logger) // one: a change wakes the startup check
-	settingsSvc := settings.NewService(store)
-	settingsSvc.StopWith(ctx)
 	backupSvc := backup.NewService(store, backup.Options{App: version.String(), Logger: logger})
-	sched := lbsync.NewScheduler(syncConfig(settingsSvc), syncSvc.RunScheduled, lbsync.SchedulerOptions{Logger: logger})
 	settingsSvc.OnScheduleChange(sched.Wake) // the runs follow the schedule and the zone without a restart
 	tzSvc.OnChange(sched.Wake)
 	tzSvc.ComputeCovers(artSvc.Recompute)
@@ -170,21 +183,23 @@ func serve(stderr io.Writer) int {
 	srv := api.NewHTTPServer(newHandler(ctx, cfg, logger, services{
 		health: healthSvc, auth: authSvc, setup: setup.NewService(store, nil, logger),
 		settings: settingsSvc, timezone: tzSvc, imports: importSvc, syncs: syncSvc, stats: statsSvc,
-		viewer: periodSvc, art: artSvc, backups: backupSvc,
+		viewer: periodSvc, art: artSvc, backups: backupSvc, restores: restoreSvc,
 	}), logger)
 	// Once the shutdown begins, an upload waiting for the job lock and a request waiting for a cover are answered (503) at
-	// once, as a JSON body still being received is (newHandler's ctx), and a running import or sync is interrupted: none
-	// holds the shutdown up.
+	// once, as a JSON body still being received is (newHandler's ctx), and a running import, restore or
+	// sync is interrupted: none holds the shutdown up.
 	srv.RegisterOnShutdown(artSvc.Close)
 	srv.RegisterOnShutdown(importSvc.Close)
+	srv.RegisterOnShutdown(restoreSvc.Close)
 	srv.RegisterOnShutdown(func() { sched.Close(); syncSvc.Close() })
 	sched.Start()
 	err = api.Run(ctx, srv, ln, api.ShutdownTimeout)
 	stop() // ends a rebuild that still waits for the job lock (when Run failed), then waits for it
 	<-rulesDone
 	<-leftoversDone
-	importSvc.Close() // waits: an interrupted import is recorded (failed, interrupted) before the database closes
-	sched.Close()     // waits, as the sync service does: an interrupted sync is recorded before the database closes
+	importSvc.Close()  // waits: an interrupted import is recorded (failed, interrupted) before the database closes
+	restoreSvc.Close() // waits: an interrupted restore removes its files, one that is swapping in its database finishes
+	sched.Close()      // waits, as the sync service does: an interrupted sync is recorded before the database closes
 	syncSvc.Close()
 	tzSvc.Close() // a timezone change the API started finishes; a handler that outlived the shutdown starts none
 	if err != nil {
@@ -304,6 +319,7 @@ type services struct {
 	viewer   api.ViewerService
 	art      api.Art
 	backups  api.Backups
+	restores api.Restores
 }
 
 // newStats is the statistics service: once ctx is done, what it hasn't answered yet is refused.
@@ -330,6 +346,7 @@ func newHandler(ctx context.Context, cfg config.Config, logger *slog.Logger, svc
 		Viewer:         svc.viewer,
 		Art:            svc.art,
 		Backups:        svc.backups,
+		Restores:       svc.restores,
 		Stopping:       ctx,
 		SPA:            web.Dist(),
 	})

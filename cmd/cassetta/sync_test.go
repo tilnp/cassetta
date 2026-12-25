@@ -87,19 +87,18 @@ func useFakeLB(t *testing.T) *lbfake.Server {
 	return fake
 }
 
-// waitForLogWhere waits until a JSON log line with msg satisfies ok, and returns it.
-func waitForLogWhere(t *testing.T, buf *syncBuffer, msg string, ok func(map[string]any) bool) map[string]any {
+// waitForLogWhere waits until a JSON log line with msg satisfies ok.
+func waitForLogWhere(t *testing.T, buf *syncBuffer, msg string, ok func(map[string]any) bool) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		for line := range strings.SplitSeq(buf.String(), "\n") {
 			var m map[string]any
 			if json.Unmarshal([]byte(line), &m) == nil && m["msg"] == msg && ok(m) {
-				return m
+				return
 			}
 		}
 	}
 	t.Fatalf("no matching %q log line; stderr:\n%s", msg, buf.String())
-	return nil
 }
 
 type syncRun struct {
