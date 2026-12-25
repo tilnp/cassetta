@@ -336,7 +336,8 @@ worked out or fetched again after a restore.
 can sign in with it. Your settings in `cassetta.env` aren't in it either: keep a copy of that file too.
 
 A backup that takes over an hour, or that nobody reads from for a minute, is cut off, so that it can't slow Cassetta down. What was
-written by then can't be restored: the command exits with 1, and a browser shows a failed download.
+written by then can't be restored: the command exits with 1, and a browser shows a failed download. For that a reverse proxy must speak HTTP/1.1 to
+Cassetta, as the ones in this guide do: over HTTP/1.0 a download that was cut off looks complete. A restore refuses it all the same.
 
 ### A backup every night
 
@@ -398,7 +399,13 @@ docker run --rm -v cassetta-data:/data:ro busybox sh -c 'ls -lh /data/cassetta.d
 ### Undoing a restore
 
 The database that a restore replaced stays on the volume as `/data/before-restore.db`, until the next restore replaces it. When there was no account yet, there is
-nothing to keep. To put it back:
+nothing to keep, and a file from an earlier restore stays as it was. So check that its time is that of the restore you want to undo:
+
+```bash
+docker run --rm -v cassetta-data:/data:ro busybox ls -l /data/before-restore.db
+```
+
+To put it back:
 
 1. Stop and remove the container:
 
