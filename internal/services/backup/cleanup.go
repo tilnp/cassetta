@@ -4,14 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"path/filepath"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/uploads"
 )
 
 // CleanUp deletes at startup, before the server listens, what a restore that was killed left: its upload, its fresh database and an
-// unfinished safety copy. The live database is as it was before that restore, and the finished safety copy stays. It does so under the job
+// unfinished safety copy. The live database is as it was before that restore, or the restored one if the kill came after the swap. For that
+// case a finished safety copy takes the place of the previous one. It does so under the job
 // lock: while another process holds it, a restore there may own them, and they are left for the next start.
 func (r *Restorer) CleanUp(ctx context.Context) error {
 	release, err := r.lock.TryAcquire()
@@ -31,8 +35,12 @@ func (r *Restorer) CleanUp(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("backup: data directory: %w", err)
 	}
-	if removed+unfinished > 0 {
-		r.opts.Logger.InfoContext(ctx, "an interrupted restore was cleaned up: the database is as it was before", "files", removed+unfinished)
+	err = os.Rename(r.opts.SafetyCopy+persistence.UnplacedSuffix, r.opts.SafetyCopy)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("backup: the safety copy: %w", err)
+	}
+	if removed+unfinished > 0 || err == nil {
+		r.opts.Logger.InfoContext(ctx, "the files of an interrupted restore were cleaned up", "files", removed+unfinished)
 	}
 	return nil
 }

@@ -96,11 +96,14 @@ restore, to the signed-in admin only.
    the live one's and stores the outcome (`last_restore`). A failure, a shutdown or a crash before its commit leaves the old data as it was.
 
 **The safety copy.** Right before the swap the live database is copied to `/data/before-restore.db`, so a mistaken restore can be undone by
-putting it back. Only the newest is kept, and it replaces the previous one only once it is complete. It holds what the database held, sessions included.
+putting it back. Only the newest is kept. A new copy waits beside the previous one, as `before-restore.db.new`, and takes its place once the swap has
+committed, so a restore that fails keeps the previous copy. After a crash in between, the next start puts a complete new copy in place, since it can't
+tell whether the swap committed. The copy holds what the database held, sessions included.
 None is made when there is no account. Its name doesn't start with `cassetta.db`, because the documented rollback moves `/data/cassetta.db*`.
 
 **Disk space.** At its peak a restore needs about four times the database's size, three times on top of the live database: the fresh database, the safety
-copy, and the write-ahead log, which holds the whole new database until it is checkpointed. When there is too little, the restore is refused
+copy, and the write-ahead log, which holds the whole new database until it is checkpointed. The log gives that space back after the swap, also a failed
+one, or with a later checkpoint when a reader holds it up (ADR-0003). When there is too little, the restore is refused
 (`not-enough-space`) before anything is changed. The size of the fresh database is estimated from the backup, on the safe side, so a restore asks for
 up to about four times the database's size to be free (measured: 3.8 times asked for, 3.0 used, ADR-0013).
 

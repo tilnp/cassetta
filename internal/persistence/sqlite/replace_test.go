@@ -473,6 +473,108 @@ func TestSafetyCopyAfterACrash(t *testing.T) {
 	}
 }
 
+// TestSafetyCopyOfAFailedSwap: a restore that changes nothing doesn't cost the copy of what an earlier one replaced.
+func TestSafetyCopyOfAFailedSwap(t *testing.T) {
+	live, fresh := catalogFixture(t), migrated(t)
+	fillArtists(t, fresh, "new", 5000)
+	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+	path := safetyPath(t)
+	if err := os.WriteFile(path, []byte("the previous copy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	sqlite.SetAfterCopy(s, func(what string, _ int) {
+		if what != "swap" {
+			return
+		}
+		if names := dirNames(t, path); !slices.Equal(names, []string{"before-restore.db", "before-restore.db.new"}) {
+			t.Errorf("during the swap: %q, want the new copy complete beside the previous one", names)
+		}
+		cancel()
+	})
+	if err := sqlite.Replace(ctx, s, fresh, path); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Replace = %v, want context.Canceled", err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "the previous copy" || len(dirNames(t, path)) != 1 { //nolint:gosec // the test's own path
+		t.Errorf("the previous copy: %.20q, %v; files %q", b, err, dirNames(t, path))
+	}
+}
+
+// TestSafetyCopyOfAKilledSwap: a copy whose swap may have been committed takes its place before the next one is made.
+func TestSafetyCopyOfAKilledSwap(t *testing.T) {
+	live, fresh := migrated(t), catalogFixture(t) // without an account, so this swap makes none itself
+	path := safetyPath(t)
+	for name, data := range map[string]string{path: "older", path + ".new": "newer"} {
+		if err := os.WriteFile(name, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := sqlite.Replace(t.Context(), sqlite.NewStore(live, sqlite.EmbeddedMigrations()), fresh, path); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "newer" || len(dirNames(t, path)) != 1 { //nolint:gosec // the test's own path
+		t.Errorf("the copy: %q, %v; files %q", b, err, dirNames(t, path))
+	}
+}
+
+// TestReplaceGivesTheLogBack: the write-ahead log held the whole new database. It doesn't stay that large, also when a reader kept it from
+// being emptied at once, or when the swap failed.
+func TestReplaceGivesTheLogBack(t *testing.T) {
+	swap := func(t *testing.T, during func(cancel func(), live *sqlite.DB)) (*sqlite.DB, string) {
+		t.Helper()
+		path := filepath.Join(t.TempDir(), "live.db")
+		live, fresh := openMigrated(t, path), migrated(t)
+		fillArtists(t, fresh, "new", 5000)
+		exec(t, fresh, "CREATE TABLE filler (b BLOB)", "INSERT INTO filler VALUES (zeroblob(80000000))") // more than the log may keep
+		s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		sqlite.SetAfterCopy(s, func(string, int) { during(cancel, live) })
+		_ = sqlite.Replace(ctx, s, fresh, safetyPath(t))
+		return live, path + "-wal"
+	}
+	t.Run("a reader", func(t *testing.T) {
+		var tx *sql.Tx
+		live, wal := swap(t, func(_ func(), live *sqlite.DB) {
+			if tx != nil {
+				return
+			}
+			var err error
+			if tx, err = live.Read.BeginTx(t.Context(), nil); err != nil {
+				t.Fatal(err)
+			}
+			_ = artistsNamed(t, tx, "old")
+		})
+		if size(t, wal) < 80_000_000 {
+			t.Fatal("the reader didn't hold the log")
+		}
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+		for range 3 { // a write moves the log's pages, the next one starts it again
+			exec(t, live, `INSERT INTO artists (name, created_at) VALUES ('later', 0)`)
+		}
+		if n := size(t, wal); n > 64<<20 {
+			t.Errorf("the log still has %d bytes", n)
+		}
+	})
+	t.Run("a failed swap", func(t *testing.T) {
+		steps := 0
+		live, wal := swap(t, func(cancel func(), _ *sqlite.DB) {
+			if steps++; steps == 15 {
+				cancel()
+			}
+		})
+		if n := artistsNamed(t, live.Read, "new"); n != 0 || steps != 15 {
+			t.Fatalf("%d new artists after %d steps: the swap didn't fail", n, steps)
+		}
+		if n := size(t, wal); n > 1<<20 {
+			t.Errorf("the log still has %d bytes", n)
+		}
+	})
+}
+
 // TestNoSafetyCopyWithoutAccount: an installation that wasn't set up has nothing to keep, and the copy of an earlier restore
 // is worth more than an empty one.
 func TestNoSafetyCopyWithoutAccount(t *testing.T) {
