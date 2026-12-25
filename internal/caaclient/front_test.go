@@ -100,6 +100,8 @@ func TestFrontErrors(t *testing.T) {
 		"503 with nonsense":    {answer: caafake.Response{Status: 503, Header: after("soon")}, want: caaclient.ErrBusy},
 		"429 below zero":       {answer: caafake.Response{Status: 429, Header: after("-5")}, want: caaclient.ErrBusy},
 		"429 for ever":         {answer: caafake.Response{Status: 429, Header: after("99999999999999999")}, want: caaclient.ErrBusy, wait: caaclient.MaxRetryAfter},
+		"429 past int64":       {answer: caafake.Response{Status: 429, Header: after("99999999999999999999")}, want: caaclient.ErrBusy, wait: caaclient.MaxRetryAfter},
+		"429 below int64":      {answer: caafake.Response{Status: 429, Header: after("-99999999999999999999")}, want: caaclient.ErrBusy},
 		"500":                  {answer: caafake.Response{Status: 500}, want: caaclient.ErrUpstream},
 		"403":                  {answer: caafake.Response{Status: 403}, want: caaclient.ErrUpstream},
 		"206":                  {answer: caafake.Response{Status: 206, Body: picture}, want: caaclient.ErrUpstream},

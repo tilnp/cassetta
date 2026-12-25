@@ -116,7 +116,7 @@ func failure(ctx context.Context, err error) error {
 // retryAfter reads Retry-After, whole seconds or a date: at most MaxRetryAfter, 0 when it names no time to come.
 func (c *Client) retryAfter(h http.Header) time.Duration {
 	v := h.Get("Retry-After")
-	if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+	if n, err := strconv.ParseInt(v, 10, 64); err == nil || errors.Is(err, strconv.ErrRange) { // then n is the largest or smallest
 		return time.Duration(max(0, min(n, int64(MaxRetryAfter/time.Second)))) * time.Second
 	}
 	if at, err := http.ParseTime(v); err == nil {
