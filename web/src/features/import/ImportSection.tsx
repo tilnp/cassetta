@@ -1,17 +1,16 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from "react";
+import { useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
 import { ApiError } from "../../api/errors";
 import { useImportJob } from "../../api/imports";
 import { genericFailure } from "../../api/messages";
-import { endSessionOn401, useIsAdmin } from "../../api/session";
+import { useIsAdmin } from "../../api/session";
 import { fieldErrors, problemType } from "../../api/problems";
-import { MAX_UPLOAD_BYTES, uploadExport, type Upload } from "../../api/upload";
+import { useZipUpload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
-import { TrayInIcon } from "../../components/icons";
 import { Button } from "../../components/ui";
+import { Progress, UploadProgress, ZipField } from "../../components/upload";
 import { ErrorView } from "../../components/ViewState";
 import { formatCount, formatWait } from "../../format";
 import { SetupFirst } from "../setup/SetupFirst";
@@ -74,36 +73,6 @@ function uploadFailure(error: unknown, admin: boolean): ReactNode {
         : `Too many uploads. Try again in ${formatWait(error.retryAfter)}.`;
   }
   return genericFailure(error, admin);
-}
-
-function Progress({
-  label,
-  value,
-  text,
-}: {
-  label: string;
-  value: number | undefined;
-  text: string;
-}) {
-  const pct = value === undefined ? undefined : Math.round(value * 100);
-  return (
-    <div className="flex flex-col gap-1">
-      <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-        className="bg-surface-2 h-1.5 overflow-hidden rounded-[0.1875rem]"
-      >
-        <div
-          className={`bg-accent h-full ${pct === undefined ? "w-1/3 animate-pulse" : ""}`}
-          style={pct === undefined ? undefined : { width: `${String(pct)}%` }}
-        />
-      </div>
-      <p className="text-muted text-sm tabular-nums">{text}</p>
-    </div>
-  );
 }
 
 // Part is a titled part of the Data section (a region of its own, as the cards are).
@@ -188,48 +157,20 @@ export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
   const jobId = raw !== null && /^[1-9]\d{0,17}$/.test(raw) ? Number(raw) : undefined;
   const job = useImportJob(jobId, pollMs);
   const admin = useIsAdmin();
-  const client = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const upload = useRef<Upload | null>(null);
-  const mounted = useRef(true);
+  const upload = useZipUpload("/api/imports");
+  const { progress, error } = upload;
 
-  // Leaving the page cancels a running upload: its answer would otherwise navigate back here (review finding 2).
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-      upload.current?.abort();
-    };
-  }, []);
-
-  async function start(confirm: boolean) {
+  function start(confirm: boolean) {
     if (!file) return;
-    setError(null);
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setError(new ApiError(413, undefined, undefined));
-      return;
-    }
-    setProgress(0);
-    const u = uploadExport(file, confirm, setProgress);
-    upload.current = u;
-    try {
-      const started = await u.done;
-      if (mounted.current)
-        void navigate({ search: `?job=${String(started.id)}` }, { replace: true });
-    } catch (e) {
-      endSessionOn401(client, e);
-      if (mounted.current && !(e instanceof DOMException && e.name === "AbortError")) setError(e);
-    } finally {
-      upload.current = null;
-      if (mounted.current) setProgress(null);
-    }
+    void upload.start(file, confirm ? ["confirmUsernameMismatch"] : [], (started) => {
+      void navigate({ search: `?job=${String(started.id)}` }, { replace: true });
+    });
   }
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    void start(false);
+    start(false);
   }
 
   const uploading = progress !== null;
@@ -240,33 +181,16 @@ export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
           Download your export from ListenBrainz (Settings, Export data) and upload the zip as it
           is. Importing the same export again adds only what is new.
         </p>
-        <div className="border-control-border bg-bg flex flex-col items-start gap-2 rounded-lg border border-dashed p-5">
-          <TrayInIcon size={24} className="text-muted" />
-          <label htmlFor="import-file" className="text-sm font-medium">
-            ListenBrainz export (.zip)
-          </label>
-          <input
-            id="import-file"
-            type="file"
-            accept=".zip,application/zip"
-            disabled={uploading}
-            className="file:border-control-border file:bg-surface file:text-fg max-w-full text-sm file:mr-3 file:min-h-9 file:rounded-md file:border file:px-3 file:py-1.5 file:font-medium"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setError(null);
-            }}
-          />
-          <p className="text-muted text-[0.8125rem]">A zip of at most 1 GiB.</p>
-        </div>
-        {uploading && (
-          <div aria-live="polite">
-            <Progress
-              label="Upload progress"
-              value={progress}
-              text={`Uploading… ${String(Math.round(progress * 100))} %`}
-            />
-          </div>
-        )}
+        <ZipField
+          id="import-file"
+          label="ListenBrainz export (.zip)"
+          disabled={uploading}
+          onChange={(f) => {
+            setFile(f);
+            upload.clearError();
+          }}
+        />
+        {uploading && <UploadProgress value={progress} />}
         {error !== null && !isMismatch(error) && (
           <FormMessage>{uploadFailure(error, admin)}</FormMessage>
         )}
@@ -275,14 +199,20 @@ export function ImportSection({ pollMs = 1000 }: { pollMs?: number }) {
             <p className="text-warning text-sm">
               This export is of another ListenBrainz user than the account's.
             </p>
-            <Button onClick={() => void start(true)}>Import it anyway</Button>
+            <Button
+              onClick={() => {
+                start(true);
+              }}
+            >
+              Import it anyway
+            </Button>
           </div>
         )}
         <div className="flex gap-2">
           <Button type="submit" variant="primary" disabled={!file || uploading}>
             Import
           </Button>
-          {uploading && <Button onClick={() => upload.current?.abort()}>Cancel</Button>}
+          {uploading && <Button onClick={upload.cancel}>Cancel</Button>}
         </div>
       </form>
       {jobId !== undefined &&

@@ -138,7 +138,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 **E. Web app**
 
-- [ ] 30. The upload helper serves both uploads; the import's tests stay.
+- [x] 30. The upload helper serves both uploads; the import's tests stay.
 - [ ] 31. Download in Settings › Data. Tests: signed out meanwhile, unreachable, another download running.
 - [ ] 32. The restore dialog with the typed word. Tests: wrong word, each refusal, another user's backup.
 - [ ] 33. Progress and outcome. Tests: every view state, a reload meanwhile, each error class.
