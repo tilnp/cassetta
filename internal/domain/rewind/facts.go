@@ -39,9 +39,10 @@ type Bucket struct {
 	Artists                  []int64
 }
 
-// Repeat is the track with the most plays within one ISO week, whose Monday Week is; zero below repeatPlays.
+// Repeat is the track with the most plays within one ISO week, whose Monday Week is, and when it was first heard in it;
+// zero below repeatPlays.
 type Repeat struct {
-	Track, Plays, Week int64
+	Track, Plays, Week, First int64
 }
 
 // Duo is the two artists credited together most; zero below duoPlays.
@@ -99,6 +100,9 @@ type run struct {
 	plays, start, listen int64 // listen: the last one of the run
 }
 
+// inWeek is a track's plays in the current ISO week, and when it was first heard in it.
+type inWeek struct{ plays, first int64 }
+
 // PeriodScan collects a period's Facts from its counted listens, added in the order they were heard.
 type PeriodScan struct {
 	cat      Catalog
@@ -114,7 +118,7 @@ type PeriodScan struct {
 	runs     map[int64]run         // each artist's latest run
 
 	bucketArtists, bucketTracks map[int64]*share
-	weekTracks                  map[int64]*share
+	weekTracks                  map[int64]inWeek
 	week, bucketEnd             int64 // the current ISO week's Monday; the current bucket's last day
 	session                     Session
 	lastAt                      int64
@@ -126,7 +130,7 @@ func NewPeriodScan(cat Catalog, kind timeframe.Kind) *PeriodScan {
 		cat: cat, kind: kind,
 		artists: map[int64]*share{}, releases: map[int64]*share{}, tracks: map[int64]*share{}, credits: map[int64]*share{},
 		onAlbum: map[[2]int64]struct{}{}, perAlbum: map[int64]int64{}, runs: map[int64]run{},
-		bucketArtists: map[int64]*share{}, bucketTracks: map[int64]*share{}, weekTracks: map[int64]*share{},
+		bucketArtists: map[int64]*share{}, bucketTracks: map[int64]*share{}, weekTracks: map[int64]inWeek{},
 	}
 }
 
@@ -151,8 +155,14 @@ func (s *PeriodScan) Add(p Play) {
 	s.count(s.credits, p.Credit, nil)
 	track := s.count(s.tracks, p.Track, s.cat.HiddenTracks)
 	if !track.hidden {
-		if t := s.count(s.weekTracks, p.Track, nil); t.plays >= repeatPlays && t.plays > f.Repeat.Plays {
-			f.Repeat = Repeat{Track: p.Track, Plays: t.plays, Week: s.week}
+		t, ok := s.weekTracks[p.Track]
+		if !ok {
+			t.first = p.At
+		}
+		t.plays++
+		s.weekTracks[p.Track] = t
+		if t.plays >= repeatPlays && ahead(s.tracks, p.Track, t.plays, f.Repeat.Track, f.Repeat.Plays) {
+			f.Repeat = Repeat{Track: p.Track, Plays: t.plays, Week: s.week, First: t.first}
 		}
 		if s.bucketEnd != 0 {
 			s.count(s.bucketTracks, p.Track, nil)
@@ -178,10 +188,16 @@ func (s *PeriodScan) Add(p Play) {
 		r.plays++
 		r.listen = f.Plays
 		s.runs[id] = r
-		if r.plays >= bingePlays && r.plays > f.Binge.Plays {
+		if r.plays >= bingePlays && ahead(s.artists, id, r.plays, f.Binge.Artist, f.Binge.Plays) {
 			f.Binge = Binge{Artist: id, Plays: r.plays, Start: r.start}
 		}
 	}
+}
+
+// ahead tells whether an entity with these plays comes before the best one so far: more plays, or as many and heard earlier
+// in the period. An entity's equal later week or run doesn't replace its earlier one.
+func ahead(all map[int64]*share, id, plays, best, bestPlays int64) bool {
+	return plays > bestPlays || plays == bestPlays && all[id].seq < all[best].seq
 }
 
 func has[K comparable](set map[K]struct{}, k K) bool {
