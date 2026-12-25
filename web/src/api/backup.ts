@@ -66,6 +66,15 @@ export function useRestore() {
   return useQuery(useRestoreOptions());
 }
 
+// askForStarted asks the server whether an upload without an answer (a lost connection, a cancel at the last moment) started a
+// restore all the same: whether it now knows another one than the page did.
+export async function askForStarted(client: QueryClient): Promise<boolean> {
+  const before = client.getQueryData<Restore>(restoreKey);
+  await client.invalidateQueries({ queryKey: restoreKey });
+  const now = client.getQueryData<Restore>(restoreKey);
+  return before !== undefined && now !== undefined && now.startedAt !== before.startedAt;
+}
+
 // restoreStarted shows the restore an upload has started. An answer still on its way is from before it.
 export function restoreStarted(client: QueryClient, restore: Restore) {
   void client.cancelQueries({ queryKey: restoreKey });
@@ -89,13 +98,20 @@ export function useFollowRestore(pollMs = 1000) {
     enabled: running,
     refetchInterval: pollMs,
   });
-  const status = data?.status;
-  const ran = useRef(false);
+  const seen = useRef<Restore | undefined>(undefined);
   useEffect(() => {
-    if (ran.current && status === "ok") {
-      const kept: unknown[] = [restoreKey[0], sessionKey[0]];
-      void client.resetQueries({ predicate: (q) => !kept.includes(q.queryKey[0]) });
-    }
-    ran.current = status === "running";
-  }, [status, client]);
+    const before = seen.current;
+    seen.current = data;
+    if (before === undefined || data === undefined) return;
+    if (!mayHaveReplaced(before, data)) return;
+    const kept: unknown[] = [restoreKey[0], sessionKey[0]];
+    void client.resetQueries({ predicate: (q) => !kept.includes(q.queryKey[0]) });
+  }, [data, client]);
+}
+
+// mayHaveReplaced: a restore succeeded between two answers, or one that ran is no longer the last, so its end isn't known.
+function mayHaveReplaced(before: Restore, now: Restore): boolean {
+  const another = now.startedAt !== before.startedAt;
+  const ran = before.status === "running";
+  return now.status === "ok" ? another || ran : another && ran;
 }
