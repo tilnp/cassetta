@@ -19,6 +19,8 @@ type Page struct {
 // artist, the release's album artist), Compilation a release's flag; both unused in top artists. Credit is a track's
 // credit with the most counted plays in the range (a tie: the one heard first, then by identity), every credited
 // artist in order, hidden ones included (the caller filters for guests, ADR-0012); nil in top artists and releases.
+// CoverMBID is the release MBID of its cover, "" without one (ADR-0022): never sent to a client, since looked up at
+// MusicBrainz it could name a hidden artist.
 type ChartEntry struct {
 	Rank        int64
 	ID          int64
@@ -29,6 +31,7 @@ type ChartEntry struct {
 	ArtistName  string
 	Compilation bool
 	Credit      []CreditedArtist
+	CoverMBID   string
 }
 
 // CreditedArtist is a credited artist as a chart shows it: its id, display name and whether it is anything but

@@ -112,3 +112,40 @@ func (t *Tx) setCover(ctx context.Context, kind persistence.Kind, c persistence.
 	}
 	return fmt.Errorf("an unknown kind %q", kind)
 }
+
+// attachCovers gives a chart page's entries their covers (ChartEntry.CoverMBID), read after the ranking, for the page only.
+func attachCovers(ctx context.Context, q *sqlcgen.Queries, kind persistence.Kind, entries []persistence.ChartEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	ids := make([]int64, len(entries))
+	for i, e := range entries {
+		ids[i] = e.ID
+	}
+	mbids := make(map[int64]string, len(entries))
+	var err error
+	switch kind {
+	case persistence.KindRelease:
+		var rows []sqlcgen.ReleaseCoversOfRow
+		rows, err = q.ReleaseCoversOf(ctx, ids)
+		for _, r := range rows {
+			mbids[r.ID] = r.Mbid
+		}
+	case persistence.KindTrack:
+		var rows []sqlcgen.TrackCoversOfRow
+		rows, err = q.TrackCoversOf(ctx, ids)
+		for _, r := range rows {
+			mbids[r.ID] = r.Mbid
+		}
+	case persistence.KindArtist:
+		var rows []sqlcgen.ArtistCoversOfRow
+		rows, err = q.ArtistCoversOf(ctx, ids)
+		for _, r := range rows {
+			mbids[r.ID] = r.Mbid
+		}
+	}
+	for i, e := range entries {
+		entries[i].CoverMBID = mbids[e.ID]
+	}
+	return wrap("covers of a chart", err)
+}

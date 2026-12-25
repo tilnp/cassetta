@@ -21,3 +21,24 @@ ON CONFLICT (artist_id) DO UPDATE SET release_id = excluded.release_id;
 
 -- name: DeleteArtistCover :exec
 DELETE FROM artist_covers WHERE artist_id = @artist_id;
+
+-- A chart page's covers. The source album's visibility is read as it is now: the covers are computed after it changes.
+
+-- name: ReleaseCoversOf :many
+SELECT release_id AS id, mbid FROM release_covers WHERE release_id IN (sqlc.slice('ids'));
+
+-- name: TrackCoversOf :many
+SELECT t.track_id AS id, c.mbid
+FROM track_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE t.track_id IN (sqlc.slice('ids')) AND r.visibility = 0 AND a.visibility = 0;
+
+-- name: ArtistCoversOf :many
+SELECT t.artist_id AS id, c.mbid
+FROM artist_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE t.artist_id IN (sqlc.slice('ids')) AND r.visibility = 0 AND a.visibility = 0;
