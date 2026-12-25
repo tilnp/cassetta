@@ -9,7 +9,7 @@ import { useIsAdmin } from "../../api/session";
 import { fieldErrors, problemType } from "../../api/problems";
 import { useZipUpload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
-import { Button } from "../../components/ui";
+import { Button, CardPart } from "../../components/ui";
 import { Progress, UploadProgress, ZipField } from "../../components/upload";
 import { ErrorView } from "../../components/ViewState";
 import { formatCount, formatWait } from "../../format";
@@ -75,23 +75,11 @@ function uploadFailure(error: unknown, admin: boolean): ReactNode {
   return genericFailure(error, admin);
 }
 
-// Part is a titled part of the Data section (a region of its own, as the cards are).
-function Part({ title, id, children }: { title: string; id: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="border-border flex flex-col gap-2 border-t pt-4">
-      <h3 id={id} className="text-sm font-semibold">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
 function JobView({ job }: { job: Job }) {
   if (job.status === "queued" || job.status === "running") {
     const fraction = job.total ? job.listens / job.total : undefined;
     return (
-      <Part title="Importing" id="import-running">
+      <CardPart title="Importing" id="import-running">
         <div aria-live="polite" className="flex flex-col gap-2">
           <Progress
             label="Import progress"
@@ -103,7 +91,7 @@ function JobView({ job }: { job: Job }) {
             }
           />
         </div>
-      </Part>
+      </CardPart>
     );
   }
   if (job.status === "failed") {
@@ -121,7 +109,7 @@ function JobView({ job }: { job: Job }) {
   }
   const rejected = REJECTIONS.filter(([k]) => job.rejected[k] > 0);
   return (
-    <Part title="Import finished" id="import-finished">
+    <CardPart title="Import finished" id="import-finished">
       <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1">
         <dt>New listens</dt>
         <dd className="text-right font-semibold tabular-nums">{formatCount(job.inserted)}</dd>
@@ -144,7 +132,7 @@ function JobView({ job }: { job: Job }) {
           See the overview
         </Link>
       </p>
-    </Part>
+    </CardPart>
   );
 }
 
