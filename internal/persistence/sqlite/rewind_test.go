@@ -88,7 +88,7 @@ func TestRewindCatalog(t *testing.T) {
 	}
 }
 
-// A listen written while a snapshot is read shows only in the next one.
+// A listen written while a snapshot is read, and its generation, show only in the next one.
 func TestRewindSnapshotIsOne(t *testing.T) {
 	db := catalogFixture(t)
 	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
@@ -101,6 +101,12 @@ func TestRewindSnapshotIsOne(t *testing.T) {
 	for i, want := range []int{1, 2} {
 		_ = s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
 			first := count(tx)
+			if err := s.Write(t.Context(), func(w persistence.Tx) error { w.StatsChanged(); return nil }); err != nil {
+				t.Error(err)
+			}
+			if gen, err := tx.DBGeneration(t.Context()); err != nil || gen != int64(i) {
+				t.Errorf("snapshot %d: generation %d, %v", i, gen, err)
+			}
 			exec(t, db, `INSERT INTO listens (account_id, listened_at, recording_msid, artist_name, track_name, origin, local_ts,
 				track_id, credit_id) SELECT 1, 300 + COUNT(*), 'm', 'A', 'T', 'api', 300, 1, 1 FROM listens`)
 			if second := count(tx); first != want || second != want {
@@ -125,6 +131,9 @@ func TestRewindErrors(t *testing.T) {
 		t.Errorf("a canceled snapshot: %v", err)
 	}
 	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		if _, err := tx.DBGeneration(canceled); !errors.Is(err, context.Canceled) {
+			t.Errorf("a canceled generation: %v", err)
+		}
 		if _, err := tx.Catalog(canceled); !errors.Is(err, context.Canceled) || !strings.HasPrefix(err.Error(), "sqlite: rewind: ") {
 			t.Errorf("a canceled catalog: %v", err)
 		}

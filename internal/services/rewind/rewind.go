@@ -1,0 +1,227 @@
+// Package rewind answers a week, a month, a year or all time as cards (ADR-0033): what the caller may see of each is decided
+// here and in services/period (ADR-0034), never by the client.
+package rewind
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/stats"
+)
+
+// Store is what Rewind reads.
+type Store interface {
+	persistence.AccountStore
+	persistence.RewindStore
+}
+
+// Authorizer decides which periods the caller may open, and what else of them they may see (services/period).
+type Authorizer interface {
+	AuthorizeRewind(ctx context.Context, p rewind.Period) (rewind.Viewer, error)
+}
+
+// Service answers Rewind.
+type Service struct {
+	store   Store
+	period  Authorizer
+	results *stats.Results
+}
+
+// NewService returns the service. results keeps what it computes, together with the statistics.
+func NewService(store Store, period Authorizer, results *stats.Results) *Service {
+	return &Service{store: store, period: period, results: results}
+}
+
+// Rewind is a period's cards as the caller may see them. A card without enough data is nil.
+type Rewind struct {
+	Period rewind.Period
+	Main   Main
+}
+
+// Period answers the cards of a period. A refusal is errs.ErrForbidden, the same for every reason (services/period).
+func (s *Service) Period(ctx context.Context, p rewind.Period) (Rewind, error) {
+	return stats.Answer(ctx, s.results, func(ctx context.Context) (Rewind, error) {
+		v, err := s.period.AuthorizeRewind(ctx, p)
+		if err != nil {
+			return Rewind{}, err
+		}
+		d, err := s.data(ctx, p, v.Today)
+		if err != nil {
+			return Rewind{}, err
+		}
+		return view{Viewer: v, period: p, data: d}.rewind(), nil
+	})
+}
+
+// view is a period's data and who looks at it: each card is a method that leaves out what they may not see.
+type view struct {
+	rewind.Viewer
+	*data
+	period rewind.Period
+}
+
+func (v view) rewind() Rewind {
+	return Rewind{Period: v.period, Main: v.main()}
+}
+
+// span is the days a period is computed for, and those it is compared with.
+type span struct {
+	kind        timeframe.Kind
+	first, last int64
+	prev        *days
+}
+
+type days struct{ first, last int64 }
+
+func (d days) of(account int64) persistence.StatsRange {
+	return persistence.StatsRange{AccountID: account, Start: d.first * timeframe.SecondsPerDay, End: (d.last + 1) * timeframe.SecondsPerDay}
+}
+
+// key names the span's data. The kind belongs to it: on 1 January the current year and the current month are the same days. So
+// do the days it is compared with: February's last day is compared with January up to that date, and a day later the
+// whole February with the whole January.
+func (s span) key(account int64) stats.Key {
+	op := "rewind-" + string(s.kind)
+	if s.prev != nil {
+		op = fmt.Sprintf("%s-%d-%d", op, s.prev.first, s.prev.last)
+	}
+	return stats.Key{Op: op, Account: account, Start: s.first, End: s.last}
+}
+
+// data is what a period's cards are made of, the same for everyone who may open it: it names no hidden entity, except where a
+// field says so, and nobody modifies it.
+type data struct {
+	facts *rewind.Facts
+	prev  *rewind.Facts // of the days it is compared with; nil without a comparison
+}
+
+// Size is about how much memory it takes (stats.Sized).
+func (d *data) Size() int {
+	n := d.facts.Size()
+	if d.prev != nil {
+		n += d.prev.Size()
+	}
+	return n
+}
+
+// history is the listens' history, and the generation of the data it was read from.
+type history struct {
+	*rewind.History
+	gen int64
+}
+
+// errMoved ends a read whose snapshot is newer than the history it was given.
+var errMoved = errors.New("rewind: the data changed meanwhile")
+
+// data reads the period's data, or what is kept of it. Without an account or listens it is empty.
+func (s *Service) data(ctx context.Context, p rewind.Period, today int64) (*data, error) {
+	none := &data{facts: &rewind.Facts{}}
+	var sp span
+	var begun bool
+	if sp.first, sp.last, begun = p.Span(today); !begun {
+		return none, nil
+	}
+	sp.kind = p.Kind
+	if first, last, ok := p.PreviousSpan(today); ok {
+		sp.prev = &days{first, last}
+	}
+	acct, err := s.store.CurrentAccount(ctx)
+	if errors.Is(err, errs.ErrNotFound) { // before setup
+		return none, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("rewind: the current account: %w", err)
+	}
+	return stats.Cached(ctx, s.results, sp.key(acct.ID), func(ctx context.Context) (*data, error) {
+		for range 3 {
+			h, err := s.history(ctx, acct.ID)
+			if err != nil {
+				return nil, err
+			}
+			if d, err := s.read(ctx, acct.ID, sp, h); !errors.Is(err, errMoved) {
+				return d, err
+			}
+		}
+		return s.read(ctx, acct.ID, sp, nil) // something keeps writing: read both from one snapshot
+	})
+}
+
+// history is the account's history, shared by every period.
+func (s *Service) history(ctx context.Context, account int64) (*history, error) {
+	return stats.Cached(ctx, s.results, stats.Key{Op: "rewind-history", Account: account}, func(ctx context.Context) (h *history, err error) {
+		err = s.store.RewindSnapshot(ctx, func(tx persistence.RewindTx) error {
+			cat, err := tx.Catalog(ctx)
+			if err != nil {
+				return err
+			}
+			h, err = readHistory(ctx, tx, cat, account)
+			return err
+		})
+		return h, err
+	})
+}
+
+func readHistory(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, account int64) (*history, error) {
+	gen, err := tx.DBGeneration(ctx)
+	if err != nil {
+		return nil, err
+	}
+	scan := rewind.NewHistoryScan(cat)
+	everything := persistence.StatsRange{AccountID: account, Start: math.MinInt64, End: math.MaxInt64}
+	if err := tx.EachPlay(ctx, everything, func(p rewind.Play) error { scan.Add(p); return nil }); err != nil {
+		return nil, err
+	}
+	return &history{History: scan.Result(), gen: gen}, nil
+}
+
+// read reads a span's data from one snapshot, whose generation must be h's (errMoved); without h it reads the history there too.
+func (s *Service) read(ctx context.Context, account int64, sp span, h *history) (d *data, err error) {
+	err = s.store.RewindSnapshot(ctx, func(tx persistence.RewindTx) error {
+		cat, err := tx.Catalog(ctx)
+		if err != nil {
+			return err
+		}
+		if h == nil {
+			if h, err = readHistory(ctx, tx, cat, account); err != nil {
+				return err
+			}
+		} else if gen, err := tx.DBGeneration(ctx); err != nil {
+			return err
+		} else if gen != h.gen {
+			return errMoved
+		}
+		d, err = compute(ctx, tx, cat, account, sp, h.History)
+		return err
+	})
+	return d, err
+}
+
+// compute makes a span's data from a snapshot and the history of the same generation.
+func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, account int64, sp span, h *rewind.History) (*data, error) {
+	scan := func(kind timeframe.Kind, d days) (*rewind.PeriodScan, error) {
+		scan := rewind.NewPeriodScan(cat, kind)
+		return scan, tx.EachPlay(ctx, d.of(account), func(p rewind.Play) error { scan.Add(p); return nil })
+	}
+	now, err := scan(sp.kind, days{sp.first, sp.last})
+	if err != nil {
+		return nil, err
+	}
+	d := &data{facts: now.Result(nil, nil)}
+	// Compared only when the listens reach back to the first of the days it is compared with (ADR-0033).
+	if sp.prev != nil && h.Plays > 0 && timeframe.DayOf(h.First.At) <= sp.prev.first {
+		prev, err := scan("", *sp.prev)
+		if err != nil {
+			return nil, err
+		}
+		if f := prev.Result(nil, nil); f.Plays > 0 {
+			d.prev = f
+		}
+	}
+	return d, nil
+}
