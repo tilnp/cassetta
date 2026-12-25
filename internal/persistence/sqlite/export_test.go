@@ -26,3 +26,6 @@ func CoverRows(kind persistence.Kind) string { return coverRows[kind] }
 // SetAfterCopy runs fn after every step of Replace's two copies, "safety copy" and "swap", with the number of pages still to
 // come.
 func SetAfterCopy(s *Store, fn func(what string, remaining int)) { s.afterCopy = fn }
+
+// SetFreeSpace makes Replace find n free bytes on the disk.
+func SetFreeSpace(s *Store, n int64) { s.freeSpace = func(string) (int64, error) { return n, nil } }

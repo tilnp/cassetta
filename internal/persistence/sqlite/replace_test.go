@@ -10,6 +10,7 @@ import (
 	"os"
 	osexec "os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -488,5 +489,80 @@ func TestNoSafetyCopyWithoutAccount(t *testing.T) {
 	}
 	if n := count(t, live, "listens"); n != 2 {
 		t.Errorf("%d listens after the restore, want 2", n)
+	}
+}
+
+// size is the size of a file, 0 when there is none.
+func size(t *testing.T, path string) int64 {
+	t.Helper()
+	fi, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fi.Size()
+}
+
+// TestReplaceNeedsSpace: a swap writes the safety copy, the write-ahead log with all of the new database, and what the live file
+// grows by. With less free space than that it is refused before it writes anything, whether the new database is
+// smaller or larger than the old one.
+func TestReplaceNeedsSpace(t *testing.T) {
+	for name, tc := range map[string]struct{ old, fresh int }{"larger": {2000, 6000}, "smaller": {6000, 2000}} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			livePath, path := filepath.Join(dir, "live.db"), filepath.Join(dir, "before-restore.db")
+			live, fresh := openMigrated(t, livePath), migrated(t)
+			fillCatalog(t, live)
+			fillArtists(t, live, "old", tc.old)
+			fillArtists(t, fresh, "new", tc.fresh)
+			exec(t, live, "PRAGMA wal_checkpoint(TRUNCATE)")
+			s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+			before := size(t, livePath)
+
+			sqlite.SetFreeSpace(s, 1<<20)
+			if err := s.Replace(t.Context(), fresh, path); !errors.Is(err, errs.ErrNotEnoughSpace) {
+				t.Fatalf("Replace with 1 MiB free = %v, want ErrNotEnoughSpace", err)
+			}
+			if o, n := artistsNamed(t, live.Read, "old"), artistsNamed(t, live.Read, "new"); o != tc.old || n != 0 {
+				t.Errorf("%d old and %d new artists, want %d and 0", o, n, tc.old)
+			}
+			if names := dirNames(t, path); slices.ContainsFunc(names, func(n string) bool { return strings.HasPrefix(n, "before") }) {
+				t.Errorf("a safety copy was begun: %v", names)
+			}
+
+			// What it writes, measured: the log just before it is moved into the live file, that file afterwards, and the copy.
+			sqlite.SetFreeSpace(s, 1<<40)
+			var wal int64
+			sqlite.SetAfterCopy(s, func(what string, _ int) {
+				if what == "swap" {
+					wal = size(t, livePath+"-wal")
+				}
+			})
+			if err := s.Replace(t.Context(), fresh, path); err != nil {
+				t.Fatal(err)
+			}
+			if left := size(t, livePath+"-wal"); left != 0 {
+				t.Errorf("the write-ahead log still has %d bytes", left)
+			}
+			used := wal + size(t, path) + max(0, size(t, livePath)-before)
+			t.Logf("live %d, used %d (log %d, copy %d)", before, used, wal, size(t, path))
+
+			// The same swap again, from the same start.
+			again := openMigrated(t, filepath.Join(t.TempDir(), "live.db"))
+			fillCatalog(t, again)
+			fillArtists(t, again, "old", tc.old)
+			exec(t, again, "PRAGMA wal_checkpoint(TRUNCATE)")
+			s = sqlite.NewStore(again, sqlite.EmbeddedMigrations())
+			sqlite.SetFreeSpace(s, used)
+			if err := s.Replace(t.Context(), fresh, safetyPath(t)); !errors.Is(err, errs.ErrNotEnoughSpace) {
+				t.Errorf("Replace with just what it writes free = %v, want ErrNotEnoughSpace: it must leave some", err)
+			}
+			sqlite.SetFreeSpace(s, used+used/10+sqlite.SpaceReserve)
+			if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
+				t.Errorf("Replace with a tenth more and the reserve: %v", err)
+			}
+		})
 	}
 }

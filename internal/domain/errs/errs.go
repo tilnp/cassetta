@@ -26,6 +26,7 @@ var (
 var (
 	ErrSetupRequired  = fmt.Errorf("no current account, setup isn't done: %w", ErrConflict)
 	ErrAccountChanged = fmt.Errorf("the account changed: %w", ErrConflict)
+	ErrNotEnoughSpace = fmt.Errorf("not enough disk space: %w", ErrConflict)
 )
 
 // FieldError is one failed validation rule. It names the field and the rule, never the submitted value.
