@@ -197,6 +197,17 @@ func TestWriterRefusesOverLimit(t *testing.T) {
 	}
 }
 
+// TestWriterRefusesTooManyAccounts: a restore keeps the accounts in memory, so their number is limited too.
+func TestWriterRefusesTooManyAccounts(t *testing.T) {
+	w := backupfile.NewWriter(io.Discard, limits(func(l *backupfile.Limits) { l.MaxAccounts = 1 }), "dev", madeAt)
+	if err := w.Account(backupfile.Account{ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Account(backupfile.Account{ID: 2}); !errors.Is(err, backupfile.ErrTooLarge) {
+		t.Errorf("a second account: %v, want ErrTooLarge", err)
+	}
+}
+
 // failingWriter fails after n bytes.
 type failingWriter struct{ n int }
 

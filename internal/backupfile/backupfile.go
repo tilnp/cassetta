@@ -33,13 +33,14 @@ type Limits struct {
 	MaxTotalBytes     int64 // of all files, unpacked
 	MaxLineBytes      int   // of one record, without its line break
 	MaxManifestBytes  int64
+	MaxAccounts       int // the only records a reader keeps
 }
 
 // DefaultLimits are the limits of ADR-0019.
 func DefaultLimits() Limits {
 	return Limits{
 		MaxZipBytes: 1 << 30, MaxEntries: 100, MaxDirectoryBytes: 64 << 10, MaxEntryBytes: 512 << 20, MaxTotalBytes: 8 << 30,
-		MaxLineBytes: 32 << 20, MaxManifestBytes: 64 << 10,
+		MaxLineBytes: 32 << 20, MaxManifestBytes: 64 << 10, MaxAccounts: 100,
 	}
 }
 

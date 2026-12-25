@@ -99,7 +99,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 - [x] 7. The generic zip checks move from `lbexport` to `safezip`; the tests and fuzz targets of `lbexport` stay as they are. `TestOpenSelects`.
 - [x] 8. The writer: NDJSON, listens split at 512 MiB, `manifest.json` last. `TestWriter`, `TestWriterRefusesOverLimit` per limit.
-- [ ] 9. The reader: strict JSON, only known files and members. `TestReader`: checksum, count, missing or extra file, truncated, zip bomb,
+- [x] 9. The reader: strict JSON, only known files and members. `TestReader`: checksum, count, missing or extra file, truncated, zip bomb,
       no manifest.
 - [ ] 10. Versions. `TestNewerFormatRefused`, also when the rest of the manifest is unknown.
 - [ ] 11. `FuzzReadBackup`: no panic, the limits hold.
