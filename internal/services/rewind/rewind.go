@@ -3,9 +3,11 @@
 package rewind
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -48,6 +50,7 @@ type Rewind struct {
 	TopReleases []Entry
 	TopTracks   []Entry
 	CoverWall   []Entry // albums with a cover, the most played first; without numbers in the API
+	Discoveries *Discoveries
 }
 
 // Entry is an artist, an album or a track with its plays, as in a top list.
@@ -84,7 +87,7 @@ func (v view) rewind() Rewind {
 	return Rewind{
 		Period: v.period, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(),
+		CoverWall: v.coverWall(), Discoveries: v.discoveries(),
 	}
 }
 
@@ -120,6 +123,10 @@ type data struct {
 
 	artists, releases, tracks []Entry
 	since                     int64 // the day the first of artists was first heard, ever
+
+	news *rewind.NewDay // what was first heard in the period; nil when it isn't said (discoveries)
+
+	about map[persistence.Kind]map[int64]Entry // the entities that a card names by their id
 }
 
 // How many entries of each top list a period's cards need.
@@ -135,7 +142,9 @@ func (d *data) Size() int {
 	if d.prev != nil {
 		n += d.prev.Size()
 	}
-	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.tracks)
+	return n + stats.SizeOfEntries(d.artists) + stats.SizeOfEntries(d.releases) + stats.SizeOfEntries(d.tracks) +
+		stats.SizeOfEntries(slices.Concat(slices.Collect(maps.Values(d.about[persistence.KindArtist])),
+			slices.Collect(maps.Values(d.about[persistence.KindRelease])), slices.Collect(maps.Values(d.about[persistence.KindTrack]))))
 }
 
 // history is the listens' history, and the generation of the data it was read from.
@@ -256,7 +265,9 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 		i := slices.IndexFunc(h.Artists, func(f rewind.First) bool { return f.ID == d.artists[0].ID })
 		d.since = timeframe.DayOf(h.Artists[i].At)
 	}
-	d.facts = now.Result(nil, nil)
+	news := within(h.Artists, sp, func(f rewind.First) int64 { return f.At })
+	d.facts = now.Result(news, nil)
+	d.news = newIn(sp, h)
 	// Compared only when the listens reach back to the first of the days it is compared with (ADR-0033).
 	if sp.prev != nil && h.Plays > 0 && timeframe.DayOf(h.First.At) <= sp.prev.first {
 		prev, err := scan("", *sp.prev)
@@ -267,5 +278,35 @@ func compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, a
 			d.prev = f
 		}
 	}
-	return d, nil
+	return d, d.describe(ctx, tx, days{sp.first, sp.last}.of(account))
+}
+
+// describe reads what the cards say of the entities they name by id.
+func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persistence.StatsRange) (err error) {
+	var artists []int64
+	for _, a := range d.facts.NewArtists {
+		artists = append(artists, a.ID)
+	}
+	d.about = map[persistence.Kind]map[int64]Entry{}
+	for kind, ids := range map[persistence.Kind][]int64{persistence.KindArtist: artists} {
+		slices.Sort(ids)
+		if d.about[kind], err = tx.Describe(ctx, kind, r, slices.Compact(ids)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// artist is an artist a card names, with its plays there.
+func (d *data) artist(a rewind.Ranked) Entry {
+	e := d.about[persistence.KindArtist][a.ID]
+	e.Plays = a.Plays
+	return e
+}
+
+// within are the parts of a history that lie in the span; at is an element's time, by which they are in order.
+func within[T any](all []T, sp span, at func(T) int64) []T {
+	from, _ := slices.BinarySearchFunc(all, sp.first, func(x T, day int64) int { return cmp.Compare(timeframe.DayOf(at(x)), day) })
+	to, _ := slices.BinarySearchFunc(all, sp.last+1, func(x T, day int64) int { return cmp.Compare(timeframe.DayOf(at(x)), day) })
+	return all[from:to]
 }

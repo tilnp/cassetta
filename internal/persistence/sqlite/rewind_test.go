@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -83,6 +84,49 @@ func TestRewindCatalog(t *testing.T) {
 			t.Errorf("%+v, want %+v", got, want)
 		}
 		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// What Describe says of an entity is what a top list says of it, hidden ones included.
+func TestDescribe(t *testing.T) {
+	db := catalogFixture(t) // listen 1 of account 1: track 1 "T" and release 1 "R", both by A, credited to A and B
+	exec(t, db,
+		`UPDATE tracks SET visibility = 1`, `UPDATE artists SET visibility = 1 WHERE id = 2`, `UPDATE releases SET is_compilation = 1`,
+		`INSERT INTO release_covers (release_id, mbid) VALUES (1, 'cover')`,
+		`INSERT INTO track_covers (track_id, release_id) VALUES (1, 1)`,
+		`INSERT INTO artist_covers (artist_id, release_id) VALUES (1, 1)`)
+	s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		for kind, want := range map[persistence.Kind]map[int64]persistence.ChartEntry{
+			persistence.KindArtist:  {1: {ID: 1, Name: "A", CoverMBID: "cover"}, 2: {ID: 2, Name: "B"}},
+			persistence.KindRelease: {1: {ID: 1, Name: "R", ArtistID: 1, ArtistName: "A", Compilation: true, CoverMBID: "cover"}},
+			persistence.KindTrack: {1: {
+				ID: 1, Name: "T", ArtistID: 1, ArtistName: "A", CoverMBID: "cover",
+				Credit: []persistence.CreditedArtist{{ID: 1, Name: "A"}, {ID: 2, Name: "B", Hidden: true}},
+			}},
+		} {
+			got, err := tx.Describe(t.Context(), kind, allOfAccount1, slices.Collect(maps.Keys(want)))
+			if err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: %+v, %v; want %+v", kind, got, err, want)
+			}
+			if got, err := tx.Describe(t.Context(), kind, allOfAccount1, nil); err != nil || len(got) != 0 {
+				t.Errorf("%s, none asked: %+v, %v", kind, got, err)
+			}
+			if _, err := tx.Describe(t.Context(), kind, allOfAccount1, []int64{1, 99}); err == nil {
+				t.Errorf("%s: no error for an id that isn't there", kind)
+			}
+			canceled, cancel := context.WithCancel(t.Context())
+			cancel()
+			if _, err := tx.Describe(canceled, kind, allOfAccount1, []int64{1}); !errors.Is(err, context.Canceled) {
+				t.Errorf("%s, canceled: %v", kind, err)
+			}
+		}
+		if _, err := tx.Describe(t.Context(), "genre", allOfAccount1, []int64{1}); err == nil {
+			t.Error("no error for an unknown kind")
+		}
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}

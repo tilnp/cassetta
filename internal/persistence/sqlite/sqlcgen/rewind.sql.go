@@ -7,7 +7,50 @@ package sqlcgen
 
 import (
 	"context"
+	"strings"
 )
+
+const artistsByID = `-- name: ArtistsByID :many
+SELECT id, name FROM artists WHERE id IN (/*SLICE:ids*/?)
+`
+
+type ArtistsByIDRow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) ArtistsByID(ctx context.Context, ids []int64) ([]ArtistsByIDRow, error) {
+	query := artistsByID
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtistsByIDRow
+	for rows.Next() {
+		var i ArtistsByIDRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const hiddenArtistIDs = `-- name: HiddenArtistIDs :many
 SELECT id FROM artists WHERE visibility <> 0
@@ -91,6 +134,59 @@ func (q *Queries) HiddenTrackIDs(ctx context.Context) ([]int64, error) {
 	return items, nil
 }
 
+const releasesByID = `-- name: ReleasesByID :many
+SELECT r.id, r.title, r.is_compilation, r.artist_id, a.name AS artist_name
+FROM releases r JOIN artists a ON a.id = r.artist_id
+WHERE r.id IN (/*SLICE:ids*/?)
+`
+
+type ReleasesByIDRow struct {
+	ID            int64
+	Title         string
+	IsCompilation int64
+	ArtistID      int64
+	ArtistName    string
+}
+
+func (q *Queries) ReleasesByID(ctx context.Context, ids []int64) ([]ReleasesByIDRow, error) {
+	query := releasesByID
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReleasesByIDRow
+	for rows.Next() {
+		var i ReleasesByIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.IsCompilation,
+			&i.ArtistID,
+			&i.ArtistName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rewindCredits = `-- name: RewindCredits :many
 SELECT credit_id, artist_id FROM credit_artists ORDER BY credit_id, position
 `
@@ -110,6 +206,57 @@ func (q *Queries) RewindCredits(ctx context.Context) ([]RewindCreditsRow, error)
 	for rows.Next() {
 		var i RewindCreditsRow
 		if err := rows.Scan(&i.CreditID, &i.ArtistID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const tracksByID = `-- name: TracksByID :many
+SELECT t.id, t.title, t.artist_id, a.name AS artist_name
+FROM tracks t JOIN artists a ON a.id = t.artist_id
+WHERE t.id IN (/*SLICE:ids*/?)
+`
+
+type TracksByIDRow struct {
+	ID         int64
+	Title      string
+	ArtistID   int64
+	ArtistName string
+}
+
+func (q *Queries) TracksByID(ctx context.Context, ids []int64) ([]TracksByIDRow, error) {
+	query := tracksByID
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TracksByIDRow
+	for rows.Next() {
+		var i TracksByIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.ArtistID,
+			&i.ArtistName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
