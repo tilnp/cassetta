@@ -130,7 +130,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
       are still served.
 - [x] 24. `Cover`. Tests per step and role: hidden since is the same 404 for a guest as a wrong signature; the admin gets the cover;
       switched off, nothing is sent; a changed cover and a reused entity number make the old address a 404.
-- [ ] 25. Shutdown: waiting requests get a 503 at once, `Close` waits for running fetches. Test with `-race`.
+- [x] 25. Shutdown: waiting requests get a 503 at once, `Close` waits for running fetches. Test with `-race`.
 
 **D. API and command** (`openapi.yaml`, `internal/api`, `services/settings`, `cmd/cassetta`)
 

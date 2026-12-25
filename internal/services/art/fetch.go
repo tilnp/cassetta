@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/caaclient"
+	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
 
 // Limits of fetching (ADR-0022).
@@ -78,14 +79,16 @@ func newFetcher(archive Archive, files *files, log *slog.Logger, now func() time
 	}
 }
 
-// close ends the running fetches and waits for them.
+// close answers the waiting requests, ends the running fetches and waits for them.
 func (f *fetcher) close() {
-	f.cancel()
+	f.mu.Lock()
+	f.cancel() // under mu, as join looks at it: no fetch is added once wg.Wait runs
+	f.mu.Unlock()
 	f.wg.Wait()
 }
 
-// get fetches a cover that isn't stored, or joins the fetch that already does. The error is errNoneNow, or ctx's when the
-// caller left.
+// get fetches a cover that isn't stored, or joins the fetch that already does. The error is errNoneNow,
+// boundwait.ErrStopping (a 503) once the fetcher closes, or ctx's when the caller left.
 func (f *fetcher) get(ctx context.Context, mbid string, size caaclient.Size) ([]byte, error) {
 	if f.archive == nil || f.files.missing(mbid) {
 		return nil, errNoneNow
@@ -103,7 +106,12 @@ func (f *fetcher) get(ctx context.Context, mbid string, size caaclient.Size) ([]
 	defer limit.Stop()
 	select {
 	case <-c.done:
+		if c.err != nil && f.ctx.Err() != nil {
+			return nil, boundwait.ErrStopping
+		}
 		return c.data, c.err
+	case <-f.ctx.Done():
+		return nil, boundwait.ErrStopping
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-limit.C:
@@ -115,6 +123,9 @@ func (f *fetcher) get(ctx context.Context, mbid string, size caaclient.Size) ([]
 func (f *fetcher) join(mbid string, size caaclient.Size) (*call, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.ctx.Err() != nil {
+		return nil, boundwait.ErrStopping
+	}
 	if f.waiting >= maxWaiting {
 		return nil, errNoneNow
 	}

@@ -17,7 +17,7 @@ import (
 var errNoCover = fmt.Errorf("art: no cover: %w", errs.ErrNotFound)
 
 // Cover returns an entity's cover, a JPEG, for the address sig signs; errs.ErrNotFound when there is none to show the caller
-// now. A signature only says that Cassetta gave the address out: what a guest may see is decided here, every time (ADR-0012).
+// now, errs.ErrUnavailable when the server stops while it is fetched. A signature only says that Cassetta gave the address out: what a guest may see is decided here, every time (ADR-0012).
 // Nothing is sent to the archive for an address that isn't valid.
 func (s *Service) Cover(ctx context.Context, kind persistence.Kind, id int64, size caaclient.Size, sig string) ([]byte, error) {
 	on, err := s.enabled(ctx)
