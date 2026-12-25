@@ -43,6 +43,16 @@ func (s *Store) FreshDatabase(ctx context.Context, dir string) (_ persistence.Fr
 	return &Fresh{Store: NewStore(db, s.migrations), db: db}, nil
 }
 
+// Write is Store.Write; a full disk is errs.ErrNotEnoughSpace, since filling the database is what takes the room.
+func (f *Fresh) Write(ctx context.Context, fn func(persistence.Tx) error) error {
+	return noSpace(f.Store.Write(ctx, fn))
+}
+
+// AfterBulkWrite is Store.AfterBulkWrite; for a full disk see Write.
+func (f *Fresh) AfterBulkWrite(ctx context.Context, kind persistence.BulkKind) error {
+	return noSpace(f.Store.AfterBulkWrite(ctx, kind))
+}
+
 // Discard closes and deletes the database.
 func (f *Fresh) Discard() error {
 	if err := errors.Join(f.db.Close(), removeDatabase(f.db.path)); err != nil {

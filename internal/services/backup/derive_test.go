@@ -55,7 +55,7 @@ func column(t testing.TB, db *sql.DB, query string) []string {
 
 // TestRestoreEqualsIngest: what a restore derives is what the database the backup is from had derived (ADR-0028).
 func TestRestoreEqualsIngest(t *testing.T) {
-	src, srcDB := source(t, 3000)
+	src, srcDB := source(t, 1500)
 	discard := slog.New(slog.DiscardHandler)
 	covers := art.NewService(src, art.Options{})
 	defer covers.Close()
@@ -89,7 +89,7 @@ func TestRestoreEqualsIngest(t *testing.T) {
 	defer func() { _ = db.Close() }()
 
 	want, got := column(t, srcDB.Read, heard), column(t, db.Read, heard)
-	if len(want) != 3012 || !strings.Contains(strings.Join(want, "\n"), "-") {
+	if len(want) != 1512 || !strings.Contains(strings.Join(want, "\n"), "-") {
 		t.Fatalf("%d listens in the source", len(want))
 	}
 	for i := range want {

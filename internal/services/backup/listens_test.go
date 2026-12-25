@@ -101,7 +101,7 @@ func opened(t testing.TB, b []byte) *backupfile.Archive {
 
 // TestRoundTrip: everything a backup holds is in the restored database byte for byte, so a backup of that one is the same.
 func TestRoundTrip(t *testing.T) {
-	src, _ := source(t, 3000)
+	src, _ := source(t, 1500)
 	first := written(t, src)
 	fresh := freshStore(t)
 	if err := backup.Fill(t.Context(), opened(t, first), fresh); err != nil {

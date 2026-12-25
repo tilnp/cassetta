@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/tilnp/cassetta/internal/persistence"
 )
@@ -37,4 +38,10 @@ func Replace(ctx context.Context, s *Store, from *DB, safetyCopy string) error {
 		return err
 	}
 	return s.Replace(ctx, &Fresh{Store: NewStore(from, EmbeddedMigrations()), db: from}, persistence.ReplaceOptions{Account: account, SafetyCopy: safetyCopy})
+}
+
+// SetMaxPages makes a fresh database full at n pages, as on a full disk.
+func SetMaxPages(ctx context.Context, f persistence.FreshDatabase, n int) error {
+	_, err := f.(*Fresh).db.Write.ExecContext(ctx, "PRAGMA max_page_count = "+strconv.Itoa(n))
+	return err
 }

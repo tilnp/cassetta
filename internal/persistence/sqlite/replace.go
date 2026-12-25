@@ -59,11 +59,11 @@ func (s *Store) Replace(ctx context.Context, fresh persistence.FreshDatabase, op
 	}
 	if account != "" {
 		if err := s.keepOld(ctx, conn, opts.SafetyCopy); err != nil {
-			return fmt.Errorf("sqlite: replace: safety copy: %w", err)
+			return fmt.Errorf("sqlite: replace: safety copy: %w", noSpace(err))
 		}
 	}
 	if err := s.copyPages(ctx, conn, "swap", func(c backuper) (*sqlite.Backup, error) { return c.NewRestore(from.path) }); err != nil {
-		return fmt.Errorf("sqlite: replace: %w", err)
+		return fmt.Errorf("sqlite: replace: %w", noSpace(err))
 	}
 	// The write-ahead log holds the whole new database: move it into the file and give its space back. The data is committed whether that works or
 	// not, and a reader with an old snapshot can hold it up: SQLite then does it with a later checkpoint.

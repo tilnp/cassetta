@@ -5,6 +5,8 @@ import (
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
 // isUniqueViolation reports whether err is a UNIQUE or PRIMARY KEY constraint failure.
@@ -20,4 +22,13 @@ func isUniqueViolation(err error) bool {
 func isBusy(err error) bool {
 	var e *sqlite.Error
 	return errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_BUSY // the low byte is the primary code
+}
+
+// noSpace adds errs.ErrNotEnoughSpace to an error of SQLite that says the disk is full.
+func noSpace(err error) error {
+	var e *sqlite.Error
+	if errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_FULL {
+		return errors.Join(err, errs.ErrNotEnoughSpace)
+	}
+	return err
 }
