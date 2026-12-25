@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import {
+  conflict,
   problem,
   restore,
   useRestore,
@@ -162,12 +163,11 @@ describe("first-run setup", () => {
       expect(screen.getByRole("button", { name: "Save and continue" })).toBeEnabled();
     });
 
-    it("sends to Settings when the setup was finished meanwhile", async () => {
-      server.use(
-        http.post("/api/restore", () =>
-          problem(400, {}, { errors: [{ path: "confirmReplace", rule: "required" }] }),
-        ),
-      );
+    it.each([
+      ["before", problem(400, {}, { errors: [{ path: "confirmReplace", rule: "required" }] })],
+      ["during", conflict("account-changed")],
+    ])("sends to Settings when the setup was finished %s the upload", async (_, answer) => {
+      server.use(http.post("/api/restore", () => answer));
       renderAt("/setup");
       const region = await upload();
       expect(await within(region).findByRole("alert")).toHaveTextContent(

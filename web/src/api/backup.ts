@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import type { Schemas } from "./client";
@@ -32,20 +38,51 @@ export function useDownloadBackup() {
 
 export const restoreKey = ["restore"] as const;
 
-// useRestore is the running restore or the last one; it polls while one runs, also past a poll that fails.
-export function useRestore(pollMs: number) {
+type Restore = Schemas["Restore"];
+
+// The server keeps a failed restore only until it stops (ADR-0019). So when the page has seen a restore run, and the server then
+// knows of none or only of an earlier one, the server stopped while it ran.
+function known(before: Restore | undefined, now: Restore): Restore {
+  const followed = before?.status === "running" || before?.error === "interrupted";
+  if (!followed || before.startedAt === null) return now;
+  if (now.startedAt !== null && Date.parse(now.startedAt) >= Date.parse(before.startedAt))
+    return now;
+  return { ...before, status: "failed", error: "interrupted" };
+}
+
+function useRestoreOptions() {
   const api = useApi();
-  return useQuery({
+  return queryOptions({
     queryKey: restoreKey,
-    queryFn: () => call(api.GET("/api/restore")),
-    refetchInterval: (q) => (q.state.data?.status === "running" ? pollMs : false),
+    queryFn: async ({ client }) => {
+      const now = await call(api.GET("/api/restore"));
+      return known(client.getQueryData<Restore>(restoreKey), now);
+    },
   });
 }
 
-// useRefreshAfterRestore watches a restore's status: once one that ran has succeeded, everything else the page knows was
-// of the replaced database. It is dropped, and what the page shows is asked for again. The session stays (ADR-0019).
-export function useRefreshAfterRestore(status: Schemas["Restore"]["status"] | undefined) {
+// useRestore is the running restore or the last one. While one runs, useFollowRestore keeps it current.
+export function useRestore() {
+  return useQuery(useRestoreOptions());
+}
+
+// restoreStarted shows the restore an upload has started. An answer still on its way is from before it.
+export function restoreStarted(client: QueryClient, restore: Restore) {
+  void client.cancelQueries({ queryKey: restoreKey });
+  client.setQueryData(restoreKey, restore);
+}
+
+// useFollowRestore is the layout's, so it works on every page: it polls a restore the page knows to run, also past a poll that
+// fails, and asks for nothing without one. Once it has succeeded, everything else the page knows was of the replaced database. It is
+// dropped, and what the page shows is asked for again. The session stays (ADR-0019).
+export function useFollowRestore(pollMs = 1000) {
   const client = useQueryClient();
+  const { data } = useQuery({
+    ...useRestoreOptions(),
+    enabled: (q) => q.state.data?.status === "running",
+    refetchInterval: pollMs,
+  });
+  const status = data?.status;
   const ran = useRef(false);
   useEffect(() => {
     if (ran.current && status === "ok") {

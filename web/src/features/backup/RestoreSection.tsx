@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useRestore } from "../../api/backup";
@@ -9,17 +9,25 @@ import { RestoreForm } from "./RestoreForm";
 import { RestoreStatus } from "./RestoreStatus";
 
 // RestoreSection replaces everything with a backup (ADR-0019), in Settings › Data.
-export function RestoreSection({ pollMs = 1000 }: { pollMs?: number }) {
+export function RestoreSection() {
   const navigate = useNavigate();
-  const running = useRestore(pollMs).data?.status === "running";
+  const running = useRestore().data?.status === "running";
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const status = useRef<HTMLDivElement>(null);
+  // Once a restore runs, the button is disabled and can't take the focus.
+  const started = useRef(false);
+  const returnFocus = useCallback(() => {
+    (started.current ? status : opener).current?.focus();
+  }, []);
   const close = useCallback(() => {
     setOpen(false);
     setChosen(false);
   }, []);
-  function started() {
+  function onStarted() {
     void navigate({ search: "" }, { replace: true }); // the import it may name goes with the replaced database
+    started.current = true;
     close();
   }
   return (
@@ -29,17 +37,26 @@ export function RestoreSection({ pollMs = 1000 }: { pollMs?: number }) {
       </p>
       <div>
         <Button
+          ref={opener}
           disabled={running}
           onClick={() => {
+            started.current = false;
             setOpen(true);
           }}
         >
           Restore a backup…
         </Button>
       </div>
-      <RestoreStatus pollMs={pollMs} />
+      <div ref={status} tabIndex={-1}>
+        <RestoreStatus />
+      </div>
       {open && (
-        <FormDialog title="Restore a backup" onClose={close} keep={chosen}>
+        <FormDialog
+          title="Restore a backup"
+          onClose={close}
+          keep={chosen}
+          returnFocus={returnFocus}
+        >
           <div className="mb-4 flex flex-col gap-3 text-sm">
             <p>
               The restore <strong>replaces everything</strong>: the account, every listen, the
@@ -52,7 +69,7 @@ export function RestoreSection({ pollMs = 1000 }: { pollMs?: number }) {
             </p>
             <DownloadBackup />
           </div>
-          <RestoreForm replacing onFile={setChosen} onCancel={close} onStarted={started} />
+          <RestoreForm replacing onFile={setChosen} onCancel={close} onStarted={onStarted} />
         </FormDialog>
       )}
     </CardPart>

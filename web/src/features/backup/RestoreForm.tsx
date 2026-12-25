@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 
-import { restoreKey } from "../../api/backup";
+import { restoreKey, restoreStarted } from "../../api/backup";
 import { ApiError } from "../../api/errors";
 import { genericFailure } from "../../api/messages";
 import { fieldErrors, problemType } from "../../api/problems";
@@ -11,7 +11,9 @@ import { FormMessage, TextField } from "../../components/form";
 import { Button } from "../../components/ui";
 import { UploadProgress, uploadRefusal, ZipField } from "../../components/upload";
 
-function restoreFailure(error: unknown, admin: boolean): string {
+const HAS_ACCOUNT = "Cassetta has an account now. Restore the backup in Settings › Data.";
+
+function restoreFailure(error: unknown, admin: boolean, replacing: boolean): string {
   switch (problemType(error)) {
     case "backup-too-new":
       return "This backup was made by a newer version of Cassetta. Update Cassetta, then restore it.";
@@ -20,12 +22,13 @@ function restoreFailure(error: unknown, admin: boolean): string {
     case "job-running":
       return "Another upload or job is running. Try again when it ends.";
     case "account-changed":
-      return "The ListenBrainz account changed during the upload. Upload the backup again.";
+      return replacing
+        ? "The ListenBrainz account changed during the upload. Upload the backup again."
+        : HAS_ACCOUNT;
   }
   if (fieldErrors(error).get("") === "backup")
     return "This zip isn't a backup of Cassetta, or it is damaged.";
-  if (error instanceof ApiError && fieldErrors(error).has("confirmReplace"))
-    return "Cassetta has an account now. Restore the backup in Settings › Data.";
+  if (error instanceof ApiError && fieldErrors(error).has("confirmReplace")) return HAS_ACCOUNT;
   return (
     uploadRefusal(error, "a backup's zip as you downloaded it") ?? genericFailure(error, admin)
   );
@@ -58,10 +61,17 @@ export function RestoreForm({
     if (!ready) return;
     const confirm = replacing ? ["confirmReplace"] : [];
     if (anotherUser) confirm.push("confirmUsernameMismatch");
-    void upload.start(file, confirm, (restore) => {
-      client.setQueryData(restoreKey, restore); // RestoreStatus follows it from here
-      onStarted?.();
-    });
+    let started = false;
+    void upload
+      .start(file, confirm, (restore) => {
+        started = true;
+        restoreStarted(client, restore);
+        onStarted?.();
+      })
+      .then(() => {
+        // Without an answer (a lost connection, a cancel at the last moment) it may run all the same.
+        if (!started) void client.invalidateQueries({ queryKey: restoreKey });
+      });
   }
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
@@ -87,7 +97,8 @@ export function RestoreForm({
         </Button>
       </div>
     );
-  else if (error !== null) failure = <FormMessage>{restoreFailure(error, admin)}</FormMessage>;
+  else if (error !== null)
+    failure = <FormMessage>{restoreFailure(error, admin, replacing)}</FormMessage>;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">

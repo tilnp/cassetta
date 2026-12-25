@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import {
   conflict,
+  noRestore,
   problem,
   problemURI,
   restore,
@@ -79,6 +80,79 @@ describe("RestoreSection (Settings › Data)", () => {
     });
     expect(asked).toBe("?confirmReplace=true");
     expect(csrf).toBe("1");
+  });
+
+  it("moves the focus to the progress: the button that opened the dialog is disabled", async () => {
+    server.use(
+      http.post("/api/restore", () => {
+        useRestore(restore());
+        return HttpResponse.json(restore(), { status: 202 });
+      }),
+    );
+    renderAt(DATA);
+    await submit(await open());
+    const bar = await screen.findByRole("progressbar", { name: "Restore progress" });
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toContainElement(bar);
+  });
+
+  it("returns the focus also in a browser that doesn't focus a clicked button (Safari)", async () => {
+    renderAt(DATA);
+    const opener = await screen.findByRole("button", { name: "Restore a backup…" });
+    fireEvent.click(opener);
+    expect(opener).not.toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(opener).toHaveFocus();
+  });
+
+  it("shows a restore that started although its answer was lost", async () => {
+    server.use(
+      http.post("/api/restore", () => {
+        useRestore(restore({ listens: 100 }));
+        return HttpResponse.error();
+      }),
+    );
+    renderAt(DATA);
+    await submit(await open());
+    expect(await screen.findByText("100 of 400 listens")).toBeInTheDocument();
+  });
+
+  it("shows a restore that started just as its upload was canceled", async () => {
+    server.use(
+      http.post("/api/restore", async () => {
+        useRestore(restore({ listens: 100 }));
+        await delay("infinite");
+      }),
+    );
+    renderAt(DATA);
+    const dialog = await open();
+    await submit(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText("100 of 400 listens")).toBeInTheDocument();
+  });
+
+  it("isn't misled by an answer from before the restore started", async () => {
+    let late: () => void = () => undefined;
+    server.use(
+      http.get(
+        "/api/restore",
+        async () => {
+          await new Promise<void>((r) => (late = r));
+          return HttpResponse.json(noRestore);
+        },
+        { once: true },
+      ),
+      http.post("/api/restore", () => {
+        useRestore(restore({ listens: 100 }));
+        return HttpResponse.json(restore({ listens: 100 }), { status: 202 });
+      }),
+    );
+    renderAt(DATA);
+    await submit(await open());
+    await screen.findByText("100 of 400 listens");
+    late();
+    await delay(100);
+    expect(screen.getByText("100 of 400 listens")).toBeInTheDocument();
   });
 
   it("closes without uploading", async () => {

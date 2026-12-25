@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
 import type { Schemas } from "../../api/client";
 import {
   importJob,
+  noRestore,
   problem,
   restore,
   settings,
@@ -16,7 +17,7 @@ import {
 } from "../../test/handlers";
 import { failRefetch, renderAt } from "../../test/render";
 import { server } from "../../test/server";
-import { restoreKey } from "../../api/backup";
+import { restoreKey, useFollowRestore } from "../../api/backup";
 import { SetupGate } from "../setup/SetupGate";
 import { RestoreStatus } from "./RestoreStatus";
 
@@ -24,6 +25,12 @@ const DATA = "/settings/data";
 const section = () => screen.findByRole("region", { name: "Restore" });
 const button = (region: HTMLElement) =>
   within(region).getByRole("button", { name: "Restore a backup…" });
+
+// Follow is what the app's layout does on every page.
+function Follow() {
+  useFollowRestore(10);
+  return null;
+}
 
 describe("RestoreStatus", () => {
   beforeEach(() => {
@@ -74,7 +81,14 @@ describe("RestoreStatus", () => {
         );
       }),
     );
-    renderAt(DATA, <RestoreStatus pollMs={10} />, "admin");
+    renderAt(
+      DATA,
+      <>
+        <Follow />
+        <RestoreStatus />
+      </>,
+      "admin",
+    );
     expect(await screen.findByText(/400 listens restored/)).toHaveTextContent(
       "Dec 24, 2026, 10:01: 400 listens restored from the backup of Dec 20, 2026, 08:00.",
     );
@@ -99,6 +113,38 @@ describe("RestoreStatus", () => {
     expect(button(await section())).toBeEnabled();
   });
 
+  // The server knows a failed restore only until it stops: afterwards it answers with the one its database is from, or none.
+  it.each([
+    ["none", noRestore],
+    [
+      "an earlier one",
+      restore({
+        status: "ok",
+        listens: 7,
+        startedAt: "2026-12-01T10:00:00Z",
+        finishedAt: "2026-12-01T10:01:00Z",
+      }),
+    ],
+  ])("says that a server that stopped interrupted it, which then shows %s", async (_, after) => {
+    useRestore(restore({ listens: 100 }));
+    const { client } = renderAt(
+      DATA,
+      <>
+        <Follow />
+        <RestoreStatus />
+      </>,
+      "admin",
+    );
+    client.setQueryData(["stats", "totals"], { plays: 1 });
+    await screen.findByRole("progressbar", { name: "Restore progress" });
+    useRestore(after);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The server stopped while it ran. Nothing was changed.");
+    expect(client.getQueryData(["stats", "totals"])).toEqual({ plays: 1 });
+    await act(() => client.refetchQueries({ queryKey: restoreKey }));
+    expect(screen.getByRole("alert")).toHaveTextContent("The server stopped while it ran.");
+  });
+
   it("says so when it can't be asked for, and asks again", async () => {
     server.use(http.get("/api/restore", () => problem(500)));
     renderAt(DATA);
@@ -111,7 +157,7 @@ describe("RestoreStatus", () => {
 
   it("keeps showing the progress when one poll fails", async () => {
     useRestore(restore({ listens: 100 }));
-    const { client } = renderAt(DATA, <RestoreStatus pollMs={60_000} />, "admin");
+    const { client } = renderAt(DATA, <RestoreStatus />, "admin");
     await screen.findByRole("progressbar", { name: "Restore progress" });
     server.use(http.get("/api/restore", () => problem(503)));
     await failRefetch(client, restoreKey);
@@ -158,7 +204,8 @@ describe("after a restore", () => {
     const { client } = renderAt(
       DATA,
       <SetupGate>
-        <RestoreStatus pollMs={10} />
+        <Follow />
+        <RestoreStatus />
       </SetupGate>,
       "admin",
     );
@@ -173,6 +220,23 @@ describe("after a restore", () => {
     });
     expect(client.getQueryData(["stats", "totals"])).toBeUndefined();
     expect(client.getQueryData(["session"])).toEqual({ role: "admin" });
+  });
+
+  it("does so on every page, not only where the restore was started", async () => {
+    useSession("admin");
+    useRestore(restore({ status: "ok", listens: 400, finishedAt: "2026-12-24T10:01:00Z" }));
+    const { client } = renderAt("/settings/info");
+    await screen.findByRole("heading", { name: "Info" });
+    client.setQueryData(["stats", "totals"], { plays: 1 });
+    act(() => {
+      client.setQueryData(restoreKey, restore({ listens: 100 }));
+    });
+    await waitFor(
+      () => {
+        expect(client.getQueryData(["stats", "totals"])).toBeUndefined();
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("asks for nothing again when the page opens after it", async () => {

@@ -38,29 +38,31 @@ export function useDialogClose(
 }
 
 // FormDialog is a modal for a short task (docs/design.md, Modals): 640 px, a sheet at the bottom on phones. Focus starts
-// in it and returns to what opened it. keep: something is unsaved, so a click beside it doesn't close it.
+// in it; returnFocus, which never changes, puts it back on what opened it when it closes (Safari doesn't focus a clicked button, so
+// the dialog can't tell). keep: something is unsaved, so a click beside it doesn't close it.
 export function FormDialog({
   title,
   onClose,
   keep,
+  returnFocus,
   children,
 }: {
   title: string;
   onClose: () => void;
   keep: boolean;
+  returnFocus: () => void;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
-    const opener = document.activeElement;
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
     return () => {
       dialog?.close();
-      if (opener instanceof HTMLElement) opener.focus();
+      returnFocus();
     };
-  }, []);
+  }, [returnFocus]);
   useDialogClose(ref, onClose, keep);
   return (
     <dialog
