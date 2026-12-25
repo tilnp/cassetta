@@ -38,4 +38,7 @@ rows the newer schema doesn't expect. `cassetta check` already refuses such a da
 
 An older version doesn't start on the newer database, so its web page can't restore on it either. The way back (M9, ADR-0019): stop, move the database
 aside, start the older version, which then has an empty volume, sign in, and restore the backup on the setup page. It works between versions that both know backups.
-The version before M9 (0.2) has no restore: going back to it still takes the copy of the database file.
+The version before M9 (0.2) can't restore a backup: the way back to the data from before the upgrade is the copy of the database file.
+
+Going back needs neither when no migration happened since the older version: the schema is the same, so it starts on the current database and keeps the current
+data. That is so from 0.3.0 to 0.2.0 (tested with the published 0.2.0 image, also after a restore).
