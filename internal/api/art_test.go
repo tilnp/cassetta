@@ -73,6 +73,28 @@ func TestGetCover(t *testing.T) {
 	}
 }
 
+// RFC 9110 section 5.3: a list sent as several header lines is the same as one line, and an empty one is none.
+func TestGetCoverWithSeveralIfNoneMatchLines(t *testing.T) {
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Art: &fakeArt{cover: caafake.Picture("a", 250)}})
+	etag := getCover(t, h, newReq(t, http.MethodGet, coverPath, nil)).Header().Get("ETag")
+	for _, tc := range []struct {
+		lines []string
+		want  int
+	}{
+		{[]string{`"x"`, etag}, 304},
+		{[]string{etag, `"x", "y"`}, 304},
+		{[]string{`"x"`, `"y"`}, 200},
+		{[]string{""}, 200},
+		{[]string{"", etag}, 304},
+	} {
+		r := newReq(t, http.MethodGet, coverPath, nil)
+		r.Header["If-None-Match"] = tc.lines
+		if rec := getCover(t, h, r); rec.Code != tc.want {
+			t.Errorf("If-None-Match %q: %d, want %d", tc.lines, rec.Code, tc.want)
+		}
+	}
+}
+
 // A client that has the cover gets a 304 without it; another cover has another ETag.
 func TestCoverETag(t *testing.T) {
 	f := &fakeArt{cover: caafake.Picture("a", 250)}
