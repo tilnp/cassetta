@@ -93,7 +93,7 @@ type fixture struct {
 	warmer  *warmer
 }
 
-// warmer counts the warm-ups of the all-time totals; fail makes them fail; at, set before the sync starts, runs at
+// warmer counts the warm-ups; fail makes them fail; at, set before the sync starts, runs at
 // each.
 type warmer struct {
 	calls atomic.Int64
@@ -101,7 +101,7 @@ type warmer struct {
 	at    func()
 }
 
-func (w *warmer) WarmTotals(context.Context) error {
+func (w *warmer) Warm(context.Context) error {
 	w.calls.Add(1)
 	if w.at != nil {
 		w.at()

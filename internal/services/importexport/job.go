@@ -140,19 +140,19 @@ func (s *Service) covers(ctx context.Context, id int64) {
 	}
 }
 
-// warmTimeout bounds the warm-up of the all-time totals after an import.
-const warmTimeout = 30 * time.Second
+// warmTimeout bounds the warm-up after an import: seconds at 1M listens, longer on a small machine.
+const warmTimeout = 2 * time.Minute
 
-// warm fills the result cache with the all-time totals after an import stored listens (ADR-0013), once its outcome
-// is stored, the job lock is free and the next upload is let in, so a cold totals query holds up none of them. Close
+// warm fills the result cache with what is opened first after an import stored listens (ADR-0013, ADR-0033), once its outcome
+// is stored, the job lock is free and the next upload is let in, so a cold read holds up none of them. Close
 // cancels it, and after a shutdown it doesn't start: the cache ends with the process. A failure is logged; the
-// dashboard computes them cold instead.
+// pages compute it cold instead.
 func (s *Service) warm(id int64) {
 	if s.opts.Warmer == nil {
 		return
 	}
-	if err := s.uploads.WhileOpen(warmTimeout, s.opts.Warmer.WarmTotals); err != nil {
-		s.opts.Logger.Warn("warming the all-time totals after the import failed", "job", id, "err", err.Error())
+	if err := s.uploads.WhileOpen(warmTimeout, s.opts.Warmer.Warm); err != nil {
+		s.opts.Logger.Warn("warming the statistics after the import failed", "job", id, "err", err.Error())
 	}
 }
 

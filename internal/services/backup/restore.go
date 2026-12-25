@@ -38,7 +38,7 @@ type RestoreOptions struct {
 	Gate       *uploads.Gate                   // lets one upload in at a time, an import's too; nil: the restore's own
 	FreeSpace  func(dir string) (int64, error) // nil: diskspace.Free
 	OnRestored func()                          // called after each restore that replaced the database
-	Warm       func(ctx context.Context) error // reads the all-time totals into the stats cache afterwards; nil: nothing does
+	Warm       func(ctx context.Context) error // reads the statistics that are opened first into the result cache afterwards; nil: nothing does
 	Now        func() time.Time
 	Logger     *slog.Logger
 }
@@ -200,7 +200,7 @@ func (r *Restorer) Start(ctx context.Context, body io.Reader, c Confirmations) (
 		}()
 		if restored && r.opts.Warm != nil {
 			if err := r.uploads.WhileOpen(warmTimeout, r.opts.Warm); err != nil {
-				r.opts.Logger.Warn("warming the all-time totals after the restore failed", "err", err.Error())
+				r.opts.Logger.Warn("warming the statistics after the restore failed", "err", err.Error())
 			}
 		}
 	}()
@@ -215,8 +215,8 @@ func uploadError(err error) error {
 	return err
 }
 
-// warmTimeout bounds the warm-up of the all-time totals after a restore.
-const warmTimeout = 30 * time.Second
+// warmTimeout bounds the warm-up after a restore.
+const warmTimeout = 2 * time.Minute
 
 // liveUser is the username of the live database's account, "" without one.
 func (r *Restorer) liveUser(ctx context.Context) (string, error) {
