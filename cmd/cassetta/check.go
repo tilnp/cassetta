@@ -37,7 +37,7 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
-	db, err := openCurrent(ctx, cfg.DataDir)
+	db, err := openCurrent(ctx, cfg.DataDir, sqlite.Open)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
 		return 1
@@ -63,15 +63,15 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 	return 1
 }
 
-// openCurrent opens the database for a command that works on an existing one: it never creates or migrates it.
-func openCurrent(ctx context.Context, dataDir string) (*sqlite.DB, error) {
+// openCurrent opens the database with open for a command that works on an existing one: it never creates or migrates it.
+func openCurrent(ctx context.Context, dataDir string, open func(context.Context, string) (*sqlite.DB, error)) (*sqlite.DB, error) {
 	path := filepath.Join(dataDir, dbFile)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil, errors.New("no database in the data directory")
 	} else if err != nil {
 		return nil, err
 	}
-	db, err := sqlite.Open(ctx, path)
+	db, err := open(ctx, path)
 	if err != nil {
 		return nil, err
 	}

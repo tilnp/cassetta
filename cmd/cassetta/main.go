@@ -47,6 +47,7 @@ const (
 const usage = `usage: cassetta <command>
 
 commands:
+  backup         write a backup (a zip file) to standard output, also while the server runs
   check          verify the database's invariants: exit 0 none broken, 1 broken (or the check couldn't run)
   hash-password  read the admin password from standard input and print its argon2id hash for
                  CASSETTA_ADMIN_PASSWORD_HASH (15 to 1,024 characters; asked twice on a terminal)
@@ -67,6 +68,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	switch args[0] {
+	case "backup":
+		return backupCmd(args[1:], stdout, stderr)
 	case "check":
 		return checkCmd(args[1:], stdout, stderr)
 	case "hash-password":
