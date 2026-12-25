@@ -109,6 +109,8 @@ export default defineConfig({
         CASSETTA_LOG_LEVEL: "warn",
         CASSETTA_E2E_LB_BASE_URL: lbBaseURL,
         CASSETTA_E2E_CAA_BASE_URL: caaBaseURL,
+        // WebKit can stall on the first page with Cross-Origin-Opener-Policy (ADR-0023, until #134 is done).
+        ...(browser.name === "webkit" ? { CASSETTA_E2E_NO_COOP: "true" } : {}),
       }),
     },
   ],

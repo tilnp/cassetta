@@ -86,6 +86,9 @@ Safari, and installs both when they are missing. For one of them alone:
 make e2e-bin && (cd e2e && E2E_BROWSER=firefox npx playwright test)
 ```
 
+In WebKit the test server leaves out the `Cross-Origin-Opener-Policy` header, because a WebKit bug makes some page loads stall on it
+([#134](https://github.com/tilnp/cassetta/issues/134)). The released app always sends it.
+
 The test servers listen on free ports. `E2E_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` fix them, for example to look at a running test instance.
 
 ## The benchmarks
