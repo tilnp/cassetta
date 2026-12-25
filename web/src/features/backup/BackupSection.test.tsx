@@ -2,7 +2,14 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
-import { problem, useSession, useSettings, useSetup, useSyncs } from "../../test/handlers";
+import {
+  problem,
+  useRestore,
+  useSession,
+  useSettings,
+  useSetup,
+  useSyncs,
+} from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -27,6 +34,7 @@ describe("BackupSection (Settings › Data)", () => {
     useSetup(true);
     useSettings();
     useSyncs();
+    useRestore();
   });
   afterEach(() => {
     vi.restoreAllMocks();

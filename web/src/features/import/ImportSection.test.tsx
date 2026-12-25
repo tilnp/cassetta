@@ -7,6 +7,7 @@ import {
   conflict,
   importJob,
   problem,
+  useRestore,
   useSession,
   useSettings,
   useSetup,
@@ -43,6 +44,7 @@ describe("ImportSection (Settings › Data)", () => {
     useSetup(true);
     useSettings();
     useSyncs();
+    useRestore();
   });
 
   it("is the settings' Data page, its index marking Data", async () => {

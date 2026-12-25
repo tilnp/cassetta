@@ -4,7 +4,15 @@ import { http, HttpResponse } from "msw";
 import { useLocation } from "react-router";
 
 import { AppRoutes } from "./AppRoutes";
-import { importJob, useSession, useSettings, useSetup, useSyncs, useTotals } from "./test/handlers";
+import {
+  importJob,
+  useRestore,
+  useSession,
+  useSettings,
+  useSetup,
+  useSyncs,
+  useTotals,
+} from "./test/handlers";
 import { renderAt } from "./test/render";
 import { server } from "./test/server";
 
@@ -40,6 +48,7 @@ describe("routes", () => {
   ])("%s redirects to %s", async (path, target) => {
     useSettings();
     useSyncs();
+    useRestore();
     server.use(
       http.get("/api/imports/7", () => HttpResponse.json(importJob({ status: "running" }))),
     );
