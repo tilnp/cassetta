@@ -198,6 +198,21 @@ The crafted export now names another cover in each of its 413,505 listens. The q
 (`INDEXED BY listens_stats`): with the statistics of `ANALYZE`, SQLite chose one without the release, and the whole
 computation took 3.5 s instead of 2.1 s.
 
+## M9 measurements (2026-12-25)
+
+`make bench` on the development machine: the same 1M listens, a database of 542 MB, backed up and restored over itself (ADR-0019).
+
+| At 1M listens | Measured | Bound |
+|---|---|---|
+| a backup, 89 MB as a zip | 8 to 14 s | 1 h |
+| a restore, the upload included | 1 min 52 s to 2 min 9 s | |
+| of it, the swap: how long the writer is held | 1.9 s | 30 s |
+| peak Go heap, a backup / a restore | 4 / 6 MiB | 64 MiB |
+| disk a restore uses besides the live database | 1.64 GB, 3.0 times its size | what it makes sure is free |
+| free disk it asks for before it starts | 2.07 GB, 3.8 times its size | |
+
+30 s is how long a sign-out or a saved setting waits for the writer (ADR-0015).
+
 ## Consequences
 
 - Stats are always consistent with edits; the cache is invalidated by every stats-changing write (generation bump),

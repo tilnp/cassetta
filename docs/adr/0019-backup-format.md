@@ -100,6 +100,7 @@ None is made when there is no account. Its name doesn't start with `cassetta.db`
 
 **Disk space.** At its peak a restore needs about four times the database's size, three times on top of the live database: the fresh database, the safety
 copy, and the write-ahead log, which holds the whole new database until it is checkpointed. When there is too little, the restore is refused
-(`not-enough-space`) before anything is changed.
+(`not-enough-space`) before anything is changed. The size of the fresh database is estimated from the backup, on the safe side, so a restore asks for
+up to about four times the database's size to be free (measured: 3.8 times asked for, 3.0 used, ADR-0013).
 
 **No `cassetta restore`.** An older version doesn't start on a newer database (ADR-0029), but it starts on an empty volume, and its setup page restores.
