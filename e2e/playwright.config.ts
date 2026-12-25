@@ -22,13 +22,15 @@ function serverEnv(own: Record<string, string>): Record<string, string> {
 }
 process.env["E2E_DATA_DIR"] ??= mkdtempSync(join(tmpdir(), "cassetta-e2e-"));
 const dataDir = process.env["E2E_DATA_DIR"];
-// The server's and the fake ListenBrainz's (`cassetta-e2e fake-lb`, an e2e build only; the server syncs with it,
-// never with LB) ports: E2E_PORT and E2E_LB_PORT, else free ones picked once per run (workers inherit them too).
-const { port, lbPort } = e2ePorts(process.env);
+// The ports of the server, the fake ListenBrainz and the fake Cover Art Archive (`cassetta-e2e fake-lb` and `fake-caa`, an
+// e2e build only; the server syncs with the one and gets covers from the other, never from the real ones): E2E_PORT,
+// E2E_LB_PORT and E2E_CAA_PORT, else free ones picked once per run (workers inherit them too).
+const { port, lbPort, caaPort } = e2ePorts(process.env);
 // The browser every project runs in (E2E_BROWSER), and its preset.
 const browser = e2eBrowser(process.env);
 const baseURL = `http://127.0.0.1:${port}`;
 const lbBaseURL = `http://127.0.0.1:${lbPort}`;
+export const caaBaseURL = `http://127.0.0.1:${caaPort}`;
 export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
 
 // Test-only admin credentials (ADR-0015): the hash (cheapest accepted argon2id parameters) of this password.
@@ -78,6 +80,15 @@ export default defineConfig({
       env: serverEnv({ CASSETTA_E2E_FAKE_LB_ADDR: `127.0.0.1:${lbPort}` }),
     },
     {
+      command: "../bin/cassetta-e2e fake-caa",
+      url: `${caaBaseURL}/e2e/requests`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+      stdout: "ignore",
+      stderr: "pipe",
+      env: serverEnv({ CASSETTA_E2E_FAKE_CAA_ADDR: `127.0.0.1:${caaPort}` }),
+    },
+    {
       command: "../bin/cassetta-e2e serve",
       url: `${baseURL}/readyz`,
       reuseExistingServer: false,
@@ -91,6 +102,7 @@ export default defineConfig({
         CASSETTA_SECURE_COOKIES: "false",
         CASSETTA_LOG_LEVEL: "warn",
         CASSETTA_E2E_LB_BASE_URL: lbBaseURL,
+        CASSETTA_E2E_CAA_BASE_URL: caaBaseURL,
       }),
     },
   ],

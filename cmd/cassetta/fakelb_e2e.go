@@ -3,17 +3,13 @@
 package main
 
 import (
-	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
 	"io"
-	"net"
-	"net/http"
 	"os"
-	"os/signal"
-	"syscall"
-	"time"
+	"strconv"
 
+	"github.com/tilnp/cassetta/internal/domain/listen"
 	"github.com/tilnp/cassetta/internal/lbfake"
 )
 
@@ -37,31 +33,16 @@ func fakeLB(_ []string, _, stderr io.Writer) int {
 	fake := lbfake.New()
 	fake.AddUser(fakeLBUser)
 	for i := range fakeLBListens {
-		fake.Add(fakeLBUser, lbfake.Listen(1_700_000_000+int64(i)*300, fmt.Sprintf("e2e-msid-%d", i), "E2E Artist",
-			fmt.Sprintf("Song %d", i+1)))
+		fake.Add(fakeLBUser, lbfake.ListenJSON(listen.Raw{ // as lbExport in e2e/tests/zip.ts
+			ListenedAt:    json.Number(strconv.FormatInt(1_700_000_000+int64(i)*300, 10)),
+			RecordingMSID: fmt.Sprintf("e2e-msid-%d", i), ArtistName: "E2E Artist", TrackName: fmt.Sprintf("Song %d", i+1),
+			ReleaseName: "E2E Album",
+			Mapping: listen.Mapping{
+				RecordingMBID:  fmt.Sprintf("eeeeeeee-0000-4000-8000-%012d", i+1),
+				ReleaseMBID:    fakeCAARelease,
+				CAAReleaseMBID: fakeCAARelease,
+			},
+		}))
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
-	var lc net.ListenConfig
-	ln, err := lc.Listen(ctx, "tcp", addr)
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "fake-lb: %v\n", err)
-		return 1
-	}
-	srv := &http.Server{Handler: fake, ReadHeaderTimeout: 5 * time.Second}
-	done := make(chan error, 1)
-	go func() { done <- srv.Serve(ln) }()
-	_, _ = fmt.Fprintf(stderr, "fake-lb listening on %s\n", ln.Addr())
-	select {
-	case <-ctx.Done():
-	case err := <-done:
-		_, _ = fmt.Fprintf(stderr, "fake-lb: %v\n", err)
-		return 1
-	}
-	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(sctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return 1
-	}
-	return 0
+	return serveFake("fake-lb", addr, fake, stderr)
 }

@@ -60,6 +60,9 @@ export function zip(entries: [string, string][]): Buffer {
   return Buffer.concat([...locals, dir, end]);
 }
 
+// coverRelease is the release whose cover the listens name: the fake Cover Art Archive has every release's.
+const coverRelease = "eeeeeeee-0000-4000-8000-00000000caa1";
+
 // lbExport is a ListenBrainz export of user with the fake ListenBrainz's listens (cmd/cassetta/fakelb_e2e.go): the
 // same identities, so a later sync finds nothing new.
 export function lbExport(user: string): Buffer {
@@ -70,7 +73,13 @@ export function lbExport(user: string): Buffer {
       track_metadata: {
         artist_name: "E2E Artist",
         track_name: `Song ${String(i + 1)}`,
+        release_name: "E2E Album",
         additional_info: {},
+        mbid_mapping: {
+          recording_mbid: `eeeeeeee-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+          release_mbid: coverRelease,
+          caa_release_mbid: coverRelease,
+        },
       },
     }),
   );

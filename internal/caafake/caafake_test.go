@@ -171,3 +171,24 @@ func TestHoldKeepsPicturesBack(t *testing.T) {
 		t.Fatalf("after the release: %d", code)
 	}
 }
+
+// While it is down, every request for a cover is a 503 that says when to try again; queued answers keep their place.
+func TestDown(t *testing.T) {
+	f, url := serve(t)
+	f.AddCover(mbidA)
+	f.Enqueue(caafake.Response{Status: http.StatusTeapot})
+	f.SetDown(true)
+	a, _, err := get(t, url+"/release/"+mbidA+"/front-250", true)
+	if err != nil || a.StatusCode != http.StatusServiceUnavailable || a.Header.Get("Retry-After") != "1" {
+		t.Fatalf("down: %d %v %v", a.StatusCode, a.Header, err)
+	}
+	f.SetDown(false)
+	for _, want := range []int{http.StatusTeapot, http.StatusOK} {
+		if a, _, err := get(t, url+"/release/"+mbidA+"/front-250", true); err != nil || a.StatusCode != want {
+			t.Fatalf("up again: %d %v, want %d", a.StatusCode, err, want)
+		}
+	}
+	if n := f.Fronts(); n != 3 {
+		t.Errorf("%d requests logged, want 3", n)
+	}
+}

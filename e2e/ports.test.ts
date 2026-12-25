@@ -26,43 +26,49 @@ function close(s: Server): Promise<void> {
   return new Promise((resolve) => s.close(() => resolve()));
 }
 
-// Another gate run (or anything else) holds the old fixed ports: a run picks two other ports, both free.
-test("without E2E_PORT and E2E_LB_PORT, two free ports are picked and kept in the environment", async () => {
+// Another gate run (or anything else) holds the old fixed ports: a run picks other ports, all free.
+test("without E2E_PORT, E2E_LB_PORT and E2E_CAA_PORT, free ports are picked and kept in the environment", async () => {
   const held = await Promise.all([hold(18080), hold(18081)]);
   try {
     const env: NodeJS.ProcessEnv = {};
-    const { port, lbPort } = e2ePorts(env);
-    assert.notEqual(port, lbPort);
-    for (const p of [port, lbPort]) {
+    const { port, lbPort, caaPort } = e2ePorts(env);
+    assert.equal(new Set([port, lbPort, caaPort]).size, 3);
+    for (const p of [port, lbPort, caaPort]) {
       assert.match(p, /^[1-9][0-9]*$/);
       assert.ok(!["18080", "18081"].includes(p), `picked a held port: ${p}`);
       await close(await listen(Number(p))); // free
     }
     // Playwright's workers load the config again with the environment they inherit: they get the same ports.
-    assert.deepEqual([env["E2E_PORT"], env["E2E_LB_PORT"]], [port, lbPort]);
-    assert.deepEqual(e2ePorts(env), { port, lbPort });
+    assert.deepEqual(
+      [env["E2E_PORT"], env["E2E_LB_PORT"], env["E2E_CAA_PORT"]],
+      [port, lbPort, caaPort],
+    );
+    assert.deepEqual(e2ePorts(env), { port, lbPort, caaPort });
   } finally {
     await Promise.all(held.map((s) => s && close(s)));
   }
 });
 
 test("set ports are kept", () => {
-  const env: NodeJS.ProcessEnv = { E2E_PORT: "18090", E2E_LB_PORT: "18091" };
-  assert.deepEqual(e2ePorts(env), { port: "18090", lbPort: "18091" });
-  assert.deepEqual(env, { E2E_PORT: "18090", E2E_LB_PORT: "18091" });
+  const set = { E2E_PORT: "18090", E2E_LB_PORT: "18091", E2E_CAA_PORT: "18092" };
+  const env: NodeJS.ProcessEnv = { ...set };
+  assert.deepEqual(e2ePorts(env), { port: "18090", lbPort: "18091", caaPort: "18092" });
+  assert.deepEqual(env, set);
 });
 
-test("one set port is kept, the other picked and different", () => {
-  for (const name of ["E2E_PORT", "E2E_LB_PORT"]) {
-    const env: NodeJS.ProcessEnv = { [name]: "18090" };
-    const { port, lbPort } = e2ePorts(env);
-    assert.equal(name === "E2E_PORT" ? port : lbPort, "18090");
-    assert.notEqual(port, lbPort);
+test("one set port is kept, the others picked and different", () => {
+  for (const [name, key] of [
+    ["E2E_PORT", "port"],
+    ["E2E_LB_PORT", "lbPort"],
+    ["E2E_CAA_PORT", "caaPort"],
+  ] as const) {
+    const ports = e2ePorts({ [name]: "18090" });
+    assert.equal(ports[key], "18090");
+    assert.equal(new Set(Object.values(ports)).size, 3);
   }
 });
 
 test("an empty value counts as unset", () => {
-  const { port, lbPort } = e2ePorts({ E2E_PORT: "", E2E_LB_PORT: "" });
-  assert.match(port, /^[1-9][0-9]*$/);
-  assert.match(lbPort, /^[1-9][0-9]*$/);
+  const ports = e2ePorts({ E2E_PORT: "", E2E_LB_PORT: "", E2E_CAA_PORT: "" });
+  for (const p of Object.values(ports)) assert.match(p, /^[1-9][0-9]*$/);
 });

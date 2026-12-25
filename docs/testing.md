@@ -86,7 +86,7 @@ Safari, and installs both when they are missing. For one of them alone:
 make e2e-bin && (cd e2e && E2E_BROWSER=firefox npx playwright test)
 ```
 
-The test servers listen on free ports. `E2E_PORT` and `E2E_LB_PORT` fix them, for example to look at a running test instance.
+The test servers listen on free ports. `E2E_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` fix them, for example to look at a running test instance.
 
 ## The benchmarks
 

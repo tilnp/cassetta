@@ -90,7 +90,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
-// extraCommands are the commands of a special build: an e2e build adds fake-lb (ADR-0020); the default build none.
+// extraCommands are the commands of a special build: an e2e build adds fake-lb and fake-caa (ADR-0020); the default build none.
 var extraCommands = map[string]func(args []string, stdout, stderr io.Writer) int{}
 
 // serve runs the server until SIGTERM or SIGINT, then shuts down gracefully (exit 0), also while it still starts.

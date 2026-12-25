@@ -8,10 +8,12 @@ import (
 	"testing"
 )
 
-// ADR-0020: the default build has no fake ListenBrainz.
-func TestTheDefaultBuildHasNoFakeLB(t *testing.T) {
-	var stderr strings.Builder
-	if code := run([]string{"fake-lb"}, io.Discard, &stderr); code != 2 || !strings.Contains(stderr.String(), "unknown command") {
-		t.Fatalf("fake-lb: exit %d, %s", code, stderr.String())
+// ADR-0020: the default build has no fake ListenBrainz and no fake Cover Art Archive.
+func TestTheDefaultBuildHasNoFakes(t *testing.T) {
+	for _, name := range []string{"fake-lb", "fake-caa"} {
+		var stderr strings.Builder
+		if code := run([]string{name}, io.Discard, &stderr); code != 2 || !strings.Contains(stderr.String(), "unknown command") {
+			t.Errorf("%s: exit %d, %s", name, code, stderr.String())
+		}
 	}
 }

@@ -69,7 +69,7 @@ web/                       React app (Vite): src/api (openapi-fetch client over 
                            from the spec; a test fails while they are stale), src/components, src/features/*, src/state
                            embed.go: Go package embedding the built bundle (web/dist) for cmd/cassetta
 e2e/                       Playwright + axe tests (own package.json) against bin/cassetta-e2e, beside the fake
-                           ListenBrainz (`cassetta-e2e fake-lb`); a fake Cover Art Archive joins in M12
+                           ListenBrainz and Cover Art Archive (`cassetta-e2e fake-lb`, `fake-caa`)
 docs/                      this page, usage.md, deploy.md, releasing.md, schema.md, api/openapi.yaml, adr/, history/, images/, TODO.md
 tools/go.mod               pinned Go tools (golangci-lint, govulncheck, oapi-codegen, sqlc); tools/actionlint/go.mod: actionlint
 scripts/                   docker-test.sh (checks an image) and release.sh (the steps of a release)
@@ -278,7 +278,7 @@ cancellation while the client is still there stays a 500.
   scheduler and interrupts a running sync before the database closes. `/readyz` says nothing about
   ListenBrainz or the syncs (ADR-0021).
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
-  base URLs can point at the fake servers and that has `fake-lb`, the fake ListenBrainz server (ADR-0020).
+  base URLs can point at the fake servers and that has the fake servers, `fake-lb` and `fake-caa` (ADR-0020).
 - Docker (`Dockerfile`): a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the
   runtime image is `distroless/static-debian13:nonroot` (UID 65532) with `/data` owned by that user, a
   `HEALTHCHECK` running `cassetta healthcheck`, and `serve` as the default command. `make docker-test` checks it. A release builds it for amd64 and arm64

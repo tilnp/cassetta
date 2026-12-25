@@ -38,6 +38,7 @@ type Server struct {
 	mu       sync.Mutex
 	covers   map[string]bool
 	all      bool // every release has a cover
+	down     bool // every request for a cover is a 503
 	queue    []Response
 	requests []Request
 	held     chan struct{} // not nil: pictures wait until it is closed
@@ -75,6 +76,13 @@ func (s *Server) CoverEverything() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.all = true
+}
+
+// SetDown takes the archive down (every request for a cover is a 503 with Retry-After: 1) or brings it back.
+func (s *Server) SetDown(down bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.down = down
 }
 
 // Enqueue queues answers for the next requests for a cover, in order, before the fake answers normally again.
@@ -138,12 +146,16 @@ func (s *Server) front(w http.ResponseWriter, r *http.Request) {
 	s.log(r, mbid, size)
 	s.mu.Lock()
 	var queued *Response
-	if len(s.queue) > 0 {
+	down := s.down
+	if !down && len(s.queue) > 0 {
 		queued, s.queue = &s.queue[0], s.queue[1:]
 	}
 	known := s.all || s.covers[mbid]
 	s.mu.Unlock()
 	switch {
+	case down:
+		w.Header().Set("Retry-After", "1")
+		http.Error(w, "503 Service Unavailable", http.StatusServiceUnavailable)
 	case queued != nil:
 		queued.write(w)
 	case size == 0 || !known:
