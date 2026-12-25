@@ -1,0 +1,90 @@
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+
+import { CloseIcon } from "./icons";
+
+// useDialogClose closes a modal on Esc (the dialog's cancel) and on a click on the scrim. The content fills the dialog,
+// so a click on the dialog itself is on the scrim; so must its press be: a drag from the content to the scrim
+// (selecting a name) ends in a click on the dialog too. The second click of a double click on what opened it
+// (detail 2) lands on the scrim of the dialog the first one opened, and closes nothing. keep: only Esc closes it.
+export function useDialogClose(
+  ref: RefObject<HTMLDialogElement | null>,
+  onClose: () => void,
+  keep = false,
+) {
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    const cancel = (e: Event) => {
+      if (e.target !== dialog) return; // a file field's cancel bubbles
+      e.preventDefault();
+      onClose();
+    };
+    let pressed: EventTarget | null = null;
+    const press = (e: MouseEvent) => {
+      pressed = e.target;
+    };
+    const click = (e: MouseEvent) => {
+      if (!keep && e.target === dialog && pressed === dialog && e.detail < 2) onClose();
+    };
+    dialog.addEventListener("cancel", cancel);
+    dialog.addEventListener("mousedown", press);
+    dialog.addEventListener("click", click);
+    return () => {
+      dialog.removeEventListener("cancel", cancel);
+      dialog.removeEventListener("mousedown", press);
+      dialog.removeEventListener("click", click);
+    };
+  }, [ref, onClose, keep]);
+}
+
+// FormDialog is a modal for a short task (docs/design.md, Modals): 640 px, a sheet at the bottom on phones. Focus starts
+// in it and returns to what opened it. keep: something is unsaved, so a click beside it doesn't close it.
+export function FormDialog({
+  title,
+  onClose,
+  keep,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  keep: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const opener = document.activeElement;
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => {
+      dialog?.close();
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, []);
+  useDialogClose(ref, onClose, keep);
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={id}
+      className="bg-surface text-fg shadow-float m-0 mt-auto max-h-[90dvh] w-full max-w-none rounded-t-xl p-0 open:flex md:m-auto md:max-h-[calc(100dvh-4rem)] md:w-160 md:rounded-xl"
+    >
+      <div className="flex min-h-0 w-full flex-col">
+        <div className="border-border flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3">
+          <h2 id={id} className="text-[0.9375rem] leading-5 font-semibold">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            title="Close"
+            onClick={onClose}
+            className="text-muted hover:bg-surface-2 hover:text-fg -mr-2 grid size-8 place-items-center rounded-md pointer-coarse:size-10"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+      </div>
+    </dialog>
+  );
+}

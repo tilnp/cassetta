@@ -187,7 +187,7 @@ describe("ImportSection (Settings › Data)", () => {
     [problem(400, {}, { errors: [{ path: "", rule: "read" }] }), "The upload broke off."],
     [problem(413), "The file is over 1 GiB, the upload limit."],
     [problem(415), "This isn't a zip archive."],
-    [conflict("job-running"), "Another upload, import or sync is running. Try again when it ends."],
+    [conflict("job-running"), "Another upload or job is running. Try again when it ends."],
     [conflict("setup-required"), "Cassetta has no ListenBrainz account yet."],
     [
       conflict("account-changed"),
