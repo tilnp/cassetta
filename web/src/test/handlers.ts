@@ -12,8 +12,11 @@ export function problem(status: number, headers: Record<string, string> = {}, ex
 
 // conflict is a 409 of a problem type of its own (docs/api/problems.md).
 export function conflict(type: string) {
-  const base = "https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#";
-  return problem(409, {}, { type: base + type });
+  return problem(409, {}, { type: problemURI(type) });
+}
+
+export function problemURI(type: string) {
+  return `https://github.com/tilnp/cassetta/blob/main/docs/api/problems.md#${type}`;
 }
 
 export function useSession(role: Schemas["Session"]["role"]) {
@@ -201,4 +204,28 @@ export function importJob(over: Partial<Schemas["ImportJob"]> = {}): Schemas["Im
     finishedAt: null,
     ...over,
   };
+}
+
+export function restore(over: Partial<Schemas["Restore"]> = {}): Schemas["Restore"] {
+  return {
+    status: "running",
+    total: 400,
+    listens: 0,
+    backupTime: "2026-12-20T08:00:00Z",
+    startedAt: "2026-12-24T10:00:00Z",
+    finishedAt: null,
+    error: null,
+    ...over,
+  };
+}
+
+export const noRestore = restore({
+  status: "none",
+  total: 0,
+  backupTime: null,
+  startedAt: null,
+});
+
+export function useRestore(over: Schemas["Restore"] = noRestore) {
+  server.use(http.get("/api/restore", () => HttpResponse.json(over)));
 }

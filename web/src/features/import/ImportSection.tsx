@@ -2,7 +2,6 @@ import { useState, type ReactNode, type SubmitEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { ApiError } from "../../api/errors";
 import { useImportJob } from "../../api/imports";
 import { genericFailure } from "../../api/messages";
 import { useIsAdmin } from "../../api/session";
@@ -10,9 +9,9 @@ import { fieldErrors, problemType } from "../../api/problems";
 import { useZipUpload } from "../../api/upload";
 import { FormMessage } from "../../components/form";
 import { Button, CardPart } from "../../components/ui";
-import { Progress, UploadProgress, ZipField } from "../../components/upload";
+import { Progress, UploadProgress, uploadRefusal, ZipField } from "../../components/upload";
 import { ErrorView } from "../../components/ViewState";
-import { formatCount, formatWait } from "../../format";
+import { formatCount } from "../../format";
 import { SetupFirst } from "../setup/SetupFirst";
 
 type Job = Schemas["ImportJob"];
@@ -42,37 +41,19 @@ function isMismatch(error: unknown): boolean {
 }
 
 function uploadFailure(error: unknown, admin: boolean): ReactNode {
-  if (!(error instanceof ApiError)) return genericFailure(error, admin);
-  switch (error.status) {
-    case 400: {
-      const rule = fieldErrors(error).get("");
-      if (rule === "zip")
-        return "This isn't a zip archive. Upload the export zip as ListenBrainz gave it.";
-      if (rule === "archive") return "The zip is damaged, truncated or unsupported.";
-      if (rule === "export")
-        return "This zip isn't a ListenBrainz export (it has no user.json naming a user).";
-      if (rule === "read") return "The upload broke off. Try again.";
-      break;
-    }
-    case 409: {
-      const type = problemType(error);
-      if (type === "job-running")
-        return "Another upload, import or sync is running. Try again when it ends.";
-      if (type === "setup-required") return <SetupFirst />;
-      if (type === "account-changed")
-        return "The ListenBrainz account changed during the upload. Upload the export again.";
-      break;
-    }
-    case 413:
-      return "The file is over 1 GiB, the upload limit.";
-    case 415:
-      return "This isn't a zip archive. Upload the export zip as ListenBrainz gave it.";
-    case 429:
-      return error.retryAfter === undefined
-        ? "Too many uploads. Try again later."
-        : `Too many uploads. Try again in ${formatWait(error.retryAfter)}.`;
+  switch (problemType(error)) {
+    case "job-running":
+      return "Another upload or job is running. Try again when it ends.";
+    case "setup-required":
+      return <SetupFirst />;
+    case "account-changed":
+      return "The ListenBrainz account changed during the upload. Upload the export again.";
   }
-  return genericFailure(error, admin);
+  if (fieldErrors(error).get("") === "export")
+    return "This zip isn't a ListenBrainz export (it has no user.json naming a user).";
+  return (
+    uploadRefusal(error, "the export zip as ListenBrainz gave it") ?? genericFailure(error, admin)
+  );
 }
 
 function JobView({ job }: { job: Job }) {

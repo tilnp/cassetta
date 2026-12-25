@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
+import { useDialogClose } from "../../components/Dialog";
 import { CloseIcon } from "../../components/icons";
 import { QueryView } from "../../components/ViewState";
 import { timeframeLabel, type Timeframe } from "../../timeframes";
@@ -115,33 +116,7 @@ function TopDialog({
     };
   }, [kind]);
 
-  // Esc (the dialog's cancel) and a click on the scrim close it through the address. The content fills the dialog,
-  // so a click on the dialog itself is on the scrim; so must its press be: a drag from the content to the scrim
-  // (selecting a name) ends in a click on the dialog too. The second click of a double click on Show more
-  // (detail 2) lands on the scrim of the dialog the first one opened, and closes nothing.
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    const cancel = (e: Event) => {
-      e.preventDefault();
-      onClose();
-    };
-    let pressed: EventTarget | null = null;
-    const press = (e: MouseEvent) => {
-      pressed = e.target;
-    };
-    const click = (e: MouseEvent) => {
-      if (e.target === dialog && pressed === dialog && e.detail < 2) onClose();
-    };
-    dialog.addEventListener("cancel", cancel);
-    dialog.addEventListener("mousedown", press);
-    dialog.addEventListener("click", click);
-    return () => {
-      dialog.removeEventListener("cancel", cancel);
-      dialog.removeEventListener("mousedown", press);
-      dialog.removeEventListener("click", click);
-    };
-  }, [onClose]);
+  useDialogClose(ref, onClose); // through the address
 
   return (
     // From 1024 px the dialog is as wide as its columns (--top-width, index.css: each 0.2832 × the overview's content,
