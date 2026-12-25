@@ -8,7 +8,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
   <img src="docs/images/overview-light.png" alt="The overview: total plays, listening time and streaks, a year's activity as a heatmap, and the top artists, albums and tracks">
 </picture>
 
-> **Status: released, and young.** What is listed below works and is tested. Until 1.0.0 a new minor version, such as 0.2, may break something;
+> **Status: released, and young.** What is listed below works and is tested. Until 1.0.0 a new minor version, such as 0.3, may break something;
 > the [changelog](CHANGELOG.md) says what.
 
 ## What it does
@@ -41,7 +41,7 @@ This runs Cassetta on your own computer, to try it. You need Docker, on an amd64
 1. Choose an admin password of at least 15 characters and make its hash. The command asks for the password twice:
 
    ```bash
-   docker run --rm -it ghcr.io/tilnp/cassetta:0.2 hash-password
+   docker run --rm -it ghcr.io/tilnp/cassetta:0.3 hash-password
    ```
 
 2. Create the file `cassetta.env` with the line it printed after the `=`, and [your timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones):
@@ -55,7 +55,7 @@ This runs Cassetta on your own computer, to try it. You need Docker, on an amd64
 
    ```bash
    docker run -d --name cassetta -p 127.0.0.1:8080:8080 -v cassetta-data:/data --env-file cassetta.env \
-     ghcr.io/tilnp/cassetta:0.2
+     ghcr.io/tilnp/cassetta:0.3
    ```
 
 4. **Before you sign in: without HTTPS this works only at `http://localhost:8080`, in Chrome or Firefox.** In Safari, or at any other

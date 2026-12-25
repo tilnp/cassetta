@@ -5,17 +5,28 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
-Backups, made while Cassetta runs.
+## [0.3.0] - 2026-12-25
+
+Backups, made while Cassetta runs, and restoring them.
+
+**Before you upgrade:**
+
+- **Copy the database first** ([how](docs/deploy.md#upgrading)). 0.2 and older can't restore a backup, so the copy is what puts your data from before the
+  upgrade [back on them](docs/deploy.md#going-back-to-an-older-version).
+- **From 0.2 the database isn't migrated:** 0.3.0 uses the same schema, so 0.2.0 also starts on a database that 0.3.0 has used. From 0.1 it is migrated, and
+  [the notes for 0.2.0](CHANGELOG.md#020---2026-12-25) apply too.
+- **Change the image's tag** to `0.3`, in your `docker` commands or in `compose.yaml`. The tag `0.2` stays with the old version.
 
 ### Added
 
 - **Backups:** Settings › Data › Download a backup, or `docker exec cassetta /cassetta backup > cassetta-backup.zip`, also
   [every night](docs/deploy.md#a-backup-every-night). It holds your listens, settings and sync history, but no password and no session. Keep it private.
-- **Restoring:** in Settings › Data, or on the setup page of an empty installation. It replaces everything, and only once the whole backup has been checked. The
-  replaced database stays on the volume as `before-restore.db`, so that a restore can be [undone](docs/deploy.md#undoing-a-restore).
-  - **Disk space:** a restore needs up to four times the database's size free, or it is refused ([more](docs/deploy.md#restoring-a-backup)).
-- A backup is also a way [back to an older version](docs/deploy.md#going-back-to-an-older-version), as long as that is this one or newer. Going back to
-  0.2 still needs a copy of the database.
+- **Restoring:** in Settings › Data, or on the setup page of an empty installation. It replaces everything, and only once the whole backup has been checked.
+  - **Safety copy:** the replaced database stays on the volume as `before-restore.db`, so that a restore can be [undone](docs/deploy.md#undoing-a-restore).
+  - **Disk space:** a restore needs up to four times the database's size free, or it is refused ([more](docs/deploy.md#restoring-a-backup)). Afterwards the safety
+    copy stays, until you delete it or the next restore replaces it.
+  - **Syncs:** one that starts right after a restore uses the restored account, not the one from before.
+- From this version on, a backup is also a way [back to an older version](docs/deploy.md#going-back-to-an-older-version), down to 0.3.
 
 ### Changed
 
@@ -65,6 +76,7 @@ The first release.
 - One Docker image for amd64 and arm64, with health checks and `cassetta check` for the database.
 - Guides for [using](docs/usage.md) and [running](docs/deploy.md) Cassetta.
 
-[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.2.0...main
+[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.3.0...main
+[0.3.0]: https://github.com/tilnp/cassetta/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tilnp/cassetta/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tilnp/cassetta/releases/tag/v0.1.0
