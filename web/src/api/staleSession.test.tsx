@@ -7,6 +7,7 @@ import {
   problem,
   useCharts,
   useHeatmap,
+  useRestore,
   useSession,
   useSettings,
   useSetup,
@@ -89,6 +90,7 @@ describe("a session check that fails", () => {
   it("keeps an admin page and what was typed", async () => {
     useSession("admin");
     useSetup(false);
+    useRestore();
     const { client } = renderAt("/setup");
     await userEvent.type(await screen.findByLabelText("ListenBrainz username"), "listener");
     await failCheck(client);
