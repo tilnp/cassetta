@@ -5,6 +5,15 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+**Before you upgrade from 0.3:**
+
+- **The database isn't migrated:** 0.3 also starts on a database that this version has used, and keeps the current data
+  ([how to go back](docs/deploy.md#going-back-to-an-older-version)).
+- **0.3 can't restore a backup made by this version.** To go back to the data from before the upgrade, [copy the database first](docs/deploy.md#upgrading), or keep a
+  backup made by 0.3. This version restores backups made by 0.3.
+- **Guests and Rewind:** what guests may open in Rewind is a new setting, in Settings › Guest access. After the upgrade it follows the calendar periods you allow guests now:
+  if the year or the month is on, guests may open that Rewind, 5 years or 12 months back.
+
 ## [0.3.0] - 2026-12-25
 
 Backups, made while Cassetta runs, and restoring them.

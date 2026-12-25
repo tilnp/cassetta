@@ -33,7 +33,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge; tracking in GitHub issues; a draft PR to show CI green) |
 | [0027](0027-search.md) | Search | Accepted |
 | [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted (amended: cover art; a restore derives again) |
-| [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup) |
+| [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup; from 0.4 back to 0.3) |
 | [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: iteration 3) |
 | [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |
 | [0032](0032-releases-and-ci.md) | Releases, CI and their supply chain | Accepted |
