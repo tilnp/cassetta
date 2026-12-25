@@ -99,7 +99,7 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 - [x] 4. The setting `guest_rewind`, filled once from `guest_timeframes`. `TestRewindAccessFromOldKinds`: off stays off, `guest_timeframes`
       unchanged, a second start changes nothing.
 - [x] 5. `AuthorizeRewind`. `TestGuestRewindWindow`: one refusal for every reason; an unset or malformed setting fails closed.
-- [ ] 7. Covers for a guest who has only Rewind. `TestGuestCoverWithRewindOnly`; none when nothing is open. (6 was dropped in planning.)
+- [x] 7. Covers for a guest who has only Rewind. `TestGuestCoverWithRewindOnly`; none when nothing is open. (6 was dropped in planning.)
 - [ ] 8. How exact a guest's date is. `TestDatePrecision`: day, week, month, none; never finer than what the guest may open.
 - [ ] 9. `PUT /api/settings/guest-access` and `GET /api/viewer` gain `rewind`. API tests: a 400 per field, 401, CSRF.
 - [ ] 10. Backup format version 2. `TestRestoreVersion1`: its `guest_rewind` is filled as in slice 4; `TestEverySettingIsDecided`.

@@ -85,8 +85,8 @@ func (s *Service) Authorize(ctx context.Context, spec timeframe.Spec) error {
 	return nil
 }
 
-// AuthorizeAny allows the admin, and a guest only while at least one timeframe is open to guests: what belongs to no
-// timeframe, a cover, is shown to those who may see some statistics. A refusal is errs.ErrForbidden; it fails closed like
+// AuthorizeAny allows the admin, and a guest only while at least one timeframe or kind of Rewind is open to guests: what belongs
+// to no timeframe, a cover, is shown to those who may see some statistics. A refusal is errs.ErrForbidden; it fails closed like
 // Authorize.
 func (s *Service) AuthorizeAny(ctx context.Context) error {
 	if access.RoleOf(ctx) == access.Admin {
@@ -96,7 +96,14 @@ func (s *Service) AuthorizeAny(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if len(timeframe.Canonical(shown)) == 0 {
+	if len(timeframe.Canonical(shown)) > 0 {
+		return nil
+	}
+	rewinds, err := s.guestRewind(ctx)
+	if err != nil {
+		return err
+	}
+	if !rewinds.Any() {
 		return fmt.Errorf("period: no timeframe is open to guests: %w", errs.ErrForbidden)
 	}
 	return nil

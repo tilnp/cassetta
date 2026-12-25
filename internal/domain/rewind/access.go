@@ -37,6 +37,9 @@ func AccessFromKinds(guests []timeframe.Kind) Access {
 	return Access{Year: kind(timeframe.Year, 5), Month: kind(timeframe.Month, 12), Week: kind(timeframe.Week, 4)}
 }
 
+// Any reports whether guests may open any period.
+func (a Access) Any() bool { return a.Year.Enabled || a.Month.Enabled || a.Week.Enabled || a.AllTime }
+
 // Valid reports whether every reach is one the settings offer, those that don't count at the moment too.
 func (a Access) Valid() bool {
 	for _, k := range []KindAccess{a.Year, a.Month, a.Week} {

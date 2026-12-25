@@ -12,6 +12,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -201,18 +202,16 @@ func setGuestHeatmap(t *testing.T, store *sqlite.Store, on bool) {
 	}
 }
 
-// A cover belongs to no timeframe: a guest needs any one of them open, the admin none. It fails closed.
+// A cover belongs to no timeframe: a guest needs any one of them or any kind of Rewind open, the admin none. It fails closed.
 func TestAuthorizeAny(t *testing.T) {
 	for name, tc := range map[string]struct {
 		store brokenStore
 		want  error // nil: allowed; errs.ErrForbidden; else an internal error
 	}{
-		"one open":     {store: brokenStore{value: json.RawMessage(`["year"]`)}},
-		"none open":    {store: brokenStore{value: json.RawMessage(`[]`)}, want: errs.ErrForbidden},
-		"unknown kind": {store: brokenStore{value: json.RawMessage(`["decade"]`)}, want: errs.ErrForbidden},
-		"unset":        {store: brokenStore{err: errs.ErrNotFound}, want: errAny},
-		"read fails":   {store: brokenStore{err: errors.New("database is locked")}, want: errAny},
-		"not a list":   {store: brokenStore{value: json.RawMessage(`"year"`)}, want: errAny},
+		"one open":   {store: brokenStore{value: json.RawMessage(`["year"]`)}},
+		"unset":      {store: brokenStore{err: errs.ErrNotFound}, want: errAny},
+		"read fails": {store: brokenStore{err: errors.New("database is locked")}, want: errAny},
+		"not a list": {store: brokenStore{value: json.RawMessage(`"year"`)}, want: errAny},
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc := period.NewService(tc.store, period.Options{})
@@ -229,6 +228,27 @@ func TestAuthorizeAny(t *testing.T) {
 }
 
 var errAny = errors.New("an internal error")
+
+func TestAuthorizeAnyCountsRewind(t *testing.T) {
+	store := seeded(t)
+	svc := period.NewService(store, period.Options{})
+	year, month, week := rewind.KindAccess{Enabled: true}, rewind.KindAccess{Enabled: true}, rewind.KindAccess{Enabled: true}
+	for _, kinds := range []string{`[]`, `["decade"]`} {
+		if err := store.SetSetting(t.Context(), persistence.SettingGuestTimeframes, json.RawMessage(kinds)); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range []rewind.Access{{Year: year}, {Month: month}, {Week: week}, {AllTime: true}} {
+			setRewind(t, store, a)
+			if err := svc.AuthorizeAny(t.Context()); err != nil {
+				t.Errorf("%s and %+v: %v", kinds, a, err)
+			}
+		}
+		setRewind(t, store, rewind.Access{SingleDays: true, ListeningHabits: true}) // no period to see them in
+		if err := svc.AuthorizeAny(t.Context()); !errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("%s and no kind of Rewind: %v, want ErrForbidden", kinds, err)
+		}
+	}
+}
 
 // The heatmap shows plays per day, so a guest sees it only when guest_heatmap is on (on on a new installation since
 // 2026-12-14); the admin always does (ADR-0014 amendments 2026-12-13 and 2026-12-14).
