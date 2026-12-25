@@ -39,16 +39,18 @@ func (v view) main() Main {
 
 // totals are the numbers of some days as the viewer may see them.
 func (v view) totals(f *rewind.Facts) Main {
-	count := func(c rewind.Counts) int64 {
-		if v.Admin {
-			return c.All
-		}
-		return c.Shown
-	}
 	return Main{
 		Plays: f.Plays, DurationMS: f.DurationMS, DaysActive: int64(len(f.Days)),
-		Artists: count(f.Artists), Releases: count(f.Releases), Tracks: count(f.Tracks),
+		Artists: v.count(f.Artists), Releases: v.count(f.Releases), Tracks: v.count(f.Tracks),
 	}
+}
+
+// count is a number of entities as the viewer may know it.
+func (v view) count(c rewind.Counts) int64 {
+	if v.Admin {
+		return c.All
+	}
+	return c.Shown
 }
 
 func percent(now, was int64) *int64 {
