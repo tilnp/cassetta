@@ -1,6 +1,7 @@
 # 0019. Backup format
 
-- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art))
+- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art) and
+  [Amendment](#amendment-2026-12-25-the-design-for-m9))
 - **Date:** 2026-12-04
 
 ## Context
@@ -39,3 +40,65 @@ Owner decisions at the start of M12 (ADR-0022). A backup leaves out:
 
 M12 lands before the backup, so there is no older format version to convert. "Art overrides" in the list above are the admin's own
 choices of a cover, which come with M11.
+
+## Amendment (2026-12-25): the design for M9
+
+Owner decisions at the start of M9. They replace the decision above where they say otherwise: the backup holds raw data only, not the
+catalog, and the listens are split into several files.
+
+**What a backup holds.** What can't be derived again: the accounts, every listen as it was received (its submitted and LB mapping columns and
+its origin), the settings the admin can change, and the finished sync runs, from which the next sync knows where to go on. The catalog
+(artists, releases, tracks, credits, keys, covers) is a materialization of the listens (ADR-0028), so a restore derives it again through the
+one ingest path. A crafted file therefore can't plant catalog rows or references, and a change of the key rules or of the catalog's tables
+doesn't touch old backups.
+
+**What it never holds:** sessions; the admin's password hash (it is configuration, ADR-0024) or its fingerprint; the key that signs cover
+addresses; covers; the import jobs. The separators, the never-split list and the split overrides join it with M11, the first version that
+can change them.
+
+**The format** is a zip:
+
+| File | Content |
+|---|---|
+| `accounts.ndjson`, `settings.ndjson`, `sync_runs.ndjson` | one JSON object per line |
+| `listens/000001.ndjson`, … | the listens in the order they were stored, at most 512 MiB per file |
+| `manifest.json`, written last | the format's name and version, Cassetta's version, when it was made, and each file's lines, bytes and SHA-256 |
+
+- **Format version 1.** A setting or a table that joins the backup bumps it. An older version is converted, with a test that restores one. A newer
+  one is refused before anything is written: the problem type `backup-too-new` (ADR-0025).
+- The checksums find damage, not forgery: whoever writes the file writes them too. So everything in it is checked as any other input.
+- Reading is strict: an unknown file, member or setting, a missing file, another count or checksum refuses the whole backup.
+
+**Limits**, fixed constants like the import's (ADR-0018): 1 GiB for the zip, 8 GiB unpacked, 512 MiB per file, 32 MiB per line (a sync can
+store a mapping larger than the import's 1 MiB line). The unpacked total is twice the import's, since the largest import could otherwise make a
+backup that can't be restored. Making a backup stops with an error at the same limits, so a finished one can always be restored.
+
+**Making one.** One read transaction gives a consistent state while Cassetta runs, and the zip is streamed as it is read: no stop, no job lock, no
+temporary file. A backup made during an import holds the listens stored so far.
+
+- `GET /api/backup` for the admin, one at a time. An open read transaction holds back WAL checkpoints, so a download without progress for 60 s, or
+  one that takes over an hour, is cut off. The client is left with a truncated zip, which a restore refuses.
+- `cassetta backup` writes the same to standard output, with the same limits. It opens the database read-only: it migrates, seeds and writes
+  nothing and takes no job lock. It refuses a database whose schema isn't exactly its own, older or newer, and a terminal as its output.
+
+**Restoring** (`POST /api/restore`) replaces everything, so it needs the admin, the CSRF header and `confirmReplace=true`, which the web app sends
+once the admin has typed "replace"; without it the request is refused before its body is read. Another ListenBrainz user's backup also needs
+`confirmUsernameMismatch=true` (ADR-0016). An installation without an account has nothing to replace and needs neither: the setup page offers a
+restore, to the signed-in admin only.
+
+1. The upload is received and checked as an import's (ADR-0018), under the same guard: one upload at a time. The manifest is read, the free disk space
+   checked, and the job lock waited for up to 20 s.
+2. In the background a fresh database with this version's schema is filled from the backup, and the names, the covers, the statistics and every invariant of
+   `cassetta check` are computed on it. The live database isn't touched, and pages keep showing it.
+3. The swap copies the fresh database over the live one in one transaction (ADR-0003). It keeps the sessions (ADR-0015), sets `db_generation` above
+   the live one's and stores the outcome (`last_restore`). A failure, a shutdown or a crash before its commit leaves the old data as it was.
+
+**The safety copy.** Right before the swap the live database is copied to `/data/before-restore.db`, so a mistaken restore can be undone by
+putting it back. Only the newest is kept, and it replaces the previous one only once it is complete. It holds what the database held, sessions included.
+None is made when there is no account. Its name doesn't start with `cassetta.db`, because the documented rollback moves `/data/cassetta.db*`.
+
+**Disk space.** At its peak a restore needs about four times the database's size, three times on top of the live database: the fresh database, the safety
+copy, and the write-ahead log, which holds the whole new database until it is checkpointed. When there is too little, the restore is refused
+(`not-enough-space`) before anything is changed.
+
+**No `cassetta restore`.** An older version doesn't start on a newer database (ADR-0029), but it starts on an empty volume, and its setup page restores.

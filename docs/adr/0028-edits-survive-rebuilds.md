@@ -1,7 +1,7 @@
 # 0028. Edits survive rebuilds
 
 - **Status:** Accepted (the rebuild command lands with the changes engine, M11); amended 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-cover-art))
+  [Amendment](#amendment-2026-12-25-cover-art) and [Amendment](#amendment-2026-12-25-a-restore-derives-the-catalog-again))
 - **Date:** 2026-12-04
 
 ## Context
@@ -46,3 +46,8 @@ Owner decisions at the start of M12 (ADR-0022). Which cover belongs to an album,
 rebuild recomputes it and makes a new key for the cover addresses, so an address from before the rebuild can't show another
 entity's cover. Incremental equals rebuilt holds for the cover tables too. The admin's own choice of a cover (`images`, with its
 `entity_ref`) comes with M11.
+
+## Amendment (2026-12-25): a restore derives the catalog again
+
+A backup holds the listens, not the catalog (ADR-0019), so a restore is a rebuild from the backup's listens: other entity ids, the same statistics. From M11 on
+a backup also holds the applied changesets, and a restore replays them as `cassetta rebuild` does.

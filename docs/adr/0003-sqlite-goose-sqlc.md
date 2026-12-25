@@ -1,6 +1,6 @@
 # 0003. SQLite with goose migrations and sqlc
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-replacing-the-database-and-reading-it-only))
 - **Date:** 2026-12-04
 
 ## Context
@@ -37,3 +37,13 @@ gain; a single file under `/data` is easy to back up and move.
   has to compensate.
 - `sqlc diff` and a check that generated code is up to date join `make check` when queries exist (M3). `sqlc diff` doesn't
   see a generated file whose queries are gone, so `make sqlc-check` looks for one itself.
+
+## Amendment (2026-12-25): replacing the database, and reading it only
+
+For M9 (ADR-0019).
+
+- **A restore's swap uses SQLite's online backup API**, from the fresh database into the live one, on the writer's connection. The copy is one write
+  transaction of the live database: readers keep their snapshot and see the new data with their next transaction, no connection is reopened, no file
+  renamed, and a crash before the commit leaves the old data.
+- **`cassetta backup` opens the database read-only** (`mode=ro`). SQLite takes that only in a `file:` URI, so this one address is a URI, built with
+  `net/url`, which escapes `%`, `?` and `#`. Everything else keeps opening a plain path.

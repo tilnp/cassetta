@@ -47,6 +47,8 @@ other files only as far as you need to judge behaviour in your area. Don't revie
    zoneinfo (lint `zones-only-in-domain-time`, which also forbids `time.Local` and `time.LoadLocationFromTZData`); a rules
    change rebuilds `local_ts` at startup.
 6. **Concurrency:** single writer, sync vs. import vs. Apply overlap, cancellation, goroutine leaks, data races.
+   What a job read before it took the job lock (the account, a setting) is read again under it: a restore may have
+   replaced everything.
 7. **Merges:** every UNIQUE/PK collision rule (ADR-0011); edits survive rebuild (ADR-0028).
 8. **Resources:** bounded memory, closed files/rows/bodies, timeouts on outbound HTTP.
    **Deadlines:** the one for a final write (a job's outcome) starts right before it, never before follow-up work that

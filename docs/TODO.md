@@ -76,13 +76,13 @@ R1 done, v0.1.0 released 2026-12-24 → [docs/history/r1-release-readiness.md](h
 ## M9 Backup export and restore
 
 Issue: [#32](https://github.com/tilnp/cassetta/issues/32). Branch `feat/m9-backup`, one PR. Planned and approved on 2026-12-25; the
-decisions are in [ADR-0019](adr/0019-backup-format.md). If something doesn't match the plan, stop and
+decisions are in [ADR-0019](adr/0019-backup-format.md#amendment-2026-12-25-the-design-for-m9). If something doesn't match the plan, stop and
 ask. If the branch passes 65 commits before group E, stop and propose A to D as part 1.
 
 **Start**
 
 - [x] 0a. These slices, checked against the ADRs and the schema.
-- [ ] 0b. ADR-0003, 0015, 0016, 0017, 0018, 0019, 0025, 0028 and 0029 amended, digest, `schema.md`. Test: `TestDocLinksResolve`.
+- [x] 0b. ADR-0003, 0015, 0016, 0017, 0018, 0019, 0025, 0028 and 0029 amended, digest, `schema.md`. Test: `TestDocLinksResolve`.
 
 **A. The swap** (`internal/persistence/sqlite`, `internal/diskspace`)
 

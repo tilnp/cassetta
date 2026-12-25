@@ -1,6 +1,6 @@
 # 0029. Refuse a database with a newer schema
 
-- **Status:** Accepted; implemented 2026-12-23
+- **Status:** Accepted; implemented 2026-12-23; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-way-back-with-a-backup))
 - **Date:** 2026-12-20
 
 ## Context
@@ -33,3 +33,9 @@ rows the newer schema doesn't expect. `cassetta check` already refuses such a da
 - `/readyz` keeps comparing the versions (ADR-0021): a newer binary can still migrate the database under a running one.
 - Tests: `serve` on a database one version ahead exits 1, its log line names both versions, and the
   settings and tables are unchanged; the same version and an older one still start.
+
+## Amendment (2026-12-25): the way back with a backup
+
+An older version doesn't start on the newer database, so its web page can't restore on it either. The way back (M9, ADR-0019): stop, move the database
+aside, start the older version, which then has an empty volume, sign in, and restore the backup on the setup page. It works between versions that both know backups.
+The version before M9 (0.2) has no restore: going back to it still takes the copy of the database file.
