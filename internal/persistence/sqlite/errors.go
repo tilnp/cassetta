@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"errors"
+	"syscall"
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -24,10 +25,10 @@ func isBusy(err error) bool {
 	return errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_BUSY // the low byte is the primary code
 }
 
-// noSpace adds errs.ErrNotEnoughSpace to an error of SQLite that says the disk is full.
+// noSpace adds errs.ErrNotEnoughSpace to an error of SQLite or the system that says the disk is full.
 func noSpace(err error) error {
 	var e *sqlite.Error
-	if errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_FULL {
+	if errors.As(err, &e) && e.Code()&0xff == sqlite3.SQLITE_FULL || errors.Is(err, syscall.ENOSPC) {
 		return errors.Join(err, errs.ErrNotEnoughSpace)
 	}
 	return err

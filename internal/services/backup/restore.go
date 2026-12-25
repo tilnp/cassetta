@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/backupfile"
@@ -144,7 +145,7 @@ func (r *Restorer) Start(ctx context.Context, body io.Reader, c Confirmations) (
 	}
 	file, size, err := r.uploads.Receive(ctx, body)
 	if err != nil {
-		return Restore{}, err
+		return Restore{}, uploadError(err)
 	}
 	defer func() {
 		if !started {
@@ -204,6 +205,14 @@ func (r *Restorer) Start(ctx context.Context, body io.Reader, c Confirmations) (
 		}
 	}()
 	return v, nil
+}
+
+// uploadError tells a disk that the upload has filled as what it is: a restore needs much more room still.
+func uploadError(err error) error {
+	if errors.Is(err, syscall.ENOSPC) {
+		return errors.Join(errs.ErrNotEnoughSpace, err)
+	}
+	return err
 }
 
 // warmTimeout bounds the warm-up of the all-time totals after a restore.
