@@ -1,18 +1,28 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
+import { restoreKey, useRestore } from "../../api/backup";
+import type { Schemas } from "../../api/client";
 import { FormDialog } from "../../components/Dialog";
 import { Button, CardPart } from "../../components/ui";
 import { DownloadBackup } from "./BackupSection";
 import { RestoreForm } from "./RestoreForm";
+import { RestoreStatus } from "./RestoreStatus";
 
 // RestoreSection replaces everything with a backup (ADR-0019), in Settings › Data.
-export function RestoreSection() {
+export function RestoreSection({ pollMs = 1000 }: { pollMs?: number }) {
+  const client = useQueryClient();
+  const running = useRestore(pollMs).data?.status === "running";
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState(false);
   const close = useCallback(() => {
     setOpen(false);
     setChosen(false);
   }, []);
+  function started(restore: Schemas["Restore"]) {
+    client.setQueryData(restoreKey, restore);
+    close();
+  }
   return (
     <CardPart title="Restore" id="restore">
       <p className="text-muted text-sm">
@@ -20,6 +30,7 @@ export function RestoreSection() {
       </p>
       <div>
         <Button
+          disabled={running}
           onClick={() => {
             setOpen(true);
           }}
@@ -27,6 +38,7 @@ export function RestoreSection() {
           Restore a backup…
         </Button>
       </div>
+      <RestoreStatus pollMs={pollMs} />
       {open && (
         <FormDialog title="Restore a backup" onClose={close} keep={chosen}>
           <div className="mb-4 flex flex-col gap-3 text-sm">
@@ -41,7 +53,7 @@ export function RestoreSection() {
             </p>
             <DownloadBackup />
           </div>
-          <RestoreForm replacing onFile={setChosen} onCancel={close} onStarted={close} />
+          <RestoreForm replacing onFile={setChosen} onCancel={close} onStarted={started} />
         </FormDialog>
       )}
     </CardPart>

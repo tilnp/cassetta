@@ -8,6 +8,7 @@ import { AppRoutes } from "../../AppRoutes";
 import {
   problem,
   settings,
+  useRestore,
   useSession,
   useSettings,
   useSetup,
@@ -81,6 +82,7 @@ describe("SettingsPage for the admin", () => {
     useSession("admin");
     useSetup(true);
     useSyncs();
+    useRestore();
     useSettings();
   });
 
