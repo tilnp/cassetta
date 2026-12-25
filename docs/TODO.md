@@ -118,7 +118,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 **C. Serving covers** (`services/art`)
 
 - [x] 17. The key, made once at startup. Tests: 32 random bytes, kept on a restart, in no log line and no answer.
-- [ ] 18. Sign and verify. Tests: the same address for the same cover; another kind, id, MBID or key fails; fields can't run into each
+- [x] 18. Sign and verify. Tests: the same address for the same cover; another kind, id, MBID or key fails; fields can't run into each
       other; a new key works without a restart.
 - [ ] 19. The file cache. Tests: round trip; a crash leaves no half file; a deleted or damaged file counts as not cached; serving sets
       the file's time.
