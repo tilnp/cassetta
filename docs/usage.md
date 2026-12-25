@@ -118,13 +118,16 @@ sees initials ([ADR-0022](adr/0022-cover-art.md)).
 
 ## What guests see
 
-Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, and through the API also the periods meant
-for Rewind, which has no page yet. **Settings › Guest access** decides how much:
+Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, and through the API also calendar
+periods and Rewind, which has no page yet. **Settings › Guest access** decides how much:
 
 | Setting | Default for guests |
 |---|---|
 | Periods on the overview | Month, Year, All. Not Day, Week or Custom |
-| Rewind periods: any calendar year, month, week or day | Year and Month. The API answers them already |
+| Overview: calendar periods, any year, month, week or day | Year and Month. Only the API answers them |
+| Rewind: years, months, weeks, all time | The current year and 5 before it, the current month and 12 before it |
+| Rewind: single days (plays per day, top days, exact dates) | Not shown |
+| Rewind: listening habits (plays per hour and weekday) | Not shown |
 | Custom ranges, if you allow them | Whole calendar months only |
 | Activity heatmap, and the dates of the longest streak | Shown |
 | Entries per top list | 10. "Show more" raises it to 25 |
@@ -136,7 +139,7 @@ a hidden album, or of a hidden artist's album, is never sent to a guest; a name 
 Turning off Day doesn't make single days secret: they can be worked out by comparing other periods. This is a
 [known limit](../SECURITY.md#known-limits).
 
-**To keep your statistics to yourself,** clear every period there, the Rewind periods too, and the heatmap. Guests then read that the owner hasn't made any
+**To keep your statistics to yourself,** clear every period there, the calendar ones and Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
 statistics public.
 
 ## The API
