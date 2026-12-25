@@ -40,6 +40,12 @@ func artistsNamed(t *testing.T, q interface {
 	return n
 }
 
+// safetyPath is a path for the safety copy, in a folder of its own.
+func safetyPath(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), "before-restore.db")
+}
+
 // brokenBesidesFiller is violations without the artists fillArtists adds, which no listen names.
 func brokenBesidesFiller(t *testing.T, db *sqlite.DB) map[string][]int64 {
 	t.Helper()
@@ -65,14 +71,17 @@ func TestReplace(t *testing.T) {
 		t.Fatalf("before: %d old artists, want 3000", n)
 	}
 	steps := 0
-	sqlite.SetAfterCopy(s, func(int) {
+	sqlite.SetAfterCopy(s, func(what string, _ int) {
+		if what != "swap" {
+			return
+		}
 		steps++
 		if n := artistsNamed(t, live.Read, "old"); steps == 1 && n != 3000 {
 			t.Errorf("during the copy another reader sees %d old artists, want 3000", n)
 		}
 	})
 
-	if err := s.Replace(t.Context(), fresh); err != nil {
+	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
 		t.Fatal(err)
 	}
 	if steps < 2 {
@@ -111,9 +120,14 @@ func TestReplaceCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	left := 0
-	sqlite.SetAfterCopy(s, func(remaining int) { left = remaining; cancel() })
+	sqlite.SetAfterCopy(s, func(what string, remaining int) {
+		if what == "swap" {
+			left = remaining
+			cancel()
+		}
+	})
 
-	if err := s.Replace(ctx, fresh); !errors.Is(err, context.Canceled) {
+	if err := s.Replace(ctx, fresh, safetyPath(t)); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Replace = %v, want context.Canceled", err)
 	}
 	if left == 0 {
@@ -128,7 +142,7 @@ func TestReplaceCanceled(t *testing.T) {
 	exec(t, live, `INSERT INTO artists (name, created_at) VALUES ('later', 0)`)
 
 	sqlite.SetAfterCopy(s, nil)
-	if err := s.Replace(t.Context(), fresh); err != nil {
+	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
 		t.Fatalf("a second try: %v", err)
 	}
 	if n := artistsNamed(t, live.Read, "new"); n != 5000 {
@@ -165,14 +179,14 @@ func replaceAndHang(dir, stop string) error {
 		return err
 	}
 	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
-	sqlite.SetAfterCopy(s, func(remaining int) {
-		if stop == "last" && remaining > 0 {
+	sqlite.SetAfterCopy(s, func(what string, remaining int) {
+		if what != "swap" || stop == "last" && remaining > 0 {
 			return
 		}
 		fmt.Println("stopped")
 		select {}
 	})
-	return s.Replace(ctx, fresh)
+	return s.Replace(ctx, fresh, filepath.Join(dir, "before-restore.db"))
 }
 
 // openMigrated opens the database file at path with this version's schema.
@@ -263,7 +277,7 @@ func TestReplaceGeneration(t *testing.T) {
 			set(live, "covers_generation", tc.live)
 			set(fresh, "db_generation", tc.fresh)
 			set(fresh, "covers_generation", tc.covers)
-			if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh); err != nil {
+			if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh, safetyPath(t)); err != nil {
 				t.Fatal(err)
 			}
 			get := func(key string) string {
@@ -300,7 +314,7 @@ func TestReplaceKeepsSessions(t *testing.T) {
 		t.Fatalf("sign out: %v, %v", ok, err)
 	}
 
-	if err := s.Replace(t.Context(), fresh); err != nil {
+	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.SessionByHash(t.Context(), kept.TokenHash)
@@ -320,10 +334,159 @@ func TestReplaceWithoutCredential(t *testing.T) {
 	live, fresh := migrated(t), migrated(t)
 	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
 	exec(t, fresh, `INSERT INTO settings (key, value) VALUES ('admin_credential', '"fresh"')`)
-	if err := s.Replace(t.Context(), fresh); err != nil {
+	if err := s.Replace(t.Context(), fresh, safetyPath(t)); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := s.Setting(t.Context(), persistence.SettingAdminCredential); !errors.Is(err, errs.ErrNotFound) {
 		t.Errorf("admin_credential %s, %v; want none", v, err)
+	}
+}
+
+// dirNames lists the files in the folder of path.
+func dirNames(t *testing.T, path string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, len(entries))
+	for i, e := range entries {
+		names[i] = e.Name()
+	}
+	return names
+}
+
+// TestSafetyCopy: the replaced database is kept as a file of its own that only its owner can read, in place of the previous
+// copy, and works as a database again (ADR-0019).
+func TestSafetyCopy(t *testing.T) {
+	live, fresh := catalogFixture(t), migrated(t)
+	fillArtists(t, live, "old", 5000)
+	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+	path := safetyPath(t)
+	if err := os.WriteFile(path, []byte("the previous copy"), 0o644); err != nil { //nolint:gosec // readable, to see that the new one isn't
+		t.Fatal(err)
+	}
+	if err := s.StartSession(t.Context(), newSession("a", time.Unix(1_700_000_000, 0)), nil); err != nil {
+		t.Fatal(err)
+	}
+	steps := 0
+	sqlite.SetAfterCopy(s, func(what string, _ int) {
+		if what != "safety copy" {
+			return
+		}
+		steps++
+		if b, err := os.ReadFile(path); err != nil || string(b) != "the previous copy" { //nolint:gosec // the test's own path
+			t.Errorf("the previous copy was touched before the new one was complete: %v", err)
+		}
+	})
+	if err := s.Replace(t.Context(), fresh, path); err != nil {
+		t.Fatal(err)
+	}
+	if steps < 2 {
+		t.Fatalf("copied in %d steps: too little data to test it", steps)
+	}
+	if names := dirNames(t, path); len(names) != 1 {
+		t.Errorf("files left: %v, want only the copy", names)
+	}
+	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v, %v; want 0600", fi.Mode(), err)
+	}
+
+	kept, err := sqlite.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = kept.Close() })
+	if o, l, se := artistsNamed(t, kept.Read, "old"), count(t, kept, "listens"), count(t, kept, "sessions"); o != 5000 || l != 2 || se != 1 {
+		t.Errorf("the copy has %d artists, %d listens and %d sessions; want 5000, 2 and 1", o, l, se)
+	}
+	if ok, err := sqlite.NewStore(kept, sqlite.EmbeddedMigrations()).MigrationsCurrent(t.Context()); err != nil || !ok {
+		t.Errorf("its schema: current %v, %v", ok, err)
+	}
+	if got := brokenBesidesFiller(t, kept); len(got) != 0 {
+		t.Errorf("violations: %v", got)
+	}
+	if n := count(t, live, "listens"); n != 0 {
+		t.Errorf("the live database still has %d listens", n)
+	}
+}
+
+// TestSafetyCopyFails: without a complete safety copy nothing is replaced, and the previous one stays.
+func TestSafetyCopyFails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		path   func(t *testing.T) string
+		cancel bool
+	}{
+		"canceled": {safetyPath, true},
+		"no folder": {func(t *testing.T) string {
+			t.Helper()
+			return filepath.Join(t.TempDir(), "missing", "before-restore.db")
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			live, fresh := catalogFixture(t), migrated(t)
+			fillArtists(t, live, "old", 5000)
+			s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			path := tc.path(t)
+			if tc.cancel {
+				if err := os.WriteFile(path, []byte("the previous copy"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				sqlite.SetAfterCopy(s, func(string, int) { cancel() })
+			}
+			if err := s.Replace(ctx, fresh, path); err == nil {
+				t.Fatal("replaced without a safety copy")
+			}
+			if n := count(t, live, "listens"); n != 2 {
+				t.Errorf("the live database has %d listens, want its 2", n)
+			}
+			if tc.cancel {
+				if names := dirNames(t, path); len(names) != 1 {
+					t.Errorf("files left: %v", names)
+				}
+				if b, err := os.ReadFile(path); err != nil || string(b) != "the previous copy" { //nolint:gosec // the test's own path
+					t.Errorf("the previous copy: %q, %v", b, err)
+				}
+			}
+			exec(t, live, `INSERT INTO artists (name, created_at) VALUES ('later', 0)`) // the writer is free
+		})
+	}
+}
+
+// TestSafetyCopyAfterACrash: what a crash left of an unfinished copy doesn't get into the way or into the new one.
+func TestSafetyCopyAfterACrash(t *testing.T) {
+	live, fresh := catalogFixture(t), migrated(t)
+	path := safetyPath(t)
+	for _, suffix := range []string{".tmp", ".tmp-journal"} {
+		if err := os.WriteFile(path+suffix, []byte("half a page"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh, path); err != nil {
+		t.Fatal(err)
+	}
+	if names := dirNames(t, path); len(names) != 1 || names[0] != "before-restore.db" {
+		t.Errorf("files: %v, want only the copy", names)
+	}
+}
+
+// TestNoSafetyCopyWithoutAccount: an installation that wasn't set up has nothing to keep, and the copy of an earlier restore
+// is worth more than an empty one.
+func TestNoSafetyCopyWithoutAccount(t *testing.T) {
+	live, fresh := migrated(t), catalogFixture(t)
+	path := safetyPath(t)
+	if err := os.WriteFile(path, []byte("the previous copy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := sqlite.NewStore(live, sqlite.EmbeddedMigrations()).Replace(t.Context(), fresh, path); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "the previous copy" { //nolint:gosec // the test's own path
+		t.Errorf("the previous copy: %q, %v", b, err)
+	}
+	if n := count(t, live, "listens"); n != 2 {
+		t.Errorf("%d listens after the restore, want 2", n)
 	}
 }

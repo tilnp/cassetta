@@ -16,7 +16,7 @@ type Store struct {
 
 	bulkExec  func(ctx context.Context, query string) error // AfterBulkWrite's statement (maintain in production)
 	afterRank func(ctx context.Context)                     // tests only: runs in TopTracks after its rank query
-	afterCopy func(remaining int)                           // tests only: runs after every step of Replace's copy
+	afterCopy func(what string, remaining int)              // tests only: runs after every step of Replace's copies
 }
 
 // NewStore returns a Store over db; migrations is the binary's migration set (EmbeddedMigrations in production).
