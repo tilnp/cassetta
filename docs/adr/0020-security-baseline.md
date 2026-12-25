@@ -29,7 +29,9 @@ The app is internet-facing behind a TLS reverse proxy and should be treated as a
 - **End-to-end builds:** only a binary built with the build tag `e2e` reads `CASSETTA_E2E_LB_BASE_URL` (and, from
   M12, `CASSETTA_E2E_CAA_BASE_URL`) and allows loopback addresses, so Playwright can point it at the fake servers.
   The release binary has neither: its base URLs are constants and the variables don't exist there. A test in the
-  default build sets them and asserts the client still targets the real host and refuses loopback.
+  default build sets them and asserts the client still targets the real host and refuses loopback. Since 2026-12-25 an e2e build
+  can also leave out `Cross-Origin-Opener-Policy`, for the tests in WebKit
+  ([ADR-0023](0023-testing-and-definition-of-done.md#amendment-2026-12-25-no-opener-policy-in-the-webkit-tests)); a release build always sends it.
 - **Logs** never contain secrets, session tokens, passwords or hashes; usernames and listen data only where an
   operation needs them for diagnosis, never in error responses (ADR-0025).
 - **Dependencies:** `govulncheck` and `npm audit --omit=dev` in `make check`; versions pinned (Go modules, exact npm

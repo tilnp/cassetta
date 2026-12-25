@@ -37,6 +37,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
                      listen (the raw listen and its identity rules, ADR-0006), access (roles in a context),
                      password (argon2id PHC hashes), account (LB username rules), timeframe (kinds);
                      importable by every layer, imports nothing outside internal/domain
+ internal/api/opener the Cross-Origin-Opener-Policy header: always sent, but an e2e build can leave it out (ADR-0023)
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
  internal/outbound   the one HTTP client to other servers (ADR-0020): https to an allowlisted host on its default
                      port, the address checked after DNS resolution, no proxy, redirects re-checked
@@ -295,6 +296,7 @@ connection, which never goes into a log (ADR-0020).
   ListenBrainz or the syncs (ADR-0021).
 - Playwright runs a binary built with the `e2e` build tag, the only build whose ListenBrainz / Cover Art Archive
   base URLs can point at the fake servers and that has the fake servers, `fake-lb` and `fake-caa` (ADR-0020).
+  In WebKit only, it leaves out `Cross-Origin-Opener-Policy` (ADR-0023).
 - Docker (`Dockerfile`): a Node stage builds `web/`, a Go stage builds a static binary with the bundle embedded, the
   runtime image is `distroless/static-debian13:nonroot` (UID 65532) with `/data` owned by that user, a
   `HEALTHCHECK` running `cassetta healthcheck`, and `serve` as the default command. `make docker-test` checks it. A release builds it for amd64 and arm64

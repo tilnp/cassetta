@@ -111,3 +111,32 @@ test("an unknown E2E_BROWSER fails and names the allowed ones", () => {
     );
   }
 });
+
+// ADR-0023: WebKit can stall on a page with Cross-Origin-Opener-Policy (until #134 is done), so only its run leaves the header out.
+test("only the WebKit run switches Cross-Origin-Opener-Policy off", () => {
+  const script = `
+    const { default: config } = await import("./playwright.config.ts");
+    console.log(JSON.stringify(config.webServer.map((s) => s.env.CASSETTA_E2E_NO_COOP ?? null)));
+  `;
+  for (const [browser, want] of [
+    ["", null],
+    ["chromium", null],
+    ["firefox", null],
+    ["webkit", "true"],
+  ] as const) {
+    const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        CASSETTA_E2E_NO_COOP: "true", // the caller's own is not passed on
+        E2E_BROWSER: browser,
+        E2E_DATA_DIR: "/nonexistent/data",
+        E2E_PORT: "18090",
+        E2E_LB_PORT: "18091",
+        E2E_CAA_PORT: "18092",
+      },
+    });
+    assert.deepEqual(JSON.parse(out), [null, null, want], `E2E_BROWSER=${browser}`);
+  }
+});

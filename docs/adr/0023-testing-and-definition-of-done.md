@@ -3,8 +3,9 @@
 - **Status:** Accepted; amended 2026-12-06 (see [Amendment](#amendment-2026-12-06)), 2026-12-22 (see
   [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews)), 2026-12-23 (see
   [Findings](#amendment-2026-12-23-findings-become-github-issues) and
-  [The gate's processes](#amendment-2026-12-23-the-gates-processes)) and 2026-12-24 (see
-  [Firefox and WebKit](#amendment-2026-12-24-firefox-and-webkit) and [CI](#amendment-2026-12-24-ci))
+  [The gate's processes](#amendment-2026-12-23-the-gates-processes)), 2026-12-24 (see
+  [Firefox and WebKit](#amendment-2026-12-24-firefox-and-webkit) and [CI](#amendment-2026-12-24-ci)) and 2026-12-25 (see
+  [No opener policy in the WebKit tests](#amendment-2026-12-25-no-opener-policy-in-the-webkit-tests))
 - **Date:** 2026-12-04
 
 ## Context
@@ -149,3 +150,21 @@ GitHub Actions run `make check`, `make e2e-browsers` and, for a pull request int
 - **No retries and no skipped tests** (owner decision, 2026-12-24). A test that fails only on the slower runners has a cause: usually a fixed sleep
   that assumes a state is reached, which becomes a real signal.
 - `make check` includes `actionlint`, and `internal/buildtest` checks the rules for workflows.
+
+## Amendment (2026-12-25): no opener policy in the WebKit tests
+
+Owner decision ([#131](https://github.com/tilnp/cassetta/issues/131)). `Cross-Origin-Opener-Policy: same-origin` (ADR-0020) makes WebKit
+change the process during a page's first navigation. Because of a [bug in WebKit](https://bugs.webkit.org/show_bug.cgi?id=325840), that
+navigation now and then stalls under load, although the server has answered. It failed CI twice in one day. Playwright 1.66.1 still has it.
+
+- **In WebKit only, the tests run without this header.** `e2e/playwright.config.ts` sets `CASSETTA_E2E_NO_COOP=true` for that browser. Every
+  other test keeps the header: the Go tests, Chromium, Firefox and the Docker smoke.
+- **The switch exists only in an e2e build** (`internal/api/opener`). A test in the default build sets the variable and asserts that every kind
+  of answer still has the header.
+- This is no retry and no skipped test: the whole suite still runs in WebKit, and both rules stay.
+- **It is temporary.** It goes once a Playwright release contains WebKit's fix ([#134](https://github.com/tilnp/cassetta/issues/134)).
+
+Considered: re-running a job that failed this way (loosens the rule against retries); WebKit as a check that doesn't block (real failures
+would be overlooked); no header at all (weakens the app for a bug in a browser).
+
+Limit: nothing tests Cassetta with this header in WebKit. A visitor with Safari could in principle meet the same stall.
