@@ -9,6 +9,38 @@ import (
 	"context"
 )
 
+const accounts = `-- name: Accounts :many
+SELECT id, lb_username, created_at, is_current FROM accounts ORDER BY id
+`
+
+func (q *Queries) Accounts(ctx context.Context) ([]Account, error) {
+	rows, err := q.db.QueryContext(ctx, accounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Account
+	for rows.Next() {
+		var i Account
+		if err := rows.Scan(
+			&i.ID,
+			&i.LbUsername,
+			&i.CreatedAt,
+			&i.IsCurrent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAccount = `-- name: CreateAccount :one
 INSERT INTO accounts (lb_username, created_at, is_current) VALUES (?, ?, ?) RETURNING id
 `

@@ -15,3 +15,6 @@ ON CONFLICT (key) DO UPDATE SET value = CAST(CAST(settings.value AS INTEGER) + 1
 
 -- name: DeleteSetting :exec
 DELETE FROM settings WHERE key = ?;
+
+-- name: AllSettings :many
+SELECT key, value FROM settings;

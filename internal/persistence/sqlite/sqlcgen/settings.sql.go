@@ -9,6 +9,33 @@ import (
 	"context"
 )
 
+const allSettings = `-- name: AllSettings :many
+SELECT key, value FROM settings
+`
+
+func (q *Queries) AllSettings(ctx context.Context) ([]Setting, error) {
+	rows, err := q.db.QueryContext(ctx, allSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Setting
+	for rows.Next() {
+		var i Setting
+		if err := rows.Scan(&i.Key, &i.Value); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const bumpGeneration = `-- name: BumpGeneration :exec
 INSERT INTO settings (key, value) VALUES ('db_generation', '1')
 ON CONFLICT (key) DO UPDATE SET value = CAST(CAST(settings.value AS INTEGER) + 1 AS TEXT)

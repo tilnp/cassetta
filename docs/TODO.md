@@ -106,7 +106,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 
 **C. Making a backup** (`services/backup`, `openapi.yaml`, `internal/api`, `cmd/cassetta`)
 
-- [ ] 12. The store streams accounts, settings, runs and listens in one snapshot. `TestBackupSnapshot`: writes during the read don't show;
+- [x] 12. The store streams accounts, settings, runs and listens in one snapshot. `TestBackupSnapshot`: writes during the read don't show;
       memory doesn't grow with the listens.
 - [ ] 13. `backup.Write` with a list of the settings it takes. `TestBackupLeavesOut`: no session, art key, fingerprint or running sync; a new
       setting fails the test until it is listed or excluded.
