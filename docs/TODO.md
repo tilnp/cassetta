@@ -108,8 +108,8 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
       incremental equals from scratch.
 - [x] 12. It runs at the end of an import and a sync, before the outcome is stored. Tests: called when listens changed; a failure is
       logged and leaves the outcome; a shutdown cancels it.
-- [ ] 13. It runs at startup, under the job lock, when `covers_generation` differs. `TestCoversAfterUpgrade` from a v5 schema; readiness
-      doesn't wait for it.
+- [x] 13. It runs at startup, under the job lock, when `covers_generation` differs. `TestCoversAfterUpgrade` from a v5 schema. (Readiness
+      isn't handed to it, so it can't wait for it.)
 - [ ] 14. `cassetta check`: a track's or an artist's cover comes from a shown album; IDs are canonical. One broken database per invariant.
 - [ ] 15. The charts carry the cover's MBID internally. Tests: per list; none when its album or album artist is hidden; the cached
       entry stays role-free.
