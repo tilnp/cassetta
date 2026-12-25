@@ -33,6 +33,9 @@ func (s *Store) TopArtists(ctx context.Context, r persistence.StatsRange, p pers
 			return persistence.Chart{}, fmt.Errorf("sqlite: count top artists: %w", err)
 		}
 	}
+	if err := attachCovers(ctx, s.read, persistence.KindArtist, c.Entries); err != nil {
+		return persistence.Chart{}, err
+	}
 	return c, nil
 }
 
@@ -84,6 +87,9 @@ func (s *Store) TopTracks(ctx context.Context, r persistence.StatsRange, p persi
 	if err := attachCredits(c.Entries, at, credits); err != nil {
 		return persistence.Chart{}, err
 	}
+	if err := attachCovers(ctx, q, persistence.KindTrack, c.Entries); err != nil {
+		return persistence.Chart{}, err
+	}
 	return c, nil
 }
 
@@ -125,6 +131,9 @@ func (s *Store) TopReleases(ctx context.Context, r persistence.StatsRange, p per
 		}); err != nil {
 			return persistence.Chart{}, fmt.Errorf("sqlite: count top releases: %w", err)
 		}
+	}
+	if err := attachCovers(ctx, s.read, persistence.KindRelease, c.Entries); err != nil {
+		return persistence.Chart{}, err
 	}
 	return c, nil
 }

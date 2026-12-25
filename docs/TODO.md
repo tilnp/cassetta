@@ -111,7 +111,7 @@ and the work goes on in a branch stacked on it, rebased once part 1 is merged (o
 - [x] 13. It runs at startup, under the job lock, when `covers_generation` differs. `TestCoversAfterUpgrade` from a v5 schema. (Readiness
       isn't handed to it, so it can't wait for it.)
 - [x] 14. `cassetta check`: a track's or an artist's cover comes from a shown album; IDs are canonical. One broken database per invariant.
-- [ ] 15. The charts carry the cover's MBID internally. Tests: per list; none when its album or album artist is hidden; the cached
+- [x] 15. The charts carry the cover's MBID internally. Tests: per list; none when its album or album artist is hidden; the cached
       entry stays role-free.
 - [ ] 16. `make bench`: the recompute at 1M listens, the import floor, the charts' p95. The numbers go into ADR-0013.
 

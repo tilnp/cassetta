@@ -104,3 +104,13 @@ func TestCacheBytesAreCounted(t *testing.T) {
 		t.Error("a result of an unknown size is kept")
 	}
 }
+
+// A chart's covers count towards the bound (ADR-0013, ADR-0022).
+func TestCacheCountsTheCovers(t *testing.T) {
+	const mbid = "aaaaaaaa-0000-4000-8000-000000000001"
+	without, _ := sizeOf(persistence.Chart{Entries: make([]persistence.ChartEntry, 1)})
+	with, _ := sizeOf(persistence.Chart{Entries: []persistence.ChartEntry{{CoverMBID: mbid}}})
+	if with-without != int64(len(mbid)) {
+		t.Fatalf("a cover counts %d bytes, want %d", with-without, len(mbid))
+	}
+}

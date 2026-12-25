@@ -44,7 +44,7 @@ func sizeOf(value any) (bytes int64, ok bool) {
 	case persistence.Chart:
 		size += cap(v.Entries) * int(unsafe.Sizeof(persistence.ChartEntry{}))
 		for _, e := range v.Entries {
-			size += len(e.Name) + len(e.ArtistName) + cap(e.Credit)*int(unsafe.Sizeof(persistence.CreditedArtist{}))
+			size += len(e.Name) + len(e.ArtistName) + len(e.CoverMBID) + cap(e.Credit)*int(unsafe.Sizeof(persistence.CreditedArtist{}))
 			for _, a := range e.Credit {
 				size += len(a.Name)
 			}

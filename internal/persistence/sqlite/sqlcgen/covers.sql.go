@@ -7,7 +7,55 @@ package sqlcgen
 
 import (
 	"context"
+	"strings"
 )
+
+const artistCoversOf = `-- name: ArtistCoversOf :many
+SELECT t.artist_id AS id, c.mbid
+FROM artist_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE t.artist_id IN (/*SLICE:ids*/?) AND r.visibility = 0 AND a.visibility = 0
+`
+
+type ArtistCoversOfRow struct {
+	ID   int64
+	Mbid string
+}
+
+func (q *Queries) ArtistCoversOf(ctx context.Context, ids []int64) ([]ArtistCoversOfRow, error) {
+	query := artistCoversOf
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ArtistCoversOfRow
+	for rows.Next() {
+		var i ArtistCoversOfRow
+		if err := rows.Scan(&i.ID, &i.Mbid); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const deleteArtistCover = `-- name: DeleteArtistCover :exec
 DELETE FROM artist_covers WHERE artist_id = ?1
@@ -34,6 +82,50 @@ DELETE FROM track_covers WHERE track_id = ?1
 func (q *Queries) DeleteTrackCover(ctx context.Context, trackID int64) error {
 	_, err := q.db.ExecContext(ctx, deleteTrackCover, trackID)
 	return err
+}
+
+const releaseCoversOf = `-- name: ReleaseCoversOf :many
+
+SELECT release_id AS id, mbid FROM release_covers WHERE release_id IN (/*SLICE:ids*/?)
+`
+
+type ReleaseCoversOfRow struct {
+	ID   int64
+	Mbid string
+}
+
+// A chart page's covers. The source album's visibility is read as it is now: the covers are computed after it changes.
+func (q *Queries) ReleaseCoversOf(ctx context.Context, ids []int64) ([]ReleaseCoversOfRow, error) {
+	query := releaseCoversOf
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReleaseCoversOfRow
+	for rows.Next() {
+		var i ReleaseCoversOfRow
+		if err := rows.Scan(&i.ID, &i.Mbid); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setArtistCover = `-- name: SetArtistCover :exec
@@ -82,4 +174,51 @@ type SetTrackCoverParams struct {
 func (q *Queries) SetTrackCover(ctx context.Context, arg SetTrackCoverParams) error {
 	_, err := q.db.ExecContext(ctx, setTrackCover, arg.TrackID, arg.ReleaseID)
 	return err
+}
+
+const trackCoversOf = `-- name: TrackCoversOf :many
+SELECT t.track_id AS id, c.mbid
+FROM track_covers t
+JOIN release_covers c ON c.release_id = t.release_id
+JOIN releases r ON r.id = t.release_id
+JOIN artists a ON a.id = r.artist_id
+WHERE t.track_id IN (/*SLICE:ids*/?) AND r.visibility = 0 AND a.visibility = 0
+`
+
+type TrackCoversOfRow struct {
+	ID   int64
+	Mbid string
+}
+
+func (q *Queries) TrackCoversOf(ctx context.Context, ids []int64) ([]TrackCoversOfRow, error) {
+	query := trackCoversOf
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TrackCoversOfRow
+	for rows.Next() {
+		var i TrackCoversOfRow
+		if err := rows.Scan(&i.ID, &i.Mbid); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
