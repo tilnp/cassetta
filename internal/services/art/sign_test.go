@@ -87,7 +87,7 @@ func TestANewKeyWorksWithoutARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := before.sign(persistence.KindArtist, 3, mbidA)
-	if err := f.svc.newKey(t.Context()); err != nil {
+	if err := f.svc.RotateKey(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	after, err := f.svc.signer(t.Context())

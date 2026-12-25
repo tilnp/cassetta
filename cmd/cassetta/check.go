@@ -37,36 +37,12 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
-	path := filepath.Join(cfg.DataDir, dbFile)
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		_, _ = fmt.Fprintln(stderr, "cassetta check: no database in the data directory")
-		return 1
-	} else if err != nil {
-		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
-		return 1
-	}
-	db, err := sqlite.Open(ctx, path)
+	db, err := openCurrent(ctx, cfg.DataDir)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
 		return 1
 	}
 	defer func() { _ = db.Close() }()
-	migrations, err := sqlite.Migrations(ctx, db.Read, sqlite.EmbeddedMigrations())
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "cassetta check: %v\n", err)
-		return 1
-	}
-	switch migrations.Status() {
-	case sqlite.MigrationsBehind:
-		_, _ = fmt.Fprintln(stderr, "cassetta check: the database lacks this version's migrations: "+
-			"start `cassetta serve` of this version once to migrate it")
-		return 1
-	case sqlite.MigrationsAhead:
-		_, _ = fmt.Fprintln(stderr, "cassetta check: a newer version of cassetta migrated the database: "+
-			"check it with that version")
-		return 1
-	case sqlite.MigrationsCurrent:
-	}
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	violations, err := check.Run(ctx, store)
 	if err != nil {
@@ -85,6 +61,34 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return 1
+}
+
+// openCurrent opens the database for a command that works on an existing one: it never creates or migrates it.
+func openCurrent(ctx context.Context, dataDir string) (*sqlite.DB, error) {
+	path := filepath.Join(dataDir, dbFile)
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil, errors.New("no database in the data directory")
+	} else if err != nil {
+		return nil, err
+	}
+	db, err := sqlite.Open(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	migrations, err := sqlite.Migrations(ctx, db.Read, sqlite.EmbeddedMigrations())
+	if err == nil {
+		switch migrations.Status() {
+		case sqlite.MigrationsBehind:
+			err = errors.New("the database lacks this version's migrations: " +
+				"start `cassetta serve` of this version once to migrate it")
+		case sqlite.MigrationsAhead:
+			err = errors.New("a newer version of cassetta migrated the database: use that version")
+		case sqlite.MigrationsCurrent:
+			return db, nil
+		}
+	}
+	_ = db.Close()
+	return nil, err
 }
 
 // repairs says how to repair a broken setting.

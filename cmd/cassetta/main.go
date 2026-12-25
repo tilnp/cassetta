@@ -50,6 +50,7 @@ commands:
   hash-password  read the admin password from standard input and print its argon2id hash for
                  CASSETTA_ADMIN_PASSWORD_HASH (15 to 1,024 characters; asked twice on a terminal)
   healthcheck    exit 0 if the local server's /readyz answers 200, else 1 (Docker HEALTHCHECK)
+  rotate-art-key make a new key for the covers' addresses: those given out so far stop working, also on a running server
   serve          run the HTTP server (configuration from CASSETTA_* variables)
   version        print the build version
 `
@@ -71,6 +72,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return hashPassword(args[1:], stdinInput{os.Stdin}, stdout, stderr)
 	case "healthcheck":
 		return healthcheck(stderr)
+	case "rotate-art-key":
+		return rotateArtKey(args[1:], stdout, stderr)
 	case "serve":
 		return serve(stderr)
 	case "version":
