@@ -101,7 +101,7 @@ ask. If the branch passes 65 commits before group E, stop and propose A to D as 
 - [x] 8. The writer: NDJSON, listens split at 512 MiB, `manifest.json` last. `TestWriter`, `TestWriterRefusesOverLimit` per limit.
 - [x] 9. The reader: strict JSON, only known files and members. `TestReader`: checksum, count, missing or extra file, truncated, zip bomb,
       no manifest.
-- [ ] 10. Versions. `TestNewerFormatRefused`, also when the rest of the manifest is unknown.
+- [x] 10. Versions. `TestNewerFormatRefused`, also when the rest of the manifest is unknown.
 - [ ] 11. `FuzzReadBackup`: no panic, the limits hold.
 
 **C. Making a backup** (`services/backup`, `openapi.yaml`, `internal/api`, `cmd/cassetta`)
