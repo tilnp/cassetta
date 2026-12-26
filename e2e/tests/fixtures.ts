@@ -4,8 +4,9 @@ import { dirname, join } from "node:path";
 
 import { test as base, type Page } from "@playwright/test";
 
-// The page uses the system's font (docs/design.md, Typography), so how wide a text is depends on the machine. Tests of the layout
-// are tagged LAYOUT and run twice: with the machine's font, and in a project of their own (playwright.config.ts) with a wide one that
+// The page uses the system's font (docs/design.md, Typography), so how wide a text is depends on the machine. Tests of what fits are
+// tagged LAYOUT: a wider text could change their outcome, because it is cut, wraps, scrolls or makes its box larger. A test of fixed sizes,
+// of places or of behaviour isn't (config.test.ts). The tagged ones run twice: with the machine's font, and in a project of their own (playwright.config.ts) with a wide one that
 // is the same everywhere, DejaVu Sans, about a tenth wider than most systems' fonts. It is only for tests, never in the image.
 export const LAYOUT = { tag: "@layout" };
 

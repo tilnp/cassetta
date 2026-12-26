@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { cutOff } from "./cut";
-import { LAYOUT, test } from "./fixtures";
+import { test } from "./fixtures";
 
 const line = "overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 5em";
 
@@ -21,25 +21,23 @@ for (const [what, html, found] of [
   ["two texts in one place", `<p>Artist</p><p data-css="margin-top: -1.5em">Album</p>`, ["is on"]],
   ["no text", ``, ["no text"]],
 ] as const) {
-  test(
-    `the check for cut texts finds ${found.length > 0 ? "" : "nothing in "}${what}`,
-    LAYOUT,
-    async ({ page }) => {
-      await page.goto("/");
-      await expect(page.getByRole("heading", { name: "All time" })).toBeVisible();
-      await page.evaluate((content) => {
-        const card = document.createElement("section");
-        card.id = "made-up";
-        card.style.cssText = "width: 20em; padding: 1em; line-height: 1.5";
-        card.innerHTML = content;
-        // Set one by one: the page's CSP lets no style attribute in.
-        for (const el of card.querySelectorAll<HTMLElement>("[data-css]"))
-          el.style.cssText = el.dataset["css"] ?? "";
-        document.body.replaceChildren(card);
-      }, html);
-      const problems = await cutOff(page.locator("#made-up"));
-      expect(problems).toHaveLength(found.length);
-      for (const [i, part] of found.entries()) expect(problems[i]).toContain(part);
-    },
-  );
+  test(`the check for cut texts finds ${found.length > 0 ? "" : "nothing in "}${what}`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "All time" })).toBeVisible();
+    await page.evaluate((content) => {
+      const card = document.createElement("section");
+      card.id = "made-up";
+      card.style.cssText = "width: 20em; padding: 1em; line-height: 1.5";
+      card.innerHTML = content;
+      // Set one by one: the page's CSP lets no style attribute in.
+      for (const el of card.querySelectorAll<HTMLElement>("[data-css]"))
+        el.style.cssText = el.dataset["css"] ?? "";
+      document.body.replaceChildren(card);
+    }, html);
+    const problems = await cutOff(page.locator("#made-up"));
+    expect(problems).toHaveLength(found.length);
+    for (const [i, part] of found.entries()) expect(problems[i]).toContain(part);
+  });
 }

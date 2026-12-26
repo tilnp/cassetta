@@ -284,6 +284,7 @@ and the tests already known.
 - Polish animations: [#40](https://github.com/tilnp/cassetta/issues/40)
 - PWA ([ADR-0030](adr/0030-pwa-app-shell-only.md)): [#41](https://github.com/tilnp/cassetta/issues/41)
 - Maintenance: the timezone no-op [#42](https://github.com/tilnp/cassetta/issues/42), the suspected Playwright flake [#43](https://github.com/tilnp/cassetta/issues/43)
+- Done (owner, 2026-12-27): the wide-font run has only the tests of what fits. `e2e/config.test.ts`.
 - E2e tests, in milestone Iteration 2: remove the WebKit exception for `Cross-Origin-Opener-Policy` [#134](https://github.com/tilnp/cassetta/issues/134)
 
 **Later, ideas, not confirmed:**
