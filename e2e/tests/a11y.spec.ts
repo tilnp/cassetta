@@ -104,6 +104,8 @@ test("the tab order follows the page and focus is visible", async ({ page }) => 
   await page.keyboard.press("Tab");
   await expect(nav.getByRole("link", { name: "Home" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(nav.getByRole("link", { name: "Rewind" })).toBeFocused();
+  await page.keyboard.press("Tab");
   const settings = nav.getByRole("link", { name: "Settings" });
   await expect(settings).toBeFocused();
   const outline = await settings.evaluate((el) => {
