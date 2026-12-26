@@ -81,6 +81,12 @@ Issue: [#33](https://github.com/tilnp/cassetta/issues/33). Planned and approved 
 [ADR-0033](adr/0033-rewind-computation.md) and [ADR-0034](adr/0034-rewind-for-guests.md). If something doesn't match the plan, stop and ask. If
 part 1 passes 65 commits before group E, stop and propose a further split.
 
+Rules the owner added on 2026-12-26 (they are in the ADRs):
+
+- **Only periods that are over:** a week from the Monday after it, a month from the 1st of the next; a running one is like a future one, for both roles. A year from 25 December as a
+  preview up to today, compared with the same dates of the year before; final from 1 January. The landing is the newest available period of the first kind the viewer may open.
+- **64 MiB** for one computation, one at a time.
+
 ### Part 1: rules, guest access, computation, API (branch `feat/m10-rewind`)
 
 **Start**
@@ -145,6 +151,8 @@ part 1 passes 65 commits before group E, stop and propose a further split.
 **F. Finish**
 
 - [x] 37. The bench's numbers in ADR-0013; usage, SECURITY, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
+- [x] 37a. Only periods that are over, a year from 25 December as a preview. `TestAvailable`, `TestNewest`, `TestPreviousSpan`, `TestThePreviewChangesFromDayToDay`
+      (without new listens), `TestARunningPeriodIsEmpty`, `TestRunningPeriodsAreNotOffered`.
 - [ ] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
       `make e2e-browsers`, the PR "M10 Rewind (part 1)", the handoff on the issue.
 

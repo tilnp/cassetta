@@ -244,7 +244,7 @@ and no table: one pass over all counted listens per `db_generation` gives its hi
 the same bounded cache, and requests for the same one share its computation.
 
 Budgets at 1M listens (p95): a warm answer ≤ 50 ms; a week, a month or a year ≤ 1 s with the history warm; all time ≤ 2.5 s; the history alone ≤ 2.5 s. The
-250 ms for the overview's top lists stay. The history and the current periods are warmed with the all-time totals.
+250 ms for the overview's top lists stay. The history and the newest available periods are warmed with the all-time totals.
 
 Measured on the development machine at 1M made-up listens (10 years, 4,669 artists), "cold" with the history warm, "warm" from the cache:
 
@@ -257,5 +257,5 @@ Measured on the development machine at 1M made-up listens (10 years, 4,669 artis
 | a week of it, cold | 60 ms | 67 ms | 1 s |
 | a warm answer | 0.2 ms | 0.2 ms | 50 ms |
 
-Warming the history and the four current periods takes 2.4 s. The history keeps 0.9 MiB of the cache's 32. The warm-up holds no lock, gets at most 2 minutes
-after a job, and ends at a shutdown. Nothing warms at midnight, when the current periods get a day longer: the first request then waits the cold times.
+Warming the history and the four newest periods takes 2.4 s. The history keeps 0.9 MiB of the cache's 32. The warm-up holds no lock, gets at most 2 minutes
+after a job, and ends at a shutdown. Nothing warms at midnight, when a new week, month or year becomes available and a year's preview and all time get a day longer: the first request then waits the cold times (#140).

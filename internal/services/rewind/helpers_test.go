@@ -32,7 +32,7 @@ var everything = domain.Access{
 	AllTime: true, SingleDays: true, ListeningHabits: true,
 }
 
-// fixture is a store with an account and a service whose clock can be set: 2025-06-15 14:00 in Ljubljana at first, a Sunday.
+// fixture is a store with an account and a service whose clock can be set: 2025-12-31 14:00 in Ljubljana at first, a Wednesday: 2025 is a preview.
 type fixture struct {
 	t     *testing.T
 	store *sqlite.Store
@@ -70,7 +70,7 @@ func newFixtureWithoutAccount(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, db: db, store: sqlite.NewStore(db, sqlite.EmbeddedMigrations()), loc: loc, now: time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC)}
+	f := &fixture{t: t, db: db, store: sqlite.NewStore(db, sqlite.EmbeddedMigrations()), loc: loc, now: time.Date(2025, 12, 31, 13, 0, 0, 0, time.UTC)}
 	if err := settings.Seed(t.Context(), f.store, loc); err != nil {
 		t.Fatal(err)
 	}

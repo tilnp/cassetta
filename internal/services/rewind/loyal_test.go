@@ -16,7 +16,8 @@ func loyal(l *rewind.Loyal) string {
 }
 
 func TestLoyalFavourites(t *testing.T) {
-	f := newFixture(t) // June 2025 is the current month
+	f := newFixture(t)
+	f.now = f.at("2025-12-25 14:00") // 2025 is a preview, its December isn't over
 	month := func(m string, artists ...string) {
 		for i, a := range artists {
 			f.add(f.play(fmt.Sprintf("%s-05 10:%02d", m, i), a, "Song", "LP"))
@@ -29,11 +30,11 @@ func TestLoyalFavourites(t *testing.T) {
 	}
 	month("2025-04", "Alpha", "Alpha", "Beta", "Hush") // nothing in March
 	month("2025-05", "Hush")                           // later hidden: nothing the charts show
-	month("2025-06", "Gamma", "Gamma", "Gamma", "Gamma")
+	month("2025-12", "Gamma", "Gamma", "Gamma", "Gamma")
 	f.hide("artists", "Hush")
 	f.guests(everything)
 	if got, want := loyal(f.open(admin(t), "2025").Loyal), "3: 2 Alpha 4, 3 Beta 3"; got != want {
-		t.Errorf("the current year: %s, want %s", got, want)
+		t.Errorf("the preview: %s, want %s", got, want)
 	}
 	if got, want := loyal(f.open(t.Context(), "2025").Loyal), "3: 2 Alpha 4, 3 Beta 3"; got != want {
 		t.Errorf("a guest: %s, want %s", got, want)
@@ -43,11 +44,11 @@ func TestLoyalFavourites(t *testing.T) {
 			t.Errorf("%s: %s", address, got)
 		}
 	}
-	f.now = f.at("2025-07-01 00:00") // June is over: Alpha and Beta weren't heard in it
+	f.now = f.at("2026-01-01 00:00") // December is over: Alpha and Beta weren't heard in it
 	if got := loyal(f.open(admin(t), "2025").Loyal); got != "none" {
-		t.Errorf("in July: %s", got)
+		t.Errorf("in January: %s", got)
 	}
-	month("2023-12", "Gamma", "Beta") // the current year counts for all time
+	month("2023-12", "Gamma", "Beta") // a year counts for all time, over or not
 	if got, want := loyal(f.open(admin(t), "all").Loyal), "2: 1 Gamma 6, 2 Beta 4"; got != want {
 		t.Errorf("all time: %s, want %s", got, want)
 	}

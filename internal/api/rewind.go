@@ -30,7 +30,7 @@ func (s strictServer) GetRewindPeriods(ctx context.Context, _ gen.GetRewindPerio
 		return nil, err
 	}
 	return gen.GetRewindPeriods200JSONResponse{Kinds: each(offers, func(o domain.Offer) gen.RewindOffer {
-		return gen.RewindOffer{Kind: gen.RewindKind(o.Kind), From: o.From.String(), To: o.To.String(), Heard: each(o.Heard, domain.Period.String)}
+		return gen.RewindOffer{Kind: gen.RewindKind(o.Kind), From: o.From.String(), To: o.To.String(), Preview: o.Preview, Heard: each(o.Heard, domain.Period.String)}
 	})}, nil
 }
 
@@ -58,7 +58,7 @@ type cardWriter struct{ covers art.Addresses }
 
 func (o cardWriter) cards(r rewind.Rewind) gen.Rewind {
 	return gen.Rewind{
-		Period: rewindPeriod(r.Period), Main: rewindMain(r.Main),
+		Period: rewindPeriod(r), Main: rewindMain(r.Main),
 		TopArtists:  card(r.TopArtists, o.topArtists),
 		TopReleases: list(r.TopReleases, o.releaseEntry), TopTracks: list(r.TopTracks, o.trackEntry),
 		CoverWall:         o.coverWall(r.CoverWall),
@@ -110,8 +110,9 @@ func each[T, U any](entries []T, write func(T) U) []U {
 	return out
 }
 
-func rewindPeriod(p domain.Period) gen.RewindPeriod {
-	out := gen.RewindPeriod{Address: p.String(), Kind: gen.RewindKind(p.Kind)}
+func rewindPeriod(r rewind.Rewind) gen.RewindPeriod {
+	p := r.Period
+	out := gen.RewindPeriod{Address: p.String(), Kind: gen.RewindKind(p.Kind), Preview: r.Until != nil, Until: card(r.Until, date)}
 	if p.Kind != timeframe.AllTime {
 		first, last := date(p.First), date(p.Last)
 		out.First, out.Last = &first, &last

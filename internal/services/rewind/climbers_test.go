@@ -54,19 +54,20 @@ func TestClimbers(t *testing.T) {
 	}
 }
 
-// The current period is compared with the same days: what was heard later in the last one doesn't count. The listens needn't reach
+// A year's preview is compared with the same days: what was heard later in the last one doesn't count. The listens needn't reach
 // back to its first day, unlike for the numbers.
 func TestClimbersOfTheSameDays(t *testing.T) {
-	f := newFixture(t) // 15 June
-	f.add(f.play("2025-05-10 10:00", "Alpha", "Song", "LP"), f.play("2025-06-10 10:00", "Alpha", "Song", "LP"))
-	f.add(f.times(3, f.play("2025-05-16 10:00", "Beta", "Song", "LP"))...)
+	f := newFixture(t)
+	f.now = f.at("2025-12-25 14:00")
+	f.add(f.play("2024-05-10 10:00", "Alpha", "Song", "LP"), f.play("2025-06-10 10:00", "Alpha", "Song", "LP"))
+	f.add(f.times(3, f.play("2024-12-26 10:00", "Beta", "Song", "LP"))...)
 	f.add(f.times(2, f.play("2025-06-11 10:00", "Beta", "Song", "LP"))...)
-	got := f.open(admin(t), "2025-06")
+	got := f.open(admin(t), "2025")
 	if want := "Beta 0>1, Alpha 1>2 | "; moves(got.Climbers) != want {
 		t.Errorf("%s, want %s", moves(got.Climbers), want)
 	}
 	if got.Main.Change != nil {
-		t.Errorf("the numbers are compared with half of the days: %s", change(got.Main.Change))
+		t.Errorf("the numbers are compared with a part of the days: %s", change(got.Main.Change))
 	}
 }
 

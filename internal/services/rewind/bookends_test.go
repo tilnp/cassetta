@@ -42,7 +42,7 @@ func TestBookendsAreAdminOnly(t *testing.T) {
 		}
 		for address, want := range map[string]string{
 			"2024":     first + " to 2024-12-31 23:59 Three by/Beta",
-			"2025":     "2025-01-02 08:00 Two by/Alpha", // the current year
+			"2025":     "2025-01-02 08:00 Two by/Alpha", // a preview
 			"all":      first,
 			"2024-01":  "none",
 			"2024-W01": "none",

@@ -33,9 +33,9 @@ func TestServeAnswersRewindBeforeSetup(t *testing.T) {
 	setServeEnv(t)
 	addr, stderr, _ := startServe(t)
 	waitForReady(t, addr, stderr)
-	year := time.Now().UTC().Format("2006")
+	year := time.Now().UTC().AddDate(-1, 0, 0).Format("2006")
 	if r := call(t, http.MethodGet, "http://"+addr+"/api/rewind/"+year, "", ""); r.status != 200 || !strings.Contains(r.body, `"plays":0`) {
-		t.Errorf("a guest, this year: %d %s", r.status, r.body)
+		t.Errorf("a guest, last year: %d %s", r.status, r.body)
 	}
 	if r := call(t, http.MethodGet, "http://"+addr+"/api/rewind/all", "", ""); r.status != 403 {
 		t.Errorf("a guest, all time: %d %s", r.status, r.body)
@@ -51,12 +51,17 @@ func TestServeAnswersTheViewer(t *testing.T) {
 	before := time.Now().UTC()
 	r := call(t, http.MethodGet, "http://"+addr+"/api/viewer", "", "")
 	after := time.Now().UTC()
-	// Rewind's defaults (ADR-0034): the years from 5 before this one, the months from 12 before this one.
+	// Rewind's defaults (ADR-0034): the years from 5 before the newest available one, the months from 12 before it.
 	want := func(now time.Time) string {
+		year := now.Year() - 1
+		if now.Month() == time.December && now.Day() >= 25 { // this one's preview
+			year++
+		}
+		month := time.Date(now.Year()-1, now.Month()-1, 1, 0, 0, 0, 0, time.UTC)
 		return fmt.Sprintf(`{"customRangeWholeMonths":true,"heatmap":true,`+
 			`"rewind":[{"from":"%04d","kind":"year"},{"from":"%04d-%02d","kind":"month"}],`+
 			`"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"%s","topListLimit":10}`,
-			now.Year()-5, now.Year()-1, now.Month(), now.Format(time.DateOnly))
+			year-5, month.Year(), month.Month(), now.Format(time.DateOnly))
 	}
 	body := strings.TrimSpace(r.body)
 	if r.status != 200 || (body != want(before) && body != want(after)) {
