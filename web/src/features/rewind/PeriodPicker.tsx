@@ -275,6 +275,12 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
   const id = useId();
   const offer = offers?.find((o) => o.kind === period.kind);
   const title = periodTitle(period);
+  // Another period, by the browser's Back or Forward too, closes it (set while rendering, React's "adjusting state" pattern).
+  const [seen, setSeen] = useState(period.address);
+  if (seen !== period.address) {
+    setSeen(period.address);
+    setOpen(false);
+  }
 
   useEffect(() => {
     if (!open) return;

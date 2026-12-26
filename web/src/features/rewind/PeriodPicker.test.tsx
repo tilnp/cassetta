@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes, useParams } from "react-router";
+import { Route, Routes, useNavigate, useParams } from "react-router";
 
 import { rewindOffers } from "../../test/handlers";
 import { renderAt } from "../../test/render";
@@ -10,10 +10,16 @@ import { parsePeriod, type Offer, type RewindKind } from "./periods";
 // In the app's <main>, which takes the focus of a press on what can't have it itself (AppShell).
 function Shown({ offers }: { offers: Offer[] }) {
   const period = parsePeriod(useParams()["period"] ?? "");
+  const navigate = useNavigate();
   return (
     <main tabIndex={-1}>
       {period && <PeriodPicker period={period} offers={offers} />}
       <button type="button">Elsewhere</button>
+      {[-1, 1].map((by) => (
+        <button key={by} type="button" onClick={() => void navigate(by)}>
+          {by < 0 ? "Back" : "Forward"}
+        </button>
+      ))}
     </main>
   );
 }
@@ -229,6 +235,22 @@ describe("a press inside the picker", () => {
     const title = screen.getByRole("button", { name: "June 2024" });
     pressInSafari(title);
     fireEvent.click(title);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the picker and the browser's own steps", () => {
+  it("is closed after Back and after Forward", async () => {
+    show("2024");
+    await openPicker("2024");
+    await userEvent.keyboard("{ArrowRight}{Enter}");
+    expect(heading()).toBe("2025");
+    await openPicker("2025");
+    fireEvent.click(screen.getByRole("button", { name: "Back" })); // the browser's: no press on the page
+    expect(heading()).toBe("2024");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Forward" }));
+    expect(heading()).toBe("2025");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
