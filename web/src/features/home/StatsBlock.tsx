@@ -32,7 +32,8 @@ const LABEL = "text-muted text-sm";
 
 // ListeningTime is the first stat as a button, figure and label (owner, PR #11): each press shows the next unit,
 // minutes → hours → days, always starting in minutes. Its name says what a press does; the new value is announced.
-function ListeningTime({ ms }: { ms: number }) {
+// Rewind's main card has it too, with a larger figure and the unit always under it.
+export function ListeningTime({ ms, figure }: { ms: number; figure?: string }) {
   const [unit, setUnit] = useState<TimeUnit>("minutes");
   const [announce, setAnnounce] = useState("");
   const shown = formatListeningTime(ms, unit);
@@ -40,7 +41,7 @@ function ListeningTime({ ms }: { ms: number }) {
     <>
       <button
         type="button"
-        className="hover:bg-surface-2 -mx-1 flex cursor-pointer flex-col items-start rounded-md px-1 text-left md:flex-row md:items-baseline md:gap-2"
+        className={`hover:bg-surface-2 -mx-1 flex cursor-pointer flex-col items-start rounded-md px-1 text-left ${figure ? "" : "md:flex-row md:items-baseline md:gap-2"}`}
         onClick={() => {
           const next = NEXT[unit];
           setUnit(next);
@@ -52,7 +53,7 @@ function ListeningTime({ ms }: { ms: number }) {
             2,058 hours. Show in days". */}
         <span className="sr-only">Listening time:</span>{" "}
         {/* The figure in accent says it can be pressed (owner, 2026-12-15, replacing a dotted underline). */}
-        <span data-figure className={`${FIGURE} text-accent`}>
+        <span data-figure className={`${figure ?? FIGURE} text-accent`}>
           {shown.figure}
         </span>{" "}
         <span data-unit className={`${LABEL} capitalize`}>
