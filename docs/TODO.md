@@ -171,7 +171,7 @@ the offer's upcoming one.
 - [x] 42. The header: kinds and stepper; sticky on phones, no swipe. The stepper's last entry is the upcoming period, marked. `RewindHeader.test.tsx`.
 - [x] 43. The picker's years, with empty ones dimmed but selectable, and the upcoming one last, marked (so in 44 and 45). `PeriodPicker.test.tsx`: keyboard and focus too.
 - [x] 44. The picker's months. Same test file.
-- [ ] 45. The picker's weeks. Same test file.
+- [x] 45. The picker's weeks. Same test file.
 - [ ] 46. The packing function. `pack.test.ts`: main first, no holes, the same result every time, in 4, 2 and 1 columns.
 - [ ] 47. The collage, its skeleton and the card frame; a preview says up to which day it runs. A test per view state.
 - [ ] 48. Main card. Slices 48 to 56: a test at every size the card declares.

@@ -3,7 +3,17 @@ import { Link } from "react-router";
 
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
 import { MONTHS } from "../../timeframes";
-import { heard, parsePeriod, periodOf, periodTitle, status, step, upcomingDay } from "./periods";
+import {
+  heard,
+  parsePeriod,
+  periodOf,
+  periodRange,
+  periodTitle,
+  status,
+  step,
+  upcomingDay,
+  weeksByMonth,
+} from "./periods";
 import type { Offer, Period } from "./periods";
 
 const CELL =
@@ -30,7 +40,8 @@ function Entry({
       </span>
     );
   }
-  const notes = [periodTitle(period)];
+  const days = periodRange(period);
+  const notes = [periodTitle(period), ...(days ? [days] : [])];
   let look = "text-fg font-medium border-transparent hover:bg-surface-2";
   if (state === "upcoming") {
     notes.push("upcoming", `opens on ${upcomingDay(offer.upcoming)}`);
@@ -190,6 +201,27 @@ function Months({ period, offer }: { period: Period; offer: Offer }) {
   );
 }
 
+// Weeks are a year's, a row for each month, each as its days ("31–6").
+function Weeks({ period, offer }: { period: Period; offer: Offer }) {
+  const day = (d: string | null) => String(Number(d?.slice(8)));
+  return (
+    <OfYear period={period} offer={offer}>
+      {(year) => (
+        <Entries
+          rows={weeksByMonth(year).map((periods, i) => ({
+            label: (MONTHS[i] ?? "").slice(0, 3),
+            periods,
+          }))}
+          columns="grid-cols-[1.75rem_repeat(5,minmax(0,1fr))]"
+          period={period}
+          offer={offer}
+          text={(w) => `${day(w.first)}–${day(w.last)}`}
+        />
+      )}
+    </OfYear>
+  );
+}
+
 // focusOn is where a key leads from an entry: left and right to the one beside it, up and down to the same place in the row above
 // or below (its last one in a shorter row); null for another key.
 function focusOn(key: string, entry: HTMLElement): HTMLElement | null | undefined {
@@ -300,10 +332,11 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) close();
           }}
-          className="border-border bg-surface shadow-float absolute inset-x-4 top-full z-30 max-h-[calc(100dvh-15rem)] overflow-y-auto rounded-lg border p-3 md:inset-x-auto md:left-0 md:w-96"
+          className="border-border bg-surface shadow-float absolute inset-x-4 top-full z-30 max-h-[calc(100dvh-15rem)] overflow-y-auto rounded-lg border p-3 md:max-h-[calc(100dvh-8rem)] md:inset-x-auto md:left-0 md:w-96"
         >
           {period.kind === "year" && <Years period={period} offer={offer} />}
           {period.kind === "month" && <Months period={period} offer={offer} />}
+          {period.kind === "week" && <Weeks period={period} offer={offer} />}
         </div>
       )}
     </>

@@ -12,6 +12,7 @@ import {
   step,
   switchKind,
   upcomingText,
+  weeksByMonth,
   type Offer,
   type RewindKind,
 } from "./periods";
@@ -102,6 +103,26 @@ describe("labels", () => {
     const p = parsePeriod(address);
     expect(p && periodTitle(p)).toBe(title);
     expect(p && periodRange(p)).toBe(range);
+  });
+});
+
+describe("weeksByMonth", () => {
+  it.each([
+    ["2025", 52, "2024-12-30", "2025-12-28"],
+    ["2026", 53, "2025-12-29", "2027-01-03"],
+  ])("has the weeks of %s", (year, n, first, last) => {
+    const months = weeksByMonth(year);
+    const weeks = months.flat();
+    expect(months).toHaveLength(12);
+    expect(weeks).toHaveLength(n);
+    expect(weeks[0]?.first).toBe(first);
+    expect(weeks.at(-1)?.last).toBe(last);
+    for (const m of months) expect([4, 5]).toContain(m.length);
+  });
+
+  it("puts a week that spans two months under its Thursday's", () => {
+    const months = weeksByMonth("2025");
+    expect(months[3]?.[0]?.address).toBe("2025-W14"); // 31 March to 6 April
   });
 });
 
