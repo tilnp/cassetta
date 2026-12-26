@@ -256,6 +256,25 @@ describe("a period without cards", () => {
     expect(screen.getByRole("link", { name: "Import an export" })).toBeVisible();
   });
 
+  // Listens there may be all the same: in the running month, or before the ones open to guests.
+  it("a guest without a period with listens is told only of this one", async () => {
+    useSession("guest");
+    useRewindPeriods(["year", "month"], { year: { heard: [] }, month: { heard: [] } });
+    unasked();
+    open("/rewind/2025");
+    expect(await screen.findByRole("heading", { name: "No listens in 2025" })).toBeVisible();
+    expect(screen.queryByText("No listens yet")).toBeNull();
+    expect(links()).toEqual([]);
+  });
+
+  it("a guest who may open all time is told when nothing was ever heard", async () => {
+    useSession("guest");
+    useRewindPeriods(["year", "all-time"], { year: { heard: [] }, "all-time": { heard: [] } });
+    unasked();
+    open("/rewind/2025");
+    expect(await screen.findByRole("heading", { name: "No listens yet" })).toBeVisible();
+  });
+
   it("while no kind is open to guests says so", async () => {
     useSession("guest");
     useRewindPeriods([]);

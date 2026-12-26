@@ -58,7 +58,8 @@ function Content({
       return <Upcoming upcoming={offer.upcoming} offer={offer} />;
     }
     if (status(period, offers) === "closed" && !admin) return <Refused offers={offers} />;
-    if (offers.every((o) => o.heard.length === 0)) return <NoListens />;
+    // Only all time tells that nothing was ever heard: a guest's other offers leave out what they may not open.
+    if (offers.find((o) => o.kind === "all-time")?.heard.length === 0) return <NoListens />;
     if (!heard(period.address, offer) || rewind.data?.main.plays === 0) {
       return <Silent period={period} offer={offer} />;
     }

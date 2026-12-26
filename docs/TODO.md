@@ -204,7 +204,7 @@ the offer's upcoming one.
 - [x] 63c. Going Back or Forward closes the picker. `PeriodPicker.test.tsx`.
 - [x] 63d. `/rewind` left open follows what the viewer may open. `RewindPage.test.tsx`.
 - [x] 63e. The heatmap leaves keys with a modifier to the browser. `Heatmap.test.tsx`.
-- [ ] 63f. A guest without a period with listens isn't told that there are no listens at all. `RewindPage.test.tsx`.
+- [x] 63f. A guest without a period with listens isn't told that there are no listens at all. `RewindPage.test.tsx`.
 - [ ] 63g. The dates of Bookends and On repeat are never cut. `Milestones.test.tsx`, `rewind.spec.ts`.
 - [ ] 63h. Loyal favourites shows as many covers as fit. `Favourites.test.tsx`, `rewind.spec.ts`.
 - [ ] 63i. A shortened line has its full text in its `title`. `rewind.spec.ts`.
