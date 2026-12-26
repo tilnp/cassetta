@@ -48,7 +48,7 @@ if its Rewind is open to guests, else the month, else none. A week or a month th
 | Card | A guest gets it |
 |---|---|
 | Breakdown by days | with "Single days" |
-| Breakdown by months, by years | when guests may open months, years; how far back doesn't matter |
+| Breakdown by months, by years | when guests may open months, years; how far back doesn't matter. The month or year that isn't over is there too, marked "so far" (owner, 2026-12-26) |
 | Clock, weekdays | with "Listening habits" |
 | Top days and longest streak | with "Single days" |
 | Bookends | never, whatever is allowed or hidden: the first and last listen are exact listens |
