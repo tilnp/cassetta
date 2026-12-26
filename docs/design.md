@@ -607,7 +607,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
       day's activity can still be worked out by comparing other periods (ADR-0012, accepted). Day and Week in both period groups say "Reveals daily listening habits."
     - **Rewind**: Year, Month and Week, each with a number of periods back (0 to 999; 0 is only the current one) or "Every year / month / week"; both are disabled
       while the kind is off, the number also while every period is open. The browser refuses a number out of range on Save. A warning, never a block, when a
-      shorter period reaches further back than a longer one, or is on while the longer one is off. Then All time, "Single days" and "Listening habits".
+      shorter period reaches further back than a longer one, or is on while the longer one is off. Then All time, "Single days" (its hint says that turning it off hides the views by day, not every way to work out a day) and "Listening habits".
     - **Revealing details**, each its own toggle: the activity heatmap (it shows plays per day; on by default) and "Show more (top 25)" (off by default:
       without it a guest sees at most 10 entries per top list).
 

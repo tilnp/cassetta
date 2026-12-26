@@ -82,7 +82,7 @@ export function GuestRewindFields({
       />
       <CheckboxField
         label="Single days"
-        hint="Plays per day, the top days, the longest streak, and exact dates."
+        hint="Plays per day, the top days, the longest streak, and exact dates. Turning it off hides these views, not every way to work out a single day."
         checked={value.singleDays}
         disabled={disabled}
         onChange={(e) => {

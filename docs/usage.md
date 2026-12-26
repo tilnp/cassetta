@@ -136,7 +136,7 @@ The server enforces these rules, not only the pages. Guests never see a hidden a
 of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release". The cover of
 a hidden album, or of a hidden artist's album, is never sent to a guest; a name printed on another cover is a [known limit](../SECURITY.md#known-limits).
 
-Turning off Day doesn't make single days secret: they can be worked out by comparing other periods. This is a
+Turning off Day, or Rewind's single days, doesn't make single days secret: they can be worked out by comparing other periods. This is a
 [known limit](../SECURITY.md#known-limits).
 
 **To keep your statistics to yourself,** clear every period there, the calendar ones and Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
