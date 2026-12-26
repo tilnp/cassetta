@@ -20,6 +20,7 @@ type Play struct {
 type Catalog struct {
 	Credits                                     map[int64][]int64
 	HiddenArtists, HiddenReleases, HiddenTracks map[int64]struct{}
+	Bytes                                       int // about how much memory it takes
 }
 
 // History is what a period's cards need from every counted listen, also those outside the period (ADR-0033). It names no
