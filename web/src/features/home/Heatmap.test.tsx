@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { periodOf } from "../rewind/periods";
 import { Heatmap, HeatmapSkeleton, levels, weeksFor } from "./Heatmap";
 
 // Sunday 13 December 2026: the last column is the week of Monday 7 December; 53 columns start Monday 8 Dec 2025.
@@ -277,6 +278,87 @@ describe("Heatmap", () => {
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
     fireEvent.mouseLeave(grid());
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  // docs/design.md (Heatmap): a day opens its Rewind.
+  describe("opening Rewind", () => {
+    const monday = () => screen.getByRole("gridcell", { name: "Mon, 1 Jun 2026: 2 plays" });
+    const none = () => screen.getByRole("gridcell", { name: "Mon, 7 Dec 2026: 3 plays" });
+    function show() {
+      const opened: string[] = [];
+      render(
+        <Heatmap
+          days={days}
+          today={TODAY}
+          periodOf={(date) => (date < "2026-12-07" ? periodOf("week", date) : null)}
+          onOpen={(p) => opened.push(p.address)}
+        />,
+      );
+      return opened;
+    }
+
+    it("a click opens the day's, and says which", async () => {
+      const opened = show();
+      expect(monday()).toHaveAccessibleDescription("Opens Week 23, 2026");
+      await userEvent.click(monday());
+      expect(opened).toEqual(["2026-W23"]);
+    });
+
+    it("a day without one only shows its tooltip", async () => {
+      const opened = show();
+      expect(none()).not.toHaveAccessibleDescription();
+      await userEvent.click(none());
+      await userEvent.keyboard("{Enter}");
+      expect(opened).toEqual([]);
+      expect(lines()).toEqual(["7 Dec 2026", "3 plays"]);
+    });
+
+    it("Enter opens the active day's", async () => {
+      const opened = show();
+      act(() => {
+        grid().focus();
+      });
+      await userEvent.keyboard("{Enter}");
+      expect(opened).toEqual([]); // today
+      await userEvent.keyboard("{ArrowLeft}{Enter}");
+      expect(opened).toEqual(["2026-W49"]);
+    });
+
+    it("the first tap shows the day, a second on the same day opens it", async () => {
+      const opened = show();
+      const user = userEvent.setup();
+      const tap = (target: Element) => user.pointer({ keys: "[TouchA]", target });
+      await tap(monday());
+      expect(opened).toEqual([]);
+      expect(lines()).toEqual(["1 Jun 2026", "2 plays"]);
+      const tuesday = screen.getByRole("gridcell", { name: "Tue, 2 Jun 2026: no plays" });
+      await tap(tuesday); // another day: its tooltip
+      await tap(monday());
+      expect(opened).toEqual([]);
+      await tap(monday());
+      expect(opened).toEqual(["2026-W23"]);
+    });
+
+    it("a tap shows the day again once its tooltip was closed", async () => {
+      const opened = show();
+      const user = userEvent.setup();
+      await user.pointer({ keys: "[TouchA]", target: monday() });
+      await user.keyboard("{Escape}");
+      await user.pointer({ keys: "[TouchA]", target: monday() });
+      expect(opened).toEqual([]);
+      expect(lines()).toEqual(["1 Jun 2026", "2 plays"]);
+    });
+
+    it("a mouse needs one click also after a tap", async () => {
+      const opened = show();
+      const user = userEvent.setup();
+      await user.pointer({
+        keys: "[TouchA]",
+        target: screen.getByRole("gridcell", { name: "Tue, 2 Jun 2026: no plays" }),
+      });
+      await user.click(monday());
+      expect(opened).toEqual(["2026-W23"]);
+    });
   });
 
   it("has a legend from less to more", () => {

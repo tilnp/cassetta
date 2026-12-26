@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http } from "msw";
 
 import type { Schemas } from "../../api/client";
@@ -6,6 +6,7 @@ import {
   problem,
   useCharts,
   useHeatmap,
+  useRewindPeriods,
   useSession,
   useSetup,
   useStreaks,
@@ -44,6 +45,7 @@ describe("HomePage", () => {
     useStreaks();
     useHeatmap([{ date: "2026-12-13", plays: 12, durationMs: 0 }]);
     useCharts();
+    useRewindPeriods();
   });
   afterEach(() => {
     server.events.removeAllListeners();
@@ -132,6 +134,52 @@ describe("HomePage", () => {
     expect(
       await screen.findByRole("grid", { name: "Plays per day, the last 53 weeks" }),
     ).toBeInTheDocument();
+  });
+
+  // docs/design.md (Heatmap): a day opens its week in Rewind; a guest without weeks gets the month; none that isn't over yet.
+  describe("a day of the heatmap", () => {
+    const day = (name: string) => screen.findByRole("gridcell", { name });
+
+    it("opens its week, but not a running one", async () => {
+      renderAt("/");
+      const friday = await day("Fri, 4 Dec 2026: no plays");
+      await waitFor(() => {
+        expect(friday).toHaveAccessibleDescription("Opens Week 49, 2026");
+      });
+      expect(await day("Mon, 7 Dec 2026: no plays")).not.toHaveAccessibleDescription();
+      fireEvent.click(friday);
+      expect(await screen.findByRole("heading", { level: 1, name: "Week 49, 2026" })).toBeVisible();
+    });
+
+    it("opens its month for a guest without weeks, but not a running one", async () => {
+      useSession("guest");
+      answerViewer({ timeframes: ["all-time"], rewind: [{ kind: "month", from: "2026-01" }] });
+      useRewindPeriods(["month"]);
+      renderAt("/");
+      await waitFor(async () => {
+        expect(await day("Mon, 30 Nov 2026: no plays")).toHaveAccessibleDescription(
+          "Opens November 2026",
+        );
+      });
+      expect(await day("Tue, 1 Dec 2026: no plays")).not.toHaveAccessibleDescription();
+    });
+
+    it("opens nothing for a guest without Rewind, which isn't asked for", async () => {
+      useSession("guest");
+      answerViewer({ timeframes: ["all-time"], rewind: [] });
+      const asked = vi.fn();
+      server.use(http.get("/api/rewind", asked));
+      renderAt("/");
+      expect(await day("Fri, 4 Dec 2026: no plays")).not.toHaveAccessibleDescription();
+      expect(asked).not.toHaveBeenCalled();
+    });
+
+    it("opens nothing while Rewind's periods can't be read, and the page stands", async () => {
+      server.use(http.get("/api/rewind", () => problem(503)));
+      renderAt("/");
+      expect(await day("Fri, 4 Dec 2026: no plays")).not.toHaveAccessibleDescription();
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
   });
 
   it("leaves the all-time stats and heatmap out when the viewer may not use all time", async () => {
@@ -291,11 +339,17 @@ describe("HomePage", () => {
     await screen.findByText("50,240");
     await screen.findByRole("grid", { name: /^Plays per day/ });
     for (const name of ["Artist 3", "Album 3", "Track 3"]) await screen.findByText(name);
-    server.use(http.get("/api/stats/:chart", () => problem(503)));
+    server.use(
+      http.get("/api/stats/:chart", () => problem(503)),
+      http.get("/api/rewind", () => problem(503)),
+    );
     await failRefetch(client, ["stats"]);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("50,240")).toBeInTheDocument();
     expect(screen.getByRole("grid", { name: /^Plays per day/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("gridcell", { name: "Fri, 4 Dec 2026: no plays" }),
+    ).toHaveAccessibleDescription("Opens Week 49, 2026");
     for (const name of ["Artist 3", "Album 3", "Track 3"])
       expect(screen.getByText(name)).toBeInTheDocument();
   });

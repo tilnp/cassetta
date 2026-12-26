@@ -10,12 +10,13 @@ const rewindKey = ["stats", "rewind"] as const;
 
 // useRewindPeriods is what the viewer may open in Rewind, which of it has listens and what opens next (GET /api/rewind,
 // ADR-0033), kept current as the overview is, so a period that opens at midnight shows in a page left open.
-export function useRewindPeriods() {
+export function useRewindPeriods({ enabled = true }: { enabled?: boolean } = {}) {
   const api = useApi();
   return useQuery({
     queryKey: [...rewindKey, "periods"],
     queryFn: () => call(api.GET("/api/rewind")),
     ...overviewRefresh,
+    enabled,
   });
 }
 

@@ -553,6 +553,10 @@ The eight states (ADR-0005) keep their behaviour; the look:
     ("1,234 plays", "1 play", "0 plays"). It ignores the pointer and has no transition (under reduced motion the
     global rule would slide it for an instant from where it mounts). The square's accessible name keeps the full
     information, the weekday included ("Fri, 4 Dec 2026: 1,234 plays").
+  - **A day opens its week in Rewind** with a click or Enter (M10); on a touch screen the first tap shows its tooltip, a
+    second on the same day opens it. Where a guest may not open the week, its month opens. A week or month that isn't over
+    yet, or that the viewer may not open, isn't a link: the day only shows its tooltip. The square's description says what
+    it opens ("Opens Week 49, 2026").
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
 - **Import:** the Data page of Settings (owner, PR #11: inside the settings layout like every other section, the

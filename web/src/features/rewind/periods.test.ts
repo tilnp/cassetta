@@ -7,6 +7,7 @@ import {
   nearest,
   parsePeriod,
   periodOf,
+  periodOfDay,
   periodRange,
   periodTitle,
   status,
@@ -166,6 +167,36 @@ describe("nearest", () => {
     ["2030", { earlier: "2025" }],
   ])("to %s are %o", (address, want) => {
     expect(nearest(address, o)).toEqual(want);
+  });
+});
+
+describe("periodOfDay", () => {
+  const week = offer("week", { from: "2026-W40", to: "2026-W49" });
+  const month = offer("month", { from: "2026-02", to: "2026-11" });
+  const at = (day: string, offers: Offer[]) => periodOfDay(day, offers)?.address ?? null;
+
+  it.each([
+    ["2026-12-06", "2026-W49"], // the last week that is over
+    ["2026-12-07", null], // the running week
+    ["2026-12-13", null],
+    ["2026-11-30", "2026-W49"], // in a month that is over, but by its week
+    ["2026-09-28", "2026-W40"],
+    ["2026-09-27", "2026-09"], // before the weeks the viewer may open: the month
+    ["2026-01-31", null], // before both
+  ])("is the week of %s: %s", (day, want) => {
+    expect(at(day, [week, month])).toBe(want);
+  });
+
+  it.each([
+    ["2026-11-30", "2026-11"],
+    ["2026-12-01", null], // the running month, though its first week is over
+  ])("is the month of %s without access to weeks: %s", (day, want) => {
+    expect(at(day, [month])).toBe(want);
+  });
+
+  it("is none without either", () => {
+    expect(at("2026-11-30", [offer("year", {}), offer("all-time", {})])).toBeNull();
+    expect(at("2026-01-31", [week])).toBeNull();
   });
 });
 
