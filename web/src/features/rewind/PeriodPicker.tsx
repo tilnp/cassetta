@@ -121,9 +121,10 @@ function Years({ period, offer }: { period: Period; offer: Offer }) {
 }
 
 const TURN =
-  "border-control-border text-fg hover:bg-surface-2 grid size-9 place-items-center rounded-md border disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:size-10";
+  "border-control-border text-fg hover:bg-surface-2 grid size-9 place-items-center rounded-md border aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:size-10";
 
-// OfYear shows one year's periods, the open one's year first, and turns to the others the viewer may open.
+// OfYear shows one year's periods, the open one's year first, and turns to the others the viewer may open. At an end a button is
+// only marked as disabled: really disabled it would lose the focus it has when it led there.
 function OfYear({
   period,
   offer,
@@ -144,9 +145,9 @@ function OfYear({
         <button
           type="button"
           aria-label="Previous year"
-          disabled={year <= first}
+          aria-disabled={year <= first}
           onClick={() => {
-            setYear(year - 1);
+            setYear(Math.max(year - 1, first));
           }}
           className={TURN}
         >
@@ -167,9 +168,9 @@ function OfYear({
         <button
           type="button"
           aria-label="Next year"
-          disabled={year >= last}
+          aria-disabled={year >= last}
           onClick={() => {
-            setYear(year + 1);
+            setYear(Math.min(year + 1, last));
           }}
           className={TURN}
         >
