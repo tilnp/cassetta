@@ -190,14 +190,15 @@ function daysText(n: number): string {
 }
 
 // Footer is the line under the grid, aligned with its block: the current streak left (empty while unknown, so it
-// keeps its place), the legend right. w-0 min-w-full: as wide as the block, never widening it.
+// keeps its place), the legend right, or under it where the two have no room on one line. w-0 min-w-full: as wide as
+// the block, never widening it.
 function Footer({ current }: { current?: Schemas["Streak"] | null | undefined }) {
   return (
-    <div className="text-muted mt-2 flex h-4 w-0 min-w-full items-center justify-between gap-4 text-[0.75rem] leading-4">
+    <div className="text-muted mt-2 flex min-h-4 w-0 min-w-full flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] leading-4 whitespace-nowrap">
       <span data-current-streak>
         {current !== undefined && `Current streak · ${daysText(current?.days ?? 0)}`}
       </span>
-      <span aria-hidden="true" className="flex items-center gap-1">
+      <span aria-hidden="true" className="ml-auto flex items-center gap-1">
         <span className="mr-1">Less</span>
         {LEVEL_CLASS.map((c) => (
           <span key={c} className={`block size-[0.6875rem] rounded-[0.125rem] ${c}`} />
