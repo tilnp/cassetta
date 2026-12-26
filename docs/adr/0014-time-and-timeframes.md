@@ -6,7 +6,8 @@
   [Amendment](#amendment-2026-12-13-guest-access-custom-ranges-and-the-heatmap)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-last-24-hours-and-overview-and-rewind-periods)) and 2026-12-15 (see
   [Amendment](#amendment-2026-12-15-rolling-windows-average-and-the-last-24-hours-on-a-dst-night)) and 2026-12-23 (see
-  [Amendment](#amendment-2026-12-23-the-lint-and-the-hosts-zone))
+  [Amendment](#amendment-2026-12-23-the-lint-and-the-hosts-zone)) and 2026-12-25 (see
+  [Amendment](#amendment-2026-12-25-rewinds-periods))
 - **Date:** 2026-12-04
 
 ## Context
@@ -168,3 +169,14 @@ outside `domain/time`, though both use the host's zone. It now reports every cal
 Known limits (owner, 2026-12-23): the lint has no type information, which would need a new dependency. So it also reports
 such a method of another type (`http.Response.Location()`), and doesn't see a time that is in the host's zone implicitly
 (`time.Now().Hour()`, `time.Unix(…).Format(…)` without `UTC()` or `In(…)`).
+
+## Amendment (2026-12-25): Rewind's periods
+
+Owner decisions for M10 (ADR-0033, ADR-0034). They replace what the amendments of 2026-12-13 and 2026-12-14 say about Rewind's periods for guests.
+
+- **Rewind has years, months, ISO weeks and all time, and no day.** The kind `day` stays in `/api/stats/*` and in `guest_timeframes`.
+- **What a guest may open in Rewind** is a setting of its own, `guest_rewind`, with a limit on how far back. `guest_timeframes` doesn't change: it is what the
+  statistics API answers a guest, its calendar kinds included.
+- **The settings page** calls the calendar kinds of `guest_timeframes` "Overview: calendar periods" (they were "Rewind periods").
+- **Only periods that are over** can be opened in Rewind, a year from 25 December on as a preview (owner, 2026-12-26; ADR-0033). The preview ends with today and is compared with
+  the same dates of the year before, today included.

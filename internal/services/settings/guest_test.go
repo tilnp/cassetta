@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -17,6 +18,12 @@ import (
 )
 
 func on(b bool) *bool { return &b }
+
+// someRewind is an access that is no default.
+var someRewind = rewind.Access{
+	Year: rewind.KindAccess{Reach: rewind.Reach{Previous: 999}}, Week: rewind.KindAccess{Enabled: true, Reach: rewind.Reach{All: true, Previous: 7}},
+	AllTime: true, SingleDays: true,
+}
 
 // The guest access round-trips: kinds in canonical order, the heatmap and show more as sent (ADR-0014 amendments
 // 2026-12-13 and 2026-12-14).
@@ -28,22 +35,22 @@ func TestSetGuestAccessRoundTrips(t *testing.T) {
 	}{
 		{
 			settings.GuestAccessInput{
-				Timeframes: []string{"all-time", "day", "last-7-days"}, Heatmap: on(true), ShowMore: on(true),
+				Timeframes: []string{"all-time", "day", "last-7-days"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind,
 			},
 			settings.GuestAccess{
-				Timeframes: []timeframe.Kind{"last-7-days", "day", "all-time"}, Heatmap: true, ShowMore: true,
+				Timeframes: []timeframe.Kind{"last-7-days", "day", "all-time"}, Heatmap: true, ShowMore: true, Rewind: someRewind,
 			},
 		},
 		{ // guests see no statistics
-			settings.GuestAccessInput{Timeframes: []string{}, Heatmap: on(false), ShowMore: on(false)},
-			settings.GuestAccess{Timeframes: []timeframe.Kind{}},
+			settings.GuestAccessInput{Timeframes: []string{}, Heatmap: on(false), ShowMore: on(false), Rewind: &someRewind},
+			settings.GuestAccess{Timeframes: []timeframe.Kind{}, Rewind: someRewind},
 		},
 		{
 			settings.GuestAccessInput{Timeframes: []string{
 				"last-24-hours", "last-7-days", "last-30-days", "last-365-days", "day", "week", "month", "year", "custom",
 				"all-time",
-			}, Heatmap: on(true), ShowMore: on(false)},
-			settings.GuestAccess{Timeframes: timeframe.Kinds(), Heatmap: true},
+			}, Heatmap: on(true), ShowMore: on(false), Rewind: &someRewind},
+			settings.GuestAccess{Timeframes: timeframe.Kinds(), Heatmap: true, Rewind: someRewind},
 		},
 	} {
 		got, err := svc.SetGuestAccess(admin(t), tc.in)
@@ -64,23 +71,23 @@ func TestSetGuestAccessValidates(t *testing.T) {
 		want []errs.FieldError
 	}{
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year", "decade"}, Heatmap: on(true), ShowMore: on(true)},
+			settings.GuestAccessInput{Timeframes: []string{"year", "decade"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/timeframes/1", Rule: "enum"}},
 		},
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year", "Year", "year"}, Heatmap: on(true), ShowMore: on(true)},
+			settings.GuestAccessInput{Timeframes: []string{"year", "Year", "year"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/timeframes/1", Rule: "enum"}, {Path: "/timeframes/2", Rule: "uniqueItems"}},
 		},
 		{
-			settings.GuestAccessInput{Heatmap: on(true), ShowMore: on(true)},
+			settings.GuestAccessInput{Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/timeframes", Rule: "required"}},
 		},
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year"}, ShowMore: on(true)},
+			settings.GuestAccessInput{Timeframes: []string{"year"}, ShowMore: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/heatmap", Rule: "required"}},
 		},
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: on(true)},
+			settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/showMore", Rule: "required"}},
 		},
 		{
@@ -89,7 +96,14 @@ func TestSetGuestAccessValidates(t *testing.T) {
 				{Path: "/timeframes", Rule: "required"},
 				{Path: "/heatmap", Rule: "required"},
 				{Path: "/showMore", Rule: "required"},
+				{Path: "/rewind", Rule: "required"},
 			},
+		},
+		{
+			settings.GuestAccessInput{Timeframes: []string{}, Heatmap: on(true), ShowMore: on(true), Rewind: &rewind.Access{
+				Year: rewind.KindAccess{Reach: rewind.Reach{Previous: -1}}, Month: rewind.KindAccess{Reach: rewind.Reach{All: true, Previous: 1000}},
+			}},
+			[]errs.FieldError{{Path: "/rewind/year/lookback", Rule: "minimum"}, {Path: "/rewind/month/lookback", Rule: "maximum"}},
 		},
 	}
 	for _, tc := range cases {
@@ -100,7 +114,9 @@ func TestSetGuestAccessValidates(t *testing.T) {
 		}
 	}
 	read, err := svc.Read(admin(t))
-	want := settings.GuestAccess{Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true}
+	want := settings.GuestAccess{
+		Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, Rewind: rewind.AccessFromKinds(timeframe.DefaultGuestKinds()),
+	}
 	if err != nil || !reflect.DeepEqual(read.GuestAccess, want) {
 		t.Fatalf("an invalid change was stored: %+v, %v", read.GuestAccess, err)
 	}
@@ -108,7 +124,7 @@ func TestSetGuestAccessValidates(t *testing.T) {
 
 func TestSetGuestAccessIsAdminOnly(t *testing.T) {
 	svc := settings.NewService(seededStore(t))
-	in := settings.GuestAccessInput{Timeframes: []string{"day"}, Heatmap: on(true), ShowMore: on(true)}
+	in := settings.GuestAccessInput{Timeframes: []string{"day"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind}
 	if _, err := svc.SetGuestAccess(t.Context(), in); !errors.Is(err, errs.ErrUnauthorized) {
 		t.Fatalf("a guest: %v, want ErrUnauthorized", err)
 	}
@@ -135,27 +151,29 @@ func (r *recording) SetSetting(ctx context.Context, k string, v json.RawMessage)
 	return r.Store.SetSetting(ctx, k, v)
 }
 
-// The three settings are written by one SetSettings (one transaction): a failed write is an internal error, not a client
+// The four settings are written by one SetSettings (one transaction): a failed write is an internal error, not a client
 // one, and the stored access stays as it was.
 func TestSetGuestAccessWritesAllAtOnce(t *testing.T) {
 	rec := &recording{Store: seededStore(t)}
 	svc := settings.NewService(rec)
-	in := settings.GuestAccessInput{Timeframes: []string{"day"}, Heatmap: on(true), ShowMore: on(true)}
+	in := settings.GuestAccessInput{Timeframes: []string{"day"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind}
 	if _, err := svc.SetGuestAccess(admin(t), in); err != nil {
 		t.Fatal(err)
 	}
-	want := [][]string{{persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore, persistence.SettingGuestTimeframes}}
+	want := [][]string{{
+		persistence.SettingGuestHeatmap, persistence.SettingGuestRewind, persistence.SettingGuestShowMore, persistence.SettingGuestTimeframes,
+	}}
 	if !reflect.DeepEqual(rec.several, want) || rec.single != 0 {
-		t.Fatalf("writes: SetSettings %v, SetSetting %d; want one SetSettings of the three", rec.several, rec.single)
+		t.Fatalf("writes: SetSettings %v, SetSetting %d; want one SetSettings of the four", rec.several, rec.single)
 	}
 	rec.fail = errors.New("disk full")
-	_, err := svc.SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{}, Heatmap: on(false), ShowMore: on(false)})
+	_, err := svc.SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{}, Heatmap: on(false), ShowMore: on(false), Rewind: &someRewind})
 	var ve *errs.ValidationError
 	if err == nil || errors.As(err, &ve) || errors.Is(err, errs.ErrNotFound) {
 		t.Fatalf("a failed write: %v, want an internal error", err)
 	}
 	read, err := svc.Read(admin(t))
-	if err != nil || !reflect.DeepEqual(read.GuestAccess, settings.GuestAccess{Timeframes: []timeframe.Kind{"day"}, Heatmap: true, ShowMore: true}) {
+	if err != nil || !reflect.DeepEqual(read.GuestAccess, settings.GuestAccess{Timeframes: []timeframe.Kind{"day"}, Heatmap: true, ShowMore: true, Rewind: someRewind}) {
 		t.Fatalf("after a failed write: %+v, %v", read.GuestAccess, err)
 	}
 }

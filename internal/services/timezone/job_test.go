@@ -393,3 +393,62 @@ func TestCloseEndsComputingTheCovers(t *testing.T) {
 		t.Errorf("a shutdown is logged as a failure: %s", log)
 	}
 }
+
+// A committed change warms the result cache at its very end: the lock is free and the change reported done, so neither waits for
+// it. A failure is logged; a failed change warms nothing.
+func TestAChangeWarmsTheStatistics(t *testing.T) {
+	f, log := jobFixture(t)
+	calls, fail := 0, error(nil)
+	f.svc.WarmWith(func(ctx context.Context) error {
+		calls++
+		if end, ok := ctx.Deadline(); !ok || time.Until(end) > 2*time.Minute {
+			t.Errorf("warming may take until %v (%t)", end, ok)
+		}
+		release, err := f.lock.TryAcquire()
+		if err != nil {
+			t.Errorf("the job lock was held: %v", err)
+		} else if err := release(); err != nil {
+			t.Error(err)
+		}
+		if got := f.svc.Status(); got.State != StateOK {
+			t.Errorf("warming while the change is %+v", got)
+		}
+		return fail
+	})
+	for range 2 {
+		if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+			t.Fatal(err)
+		}
+		f.svc.Wait()
+		fail = errors.New("disk full")
+	}
+	if calls != 2 || strings.Count(log.String(), "warming the statistics after the timezone change failed") != 1 {
+		t.Fatalf("warmed %d times, log %s", calls, log)
+	}
+	f.store.during = func() error { return errors.New("disk full") }
+	if err := f.svc.Start(adminCtx(t), "Europe/Ljubljana"); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.Wait()
+	if got := f.svc.Status(); got.State != StateFailed || calls != 2 {
+		t.Fatalf("a failed change: %+v, warmed %d times", got, calls)
+	}
+}
+
+func TestCloseEndsTheWarmUp(t *testing.T) {
+	f, log := jobFixture(t)
+	entered := make(chan struct{})
+	f.svc.WarmWith(func(ctx context.Context) error {
+		close(entered)
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+		t.Fatal(err)
+	}
+	<-entered
+	f.svc.Close()
+	if strings.Contains(log.String(), `"WARN"`) {
+		t.Errorf("a shutdown is logged as a failure: %s", log)
+	}
+}

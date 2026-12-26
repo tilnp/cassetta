@@ -18,7 +18,7 @@ var (
 	mixedOperations  = []string{                                                                    // security: [{}, {session: []}]
 		"GET /api/session", "DELETE /api/session", "GET /api/stats/top-artists", "GET /api/stats/top-tracks",
 		"GET /api/stats/top-releases", "GET /api/stats/heatmap", "GET /api/stats/totals", "GET /api/stats/streaks",
-		"GET /api/viewer", "GET /api/art/{kind}/{id}",
+		"GET /api/viewer", "GET /api/art/{kind}/{id}", "GET /api/rewind", "GET /api/rewind/{period}",
 	}
 )
 

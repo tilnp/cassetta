@@ -83,9 +83,15 @@ func (s *Service) Start(ctx context.Context, zone string) error {
 		case s.kick <- struct{}{}:
 		default: // a kick is already waiting
 		}
+		wctx, cancel := context.WithTimeout(jctx, warmTimeout)
+		defer cancel()
+		s.followUp(wctx, s.warm, "warming the statistics after the timezone change failed")
 	}()
 	return nil
 }
+
+// warmTimeout bounds the warm-up after a change: seconds at 1M listens, longer on a small machine.
+const warmTimeout = 2 * time.Minute
 
 // errPanicked is a change that panicked: a bug, failed like any other error.
 var errPanicked = errors.New("timezone: the change panicked")

@@ -12,6 +12,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -75,7 +76,9 @@ func setGuestKinds(t *testing.T, store *sqlite.Store, kinds ...string) {
 	if kinds == nil {
 		kinds = []string{} // none shown
 	}
-	if _, err := settings.NewService(store).SetGuestAccess(asAdmin(t), settings.GuestAccessInput{Timeframes: kinds, Heatmap: new(bool), ShowMore: new(bool)}); err != nil {
+	if _, err := settings.NewService(store).SetGuestAccess(asAdmin(t), settings.GuestAccessInput{
+		Timeframes: kinds, Heatmap: new(bool), ShowMore: new(bool), Rewind: new(rewind.Access),
+	}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -201,18 +204,16 @@ func setGuestHeatmap(t *testing.T, store *sqlite.Store, on bool) {
 	}
 }
 
-// A cover belongs to no timeframe: a guest needs any one of them open, the admin none. It fails closed.
+// A cover belongs to no timeframe: a guest needs any one of them or any kind of Rewind open, the admin none. It fails closed.
 func TestAuthorizeAny(t *testing.T) {
 	for name, tc := range map[string]struct {
 		store brokenStore
 		want  error // nil: allowed; errs.ErrForbidden; else an internal error
 	}{
-		"one open":     {store: brokenStore{value: json.RawMessage(`["year"]`)}},
-		"none open":    {store: brokenStore{value: json.RawMessage(`[]`)}, want: errs.ErrForbidden},
-		"unknown kind": {store: brokenStore{value: json.RawMessage(`["decade"]`)}, want: errs.ErrForbidden},
-		"unset":        {store: brokenStore{err: errs.ErrNotFound}, want: errAny},
-		"read fails":   {store: brokenStore{err: errors.New("database is locked")}, want: errAny},
-		"not a list":   {store: brokenStore{value: json.RawMessage(`"year"`)}, want: errAny},
+		"one open":   {store: brokenStore{value: json.RawMessage(`["year"]`)}},
+		"unset":      {store: brokenStore{err: errs.ErrNotFound}, want: errAny},
+		"read fails": {store: brokenStore{err: errors.New("database is locked")}, want: errAny},
+		"not a list": {store: brokenStore{value: json.RawMessage(`"year"`)}, want: errAny},
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc := period.NewService(tc.store, period.Options{})
@@ -229,6 +230,27 @@ func TestAuthorizeAny(t *testing.T) {
 }
 
 var errAny = errors.New("an internal error")
+
+func TestAuthorizeAnyCountsRewind(t *testing.T) {
+	store := seeded(t)
+	svc := period.NewService(store, period.Options{})
+	year, month, week := rewind.KindAccess{Enabled: true}, rewind.KindAccess{Enabled: true}, rewind.KindAccess{Enabled: true}
+	for _, kinds := range []string{`[]`, `["decade"]`} {
+		if err := store.SetSetting(t.Context(), persistence.SettingGuestTimeframes, json.RawMessage(kinds)); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range []rewind.Access{{Year: year}, {Month: month}, {Week: week}, {AllTime: true}} {
+			setRewind(t, store, a)
+			if err := svc.AuthorizeAny(t.Context()); err != nil {
+				t.Errorf("%s and %+v: %v", kinds, a, err)
+			}
+		}
+		setRewind(t, store, rewind.Access{SingleDays: true, ListeningHabits: true}) // no period to see them in
+		if err := svc.AuthorizeAny(t.Context()); !errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("%s and no kind of Rewind: %v, want ErrForbidden", kinds, err)
+		}
+	}
+}
 
 // The heatmap shows plays per day, so a guest sees it only when guest_heatmap is on (on on a new installation since
 // 2026-12-14); the admin always does (ADR-0014 amendments 2026-12-13 and 2026-12-14).
@@ -294,13 +316,15 @@ func TestViewer(t *testing.T) {
 	got, err := svc.Viewer(asAdmin(t))
 	if want := (period.Viewer{
 		Timeframes: timeframe.Kinds(), Heatmap: true, TopListLimit: period.MaxTopListLimit, Today: day(t, "2025-03-14"),
+		Rewind: []rewind.Opening{{Kind: timeframe.AllTime}, {Kind: timeframe.Year}, {Kind: timeframe.Month}, {Kind: timeframe.Week}},
 	}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
 	}
 	got, err = svc.Viewer(t.Context())
+	year, month := address(t, "2019"), address(t, "2024-02")
 	want := period.Viewer{
 		Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, CustomRangeWholeMonths: true, TopListLimit: 10,
-		Today: day(t, "2025-03-14"),
+		Rewind: []rewind.Opening{{Kind: timeframe.Year, From: &year}, {Kind: timeframe.Month, From: &month}}, Today: day(t, "2025-03-14"),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
@@ -308,10 +332,11 @@ func TestViewer(t *testing.T) {
 	setGuestKinds(t, store, "custom", "day")
 	setGuestHeatmap(t, store, true)
 	setGuestShowMore(t, store, `true`)
+	setRewind(t, store, rewind.Access{AllTime: true})
 	got, err = svc.Viewer(t.Context())
 	want = period.Viewer{
 		Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true,
-		TopListLimit: 25, Today: day(t, "2025-03-14"),
+		TopListLimit: 25, Rewind: []rewind.Opening{{Kind: timeframe.AllTime}}, Today: day(t, "2025-03-14"),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, changed: %+v, %v; want %+v", got, err, want)
@@ -370,7 +395,9 @@ func (b oneBroken) Setting(ctx context.Context, key string) (json.RawMessage, er
 // settings and the zone, the admin for the zone (the only one it reads). An unknown stored kind is left out.
 func TestViewerFailsClosed(t *testing.T) {
 	store := seeded(t)
-	for _, key := range []string{persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingTimezone} {
+	for _, key := range []string{
+		persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingGuestRewind, persistence.SettingTimezone,
+	} {
 		for name, b := range map[string]oneBroken{
 			"read fails": {err: errors.New("database is locked")},
 			"unset":      {err: errs.ErrNotFound},

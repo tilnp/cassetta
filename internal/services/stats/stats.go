@@ -14,7 +14,6 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/keys"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
-	"github.com/tilnp/cassetta/internal/services/boundwait"
 	"github.com/tilnp/cassetta/internal/services/period"
 )
 
@@ -48,12 +47,10 @@ const AnswerLimit = 55 * time.Second
 
 // Service answers statistics.
 type Service struct {
-	store    Store
-	period   Authorizer
-	now      func() time.Time
-	stopping context.Context // see Options
-	cache    *cache
-	reads    sharedReads
+	store   Store
+	period  Authorizer
+	now     func() time.Time
+	results *Results
 }
 
 // NewService returns the stats service.
@@ -64,31 +61,15 @@ func NewService(store Store, period Authorizer, opts Options) *Service {
 	if opts.CacheSize <= 0 {
 		opts.CacheSize = DefaultCacheSize
 	}
-	return &Service{store: store, period: period, now: opts.Now, stopping: opts.Stopping, cache: newCache(opts.CacheSize, DefaultCacheBytes)}
+	return &Service{store: store, period: period, now: opts.Now, results: &Results{
+		store: store, stopping: opts.Stopping, cache: newCache(opts.CacheSize, DefaultCacheBytes),
+	}}
 }
 
-// Close waits until no read of the service uses the database any more and refuses new ones (errs.ErrUnavailable). A read whose
+// Close waits until no read of the service, or of its Results, uses the database any more and refuses new ones (errs.ErrUnavailable). A read whose
 // last caller has left runs on until SQLite sees that it was ended. Call it once nobody waits for a statistic: Stopping is
 // done and the jobs that warm the totals have been closed.
-func (s *Service) Close() { s.reads.close() }
-
-// answer runs a request's read of the statistics under a context that ends when the read may go on no longer: after
-// AnswerLimit or once the server is told to stop (errs.ErrUnavailable both), or when the client hangs up. A query that is
-// ended while it runs fails with an error of SQLite's own, so once the context has ended its error counts.
-func answer[T any](ctx context.Context, s *Service, read func(context.Context) (T, error)) (T, error) {
-	var out T
-	err := boundwait.Do(ctx, s.stopping, AnswerLimit, func(ctx context.Context) (err error) {
-		if out, err = read(ctx); err != nil && ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return err
-	})
-	if err != nil {
-		var none T
-		return none, err
-	}
-	return out, nil
-}
+func (s *Service) Close() { s.results.reads.close() }
 
 // Query names a timeframe (timeframe.Parse's parameters) and, for a chart, a page.
 type Query struct {
@@ -195,7 +176,7 @@ func (sc scope) key(op string, p persistence.Page) cacheKey {
 // (services/period.TopListLimit: a guest's 10 or 25, ADR-0012 amendment 2026-12-14; the admin's none): no entry past
 // the cap's position is read for it, and its total is at most the cap.
 func (s *Service) chart(ctx context.Context, op string, q Query, read readChart) (Chart, error) {
-	return answer(ctx, s, func(ctx context.Context) (Chart, error) { return s.readChart(ctx, op, q, read) })
+	return answer(ctx, s.results, func(ctx context.Context) (Chart, error) { return s.readChart(ctx, op, q, read) })
 }
 
 // readChart reads a page of a top list from the store.
@@ -222,7 +203,7 @@ func (s *Service) readChart(ctx context.Context, op string, q Query, read readCh
 	if !sc.found {
 		return out, nil
 	}
-	c, err := cached(ctx, s, sc.key(op, p.Page), func(ctx context.Context) (persistence.Chart, error) { return read(ctx, sc.read, p.Page) })
+	c, err := cached(ctx, s.results, sc.key(op, p.Page), func(ctx context.Context) (persistence.Chart, error) { return read(ctx, sc.read, p.Page) })
 	if err != nil {
 		return Chart{}, err
 	}
@@ -276,19 +257,25 @@ const (
 	UntitledRelease = "Untitled release"
 )
 
-// forGuests is a track or release chart as a guest sees it: titles without feat. parts (untitled when nothing is
-// left), credits without hidden artists. A copy, so the cached chart, which serves the admin too, stays as read.
+// forGuests is a track or release chart as a guest sees it. A copy, so the cached chart, which serves the admin too, stays as
+// read.
 func forGuests(c Chart, untitled string) Chart {
 	entries := make([]Entry, len(c.Entries))
 	for i, e := range c.Entries {
-		e.Name, e.Credit = keys.WithoutFeats(e.Name), shownArtists(e.Credit)
-		if e.Name == "" {
-			e.Name = untitled
-		}
-		entries[i] = e
+		entries[i] = ForGuest(e, untitled)
 	}
 	c.Entries = entries
 	return c
+}
+
+// ForGuest is a track or a release as a guest sees it: its title without feat. parts (untitled when nothing is left), its credit
+// without hidden artists.
+func ForGuest(e Entry, untitled string) Entry {
+	e.Name, e.Credit = keys.WithoutFeats(e.Name), shownArtists(e.Credit)
+	if e.Name == "" {
+		e.Name = untitled
+	}
+	return e
 }
 
 // shownArtists is a new list of the credited artists a guest may see: none that is hidden or excluded.
@@ -323,7 +310,7 @@ type Heatmap struct {
 // entities' listens count, excluded ones don't (ADR-0012). A guest sees it only when the admin allows it
 // (guest_heatmap, ADR-0014 amendment 2026-12-13).
 func (s *Service) Heatmap(ctx context.Context, q Query) (Heatmap, error) {
-	return answer(ctx, s, func(ctx context.Context) (Heatmap, error) { return s.readHeatmap(ctx, q) })
+	return answer(ctx, s.results, func(ctx context.Context) (Heatmap, error) { return s.readHeatmap(ctx, q) })
 }
 
 func (s *Service) readHeatmap(ctx context.Context, q Query) (Heatmap, error) {
@@ -354,7 +341,7 @@ type Totals struct {
 // counts its distinct artists, releases and tracks: the admin's counts include hidden entities, a guest's leave out
 // what the charts leave out, so a count never reveals a hidden entity (ADR-0012).
 func (s *Service) Totals(ctx context.Context, q Query) (Totals, error) {
-	return answer(ctx, s, func(ctx context.Context) (Totals, error) { return s.readTotals(ctx, q) })
+	return answer(ctx, s.results, func(ctx context.Context) (Totals, error) { return s.readTotals(ctx, q) })
 }
 
 func (s *Service) readTotals(ctx context.Context, q Query) (Totals, error) {
@@ -366,7 +353,7 @@ func (s *Service) readTotals(ctx context.Context, q Query) (Totals, error) {
 	if !sc.found {
 		return out, nil
 	}
-	t, err := cached(ctx, s, sc.key("totals", persistence.Page{}), func(ctx context.Context) (persistence.Totals, error) {
+	t, err := cached(ctx, s.results, sc.key("totals", persistence.Page{}), func(ctx context.Context) (persistence.Totals, error) {
 		return s.store.Totals(ctx, sc.read)
 	})
 	if err != nil {
@@ -381,7 +368,7 @@ func (s *Service) readTotals(ctx context.Context, q Query) (Totals, error) {
 
 // heatmap is the scope's days with plays, cached; the heatmap and the streaks share it.
 func (s *Service) heatmap(ctx context.Context, sc scope) ([]persistence.DayCount, error) {
-	return cached(ctx, s, sc.key("heatmap", persistence.Page{}), func(ctx context.Context) ([]persistence.DayCount, error) {
+	return cached(ctx, s.results, sc.key("heatmap", persistence.Page{}), func(ctx context.Context) ([]persistence.DayCount, error) {
 		return s.store.Heatmap(ctx, sc.read)
 	})
 }
@@ -403,7 +390,7 @@ func (s *Service) WarmTotals(ctx context.Context) error {
 	}
 	rng := spec.Range(s.now(), time.UTC) // all time doesn't depend on the clock or the zone
 	sc := scope{rng: rng, found: true, read: persistence.StatsRange{AccountID: acct.ID, Start: rng.Start, End: rng.End}}
-	_, err = cached(ctx, s, sc.key("totals", persistence.Page{}), func(ctx context.Context) (persistence.Totals, error) {
+	_, err = cached(ctx, s.results, sc.key("totals", persistence.Page{}), func(ctx context.Context) (persistence.Totals, error) {
 		return s.store.Totals(ctx, sc.read)
 	})
 	return err

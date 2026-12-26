@@ -5,6 +5,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -42,6 +43,12 @@ func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 			return nil, err
 		}
 		return mustJSON(on), nil
+	case persistence.SettingGuestRewind:
+		a, err := rewind.ParseAccess(value)
+		if err != nil {
+			return nil, ErrInvalid
+		}
+		return mustJSON(a), nil
 	case persistence.SettingSyncSchedule:
 		v, err := strictly[struct {
 			Enabled       *bool `json:"enabled"`

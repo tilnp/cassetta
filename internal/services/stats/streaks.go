@@ -35,7 +35,7 @@ type Streaks struct {
 // Any other error of that check fails closed. It also counts the days with plays and the average daily plays
 // (averageDays), for every caller.
 func (s *Service) Streaks(ctx context.Context, q Query) (Streaks, error) {
-	return answer(ctx, s, func(ctx context.Context) (Streaks, error) { return s.readStreaks(ctx, q) })
+	return answer(ctx, s.results, func(ctx context.Context) (Streaks, error) { return s.readStreaks(ctx, q) })
 }
 
 func (s *Service) readStreaks(ctx context.Context, q Query) (Streaks, error) {
@@ -67,7 +67,7 @@ func (s *Service) readStreaks(ctx context.Context, q Query) (Streaks, error) {
 	if n := averageDays(sc.rng, sc.today, days); plays > 0 && n > 0 {
 		out.AverageDailyPlays = float64(plays) / float64(n)
 	}
-	out.Longest = undated(longest(days), out.Dated)
+	out.Longest = undated(LongestStreak(days), out.Dated)
 	if sc.rng.Contains(sc.today) {
 		c := undated(current(days, sc.today, sc.rng), out.Dated)
 		out.Current = &c
@@ -103,8 +103,8 @@ func undated(st Streak, dated bool) Streak {
 	return st
 }
 
-// longest is the longest run of consecutive days in days (ascending, distinct), the earliest on a tie.
-func longest(days []int64) Streak {
+// LongestStreak is the longest run of consecutive days in days (ascending, distinct), the earliest on a tie.
+func LongestStreak(days []int64) Streak {
 	var best, run Streak
 	for _, d := range days {
 		if run.Days > 0 && d == run.Last+1 {

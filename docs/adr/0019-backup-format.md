@@ -1,7 +1,7 @@
 # 0019. Backup format
 
 - **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art) and
-  [Amendment](#amendment-2026-12-25-the-design-for-m9))
+  [Amendment](#amendment-2026-12-25-the-design-for-m9) and [Amendment](#amendment-2026-12-25-format-version-2))
 - **Date:** 2026-12-04
 
 ## Context
@@ -109,3 +109,9 @@ one, or with a later checkpoint when a reader holds it up (ADR-0003). When there
 up to about four times the database's size to be free (measured: 3.8 times asked for, 3.0 used, ADR-0013).
 
 **No `cassetta restore`.** An older version doesn't start on a newer database (ADR-0029), but it starts on an empty volume, and its setup page restores.
+
+## Amendment (2026-12-25): format version 2
+
+M10 adds the setting `guest_rewind` (ADR-0034), so the format's version becomes 2. A backup of version 1 is converted: the setting is filled from the backup's
+`guest_timeframes`, as an upgrade fills it. Nothing else changed. A version of Cassetta that knows only version 1 (0.3) refuses a backup of version 2 as
+`backup-too-new`.

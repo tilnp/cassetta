@@ -13,7 +13,11 @@ import (
 
 // TopArtists ranks the range's artists by plays.
 func (s *Store) TopArtists(ctx context.Context, r persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
-	rows, err := s.read.TopArtists(ctx, sqlcgen.TopArtistsParams{
+	return topArtists(ctx, s.read, r, p)
+}
+
+func topArtists(ctx context.Context, q *sqlcgen.Queries, r persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
+	rows, err := q.TopArtists(ctx, sqlcgen.TopArtistsParams{
 		AccountID: r.AccountID, Start: r.Start, End: r.End, Lim: int64(p.Limit), Off: int64(p.Offset),
 	})
 	if err != nil {
@@ -27,13 +31,13 @@ func (s *Store) TopArtists(ctx context.Context, r persistence.StatsRange, p pers
 		c.Total = row.Total
 	}
 	if len(rows) == 0 && p.Offset > 0 { // past the end: the window's count came with no row
-		if c.Total, err = s.read.CountTopArtists(ctx, sqlcgen.CountTopArtistsParams{
+		if c.Total, err = q.CountTopArtists(ctx, sqlcgen.CountTopArtistsParams{
 			AccountID: r.AccountID, Start: r.Start, End: r.End,
 		}); err != nil {
 			return persistence.Chart{}, fmt.Errorf("sqlite: count top artists: %w", err)
 		}
 	}
-	if err := attachCovers(ctx, s.read, persistence.KindArtist, c.Entries); err != nil {
+	if err := attachCovers(ctx, q, persistence.KindArtist, c.Entries); err != nil {
 		return persistence.Chart{}, err
 	}
 	return c, nil
@@ -47,15 +51,19 @@ func (s *Store) TopTracks(ctx context.Context, r persistence.StatsRange, p persi
 		return persistence.Chart{}, fmt.Errorf("sqlite: top tracks: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }() // read-only: nothing to keep
-	q := s.read.WithTx(tx)
+	return topTracks(ctx, s.read.WithTx(tx), r, p, s.afterRank)
+}
+
+// topTracks reads both of TopTracks' queries through q, a transaction's; afterRank, if any, runs between them (tests).
+func topTracks(ctx context.Context, q *sqlcgen.Queries, r persistence.StatsRange, p persistence.Page, afterRank func(context.Context)) (persistence.Chart, error) {
 	rows, err := q.TopTracks(ctx, sqlcgen.TopTracksParams{
 		AccountID: r.AccountID, Start: r.Start, End: r.End, Lim: int64(p.Limit), Off: int64(p.Offset),
 	})
 	if err != nil {
 		return persistence.Chart{}, fmt.Errorf("sqlite: top tracks: %w", err)
 	}
-	if s.afterRank != nil {
-		s.afterRank(ctx)
+	if afterRank != nil {
+		afterRank(ctx)
 	}
 	c := persistence.Chart{Entries: make([]persistence.ChartEntry, len(rows))}
 	at := make(map[int64]int, len(rows)) // a track's entry
@@ -111,7 +119,11 @@ func attachCredits(entries []persistence.ChartEntry, at map[int64]int, rows []sq
 
 // TopReleases ranks the range's releases by plays.
 func (s *Store) TopReleases(ctx context.Context, r persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
-	rows, err := s.read.TopReleases(ctx, sqlcgen.TopReleasesParams{
+	return topReleases(ctx, s.read, r, p)
+}
+
+func topReleases(ctx context.Context, q *sqlcgen.Queries, r persistence.StatsRange, p persistence.Page) (persistence.Chart, error) {
+	rows, err := q.TopReleases(ctx, sqlcgen.TopReleasesParams{
 		AccountID: r.AccountID, Start: r.Start, End: r.End, Lim: int64(p.Limit), Off: int64(p.Offset),
 	})
 	if err != nil {
@@ -126,13 +138,13 @@ func (s *Store) TopReleases(ctx context.Context, r persistence.StatsRange, p per
 		c.Total = row.Total
 	}
 	if len(rows) == 0 && p.Offset > 0 {
-		if c.Total, err = s.read.CountTopReleases(ctx, sqlcgen.CountTopReleasesParams{
+		if c.Total, err = q.CountTopReleases(ctx, sqlcgen.CountTopReleasesParams{
 			AccountID: r.AccountID, Start: r.Start, End: r.End,
 		}); err != nil {
 			return persistence.Chart{}, fmt.Errorf("sqlite: count top releases: %w", err)
 		}
 	}
-	if err := attachCovers(ctx, s.read, persistence.KindRelease, c.Entries); err != nil {
+	if err := attachCovers(ctx, q, persistence.KindRelease, c.Entries); err != nil {
 		return persistence.Chart{}, err
 	}
 	return c, nil

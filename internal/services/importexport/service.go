@@ -46,14 +46,14 @@ type Options struct {
 	Gate           *uploads.Gate // lets one upload in at a time, a restore's too; nil: the import's own
 	LockWait       time.Duration // how long a received and checked upload waits for a busy job lock
 	Covers         Coverer       // computes the covers at the end of an import; nil: none
-	Warmer         Warmer        // re-warms the all-time totals after an import that stored listens; nil: none
+	Warmer         Warmer        // warms the result cache after an import that stored listens; nil: none
 	Now            func() time.Time
 	Logger         *slog.Logger
 }
 
-// Warmer reads the all-time totals into the stats cache (services/stats, ADR-0013 amendment).
+// Warmer reads the statistics that are opened first into the result cache (ADR-0013 amendment, ADR-0033).
 type Warmer interface {
-	WarmTotals(ctx context.Context) error
+	Warm(ctx context.Context) error
 }
 
 // Coverer computes which cover belongs to what after listens changed (services/art, ADR-0022).

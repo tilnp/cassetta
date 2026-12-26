@@ -37,6 +37,9 @@ These are decisions, not oversights. A report about one of them is welcome if it
 - **Guests can work out single days.** The periods guests may see overlap, and comparing them reveals more than each shows alone. Turning off Day
   doesn't change that. Whoever needs single days to stay private turns off guest access ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)).
 - **Guests can work out when your history begins,** from the average daily plays of all time ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)).
+- **Rewind's cards use listens from outside the periods guests may open:** when an artist was first heard, how long it was away, which play was the 10,000th. A
+  comparison with the previous period says something about that one too. How far back guests may go in Rewind doesn't limit the statistics API's calendar periods;
+  those are switched off separately ([ADR-0034](docs/adr/0034-rewind-for-guests.md)).
 - **Hiding an artist is best effort for malformed titles.** The usual ways to write "feat." are recognised everywhere; a broken one can leave the name in a
   title ([ADR-0010](docs/adr/0010-folding-and-title-keys.md)).
 - **A visible cover can name a hidden artist,** if the name is printed on it. The cover of a hidden album, or of an album by a hidden artist, is never sent to a

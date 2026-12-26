@@ -20,7 +20,7 @@ var errNoCover = fmt.Errorf("art: no cover: %w", errs.ErrNotFound)
 // caller now, errs.ErrUnavailable when the server stops while it is fetched. The signature is verified first, with nothing read
 // but the setting and the key; only then is the entity looked up, and the address must be that of its cover as it is now. A
 // signature only says that Cassetta gave the address out: what a guest may see is decided here, every time (ADR-0012), and
-// it is nothing while no timeframe is open to guests. Nothing is sent to the archive for an address that isn't valid.
+// it is nothing while neither a timeframe nor Rewind is open to guests. Nothing is sent to the archive for an address that isn't valid.
 func (s *Service) Cover(ctx context.Context, kind Kind, id int64, size Size, a Signed) ([]byte, error) {
 	on, err := s.enabled(ctx)
 	if err != nil {

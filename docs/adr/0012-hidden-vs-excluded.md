@@ -6,7 +6,7 @@
   [Amendment](#amendment-2026-12-13-where-a-guest-sees-statistics)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-overview-redesign)) and 2026-12-20 (see
   [Amendment](#amendment-2026-12-20-the-day-timeframes-and-single-days)) and 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-cover-art-for-guests))
+  [Amendment](#amendment-2026-12-25-cover-art-for-guests) and [Amendment](#amendment-2026-12-25-rewind))
 - **Date:** 2026-12-04
 
 ## Context
@@ -171,3 +171,15 @@ Owner decisions at the start of M12 (ADR-0022).
   Cassetta can't tell. The admin can hide the album or switch covers off.
 - **Accepted limit: a day in the browser.** A cover a guest already loaded can stay in that browser for up to a day after it was
   hidden.
+
+## Amendment (2026-12-25): Rewind
+
+Owner decisions for M10; the whole list is in [ADR-0034](0034-rewind-for-guests.md).
+
+- **Hidden entities are in no ranked card or list of Rewind**, for the admin either, as in the top lists. Their listens count in the plays, listening
+  time, days, clock, weekdays and sessions. Excluded ones count nowhere.
+- **Exact listens.** The first and the last track of a period (bookends) are for the admin only. A guest sees that the 50,000th listen was reached, never which
+  track it was. The admin sees the true listen, also when its track is hidden, since leaving it out would show a wrong one.
+- **The cap on a guest's top lists** applies to the wall of covers too: 9, or 18 with `guest_show_more`.
+- **Accepted limits:** those of ADR-0034, and that Rewind's limits on how far back a guest may go don't apply to the statistics API, which answers the
+  calendar kinds in `guest_timeframes`.

@@ -156,6 +156,10 @@ func measure(t *testing.T, fn func() error) timing {
 		}
 		d[i] = time.Since(start)
 	}
+	return percentiles(d)
+}
+
+func percentiles(d []time.Duration) timing {
 	slices.Sort(d)
 	rank := func(p float64) time.Duration { return d[int(math.Ceil(p*float64(len(d))))-1] }
 	return timing{p50: rank(0.50), p95: rank(0.95), max: d[len(d)-1]}
@@ -272,4 +276,6 @@ func benchStats(t *testing.T, store *sqlite.Store, account int64, enforce bool) 
 	report(t, fmt.Sprintf("totals cold, per year (worst %s)", worstYear["totals cold"]), worst["totals cold"], coldTotalsBudget, false)
 	report(t, "totals warm (cache hit), admin", warmAdmin, 0, false)
 	report(t, "totals warm (cache hit), guest", warmGuest, 0, false)
+
+	benchRewind(t, store, account, enforce)
 }

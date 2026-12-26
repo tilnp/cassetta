@@ -117,7 +117,9 @@ export interface paths {
          * What the current viewer may use
          * @description The timeframe kinds, the heatmap, the kind of custom range and the top-list cap the caller may use (ADR-0014,
          *     ADR-0012 amendment 2026-12-14): the admin every kind, the heatmap, any range and the `limit` maximum; a guest
-         *     what the admin's guest access allows, custom ranges of whole calendar months, and 10 or 25 entries a list. The statistics enforce the same rules (403); this lets the frontend offer only what works. It
+         *     what the admin's guest access allows, custom ranges of whole calendar months, and 10 or 25 entries a list. It also
+         *     says which kinds of Rewind the caller may open and from which period on (ADR-0034). The statistics enforce the same
+         *     rules (403); this lets the frontend offer only what works. It
          *     also gives today's date in the configured zone, so the frontend names the current day, week, month and year
          *     as the statistics do. It holds nothing else of the admin's settings, and nothing about search: search is
          *     admin-only (ADR-0027), which the session's role already says.
@@ -182,7 +184,8 @@ export interface paths {
         /**
          * Choose what guests may see
          * @description The timeframe kinds guests may use, whether they see the heatmap (plays per day) and whether they may load a
-         *     top list's top 25, stored together in one transaction (ADR-0014, ADR-0015 amendment 2026-12-14). The admin may always use every kind and the heatmap. An empty list of kinds shows
+         *     top list's top 25, and what they may open in Rewind (ADR-0034), stored together in one transaction (ADR-0014,
+         *     ADR-0015 amendment 2026-12-14). The timeframe kinds and Rewind are independent. The admin may always use every kind and the heatmap. An empty list of kinds shows
          *     guests no statistics. A guest's custom range is whole calendar months, whatever this says. Kinds are stored
          *     and returned in the order of `TimeframeKind`.
          */
@@ -546,6 +549,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rewind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The periods of Rewind
+         * @description The periods the viewer may open (ADR-0034), which of them have listens, and for each kind the running period with the day it
+         *     opens. A guest learns nothing of the others, not even
+         *     that there are listens. No kind is open to a guest: `kinds` is empty.
+         */
+        get: operations["getRewindPeriods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rewind/{period}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A period's Rewind
+         * @description Every card of the period that the viewer gets (ADR-0033). A card without enough data is absent, and so is one a guest
+         *     may not see (ADR-0034), without saying which of the two it is. A period without listens has only `main`, all 0.
+         *
+         *     A guest may open only the periods in `GET /api/viewer`'s `rewind`. Every other one is the same 403: a kind that is off, one
+         *     too far back, one that is still running or in the future, with or without listens. The admin gets such a one without cards and listens. Hidden entities are in no ranked card, for the admin either;
+         *     their listens count in the plays, the listening time, the days, the clock, the weekdays and the sessions.
+         */
+        get: operations["getRewind"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/art/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -561,7 +611,7 @@ export interface paths {
          *     guest gets a 404 for whatever is hidden from them, however they got the address (ADR-0012).
          *
          *     404 is every "no cover now": a wrong signature, another cover than the entity's, an entity without one or hidden from guests, a guest while no
-         *     timeframe is open to guests, covers switched off, the archive busy or down. A cover that isn't stored yet is fetched, which takes up to 10 seconds. 503 only when the
+         *     timeframe and no Rewind is open to guests, covers switched off, the archive busy or down. A cover that isn't stored yet is fetched, which takes up to 10 seconds. 503 only when the
          *     server stops meanwhile.
          */
         get: operations["getCover"];
@@ -657,11 +707,52 @@ export interface components {
              */
             topListLimit: number;
             /**
+             * @description The kinds of Rewind the viewer may open, in the order of `RewindKind`; empty when there is none (ADR-0034). A
+             *     period that isn't available yet is never open to a guest: `GET /api/rewind` says which is the newest one.
+             */
+            rewind: components["schemas"]["ViewerRewind"][];
+            /**
              * Format: date
              * @description Today in the configured zone (ADR-0014), the last day of the current periods: rolling presets end with it,
              *     and the current day, week, month and year contain it.
              */
             today: string;
+        };
+        /**
+         * @description A kind of Rewind (ADR-0033). A week is an ISO week.
+         * @enum {string}
+         */
+        RewindKind: "all-time" | "year" | "month" | "week";
+        ViewerRewind: {
+            kind: components["schemas"]["RewindKind"];
+            /**
+             * @description The address of the earliest period the viewer may open, such as `2021`, `2025-12` or `2026-W48`; null when they
+             *     may go back to the first listen.
+             */
+            from: string | null;
+        };
+        /** @description What guests may see of Rewind (ADR-0034). */
+        GuestRewind: {
+            year: components["schemas"]["GuestRewindKind"];
+            month: components["schemas"]["GuestRewindKind"];
+            week: components["schemas"]["GuestRewindKind"];
+            /** @description Whether guests may open the Rewind of all time. */
+            allTime: boolean;
+            /**
+             * @description Whether guests see what single days held (bars per day, top days, the longest streak) and exact dates; without it
+             *     a date is the week or the month they may open, or left out.
+             */
+            singleDays: boolean;
+            /** @description Whether guests see the plays per hour and per weekday. */
+            listeningHabits: boolean;
+        };
+        GuestRewindKind: {
+            /** @description Whether guests may open this kind. */
+            enabled: boolean;
+            /** @description Whether they may go back to the first listen; `lookback` is then only kept. */
+            unlimited: boolean;
+            /** @description How many periods before the newest available one they may open. */
+            lookback: number;
         };
         /** @description What guests may see (ADR-0014). */
         GuestAccess: {
@@ -674,6 +765,7 @@ export interface components {
              *     top 10 (ADR-0012 amendment 2026-12-14).
              */
             showMore: boolean;
+            rewind: components["schemas"]["GuestRewind"];
         };
         TimezoneRequest: {
             /** @description An IANA zone name, such as Europe/Ljubljana (400 `ianaZone` otherwise). */
@@ -909,6 +1001,438 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        /** @description A period's cards. A card that is absent has nothing to show, or isn't for this viewer. */
+        Rewind: {
+            period: components["schemas"]["RewindPeriod"];
+            main: components["schemas"]["RewindMain"];
+            topArtists?: components["schemas"]["RewindTopArtists"];
+            /** @description The five albums with the most plays. */
+            topReleases?: components["schemas"]["ReleaseEntry"][];
+            /** @description The five tracks with the most plays. */
+            topTracks?: components["schemas"]["TrackEntry"][];
+            /**
+             * @description The albums with the most plays that have a cover, the most played first, looked for among the 500 most played; a guest without "Show more" gets 9 (ADR-0034). Absent
+             *     with fewer than 9, or while covers are switched off.
+             */
+            coverWall?: components["schemas"]["RewindRelease"][];
+            breakdown?: components["schemas"]["RewindBreakdown"];
+            discoveries?: components["schemas"]["RewindDiscoveries"];
+            climbers?: components["schemas"]["RewindClimbers"];
+            clock?: components["schemas"]["RewindClock"];
+            weekdays?: components["schemas"]["RewindWeekdays"];
+            onRepeat?: components["schemas"]["RewindOnRepeat"];
+            /** @description Artists heard again after at least half a year, the longest gap first. */
+            comebacks?: components["schemas"]["RewindComeback"][];
+            milestones?: components["schemas"]["RewindMilestones"];
+            topDays?: components["schemas"]["RewindTopDays"];
+            duo?: components["schemas"]["RewindDuo"];
+            diversity?: components["schemas"]["RewindDiversity"];
+            /** @description Round numbers of plays that artists reached in the period, the highest first, each artist once. */
+            artistMilestones?: components["schemas"]["RewindArtistMilestone"][];
+            /** @description The same for albums. */
+            releaseMilestones?: components["schemas"]["RewindReleaseMilestone"][];
+            /** @description The same for tracks. */
+            trackMilestones?: components["schemas"]["RewindTrackMilestone"][];
+            /** @description Albums with at least five different tracks played, the most first. */
+            deepDives?: components["schemas"]["RewindDeepDive"][];
+            loyal?: components["schemas"]["RewindLoyal"];
+            binge?: components["schemas"]["RewindBinge"];
+            session?: components["schemas"]["RewindSession"];
+            bookends?: components["schemas"]["RewindBookends"];
+        };
+        RewindPeriods: {
+            /** @description The kinds the viewer may open, in the order of `RewindKind`. */
+            kinds: components["schemas"]["RewindOffer"][];
+        };
+        RewindOffer: {
+            kind: components["schemas"]["RewindKind"];
+            /**
+             * @description The address of the earliest period: the first one with a listen, as far back as the viewer may go. The newest one when nothing
+             *     was heard in any of them.
+             */
+            from: string;
+            /** @description The address of the newest available period, the last one (ADR-0033): a week or a month that is over, a year from its 25 December on. */
+            to: string;
+            /** @description Whether `to` is a year's preview, because the year isn't over. */
+            preview: boolean;
+            /** @description The addresses of those from `from` to `to` that have listens, the latest first. */
+            heard: string[];
+            /** @description The running period after `to`, which can't be opened yet; null while it is a year's preview, and for all time. */
+            upcoming: components["schemas"]["RewindUpcoming"] | null;
+        };
+        /** @description A running period (ADR-0033): when it opens, and nothing of what was heard in it, not even whether anything was. */
+        RewindUpcoming: {
+            address: string;
+            /**
+             * Format: date
+             * @description The first day on which it can be opened, in the configured zone: the Monday after a week, the 1st after a month, a year's 25 December.
+             */
+            availableOn: string;
+        };
+        RewindPeriod: {
+            /** @description As in the path, such as `2025`. */
+            address: string;
+            kind: components["schemas"]["RewindKind"];
+            /**
+             * Format: date
+             * @description Its first local day; null for all time.
+             */
+            first: string | null;
+            /**
+             * Format: date
+             * @description Its last local day, included, also when that is still to come; null for all time.
+             */
+            last: string | null;
+            /**
+             * @description Whether this is a year's preview: from 25 December until the year is over (ADR-0033). Its numbers change from day to day, and are
+             *     compared with the same dates of the year before.
+             */
+            preview: boolean;
+            /**
+             * Format: date
+             * @description The day a preview runs to, today in the configured zone; null when it isn't one.
+             */
+            until: string | null;
+        };
+        /**
+         * @description A date as exactly as the viewer may know it (ADR-0034): a day (`2025-03-14`), or the address of the ISO week (`2025-W11`) or of the
+         *     month (`2025-03`) it lies in. The admin always gets the day, except of what is said of a whole week.
+         */
+        RewindDate: string;
+        /** @description What was heard in the period; in a preview and in all time up to today. */
+        RewindMain: {
+            /** Format: int64 */
+            plays: number;
+            /**
+             * Format: int64
+             * @description The listening time (an unknown duration counts 0).
+             */
+            durationMs: number;
+            /**
+             * Format: int64
+             * @description The days with at least one listen.
+             */
+            daysActive: number;
+            /**
+             * Format: int64
+             * @description The distinct artists; a guest's leaves out hidden ones, as do `releases` and `tracks`.
+             */
+            artists: number;
+            /** Format: int64 */
+            releases: number;
+            /** Format: int64 */
+            tracks: number;
+            /**
+             * @description Null for all time, when the history doesn't reach back to the first day it would be compared with, and when nothing was
+             *     heard on those days.
+             */
+            change: components["schemas"]["RewindChange"] | null;
+        };
+        /** @description How the numbers changed, in percent, rounded; null for one that was 0. */
+        RewindChange: {
+            /** @description The address of the previous period. */
+            with: string;
+            /** @description Whether only its same days count, up to today's date, because the period is a year's preview. */
+            sameDays: boolean;
+            /** Format: int64 */
+            plays: number | null;
+            /** Format: int64 */
+            durationMs: number | null;
+            /** Format: int64 */
+            daysActive: number | null;
+            /** Format: int64 */
+            artists: number | null;
+            /** Format: int64 */
+            releases: number | null;
+            /** Format: int64 */
+            tracks: number | null;
+        };
+        /** @description An artist a card names. */
+        RewindArtist: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description As in `ChartCounts`. */
+            cover: components["schemas"]["Cover"] | null;
+        };
+        /** @description A track a card names; a guest's name and credit are filtered as in the charts (ADR-0012). */
+        RewindTrack: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description As in `ChartCounts`. */
+            cover: components["schemas"]["Cover"] | null;
+            artist: components["schemas"]["EntityRef"];
+            /** @description As in `TrackEntry`; of a single listen, the credit it had. */
+            credit: components["schemas"]["EntityRef"][];
+        };
+        /** @description An album a card names. */
+        RewindRelease: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description As in `ChartCounts`. */
+            cover: components["schemas"]["Cover"] | null;
+            /** @description The release's album artist (ADR-0009). */
+            artist: components["schemas"]["EntityRef"];
+            compilation: boolean;
+        };
+        RewindArtistPlays: {
+            artist: components["schemas"]["RewindArtist"];
+            /** Format: int64 */
+            plays: number;
+        };
+        /** @description The five artists with the most plays. */
+        RewindTopArtists: {
+            artists: components["schemas"]["ArtistEntry"][];
+            /**
+             * Format: double
+             * @description The first artist's part of all plays.
+             */
+            share: number;
+            /** @description When the first artist was first heard, ever. Null when the viewer may know nothing of it. */
+            since: components["schemas"]["RewindDate"] | null;
+        };
+        /**
+         * @description The period in parts, up to today, those without listens too. For guests, days need "Single days", months and years that those kinds
+         *     are open at all.
+         */
+        RewindBreakdown: {
+            /**
+             * @description A week's and a month's parts are days, a year's months, all time's years.
+             * @enum {string}
+             */
+            by: "day" | "month" | "year";
+            bars: components["schemas"]["RewindBar"][];
+        };
+        RewindBar: {
+            /** @description The day (`2025-03-14`) or the address of the month or the year. */
+            of: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: int64 */
+            durationMs: number;
+            /** @description A month's most played track; null for a day or a year, and when the charts show nothing of the month. */
+            track: components["schemas"]["RewindTrack"] | null;
+        };
+        /** @description What was heard for the first time ever. Absent for all time and for a period with the first listen, where everything is new. */
+        RewindDiscoveries: {
+            /**
+             * Format: int64
+             * @description The new artists; a guest's leaves out hidden ones, as do `releases` and `tracks`.
+             */
+            artists: number;
+            /** Format: int64 */
+            releases: number;
+            /** Format: int64 */
+            tracks: number;
+            /** @description The new artist with the most plays in the period; null below 5. */
+            find: components["schemas"]["RewindArtistPlays"] | null;
+            /** @description The new artists with the most plays. */
+            top: components["schemas"]["RewindArtistPlays"][];
+        };
+        /** @description The changes in the ten most played artists against the days that `change` compares with. */
+        RewindClimbers: {
+            /** @description Those of the ten with another rank than before, by their rank now. */
+            in: components["schemas"]["RewindMove"][];
+            /** @description Those that were among the ten and aren't any more. */
+            out: components["schemas"]["RewindMove"][];
+        };
+        RewindMove: {
+            artist: components["schemas"]["RewindArtist"];
+            /**
+             * Format: int64
+             * @description The rank before; 0 when it wasn't played.
+             */
+            was: number;
+            /**
+             * Format: int64
+             * @description The rank now; 0 when it wasn't played.
+             */
+            now: number;
+        };
+        /** @description The plays per hour of the day, in the configured zone. For guests with "Listening habits" only. */
+        RewindClock: {
+            /** @description From midnight. */
+            hours: number[];
+            /** @description The hour with the most plays. */
+            peak: number;
+        };
+        /** @description The plays per weekday. Not in a week; for guests with "Listening habits" only. */
+        RewindWeekdays: {
+            /** @description From Monday. */
+            days: number[];
+            /** @description The weekday with the most plays, 0 is Monday. */
+            peak: number;
+        };
+        /** @description The track with the most plays within one ISO week, at least 10. Not in a week. */
+        RewindOnRepeat: {
+            track: components["schemas"]["RewindTrack"];
+            /**
+             * Format: int64
+             * @description In that week.
+             */
+            plays: number;
+            /** @description The week. Null when the viewer may know nothing of it. */
+            week: components["schemas"]["RewindDate"] | null;
+        };
+        RewindComeback: {
+            artist: components["schemas"]["RewindArtist"];
+            /**
+             * Format: int64
+             * @description How many whole months it wasn't heard.
+             */
+            months: number;
+            /** @description The last listen before. Null when the viewer may know nothing of it. */
+            last: components["schemas"]["RewindDate"] | null;
+            /** @description The first one after. Null when the viewer may know nothing of it. */
+            back: components["schemas"]["RewindDate"] | null;
+        };
+        /** @description The round numbers of all plays and of the listening time that were reached in the period, in that order; at least one of the two. */
+        RewindMilestones: {
+            plays: components["schemas"]["RewindPlayMilestone"][];
+            minutes: components["schemas"]["RewindMinuteMilestone"][];
+        };
+        RewindPlayMilestone: {
+            /**
+             * Format: int64
+             * @description Counted from the first listen ever.
+             */
+            plays: number;
+            /** @description Null when the viewer may know nothing of it. */
+            date: components["schemas"]["RewindDate"] | null;
+            /** @description The track of that listen, for the admin only, also when it is hidden; null for a guest, always. */
+            track: components["schemas"]["RewindTrack"] | null;
+        };
+        RewindMinuteMilestone: {
+            /**
+             * Format: int64
+             * @description Counted from the first listen ever.
+             */
+            minutes: number;
+            /** @description Null when the viewer may know nothing of it. */
+            date: components["schemas"]["RewindDate"] | null;
+        };
+        /** @description The days with the most plays. Not in a week; for guests with "Single days" only. */
+        RewindTopDays: {
+            /** @description The most plays first. */
+            days: components["schemas"]["RewindDay"][];
+            /** @description The longest run of days with a listen within the period. */
+            streak: components["schemas"]["Streak"];
+        };
+        RewindDay: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            plays: number;
+            /** Format: int64 */
+            durationMs: number;
+        };
+        /** @description The two artists credited together most, at least 10 times. */
+        RewindDuo: {
+            artists: components["schemas"]["RewindArtist"][];
+            /**
+             * Format: int64
+             * @description The plays with both.
+             */
+            plays: number;
+        };
+        /** @description How much of the period its top artists were. */
+        RewindDiversity: {
+            /**
+             * Format: double
+             * @description The part of the plays with at least one of the top artists; a play that two of them share counts once.
+             */
+            share: number;
+            /**
+             * Format: int64
+             * @description How many artists that is: 10, or all there were.
+             */
+            top: number;
+            /**
+             * Format: int64
+             * @description The artists played only once.
+             */
+            playedOnce: number;
+        };
+        RewindArtistMilestone: {
+            artist: components["schemas"]["RewindArtist"];
+            /**
+             * Format: int64
+             * @description Ever, up to that listen.
+             */
+            plays: number;
+            /** @description Null when the viewer may know nothing of it. */
+            date: components["schemas"]["RewindDate"] | null;
+        };
+        RewindReleaseMilestone: {
+            release: components["schemas"]["RewindRelease"];
+            /**
+             * Format: int64
+             * @description Ever, up to that listen.
+             */
+            plays: number;
+            /** @description Null when the viewer may know nothing of it. */
+            date: components["schemas"]["RewindDate"] | null;
+        };
+        RewindTrackMilestone: {
+            track: components["schemas"]["RewindTrack"];
+            /**
+             * Format: int64
+             * @description Ever, up to that listen.
+             */
+            plays: number;
+            /** @description Null when the viewer may know nothing of it. */
+            date: components["schemas"]["RewindDate"] | null;
+        };
+        RewindDeepDive: {
+            release: components["schemas"]["RewindRelease"];
+            /**
+             * Format: int64
+             * @description How many different tracks of it were played.
+             */
+            tracks: number;
+        };
+        /** @description The artists in the top ten of every full month of a year (at least 3), or of every year of all time (at least 2). */
+        RewindLoyal: {
+            artists: components["schemas"]["RewindArtist"][];
+            /**
+             * Format: int64
+             * @description How many months or years those were.
+             */
+            parts: number;
+        };
+        /** @description The artist heard most times in a row, at least 10. */
+        RewindBinge: {
+            artist: components["schemas"]["RewindArtist"];
+            /** Format: int64 */
+            plays: number;
+            /** @description The day it began; null for a guest without "Single days". */
+            date: components["schemas"]["RewindDate"] | null;
+        };
+        /** @description The longest run of listens that began less than 30 minutes apart. */
+        RewindSession: {
+            /**
+             * Format: int64
+             * @description To the end of its last listen, which counts for at most 30 minutes.
+             */
+            seconds: number;
+            /** Format: int64 */
+            plays: number;
+            /** @description The day it began; null for a guest without "Single days". */
+            date: components["schemas"]["RewindDate"] | null;
+        };
+        /** @description The first and the last listen of a year, or the first one of all time, also when it is hidden. For the admin only: a guest never gets it. */
+        RewindBookends: {
+            first: components["schemas"]["RewindListen"];
+            /** @description Null for all time and while the year isn't over. */
+            last: components["schemas"]["RewindListen"] | null;
+        };
+        RewindListen: {
+            track: components["schemas"]["RewindTrack"];
+            /** @description Its local date and time, `2025-01-01T00:05:12`. */
+            at: string;
         };
         /**
          * @description The addresses of an entity's cover (`GET /api/art/{kind}/{id}`), to load as they are. They stay the same while the
@@ -2128,6 +2652,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Streaks"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getRewindPeriods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The periods. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewindPeriods"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getRewind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description A year (`2025`), a month (`2025-03`), an ISO week (`2025-W14`) or `all`; years 0001 to 9999. Anything else, a day too, is
+                 *     a 400 `format`.
+                 * @example 2025-03
+                 */
+                period: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rewind"];
                 };
             };
             400: components["responses"]["BadRequest"];

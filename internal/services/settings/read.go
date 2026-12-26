@@ -9,6 +9,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/boundwait"
@@ -56,6 +57,7 @@ type GuestAccess struct {
 	Timeframes []timeframe.Kind // the kinds guests may use, in canonical order
 	Heatmap    bool             // whether guests see the heatmap (plays per day)
 	ShowMore   bool             // whether guests may load a top list's top 25 (else its top 10)
+	Rewind     rewind.Access    // what guests may see of Rewind (ADR-0034), independent of Timeframes
 }
 
 // GuestAccessInput is a change of the guest access as sent: a nil field is missing.
@@ -63,6 +65,7 @@ type GuestAccessInput struct {
 	Timeframes []string
 	Heatmap    *bool
 	ShowMore   *bool
+	Rewind     *rewind.Access
 }
 
 // Read returns the settings; admin only (errs.ErrUnauthorized). A setting that is missing or malformed is an
@@ -92,6 +95,9 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	if out.GuestAccess.ShowMore, err = s.readBool(ctx, persistence.SettingGuestShowMore); err != nil {
 		return Settings{}, err
 	}
+	if out.GuestAccess.Rewind, err = s.readRewind(ctx); err != nil {
+		return Settings{}, err
+	}
 	if err := s.read(ctx, persistence.SettingSyncSchedule, &out.SyncSchedule); err != nil {
 		return Settings{}, err
 	}
@@ -104,10 +110,10 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	return out, nil
 }
 
-// SetGuestAccess stores what guests may see (ADR-0014 amendments 2026-12-13 and 2026-12-14), its three settings in one
-// transaction, and
-// returns it with the kinds in canonical order; admin only. A missing field is a *errs.ValidationError naming it
-// ("required"), an unknown kind names its item ("enum"), a repeated one "uniqueItems"; an empty list of kinds is
+// SetGuestAccess stores what guests may see (ADR-0014 amendments 2026-12-13 and 2026-12-14), its four settings in one
+// transaction, and returns it with the kinds in canonical order; admin only. A missing field is a *errs.ValidationError naming it
+// ("required"), an unknown kind names its item ("enum"), a repeated one "uniqueItems", a reach
+// out of bounds its member ("minimum", "maximum"); an empty list of kinds is
 // allowed (guests see no statistics). Access isn't statistics: the change bumps no db_generation.
 func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (GuestAccess, error) {
 	if err := access.RequireAdmin(ctx); err != nil {
@@ -122,6 +128,11 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 	}
 	if in.ShowMore == nil {
 		fields = append(fields, errs.FieldError{Path: "/showMore", Rule: "required"})
+	}
+	if in.Rewind == nil {
+		fields = append(fields, errs.FieldError{Path: "/rewind", Rule: "required"})
+	} else {
+		fields = append(fields, reachErrors(*in.Rewind)...)
 	}
 	seen := make(map[timeframe.Kind]bool, len(in.Timeframes))
 	list := make([]timeframe.Kind, 0, len(in.Timeframes))
@@ -140,7 +151,7 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 	if len(fields) > 0 {
 		return GuestAccess{}, &errs.ValidationError{Fields: fields}
 	}
-	out := GuestAccess{Timeframes: timeframe.Canonical(list), Heatmap: *in.Heatmap, ShowMore: *in.ShowMore}
+	out := GuestAccess{Timeframes: timeframe.Canonical(list), Heatmap: *in.Heatmap, ShowMore: *in.ShowMore, Rewind: *in.Rewind}
 	kinds, err := json.Marshal(out.Timeframes)
 	if err != nil {
 		return GuestAccess{}, fmt.Errorf("settings: %w", err)
@@ -150,11 +161,43 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 			persistence.SettingGuestTimeframes: kinds,
 			persistence.SettingGuestHeatmap:    mustJSON(out.Heatmap),
 			persistence.SettingGuestShowMore:   mustJSON(out.ShowMore),
+			persistence.SettingGuestRewind:     mustJSON(out.Rewind),
 		})
 	}); err != nil {
 		return GuestAccess{}, fmt.Errorf("settings: store the guest access: %w", err)
 	}
 	return out, nil
+}
+
+// reachErrors names each reach that the settings don't offer.
+func reachErrors(a rewind.Access) []errs.FieldError {
+	var fields []errs.FieldError
+	for _, k := range []struct {
+		name  string
+		reach int
+	}{{"year", a.Year.Previous}, {"month", a.Month.Previous}, {"week", a.Week.Previous}} {
+		path := "/rewind/" + k.name + "/lookback"
+		switch {
+		case k.reach < 0:
+			fields = append(fields, errs.FieldError{Path: path, Rule: "minimum"})
+		case k.reach > rewind.MaxPrevious:
+			fields = append(fields, errs.FieldError{Path: path, Rule: "maximum"})
+		}
+	}
+	return fields
+}
+
+// readRewind reads guest_rewind as strictly as a guest's check does, so the admin sees what counts.
+func (s *Service) readRewind(ctx context.Context) (rewind.Access, error) {
+	var raw json.RawMessage
+	if err := s.read(ctx, persistence.SettingGuestRewind, &raw); err != nil {
+		return rewind.Access{}, err
+	}
+	a, err := rewind.ParseAccess(raw)
+	if err != nil {
+		return rewind.Access{}, fmt.Errorf("settings: %s is malformed", persistence.SettingGuestRewind)
+	}
+	return a, nil
 }
 
 // read decodes key's value into v. Its errors never wrap the typed ones (an unset setting is no 404).

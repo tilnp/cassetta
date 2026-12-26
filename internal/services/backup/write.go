@@ -19,7 +19,8 @@ import (
 
 // keptSettings are the settings in a backup: those the admin can change, by key.
 var keptSettings = []string{
-	persistence.SettingCoverArt, persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore, persistence.SettingGuestTimeframes,
+	persistence.SettingCoverArt, persistence.SettingGuestHeatmap, persistence.SettingGuestRewind, persistence.SettingGuestShowMore,
+	persistence.SettingGuestTimeframes,
 	persistence.SettingSyncSchedule, persistence.SettingTimezone,
 }
 

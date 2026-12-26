@@ -1,0 +1,83 @@
+# 0034. What guests see in Rewind
+
+- **Status:** Accepted
+- **Date:** 2026-12-25
+
+## Context
+
+Rewind says more about the owner than the overview: single days, hours, sessions, the exact 50,000th listen. The overview's guest access is a list of
+timeframe kinds (`guest_timeframes`, ADR-0014) without a limit on how far back they go. That is too coarse for pages that name weeks and months
+one by one.
+
+## Decision
+
+**One setting of its own, `guest_rewind`**, set with the other guest access settings in one write (ADR-0015):
+
+| | Default | How far back |
+|---|---|---|
+| Year | on | the newest available one and 5 before it |
+| Month | on | the newest available one and 12 before it |
+| Week | off | the newest available one and 4 before it |
+| All time | off | no limit |
+| Single days | off | |
+| Listening habits | off | |
+
+- How far back is a number from 0 to 999, or every period, counted from the newest available period (ADR-0033); 0 is only that one. So on 25 December, when a year's preview
+  opens, the oldest open year closes.
+- **An existing installation** gets it once, from `guest_timeframes`: a kind that is off there starts off, one that is on gets the default above, all
+  time starts off. `guest_timeframes` is only read. From then on the two are independent.
+- The settings page warns when a finer kind reaches further back than a coarser one, and saves it anyway.
+- Unset or malformed, it fails closed (a 500), like the other guest settings.
+
+**The statistics API stays as it is.** `/api/stats/*` still answers a guest the calendar kinds in `guest_timeframes`. Accepted limit: Rewind's limits
+don't apply there. Whoever wants them to hold turns the calendar periods off for the overview; the settings page says so.
+
+**One refusal.** A kind that is off, a period too far back and one that isn't available yet, still running or in the future, are the same 403, whether or not the period has listens.
+
+**Upcoming periods.** A guest is told of the running week, month or year of a kind that is open to them, with the day it opens (ADR-0033), which only depends on the date. Of a kind
+that is off they are told nothing.
+
+**Dates.** Every date a guest gets goes through one function, which gives the finest one the guest may open: the day with "Single days", else the week
+if its Rewind is open to guests, else the month, else none. A week or a month that isn't available yet isn't open, so a day in it gets a coarser date or none. A guest never gets a time of day.
+
+**Per card:**
+
+| Card | A guest gets it |
+|---|---|
+| Breakdown by days | with "Single days" |
+| Breakdown by months, by years | when guests may open months, years; how far back doesn't matter |
+| Clock, weekdays | with "Listening habits" |
+| Top days and longest streak | with "Single days" |
+| Bookends | never, whatever is allowed or hidden: the first and last listen are exact listens |
+| Longest session, biggest binge | yes, their day only with "Single days", else no date at all: they are what one day held |
+| Your milestones | without the track of the listen |
+| Cover wall | 9 covers, 18 with "Show more"; the other cards are never longer than their lists, so the cap on top lists (ADR-0012) doesn't touch them |
+| every other card | yes, its dates by the rule above |
+
+**Hidden entities** (ADR-0012) are in no ranked card or list, for the admin either. Their listens count in the plays, listening time, days, clock,
+weekdays and sessions. A guest's distinct counts leave them out, and a guest's credits and titles are filtered as on the overview. The admin's bookends and play
+milestones show the true listen, also a hidden one.
+
+**What the viewer may open** is in `GET /api/viewer`, so the web app shows only that. The services enforce it.
+
+**Covers.** A guest gets covers while any timeframe or any kind of Rewind is open to guests (ADR-0022).
+
+## Accepted limits
+
+Not mitigated:
+
+- Someone who looks every day can work out each day's plays, from all time and from a year's preview.
+- Comparisons say something about the period just before the oldest one a guest may open.
+- Cards use listens from outside the periods a guest may open: when an artist was first heard, how long a comeback's gap was, which number a milestone has.
+- A finer kind that reaches further back than a coarser one can rebuild most of a period that isn't open.
+- When the weeks a guest may open begin inside a month, a date shown as that month lies in its days before them.
+- **"Single days" hides the views by day, not every way to work out a day** (owner, 2026-12-26). What guests may open can, taken together, narrow a date down to one
+  day. The settings page says so; whoever needs single days to stay private closes Rewind for guests.
+- With the heatmap on and "Single days" off, the biggest day is still the darkest cell of the heatmap.
+
+## Consequences
+
+- All rules are in `services/period`; the cards ask it and decide nothing themselves.
+- Tests: a table of periods against settings; no date finer than what is open, for random settings; random catalogs with hidden entities, whose
+  names, ids and exact dates never appear in a guest's answer.
+- The setting joins the backup, whose format version becomes 2 (ADR-0019).

@@ -118,13 +118,16 @@ sees initials ([ADR-0022](adr/0022-cover-art.md)).
 
 ## What guests see
 
-Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, and through the API also the periods meant
-for Rewind, which has no page yet. **Settings › Guest access** decides how much:
+Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, and through the API also calendar
+periods and Rewind, which has no page yet. **Settings › Guest access** decides how much:
 
 | Setting | Default for guests |
 |---|---|
 | Periods on the overview | Month, Year, All. Not Day, Week or Custom |
-| Rewind periods: any calendar year, month, week or day | Year and Month. The API answers them already |
+| Overview: calendar periods, any year, month, week or day | Year and Month. Only the API answers them |
+| Rewind: years, months, weeks, all time | The newest year and 5 before it, the newest month and 12 before it. A week or a month opens once it is over, a year on 25 December |
+| Rewind: single days (plays per day, top days, exact dates) | Not shown |
+| Rewind: listening habits (plays per hour and weekday) | Not shown |
 | Custom ranges, if you allow them | Whole calendar months only |
 | Activity heatmap, and the dates of the longest streak | Shown |
 | Entries per top list | 10. "Show more" raises it to 25 |
@@ -133,10 +136,10 @@ The server enforces these rules, not only the pages. Guests never see a hidden a
 of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release". The cover of
 a hidden album, or of a hidden artist's album, is never sent to a guest; a name printed on another cover is a [known limit](../SECURITY.md#known-limits).
 
-Turning off Day doesn't make single days secret: they can be worked out by comparing other periods. This is a
+Turning off Day, or Rewind's single days, doesn't make single days secret: they can be worked out by comparing other periods. This is a
 [known limit](../SECURITY.md#known-limits).
 
-**To keep your statistics to yourself,** clear every period there, the Rewind periods too, and the heatmap. Guests then read that the owner hasn't made any
+**To keep your statistics to yourself,** clear every period there, the calendar ones and Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
 statistics public.
 
 ## The API
@@ -193,6 +196,17 @@ and `streaks`. Each takes a timeframe:
 
 ```bash
 curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2025&limit=10'
+```
+
+**Read Rewind.** `/api/rewind/` takes a year (`2025`), a month (`2025-03`), an ISO week (`2025-W14`) or `all`, and answers with the cards of that
+period: totals and how they changed, top lists, discoveries, comebacks, milestones and more. A card with nothing to show is left out. `GET /api/rewind` lists
+the periods you may open and which of them have listens.
+
+A week and a month are there once they are over. A year is there from 25 December, as a preview up to today (`preview` and `until` say so) that changes every day; from 1 January
+it is final. `upcoming` names the one that is still running, with the day it opens.
+
+```bash
+curl 'https://cassetta.example.org/api/rewind/2025'
 ```
 
 Each entry of a top list has a `cover`: the addresses of a `small` (250 pixels) and a `large` one (500), to load as they are, or `null`. They are signed

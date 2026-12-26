@@ -95,7 +95,7 @@ within thumb reach.
 |---|---|---|---|---|---|---|
 | primary | Search | always | never (admin only, ADR-0027) | magnifier | opens the palette (no route) | iteration 3 |
 | primary | Home | always | always | bars | `/` | M8a |
-| primary | Rewind | always | only if the guest access Rewind periods include one | rewind | `/rewind` | M10 |
+| primary | Rewind | always | only if guests may open a period of Rewind | rewind | `/rewind` | M10 |
 | primary | Admin (the admin panel and edit tray) | always | never | stack | `/admin` | M11 |
 | utility | Settings | always | always (display preferences and sign-in only) | sliders | `/settings` | M8a |
 
@@ -599,14 +599,19 @@ The eight states (ADR-0005) keep their behaviour; the look:
     to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
     admin lands on Sign in, which would bring them back to Account).
-  - **Guest access** has three groups and one Save (owner, review of PR #12; replaces "Periods shared by the
-    overview and Rewind"): **Overview periods**, one checkbox each: Day, Week, Month, Year (the rolling last 24 hours,
-    7, 30 and 365 days, so named), All time, Custom range (a guest's covers whole calendar months); **Rewind periods**
-    (calendar periods, used from M10): Year, Month, Week, Day; and **Revealing details**, each its own toggle: the
-    activity heatmap (it shows plays per day; on by default), "Show more (top 25)" (off by default: without it a guest
-    sees at most 10 entries per top list), and Rewind's revealing sections in M10. Day and Week in both period groups
-    say "Reveals daily listening habits." Under both period groups, one line says that turning off Day removes that
-    period, but a single day's activity can still be worked out by comparing other periods (ADR-0012, accepted). Defaults: overview All time, Year and Month; Rewind Year and Month.
+  - **Guest access** has four groups and one Save (owner, review of PR #12; Rewind's from M10, ADR-0034):
+    - **Overview periods**, one checkbox each: Day, Week, Month, Year (the rolling last 24 hours, 7, 30 and 365 days, so named), All time, Custom range
+      (a guest's covers whole calendar months).
+    - **Overview: calendar periods**: Year, Month, Week, Day. The hint says that how far guests may go back in Rewind doesn't apply here, and that the
+      API answers these periods, since the overview has no control for them. Below, one line says that turning off Day removes that period, but a single
+      day's activity can still be worked out by comparing other periods (ADR-0012, accepted). Day and Week in both period groups say "Reveals daily listening habits."
+    - **Rewind**: Year, Month and Week, each with a number of periods back (0 to 999, counted from the newest one that is over, a year from 25 December; 0 is only that one) or "Every year / month / week"; both are disabled
+      while the kind is off, the number also while every period is open. The browser refuses a number out of range on Save. A warning, never a block, when a
+      shorter period reaches further back than a longer one, or is on while the longer one is off. Then All time, "Single days" (its hint says that turning it off hides the views by day, not every way to work out a day) and "Listening habits".
+    - **Revealing details**, each its own toggle: the activity heatmap (it shows plays per day; on by default) and "Show more (top 25)" (off by default:
+      without it a guest sees at most 10 entries per top list).
+
+    Defaults: overview All time, Year and Month; calendar Year and Month; Rewind the years 5 back and the months 12 back, nothing else.
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text
     plus icon, never colour alone).
 - **Not found:** the centred block, with a link home.

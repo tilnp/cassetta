@@ -30,7 +30,7 @@ Updated in every change that starts, finishes or defers something.
 | R1 | Release readiness and repo cleanup, in six PRs | – | done | #115, #119, #120, #121, #124, #126 |
 | M12 | Cover art proxy | 2 | done | #129 |
 | M9 | Backup export and restore | 2 | done | #137 |
-| M10 | Rewind (planned from the owner's spec, `local/M10-rewind-spec.md`) | 2 | todo | |
+| M10 | Rewind, in two parts | 2 | in progress | |
 | M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
 | Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
 | M11b | Editing UI (edit side panel, tray), admin panel (hidden items, merged items) | 2 | todo | |
@@ -53,7 +53,7 @@ Updated in every change that starts, finishes or defers something.
 | Docker image | P0 | 1 | M1, M8 | done (published images: R1 part 5) | #2 |
 | Backup export and restore | P1 | 2 | M9 | done | #137 |
 | Change LB user (keep / delete) | – | later | | idea (not planned) | |
-| Rewind (any period) | P1 | 2 | M10 | todo | |
+| Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | in progress | |
 | Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
 | Cover art proxy | P2 | 2 | M12 | done | #129 |
@@ -69,94 +69,123 @@ Updated in every change that starts, finishes or defers something.
 
 Finished milestones, reviews, the fix phase and all 50 questions with their answers: [docs/history/](history/README.md).
 
+M9 (backup and restore) done, v0.3.0 released 2026-12-25 → [docs/history/m9-backup.md](history/m9-backup.md), [#32](https://github.com/tilnp/cassetta/issues/32).
+
 M12 (cover art) done, v0.2.0 released 2026-12-25 → [docs/history/m12-cover-art.md](history/m12-cover-art.md), [#31](https://github.com/tilnp/cassetta/issues/31).
 
 R1 done, v0.1.0 released 2026-12-24 → [docs/history/r1-release-readiness.md](history/r1-release-readiness.md), [#30](https://github.com/tilnp/cassetta/issues/30).
 
-## M9 Backup export and restore
+## M10 Rewind
 
-Issue: [#32](https://github.com/tilnp/cassetta/issues/32). Branch `feat/m9-backup`, one PR. Planned and approved on 2026-12-25; the
-decisions are in [ADR-0019](adr/0019-backup-format.md#amendment-2026-12-25-the-design-for-m9). If something doesn't match the plan, stop and
-ask. If the branch passes 65 commits before group E, stop and propose A to D as part 1.
+Issue: [#33](https://github.com/tilnp/cassetta/issues/33). Planned and approved on 2026-12-25. Two parts, each its own PR; the decisions are in
+[ADR-0033](adr/0033-rewind-computation.md) and [ADR-0034](adr/0034-rewind-for-guests.md). If something doesn't match the plan, stop and ask. If
+part 1 passes 65 commits before group E, stop and propose a further split.
+
+Rules the owner added on 2026-12-26 (they are in the ADRs):
+
+- **Only periods that are over:** a week from the Monday after it, a month from the 1st of the next; a running one is like a future one, for both roles. A year from 25 December as a
+  preview up to today, compared with the same dates of the year before; final from 1 January. The landing is the newest available period of the first kind the viewer may open.
+- **Upcoming:** `GET /api/rewind` names each open kind's running period with the day it opens, never any data of it; its address refuses as before.
+- **64 MiB** for one computation, one at a time.
+
+### Part 1: rules, guest access, computation, API (branch `feat/m10-rewind`)
 
 **Start**
 
-- [x] 0a. These slices, checked against the ADRs and the schema.
-- [x] 0b. ADR-0003, 0015, 0016, 0017, 0018, 0019, 0025, 0028 and 0029 amended, digest, `schema.md`. Test: `TestDocLinksResolve`.
+- [x] 0a. These slices, checked against the ADRs and the schema; M9's moved to the history. Test: `TestDocLinksResolve`.
+- [x] 0b. ADR-0033 and 0034; ADR-0005, 0012, 0013, 0014, 0015 and 0019 amended, digest, `schema.md`. Same test.
 
-**A. The swap** (`internal/persistence/sqlite`, `internal/diskspace`)
+**A. Periods** (`internal/domain/rewind`, `internal/domain/timeframe`)
 
-- [x] 1. `Store.Replace` copies a database over the live one with SQLite's online backup, 1,024 pages at a time. `TestReplace`: the pools see
-      the new rows without reopening; a reader with an open snapshot still sees the old ones.
-- [x] 2. All or nothing. `TestReplaceCanceled`; `TestReplaceKilled`: a child process killed mid-copy leaves the old data, and every invariant holds.
-- [x] 3. `db_generation` grows past the live one, `covers_generation` follows. `TestReplaceGeneration`.
-- [x] 4. Sessions and `admin_credential` are carried over. `TestReplaceKeepsSessions`; one signed out before the swap stays signed out.
-- [x] 5. The safety copy, mode 0600. `TestSafetyCopy`: opens with the old data; replaces the previous one only when complete; none without an account.
-- [x] 6. Free space. `TestReplaceNeedsSpace`: with too little, nothing is written and the live data stays; what a swap really writes, measured,
-      is less than what the check asks for.
+- [x] 1. Read and write `2025`, `2025-03`, `2025-W14` and `all`; previous and next. `TestPeriod`: week 53, New Year, a day refused; `FuzzPeriod`.
+- [x] 2. The span a period is compared with, today included. `TestPreviousSpan`: 31 March, 29 February, 25 December of a leap year, week 53.
+- [x] 3. The window a lookback opens. `TestLookbackWindow`: 0, n and "all"; never before the first listen.
 
-**B. The format** (`internal/safezip`, `internal/backupfile`)
+**B. Guest access** (`services/settings`, `services/period`, `services/art`, `services/backup`, `internal/api`, `web`)
 
-- [x] 7. The generic zip checks move from `lbexport` to `safezip`; the tests and fuzz targets of `lbexport` stay as they are. `TestOpenSelects`.
-- [x] 8. The writer: NDJSON, listens split at 512 MiB, `manifest.json` last. `TestWriter`, `TestWriterRefusesOverLimit` per limit.
-- [x] 9. The reader: strict JSON, only known files and members. `TestReader`: checksum, count, missing or extra file, truncated, zip bomb,
-      no manifest.
-- [x] 10. Versions. `TestNewerFormatRefused`, also when the rest of the manifest is unknown.
-- [x] 11. `FuzzReadBackup`: no panic, the limits hold.
+- [x] 4. The setting `guest_rewind`, filled once from `guest_timeframes`. `TestRewindAccessFromOldKinds`: off stays off, `guest_timeframes`
+      unchanged, a second start changes nothing.
+- [x] 5. `AuthorizeRewind`. `TestGuestRewindWindow`: one refusal for every reason; an unset or malformed setting fails closed.
+- [x] 7. Covers for a guest who has only Rewind. `TestGuestCoverWithRewindOnly`; none when nothing is open. (6 was dropped in planning.)
+- [x] 8. How exact a guest's date is. `TestDatePrecision`: day, week, month, none; never finer than what the guest may open.
+- [x] 9. `PUT /api/settings/guest-access` and `GET /api/viewer` gain `rewind`. API tests: a 400 per field, 401, CSRF.
+- [x] 10. Backup format version 2. `TestRestoreVersion1`: its `guest_rewind` is filled as in slice 4; `TestEverySettingIsDecided`.
+- [x] 10b. The way back to 0.3 with the published image: it starts, imports, and `cassetta check` passes. If a step fails, stop and ask. The result
+      goes into ADR-0029, `deploy.md` and the CHANGELOG.
+- [x] 11. The settings: Rewind's kinds with their lookbacks, the two toggles, the warning; the old group becomes "Overview: calendar periods".
+      `GuestAccessCard.test.tsx`.
 
-**C. Making a backup** (`services/backup`, `openapi.yaml`, `internal/api`, `cmd/cassetta`)
+**C. The computation** (`persistence`, `domain/rewind`, `internal/bench`)
 
-- [x] 12. The store streams accounts, settings, runs and listens in one snapshot. `TestBackupSnapshot`: writes during the read don't show;
-      memory doesn't grow with the listens.
-- [x] 13. `backup.Write` with a list of the settings it takes. `TestBackupLeavesOut`: no session, art key, fingerprint or running sync; a new
-      setting fails the test until it is listed or excluded.
-- [x] 14. `GET /api/backup`. Tests: guest 401; HEAD starts none; a second one 409; file name, `no-store`; an error before the first byte is a
-      problem, after it the connection aborts.
-- [x] 15. `TestBackupStalledClient`: cut off, the snapshot ends and a checkpoint completes; `TestBackupAtShutdown`: ends at once.
-- [x] 16. `sqlite.OpenReadOnly`. Tests: a write fails; paths with `%`, `?` and `#`; the file's bytes unchanged, server running or stopped.
-- [x] 17. `cassetta backup`. Tests: an older or a newer schema exits 1 and says why; a terminal refused; a broken or stalled pipe exits 1; extra
-      arguments exit 2.
+- [x] 12. The history scan. `TestHistory`: equal to a plain recount of random listens; time and memory in `make bench`. If it misses, stop and ask.
+- [x] 13. The period scan, all time included. `TestPeriodScan`, and its bench. The same stop.
+- [x] 14. The cache and the shared reads serve both services. The tests of `services/stats` stay as they are; `TestCacheSizeOfRewind`.
 
-**D. Restoring** (`services/uploads`, `services/backup`, `services/lbsync`, `internal/api`, `cmd/cassetta`)
+**D. The cards** (`services/rewind`). Every test covers the numbers, when the card is absent, admin against guest, a hidden and an excluded entity.
 
-- [x] 18. The upload guard, rate limit and receiving move from `importexport` to `services/uploads`; the import's tests stay. `TestOneUploadAtATime`
-      across both.
-- [x] 19. The fresh database, made by the store behind an interface. `TestFreshDatabase`: the current schema; discarded on a failure.
-- [x] 20. Settings and accounts, by the rules of the settings API. `TestRestoreSettings`: unknown key, kind, zone, interval; two current accounts;
-      an invalid username.
-- [x] 21. Listens and sync runs. `TestRoundTrip`: every raw column byte for byte; an invalid listen or one given twice fails the restore.
-- [x] 22. The end: recount, covers, a new art key, `ANALYZE`, the invariants. `TestRestoreEqualsIngest`.
-- [x] 23. `Start` and the order of its refusals, one test each, no file left; `TestRestoreAnotherUser`: nothing of the old account is left.
-- [x] 24. The job: progress, fixed error classes, `last_restore`. One test per class; a panic; no content in the log.
-- [x] 25. Shutdown in each phase leaves the old data; the next start removes `restore-*` and keeps the safety copy.
-- [x] 26. Sync reads the account again under the job lock. `TestSyncAfterARestore`, manual and scheduled.
-- [x] 27. `POST` and `GET /api/restore`, the problems `backup-too-new` and `not-enough-space`. Tests: CSRF, guest 401, 413, 415. The `job-running`
-      text names every holder of the lock ([#58](https://github.com/tilnp/cassetta/issues/58)).
-- [x] 28. Wired in `serve`. `TestServeRestores`: the scheduler follows, the totals are warm, old cover addresses are 404; on an empty
-      installation too.
-- [x] 29. `TestBackupCommandWhileImporting`: beside a `serve` that imports, and the result restores.
+- [x] 15. Main card with ± %. `TestMainCardChange`: none for all time, for a previous period that isn't covered, or with 0 plays in it.
+- [x] 16. Top artists with share and "with you since", top albums, top tracks. `TestTopCards`.
+- [x] 17. Cover wall, with the guest's cap. `TestCoverWall`.
+- [x] 18. New discoveries. `TestDiscoveries`: absent for the periods with the first listen and all time; a find needs 5 plays.
+- [x] 19. Comebacks. `TestComebacks`.
+- [x] 20. Breakdown, with its gates and each month's track. `TestBreakdown`.
+- [x] 21. Diversity. `TestDiversity`: never over 100 %.
+- [x] 22. Listening clock and weekdays, behind "Listening habits". `TestHabits`.
+- [x] 23. Top days and longest streak, behind "Single days". `TestTopDays`.
+- [x] 24. On repeat. `TestOnRepeat`.
+- [x] 25. Deep dives. `TestDeepDives`.
+- [x] 26. Loyal favourites. `TestLoyalFavourites`.
+- [x] 27. Climbers and fallers, against the span of slice 2. `TestClimbers`.
+- [x] 28. Best duo. `TestBestDuo`.
+- [x] 29. Your milestones: plays and listening time. `TestPlayMilestones`: a guest never gets the track.
+- [x] 30. Artist, album and track milestones. `TestEntityMilestones`.
+- [x] 31. Longest session and biggest binge. `TestSessionAndBinge`.
+- [x] 32. Bookends. `TestBookendsAreAdminOnly`: a guest never gets the card, with every setting on and nothing hidden.
 
-**E. Web app**
+**E. The API and warming**
 
-- [x] 30. The upload helper serves both uploads; the import's tests stay.
-- [x] 31. Download in Settings › Data. Tests: signed out meanwhile, unreachable, another download running.
-- [x] 32. The restore dialog with the typed word. Tests: wrong word, each refusal, another user's backup.
-- [x] 33. Progress and outcome. Tests: every view state, a reload meanwhile, each error class.
-- [x] 34. After a restore every query is refreshed. Test: overview, settings and setup status.
-- [x] 35. Setup page: "Restore a backup". Tests: a guest gets the sign-in; success leads to the overview.
+- [x] 33. `GET /api/rewind/{period}`. Tests: 400, 403, 503, the body and log line of a 5xx, no listens, before setup.
+- [x] 34. `GET /api/rewind`: the periods and which have listens. `TestRewindPeriodsForGuests`.
+- [x] 35. `TestGuestRewindNamesNothingHidden`: random catalogs; no hidden name, id or exact date anywhere in a guest's answer.
+- [x] 36. Warm after an import, a sync, a restore, a timezone change and a start. `TestRewindIsWarm`; a shutdown ends it at once.
 
-**F. End to end**
+**F. Finish**
 
-- [x] 36. `backup.spec.ts`: download, change, restore; on the setup page; axe; three browsers.
-- [x] 37. `make docker-test`: `cassetta backup` in the container writes a complete zip.
-- [x] 38. `make bench`: backup and restore at 1M listens, heap, how long the swap holds the writer (under 30 s), peak disk use. The numbers go into
-      ADR-0013 and `deploy.md`.
+- [x] 37. The bench's numbers in ADR-0013; usage, SECURITY, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
+- [x] 37a. Only periods that are over, a year from 25 December as a preview. `TestAvailable`, `TestNewest`, `TestPreviousSpan`, `TestThePreviewChangesFromDayToDay`
+      (without new listens), `TestARunningPeriodIsEmpty`, `TestRunningPeriodsAreNotOffered`.
+- [x] 37b. The running period of each kind as upcoming, with the day it opens. `TestUpcoming`, `TestUpcomingPeriods`: the admin, a guest, a kind that is off, never data.
+- [x] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
+      `make e2e-browsers`, the PR "M10 Rewind (part 1)" ([#141](https://github.com/tilnp/cassetta/pull/141)), the handoff on the issue.
 
-**G. Finish**
+### Part 2: the page (branch `feat/m10-rewind-ui`, from `main` once part 1 is merged)
 
-- [x] 39. Docs: usage, deploy, README, SECURITY, CHANGELOG, architecture, design, testing.
-- [x] 40. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, `make docker-test`, `make e2e-browsers`.
-- [x] 41. The PR ([#137](https://github.com/tilnp/cassetta/pull/137)), its link here, the handoff on the issue.
+- [ ] 39. These slices, checked against what part 1 became.
+- [ ] 40. Addresses, labels, stepping and switching kinds. `periods.test.ts`: 2025-W01, 2026-W01 and 2026-W53 to their month and year.
+- [ ] 41. Route, navigation item and icon, only with a Rewind period to show. `Nav.test.tsx`.
+- [ ] 42. The header: kinds and stepper; sticky on phones, no swipe. The stepper's last entry is the upcoming period, marked. `RewindHeader.test.tsx`.
+- [ ] 43. The picker's years, with empty ones dimmed but selectable, and the upcoming one last, marked (so in 44 and 45). `PeriodPicker.test.tsx`: keyboard and focus too.
+- [ ] 44. The picker's months. Same test file.
+- [ ] 45. The picker's weeks. Same test file.
+- [ ] 46. The packing function. `pack.test.ts`: main first, no holes, the same result every time, in 4, 2 and 1 columns.
+- [ ] 47. The collage, its skeleton and the card frame. A test per view state.
+- [ ] 48. Main card. Slices 48 to 56: a test at every size the card declares.
+- [ ] 49. Top artists, albums and tracks.
+- [ ] 50. Cover wall.
+- [ ] 51. The bar chart and the breakdown.
+- [ ] 52. Clock and weekdays.
+- [ ] 53. Discoveries, comebacks, climbers.
+- [ ] 54. Top days, on repeat, session, binge.
+- [ ] 55. Deep dives, loyal favourites, duo, diversity.
+- [ ] 56. The milestone cards and bookends.
+- [ ] 57. Empty and refused states, with links to the nearest periods that have listens; an upcoming period says when it opens ("This week's Rewind is available on Monday,
+      4 January", "December's Rewind is available on 1 January", "Your 2027 Rewind opens on 25 December"). A test per state.
+- [ ] 58. ← and →. Test: nothing happens in a field, a menu or a dialog.
+- [ ] 59. The heatmap opens the week or the month, if it is available already. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
+- [ ] 60. The staggered entrance. Test: none with reduced motion.
+- [ ] 61. `rewind.spec.ts`: admin and guest, axe, desktop and phones of 390, 360 and 320 px, skeleton against loaded size, three browsers.
+- [ ] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.
+- [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
 
 ## Iterations 2 and 3
 
@@ -167,7 +196,7 @@ and the tests already known.
 
 1. M12 cover art proxy (done, PR #129): [#31](https://github.com/tilnp/cassetta/issues/31)
 2. M9 backup export and restore (done, PR #137): [#32](https://github.com/tilnp/cassetta/issues/32)
-3. M10 Rewind, planned from the owner's spec: [#33](https://github.com/tilnp/cassetta/issues/33)
+3. M10 Rewind, in two parts (part 1 done, PR #141; part 2 above): [#33](https://github.com/tilnp/cassetta/issues/33)
 4. M11a changes engine, edit operations, Apply, rebuild (backend): [#34](https://github.com/tilnp/cassetta/issues/34)
 5. Search, the editing UI's entity picker: [#35](https://github.com/tilnp/cassetta/issues/35)
 6. M11b editing UI and admin panel: [#36](https://github.com/tilnp/cassetta/issues/36)

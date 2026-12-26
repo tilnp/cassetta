@@ -13,6 +13,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/domain/access"
 	domainlisten "github.com/tilnp/cassetta/internal/domain/listen"
+	"github.com/tilnp/cassetta/internal/domain/rewind"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
@@ -268,7 +269,7 @@ func TestStatsGuestHiddenTimeframeIs403(t *testing.T) {
 // 200; the admin's part-month range is 200 (ADR-0014 amendment 2026-12-13).
 func TestStatsGuestCustomRangeOfPartMonthsIs403(t *testing.T) {
 	h, store := statsHandlerStore(t)
-	if _, err := settings.NewService(store).SetGuestAccess(access.WithRole(t.Context(), access.Admin), settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: new(bool), ShowMore: new(bool)}); err != nil {
+	if _, err := settings.NewService(store).SetGuestAccess(access.WithRole(t.Context(), access.Admin), settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: new(bool), ShowMore: new(bool), Rewind: new(rewind.Access)}); err != nil {
 		t.Fatal(err)
 	}
 	partMonth := "/api/stats/totals?timeframe=custom&from=2025-01-01&to=2025-01-30"

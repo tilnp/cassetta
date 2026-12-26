@@ -26,6 +26,7 @@ type Options struct {
 	Imports        Importer        // nil: imports are 503
 	Syncs          Syncer          // nil: syncs are 503
 	Stats          Stats           // nil: statistics are 503
+	Rewind         Rewind          // nil: Rewind is 503
 	Viewer         ViewerService   // nil: the viewer's access is 503
 	Art            Art             // nil: covers are 503
 	Backups        Backups         // nil: backups are 503
@@ -60,7 +61,7 @@ func NewHandler(opts Options) http.Handler {
 	}
 	ss := strictServer{
 		version: opts.Version, health: opts.Health, auth: opts.Auth, setup: opts.Setup, settings: opts.Settings,
-		timezone: opts.Timezone, imports: opts.Imports, syncs: opts.Syncs, stats: opts.Stats, viewer: opts.Viewer,
+		timezone: opts.Timezone, imports: opts.Imports, syncs: opts.Syncs, stats: opts.Stats, rewind: opts.Rewind, viewer: opts.Viewer,
 		art: opts.Art, backups: opts.Backups, restores: opts.Restores, download: opts.downloadLimits(stopping),
 		secureCookies: opts.SecureCookies,
 	}

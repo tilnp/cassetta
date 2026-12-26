@@ -7,7 +7,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
 > `version` (and `fake-lb` and `fake-caa` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
-> `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache),
+> `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache), `services/rewind` (Rewind's cards, only in the API so far),
 > `services/timezone` (also as a background job), `services/importexport`
 > (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/backup` (backup and restore), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
 > `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/backupfile`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
@@ -123,8 +123,15 @@ hidden artist; one totals query counts distinct entities both ways (all, the adm
 count never reveals a hidden entity (ADR-0012). Results are cached in memory (at most 1,024 and
 32 MiB together, least recently used dropped) under the `db_generation` read from the database on every request, so any stats-changing write, a CLI
 rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached.
-Requests for one result at the same time share its read; each gets at most 55 s, and a 503 at once at a shutdown. An import or sync that changed listens ends by warming the all-time
-totals (`WarmTotals`; Apply joins in M11). Before setup every statistic is empty.
+Requests for one result at the same time share its read; each gets at most 55 s, and a 503 at once at a shutdown. An import or sync that changed listens, a
+restore, a timezone change and a start end by warming the all-time totals (`WarmTotals`) and Rewind (Apply joins in M11). Before setup every statistic is empty.
+
+**Rewind** (`services/rewind`, ADR-0033, ADR-0034): `domain/rewind` has what needs no database: the periods and their addresses, what a period is
+compared with, which ones a guest may open, the one function every date passes through, and two scans over the listens in the order they were heard.
+`HistoryScan` reads all of them once per `db_generation` (first listens, long gaps, milestones), `PeriodScan` a period's. The service adds
+the top lists and names from the same snapshot (`RewindSnapshot`), and keeps both parts in the statistics' cache. What is kept is the
+same for everyone: a view of it, made for each caller, has one method per card, which leaves out what a guest may not see. A card without enough data
+is absent from the answer (`GET /api/rewind/{period}`); `GET /api/rewind` lists the periods the caller may open.
 
 **Covers** (`services/art`, ADR-0022): at the end of an import, a sync or a timezone change, and at startup when `covers_generation` differs from
 `db_generation`, `Recompute` works out which cover belongs to every album, track and artist, in one pass over the listens, and

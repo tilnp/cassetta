@@ -1,6 +1,7 @@
 # 0029. Refuse a database with a newer schema
 
-- **Status:** Accepted; implemented 2026-12-23; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-way-back-with-a-backup))
+- **Status:** Accepted; implemented 2026-12-23; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-way-back-with-a-backup)
+  and [Amendment](#amendment-2026-12-25-from-04-back-to-03))
 - **Date:** 2026-12-20
 
 ## Context
@@ -42,3 +43,11 @@ The version before M9 (0.2) can't restore a backup: the way back to the data fro
 
 Going back needs neither when no migration happened since the older version: the schema is the same, so it starts on the current database and keeps the current
 data. That is so from 0.3.0 to 0.2.0 (tested with the published 0.2.0 image, also after a restore).
+
+## Amendment (2026-12-25): from 0.4 back to 0.3
+
+0.4 (M10) adds no migration, only the setting `guest_rewind` (ADR-0034). So 0.3 starts on a database that 0.4 has used and keeps the current data. Tested with the
+published 0.3.0 image on made-up listens: it becomes ready, imports new listens, reads and saves the guest access, makes a backup that restores, and its
+`cassetta check` passes. It ignores `guest_rewind` and leaves it as it is, so 0.4 finds it again.
+
+A backup is no way back from 0.4 to 0.3 unless 0.3 made it: 0.4 writes format version 2 (ADR-0019), which 0.3 refuses as `backup-too-new`, changing nothing.
