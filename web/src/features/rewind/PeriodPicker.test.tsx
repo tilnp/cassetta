@@ -249,6 +249,7 @@ describe("the picker and the browser's own steps", () => {
     fireEvent.click(screen.getByRole("button", { name: "Back" })); // the browser's: no press on the page
     expect(heading()).toBe("2024");
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "2024" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: "Forward" }));
     expect(heading()).toBe("2025");
     expect(screen.queryByRole("dialog")).toBeNull();

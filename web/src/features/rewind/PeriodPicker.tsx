@@ -284,6 +284,7 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
 
   useEffect(() => {
     if (!open) return;
+    const title = button.current;
     const start = (selector: string) => panel.current?.querySelector<HTMLElement>(selector);
     (start("a[aria-current]") ?? start("a"))?.focus();
     const outside = (e: Event) => {
@@ -295,6 +296,8 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
+      // Closed with the focus in it, by Back say: it went with the panel. The page stays where it is.
+      if (document.activeElement === document.body) title?.focus({ preventScroll: true });
     };
   }, [open]);
 
