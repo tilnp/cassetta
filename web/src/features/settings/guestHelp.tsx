@@ -62,9 +62,9 @@ const weekdays: Schemas["RewindWeekdays"] = {
   peak: 5,
 };
 
-export function SingleDaysHelp() {
+export function SingleDaysHelp({ disabled }: { disabled: boolean }) {
   return (
-    <HelpButton about="Single days">
+    <HelpButton about="Single days" disabled={disabled}>
       <Text>
         <p>
           Guests see in Rewind how much you listened on each day: the plays per day of a week or a
@@ -88,9 +88,9 @@ export function SingleDaysHelp() {
   );
 }
 
-export function ListeningHabitsHelp() {
+export function ListeningHabitsHelp({ disabled }: { disabled: boolean }) {
   return (
-    <HelpButton about="Listening habits">
+    <HelpButton about="Listening habits" disabled={disabled}>
       <Text>
         <p>
           Guests see in Rewind at which hours of the day and on which weekdays you listen, added up
@@ -125,9 +125,9 @@ function activity(): Schemas["Heatmap"]["days"] {
 
 const DAYS = activity();
 
-export function HeatmapHelp() {
+export function HeatmapHelp({ disabled }: { disabled: boolean }) {
   return (
-    <HelpButton about="Activity heatmap">
+    <HelpButton about="Activity heatmap" disabled={disabled}>
       <Text>
         <p>
           Guests see a square for every day on the overview, its colour stronger the more you
@@ -147,9 +147,9 @@ export function HeatmapHelp() {
   );
 }
 
-export function ShowMoreHelp() {
+export function ShowMoreHelp({ disabled }: { disabled: boolean }) {
   return (
-    <HelpButton about="Show more (top 25)">
+    <HelpButton about="Show more (top 25)" disabled={disabled}>
       <Text>
         <p>
           The overview shows the first 5 artists and albums and the first 10 tracks. With this on,
@@ -165,9 +165,9 @@ export function ShowMoreHelp() {
   );
 }
 
-export function CalendarHelp() {
+export function CalendarHelp({ disabled }: { disabled: boolean }) {
   return (
-    <HelpButton about="Overview: calendar periods">
+    <HelpButton about="Overview: calendar periods" disabled={disabled}>
       <Text>
         <p>
           A calendar period is a fixed one: the year 2025, March 2025, a week from Monday to Sunday

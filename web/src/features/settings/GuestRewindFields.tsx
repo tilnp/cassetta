@@ -84,7 +84,7 @@ export function GuestRewindFields({
       />
       <CheckboxField
         label="Single days"
-        help={<SingleDaysHelp />}
+        help={<SingleDaysHelp disabled={disabled} />}
         hint="Plays per day, the top days, the longest streak, and exact dates. Turning it off hides these views, not every way to work out a single day."
         checked={value.singleDays}
         disabled={disabled}
@@ -94,7 +94,7 @@ export function GuestRewindFields({
       />
       <CheckboxField
         label="Listening habits"
-        help={<ListeningHabitsHelp />}
+        help={<ListeningHabitsHelp disabled={disabled} />}
         hint="Plays per hour and per weekday."
         checked={value.listeningHabits}
         disabled={disabled}

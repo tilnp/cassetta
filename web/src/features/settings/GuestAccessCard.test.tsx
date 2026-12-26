@@ -414,6 +414,10 @@ describe("GuestAccessCard", () => {
     expect(detail("Activity heatmap")).toBeDisabled();
     expect(detail("Show more (top 25)")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save guest access" })).toBeDisabled();
+    // The card is put in anew when they are there, which would close an open help.
+    const help = screen.getAllByRole("button", { name: /^Help: / });
+    expect(help).toHaveLength(5);
+    for (const button of help) expect(button).toBeDisabled();
   });
 
   // docs/design.md (Guest access): what a setting shows guests, explained with the real cards and made-up numbers.
