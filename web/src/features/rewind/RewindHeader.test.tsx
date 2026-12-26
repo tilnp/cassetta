@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import { rewindOffers } from "../../test/handlers";
@@ -10,7 +11,7 @@ function Where() {
   return <output aria-label="address">{useLocation().pathname}</output>;
 }
 
-function show(address: string, offers: Offer[] | null = rewindOffers()) {
+function show(address: string, offers: Offer[] | null = rewindOffers(), beside: ReactNode = null) {
   const period = parsePeriod(address);
   if (!period) throw new Error(address);
   return renderAt(
@@ -18,6 +19,7 @@ function show(address: string, offers: Offer[] | null = rewindOffers()) {
     <>
       <RewindHeader period={period} offers={offers ?? undefined} kinds={["week", "all-time"]} />
       <Where />
+      {beside}
     </>,
   );
 }
@@ -99,6 +101,98 @@ describe("the header of Rewind", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("March 2025");
     expect(document.querySelectorAll("[data-skeleton='segment']")).toHaveLength(2);
     expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+
+  describe("with the arrow keys", () => {
+    const at = () => screen.getByLabelText("address").textContent;
+    const press = (key: string, init: object = {}, on: Element = document.body) =>
+      fireEvent.keyDown(on, { key, ...init });
+
+    it.each([
+      ["ArrowLeft", "/rewind/2025-02"],
+      ["ArrowRight", "/rewind/2025-04"],
+      ["ArrowUp", "/rewind/2025-03"],
+      ["ArrowDown", "/rewind/2025-03"],
+    ])("%s leads to %s", (key, want) => {
+      show("2025-03");
+      press(key);
+      expect(at()).toBe(want);
+    });
+
+    it("stays at an end", () => {
+      show("2024");
+      press("ArrowLeft");
+      expect(at()).toBe("/rewind/2024");
+    });
+
+    it("does nothing for all time", () => {
+      show("all");
+      press("ArrowLeft");
+      expect(at()).toBe("/rewind/all");
+    });
+
+    // Alt and the arrow is the browser's way back; a held key would ask for every period on its way.
+    it.each([
+      { altKey: true },
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { repeat: true },
+    ])("leaves %o alone", (init) => {
+      show("2025-03");
+      expect(press("ArrowLeft", init)).toBe(true);
+      expect(at()).toBe("/rewind/2025-03");
+    });
+
+    it.each([
+      ["a field", <input key="" data-testid="on" />],
+      ["a text area", <textarea key="" data-testid="on" />],
+      ["a select", <select key="" data-testid="on" />],
+      [
+        "editable text",
+        <div key="" data-testid="on" contentEditable suppressContentEditableWarning />,
+      ],
+      ["a menu", <div key="" data-testid="on" role="menu" />],
+      ["a chart", <div key="" data-testid="on" role="listbox" />],
+      ["a grid", <div key="" data-testid="on" role="grid" />],
+    ])("leaves %s its own", (_, element) => {
+      show("2025-03", rewindOffers(), element);
+      expect(press("ArrowLeft", {}, screen.getByTestId("on"))).toBe(true);
+      expect(at()).toBe("/rewind/2025-03");
+    });
+
+    it("does nothing under an open dialog, wherever the focus is", () => {
+      show("2025-03", rewindOffers(), <dialog open />);
+      press("ArrowLeft");
+      expect(at()).toBe("/rewind/2025-03");
+    });
+
+    it("does nothing while the picker is open, and steps again once it is closed", () => {
+      show("2025-03");
+      fireEvent.click(screen.getByRole("button", { name: "March 2025" }));
+      const panel = screen.getByRole("dialog", { name: "Choose a month" });
+      press("ArrowLeft", {}, within(panel).getByRole("link", { current: true }));
+      press("ArrowLeft");
+      expect(at()).toBe("/rewind/2025-03");
+      press("Escape", {}, panel);
+      press("ArrowLeft");
+      expect(at()).toBe("/rewind/2025-02");
+    });
+
+    it("leaves a key alone that something on the page has used", () => {
+      show(
+        "2025-03",
+        rewindOffers(),
+        <button
+          data-testid="on"
+          onKeyDown={(e) => {
+            e.preventDefault();
+          }}
+        />,
+      );
+      press("ArrowLeft", {}, screen.getByTestId("on"));
+      expect(at()).toBe("/rewind/2025-03");
+    });
   });
 
   // The spec has no swipe navigation: a horizontal swipe is the browser's or the system's own gesture.
