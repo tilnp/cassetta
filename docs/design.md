@@ -605,7 +605,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     - **Overview: calendar periods**: Year, Month, Week, Day. The hint says that how far guests may go back in Rewind doesn't apply here, and that the
       API answers these periods, since the overview has no control for them. Below, one line says that turning off Day removes that period, but a single
       day's activity can still be worked out by comparing other periods (ADR-0012, accepted). Day and Week in both period groups say "Reveals daily listening habits."
-    - **Rewind**: Year, Month and Week, each with a number of periods back (0 to 999; 0 is only the current one) or "Every year / month / week"; both are disabled
+    - **Rewind**: Year, Month and Week, each with a number of periods back (0 to 999, counted from the newest one that is over, a year from 25 December; 0 is only that one) or "Every year / month / week"; both are disabled
       while the kind is off, the number also while every period is open. The browser refuses a number out of range on Save. A warning, never a block, when a
       shorter period reaches further back than a longer one, or is on while the longer one is off. Then All time, "Single days" (its hint says that turning it off hides the views by day, not every way to work out a day) and "Listening habits".
     - **Revealing details**, each its own toggle: the activity heatmap (it shows plays per day; on by default) and "Show more (top 25)" (off by default:

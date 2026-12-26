@@ -68,11 +68,11 @@ func TestTopArtistSince(t *testing.T) {
 	reach := func(n int) domain.KindAccess {
 		return domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: n}}
 	}
-	for want, a := range map[string]domain.Access{
-		"":           {Month: reach(12)},
-		"2024-05":    {Month: reach(13)},
-		"2024-W19":   {Month: reach(13), Week: reach(100)},
-		"2024-05-07": {Month: reach(12), SingleDays: true},
+	for want, a := range map[string]domain.Access{ // the newest month is 2025-11
+		"":           {Month: reach(17)},
+		"2024-05":    {Month: reach(18)},
+		"2024-W19":   {Month: reach(18), Week: reach(100)},
+		"2024-05-07": {Month: reach(17), SingleDays: true},
 	} {
 		f.guests(a)
 		if got := f.open(t.Context(), "2025-03").TopArtists.Since.String(); got != want {

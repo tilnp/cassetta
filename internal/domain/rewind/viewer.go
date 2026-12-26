@@ -44,27 +44,31 @@ func (v Viewer) Openings() []Opening {
 	return out
 }
 
-// Offer is a kind of Rewind a viewer may open: its periods from From to To, the current one, and which of them have listens,
-// the latest first.
+// Offer is a kind of Rewind a viewer may open: its periods from From to To, the newest available one, whether To is a preview, and
+// which of them have listens, the latest first.
 type Offer struct {
 	Kind     timeframe.Kind
 	From, To Period
+	Preview  bool
 	Heard    []Period
 }
 
 // Offers are the periods to offer the viewer, in the order of Openings, never nil. days are the days with listens, in order;
-// those after today don't count. The periods begin with the first one within the reach that has a listen: where nothing was heard, a
-// guest doesn't learn whether anything was before.
+// those after today, or in a period that isn't available yet, don't count. The periods begin with the first one within the reach that
+// has a listen: where nothing was heard, a guest doesn't learn whether anything was before.
 func (v Viewer) Offers(days []int64) []Offer {
-	n, _ := slices.BinarySearch(days, v.Today+1)
-	days = days[:n]
 	out := []Offer{}
 	for _, open := range v.Openings() {
 		reach := Reach{All: true}
 		if !v.Admin {
 			reach = v.kind(open.Kind).Reach
 		}
-		first, from := v.Today, 0
+		last := v.Today
+		if open.Kind != timeframe.AllTime {
+			last = min(last, Newest(open.Kind, v.Today).Last)
+		}
+		n, _ := slices.BinarySearch(days, last+1)
+		first, from := last, 0
 		if open.From != nil {
 			from, _ = slices.BinarySearch(days, open.From.First)
 		}
@@ -73,6 +77,7 @@ func (v Viewer) Offers(days []int64) []Offer {
 		}
 		o := Offer{Kind: open.Kind}
 		o.From, o.To = Window(open.Kind, reach, v.Today, first)
+		o.Preview = o.To.Preview(v.Today)
 		for i := n; i > 0; {
 			p := Of(open.Kind, days[i-1])
 			if p.First < o.From.First {

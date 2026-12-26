@@ -1,40 +1,56 @@
 package rewind
 
-import (
-	"time"
+import "github.com/tilnp/cassetta/internal/domain/timeframe"
 
-	"github.com/tilnp/cassetta/internal/domain/timeframe"
-)
+// AvailableFrom is the first day on which the period can be opened (ADR-0033): of a week and a month the day after its last, of a year
+// 25 December, as a preview until it is over. All time has no such day.
+func (p Period) AvailableFrom() int64 {
+	if p.Kind == timeframe.Year {
+		return p.Last - 6
+	}
+	return p.Last + 1
+}
 
-// Span is the days of the period up to and including today, first to last: the current one ends with today, a past one with its
-// last day (ADR-0033). false for a period that hasn't begun. All time begins with the first day an address can name, before any
-// listen.
+// Available reports whether the period can be opened; all time always can. A period that is still running is treated like one that
+// hasn't begun.
+func (p Period) Available(today int64) bool {
+	return p.Kind == timeframe.AllTime || today >= p.AvailableFrom()
+}
+
+// Preview reports whether the period is a year that can be opened though it isn't over.
+func (p Period) Preview(today int64) bool {
+	return p.Kind == timeframe.Year && p.Available(today) && today <= p.Last
+}
+
+// Newest is the latest available period of a kind.
+func Newest(kind timeframe.Kind, today int64) Period {
+	p := Of(kind, today)
+	if q, ok := p.Previous(); ok && !p.Available(today) {
+		return q
+	}
+	return p
+}
+
+// Span is the days of the period up to and including today, first to last: a year's preview and all time end with today, any other
+// with its last day (ADR-0033). false for a period that isn't available. All time begins with the first day an address can
+// name, before any listen.
 func (p Period) Span(today int64) (first, last int64, ok bool) {
 	if p.Kind == timeframe.AllTime {
 		return firstDay, today, true
 	}
-	return p.First, min(p.Last, today), p.First <= today
+	return p.First, min(p.Last, today), p.Available(today)
 }
 
-// PreviousSpan is the days the period is compared with (ADR-0033): of a past one the whole period before it, of the current one
-// the same days of that one, up to today's date in it. A year goes by the date, a month by the day's number, a week by the
-// weekday; a day the previous one doesn't have is its last before that (31 March: all of February). false when there is
-// nothing to compare with: for all time, a period that hasn't begun and the first one an address can name.
+// PreviousSpan is the days the period is compared with (ADR-0033): the whole period before it, but of a year's preview the same dates
+// of the year before, up to today's. false when there is nothing to compare with: for all time, a period that isn't available
+// and the first one an address can name.
 func (p Period) PreviousSpan(today int64) (first, last int64, ok bool) {
 	q, ok := p.Previous()
-	if !ok || today < p.First {
+	if !ok || !p.Available(today) {
 		return 0, 0, false
 	}
-	if today > p.Last {
-		return q.First, q.Last, true
+	if p.Preview(today) { // in late December the same date is as far from the year's end
+		return q.First, q.Last - (p.Last - today), true
 	}
-	if p.Kind == timeframe.Week {
-		return q.First, q.First + today - p.First, true
-	}
-	month, d := timeframe.DayTime(q.First).Month(), timeframe.DayTime(today).Day()
-	if p.Kind == timeframe.Year {
-		month = timeframe.DayTime(today).Month()
-	}
-	m := Of(timeframe.Month, timeframe.DayOf(time.Date(timeframe.DayTime(q.First).Year(), month, 1, 0, 0, 0, 0, time.UTC).Unix()))
-	return q.First, min(m.First+int64(d)-1, m.Last), true
+	return q.First, q.Last, true
 }

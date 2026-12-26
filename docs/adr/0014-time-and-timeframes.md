@@ -178,4 +178,5 @@ Owner decisions for M10 (ADR-0033, ADR-0034). They replace what the amendments o
 - **What a guest may open in Rewind** is a setting of its own, `guest_rewind`, with a limit on how far back. `guest_timeframes` doesn't change: it is what the
   statistics API answers a guest, its calendar kinds included.
 - **The settings page** calls the calendar kinds of `guest_timeframes` "Overview: calendar periods" (they were "Rewind periods").
-- **A current period ends with today** in Rewind, and is compared with the same days of the previous one, today included (ADR-0033).
+- **Only periods that are over** can be opened in Rewind, a year from 25 December on as a preview (owner, 2026-12-26; ADR-0033). The preview ends with today and is compared with
+  the same dates of the year before, today included.

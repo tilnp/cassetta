@@ -26,11 +26,11 @@ func (c *counted) RewindSnapshot(ctx context.Context, fn func(persistence.Rewind
 	return c.Store.RewindSnapshot(ctx, fn)
 }
 
-// After Warm the current periods are read from the cache, for a guest as for the admin, also the list of periods; a past one
+// After Warm the newest available periods are read from the cache, for a guest as for the admin, also the list of periods; a past one
 // needs its own listens only, not the history again.
 func TestRewindIsWarm(t *testing.T) {
 	f := newFixture(t)
-	f.add(f.play("2024-05-01 10:00", "Alpha", "One", "LP"), f.play("2025-06-14 10:00", "Alpha", "One", "LP"))
+	f.add(f.play("2024-05-01 10:00", "Alpha", "One", "LP"), f.play("2025-11-20 10:00", "Alpha", "One", "LP"), f.play("2025-12-27 10:00", "Alpha", "One", "LP"))
 	f.guests(everything)
 	c := &counted{Store: f.store}
 	f.serve(c)
@@ -48,7 +48,7 @@ func TestRewindIsWarm(t *testing.T) {
 	warm(0)
 	for _, role := range []access.Role{access.Guest, access.Admin} {
 		ctx := access.WithRole(t.Context(), role)
-		for _, address := range []string{"2025", "2025-06", "2025-W24", "all"} {
+		for _, address := range []string{"2025", "2025-11", "2025-W52", "all"} {
 			if f.open(ctx, address).Main.Plays == 0 {
 				t.Errorf("%s is empty", address)
 			}
@@ -62,10 +62,10 @@ func TestRewindIsWarm(t *testing.T) {
 	if c.n != 1 {
 		t.Errorf("a past year read %d snapshots, want its own", c.n)
 	}
-	f.add(f.play("2025-06-15 10:00", "Alpha", "One", "LP"))
+	f.add(f.play("2025-12-31 10:00", "Alpha", "One", "LP"))
 	warm(5)
-	f.now = f.now.Add(24 * time.Hour) // tomorrow is a Monday: no period is the one of today, the history is
-	warm(4)
+	f.now = f.now.Add(24 * time.Hour) // 1 January: the year is final, December is new, all time has a day more; the week is the same
+	warm(3)
 }
 
 func TestWarmBeforeSetupAndCutOff(t *testing.T) {

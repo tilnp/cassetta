@@ -278,7 +278,7 @@ describe("GuestAccessCard", () => {
     it("hints what each choice means", () => {
       renderAt("/settings", <GuestAccessCard settings={stored({})} />);
       expect(group("Rewind")).toHaveAccessibleDescription(
-        "The current period, and as many before it as you choose; 0 is only the current one.",
+        "The newest period that is over, and as many before it as you choose; 0 is only the newest one. A year opens on 25 December.",
       );
       expect(rewind("Single days")).toHaveAccessibleDescription(
         "Plays per day, the top days, the longest streak, and exact dates. Turning it off hides these views, not every way to work out a single day.",

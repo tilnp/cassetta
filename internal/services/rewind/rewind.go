@@ -49,6 +49,7 @@ func NewService(store Store, period Authorizer, results *stats.Results) *Service
 // Rewind is a period's cards as the caller may see them. A card without enough data is nil.
 type Rewind struct {
 	Period      rewind.Period
+	Until       *int64 // of a year's preview, the day it runs to; else nil
 	Main        Main
 	TopArtists  *TopArtists
 	TopReleases []Entry
@@ -104,8 +105,12 @@ type view struct {
 }
 
 func (v view) rewind() Rewind {
+	var until *int64
+	if v.period.Preview(v.Today) {
+		until = new(v.Today)
+	}
 	return Rewind{
-		Period: v.period, Main: v.main(),
+		Period: v.period, Until: until, Main: v.main(),
 		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
 		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(), Milestones: v.milestones(), Reached: v.reached(), Session: v.session(), Binge: v.binge(), Bookends: v.bookends(),
 	}
@@ -115,7 +120,7 @@ func (v view) rewind() Rewind {
 type span struct {
 	kind        timeframe.Kind
 	first, last int64
-	over        bool // whether last is over, not today
+	over        bool // whether last is over, not today as in a preview and in all time
 	prev        *days
 }
 
@@ -125,9 +130,9 @@ func (d days) of(account int64) persistence.StatsRange {
 	return persistence.StatsRange{AccountID: account, Start: d.first * timeframe.SecondsPerDay, End: (d.last + 1) * timeframe.SecondsPerDay}
 }
 
-// key names the span's data. The kind belongs to it: on 1 January the current year and the current month are the same days. So
-// do the days it is compared with: February's last day is compared with January up to that date, and a day later the
-// whole February with the whole January. And so does whether it is over: on 31 December the year has the same days as later on.
+// key names the span's data. A year's preview is of the day: its last day is today, and so it is computed again the next day, also
+// without new listens. The days it is compared with belong to the key too, and so does whether it is over: on 31 December the
+// year has the same days as later on.
 func (s span) key(account int64) stats.Key {
 	op := "rewind-" + string(s.kind)
 	if s.prev != nil {

@@ -46,8 +46,8 @@ func TestBreakdown(t *testing.T) {
 		"2025-W10": "7 days: 2025-03-03 3, 2025-03-09 4",
 		"2025-03":  "31 days: 2025-03-03 3, 2025-03-09 4",
 		"2025-06":  "none",
-		// Up to June, the current month; April had only a hidden artist's track.
-		"2025": "6 months: 2025-01 2 One 2, 2025-03 7 Two (feat. Hush) 3, 2025-04 2",
+		// April had only a hidden artist's track.
+		"2025": "12 months: 2025-01 2 One 2, 2025-03 7 Two (feat. Hush) 3, 2025-04 2",
 		"all":  "4 years: 2022 1, 2025 11",
 	} {
 		if got := bars(f.open(admin(t), address).Breakdown); got != want {
@@ -71,7 +71,7 @@ func TestBreakdownForGuests(t *testing.T) {
 	}{
 		{"everything open", func(*domain.Access) {}, "week month year all"},
 		{"no single days", func(a *domain.Access) { a.SingleDays = false }, "year all"},
-		{"the current month only", func(a *domain.Access) { a.Month.Reach = domain.Reach{} }, "week year all"},
+		{"the newest month only", func(a *domain.Access) { a.Month.Reach = domain.Reach{} }, "week year all"},
 		{"no months", func(a *domain.Access) { a.Month.Enabled = false }, "week all"},
 		{"no years", func(a *domain.Access) { a.Year.Enabled = false }, "week month"},
 	} {

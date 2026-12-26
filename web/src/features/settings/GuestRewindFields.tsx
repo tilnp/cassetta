@@ -26,7 +26,8 @@ export function GuestRewindFields({
     <fieldset className="flex flex-col gap-1" aria-describedby="guest-rewind-hint">
       <legend className="text-sm font-medium">Rewind</legend>
       <p id="guest-rewind-hint" className="text-muted mb-2 text-[0.8125rem]">
-        The current period, and as many before it as you choose; 0 is only the current one.
+        The newest period that is over, and as many before it as you choose; 0 is only the newest
+        one. A year opens on 25 December.
       </p>
       {REWIND_KINDS.map(({ kind, label, back, every }) => {
         const { enabled, unlimited, lookback } = value[kind];

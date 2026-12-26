@@ -32,15 +32,16 @@ func setRewind(t *testing.T, store *sqlite.Store, a rewind.Access) {
 	}
 }
 
-// A guest is refused in the same way for every reason (ADR-0034): the kind is off, the period is too far back or in the future.
+// A guest is refused in the same way for every reason (ADR-0034): the kind is off, the period is too far back, or it isn't
+// available yet: still running or in the future.
 func TestGuestRewindWindow(t *testing.T) {
 	store := seeded(t)
 	svc := period.NewService(store, at("2026-12-25T12:00:00Z"))
 	refusals := map[string]bool{}
 	for a, open := range map[string]bool{ // the defaults: 5 years and 12 months back, no weeks, no all time
 		"2026": true, "2021": true, "2020": false, "2027": false,
-		"2026-12": true, "2025-12": true, "2025-11": false, "2027-01": false,
-		"2026-W52": false, "all": false,
+		"2026-11": true, "2025-11": true, "2025-10": false, "2026-12": false, "2027-01": false,
+		"2026-W51": false, "2026-W52": false, "all": false,
 	} {
 		if _, err := svc.AuthorizeRewind(asAdmin(t), address(t, a)); err != nil {
 			t.Errorf("the admin is refused %s: %v", a, err)
@@ -58,9 +59,12 @@ func TestGuestRewindWindow(t *testing.T) {
 		t.Errorf("refusals that say why: %v", refusals)
 	}
 	setRewind(t, store, rewind.Access{Week: rewind.KindAccess{Enabled: true, Reach: rewind.Reach{Previous: 0}}, AllTime: true, SingleDays: true})
-	v, err := svc.AuthorizeRewind(t.Context(), address(t, "2026-W52"))
+	v, err := svc.AuthorizeRewind(t.Context(), address(t, "2026-W51"))
 	if err != nil || v.Admin || !v.Access.SingleDays {
-		t.Errorf("this week with only weeks and all time on: %+v, %v", v, err)
+		t.Errorf("the newest week with only weeks and all time on: %+v, %v", v, err)
+	}
+	if _, err := svc.AuthorizeRewind(t.Context(), address(t, "2026-W52")); !errors.Is(err, errs.ErrForbidden) {
+		t.Errorf("a week that is still running: %v", err)
 	}
 	if _, err := svc.AuthorizeRewind(t.Context(), address(t, "all")); err != nil {
 		t.Errorf("all time, though it is on: %v", err)
@@ -70,15 +74,15 @@ func TestGuestRewindWindow(t *testing.T) {
 	}
 }
 
-// Today is the configured zone's date, so the current period changes at local midnight.
+// Today is the configured zone's date, so a period becomes available at local midnight.
 func TestGuestRewindWindowFollowsTheZone(t *testing.T) {
 	store := seeded(t)
 	if err := store.SetSetting(t.Context(), persistence.SettingTimezone, json.RawMessage(`"Pacific/Kiritimati"`)); err != nil { // UTC+14
 		t.Fatal(err)
 	}
-	v, err := period.NewService(store, at("2026-12-31T11:00:00Z")).AuthorizeRewind(t.Context(), address(t, "2027"))
+	v, err := period.NewService(store, at("2026-12-31T11:00:00Z")).AuthorizeRewind(t.Context(), address(t, "2026-12"))
 	if err != nil || v.Today != address(t, "2027").First {
-		t.Errorf("2027 on its first local day: %+v, %v", v, err)
+		t.Errorf("December 2026 on the first local day after it: %+v, %v", v, err)
 	}
 }
 

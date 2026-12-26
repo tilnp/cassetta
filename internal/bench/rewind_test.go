@@ -119,7 +119,7 @@ func benchAnswers(t *testing.T, store *sqlite.Store, year, last int64, enforce b
 	if err := svc.Warm(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("rewind: warming the history and the current periods takes %s ms", ms(time.Since(start)))
+	t.Logf("rewind: warming the history and the newest periods takes %s ms", ms(time.Since(start)))
 	open := func(p rewind.Period) time.Duration {
 		start := time.Now()
 		r, err := svc.Period(ctx, p)
@@ -141,11 +141,11 @@ func benchAnswers(t *testing.T, store *sqlite.Store, year, last int64, enforce b
 				today++
 				cold = append(cold, open(rewind.Of(kind, today)))
 			}
-		case timeframe.Year: // the current one's too: the busiest, on its last days
-			for today = of.Last - 10; today < of.Last; today++ {
+		case timeframe.Year: // the busiest: its preview, which is of a day too, and then the whole year
+			for today = of.AvailableFrom(); today <= of.Last+1; today++ {
 				cold = append(cold, open(of))
 			}
-			today = last
+			today = max(last, of.Last+1) // so that every period of it is over
 		default:
 			for q := rewind.Of(kind, year+7); q.Last <= of.Last; q, _ = q.Next() {
 				if took := open(q); took > 0 {

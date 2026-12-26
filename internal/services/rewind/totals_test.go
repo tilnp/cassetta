@@ -11,6 +11,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	domain "github.com/tilnp/cassetta/internal/domain/rewind"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/rewind"
 )
@@ -64,7 +65,7 @@ func TestMainCardChange(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		listens []string // "time artist release"
-		now     string   // "" for 2025-06-15
+		now     string   // "" for 2025-12-31
 		address string
 		want    string
 	}{
@@ -75,15 +76,20 @@ func TestMainCardChange(t *testing.T) {
 		{"nothing heard then", []string{"2022-01-01 10:00 A L", "2024-05-01 10:00 A L"}, "", "2024", "none"},
 		{"a number that was 0", []string{"2023-01-01 10:00 A -", "2024-05-01 10:00 A L"}, "", "2024", "2023: +0,+0,+0,+0,-,+0"},
 		{"thirds are rounded", []string{"2023-01-01 10:00 A L", "2023-01-01 11:00 A L", "2023-01-01 12:00 A L", "2024-05-01 10:00 A L"}, "", "2024", "2023: -67,-67,+0,+0,+0,-67"},
-		// Today, 15 June, counts on both sides.
-		{"the current year", []string{"2024-01-01 10:00 A L", "2024-06-15 23:59 A L", "2024-06-16 00:00 A L", "2025-06-15 10:00 A L"}, "", "2025", "2024 same days: -50,-50,-50,+0,+0,-50"},
-		{"the current month", []string{"2025-05-01 10:00 A L", "2025-05-15 10:00 A L", "2025-05-16 10:00 A L", "2025-06-01 10:00 A L"}, "", "2025-06", "2025-05 same days: -50,-50,-50,+0,+0,-50"},
-		{"the current week on its last day", []string{"2025-06-02 10:00 A L", "2025-06-08 10:00 A L", "2025-06-15 10:00 A L"}, "", "2025-W24", "2025-W23 same days: -50,-50,-50,+0,+0,-50"},
-		{"nothing yet", []string{"2024-01-01 10:00 A L"}, "", "2025", "2024 same days: -100,-100,-100,-100,-100,-100"},
+		// A preview: today, 25 December, counts on both sides.
+		{"a preview", []string{"2024-01-01 10:00 A L", "2024-12-25 23:59 A L", "2024-12-26 00:00 A L", "2025-06-15 10:00 A L"}, "2025-12-25 14:00", "2025", "2024 same days: -50,-50,-50,+0,+0,-50"},
+		{"nothing yet", []string{"2024-01-01 10:00 A L"}, "2025-12-25 14:00", "2025", "2024 same days: -100,-100,-100,-100,-100,-100"},
+		{"a year before its preview", []string{"2024-01-01 10:00 A L", "2025-01-01 10:00 A L"}, "2025-12-24 23:59", "2025", "none"},
+		{"a running month", []string{"2025-11-01 10:00 A L", "2025-12-01 10:00 A L"}, "", "2025-12", "none"},
+		{"a running week", []string{"2025-12-22 10:00 A L", "2025-12-29 10:00 A L"}, "", "2026-W01", "none"},
+		{"a month that is over, with the whole month before", []string{"2025-10-01 10:00 A L", "2025-10-31 10:00 A L", "2025-11-01 10:00 A L"}, "", "2025-11", "2025-10: -50,-50,-50,+0,+0,-50"},
 		{"a period that hasn't begun", []string{"2024-01-01 10:00 A L"}, "", "2026", "none"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
+			if tc.now != "" {
+				f.now = f.at(tc.now)
+			}
 			for i, l := range tc.listens {
 				w := strings.Fields(l)
 				f.add(f.play(w[0]+" "+w[1], w[2], fmt.Sprint("Song ", i), strings.TrimPrefix(w[3], "-")))
@@ -95,42 +101,62 @@ func TestMainCardChange(t *testing.T) {
 	}
 }
 
-// What was computed on one day isn't used on another: on February's last day January counts up to the 28th, a day later all of
-// it. And on 1 January the year, the month and the week begin together.
-func TestChangeFromDayToDay(t *testing.T) {
+// A year's preview is of the day: without any new listen it is another one the next day, and on 1 January the year is final.
+func TestThePreviewChangesFromDayToDay(t *testing.T) {
 	f := newFixture(t)
-	f.add(f.play("2025-01-01 10:00", "A", "1", "L"), f.play("2025-01-31 10:00", "A", "2", "L"), f.play("2025-02-01 10:00", "A", "3", "L"))
-	f.now = f.at("2025-02-28 12:00")
-	if got := change(f.open(admin(t), "2025-02").Main.Change); got != "2025-01 same days: +0,+0,+0,+0,+0,+0" {
-		t.Errorf("on the 28th: %s", got)
-	}
-	f.now = f.at("2025-03-01 12:00")
-	if got := change(f.open(admin(t), "2025-02").Main.Change); got != "2025-01: -50,-50,-50,+0,+0,-50" {
-		t.Errorf("a day later: %s", got)
-	}
-
-	f = newFixture(t)
-	f.add(f.play("2023-01-01 10:00", "A", "1", "L"), f.play("2023-12-01 10:00", "A", "2", "L"), f.play("2023-12-25 10:00", "A", "3", "L"),
-		f.play("2023-12-25 11:00", "A", "4", "L"), f.play("2024-01-01 10:00", "A", "5", "L"))
-	f.now = f.at("2024-01-01 12:00") // a Monday
-	for address, want := range map[string]string{
-		"2024":     "2023 same days: +0,+0,+0,+0,+0,+0",
-		"2024-01":  "2023-12 same days: +0,+0,+0,+0,+0,+0",
-		"2024-W01": "2023-W52 same days: -50,-50,+0,+0,+0,-50",
+	f.guests(everything)
+	f.add(f.play("2024-01-01 10:00", "A", "1", "L"), f.play("2024-12-25 10:00", "A", "2", "L"), f.play("2024-12-26 10:00", "A", "3", "L"),
+		f.play("2024-12-31 10:00", "A", "4", "L"), f.play("2025-02-01 10:00", "A", "5", "L"))
+	for _, day := range []struct{ now, until, want string }{
+		{"2025-12-24 23:59", "", "none"},
+		{"2025-12-25 00:00", "2025-12-25", "2024 same days: -50,-50,-50,+0,+0,-50"},
+		{"2025-12-25 23:59", "2025-12-25", "2024 same days: -50,-50,-50,+0,+0,-50"},
+		{"2025-12-26 00:00", "2025-12-26", "2024 same days: -67,-67,-67,+0,+0,-67"},
+		{"2025-12-31 23:59", "2025-12-31", "2024 same days: -75,-75,-75,+0,+0,-75"},
+		{"2026-01-01 00:00", "", "2024: -75,-75,-75,+0,+0,-75"},
 	} {
-		if got := change(f.open(admin(t), address).Main.Change); got != want {
-			t.Errorf("%s: %s, want %s", address, got, want)
+		f.now = f.at(day.now)
+		got := f.open(admin(t), "2025")
+		until := ""
+		if got.Until != nil {
+			until = timeframe.Date(*got.Until)
+		}
+		if change(got.Main.Change) != day.want || until != day.until {
+			t.Errorf("%s: %s, until %q; want %s, until %q", day.now, change(got.Main.Change), until, day.want, day.until)
 		}
 	}
 }
 
-// The current period ends with today: a listen dated in the future isn't in it.
+// What isn't available has no numbers, not even for the admin: a running week and month, and a year before its preview.
+func TestARunningPeriodIsEmpty(t *testing.T) {
+	f := newFixture(t)
+	f.now = f.at("2025-06-15 14:00")
+	f.add(f.play("2025-06-14 10:00", "A", "1", "L"))
+	for _, address := range []string{"2025", "2025-06", "2025-W24"} {
+		p, err := domain.Parse(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.open(admin(t), address); !reflect.DeepEqual(got, rewind.Rewind{Period: p}) {
+			t.Errorf("%s: %+v", address, got)
+		}
+		f.guests(everything)
+		if _, err := f.svc.Period(t.Context(), p); !errors.Is(err, errs.ErrForbidden) {
+			t.Errorf("a guest, %s: %v", address, err)
+		}
+	}
+}
+
+// A preview and all time end with today: a listen dated in the future isn't in them.
 func TestPeriodEndsToday(t *testing.T) {
 	f := newFixture(t)
-	f.add(f.play("2025-06-15 23:59", "A", "1", "L"), f.play("2025-06-16 00:00", "A", "2", "L"))
-	for _, address := range []string{"2025", "2025-06", "2025-W24", "all"} {
-		if got := f.open(admin(t), address).Main.Plays; got != 1 {
-			t.Errorf("%s: %d plays, want 1", address, got)
+	f.add(f.play("2025-12-25 23:59", "A", "1", "L"), f.play("2025-12-26 00:00", "A", "2", "L"))
+	for now, want := range map[string]int64{"2025-12-25 14:00": 1, "2025-12-26 14:00": 2} {
+		f.now = f.at(now)
+		for _, address := range []string{"2025", "all"} {
+			if got := f.open(admin(t), address).Main.Plays; got != want {
+				t.Errorf("%s: %s: %d plays, want %d", now, address, got, want)
+			}
 		}
 	}
 }
@@ -139,7 +165,12 @@ func TestRewindWithoutListens(t *testing.T) {
 	for name, f := range map[string]*fixture{"before setup": newFixtureWithoutAccount(t), "an empty account": newFixture(t)} {
 		for _, address := range []string{"2025", "2024-02", "2025-W01", "all", "2030"} {
 			got := f.open(admin(t), address)
-			if p, _ := domain.Parse(address); !reflect.DeepEqual(got, rewind.Rewind{Period: p}) {
+			p, _ := domain.Parse(address)
+			want := rewind.Rewind{Period: p}
+			if address == "2025" { // a preview all the same
+				want.Until = new(timeframe.DayOf(time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC).Unix()))
+			}
+			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: %s: %+v", name, address, got)
 			}
 		}

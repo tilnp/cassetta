@@ -125,7 +125,7 @@ periods and Rewind, which has no page yet. **Settings › Guest access** decides
 |---|---|
 | Periods on the overview | Month, Year, All. Not Day, Week or Custom |
 | Overview: calendar periods, any year, month, week or day | Year and Month. Only the API answers them |
-| Rewind: years, months, weeks, all time | The current year and 5 before it, the current month and 12 before it |
+| Rewind: years, months, weeks, all time | The newest year and 5 before it, the newest month and 12 before it. A week or a month opens once it is over, a year on 25 December |
 | Rewind: single days (plays per day, top days, exact dates) | Not shown |
 | Rewind: listening habits (plays per hour and weekday) | Not shown |
 | Custom ranges, if you allow them | Whole calendar months only |
@@ -201,6 +201,9 @@ curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2
 **Read Rewind.** `/api/rewind/` takes a year (`2025`), a month (`2025-03`), an ISO week (`2025-W14`) or `all`, and answers with the cards of that
 period: totals and how they changed, top lists, discoveries, comebacks, milestones and more. A card with nothing to show is left out. `GET /api/rewind` lists
 the periods you may open and which of them have listens.
+
+A week and a month are there once they are over. A year is there from 25 December, as a preview up to today (`preview` and `until` say so) that changes every day; from 1 January
+it is final.
 
 ```bash
 curl 'https://cassetta.example.org/api/rewind/2025'

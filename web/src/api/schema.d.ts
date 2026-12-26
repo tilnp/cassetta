@@ -707,7 +707,7 @@ export interface components {
             topListLimit: number;
             /**
              * @description The kinds of Rewind the viewer may open, in the order of `RewindKind`; empty when there is none (ADR-0034). A
-             *     period in the future is never open to a guest.
+             *     period that isn't available yet is never open to a guest: `GET /api/rewind` says which is the newest one.
              */
             rewind: components["schemas"]["ViewerRewind"][];
             /**
@@ -750,7 +750,7 @@ export interface components {
             enabled: boolean;
             /** @description Whether they may go back to the first listen; `lookback` is then only kept. */
             unlimited: boolean;
-            /** @description How many periods before the current one they may open. */
+            /** @description How many periods before the newest available one they may open. */
             lookback: number;
         };
         /** @description What guests may see (ADR-0014). */
@@ -1047,12 +1047,14 @@ export interface components {
         RewindOffer: {
             kind: components["schemas"]["RewindKind"];
             /**
-             * @description The address of the earliest period: the first one with a listen, as far back as the viewer may go. The current one when nothing
+             * @description The address of the earliest period: the first one with a listen, as far back as the viewer may go. The newest one when nothing
              *     was heard in any of them.
              */
             from: string;
-            /** @description The address of the current period, the last one. */
+            /** @description The address of the newest available period, the last one (ADR-0033): a week or a month that is over, a year from its 25 December on. */
             to: string;
+            /** @description Whether `to` is a year's preview, because the year isn't over. */
+            preview: boolean;
             /** @description The addresses of those from `from` to `to` that have listens, the latest first. */
             heard: string[];
         };
@@ -1070,13 +1072,23 @@ export interface components {
              * @description Its last local day, included, also when that is still to come; null for all time.
              */
             last: string | null;
+            /**
+             * @description Whether this is a year's preview: from 25 December until the year is over (ADR-0033). Its numbers change from day to day, and are
+             *     compared with the same dates of the year before.
+             */
+            preview: boolean;
+            /**
+             * Format: date
+             * @description The day a preview runs to, today in the configured zone; null when it isn't one.
+             */
+            until: string | null;
         };
         /**
          * @description A date as exactly as the viewer may know it (ADR-0034): a day (`2025-03-14`), or the address of the ISO week (`2025-W11`) or of the
          *     month (`2025-03`) it lies in. The admin always gets the day, except of what is said of a whole week.
          */
         RewindDate: string;
-        /** @description What was heard in the period, up to today. */
+        /** @description What was heard in the period; in a preview and in all time up to today. */
         RewindMain: {
             /** Format: int64 */
             plays: number;
@@ -1109,7 +1121,7 @@ export interface components {
         RewindChange: {
             /** @description The address of the previous period. */
             with: string;
-            /** @description Whether only its same days count, up to today's date, because the period isn't over. */
+            /** @description Whether only its same days count, up to today's date, because the period is a year's preview. */
             sameDays: boolean;
             /** Format: int64 */
             plays: number | null;
@@ -1208,7 +1220,7 @@ export interface components {
             /** @description The new artists with the most plays. */
             top: components["schemas"]["RewindArtistPlays"][];
         };
-        /** @description The changes in the ten most played artists against the same days of the previous period. */
+        /** @description The changes in the ten most played artists against the days that `change` compares with. */
         RewindClimbers: {
             /** @description Those of the ten with another rank than before, by their rank now. */
             in: components["schemas"]["RewindMove"][];

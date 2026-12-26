@@ -1313,7 +1313,7 @@ components:
           type: array
           description: |
             The kinds of Rewind the viewer may open, in the order of `RewindKind`; empty when there is none (ADR-0034). A
-            period in the future is never open to a guest.
+            period that isn't available yet is never open to a guest: `GET /api/rewind` says which is the newest one.
           items:
             $ref: "#/components/schemas/ViewerRewind"
         today:
@@ -1376,7 +1376,7 @@ components:
           type: integer
           minimum: 0
           maximum: 999
-          description: How many periods before the current one they may open.
+          description: How many periods before the newest available one they may open.
     GuestAccess:
       type: object
       additionalProperties: false
@@ -1804,18 +1804,22 @@ components:
     RewindOffer:
       type: object
       additionalProperties: false
-      required: [kind, from, to, heard]
+      required: [kind, from, to, preview, heard]
       properties:
         kind:
           $ref: "#/components/schemas/RewindKind"
         from:
           type: string
           description: |
-            The address of the earliest period: the first one with a listen, as far back as the viewer may go. The current one when nothing
+            The address of the earliest period: the first one with a listen, as far back as the viewer may go. The newest one when nothing
             was heard in any of them.
         to:
           type: string
-          description: The address of the current period, the last one.
+          description: |
+            The address of the newest available period, the last one (ADR-0033): a week or a month that is over, a year from its 25 December on.
+        preview:
+          type: boolean
+          description: Whether `to` is a year's preview, because the year isn't over.
         heard:
           type: array
           description: The addresses of those from `from` to `to` that have listens, the latest first.
@@ -1824,7 +1828,7 @@ components:
     RewindPeriod:
       type: object
       additionalProperties: false
-      required: [address, kind, first, last]
+      required: [address, kind, first, last, preview, until]
       properties:
         address:
           description: |
@@ -1842,6 +1846,16 @@ components:
             Its last local day, included, also when that is still to come; null for all time.
           type: [string, "null"]
           format: date
+        preview:
+          description: |
+            Whether this is a year's preview: from 25 December until the year is over (ADR-0033). Its numbers change from day to day, and are
+            compared with the same dates of the year before.
+          type: boolean
+        until:
+          description: |
+            The day a preview runs to, today in the configured zone; null when it isn't one.
+          type: [string, "null"]
+          format: date
     RewindDate:
       type: string
       description: |
@@ -1852,7 +1866,7 @@ components:
       additionalProperties: false
       required: [plays, durationMs, daysActive, artists, releases, tracks, change]
       description: |
-        What was heard in the period, up to today.
+        What was heard in the period; in a preview and in all time up to today.
       properties:
         plays:
           type: integer
@@ -1904,7 +1918,7 @@ components:
           type: string
         sameDays:
           description: |
-            Whether only its same days count, up to today's date, because the period isn't over.
+            Whether only its same days count, up to today's date, because the period is a year's preview.
           type: boolean
         plays:
           type: [integer, "null"]
@@ -2108,7 +2122,7 @@ components:
       additionalProperties: false
       required: [in, out]
       description: |
-        The changes in the ten most played artists against the same days of the previous period.
+        The changes in the ten most played artists against the days that `change` compares with.
       properties:
         in:
           description: |
