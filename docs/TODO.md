@@ -30,7 +30,7 @@ Updated in every change that starts, finishes or defers something.
 | R1 | Release readiness and repo cleanup, in six PRs | – | done | #115, #119, #120, #121, #124, #126 |
 | M12 | Cover art proxy | 2 | done | #129 |
 | M9 | Backup export and restore | 2 | done | #137 |
-| M10 | Rewind, in two parts | 2 | in progress | |
+| M10 | Rewind, in two parts | 2 | done | #141, #147 |
 | M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
 | Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
 | M11b | Editing UI (edit side panel, tray), admin panel (hidden items, merged items) | 2 | todo | |
@@ -53,7 +53,7 @@ Updated in every change that starts, finishes or defers something.
 | Docker image | P0 | 1 | M1, M8 | done (published images: R1 part 5) | #2 |
 | Backup export and restore | P1 | 2 | M9 | done | #137 |
 | Change LB user (keep / delete) | – | later | | idea (not planned) | |
-| Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | in progress | |
+| Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | done | #141 (API), #147 (UI) |
 | Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
 | Cover art proxy | P2 | 2 | M12 | done | #129 |
@@ -223,7 +223,7 @@ the offer's upcoming one.
 - [x] 63s. Back gives the focus from the picker to the title. `PeriodPicker.test.tsx`.
 - [x] 63t. The dates and figures of the milestones are whole in the smallest card, and the days of Top days. `rewind.spec.ts`.
 - [x] 63u. The browser test of a year before the first listen holds on any date. `rewind.spec.ts`.
-- [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
+- [x] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)" ([#147](https://github.com/tilnp/cassetta/pull/147)), the handoff.
 
 **The owner's answers of 2026-12-26 and where they are:**
 
@@ -254,7 +254,7 @@ and the tests already known.
 
 1. M12 cover art proxy (done, PR #129): [#31](https://github.com/tilnp/cassetta/issues/31)
 2. M9 backup export and restore (done, PR #137): [#32](https://github.com/tilnp/cassetta/issues/32)
-3. M10 Rewind, in two parts (part 1 done, PR #141; part 2 above): [#33](https://github.com/tilnp/cassetta/issues/33)
+3. M10 Rewind, in two parts (done, PRs #141 and #147): [#33](https://github.com/tilnp/cassetta/issues/33)
 4. M11a changes engine, edit operations, Apply, rebuild (backend): [#34](https://github.com/tilnp/cassetta/issues/34)
 5. Search, the editing UI's entity picker: [#35](https://github.com/tilnp/cassetta/issues/35)
 6. M11b editing UI and admin panel: [#36](https://github.com/tilnp/cassetta/issues/36)
