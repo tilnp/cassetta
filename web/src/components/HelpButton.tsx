@@ -1,0 +1,42 @@
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+import { FormDialog } from "./Dialog";
+import { HelpIcon } from "./icons";
+
+// HelpButton explains what it is beside in a modal of that name (docs/design.md, Help button), where the explanation needs more
+// room than an InfoButton's line. The modal is in the page's body: a button may be in a form's legend.
+export function HelpButton({ about, children }: { about: string; children: ReactNode }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => {
+    setOpen(false);
+  }, []);
+  const returnFocus = useCallback(() => {
+    button.current?.focus();
+  }, []);
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={`Help: ${about}`}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setOpen(true);
+        }}
+        // 24 px to press, 40 px for a finger, in a line that stays 20 px tall.
+        className="text-muted hover:text-fg -my-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md pointer-coarse:-my-2.5 pointer-coarse:size-10"
+      >
+        <HelpIcon size={16} />
+      </button>
+      {open &&
+        createPortal(
+          <FormDialog title={about} onClose={close} keep={false} returnFocus={returnFocus}>
+            {children}
+          </FormDialog>,
+          document.body,
+        )}
+    </>
+  );
+}
