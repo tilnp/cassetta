@@ -223,6 +223,7 @@ the offer's upcoming one.
 - [x] 63s. Back gives the focus from the picker to the title. `PeriodPicker.test.tsx`.
 - [x] 63t. The dates and figures of the milestones are whole in the smallest card, and the days of Top days. `rewind.spec.ts`.
 - [x] 63u. The browser test of a year before the first listen holds on any date. `rewind.spec.ts`.
+- [x] 63v. No card cuts a figure or its title in a system font wider than ours (found by CI on #147). `fit.test.ts`, `rewind.spec.ts`.
 - [x] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)" ([#147](https://github.com/tilnp/cassetta/pull/147)), the handoff.
 
 **The owner's answers of 2026-12-26 and where they are:**

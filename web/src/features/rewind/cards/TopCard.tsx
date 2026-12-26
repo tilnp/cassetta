@@ -67,11 +67,11 @@ function Hero({
             {entry.sub}
           </span>
         )}
-        <span className="text-on-art/85 truncate text-[0.8125rem] font-medium" title={figures}>
+        <span data-whole className="text-on-art/85 text-[0.8125rem] font-medium">
           {figures}
         </span>
         {since && (
-          <span className="text-on-art/85 truncate text-[0.8125rem]" title={since}>
+          <span data-whole className="text-on-art/85 text-[0.8125rem]">
             {since}
           </span>
         )}

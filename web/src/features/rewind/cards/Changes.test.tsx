@@ -60,6 +60,7 @@ describe("comebacks", () => {
     ["flat", FLAT, "After 12 months · last heard 26 May 2025 · back Week 22, 2026"],
     ["on a phone", PHONE, "After 12 months · back Week 22, 2026"],
     ["small", SMALL, "After 12 months"],
+    ["flat, but narrower", { ...FLAT, inner: 26 }, "After 12 months · back Week 22, 2026"],
   ])("%s: how long they were away, with the dates there is room for", (_, room, text) => {
     render(<Comebacks comebacks={[back, { ...back, artist: artist(2) }]} room={room} />);
     expect(rows("Comebacks")).toEqual([`Artist 1${text}`, `Artist 2${text}`]);

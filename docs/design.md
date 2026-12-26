@@ -570,8 +570,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
     keyboard and another period close it; a press on anything in it doesn't. At the first and last year the buttons stay focusable.
   - **Collage:** 4 columns from 56 rem of content, 2 below, 1 on phones narrower than about 340 px; rows of 11 rem, 16 px gaps. Each card names the
     sizes it is made for, and `pack` chooses among them so that no row has a hole; the same cards always give the same layout. The main card comes
-    first at 2 × 2; the others keep their order (`CARDS` in `pack.ts`) as far as the rows allow. A card never cuts a figure or a date: names are
-    shortened (whole in their `title`), figures get smaller, dates wrap.
+    first at 2 × 2; the others keep their order (`CARDS` in `pack.ts`) as far as the rows allow. A card never cuts a figure, a date or its title, in
+    any system font: names are shortened (whole in their `title`), figures get smaller (`fit.ts`, by the widest font a system is likely to have), titles and dates wrap, and a comeback
+    leaves out a date that has no room.
   - **Cards:** the usual frame and title; only the cover wall shows no title, just its covers edge to edge (their names on hover and for screen readers). Dates are as exact as the server
     sends them. Listening time is in `accent`, as on the overview.
   - **Bar charts** (days, months, years, hours, weekdays; our own, ADR-0005): the busiest bar in `accent`, the others in `control-border`. The line above
