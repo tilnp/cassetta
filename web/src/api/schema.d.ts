@@ -1396,7 +1396,13 @@ export interface components {
         };
         /** @description The artists in the top ten of every full month of a year (at least 3), or of every year of all time (at least 2). */
         RewindLoyal: {
+            /** @description At most ten, by rank in the whole period. */
             artists: components["schemas"]["RewindArtist"][];
+            /**
+             * Format: int64
+             * @description How many there are, more than ten too: everyone level with a month's tenth is in its top ten.
+             */
+            count: number;
             /**
              * Format: int64
              * @description How many months or years those were.

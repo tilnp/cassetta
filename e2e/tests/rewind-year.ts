@@ -119,7 +119,7 @@ export const year: Schemas["Rewind"] = {
   releaseMilestones: range(3).map((i) => ({ release: release(i), ...reached(i) })),
   trackMilestones: range(3).map((i) => ({ track: track(i), ...reached(i) })),
   deepDives: range(5).map((i) => ({ release: release(i), tracks: 20 - i })),
-  loyal: { artists: range(10).map(artist), parts: 12 },
+  loyal: { artists: range(10).map(artist), count: 12, parts: 12 },
   binge: { artist: artist(3), date: "2025-06-09", plays: 111 },
   session: { date: "2025-01-09", plays: 272, seconds: 61_482 },
   bookends: {

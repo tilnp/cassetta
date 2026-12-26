@@ -259,7 +259,7 @@ func (o cardWriter) deepDive(d rewind.DeepDive) gen.RewindDeepDive {
 }
 
 func (o cardWriter) loyal(l rewind.Loyal) gen.RewindLoyal {
-	return gen.RewindLoyal{Artists: each(l.Artists, o.artist), Parts: int64(l.Parts)}
+	return gen.RewindLoyal{Artists: each(l.Artists, o.artist), Count: int64(l.Count), Parts: int64(l.Parts)}
 }
 
 func (o cardWriter) binge(b rewind.Binge) gen.RewindBinge {

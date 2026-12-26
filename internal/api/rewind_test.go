@@ -78,7 +78,7 @@ func everyCard() rewind.Rewind {
 		TopDays:     &rewind.TopDays{Days: []domain.Day{{Day: first, Plays: 7, DurationMS: 70}}, Streak: stats.Streak{Days: 2, First: first, Last: first + 1}},
 		OnRepeat:    &rewind.OnRepeat{Track: track, Week: week},
 		DeepDives:   []rewind.DeepDive{{Release: release, Tracks: 8}},
-		Loyal:       &rewind.Loyal{Artists: []rewind.Entry{artist}, Parts: 3},
+		Loyal:       &rewind.Loyal{Artists: []rewind.Entry{artist}, Count: 1, Parts: 3},
 		Climbers:    &rewind.Climbers{In: []rewind.Move{{Artist: artist, Was: 0, Now: 1}}, Out: []rewind.Move{{Artist: artist, Was: 1, Now: 0}}},
 		Duo:         &rewind.Duo{A: artist, B: entry("Other"), Plays: 11},
 		Milestones: &rewind.Milestones{
@@ -153,7 +153,7 @@ func TestRewindThroughTheAPI(t *testing.T) {
 		"onRepeat":          `{"plays":7,"track":TRACK,"week":"2025-W11"}`,
 		"deepDives":         `[{"release":RELEASE,"tracks":8}]`,
 		"duo":               `{"artists":[ARTIST,{"cover":true,"id":OTHER,"name":"Other"}],"plays":11}`,
-		"loyal":             `{"artists":[ARTIST],"parts":3}`,
+		"loyal":             `{"artists":[ARTIST],"count":1,"parts":3}`,
 		"climbers":          `{"in":[{"artist":ARTIST,"now":1,"was":0}],"out":[{"artist":ARTIST,"now":0,"was":1}]}`,
 		"milestones":        `{"minutes":[{"date":"2025-03-14","minutes":10000}],"plays":[{"date":"2025-03-14","plays":1000,"track":TRACK},{"date":null,"plays":5000,"track":null}]}`,
 		"artistMilestones":  `[{"artist":ARTIST,"date":"2025-03-14","plays":100}]`,
