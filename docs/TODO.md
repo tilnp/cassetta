@@ -202,7 +202,7 @@ the offer's upcoming one.
 - [x] 63a. A press inside the picker, or on the info button's text, keeps it open (Safari's too). `PeriodPicker.test.tsx`, `InfoButton.test.tsx`, `rewind.spec.ts`.
 - [x] 63b. The picker's year buttons and the stepper keep the focus at an end, so Esc still closes the picker. `PeriodPicker.test.tsx`, `RewindHeader.test.tsx`.
 - [x] 63c. Going Back or Forward closes the picker. `PeriodPicker.test.tsx`.
-- [ ] 63d. `/rewind` left open follows what the viewer may open. `RewindPage.test.tsx`.
+- [x] 63d. `/rewind` left open follows what the viewer may open. `RewindPage.test.tsx`.
 - [ ] 63e. The heatmap leaves keys with a modifier to the browser. `Heatmap.test.tsx`.
 - [ ] 63f. A guest without a period with listens isn't told that there are no listens at all. `RewindPage.test.tsx`.
 - [ ] 63g. The dates of Bookends and On repeat are never cut. `Milestones.test.tsx`, `rewind.spec.ts`.

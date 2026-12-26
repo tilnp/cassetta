@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 
+import { viewerKey } from "../../api/viewer";
 import { AppRoutes } from "../../AppRoutes";
 import {
   problem,
@@ -63,6 +64,19 @@ describe("the landing", () => {
     useRewindPeriods([]);
     open("/rewind");
     expect(await screen.findByRole("heading", { name: "Rewind isn't available" })).toBeVisible();
+  });
+
+  it("follows the viewer once a kind is opened to guests", async () => {
+    useSession("guest");
+    useViewer({ rewind: [] });
+    useRewindPeriods([]);
+    const { client } = open("/rewind");
+    expect(await screen.findByRole("heading", { name: "Rewind isn't available" })).toBeVisible();
+    useViewer({ rewind: [{ kind: "year", from: null }] });
+    useRewindPeriods(["year"]);
+    await client.refetchQueries({ queryKey: viewerKey }); // every minute, and when the tab is shown again
+    expect(await screen.findByRole("heading", { level: 1, name: "2025" })).toBeVisible();
+    expect(address()).toBe("/rewind/2025");
   });
 
   it("shows an error with a retry", async () => {

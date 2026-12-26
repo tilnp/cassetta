@@ -17,6 +17,7 @@ import { NoRewind, Refused, Silent, Upcoming } from "./states";
 
 // RewindLanding is /rewind: it leads to the newest available period of the first kind the viewer may open (ADR-0033).
 export function RewindLanding() {
+  useViewer(); // a change of what the viewer may open drops the answer below without a word: this has it asked for again
   const periods = useRewindPeriods();
   const address = periods.data ? landing(periods.data.kinds) : null;
   if (address !== null) return <Navigate to={`/rewind/${address}`} replace />;
