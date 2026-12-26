@@ -19,7 +19,7 @@ export interface Room {
   wide: boolean;
 }
 
-export type Cards = Partial<Record<CardId, (room: Room) => ReactNode>>;
+export type Cards = Partial<Record<CardId, ((room: Room) => ReactNode) | undefined>>;
 
 const GAP = 1; // rem, the space between cards
 
