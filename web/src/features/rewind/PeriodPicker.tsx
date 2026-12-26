@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 
-import { ChevronDownIcon } from "../../components/icons";
-import { heard, parsePeriod, periodTitle, status, step, upcomingDay } from "./periods";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
+import { MONTHS } from "../../timeframes";
+import { heard, parsePeriod, periodOf, periodTitle, status, step, upcomingDay } from "./periods";
 import type { Offer, Period } from "./periods";
 
 const CELL =
@@ -52,45 +53,179 @@ function Entry({
   );
 }
 
-// Years are every year the viewer may open, the upcoming one last.
-function Years({ period, offer }: { period: Period; offer: Offer }) {
-  const years: Period[] = [];
-  for (let y = parsePeriod(offer.from); y; y = step(y, 1, [offer])) years.push(y);
+// Entries are the panel's periods in rows, each row under its label if it has one.
+function Entries({
+  rows,
+  columns,
+  period,
+  offer,
+  text,
+}: {
+  rows: { label?: string; periods: Period[] }[];
+  columns: string;
+  period: Period;
+  offer: Offer;
+  text: (p: Period) => string;
+}) {
   return (
-    <div data-columns={4} className="grid grid-cols-4 gap-1">
-      {years.map((y) => (
-        <Entry key={y.address} period={y} offer={offer} current={y.address === period.address}>
-          {y.address}
-        </Entry>
+    <div data-entries className="flex flex-col gap-1">
+      {rows.map(({ label, periods }) => (
+        <div key={label ?? periods[0]?.address} data-row className={`grid gap-1 ${columns}`}>
+          {label && (
+            <span aria-hidden="true" className="text-muted self-center text-xs">
+              {label}
+            </span>
+          )}
+          {periods.map((p) => (
+            <Entry key={p.address} period={p} offer={offer} current={p.address === period.address}>
+              {text(p)}
+            </Entry>
+          ))}
+        </div>
       ))}
     </div>
   );
 }
 
-// move is where a key leads from the i-th of n entries in rows of columns; null for another key.
-function move(key: string, i: number, n: number, columns: number): number | null {
-  const to = {
-    ArrowLeft: i - 1,
-    ArrowRight: i + 1,
-    ArrowUp: i - columns,
-    ArrowDown: i + columns,
-    Home: 0,
-    End: n - 1,
-  }[key];
-  if (to === undefined) return null;
-  return to >= 0 && to < n ? to : i;
+function inRows(periods: Period[], columns: number): { periods: Period[] }[] {
+  const rows = [];
+  for (let i = 0; i < periods.length; i += columns)
+    rows.push({ periods: periods.slice(i, i + columns) });
+  return rows;
+}
+
+// Years are every year the viewer may open, the upcoming one last.
+function Years({ period, offer }: { period: Period; offer: Offer }) {
+  const years: Period[] = [];
+  for (let y = parsePeriod(offer.from); y; y = step(y, 1, [offer])) years.push(y);
+  return (
+    <Entries
+      rows={inRows(years, 4)}
+      columns="grid-cols-4"
+      period={period}
+      offer={offer}
+      text={(y) => y.address}
+    />
+  );
+}
+
+const TURN =
+  "border-control-border text-fg hover:bg-surface-2 grid size-9 place-items-center rounded-md border disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:size-10";
+
+// OfYear shows one year's periods, the open one's year first, and turns to the others the viewer may open.
+function OfYear({
+  period,
+  offer,
+  children,
+}: {
+  period: Period;
+  offer: Offer;
+  children: (year: string) => ReactNode;
+}) {
+  const first = Number(offer.from.slice(0, 4));
+  const last = Number((offer.upcoming?.address ?? offer.to).slice(0, 4));
+  const [year, setYear] = useState(
+    Math.min(Math.max(Number(period.address.slice(0, 4)), first), last),
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-label="Previous year"
+          disabled={year <= first}
+          onClick={() => {
+            setYear(year - 1);
+          }}
+          className={TURN}
+        >
+          <ChevronLeftIcon />
+        </button>
+        <select
+          aria-label="Year"
+          value={year}
+          onChange={(e) => {
+            setYear(Number(e.target.value));
+          }}
+          className="border-control-border bg-surface text-fg min-h-10 rounded-md border px-3 py-1.5 text-base font-medium md:min-h-9 md:text-sm"
+        >
+          {Array.from({ length: last - first + 1 }, (_, i) => (
+            <option key={i}>{first + i}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          aria-label="Next year"
+          disabled={year >= last}
+          onClick={() => {
+            setYear(year + 1);
+          }}
+          className={TURN}
+        >
+          <ChevronRightIcon />
+        </button>
+      </div>
+      {children(String(year).padStart(4, "0"))}
+    </div>
+  );
+}
+
+// Months are a year's twelve, four in a row.
+function Months({ period, offer }: { period: Period; offer: Offer }) {
+  return (
+    <OfYear period={period} offer={offer}>
+      {(year) => (
+        <Entries
+          rows={inRows(
+            MONTHS.map((_, i) => periodOf("month", `${year}-${String(i + 1).padStart(2, "0")}-01`)),
+            4,
+          )}
+          columns="grid-cols-4"
+          period={period}
+          offer={offer}
+          text={(m) => periodTitle(m).slice(0, 3)}
+        />
+      )}
+    </OfYear>
+  );
+}
+
+// focusOn is where a key leads from an entry: left and right to the one beside it, up and down to the same place in the row above
+// or below (its last one in a shorter row); null for another key.
+function focusOn(key: string, entry: HTMLElement): HTMLElement | null | undefined {
+  const all = entry.closest("[data-entries]")?.querySelectorAll<HTMLElement>("[role=link], a");
+  const row = entry.closest("[data-row]");
+  if (!all || !row) return null;
+  const at = [...all].indexOf(entry);
+  const inRow = (r: Element | null) => {
+    const there = r?.querySelectorAll<HTMLElement>("[role=link], a");
+    const column = [...row.querySelectorAll("[role=link], a")].indexOf(entry);
+    return there?.[Math.min(column, there.length - 1)];
+  };
+  switch (key) {
+    case "ArrowLeft":
+      return all[at - 1];
+    case "ArrowRight":
+      return all[at + 1];
+    case "ArrowUp":
+      return inRow(row.previousElementSibling);
+    case "ArrowDown":
+      return inRow(row.nextElementSibling);
+    case "Home":
+      return [...all].find((e) => e.matches("a"));
+    case "End":
+      return [...all].findLast((e) => e.matches("a"));
+    default:
+      return null;
+  }
 }
 
 function onArrow(e: KeyboardEvent<HTMLElement>) {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const grid = (e.target as HTMLElement).closest<HTMLElement>("[data-columns]");
-  if (!grid) return;
-  const entries = [...grid.querySelectorAll<HTMLElement>("[role=link], a")];
-  const at = entries.indexOf(e.target as HTMLElement);
-  const to = at < 0 ? null : move(e.key, at, entries.length, Number(grid.dataset["columns"]));
+  const to = focusOn(e.key, e.target as HTMLElement);
   if (to === null) return;
   e.preventDefault();
-  entries[to]?.focus();
+  to?.focus(); // nothing past an end; a period that can't be opened takes no focus
 }
 
 const CHOOSE = { year: "Choose a year", month: "Choose a month", week: "Choose a week" };
@@ -167,7 +302,8 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
           }}
           className="border-border bg-surface shadow-float absolute inset-x-4 top-full z-30 max-h-[calc(100dvh-15rem)] overflow-y-auto rounded-lg border p-3 md:inset-x-auto md:left-0 md:w-96"
         >
-          <Years period={period} offer={offer} />
+          {period.kind === "year" && <Years period={period} offer={offer} />}
+          {period.kind === "month" && <Months period={period} offer={offer} />}
         </div>
       )}
     </>
