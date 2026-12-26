@@ -1,7 +1,7 @@
 import type { Schemas } from "../../../api/client";
 import { formatCount } from "../../../format";
 import { plays } from "../../home/TopList";
-import { dateText, lengthOf } from "../dates";
+import { dateText, lengthOf, percent } from "../dates";
 import { Fact } from "./parts";
 import { creditOf } from "./TopCard";
 
@@ -38,6 +38,33 @@ export function Binge({ binge }: { binge: Schemas["RewindBinge"] }) {
       figure={`${formatCount(binge.plays)} in a row`}
       lines={[binge.artist.name, dateText(binge.date)]}
       of={[binge.artist]}
+    />
+  );
+}
+
+// Duo is the two artists credited together most.
+export function Duo({ duo }: { duo: Schemas["RewindDuo"] }) {
+  return (
+    <Fact
+      title="Best duo"
+      figure={plays(duo.plays)}
+      lines={[duo.artists.map((a) => a.name).join(" & "), "Played together"]}
+      of={duo.artists}
+    />
+  );
+}
+
+// Diversity is how much of the period its top artists were, and how many artists were heard only once.
+export function Diversity({ diversity }: { diversity: Schemas["RewindDiversity"] }) {
+  const { share, top, playedOnce } = diversity;
+  return (
+    <Fact
+      title="Diversity"
+      figure={percent(share)}
+      lines={[
+        top === 1 ? "of the plays: one artist" : `of the plays: the top ${String(top)} artists`,
+        `${formatCount(playedOnce)} ${playedOnce === 1 ? "artist" : "artists"} played only once`,
+      ]}
     />
   );
 }

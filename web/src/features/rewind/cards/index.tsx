@@ -7,7 +7,8 @@ import { Climbers } from "./Climbers";
 import { Comebacks } from "./Comebacks";
 import { CoverWall } from "./CoverWall";
 import { Discoveries } from "./Discoveries";
-import { Binge, OnRepeat, Session } from "./Facts";
+import { DeepDives, Loyal } from "./Favourites";
+import { Binge, Diversity, Duo, OnRepeat, Session } from "./Facts";
 import { Clock, Weekdays } from "./Habits";
 import { MainCard } from "./MainCard";
 import { TopDays } from "./TopDays";
@@ -37,5 +38,11 @@ export function cardsOf(r: Schemas["Rewind"]): Cards {
     onRepeat: given(r.onRepeat, (d) => <OnRepeat onRepeat={d} />),
     session: given(r.session, (d) => <Session session={d} />),
     binge: given(r.binge, (d) => <Binge binge={d} />),
+    duo: given(r.duo, (d) => <Duo duo={d} />),
+    diversity: given(r.diversity, (d) => <Diversity diversity={d} />),
+    deepDives: given(r.deepDives, (d) => <DeepDives deepDives={d} />),
+    loyal: given(r.loyal, (d, room) => (
+      <Loyal loyal={d} per={r.period.kind === "year" ? "month" : "year"} room={room} />
+    )),
   };
 }
