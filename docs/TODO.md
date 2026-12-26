@@ -291,6 +291,9 @@ and the tests already known.
 4. **Connect:** compare statistics and Rewinds with friends' Cassetta instances, through their guest API only. The comparison covers what both instances open to guests; if a
    friend opens nothing, there is nothing to compare. No new permissions between instances. Needs outbound requests to hosts the user enters: the outbound policy and SSRF
    protection ([ADR-0020](adr/0020-security-baseline.md)). A custom port exists already (`CASSETTA_LISTEN_ADDR`), and several instances on one host work with Docker's port mapping.
+   - **Optional keys per friend** for a dedicated Connect endpoint: for consent and revocation, not data protection, since the guest view stays public.
+   - **The server fetches and caches friends' data,** not the browser, so visitors' addresses don't reach friends' servers, as with covers ([ADR-0022](adr/0022-cover-art.md)).
+   - **A cap on friends,** for clarity and against abuse; the number is decided with the design (around 5 as a starting idea).
 5. **More importers** ([#48](https://github.com/tilnp/cassetta/issues/48)): Spotify (the extended streaming history), Apple Music (the privacy data export), and others such as
    Last.fm. Their exports have no MusicBrainz IDs, so matching and covers rely on names. Consider whether importing into ListenBrainz first and syncing covers part of it.
 
