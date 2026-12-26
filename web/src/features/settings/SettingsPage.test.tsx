@@ -1,8 +1,9 @@
+import { notifyManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useEffect } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { AppRoutes } from "../../AppRoutes";
 import {
@@ -443,6 +444,70 @@ describe("SettingsPage for a guest", () => {
     const index = screen.getByRole("navigation", { name: "Settings sections" });
     expect(within(index).getByRole("link", { name: "Account" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  // The form's navigation doesn't wait for the page to render the sign-in: on a busy machine it can come first.
+  it("leads the admin on when the form was faster than the page", async () => {
+    server.use(
+      http.post("/api/session", () => {
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    useSettings();
+    useSyncs();
+    renderWithAddress(signInTo("/settings/sign-in"));
+    await screen.findByLabelText("Password");
+    notifyManager.setScheduler((tell) => setTimeout(tell, 200)); // the page hears of every answer later
+    try {
+      await typePassword();
+      await waitFor(() => {
+        expect(address().textContent).toBe("/settings/appearance");
+      });
+    } finally {
+      notifyManager.setScheduler((tell) => setTimeout(tell, 0));
+    }
+    expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  // The tab is held only until the first navigation: an admin who left it while signing in isn't shown the form on Back.
+  it("leads the admin on when they left the tab while signing in and go back", async () => {
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => (answer = resolve));
+    server.use(
+      http.post("/api/session", async () => {
+        await waiting;
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    useSettings();
+    useSyncs();
+    function Back() {
+      const navigate = useNavigate();
+      return <button onClick={() => void navigate(-1)}>Browser back</button>;
+    }
+    renderAt(
+      signInTo("/settings/sync"),
+      <>
+        <AppRoutes />
+        <Where />
+        <Back />
+      </>,
+    );
+    await typePassword();
+    await userEvent.click(screen.getByRole("link", { name: "Info" }));
+    expect(address().textContent).toBe("/settings/info");
+    answer();
+    await waitFor(() => {
+      expect(address().textContent).toBe("/settings/sync");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Browser back" }));
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Password")).toBeNull();
+      expect(address().textContent).toBe("/settings/sync");
+    });
+    expect(await screen.findByRole("link", { name: "Account" })).toBeInTheDocument();
   });
 
   it("says a wrong password on the Sign in tab", async () => {

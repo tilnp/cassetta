@@ -103,22 +103,32 @@ const PAGES: Record<string, () => ReactNode> = {
   ),
 };
 
+// SignIn is the page's sign-in, for the form: the login, and what to call when one starts.
+interface SignIn {
+  login: ReturnType<typeof useLogin>;
+  onSubmit: () => void;
+}
+
 // SignInTab is a guest's Sign in (docs/design.md, Settings): the sign-in form, going back to ?next= (an admin-only
 // address the guest opened) or to the settings. The page owns the login, so it keeps the tab until the form has led
 // on.
-function SignInTab({ login }: { login: ReturnType<typeof useLogin> }) {
+function SignInTab({ login, onSubmit }: SignIn) {
   const [params] = useSearchParams();
   return (
     <Card title="Sign in" headingId="settings-sign-in" geometry="settings-sign-in">
-      <SignInForm login={login} next={safeNext(params.get("next") ?? "/settings")} />
+      <SignInForm
+        login={login}
+        next={safeNext(params.get("next") ?? "/settings")}
+        onSubmit={onSubmit}
+      />
     </Card>
   );
 }
 
 // GUEST_PAGES are a guest's tabs' contents: nothing of the admin's, and no request for the admin's settings.
-const GUEST_PAGES: Record<string, (login: ReturnType<typeof useLogin>) => ReactNode> = {
+const GUEST_PAGES: Record<string, (signIn: SignIn) => ReactNode> = {
   appearance: () => <AppearanceCard />,
-  "sign-in": (login) => <SignInTab login={login} />,
+  "sign-in": (signIn) => <SignInTab {...signIn} />,
   info: () => <InfoCard />,
 };
 
@@ -147,7 +157,7 @@ function Layout({
 // guest's (Appearance, Sign in, Info). /settings opens the first tab, or the one an old link names (/settings#sync). A guest
 // at an admin-only address goes to Sign in, which comes back to it; the admin at Sign in goes where it would lead.
 // Just signed in there, the admin stays on the tab until the form leads on (to ?next=, or to setup while it isn't
-// done): one navigation, as on /login. Only at the address the sign-in succeeded at: once the form has led on, a
+// done): one navigation, as on /login. Only at the address the form was sent at: once the form has led on, a
 // later visit to Sign in, or a sign-in whose next is Sign in itself, leads the admin on.
 export function SettingsPage() {
   const session = useSession();
@@ -155,9 +165,10 @@ export function SettingsPage() {
   const { section } = useParams();
   const { pathname, search, hash, key } = useLocation();
   const [params] = useSearchParams();
-  // The address each sign-in succeeded at (set while rendering, React's "adjusting state" pattern).
-  const [held, setHeld] = useState<{ at: number; key: string } | null>(null);
-  if (login.isSuccess && held?.at !== login.submittedAt) setHeld({ at: login.submittedAt, key });
+  // The address the last sign-in was sent at, until the first navigation away from it. Not the one its success is rendered at:
+  // the form may have led on by then. (Cleared while rendering, React's "adjusting state" pattern.)
+  const [held, setHeld] = useState<string | null>(null);
+  if (held !== null && held !== key) setHeld(null);
   if (section !== undefined && !KNOWN.has(section)) return <NotFoundPage />;
   // Only without an answer yet: a failed background check keeps the page and what was typed into it.
   if (session.isPending || session.isLoadingError) {
@@ -173,8 +184,7 @@ export function SettingsPage() {
       </Page>
     );
   }
-  const signingIn =
-    section === "sign-in" && login.isSuccess && held?.at === login.submittedAt && held.key === key;
+  const signingIn = section === "sign-in" && login.isSuccess && held === key;
   const admin = session.data.role === "admin" && !signingIn;
   const sections = admin ? ADMIN : GUEST;
   if (section === undefined) {
@@ -196,7 +206,14 @@ export function SettingsPage() {
   }
   return (
     <Layout sections={sections} page={page}>
-      {admin ? PAGES[page.id]?.() : GUEST_PAGES[page.id]?.(login)}
+      {admin
+        ? PAGES[page.id]?.()
+        : GUEST_PAGES[page.id]?.({
+            login,
+            onSubmit: () => {
+              setHeld(key);
+            },
+          })}
     </Layout>
   );
 }
