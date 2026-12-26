@@ -171,7 +171,8 @@ type data struct {
 
 	gaps []rewind.Gap // the comebacks
 
-	favourites []rewind.Standing // the artists in the top of every part of the period, and
+	favourites []rewind.Standing // the first of the artists in the top of every part of the period,
+	loyalists  int               // how many of them there are, and
 	parts      int               // how many parts that were
 
 	playMarks   []rewind.PlayMark
@@ -386,7 +387,8 @@ func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewi
 	}
 	d.minuteMarks = slices.Clone(within(h.MinuteMarks, sp, func(m rewind.MinuteMark) int64 { return m.At }))
 	ids, parts := loyalOf(sp, d.facts.Buckets)
-	d.favourites, d.parts = now.Leading(ids, maxLoyal), parts
+	loyal := now.Leading(ids, len(ids))
+	d.favourites, d.loyalists, d.parts = slices.Clone(loyal[:min(maxLoyal, len(loyal))]), len(loyal), parts
 	if sp.prev != nil {
 		prev, err := scan("", *sp.prev)
 		if err != nil {

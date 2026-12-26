@@ -12,6 +12,9 @@ func loyal(l *rewind.Loyal) string {
 	if l == nil {
 		return "none"
 	}
+	if l.Count < len(l.Artists) || l.Count > len(l.Artists) && len(l.Artists) < 10 {
+		return fmt.Sprintf("%d artists of %d", len(l.Artists), l.Count)
+	}
 	return fmt.Sprintf("%d: %s", l.Parts, strings.Join(names(l.Artists), ", "))
 }
 
@@ -88,6 +91,14 @@ func TestLoyalFavouritesOfManyEquals(t *testing.T) {
 	want := "3: 1 Artist 12 3, 1 Artist 11 3, 1 Artist 10 3, 1 Artist 09 3, 1 Artist 08 3, 1 Artist 07 3, 1 Artist 06 3, 1 Artist 05 3, 1 Artist 04 3, 1 Artist 03 3"
 	if loyal(got) != want {
 		t.Errorf("%s, want %s", loyal(got), want)
+	}
+	if got.Count != 12 {
+		t.Errorf("%d loyal artists, want 12", got.Count)
+	}
+	f.hide("artists", "Artist 01")
+	f.guests(everything)
+	if got := f.open(t.Context(), "2025").Loyal; got.Count != 11 {
+		t.Errorf("a guest: %d loyal artists, want the 11 that are shown", got.Count)
 	}
 }
 

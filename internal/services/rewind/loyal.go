@@ -10,9 +10,11 @@ import (
 const maxLoyal = 10
 
 // Loyal are the artists that were in the top ten of every full month of the year, or of every year of all time, and how many
-// of those there were; a month or a year in which nothing the charts show was heard isn't one of them.
+// of those there were; a month or a year in which nothing the charts show was heard isn't one of them. Artists are the first
+// maxLoyal of Count.
 type Loyal struct {
 	Artists []Entry
+	Count   int
 	Parts   int
 }
 
@@ -20,7 +22,7 @@ func (v view) loyal() *Loyal {
 	if len(v.favourites) == 0 {
 		return nil
 	}
-	out := &Loyal{Parts: v.parts}
+	out := &Loyal{Count: v.loyalists, Parts: v.parts}
 	for _, a := range v.favourites {
 		e := v.artist(rewind.Ranked{ID: a.ID, Plays: a.Plays})
 		e.Rank = a.Rank

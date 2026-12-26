@@ -2474,15 +2474,24 @@ components:
     RewindLoyal:
       type: object
       additionalProperties: false
-      required: [artists, parts]
+      required: [artists, count, parts]
       description: |
         The artists in the top ten of every full month of a year (at least 3), or of every year of all time (at least 2).
       properties:
         artists:
+          description: |
+            At most ten, by rank in the whole period.
           type: array
           minItems: 1
+          maxItems: 10
           items:
             $ref: "#/components/schemas/RewindArtist"
+        count:
+          description: |
+            How many there are, more than ten too: everyone level with a month's tenth is in its top ten.
+          type: integer
+          format: int64
+          minimum: 1
         parts:
           description: |
             How many months or years those were.

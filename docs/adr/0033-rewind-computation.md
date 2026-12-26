@@ -71,7 +71,7 @@ that was 0 there has none either.
 | Top days, longest streak | not a week | the 3 days with the most plays |
 | On repeat | not a week | at least 10 plays of one track in one ISO week |
 | Deep dives | not a week | albums with at least 5 different tracks played; "N tracks played", never "completed" |
-| Loyal favourites | year, all | in the top 10 of every full month of the year (at least 3; a preview's December isn't one), or of every year (at least 2); a month or year without listens doesn't count |
+| Loyal favourites | year, all | in the top 10 of every full month of the year (at least 3; a preview's December isn't one), or of every year (at least 2); a month or year without listens doesn't count; at most ten are listed, and `count` says how many there are |
 | Climbers and fallers | week, month, year | changes of rank into and out of the top 10; needs a listen on the days compared with, but not that the history covers them |
 | Best duo | all | two artists credited together at least 10 times; a credit of more than 32 artists, a compilation's list, hidden ones counted, makes no pairs |
 | Your milestones | all | plays: 1,000, 5,000, 10,000, 25,000, 50,000, then every 50,000; minutes: 10,000, 25,000, 50,000, 100,000, then every 100,000 |

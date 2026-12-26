@@ -26,7 +26,7 @@ it("deep dives: three albums with how many of their tracks were played, never co
 });
 
 describe("loyal favourites", () => {
-  const loyal = { artists: [1, 2, 3, 4, 5, 6, 7, 8].map(artist), parts: 11 };
+  const loyal = { artists: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(artist), count: 12, parts: 11 };
 
   it.each([
     ["flat", { width: 2, height: 1, wide: true, inner: 34.875 }, 7],
@@ -34,7 +34,7 @@ describe("loyal favourites", () => {
     ["small", { width: 1, height: 1, wide: false, inner: 14 }, 3],
   ])("%s: as many artists as fit, and how many there are", (_, room, n) => {
     render(<Loyal loyal={loyal} per="month" room={room} />);
-    expect(text("Loyal favourites")).toEqual(["8 artists in the top 10 of all 11 months"]);
+    expect(text("Loyal favourites")).toEqual(["12 artists in the top 10 of all 11 months"]);
     expect(items("Loyal favourites")).toEqual(
       Array.from({ length: n }, (_, i) => `Artist ${String(i + 1)}`),
     );
@@ -52,7 +52,7 @@ describe("loyal favourites", () => {
 
   it("counts years for all time", () => {
     const room = { width: 1, height: 1, wide: false, inner: 14 };
-    render(<Loyal loyal={{ artists: [artist(1)], parts: 4 }} per="year" room={room} />);
+    render(<Loyal loyal={{ artists: [artist(1)], count: 1, parts: 4 }} per="year" room={room} />);
     expect(text("Loyal favourites")).toEqual(["1 artist in the top 10 of all 4 years"]);
   });
 });
