@@ -257,7 +257,8 @@ days": top days and plays per day. "Listening habits": clock and weekdays. "Acti
 - [x] H6. "Activity heatmap", "Show more (top 25)" and "Overview: calendar periods". Same test file; the groups keep their names.
 - [x] H7. `settings-help.spec.ts`: axe in light and dark, desktop and phone; keyboard only; the tooltip over the modal; nothing cut, in the wide font too. It found the line under
       the heatmap running into the days in a wide font at 320 px: the legend now goes under it there.
-- [ ] H8. Design, usage, CHANGELOG, the screenshot of the guest access. Test: `TestDocLinksResolve`.
+- [x] H8. Design, usage, CHANGELOG, the screenshot of the guest access. Test: `TestDocLinksResolve`.
+- [x] H8a. Found by `/code-review`: the heatmap's card grew after its skeleton where the legend goes under the streak. `home.spec.ts` at 320 px.
 - [ ] H9. `/code-review`, fixes, `make docker-test`, `make e2e-browsers`, the PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
 ## Iterations 2 and 3
