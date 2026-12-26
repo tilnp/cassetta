@@ -556,7 +556,13 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **A day opens its week in Rewind** with a click or Enter (M10); on a touch screen the first tap shows its tooltip, a
     second on the same day opens it. Where a guest may not open the week, its month opens. A week or month that isn't over
     yet, or that the viewer may not open, isn't a link: the day only shows its tooltip. The square's description says what
-    it opens ("Opens Week 49, 2026").
+    it opens ("Opens Week 49, 2026"). The tooltip doesn't: it keeps its two lines (owner, 2026-12-26).
+  - **An info button** beside the card's title, "About the days", says that a click opens the day's week (or month) in
+    Rewind. Only for a viewer who may open weeks or months; the admin always has it.
+- **Info button** (`InfoButton`): a 16 px "i" in a circle, `muted`, 24 px to press. Its popover (`surface`, border,
+  `shadow-float`, 13 px, at most 18 rem and never wider than the card) opens with a click, a tap or the keyboard, and
+  while a mouse is on the button or on the text. Esc, a click elsewhere and leaving it with the keyboard close it. A
+  screen reader reads the text out when it opens.
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
 - **Import:** the Data page of Settings (owner, PR #11: inside the settings layout like every other section, the

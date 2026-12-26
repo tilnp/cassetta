@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 
 import type { Schemas } from "../../api/client";
+import { InfoButton } from "../../components/InfoButton";
 import { Card, Skeleton } from "../../components/ui";
 import { formatCount } from "../../format";
 import { formatDay } from "../../timeframes";
@@ -219,6 +220,7 @@ export function Heatmap({
   current,
   periodOf = () => null,
   onOpen,
+  info,
 }: {
   days: Schemas["Heatmap"]["days"];
   today: string;
@@ -227,6 +229,8 @@ export function Heatmap({
   // periodOf is the Rewind a day opens, null for none; onOpen opens it.
   periodOf?: (date: string) => Period | null;
   onOpen?: (period: Period) => void;
+  // info says what the days open, on a button at the card's top; none where they open nothing.
+  info?: string | undefined;
 }) {
   const measured = useRef<HTMLDivElement>(null);
   const weeks = useWeeks(measured);
@@ -290,7 +294,13 @@ export function Heatmap({
   const periodId = (p: Period) => `${id}-opens-${p.address}`;
 
   return (
-    <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap" dense>
+    <Card
+      title="Activity"
+      headingId={`${id}-heading`}
+      geometry="heatmap"
+      dense
+      info={info && <InfoButton label="About the days">{info}</InfoButton>}
+    >
       <div ref={measured}>
         {/* The block of labels and grid, centred: equal margins left and right of it. */}
         <div className="relative mx-auto w-max">

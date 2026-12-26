@@ -52,6 +52,16 @@ export function BarsIcon(props: IconProps) {
   );
 }
 
+// Info: an i in a circle.
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.25" />
+      <path d="M12 11.25v4.5M12 8v.01" />
+    </Icon>
+  );
+}
+
 // Rewind: two triangles pointing left, touching.
 export function RewindIcon(props: IconProps) {
   return (

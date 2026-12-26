@@ -36,11 +36,20 @@ async function openYear(page: Page) {
   await signIn(page);
   await page.route("**/api/rewind", (route) => route.fulfill({ json: periods }));
   await page.route("**/api/rewind/*", (route) => route.fulfill({ json: year }));
+  // On the year's last day, so its December isn't over: the longest a chart's labels get.
+  await page.route("**/api/viewer", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...((await response.json()) as object), today: "2025-12-31" },
+    });
+  });
   await page.route("**/api/art/**", (route) =>
     route.fulfill({ contentType: "image/png", body: PICTURE }),
   );
   await page.goto("/rewind/2025");
   await opened(page, "2025");
+  await expect(page.getByRole("option", { name: /^December 2025 so far/ })).toBeAttached();
 }
 
 const sideways = (page: Page) =>
@@ -302,6 +311,46 @@ test.describe("the heatmap's days", () => {
     });
   });
 });
+
+for (const [width, height] of [
+  [1920, 1080],
+  [320, 640],
+] as const) {
+  test.describe(`the heatmap's info button at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("says what a day opens: click, mouse, keyboard", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/");
+      const button = page.getByRole("button", { name: "About the days" });
+      const text = page.getByText(/^Click a day to open its week in Rewind/);
+      await button.click();
+      await expect(text).toBeVisible();
+      const box = await text.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      expect(box?.height).toBeLessThanOrEqual(120);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await expectAccessible(page);
+      await page.keyboard.press("Escape");
+      await expect(text).toHaveCount(0);
+
+      await page.mouse.move(0, 0);
+      await button.hover();
+      await expect(text).toBeVisible();
+      await text.hover(); // it stays while the mouse is on what it says
+      await expect(text).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expect(text).toHaveCount(0);
+
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(text).toBeVisible();
+      await page.getByRole("grid", { name: /^Plays per day/ }).focus();
+      await expect(text).toHaveCount(0);
+    });
+  });
+}
 
 test("the cards come in one after another, and at once under reduced motion", async ({ page }) => {
   await signIn(page);
