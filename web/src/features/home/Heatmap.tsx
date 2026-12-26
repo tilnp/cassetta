@@ -261,6 +261,7 @@ export function Heatmap({
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     tapped.current = null;
     if (e.key === "Enter") {
       e.preventDefault();
