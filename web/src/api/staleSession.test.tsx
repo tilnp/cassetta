@@ -15,6 +15,7 @@ import {
   useSyncs,
   useTotals,
   useViewer,
+  viewer,
 } from "../test/handlers";
 import { renderAt } from "../test/render";
 import { sessionKey } from "./session";
@@ -46,9 +47,13 @@ describe("a session that has ended on the server", () => {
     useSession("admin");
     useSetup(true);
     useSyncs();
-    server.use(http.get("/api/settings", () => problem(401)));
+    server.use(
+      http.get("/api/settings", () => problem(401)),
+      // Asked for again as the guest: that answer must not come before the check below.
+      http.get("/api/viewer", () => new Promise<never>(() => undefined)),
+    );
     const { client } = renderAt("/settings/timezone");
-    client.setQueryData(viewerKey, { timeframes: ["day"], heatmap: true });
+    client.setQueryData(viewerKey, viewer({ timeframes: ["day"] }));
     client.setQueryData(["stats", "artists", { timeframe: "all-time" }, 10, 0], {
       total: 1,
       rows: [],
