@@ -92,7 +92,7 @@ const LEAD_ART = "relative aspect-square w-full overflow-hidden rounded-md";
 // at 72 % behind
 // the text (the box below its 40 px top padding), fading to transparent over that padding, so white text keeps
 // 4.5 : 1 over any art, a white cover included (measured in e2e home.spec.ts).
-const LEAD_SHADE =
+export const LEAD_SHADE =
   "bg-[linear-gradient(to_top,color-mix(in_srgb,var(--color-art-shade)_72%,transparent)_calc(100%-2.5rem),transparent)] pt-10";
 
 // initials are a cover placeholder's letters (docs/design.md): the first character of the first two words.
@@ -113,8 +113,16 @@ export function initials(name: string): string {
 const ROW_ART = "size-[var(--row-art,2.5rem)] rounded-sm";
 
 // Cover is an entry's art (docs/design.md, Cover art): its initials, and over them in the same box its cover, when it has
-// one and once it is loaded.
-function Cover({ row, updatedAt, lead }: { row: Row; updatedAt: number; lead?: boolean }) {
+// one and once it is loaded. lead fills the box around it.
+export function Cover({
+  row,
+  updatedAt,
+  lead,
+}: {
+  row: Pick<Row, "name" | "cover">;
+  updatedAt: number;
+  lead?: boolean;
+}) {
   const src = lead ? row.cover?.large : row.cover?.small;
   return (
     <span
@@ -157,7 +165,7 @@ function rank(n: number): string {
 }
 
 // plays is an entry's count with its unit, shown on every entry (docs/design.md, ranked rows): "1,234 plays".
-function plays(n: number): string {
+export function plays(n: number): string {
   return `${formatCount(n)} ${n === 1 ? "play" : "plays"}`;
 }
 
