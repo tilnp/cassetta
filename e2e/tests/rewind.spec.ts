@@ -391,6 +391,31 @@ for (const [from, to] of [
   );
 }
 
+test(
+  "a name with nothing under it is level with its cover and its plays",
+  LAYOUT,
+  async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openYear(page);
+    const off = await page.locator("[data-card=topArtists] li").evaluateAll((rows) =>
+      rows.map((row) => {
+        const middle = (el: Element | null | undefined) => {
+          const r = el?.getBoundingClientRect();
+          return r ? r.top + r.height / 2 : NaN;
+        };
+        const name = row.querySelector("[title]");
+        const at = middle(name);
+        return Math.max(
+          Math.abs(at - middle(row.firstElementChild)),
+          Math.abs(at - middle(name?.parentElement?.lastElementChild)),
+        );
+      }),
+    );
+    expect(off).toHaveLength(4);
+    expect(Math.max(...off)).toBeLessThanOrEqual(1);
+  },
+);
+
 for (const [width, height] of [
   [390, 844],
   [360, 800],
