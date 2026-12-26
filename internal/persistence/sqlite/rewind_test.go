@@ -127,6 +127,22 @@ func TestRewindCatalogIsBounded(t *testing.T) {
 	}
 }
 
+// The credits share arrays of 1,024 artists; what is left over of one, when the next credit doesn't fit, counts too.
+func TestRewindCatalogCountsWhatItDoesntUse(t *testing.T) {
+	db := catalogFixture(t)
+	exec(t, db,
+		`WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i < 522) INSERT INTO artists (id, name, created_at) SELECT i, 'x'||i, 0 FROM n`,
+		`WITH RECURSIVE n(i) AS (SELECT 10 UNION ALL SELECT i+1 FROM n WHERE i < 109) INSERT INTO credits (id, raw_name, primary_artist_id, display_name) SELECT i, 'x'||i, 10, 'x' FROM n`,
+		`INSERT INTO credit_artists (credit_id, position, artist_id, credited_name) SELECT c.id, a.id, a.id, 'x' FROM credits c, artists a WHERE c.id >= 10 AND a.id >= 10`)
+	err := sqlite.NewStore(db, sqlite.EmbeddedMigrations()).RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
+		_, err := tx.Catalog(t.Context(), 100*700*8) // the 100 credits of 513 artists, but not their arrays
+		return err
+	})
+	if !errors.Is(err, rewind.ErrTooLarge) {
+		t.Errorf("%v", err)
+	}
+}
+
 // What Describe says of an entity is what a top list says of it, hidden ones included.
 func TestDescribe(t *testing.T) {
 	db := catalogFixture(t) // listen 1 of account 1: track 1 "T" and release 1 "R", both by A, credited to A and B
