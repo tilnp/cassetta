@@ -83,10 +83,21 @@ func TestRewindCatalog(t *testing.T) {
 	}
 	if err := s.RewindSnapshot(t.Context(), func(tx persistence.RewindTx) error {
 		got, err := tx.Catalog(t.Context(), rewind.MaxBytes)
-		if err == nil && !reflect.DeepEqual(got, want) {
+		if err != nil {
+			return err
+		}
+		want.Bytes = got.Bytes
+		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%+v, want %+v", got, want)
 		}
-		return err
+		// Bytes is what it counted against the bound.
+		if _, err := tx.Catalog(t.Context(), got.Bytes); err != nil {
+			t.Errorf("with its own size: %v", err)
+		}
+		if _, err := tx.Catalog(t.Context(), got.Bytes-1); !errors.Is(err, rewind.ErrTooLarge) {
+			t.Errorf("with a byte less: %v", err)
+		}
+		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}

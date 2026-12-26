@@ -36,13 +36,14 @@ type Service struct {
 	store   Store
 	period  Authorizer
 	results *stats.Results
-	// maxBytes bounds the memory of the catalog and of each scan, about.
+	turn    chan struct{} // holds the one computation that runs (ADR-0033)
+	// maxBytes bounds the memory of a computation, about: the catalog, the history and both scans together.
 	maxBytes int
 }
 
 // NewService returns the service. results keeps what it computes, together with the statistics.
 func NewService(store Store, period Authorizer, results *stats.Results) *Service {
-	return &Service{store: store, period: period, results: results, maxBytes: rewind.MaxBytes}
+	return &Service{store: store, period: period, results: results, turn: make(chan struct{}, 1), maxBytes: rewind.MaxBytes}
 }
 
 // Rewind is a period's cards as the caller may see them. A card without enough data is nil.
@@ -242,10 +243,22 @@ func (s *Service) data(ctx context.Context, p rewind.Period, today int64) (*data
 	})
 }
 
+// snapshot runs fn in a snapshot of the store, one at a time: each can take maxBytes. Who waits for their turn has no snapshot
+// open yet, and leaves when ctx ends.
+func (s *Service) snapshot(ctx context.Context, fn func(persistence.RewindTx) error) error {
+	select {
+	case s.turn <- struct{}{}:
+		defer func() { <-s.turn }()
+		return s.store.RewindSnapshot(ctx, fn)
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // history is the account's history, shared by every period.
 func (s *Service) history(ctx context.Context, account int64) (*history, error) {
 	return stats.Cached(ctx, s.results, stats.Key{Op: "rewind-history", Account: account}, func(ctx context.Context) (h *history, err error) {
-		err = s.store.RewindSnapshot(ctx, func(tx persistence.RewindTx) error {
+		err = s.snapshot(ctx, func(tx persistence.RewindTx) error {
 			cat, err := tx.Catalog(ctx, s.maxBytes)
 			if err != nil {
 				return err
@@ -264,20 +277,20 @@ func (s *Service) readHistory(ctx context.Context, tx persistence.RewindTx, cat 
 	}
 	scan := rewind.NewHistoryScan(cat)
 	everything := persistence.StatsRange{AccountID: account, Start: math.MinInt64, End: math.MaxInt64}
-	if err := tx.EachPlay(ctx, everything, s.into(scan)); err != nil {
+	if err := tx.EachPlay(ctx, everything, into(scan, s.maxBytes-cat.Bytes)); err != nil {
 		return nil, err
 	}
 	return &history{History: scan.Result(), gen: gen}, nil
 }
 
-// into adds each listen to a scan, until that takes too much memory.
-func (s *Service) into(scan interface {
+// into adds each listen to a scan, until that takes more than maxBytes of memory.
+func into(scan interface {
 	Add(p rewind.Play)
 	Size() int
-},
+}, maxBytes int,
 ) func(rewind.Play) error {
 	return func(p rewind.Play) error {
-		if scan.Add(p); scan.Size() > s.maxBytes {
+		if scan.Add(p); scan.Size() > maxBytes {
 			return rewind.ErrTooLarge
 		}
 		return nil
@@ -286,7 +299,7 @@ func (s *Service) into(scan interface {
 
 // read reads a span's data from one snapshot, whose generation must be h's (errMoved); without h it reads the history there too.
 func (s *Service) read(ctx context.Context, account int64, sp span, h *history) (d *data, err error) {
-	err = s.store.RewindSnapshot(ctx, func(tx persistence.RewindTx) error {
+	err = s.snapshot(ctx, func(tx persistence.RewindTx) error {
 		cat, err := tx.Catalog(ctx, s.maxBytes)
 		if err != nil {
 			return err
@@ -308,9 +321,12 @@ func (s *Service) read(ctx context.Context, account int64, sp span, h *history) 
 
 // compute makes a span's data from a snapshot and the history of the same generation.
 func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewind.Catalog, account int64, sp span, h *rewind.History) (*data, error) {
+	spare := s.maxBytes - cat.Bytes - h.Size() // memory; what the first scan takes is needed to the end
 	scan := func(kind timeframe.Kind, d days) (*rewind.PeriodScan, error) {
 		scan := rewind.NewPeriodScan(cat, kind)
-		return scan, tx.EachPlay(ctx, d.of(account), s.into(scan))
+		err := tx.EachPlay(ctx, d.of(account), into(scan, spare))
+		spare -= scan.Size()
+		return scan, err
 	}
 	now, err := scan(sp.kind, days{sp.first, sp.last})
 	if err != nil {
