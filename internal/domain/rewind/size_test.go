@@ -36,3 +36,38 @@ func TestScansKnowTheirSize(t *testing.T) {
 	}
 	runtime.KeepAlive(cat)
 }
+
+// The result needs memory of its own, for the best duo, and a period's parts keep their top artists, every equal of the tenth: the
+// scan counts both before they are taken.
+func TestScansCountWhatTheResultNeeds(t *testing.T) {
+	cat := Catalog{Credits: map[int64][]int64{}}
+	many := NewPeriodScan(cat, timeframe.Week)
+	for id := range int64(50_000) { // different credits of the same thousand artists
+		for i := range int64(maxDuoArtists) {
+			cat.Credits[id] = append(cat.Credits[id], (id*7+i*(1+id%5))%1000)
+		}
+		many.Add(Play{At: 1_700_000_000 + id, Track: 1, Credit: id})
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := many.Result(t.Context(), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	if took, size := int(after.TotalAlloc-before.TotalAlloc), many.Size(); took > size { //nolint:gosec // far below 2^63
+		t.Errorf("the duo took %d bytes, the scan said %d for everything", took, size)
+	}
+
+	const artists, years = 1000, 50
+	all := make([]int64, artists)
+	for i := range all {
+		all[i] = int64(i) + 1
+	}
+	equals := NewPeriodScan(Catalog{Credits: map[int64][]int64{1: all}}, timeframe.AllTime)
+	for y := range int64(years) {
+		equals.Add(Play{At: y * 366 * timeframe.SecondsPerDay, Track: 1, Credit: 1})
+	}
+	if size := equals.Size(); size < 8*artists*(years-1) {
+		t.Errorf("%d bytes, without the %d artists of each year", size, artists)
+	}
+}

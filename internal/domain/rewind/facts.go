@@ -2,6 +2,7 @@ package rewind
 
 import (
 	"cmp"
+	"context"
 	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
@@ -90,6 +91,7 @@ const maxDuoArtists = 32
 type share struct {
 	plays, seq int64
 	hidden     bool
+	at         int32 // where duo keeps the artist, from 1
 }
 
 func (a *share) before(b *share) bool {
@@ -122,6 +124,7 @@ type PeriodScan struct {
 	week, bucketEnd             int64 // the current ISO week's Monday; the current bucket's last day
 	session                     Session
 	lastAt                      int64
+	members, inBuckets          int // the artists of the credits that can make pairs, and of the buckets that ended: Size counts them
 }
 
 // NewPeriodScan starts a scan of a period of the kind.
@@ -152,7 +155,9 @@ func (s *PeriodScan) Add(p Play) {
 	f.Hours[(p.At-day*timeframe.SecondsPerDay)/3600]++
 	s.addToSession(p)
 
-	s.count(s.credits, p.Credit, nil)
+	if c := s.count(s.credits, p.Credit, nil); c.plays == 1 && len(s.cat.Credits[p.Credit]) <= maxDuoArtists {
+		s.members += len(s.cat.Credits[p.Credit])
+	}
 	track := s.count(s.tracks, p.Track, s.cat.HiddenTracks)
 	if !track.hidden {
 		t, ok := s.weekTracks[p.Track]
@@ -256,6 +261,7 @@ func (s *PeriodScan) endBucket() {
 		slices.SortFunc(equals, func(x, y int64) int { return cmp.Compare(s.bucketArtists[x].seq, s.bucketArtists[y].seq) })
 		b.Artists = append(b.Artists, equals...)
 	}
+	s.inBuckets += cap(b.Artists)
 	clear(s.bucketArtists)
 	clear(s.bucketTracks)
 }
@@ -342,8 +348,8 @@ func (s *PeriodScan) Leading(ids []int64, n int) []Standing {
 }
 
 // Result is the facts of the listens added. news are the artists first heard in the period, top the period's top artists.
-// The scan is over then.
-func (s *PeriodScan) Result(news []First, top []int64) *Facts {
+// The scan is over then. It ends early only with its context.
+func (s *PeriodScan) Result(ctx context.Context, news []First, top []int64) (*Facts, error) {
 	s.endBucket()
 	s.endSession()
 	f := s.f
@@ -356,7 +362,10 @@ func (s *PeriodScan) Result(news []First, top []int64) *Facts {
 			}
 		}
 	}
-	f.Duo = s.duo()
+	var err error
+	if f.Duo, err = s.duo(ctx); err != nil {
+		return nil, err
+	}
 	albums := map[int64]*share{}
 	for id, n := range s.perAlbum {
 		if n >= deepDive {
@@ -378,7 +387,7 @@ func (s *PeriodScan) Result(news []First, top []int64) *Facts {
 			f.TopPlays += c.plays
 		}
 	}
-	return &f
+	return &f, nil
 }
 
 func counts(all map[int64]*share) (c Counts) {
@@ -392,43 +401,95 @@ func counts(all map[int64]*share) (c Counts) {
 }
 
 // duo counts the pairs of one artist after the other, so that never all of them are in memory: there can be hundreds per credit.
-func (s *PeriodScan) duo() Duo {
+// The artists that can be a duo (shown ones with enough plays) are numbered, and lists of those numbers say who is in which credit:
+// the work is that of the pairs there are, the memory what Size counts for it.
+func (s *PeriodScan) duo(ctx context.Context) (best Duo, err error) {
 	type credit struct {
-		*share
-		artists []int64
+		plays, seq int64
+		end        int // of its artists in members
 	}
-	of := map[int64][]credit{} // the credits of each artist that make pairs
+	var ids []int64 // of each numbered artist
+	credits := make([]credit, 0, len(s.credits))
+	members := make([]int32, 0, s.members)
 	for id, c := range s.credits {
-		if artists := s.pairing(id); len(artists) > 1 {
-			for _, a := range artists {
-				of[a] = append(of[a], credit{c, artists})
+		artists := s.cat.Credits[id]
+		if len(artists) > maxDuoArtists {
+			continue
+		}
+		from := len(members)
+		for _, a := range artists {
+			e := s.artists[a]
+			if e.hidden || e.plays < duoPlays {
+				continue
 			}
+			if e.at == 0 {
+				ids = append(ids, a)
+				e.at = int32(len(ids)) //nolint:gosec // MaxBytes allows far fewer artists
+			}
+			members = append(members, e.at-1)
+		}
+		if len(members)-from < 2 {
+			members = members[:from]
+			continue
+		}
+		credits = append(credits, credit{c.plays, c.seq, len(members)})
+	}
+	of := func(c int32) []int32 {
+		if c == 0 {
+			return members[:credits[0].end]
+		}
+		return members[credits[c-1].end:credits[c].end]
+	}
+	// The credits of artist a are in[ends[a-1]:ends[a]].
+	ends := make([]int, len(ids))
+	for _, a := range members {
+		ends[a]++
+	}
+	for a := 1; a < len(ends); a++ {
+		ends[a] += ends[a-1]
+	}
+	in := make([]int32, len(members))
+	for c := int32(len(credits)) - 1; c >= 0; c-- { //nolint:gosec // as above
+		for _, a := range of(c) {
+			ends[a]--
+			in[ends[a]] = c
 		}
 	}
-	var best Duo
+
 	var with share
-	pairs := map[int64]share{} // of an artist and each one with a higher id
-	for one, credits := range of {
-		clear(pairs)
-		for _, c := range credits {
-			for _, other := range c.artists {
+	pairs := make([]share, len(ids))   // of an artist and each one with a higher number
+	var others []int32                 // those it has
+	for one := range int32(len(ids)) { //nolint:gosec // as above
+		to := len(in)
+		if int(one)+1 < len(ends) {
+			to = ends[one+1]
+		}
+		for i, c := range in[ends[one]:to] {
+			if i%1024 == 0 && ctx.Err() != nil {
+				return Duo{}, ctx.Err()
+			}
+			for _, other := range of(c) {
 				if other <= one {
 					continue
 				}
-				p, ok := pairs[other]
-				if !ok || c.seq < p.seq {
-					p.seq = c.seq
+				p := &pairs[other]
+				if p.plays == 0 {
+					others = append(others, other)
 				}
-				p.plays += c.plays
-				pairs[other] = p
+				if p.plays == 0 || credits[c].seq < p.seq {
+					p.seq = credits[c].seq
+				}
+				p.plays += credits[c].plays
 			}
 		}
-		for other, p := range pairs {
+		for _, other := range others {
+			p := pairs[other]
+			pairs[other] = share{}
 			if p.plays < duoPlays {
 				continue
 			}
 			// Several pairs of one credit are equals too: then their artists' own order decides.
-			a, b := one, other
+			a, b := ids[one], ids[other]
 			if s.artists[b].seq < s.artists[a].seq {
 				a, b = b, a
 			}
@@ -437,20 +498,7 @@ func (s *PeriodScan) duo() Duo {
 				best, with = Duo{A: a, B: b, Plays: p.plays}, p
 			}
 		}
+		others = others[:0]
 	}
-	return best
-}
-
-// pairing are a credit's artists that can be a duo: shown ones with enough plays; none of a compilation's list.
-func (s *PeriodScan) pairing(credit int64) (out []int64) {
-	artists := s.cat.Credits[credit]
-	if len(artists) > maxDuoArtists {
-		return nil
-	}
-	for _, a := range artists {
-		if !has(s.cat.HiddenArtists, a) && s.artists[a].plays >= duoPlays {
-			out = append(out, a)
-		}
-	}
-	return out
+	return best, nil
 }

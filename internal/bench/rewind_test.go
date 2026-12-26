@@ -69,8 +69,8 @@ func benchRewind(t *testing.T, store *sqlite.Store, account int64, enforce bool)
 			if err := tx.EachPlay(t.Context(), r, func(p rewind.Play) error { scan.Add(p); return nil }); err != nil {
 				return err
 			}
-			f = scan.Result(h.Artists, nil)
-			return nil
+			f, err = scan.Result(t.Context(), h.Artists, nil)
+			return err
 		})
 		return f, err
 	}

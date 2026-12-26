@@ -2,6 +2,8 @@ package rewind
 
 import (
 	"cmp"
+	"context"
+	"errors"
 	"math/rand/v2"
 	"reflect"
 	"runtime"
@@ -17,7 +19,11 @@ func facts(cat Catalog, kind timeframe.Kind, plays []Play, news []First, top []i
 	for _, p := range plays {
 		s.Add(p)
 	}
-	return s.Result(news, top)
+	f, err := s.Result(context.Background(), news, top)
+	if err != nil {
+		panic(err)
+	}
+	return f
 }
 
 func TestFactsAreEmptyWithoutListens(t *testing.T) {
@@ -413,13 +419,55 @@ func TestDuoOfManyPairs(t *testing.T) {
 	}
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	got := scan.Result(nil, nil).Duo
+	facts, err := scan.Result(t.Context(), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := facts.Duo
 	runtime.ReadMemStats(&after)
 	if got != (Duo{A: artists, B: artists + 1, Plays: credits / 100}) {
 		t.Errorf("the duo is %+v", got)
 	}
 	if mib := (after.TotalAlloc - before.TotalAlloc) >> 20; mib > 32 {
 		t.Errorf("%d million pairs took %d MiB", credits*maxDuoArtists*(maxDuoArtists-1)/2/1_000_000, mib)
+	}
+}
+
+// An artist credited with very many others costs what its own pairs cost, not that again for every artist after it.
+func TestDuoOfAnArtistWithManyPartners(t *testing.T) {
+	const credits = 200_000 / (maxDuoArtists - 1)
+	cat := Catalog{Credits: map[int64][]int64{}}
+	scan := NewPeriodScan(cat, timeframe.Week)
+	for id := range int64(credits) {
+		cat.Credits[id] = []int64{1}
+		for i := range int64(maxDuoArtists - 1) {
+			cat.Credits[id] = append(cat.Credits[id], 2+id*(maxDuoArtists-1)+i)
+		}
+		for i := range int64(duoPlays) {
+			scan.Add(Play{At: 1_700_000_000 + id*duoPlays + i, Track: 1, Credit: id})
+		}
+	}
+	start := time.Now()
+	f, err := scan.Result(t.Context(), nil, nil)
+	if err != nil || f.Duo != (Duo{A: 1, B: 2, Plays: duoPlays}) {
+		t.Errorf("%+v, %v", f, err)
+	}
+	if took := time.Since(start); took > 8*time.Second { // 12 s without the race detector when each artist paid for the largest
+		t.Errorf("took %s", took)
+	}
+}
+
+// Nobody waits for the result any more: the work ends too.
+func TestResultEndsWithItsContext(t *testing.T) {
+	cat := Catalog{Credits: map[int64][]int64{1: {1, 2}}}
+	scan := NewPeriodScan(cat, timeframe.Week)
+	for _, p := range repeat(Play{Track: 1, Credit: 1}, duoPlays) {
+		scan.Add(p)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if f, err := scan.Result(ctx, nil, nil); f != nil || !errors.Is(err, context.Canceled) {
+		t.Errorf("%+v, %v", f, err)
 	}
 }
 

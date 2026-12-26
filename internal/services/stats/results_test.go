@@ -49,7 +49,11 @@ func TestCacheSizeOfRewind(t *testing.T) {
 			for _, p := range plays {
 				s.Add(p)
 			}
-			return s.Result(nil, nil)
+			f, err := s.Result(t.Context(), nil, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return f
 		},
 	} {
 		before := live()
