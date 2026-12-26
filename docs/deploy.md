@@ -440,6 +440,28 @@ same data, sessions included.
 docker run --rm -v cassetta-data:/data busybox rm /data/before-restore.db
 ```
 
+## Starting over with an empty database
+
+For example to use Cassetta with another ListenBrainz user. The listens and all settings start from nothing; the admin password stays, because it is in `cassetta.env`.
+The old database stays on the volume until you delete it.
+
+1. [Download a backup](#backups), if you may want the data again.
+2. Stop Cassetta: `docker stop cassetta`.
+3. Move the database aside. Go on only if the last line says `moved aside`:
+
+   ```bash
+   docker run --rm -v cassetta-data:/data busybox sh -c '
+     old=/data/cassetta-old-$(date +%Y%m%d-%H%M%S)
+     mkdir "$old" && mv /data/cassetta.db* "$old/" && echo "moved aside"'
+   ```
+
+4. Start Cassetta again: `docker start cassetta`. It makes an empty database. Sign in, and the setup page asks for the username.
+5. Once you don't need the old database any more, delete it, and `before-restore.db` too if there is one. Both hold all your listens:
+
+   ```bash
+   docker run --rm -v cassetta-data:/data busybox sh -c 'rm -rf /data/cassetta-old-* /data/before-restore.db'
+   ```
+
 ## Upgrading
 
 A new version may change the database's schema. It does so by itself when it starts, and there is no way back other than
