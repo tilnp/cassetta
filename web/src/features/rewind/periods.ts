@@ -97,6 +97,17 @@ export function periodRange(p: Period): string | null {
   return month(from) === month(to) ? `${start} – ${end}` : `${start} ${month(from)} – ${end}`;
 }
 
+// weeksByMonth are an ISO year's weeks, each under the month of its Thursday (0 is January).
+export function weeksByMonth(year: string): Period[][] {
+  const months: Period[][] = MONTHS.map(() => []);
+  let week = periodOf("week", `${year}-01-04`); // always in week 1
+  while (week.first && week.last && week.address.startsWith(year)) {
+    months[Number(thursday(week.first).slice(5, 7)) - 1]?.push(week);
+    week = periodOf("week", plus(week.last, 1));
+  }
+  return months;
+}
+
 // Addresses of one kind sort as their periods do: every number has a fixed width.
 
 const offerOf = (kind: RewindKind, offers: readonly Offer[]) => offers.find((o) => o.kind === kind);
