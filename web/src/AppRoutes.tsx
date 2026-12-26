@@ -8,6 +8,7 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { RequireAdmin } from "./features/auth/RequireAdmin";
 import { NotFoundPage } from "./features/errors/NotFoundPage";
 import { HomePage } from "./features/home/HomePage";
+import { RewindLanding, RewindPage } from "./features/rewind/RewindPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SetupGate } from "./features/setup/SetupGate";
 import { SetupPage } from "./features/setup/SetupPage";
@@ -36,6 +37,8 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="rewind" element={<RewindLanding />} />
+        <Route path="rewind/:period" element={<RewindPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route
           path="setup"

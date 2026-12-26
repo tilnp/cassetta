@@ -84,6 +84,51 @@ export function useViewer(over: Partial<Schemas["Viewer"]> = {}) {
   server.use(http.get("/api/viewer", () => HttpResponse.json(viewer(over))));
 }
 
+// rewindOffers are what the admin may open in Rewind on the viewer's day, 13 December 2026, with listens since April 2024 but
+// for 2025's March, May and week 14.
+export function rewindOffers(): Schemas["RewindOffer"][] {
+  const months = ["2026-11", "2026-10", "2026-01", "2025-12", "2025-04", "2025-02", "2024-04"];
+  const weeks = ["2026-W49", "2026-W48", "2026-W01", "2025-W13", "2025-W01", "2024-W14"];
+  return [
+    { kind: "all-time", from: "all", to: "all", preview: false, heard: ["all"], upcoming: null },
+    {
+      kind: "year",
+      from: "2024",
+      to: "2025",
+      preview: false,
+      heard: ["2025", "2024"],
+      upcoming: { address: "2026", availableOn: "2026-12-25" },
+    },
+    {
+      kind: "month",
+      from: "2024-04",
+      to: "2026-11",
+      preview: false,
+      heard: months,
+      upcoming: { address: "2026-12", availableOn: "2027-01-01" },
+    },
+    {
+      kind: "week",
+      from: "2024-W14",
+      to: "2026-W49",
+      preview: false,
+      heard: weeks,
+      upcoming: { address: "2026-W50", availableOn: "2026-12-14" },
+    },
+  ];
+}
+
+// useRewindPeriods answers GET /api/rewind with those of the kinds given, all by default, each changed by over.
+export function useRewindPeriods(
+  kinds?: Schemas["RewindKind"][],
+  over: Partial<Record<Schemas["RewindKind"], Partial<Schemas["RewindOffer"]>>> = {},
+) {
+  const offers = rewindOffers()
+    .filter((o) => !kinds || kinds.includes(o.kind))
+    .map((o) => ({ ...o, ...over[o.kind] }));
+  server.use(http.get("/api/rewind", () => HttpResponse.json({ kinds: offers })));
+}
+
 export function useTotals(over: Partial<Schemas["Totals"]> = {}) {
   server.use(http.get("/api/stats/totals", () => HttpResponse.json(totals(over))));
 }
