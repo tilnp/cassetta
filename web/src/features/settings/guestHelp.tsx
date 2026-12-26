@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 
 import type { Schemas } from "../../api/client";
 import { HelpButton } from "../../components/HelpButton";
+import { Heatmap } from "../home/Heatmap";
 import { Breakdown } from "../rewind/cards/Breakdown";
 import { Clock, Weekdays } from "../rewind/cards/Habits";
 import { TopDays } from "../rewind/cards/TopDays";
@@ -105,6 +106,84 @@ export function ListeningHabitsHelp() {
           }}
         />
       </Example>
+    </HelpButton>
+  );
+}
+
+const TODAY = "2025-12-28";
+
+// The plays of a bit more than a year, today first: scattered like real ones, and the same every time.
+function activity(): Schemas["Heatmap"]["days"] {
+  let x = 9; // gives a current streak of 5 days
+  return Array.from({ length: 371 }, (_, i) => {
+    x = (x * 48271) % 2147483647;
+    const plays = x % 100 < 14 ? 0 : x % 100;
+    const date = new Date(Date.parse(TODAY) - i * 86_400_000).toISOString().slice(0, 10);
+    return { date, plays, durationMs: plays * 210_000 };
+  });
+}
+
+const DAYS = activity();
+
+export function HeatmapHelp() {
+  return (
+    <HelpButton about="Activity heatmap">
+      <Text>
+        <p>
+          Guests see a square for every day on the overview, its colour stronger the more you
+          played, and can read how often you played on each day. They also read when your longest
+          streak was.
+        </p>
+        <p>Without it, they see neither, only how many days your streaks are.</p>
+      </Text>
+      <Example>
+        <Heatmap
+          days={DAYS}
+          today={TODAY}
+          current={{ days: 5, first: "2025-12-24", last: TODAY }}
+        />
+      </Example>
+    </HelpButton>
+  );
+}
+
+export function ShowMoreHelp() {
+  return (
+    <HelpButton about="Show more (top 25)">
+      <Text>
+        <p>
+          The overview shows the first 5 artists and albums and the first 10 tracks. With this on,
+          guests get the button &quot;Show more&quot; on each list, which opens its top 25.
+        </p>
+        <p>
+          Without it, there is no button, and Cassetta&apos;s API gives guests at most 10 entries
+          per list too.
+        </p>
+        <p>In Rewind, it raises the cover wall to 18 covers instead of 9.</p>
+      </Text>
+    </HelpButton>
+  );
+}
+
+export function CalendarHelp() {
+  return (
+    <HelpButton about="Overview: calendar periods">
+      <Text>
+        <p>
+          A calendar period is a fixed one: the year 2025, March 2025, a week from Monday to Sunday
+          or a single day. The periods of the overview move with today instead, such as the last 30
+          days.
+        </p>
+        <p>
+          Guests see no difference on the pages. This decides what Cassetta&apos;s API answers when
+          someone who isn&apos;t signed in asks it for the statistics of such a period, however far
+          back.
+        </p>
+        <p>
+          If nobody needs that, you can turn all of them off. What guests may open in Rewind has its
+          own settings, below.
+        </p>
+      </Text>
     </HelpButton>
   );
 }

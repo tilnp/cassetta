@@ -7,6 +7,7 @@ import { useSaveGuestAccess } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
 import { TIMEFRAME_KINDS, type TimeframeKind } from "../../timeframes";
+import { CalendarHelp, HeatmapHelp, ShowMoreHelp } from "./guestHelp";
 import { draftOf, rewindOf } from "./guestRewind";
 import { GuestRewindFields } from "./GuestRewindFields";
 
@@ -112,6 +113,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
         <Periods
           id="guest-calendar"
           legend="Overview: calendar periods"
+          help={<CalendarHelp />}
           hint="Any calendar year, month, week or day, however far back: how far guests may go back in Rewind doesn't apply here. The overview has no control for these periods, but Cassetta's API answers them."
           choices={CALENDAR}
           chosen={chosen}
@@ -134,6 +136,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
           <legend className="mb-2 text-sm font-medium">Revealing details</legend>
           <CheckboxField
             label="Activity heatmap"
+            help={<HeatmapHelp />}
             hint="Shows plays per day, so it reveals daily listening habits."
             checked={heatmap}
             disabled={!settings}
@@ -144,6 +147,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
           />
           <CheckboxField
             label="Show more (top 25)"
+            help={<ShowMoreHelp />}
             hint="Without it a guest sees at most 10 entries per top list."
             checked={showMore}
             disabled={!settings}
@@ -167,10 +171,11 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
   );
 }
 
-// Periods is a group of period checkboxes under its legend and hint.
+// Periods is a group of period checkboxes under its legend, with a help button if it has one, and its hint.
 function Periods({
   id,
   legend,
+  help,
   hint,
   choices,
   chosen,
@@ -180,6 +185,7 @@ function Periods({
 }: {
   id: string;
   legend: string;
+  help?: ReactNode;
   hint: string;
   choices: readonly Choice[];
   chosen: Set<TimeframeKind>;
@@ -188,8 +194,18 @@ function Periods({
   children?: ReactNode;
 }) {
   return (
-    <fieldset className="flex flex-col gap-1" aria-describedby={`${id}-hint`}>
-      <legend className="text-sm font-medium">{legend}</legend>
+    // Named by the legend's text alone, without the help button's.
+    <fieldset
+      className="flex flex-col gap-1"
+      aria-labelledby={`${id}-legend`}
+      aria-describedby={`${id}-hint`}
+    >
+      <legend className="text-sm font-medium">
+        <span className="flex items-center gap-1">
+          <span id={`${id}-legend`}>{legend}</span>
+          {help}
+        </span>
+      </legend>
       <p id={`${id}-hint`} className="text-muted mb-2 text-[0.8125rem]">
         {hint}
       </p>
