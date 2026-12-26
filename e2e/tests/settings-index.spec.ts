@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import { adminPassword } from "../playwright.config";
+import { LAYOUT, test } from "./fixtures";
 import { signIn } from "./helpers";
 
 // docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them; a page
@@ -68,7 +69,7 @@ test("an old link lands on its page", async ({ page }) => {
 });
 
 for (const section of PAGES) {
-  test(`the ${section} page scrolls only by its own content`, async ({ page }) => {
+  test(`the ${section} page scrolls only by its own content`, LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.goto(`/settings/${section}`);
     await expect(
@@ -80,7 +81,7 @@ for (const section of PAGES) {
   });
 }
 
-test("a short page doesn't scroll", async ({ page }) => {
+test("a short page doesn't scroll", LAYOUT, async ({ page }) => {
   await signIn(page);
   for (const section of ["appearance", "schedule", "account", "info"]) {
     await page.goto(`/settings/${section}`);
@@ -140,7 +141,7 @@ function tabRoom(page: Page): Promise<Record<string, "in" | "part" | "out">> {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("a tab partly out of the row is fully in it once chosen", async ({ page }) => {
+  test("a tab partly out of the row is fully in it once chosen", LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.goto("/settings/appearance");
     const index = page.getByRole("navigation", { name: "Settings sections" });
@@ -165,7 +166,7 @@ test.describe("on a phone", () => {
     await expect.poll(async () => (await tabRoom(page))[partly]).toBe("in");
   });
 
-  test("a page opened by its address shows its tab in the row", async ({ page }) => {
+  test("a page opened by its address shows its tab in the row", LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.goto("/settings/info");
     await expect(page.getByRole("region", { name: "Info" })).toBeVisible();

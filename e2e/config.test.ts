@@ -53,13 +53,20 @@ test("the e2e servers get only the config's own CASSETTA_ variables", () => {
   }
 });
 
-// projectBrowsers loads the config with E2E_BROWSER set (undefined: unset) and gives each project's name and browser.
-function projectBrowsers(browser: string | undefined): { name: string; browser: string }[] {
+interface Project {
+  name: string;
+  browser: string;
+  wideFont: boolean;
+}
+
+// projectBrowsers loads the config with E2E_BROWSER set (undefined: unset) and gives each project's name, browser and font.
+function projectBrowsers(browser: string | undefined): Project[] {
   const script = `
     const { default: config } = await import("./playwright.config.ts");
     console.log(JSON.stringify(config.projects.map((p) => ({
       name: p.name,
       browser: p.use?.browserName ?? p.use?.defaultBrowserType,
+      wideFont: p.use?.wideFont ?? false,
     }))));
   `;
   const env: NodeJS.ProcessEnv = {
@@ -78,7 +85,7 @@ function projectBrowsers(browser: string | undefined): { name: string; browser: 
     stdio: ["ignore", "pipe", "pipe"],
     env,
   });
-  return JSON.parse(out) as { name: string; browser: string }[];
+  return JSON.parse(out) as Project[];
 }
 
 test("E2E_BROWSER picks the browser of every project, Chromium by default", () => {
@@ -91,10 +98,13 @@ test("E2E_BROWSER picks the browser of every project, Chromium by default", () =
   ] as const) {
     assert.deepEqual(
       projectBrowsers(value),
-      ["first-run", "import", "guest-access", "covers", want, "backup"].map((name) => ({
-        name,
-        browser: want,
-      })),
+      ["first-run", "import", "guest-access", "covers", want, `${want}-wide-font`, "backup"].map(
+        (name) => ({
+          name,
+          browser: want,
+          wideFont: name.endsWith("-wide-font"),
+        }),
+      ),
       `E2E_BROWSER=${String(value)}`,
     );
   }

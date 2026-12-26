@@ -1,6 +1,15 @@
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
-import { expectSameGeometry, geometry, signIn, skeletonGeometry, type Box } from "./helpers";
+import { cutOff } from "./cut";
+import { LAYOUT, test } from "./fixtures";
+import {
+  expectSameGeometry,
+  geometry,
+  settled,
+  signIn,
+  skeletonGeometry,
+  type Box,
+} from "./helpers";
 import { contrast, decodePng, luminance } from "./png";
 
 // The overview with the keyboard alone (docs/design.md): the picker, the heatmap, "Show more". The imported export
@@ -44,45 +53,47 @@ for (const viewport of [
   { width: 1920, height: 930 },
   { width: 2560, height: 1300 },
 ]) {
-  test(`the custom range is beside the picker at ${String(viewport.width)} px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await signIn(page);
-    await page.goto("/?timeframe=all-time");
-    await expect(picker(page).getByRole("link", { name: "All" })).toBeVisible();
-    const without = await page.locator("[data-geometry='picker']").boundingBox();
-    await page.goto("/?timeframe=custom&from=2023-11-01&to=2023-11-30");
-    const from = page.getByLabel("From", { exact: true });
-    await expect(from).toHaveValue("2023-11-01");
-    const box = async (l: Locator) => {
-      const b = await l.boundingBox();
-      if (!b) throw new Error("not shown");
-      return b;
-    };
-    const nav = await box(picker(page));
-    const centre = (b: Box) => b.y + b.height / 2;
-    for (const control of [
-      from,
-      page.getByLabel("To", { exact: true }),
-      page.getByRole("button", { name: "Apply" }),
-    ]) {
-      const b = await box(control);
-      expect(Math.abs(centre(b) - centre(nav))).toBeLessThanOrEqual(1);
-      expect(b.x).toBeGreaterThan(nav.x + nav.width);
-    }
-    const label = await box(page.getByText("From", { exact: true }));
-    expect(label.x).toBeGreaterThan(nav.x + nav.width);
-    const withCustom = await box(page.locator("[data-geometry='picker']"));
-    expect(Math.abs(withCustom.height - (without?.height ?? NaN))).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(withCustom.y - (without?.y ?? NaN))).toBeLessThanOrEqual(0.5);
-  });
+  test(
+    `the custom range is beside the picker at ${String(viewport.width)} px`,
+    LAYOUT,
+    async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await signIn(page);
+      await page.goto("/?timeframe=all-time");
+      await expect(picker(page).getByRole("link", { name: "All" })).toBeVisible();
+      const without = await page.locator("[data-geometry='picker']").boundingBox();
+      await page.goto("/?timeframe=custom&from=2023-11-01&to=2023-11-30");
+      const from = page.getByLabel("From", { exact: true });
+      await expect(from).toHaveValue("2023-11-01");
+      const box = async (l: Locator) => {
+        const b = await l.boundingBox();
+        if (!b) throw new Error("not shown");
+        return b;
+      };
+      const nav = await box(picker(page));
+      const centre = (b: Box) => b.y + b.height / 2;
+      for (const control of [
+        from,
+        page.getByLabel("To", { exact: true }),
+        page.getByRole("button", { name: "Apply" }),
+      ]) {
+        const b = await box(control);
+        expect(Math.abs(centre(b) - centre(nav))).toBeLessThanOrEqual(1);
+        expect(b.x).toBeGreaterThan(nav.x + nav.width);
+      }
+      const label = await box(page.getByText("From", { exact: true }));
+      expect(label.x).toBeGreaterThan(nav.x + nav.width);
+      const withCustom = await box(page.locator("[data-geometry='picker']"));
+      expect(Math.abs(withCustom.height - (without?.height ?? NaN))).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(withCustom.y - (without?.y ?? NaN))).toBeLessThanOrEqual(0.5);
+    },
+  );
 }
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("the custom range wraps under the picker, never sideways", async ({ page }) => {
+  test("the custom range wraps under the picker, never sideways", LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.goto("/?timeframe=custom&from=2023-11-01&to=2023-11-30");
     const from = page.getByLabel("From", { exact: true });
@@ -100,7 +111,7 @@ test.describe("on a phone", () => {
     );
   });
 
-  test("the picker's six segments share the width, all visible", async ({ page }) => {
+  test("the picker's six segments share the width, all visible", LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.goto("/?timeframe=all-time");
     const links = picker(page).getByRole("link");
@@ -120,7 +131,7 @@ test.describe("on a phone", () => {
 test.describe("on a phone, with long names", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("a streak's dates wrap inside their column", async ({ page }) => {
+  test("a streak's dates wrap inside their column", LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.route(/\/api\/stats\/streaks\?/, (route) =>
       route.fulfill({
@@ -146,7 +157,7 @@ test.describe("on a phone, with long names", () => {
     expect(fits).toBe(true);
   });
 
-  test("a long name is cut short, the page never scrolls sideways", async ({ page }) => {
+  test("a long name is cut short, the page never scrolls sideways", LAYOUT, async ({ page }) => {
     await signIn(page);
     const long = "Hard To Imagine The Neighbourhood Ever Changing, The Deluxe Anniversary Edition";
     await page.route(/\/api\/stats\/top-artists\?/, (route) =>
@@ -180,7 +191,7 @@ for (const viewport of [
 
     // docs/design.md (Heatmap): as many weeks as fit, never a sideways scroll; the block of labels and grid centred
     // (equal margins), the footer aligned with it.
-    test("the heatmap fits its card, centred, its footer aligned", async ({ page }) => {
+    test("the heatmap fits its card, centred, its footer aligned", LAYOUT, async ({ page }) => {
       await signIn(page);
       await page.goto("/?timeframe=all-time");
       const grid = page.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ });
@@ -221,7 +232,7 @@ test.describe("on a 1920 × 930 desktop", () => {
   test.use({ viewport: { width: 1920, height: 930 } });
 
   // docs/design.md (Home): content 1,336 px; the top row's stats 2 : heatmap 3 with a 32 px gap.
-  test("the top row is stats 2 : heatmap 3", async ({ page }) => {
+  test("the top row is stats 2 : heatmap 3", LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.goto("/?timeframe=all-time");
     await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
@@ -236,33 +247,35 @@ test.describe("on a 1920 × 930 desktop", () => {
 
   // docs/design.md (Lead entry, owner 2026-12-15): the artists' and albums' #1 is a square as wide as its column, and
   // in the dialog every list's #1 too, a short list's included.
-  test("the lead art is a square as wide as its column, on the overview and in the dialog", async ({
-    page,
-  }) => {
-    await signIn(page);
-    let artists = fakeArtists;
-    await page.route(/\/api\/stats\/top-artists\?/, (route) => artists(route));
-    await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
-    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
-    await page.goto("/?timeframe=all-time");
-    const card = page.getByRole("region", { name: "Top artists" });
-    await expect(card.getByRole("listitem")).toHaveCount(5);
-    expectFullWidthSquare(await leadArt(card));
-    expectFullWidthSquare(await leadArt(page.getByRole("region", { name: "Top albums" })));
+  test(
+    "the lead art is a square as wide as its column, on the overview and in the dialog",
+    LAYOUT,
+    async ({ page }) => {
+      await signIn(page);
+      let artists = fakeArtists;
+      await page.route(/\/api\/stats\/top-artists\?/, (route) => artists(route));
+      await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
+      await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+      await page.goto("/?timeframe=all-time");
+      const card = page.getByRole("region", { name: "Top artists" });
+      await expect(card.getByRole("listitem")).toHaveCount(5);
+      expectFullWidthSquare(await leadArt(card));
+      expectFullWidthSquare(await leadArt(page.getByRole("region", { name: "Top albums" })));
 
-    for (const kind of ["artists", "albums", "tracks"]) {
-      await page.goto(`/?timeframe=all-time&top=${kind}`);
-      const dialog = page.getByRole("dialog");
-      await expect(dialog.getByRole("listitem")).toHaveCount(25);
-      expectFullWidthSquare(await leadArt(dialog));
-    }
+      for (const kind of ["artists", "albums", "tracks"]) {
+        await page.goto(`/?timeframe=all-time&top=${kind}`);
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByRole("listitem")).toHaveCount(25);
+        expectFullWidthSquare(await leadArt(dialog));
+      }
 
-    artists = artistsOf(3);
-    await page.goto("/?timeframe=all-time&top=artists");
-    const short = page.getByRole("dialog");
-    await expect(short.getByRole("listitem")).toHaveCount(3);
-    expectFullWidthSquare(await leadArt(short));
-  });
+      artists = artistsOf(3);
+      await page.goto("/?timeframe=all-time&top=artists");
+      const short = page.getByRole("dialog");
+      await expect(short.getByRole("listitem")).toHaveCount(3);
+      expectFullWidthSquare(await leadArt(short));
+    },
+  );
 
   // docs/design.md (Lead entry, layout A): the text over the art keeps 4.5 : 1, measured over a white cover, on the
   // overview (artists, albums with their artist) and in the dialog (the tracks' credit), in both themes.
@@ -350,31 +363,35 @@ for (const viewport of DESKTOPS) {
     // little (owner, 2026-12-15: accepted).
     for (const admin of [true, false]) {
       for (const heatmap of [true, false]) {
-        test(`the overview fits ${size}: ${admin ? "the admin" : "a guest"}, ${
-          heatmap ? "with" : "without"
-        } the heatmap`, async ({ page }) => {
-          if (admin) await signIn(page);
-          if (!heatmap) await withoutHeatmap(page);
-          await fullLists(page);
-          await page.goto("/?timeframe=all-time");
-          await expectFullLists(page);
-          await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
-          if (heatmap)
-            await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
-          const height = await overviewHeight(page);
-          const pinned = HEIGHT[viewport.width]?.[heatmap ? "heatmap" : "none"] ?? NaN;
-          expect(Math.abs(height - pinned), `height ${String(height)}`).toBeLessThanOrEqual(1);
-          const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
-          if (pinned <= viewport.height) expect(scroll).toBe(viewport.height);
-          else expect(Math.abs(scroll - height)).toBeLessThanOrEqual(1);
-        });
+        test(
+          `the overview fits ${size}: ${admin ? "the admin" : "a guest"}, ${
+            heatmap ? "with" : "without"
+          } the heatmap`,
+          LAYOUT,
+          async ({ page }) => {
+            if (admin) await signIn(page);
+            if (!heatmap) await withoutHeatmap(page);
+            await fullLists(page);
+            await page.goto("/?timeframe=all-time");
+            await expectFullLists(page);
+            await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
+            if (heatmap)
+              await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
+            const height = await overviewHeight(page);
+            const pinned = HEIGHT[viewport.width]?.[heatmap ? "heatmap" : "none"] ?? NaN;
+            expect(Math.abs(height - pinned), `height ${String(height)}`).toBeLessThanOrEqual(1);
+            const scroll = await page.evaluate(() => document.documentElement.scrollHeight);
+            if (pinned <= viewport.height) expect(scroll).toBe(viewport.height);
+            else expect(Math.abs(scroll - height)).toBeLessThanOrEqual(1);
+          },
+        );
       }
     }
 
     // docs/design.md (Home, Top lists): the reference's 1 : 1 : 1.3 of the lists' width (24 px gaps), the artists'
     // and albums' rows 48 px; the tracks' rows a tenth of the lead's art (its column less the card's padding and
     // borders), the 8 px under it and four rows, so the three lists end level, at their cards' padding.
-    test(`the three top lists end level at ${size}`, async ({ page }) => {
+    test(`the three top lists end level at ${size}`, LAYOUT, async ({ page }) => {
       await signIn(page);
       await fullLists(page);
       await page.goto("/?timeframe=all-time");
@@ -419,59 +436,66 @@ const CONTENT: Record<number, number> = { 1920: 1400, 2560: 1480 };
 // centred beside it with wide margins, and every part of the overview inside main's content box.
 for (const viewport of DESKTOPS) {
   const size = `${String(viewport.width)} × ${String(viewport.height)}`;
-  test(`at ${size} the content is ${String(CONTENT[viewport.width])} px, the rail 64 px, every part inside`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(viewport);
-    await signIn(page);
-    await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
-    await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
-    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
-    await page.goto("/?timeframe=all-time");
-    await expect(
-      page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
-    ).toHaveCount(10);
-    await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
+  test(
+    `at ${size} the content is ${String(CONTENT[viewport.width])} px, the rail 64 px, every part inside`,
+    LAYOUT,
+    async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await signIn(page);
+      await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
+      await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
+      await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+      await page.goto("/?timeframe=all-time");
+      await expect(
+        page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
+      ).toHaveCount(10);
+      await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
 
-    const rail = await page.getByRole("navigation", { name: "Main" }).boundingBox();
-    expect(rail?.width).toBe(64);
-    expect((await page.getByRole("banner").boundingBox())?.width).toBe(64);
-    // The type is the browser's default size.
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
-      "16px",
-    );
+      const rail = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+      expect(rail?.width).toBe(64);
+      expect((await page.getByRole("banner").boundingBox())?.width).toBe(64);
+      // The type is the browser's default size.
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+        "16px",
+      );
 
-    const main = await page.evaluate(() => {
-      const el = document.querySelector("main");
-      if (!el) throw new Error("no main");
-      const r = el.getBoundingClientRect();
-      const pad = parseFloat(getComputedStyle(el).paddingLeft);
-      return { left: r.left, right: r.right, width: r.width, inner: [r.left + pad, r.right - pad] };
-    });
-    expect(main.width).toBeCloseTo(CONTENT[viewport.width] ?? NaN, 0);
-    // Centred in the space beside the rail.
-    expect(Math.abs(main.left - 64 - (viewport.width - main.right))).toBeLessThanOrEqual(1);
+      const main = await page.evaluate(() => {
+        const el = document.querySelector("main");
+        if (!el) throw new Error("no main");
+        const r = el.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(el).paddingLeft);
+        return {
+          left: r.left,
+          right: r.right,
+          width: r.width,
+          inner: [r.left + pad, r.right - pad],
+        };
+      });
+      expect(main.width).toBeCloseTo(CONTENT[viewport.width] ?? NaN, 0);
+      // Centred in the space beside the rail.
+      expect(Math.abs(main.left - 64 - (viewport.width - main.right))).toBeLessThanOrEqual(1);
 
-    const boxes = await geometry(page);
-    expect(Object.keys(boxes)).toEqual(
-      expect.arrayContaining([
-        "stats",
-        "heatmap",
-        "picker",
-        "top-artists",
-        "top-albums",
-        "top-tracks",
-      ]),
-    );
-    const [left, right] = main.inner as [number, number];
-    for (const [name, box] of Object.entries(boxes)) {
-      expect(box.x, name).toBeGreaterThanOrEqual(left - 0.5);
-      expect(box.x + box.width, name).toBeLessThanOrEqual(right + 0.5);
-    }
-    // No sideways scroll.
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
-  });
+      const boxes = await geometry(page);
+      expect(Object.keys(boxes)).toEqual(
+        expect.arrayContaining([
+          "stats",
+          "heatmap",
+          "picker",
+          "top-artists",
+          "top-albums",
+          "top-tracks",
+        ]),
+      );
+      const [left, right] = main.inner as [number, number];
+      for (const [name, box] of Object.entries(boxes)) {
+        expect(box.x, name).toBeGreaterThanOrEqual(left - 0.5);
+        expect(box.x + box.width, name).toBeLessThanOrEqual(right + 0.5);
+      }
+      // No sideways scroll.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+    },
+  );
 }
 
 // fullLists fakes the top lists with more entries than shown: five artists and albums, ten tracks with credits.
@@ -662,7 +686,7 @@ async function withoutHeatmap(page: Page) {
 // docs/design.md (Home): the stats in the order minutes, plays, tracks, average daily plays, albums, days active,
 // artists, longest streak, the longest streak always the bottom-right tile.
 test.describe("the all-time stats", () => {
-  test("beside the heatmap: 2 columns × 4 rows, row by row", async ({ page }) => {
+  test("beside the heatmap: 2 columns × 4 rows, row by row", LAYOUT, async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await signIn(page);
     await page.goto("/?timeframe=all-time");
@@ -678,74 +702,80 @@ test.describe("the all-time stats", () => {
 
   // Without the heatmap the stats fill column by column (owner, 2026-12-15, review 8), so each column holds the pair
   // a row holds beside the heatmap.
-  test("without the heatmap on a wide desktop: 4 columns × 2 rows, column by column", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1920, height: 1080 });
-    await signIn(page);
-    await withoutHeatmap(page);
-    await page.goto("/?timeframe=all-time");
-    const rows = await statRows(page);
-    expect(labels(rows)).toEqual([
-      ["Listening time", "Tracks", "Albums", "Artists"],
-      ["Plays", "Average daily plays", "Days active", "Longest streak"],
-    ]);
-    expect(rows[1]?.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
-  });
-
-  test("without the heatmap on a narrower desktop: 3 × 3 by columns, the longest streak bottom right", async ({
-    page,
-  }) => {
-    // 900 px: the block is 788 px wide, under the 56 rem four columns need (from 1024 px it has them).
-    await page.setViewportSize({ width: 900, height: 900 });
-    await signIn(page);
-    await withoutHeatmap(page);
-    await page.goto("/?timeframe=all-time");
-    const rows = await statRows(page);
-    // The third column's first cell is empty.
-    expect(labels(rows)).toEqual([
-      ["Listening time", "Average daily plays"],
-      ["Plays", "Albums", "Artists"],
-      ["Tracks", "Days active", "Longest streak"],
-    ]);
-    const columns = rows[1]?.map((t) => t.x) ?? [];
-    expect(columns).toHaveLength(3);
-    expect(rows[0]?.map((t) => t.x)).toEqual(columns.slice(0, 2));
-    expect(rows[2]?.map((t) => t.x)).toEqual(columns);
-  });
-
-  // On a phone too (owner, 2026-12-15, review 7: no more 5 | 3 split): the desktop's 2 columns × 4 rows.
-  for (const heatmap of [true, false]) {
-    test(`on a phone, ${heatmap ? "with" : "without"} the heatmap: 2 columns × 4 rows, row by row`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
+  test(
+    "without the heatmap on a wide desktop: 4 columns × 2 rows, column by column",
+    LAYOUT,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 1920, height: 1080 });
       await signIn(page);
-      if (!heatmap) await withoutHeatmap(page);
+      await withoutHeatmap(page);
       await page.goto("/?timeframe=all-time");
       const rows = await statRows(page);
       expect(labels(rows)).toEqual([
-        ["Listening time", "Plays"],
-        ["Tracks", "Average daily plays"],
-        ["Albums", "Days active"],
-        ["Artists", "Longest streak"],
+        ["Listening time", "Tracks", "Albums", "Artists"],
+        ["Plays", "Average daily plays", "Days active", "Longest streak"],
       ]);
-      for (const row of rows) expect(row.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
-      // Each label under its figure, whatever the figure's length, so the skeleton keeps the loaded layout.
-      const stacked = await page.locator("[data-geometry='stats'] dl > div").evaluateAll((divs) =>
-        divs.map((d) => {
-          // The listening time's figure and unit are inside its button; elsewhere the dd and the dt.
-          const figure = (
-            d.querySelector("button > span:nth-of-type(2)") ?? d.querySelector("dd")
-          )?.getBoundingClientRect();
-          const label = (
-            d.querySelector("[data-unit]") ?? d.querySelector("dt")
-          )?.getBoundingClientRect();
-          return label && figure ? label.top >= figure.bottom - 1 : false;
-        }),
-      );
-      expect(stacked).toEqual(Array(8).fill(true));
-    });
+      expect(rows[1]?.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
+    },
+  );
+
+  test(
+    "without the heatmap on a narrower desktop: 3 × 3 by columns, the longest streak bottom right",
+    LAYOUT,
+    async ({ page }) => {
+      // 900 px: the block is 788 px wide, under the 56 rem four columns need (from 1024 px it has them).
+      await page.setViewportSize({ width: 900, height: 900 });
+      await signIn(page);
+      await withoutHeatmap(page);
+      await page.goto("/?timeframe=all-time");
+      const rows = await statRows(page);
+      // The third column's first cell is empty.
+      expect(labels(rows)).toEqual([
+        ["Listening time", "Average daily plays"],
+        ["Plays", "Albums", "Artists"],
+        ["Tracks", "Days active", "Longest streak"],
+      ]);
+      const columns = rows[1]?.map((t) => t.x) ?? [];
+      expect(columns).toHaveLength(3);
+      expect(rows[0]?.map((t) => t.x)).toEqual(columns.slice(0, 2));
+      expect(rows[2]?.map((t) => t.x)).toEqual(columns);
+    },
+  );
+
+  // On a phone too (owner, 2026-12-15, review 7: no more 5 | 3 split): the desktop's 2 columns × 4 rows.
+  for (const heatmap of [true, false]) {
+    test(
+      `on a phone, ${heatmap ? "with" : "without"} the heatmap: 2 columns × 4 rows, row by row`,
+      LAYOUT,
+      async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await signIn(page);
+        if (!heatmap) await withoutHeatmap(page);
+        await page.goto("/?timeframe=all-time");
+        const rows = await statRows(page);
+        expect(labels(rows)).toEqual([
+          ["Listening time", "Plays"],
+          ["Tracks", "Average daily plays"],
+          ["Albums", "Days active"],
+          ["Artists", "Longest streak"],
+        ]);
+        for (const row of rows) expect(row.map((t) => t.x)).toEqual(rows[0]?.map((t) => t.x));
+        // Each label under its figure, whatever the figure's length, so the skeleton keeps the loaded layout.
+        const stacked = await page.locator("[data-geometry='stats'] dl > div").evaluateAll((divs) =>
+          divs.map((d) => {
+            // The listening time's figure and unit are inside its button; elsewhere the dd and the dt.
+            const figure = (
+              d.querySelector("button > span:nth-of-type(2)") ?? d.querySelector("dd")
+            )?.getBoundingClientRect();
+            const label = (
+              d.querySelector("[data-unit]") ?? d.querySelector("dt")
+            )?.getBoundingClientRect();
+            return label && figure ? label.top >= figure.bottom - 1 : false;
+          }),
+        );
+        expect(stacked).toEqual(Array(8).fill(true));
+      },
+    );
   }
 });
 
@@ -849,7 +879,7 @@ async function tipPlace(page: Page, cell: Locator) {
 // docs/design.md (Heatmap): the day's tooltip floats above the page over its square (above it, below only without
 // room), centred on it but kept 8 px inside the window; two lines, the date without its weekday and the plays.
 test.describe("the heatmap's tooltip", () => {
-  test("on hover it floats above its day, in two lines", async ({ page }) => {
+  test("on hover it floats above its day, in two lines", LAYOUT, async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     // Reduced motion: it appears in place at once, no instant's slide from a corner.
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -890,23 +920,27 @@ test.describe("the heatmap's tooltip", () => {
   test.describe("on a phone", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-    test("a tap shows it inside the window, a tap elsewhere closes it", async ({ page }) => {
-      await signIn(page);
-      await page.goto("/?timeframe=all-time");
-      const grid = page.getByRole("grid", { name: /^Plays per day/ });
-      await grid.scrollIntoViewIfNeeded();
-      // Today, the last square: centred, the tooltip would pass the window's right edge.
-      const today = grid.getByRole("gridcell").last();
-      await today.tap();
-      const t = await tipPlace(page, today);
-      expect(t.floating).toBe(true);
-      expect(t.box.x).toBeGreaterThanOrEqual(8 - 0.5);
-      expect(t.box.x + t.box.width).toBeLessThanOrEqual(390 - 8 + 0.5);
-      expect(t.box.y).toBeGreaterThanOrEqual(0);
-      expect(t.lines).toHaveLength(2);
-      await page.getByRole("heading", { name: "All time" }).tap();
-      await expect(page.getByRole("tooltip")).toHaveCount(0);
-    });
+    test(
+      "a tap shows it inside the window, a tap elsewhere closes it",
+      LAYOUT,
+      async ({ page }) => {
+        await signIn(page);
+        await page.goto("/?timeframe=all-time");
+        const grid = page.getByRole("grid", { name: /^Plays per day/ });
+        await grid.scrollIntoViewIfNeeded();
+        // Today, the last square: centred, the tooltip would pass the window's right edge.
+        const today = grid.getByRole("gridcell").last();
+        await today.tap();
+        const t = await tipPlace(page, today);
+        expect(t.floating).toBe(true);
+        expect(t.box.x).toBeGreaterThanOrEqual(8 - 0.5);
+        expect(t.box.x + t.box.width).toBeLessThanOrEqual(390 - 8 + 0.5);
+        expect(t.box.y).toBeGreaterThanOrEqual(0);
+        expect(t.lines).toHaveLength(2);
+        await page.getByRole("heading", { name: "All time" }).tap();
+        await expect(page.getByRole("tooltip")).toHaveCount(0);
+      },
+    );
   });
 });
 
@@ -944,6 +978,92 @@ async function fakeReleases(route: Route) {
   }));
   await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, releases } });
 }
+
+// loud answers the overview with the largest numbers a long history can have, every third name far too long for its place.
+async function loud(page: Page) {
+  const timeframe = { kind: "all-time", first: null, last: null };
+  const name = (what: string, i: number) =>
+    `${what} ${String.fromCharCode(64 + i)}${i % 3 === 1 ? " and the Orchestra of Everything That Never Fits" : ""}`;
+  const entries = Array.from({ length: 25 }, (_, i) => {
+    const artist = { id: i + 1, name: name("Artist", i + 1) };
+    return { rank: i + 1, id: i + 1, plays: 1_234_567, durationMs: 0, artist };
+  });
+  const artists = entries.map(({ artist, ...e }) => ({ ...e, name: artist.name }));
+  const releases = entries.map((e) => ({ ...e, name: name("Album", e.id), compilation: false }));
+  const tracks = entries.map((e) => ({ ...e, name: name("Track", e.id), credit: [e.artist] }));
+  const answers: Record<string, (limit: number) => object> = {
+    totals: () => ({
+      plays: 1_234_567,
+      durationMs: 207_407_340_000, // 3,456,789 minutes
+      artists: 123_456,
+      releases: 234_567,
+      tracks: 345_678,
+    }),
+    streaks: () => ({
+      longest: { days: 1234, first: "2022-09-28", last: "2026-02-12" },
+      current: { days: 1234, first: "2022-09-28", last: "2026-02-12" },
+      activeDays: 7300,
+      averageDailyPlays: 1234.5,
+    }),
+    "top-artists": (limit) => ({ total: 60, artists: artists.slice(0, limit) }),
+    "top-releases": (limit) => ({ total: 60, releases: releases.slice(0, limit) }),
+    "top-tracks": (limit) => ({ total: 60, tracks: tracks.slice(0, limit) }),
+  };
+  await page.route(/\/api\/stats\//, async (route) => {
+    const url = new URL(route.request().url());
+    const answer = answers[url.pathname.split("/").at(-1) ?? ""];
+    if (!answer) return route.continue();
+    const limit = Number(url.searchParams.get("limit") ?? "10");
+    await route.fulfill({ json: { timeframe, ...answer(limit) } });
+  });
+}
+
+// docs/design.md (Long names): a name may be shortened, a figure, a date or a heading never, whatever the system's font.
+for (const [from, to] of [
+  [320, 880],
+  [896, 1408],
+  [1424, 1920],
+] as const) {
+  for (const heatmap of [true, false]) {
+    test(
+      `the overview's largest numbers fit from ${String(from)} to ${String(to)} px, ${heatmap ? "with" : "without"} the heatmap`,
+      LAYOUT,
+      async ({ page }) => {
+        await signIn(page);
+        await loud(page);
+        if (!heatmap) await withoutHeatmap(page);
+        await page.goto("/?timeframe=all-time");
+        await expect(page.getByRole("region", { name: "Top tracks" })).toContainText("1,234,567");
+        const problems: Record<string, string[]> = {};
+        for (let width = from; width <= to; width += 16) {
+          await page.setViewportSize({ width, height: 900 });
+          await settled(page);
+          const found = await cutOff(page.getByRole("main"));
+          if (found.length > 0) problems[width] = found;
+        }
+        expect(problems).toEqual({});
+      },
+    );
+  }
+}
+
+test("the top 25's largest numbers fit at every width", LAYOUT, async ({ page }) => {
+  await signIn(page);
+  await loud(page);
+  const problems: Record<string, string[]> = {};
+  for (const top of ["artists", "tracks"]) {
+    await page.goto(`/?timeframe=all-time&top=${top}`);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("1,234,567");
+    for (const width of [320, 360, 390, 768, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settled(page);
+      const found = await cutOff(dialog);
+      if (found.length > 0) problems[`${top} ${String(width)}`] = found;
+    }
+  }
+  expect(problems).toEqual({});
+});
 
 // artistsOf is a chart of total artists (fakeArtists: 60).
 const artistsOf = (total: number) => async (route: Route) => {
@@ -1021,7 +1141,7 @@ for (const viewport of [
 
     // docs/design.md ("Show more"): three columns of equal height (5 | 10 | 10), the first the lead's width, on a
     // desktop, each 0.2832 × the overview's content; full screen and one column on a phone.
-    test("its columns follow the screen", async ({ page }) => {
+    test("its columns follow the screen", LAYOUT, async ({ page }) => {
       await signIn(page);
       await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
       await page.goto("/?timeframe=all-time&top=artists");
@@ -1140,7 +1260,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 1920, height: 930 },
 ]) {
-  test(`the top 25's separators at ${String(viewport.width)} px`, async ({ page }) => {
+  test(`the top 25's separators at ${String(viewport.width)} px`, LAYOUT, async ({ page }) => {
     await page.setViewportSize(viewport);
     await signIn(page);
     await fullLists(page);
@@ -1177,7 +1297,7 @@ const TOP_COLUMN: Record<string, { column: number; bound: "content" | "height" |
 // bounds it, at 1920 × 800 the height, at 1280 × 900 the window's width.
 for (const viewport of [...DESKTOPS, { width: 1920, height: 800 }, { width: 1280, height: 900 }]) {
   const size = `${String(viewport.width)} × ${String(viewport.height)}`;
-  test(`the top 25's columns end level at ${size}`, async ({ page }) => {
+  test(`the top 25's columns end level at ${size}`, LAYOUT, async ({ page }) => {
     await page.setViewportSize(viewport);
     await signIn(page);
     await fullLists(page);
@@ -1240,57 +1360,60 @@ for (const viewport of [...DESKTOPS, { width: 1920, height: 800 }, { width: 1280
 // docs/design.md (ranked rows, Lead entry): a name too long for the bigger dialog's column still keeps one line with
 // an ellipsis; its full text is the hover's (`title`) and stays in the accessibility tree, the lead tile's overlaid
 // name and sub-line too.
-test("a long name in the top 25 is cut, its full text on hover and in the accessible text", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1920, height: 930 });
-  await signIn(page);
-  const name = (rank: number) =>
-    `${"A Remarkably Long Album Title That Keeps Going ".repeat(2)}${String(rank)}`;
-  const artist = "The Extremely Long Named Philharmonic Orchestra and Choir of Somewhere Far Away";
-  await page.route(/\/api\/stats\/top-releases\?/, async (route) => {
-    const releases = Array.from({ length: 25 }, (_, i) => ({
-      rank: i + 1,
-      id: i + 1,
-      name: name(i + 1),
-      plays: 100 - i,
-      durationMs: 0,
-      artist: { id: 1, name: artist },
-      compilation: false,
-    }));
-    await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, releases } });
-  });
-  await page.goto("/?timeframe=all-time&top=albums");
-  const dialog = page.getByRole("dialog");
-  const items = dialog.getByRole("listitem");
-  await expect(items).toHaveCount(25);
-  await settle(page);
-  for (const [rank, item] of [
-    [1, items.first()],
-    [7, items.nth(6)],
-  ] as const) {
-    for (const text of [name(rank), artist]) {
-      const line = item.getByText(text, { exact: true });
-      const cut = await line.evaluate((el) => ({
-        cut: el.scrollWidth > el.clientWidth,
-        overflow: getComputedStyle(el).textOverflow,
-        lines: Math.round(
-          el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
-        ),
+test(
+  "a long name in the top 25 is cut, its full text on hover and in the accessible text",
+  LAYOUT,
+  async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 930 });
+    await signIn(page);
+    const name = (rank: number) =>
+      `${"A Remarkably Long Album Title That Keeps Going ".repeat(2)}${String(rank)}`;
+    const artist =
+      "The Extremely Long Named Philharmonic Orchestra and Choir of Somewhere Far Away";
+    await page.route(/\/api\/stats\/top-releases\?/, async (route) => {
+      const releases = Array.from({ length: 25 }, (_, i) => ({
+        rank: i + 1,
+        id: i + 1,
+        name: name(i + 1),
+        plays: 100 - i,
+        durationMs: 0,
+        artist: { id: 1, name: artist },
+        compilation: false,
       }));
-      expect(cut, `${String(rank)}: ${text}`).toEqual({
-        cut: true,
-        overflow: "ellipsis",
-        lines: 1,
-      });
-      await expect(line).toHaveAttribute("title", text);
-      // Whole, and once: the title doesn't make a screen reader say it twice.
-      expect((await item.ariaSnapshot()).split(text).length - 1, `${String(rank)}: ${text}`).toBe(
-        1,
-      );
+      await route.fulfill({ json: { timeframe: { kind: "all-time" }, total: 60, releases } });
+    });
+    await page.goto("/?timeframe=all-time&top=albums");
+    const dialog = page.getByRole("dialog");
+    const items = dialog.getByRole("listitem");
+    await expect(items).toHaveCount(25);
+    await settle(page);
+    for (const [rank, item] of [
+      [1, items.first()],
+      [7, items.nth(6)],
+    ] as const) {
+      for (const text of [name(rank), artist]) {
+        const line = item.getByText(text, { exact: true });
+        const cut = await line.evaluate((el) => ({
+          cut: el.scrollWidth > el.clientWidth,
+          overflow: getComputedStyle(el).textOverflow,
+          lines: Math.round(
+            el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
+          ),
+        }));
+        expect(cut, `${String(rank)}: ${text}`).toEqual({
+          cut: true,
+          overflow: "ellipsis",
+          lines: 1,
+        });
+        await expect(line).toHaveAttribute("title", text);
+        // Whole, and once: the title doesn't make a screen reader say it twice.
+        expect((await item.ariaSnapshot()).split(text).length - 1, `${String(rank)}: ${text}`).toBe(
+          1,
+        );
+      }
     }
-  }
-});
+  },
+);
 
 // RowParts is a ranked row's measured parts (docs/design.md, Ranked list rows): its height, padding and gap, the
 // thumbnail's box and its centre's offset from the row's, and the font sizes of the rank, name, sub-line and plays
@@ -1366,22 +1489,27 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     }
   }
 
-  test("keep the overview's text, gap and padding, a 46 px thumbnail, every list", async ({
-    page,
-  }) => {
-    await signIn(page);
-    await fullLists(page);
-    for (const kind of ["artists", "albums", "tracks"]) {
-      await page.goto(`/?timeframe=all-time&top=${kind}`);
-      const dialog = page.getByRole("dialog");
-      await expect(dialog.getByRole("listitem")).toHaveCount(25);
-      await settle(page);
-      for (const n of [1, 6, 24])
-        expectRow(await rowParts(dialog.getByRole("listitem").nth(n)), `${kind} ${String(n + 1)}`);
-    }
-  });
+  test(
+    "keep the overview's text, gap and padding, a 46 px thumbnail, every list",
+    LAYOUT,
+    async ({ page }) => {
+      await signIn(page);
+      await fullLists(page);
+      for (const kind of ["artists", "albums", "tracks"]) {
+        await page.goto(`/?timeframe=all-time&top=${kind}`);
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByRole("listitem")).toHaveCount(25);
+        await settle(page);
+        for (const n of [1, 6, 24])
+          expectRow(
+            await rowParts(dialog.getByRole("listitem").nth(n)),
+            `${kind} ${String(n + 1)}`,
+          );
+      }
+    },
+  );
 
-  test("their skeleton's rows are the same", async ({ page }) => {
+  test("their skeleton's rows are the same", LAYOUT, async ({ page }) => {
     await signIn(page);
     // Never answered: the dialog keeps its skeleton.
     await page.route(/\/api\/stats\/top-tracks\?/, () => undefined);
@@ -1434,7 +1562,7 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     }
   });
 
-  test("the overview's rows keep their sizes", async ({ page }) => {
+  test("the overview's rows keep their sizes", LAYOUT, async ({ page }) => {
     await signIn(page);
     await fullLists(page);
     await page.goto("/?timeframe=all-time");
@@ -1463,31 +1591,33 @@ test.describe("the top 25's rows at 1920 × 930", () => {
 test.describe("the top 25's rows in a 1024 px window", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test("keep their thumbnail a share of the row, at least the overview's 40 px", async ({
-    page,
-  }) => {
-    await signIn(page);
-    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
-    await page.goto("/?timeframe=all-time&top=tracks");
-    const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("listitem")).toHaveCount(25);
-    await settle(page);
-    const row = (290.67 + 8) / 6;
-    for (const n of [1, 6, 24]) {
-      const parts = await rowParts(dialog.getByRole("listitem").nth(n));
-      expect(parts.row, String(n)).toBeCloseTo(row, 1);
-      expect(parts.art.width, String(n)).toBeCloseTo(40, 1);
-      expect(parts.art.height, String(n)).toBeCloseTo(40, 1);
-      expect(Math.abs(parts.art.offset), String(n)).toBeLessThanOrEqual(0.5);
-      expect(parts.art.height / parts.row, String(n)).toBeLessThan(0.83);
-    }
-  });
+  test(
+    "keep their thumbnail a share of the row, at least the overview's 40 px",
+    LAYOUT,
+    async ({ page }) => {
+      await signIn(page);
+      await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+      await page.goto("/?timeframe=all-time&top=tracks");
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      await settle(page);
+      const row = (290.67 + 8) / 6;
+      for (const n of [1, 6, 24]) {
+        const parts = await rowParts(dialog.getByRole("listitem").nth(n));
+        expect(parts.row, String(n)).toBeCloseTo(row, 1);
+        expect(parts.art.width, String(n)).toBeCloseTo(40, 1);
+        expect(parts.art.height, String(n)).toBeCloseTo(40, 1);
+        expect(Math.abs(parts.art.offset), String(n)).toBeLessThanOrEqual(0.5);
+        expect(parts.art.height / parts.row, String(n)).toBeLessThan(0.83);
+      }
+    },
+  );
 });
 
 test.describe("the top 25's rows on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("keep the overview's sizes", async ({ page }) => {
+  test("keep the overview's sizes", LAYOUT, async ({ page }) => {
     await signIn(page);
     await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
     await page.goto("/?timeframe=all-time&top=artists");
@@ -1518,7 +1648,7 @@ test.describe("the top 25's rows on a phone", () => {
 // docs/design.md ("Show more"): the dialog never gets narrower than 21 rem columns (68.5 rem in all); a window too
 // short for those (1280 × 700) scrolls the body, the dialog 32 px from the window's top and bottom, the columns
 // still level.
-test("in a short window the top 25 keeps 21 rem columns and scrolls", async ({ page }) => {
+test("in a short window the top 25 keeps 21 rem columns and scrolls", LAYOUT, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await signIn(page);
   await fullLists(page);
@@ -1578,18 +1708,22 @@ for (const viewport of [
         "/?timeframe=custom&from=2023-11-01&to=2023-11-30",
       ],
     ] as const) {
-      test(`the overview's skeleton has the loaded layout while ${what} load`, async ({ page }) => {
-        await signIn(page);
-        const got = await skeletonGeometry(page, path, held, async () => {
-          await expect(page.getByRole("region", { name: "Top artists" })).toContainText(
-            "E2E Artist",
-          );
-        });
-        expectSameGeometry({
-          loading: fixedParts(got.loading, stacked),
-          ready: fixedParts(got.ready, stacked),
-        });
-      });
+      test(
+        `the overview's skeleton has the loaded layout while ${what} load`,
+        LAYOUT,
+        async ({ page }) => {
+          await signIn(page);
+          const got = await skeletonGeometry(page, path, held, async () => {
+            await expect(page.getByRole("region", { name: "Top artists" })).toContainText(
+              "E2E Artist",
+            );
+          });
+          expectSameGeometry({
+            loading: fixedParts(got.loading, stacked),
+            ready: fixedParts(got.ready, stacked),
+          });
+        },
+      );
     }
   });
 }
@@ -1597,7 +1731,7 @@ for (const viewport of [
 // The system font decides how wide a label is: with a wide one, a figure's block must not push its label onto a line of
 // its own where the loaded figure doesn't. WCAG 1.4.12's letter spacing stands in for such a font on every machine (an
 // adopted style sheet, which the CSP allows).
-test("the stats' skeleton has the loaded layout with wide letters", async ({ page }) => {
+test("the stats' skeleton has the loaded layout with wide letters", LAYOUT, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => {
     const wide = new CSSStyleSheet();

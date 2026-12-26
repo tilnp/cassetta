@@ -17,6 +17,7 @@
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.2",
     "@types/node": "24.19.4",
+    "dejavu-fonts-ttf": "2.37.3",
     "prettier": "3.10.2",
     "typescript": "6.0.3"
   }

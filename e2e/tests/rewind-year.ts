@@ -1,12 +1,13 @@
 import type { components } from "../../web/src/api/schema";
 
 // A made-up 2025 with every card Rewind has, for its layout: the imported export's three listens give only a few. Every third name
-// is far too long for its place.
+// is far too long for its place. No name has a digit: a digit is a figure, and a figure is never cut (cut.ts).
 
 type Schemas = components["schemas"];
 
 const LONG = " and the Orchestra of Everything That Never Fits Into a Single Line";
-const named = (what: string, i: number) => `${what} ${String(i)}${i % 3 === 0 ? LONG : ""}`;
+const named = (what: string, i: number) =>
+  `${what} ${String.fromCharCode(64 + i)}${i % 3 === 0 ? LONG : ""}`;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const two = (n: number) => String(n).padStart(2, "0");
 
@@ -126,6 +127,65 @@ export const year: Schemas["Rewind"] = {
     first: { at: "2025-01-01T07:00:37", track: track(3) },
     last: { at: "2025-12-31T23:59:59", track: track(6) },
   },
+};
+
+// loud is the same year with the largest numbers a long history can have, so the widest figures.
+export const loud: Schemas["Rewind"] = {
+  ...year,
+  main: {
+    plays: 1_234_567,
+    durationMs: 207_407_340_000, // 3,456,789 minutes
+    artists: 123_456,
+    releases: 234_567,
+    tracks: 345_678,
+    daysActive: 7300,
+    change: {
+      with: "2024",
+      sameDays: true,
+      plays: 1234,
+      durationMs: -99,
+      artists: 1234,
+      releases: 1234,
+      tracks: 1234,
+      daysActive: 1234,
+    },
+  },
+  topArtists: {
+    artists: range(5).map((i) => ({ ...artist(i), ...counted(i), plays: 234_567 })),
+    share: 0.999,
+    since: "2019-W38",
+  },
+  topReleases: range(5).map((i) => ({ ...release(i), ...counted(i), plays: 234_567 })),
+  topTracks: range(5).map((i) => ({ ...track(i), ...counted(i), plays: 234_567 })),
+  discoveries: {
+    artists: 12_345,
+    releases: 23_456,
+    tracks: 123_456,
+    find: { artist: artist(3), plays: 23_456 },
+    top: range(5).map((i) => ({ artist: artist(i), plays: 23_456 })),
+  },
+  onRepeat: { track: track(3), week: "2025-W40", plays: 4848 },
+  milestones: {
+    plays: [{ plays: 1_000_000, date: "2025-W38", track: null }],
+    minutes: [{ minutes: 3_000_000, date: "2025-W38" }],
+  },
+  topDays: {
+    days: range(3).map((i) => ({ date: `2025-09-2${String(i)}`, plays: 1234, durationMs: 4e7 })),
+    streak: { days: 7300, first: "2005-09-28", last: "2025-09-28" },
+  },
+  duo: { artists: [artist(3), artist(6)], plays: 123_456 },
+  diversity: { top: 10, share: 0.999, playedOnce: 123_456 },
+  artistMilestones: range(3).map((i) => ({ artist: artist(i), plays: 100_000, date: "2025-W38" })),
+  releaseMilestones: range(3).map((i) => ({
+    release: release(i),
+    plays: 100_000,
+    date: "2025-W38",
+  })),
+  trackMilestones: range(3).map((i) => ({ track: track(i), plays: 100_000, date: "2025-W38" })),
+  deepDives: range(5).map((i) => ({ release: release(i), tracks: 1234 })),
+  loyal: { artists: range(10).map(artist), count: 10, parts: 12 },
+  binge: { artist: artist(3), date: "2025-W38", plays: 1234 },
+  session: { date: "2025-W38", plays: 1234, seconds: 86_340 + 86_400 },
 };
 
 const months = range(12).map((i) => `2025-${two(13 - i)}`);
