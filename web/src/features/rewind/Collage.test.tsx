@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import { Collage, CollageSkeleton, layoutFor, RewindCard, type Room } from "./Collage";
 
@@ -46,6 +46,21 @@ describe("the cards' entrance", () => {
     const { container } = render(<Collage cards={cards} />);
     expect(container.querySelector("[data-entrance]")).toBeInTheDocument();
     expect(delays(container)).toEqual(["0ms", "30ms", "60ms"]);
+  });
+
+  it("is over with the last card's, so one that changes its place later doesn't come in again", () => {
+    const { container } = render(<Collage cards={cards} />);
+    const grid = () => container.querySelector("[data-entrance]");
+    const tiles = [...container.querySelectorAll("[data-card]")];
+    // jsdom has no AnimationEvent, so React listens for the prefixed name.
+    const ends = (on: Element | null | undefined) =>
+      on && fireEvent(on, new Event("webkitAnimationEnd", { bubbles: true }));
+    expect(grid()).toHaveAttribute("data-entrance", "in");
+    ends(tiles[0]); // the first one's
+    ends(tiles[2]?.firstElementChild); // of something in the last one
+    expect(grid()).toHaveAttribute("data-entrance", "in");
+    ends(tiles[2]);
+    expect(grid()).toHaveAttribute("data-entrance", "done");
   });
 
   it("isn't the skeleton's", () => {

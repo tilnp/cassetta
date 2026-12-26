@@ -211,7 +211,7 @@ the offer's upcoming one.
 - [x] 63j. A click on a bar keeps the focus on the chart. `Breakdown.test.tsx`.
 - [x] 63k. The names of 9 to 12 years don't touch on a phone. `Breakdown.test.tsx`.
 - [ ] 63l. Loyal favourites says how many there are, more than ten too: `count` in the API. `TestLoyalFavouritesOfManyEquals`, `Favourites.test.tsx`.
-- [ ] 63m. Cards that change places don't come in again. `Collage.test.tsx`, `rewind.spec.ts`.
+- [x] 63m. Cards that change places don't come in again. `Collage.test.tsx`, `rewind.spec.ts`.
 - [x] 63n. "over 99%", not "100%", while something else was played. `dates.test.ts`.
 - [x] 63o. A session of listens without a known length is 0 min long, not 1. `dates.test.ts`.
 - [x] 63p. The browser test asks for a period before the first listen that is within the guest's reach. `rewind.spec.ts`.

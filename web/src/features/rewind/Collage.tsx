@@ -72,13 +72,19 @@ function Grid({
   const ref = useRef<HTMLDivElement>(null);
   const { columns, column } = useLayout(ref);
   const key = ids.join();
+  // Once the last card is in, the entrance is over: a card that changes its place later (another width, one more card) is put into
+  // the page anew, which would start its animation again.
+  const [entered, setEntered] = useState(false);
   const tiles = useMemo(() => pack(key.split(",") as CardId[], columns), [key, columns]);
   return (
     // The tiles' order is the one they are read in; the browser puts each where pack did (pack.test.ts).
     <div
       ref={ref}
       data-collage={columns}
-      data-entrance={entrance || undefined}
+      data-entrance={entrance ? (entered ? "done" : "in") : undefined}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget.lastElementChild) setEntered(true);
+      }}
       className={`grid auto-rows-[11rem] grid-flow-row-dense gap-4 ${COLUMNS[columns]}`}
     >
       {tiles.map((t, i) => {

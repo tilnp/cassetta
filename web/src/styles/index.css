@@ -160,7 +160,7 @@ dialog[open] {
 /* Rewind's cards come in one after another (docs/design.md, Rewind), each at the delay its place gives it (Collage.tsx);
    under reduced motion all are there at once, so there is no animation whose delay could hide one. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-entrance] > * {
+  [data-entrance="in"] > * {
     animation: rise-in 180ms ease-out backwards;
   }
 }
