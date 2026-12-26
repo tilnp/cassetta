@@ -7,9 +7,9 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
-// MaxBytes is about how much memory the catalog, and each scan of the listens, may take. A history of a million listens needs a
-// tenth of it; an import that was made for it could need any amount (ADR-0033).
-const MaxBytes = 128 << 20
+// MaxBytes is about how much memory a computation may take: the catalog, the history and both scans of a period together. A
+// million listens need a fifth of it; an import that was made for it could need any amount (ADR-0033).
+const MaxBytes = 64 << 20
 
 // ErrTooLarge ends a computation that would take more than that.
 var ErrTooLarge = fmt.Errorf("rewind: too many artists, albums and tracks to compute: %w", errs.ErrUnavailable)

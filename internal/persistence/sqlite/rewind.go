@@ -116,6 +116,7 @@ func (r *rewindTx) Catalog(ctx context.Context, maxBytes int) (rewind.Catalog, e
 			return rewind.Catalog{}, fmt.Errorf("sqlite: rewind: hidden entities: %w", err)
 		}
 	}
+	cat.Bytes = size
 	return cat, nil
 }
 
