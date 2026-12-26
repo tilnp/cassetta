@@ -56,8 +56,8 @@ describe("diversity", () => {
   it("says the top artists' part and how many were played once", () => {
     render(<Diversity diversity={{ share: 0.654, top: 10, playedOnce: 8 }} />);
     expect(text("Diversity")).toEqual([
-      "65% of plays",
-      "by the top 10 artists",
+      "65%",
+      "of plays by the top 10 artists",
       "8 artists played only once",
     ]);
   });
@@ -65,8 +65,8 @@ describe("diversity", () => {
   it("with one artist", () => {
     render(<Diversity diversity={{ share: 1, top: 1, playedOnce: 1 }} />);
     expect(text("Diversity")).toEqual([
-      "100% of plays",
-      "by one artist",
+      "100%",
+      "of plays by one artist",
       "1 artist played only once",
     ]);
   });

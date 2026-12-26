@@ -60,9 +60,9 @@ export function Diversity({ diversity }: { diversity: Schemas["RewindDiversity"]
   return (
     <Fact
       title="Diversity"
-      figure={`${percent(share)} of plays`}
+      figure={percent(share)}
       lines={[
-        top === 1 ? "by one artist" : `by the top ${String(top)} artists`,
+        top === 1 ? "of plays by one artist" : `of plays by the top ${String(top)} artists`,
         `${formatCount(playedOnce)} ${playedOnce === 1 ? "artist" : "artists"} played only once`,
       ]}
     />
