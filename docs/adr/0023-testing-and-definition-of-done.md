@@ -136,6 +136,11 @@ Owner decisions (R1): the Playwright suite had only ever run in Chromium.
   difference is a bug or a design decision.
 - A test is skipped in a browser only with the owner's OK. None is today.
 
+- **A wide font** (owner, 2026-12-26): the page is set in the system's font, so a layout could fit on one machine and not on the next (#147). The layout's
+  tests (tag `LAYOUT`) run twice in every browser: in the machine's font, and in DejaVu Sans, one of the widest a system comes with. It is a
+  development dependency of `e2e/` only (`dejavu-fonts-ttf`, Bitstream Vera license), so it is the same everywhere and never shipped. `cutOff` (`e2e/tests/cut.ts`) says
+  what a reader can't read: a figure, a date or a heading that is cut, texts on one another.
+
 Limit: Playwright's WebKit on Linux is Safari's engine, not Safari. Fonts, form controls and the system's keyboard settings
 differ on macOS and iOS, and nothing tests those.
 

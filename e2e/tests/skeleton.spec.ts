@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
+import { LAYOUT, test } from "./fixtures";
 import { expectSameGeometry, signIn, skeletonGeometry } from "./helpers";
 
 // ADR-0005: skeletons are the real layout in a loading mode. Each case holds a page's API answers back, records the
@@ -20,18 +21,22 @@ for (const viewport of [
       ["schedule", "Sync on a schedule"],
       ["cover-art", "Show covers"],
     ] as const) {
-      test(`the settings' ${section} page's skeleton has the loaded layout`, async ({ page }) => {
-        await signIn(page);
-        const got = await skeletonGeometry(
-          page,
-          `/settings/${section}`,
-          /\/api\/(settings|syncs)(\?.*)?$/,
-          async () => {
-            await expect(page.getByRole("main")).toContainText(loaded);
-          },
-        );
-        expectSameGeometry(got);
-      });
+      test(
+        `the settings' ${section} page's skeleton has the loaded layout`,
+        LAYOUT,
+        async ({ page }) => {
+          await signIn(page);
+          const got = await skeletonGeometry(
+            page,
+            `/settings/${section}`,
+            /\/api\/(settings|syncs)(\?.*)?$/,
+            async () => {
+              await expect(page.getByRole("main")).toContainText(loaded);
+            },
+          );
+          expectSameGeometry(got);
+        },
+      );
     }
   });
 }

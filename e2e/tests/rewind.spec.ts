@@ -1,14 +1,18 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 import type { components } from "../../web/src/api/schema";
+import { CARDS, pack, SIZES, type CardId } from "../../web/src/features/rewind/pack.ts";
+import { cutOff } from "./cut";
+import { LAYOUT, test } from "./fixtures";
 import {
   expectAccessible,
   expectSameGeometry,
   geometry,
+  settled,
   signIn,
   skeletonGeometry,
 } from "./helpers";
-import { periods, year } from "./rewind-year";
+import { loud, periods, year } from "./rewind-year";
 
 type Schemas = components["schemas"];
 
@@ -49,8 +53,15 @@ async function openYear(page: Page, answer = year) {
   );
   await page.goto("/rewind/2025");
   await opened(page, "2025");
-  await expect(page.getByRole("option", { name: /2025 so far/ })).toBeAttached();
+  if (answer.breakdown)
+    await expect(page.getByRole("option", { name: /2025 so far/ })).toBeAttached();
 }
+
+// only is an answer with some of its cards.
+const only = (answer: Schemas["Rewind"], cards: readonly string[]) =>
+  Object.fromEntries(
+    Object.entries(answer).filter(([k]) => k === "period" || cards.includes(k)),
+  ) as Schemas["Rewind"];
 
 const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -264,12 +275,18 @@ for (const [width, height, columns] of [
   test.describe(`every card at ${String(width)} px`, () => {
     test.use({ viewport: { width, height } });
 
-    test("has its place, and what it says fits it", async ({ page }) => {
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await openYear(page);
-      expect(await sideways(page)).toBeLessThanOrEqual(0);
-      expect(await layoutOf(page)).toEqual({ columns, cards: 24, holes: 0, problems: [] });
-    });
+    for (const [answer, what] of [
+      [year, "what it says"],
+      [loud, "the largest number"],
+    ] as const) {
+      test(`has its place, and ${what} fits it`, LAYOUT, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await openYear(page, answer);
+        expect(await sideways(page)).toBeLessThanOrEqual(0);
+        expect(await layoutOf(page)).toEqual({ columns, cards: 24, holes: 0, problems: [] });
+        expect(await cutOff(page.getByRole("main"))).toEqual([]);
+      });
+    }
 
     test("passes axe", async ({ page }) => {
       await openYear(page);
@@ -295,9 +312,9 @@ test.describe("in the smallest cards", () => {
   const date = "2025-09";
   const guests = {
     ...year,
-    artistMilestones: year.artistMilestones?.map((m) => ({ ...m, date })),
-    releaseMilestones: year.releaseMilestones?.map((m) => ({ ...m, date })),
-    trackMilestones: year.trackMilestones?.map((m) => ({ ...m, date })),
+    artistMilestones: (year.artistMilestones ?? []).map((m) => ({ ...m, date })),
+    releaseMilestones: (year.releaseMilestones ?? []).map((m) => ({ ...m, date })),
+    trackMilestones: (year.trackMilestones ?? []).map((m) => ({ ...m, date })),
     milestones: {
       plays: [{ plays: 100_000, date, track: null }],
       minutes: [{ minutes: 1_000_000, date }],
@@ -310,15 +327,69 @@ test.describe("in the smallest cards", () => {
     ["milestones", "releaseMilestones"],
     ["topDays", "duo"],
   ] as const) {
-    test(`dates and figures are whole: ${id}`, async ({ page }) => {
-      const shown = ["period", "main", "breakdown", id, beside];
-      const some = Object.entries(guests).filter(([k]) => shown.includes(k));
-      await openYear(page, Object.fromEntries(some) as Schemas["Rewind"]);
+    test(`dates and figures are whole: ${id}`, LAYOUT, async ({ page }) => {
+      await openYear(page, only(guests, ["main", "breakdown", id, beside]));
       expect((await page.locator(`[data-card=${id}]`).boundingBox())?.width).toBeLessThan(260);
       expect((await layoutOf(page)).problems).toEqual([]);
     });
   }
 });
+
+// Each card at one column's width, where a column is narrowest: four of them just above 56 rem, two just above 340 px, beside
+// whichever cards make pack give it that size. It never gives it to a top list.
+for (const [width, height, columns] of [
+  [1024, 768, 4],
+  [344, 882, 2],
+] as const) {
+  test.describe(`alone in a column at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height } });
+
+    for (const id of CARDS) {
+      if (!SIZES[id][columns].some(([w, h]) => w === 1 && h === 1)) continue;
+      if (id === "topArtists" || id === "topReleases" || id === "topTracks") continue;
+      test(`${id} says all it has to`, LAYOUT, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const small = (cards: CardId[]) =>
+          pack(cards, columns).some((t) => t.id === id && t.width === 1 && t.height === 1);
+        const shown = CARDS.flatMap((a) => CARDS.map((b): CardId[] => ["main", id, a, b])).find(
+          (cards) => new Set(cards).size === 4 && small(cards),
+        );
+        for (const answer of [year, loud]) {
+          await openYear(page, only(answer, shown ?? []));
+          const card = page.locator(`[data-card=${id}]`);
+          expect((await card.boundingBox())?.width).toBeLessThan(width / columns);
+          expect(await cutOff(card)).toEqual([]);
+        }
+      });
+    }
+  });
+}
+
+// A card's parts have more or less room at every width, and what is beside what changes: what fits at the widths above may not fit
+// between them.
+for (const [from, to] of [
+  [320, 700],
+  [704, 1100],
+  [1104, 1500],
+  [1504, 1920],
+] as const) {
+  test(
+    `the largest numbers fit at every width from ${String(from)} to ${String(to)} px`,
+    LAYOUT,
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openYear(page, loud);
+      const problems: Record<string, string[]> = {};
+      for (let width = from; width <= to; width += 16) {
+        await page.setViewportSize({ width, height: 900 });
+        await settled(page);
+        const found = await cutOff(page.locator("[data-entrance]"));
+        if (found.length > 0) problems[width] = found;
+      }
+      expect(problems).toEqual({});
+    },
+  );
+}
 
 for (const [width, height] of [
   [390, 844],
@@ -328,7 +399,7 @@ for (const [width, height] of [
   test.describe(`twelve years at ${String(width)} px`, () => {
     test.use({ viewport: { width, height } });
 
-    test("have names that don't touch", async ({ page }) => {
+    test("have names that don't touch", LAYOUT, async ({ page }) => {
       const bars = Array.from({ length: 12 }, (_, i) => ({
         of: String(2014 + i),
         plays: 1000 * (i + 1),
@@ -357,23 +428,25 @@ for (const [width, height] of [
 test.describe("on the narrowest phone", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  test("the longest title takes one line, so the header is as tall for every period", async ({
-    page,
-  }) => {
-    await signIn(page);
-    const heights: (number | undefined)[] = [];
-    for (const [address, title] of [
-      ["2023", "2023"],
-      ["2023-09", "September 2023"],
-      ["2023-W46", "Week 46, 2023"],
-    ] as const) {
-      await page.goto(`/rewind/${address}`);
-      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-      await expect(kind(page, "Year")).toBeVisible();
-      heights.push((await geometry(page))["rewind-header"]?.height);
-    }
-    expect(new Set(heights).size).toBe(1);
-  });
+  test(
+    "the longest title takes one line, so the header is as tall for every period",
+    LAYOUT,
+    async ({ page }) => {
+      await signIn(page);
+      const heights: (number | undefined)[] = [];
+      for (const [address, title] of [
+        ["2023", "2023"],
+        ["2023-09", "September 2023"],
+        ["2023-W46", "Week 46, 2023"],
+      ] as const) {
+        await page.goto(`/rewind/${address}`);
+        await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+        await expect(kind(page, "Year")).toBeVisible();
+        heights.push((await geometry(page))["rewind-header"]?.height);
+      }
+      expect(new Set(heights).size).toBe(1);
+    },
+  );
 });
 
 test.describe("on a phone", () => {
@@ -399,7 +472,7 @@ for (const [width, height] of [
   test.describe(`the skeleton at ${String(width)} px`, () => {
     test.use({ viewport: { width, height } });
 
-    test("has the loaded layout", async ({ page }) => {
+    test("has the loaded layout", LAYOUT, async ({ page }) => {
       await signIn(page);
       await page.emulateMedia({ reducedMotion: "reduce" });
       const got = await skeletonGeometry(page, "/rewind/2023", /\/api\/rewind(\/.*)?$/, () =>
@@ -478,7 +551,7 @@ for (const [width, height] of [
   test.describe(`the heatmap's info button at ${String(width)} px`, () => {
     test.use({ viewport: { width, height } });
 
-    test("says what a day opens: click, mouse, keyboard", async ({ page }) => {
+    test("says what a day opens: click, mouse, keyboard", LAYOUT, async ({ page }) => {
       await signIn(page);
       await page.goto("/");
       const button = page.getByRole("button", { name: "About the days" });

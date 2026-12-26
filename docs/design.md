@@ -197,7 +197,8 @@ Other tokens:
 ## Typography
 
 - **Family:** the system UI stack (no web font: nothing to download, nothing to license, crisp at small sizes).
-  `font-variant-numeric: tabular-nums` on every number, so ranks, counts and durations line up in columns.
+  `font-variant-numeric: tabular-nums` on every number, so ranks, counts and durations line up in columns. One system's font is up to a fifth wider
+  than another's, so nothing may depend on a text's width: the layout's browser tests run in the machine's font and in a wide one (ADR-0023).
 - **Scale** (size / line height, weight):
 
 | Role | Size | Weight |

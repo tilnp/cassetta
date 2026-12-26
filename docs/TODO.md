@@ -224,6 +224,8 @@ the offer's upcoming one.
 - [x] 63t. The dates and figures of the milestones are whole in the smallest card, and the days of Top days. `rewind.spec.ts`.
 - [x] 63u. The browser test of a year before the first listen holds on any date. `rewind.spec.ts`.
 - [x] 63v. No card cuts a figure or its title in a system font wider than ours (found by CI on #147). `fit.test.ts`, `rewind.spec.ts`.
+- [x] 63w. The layout's browser tests, the overview's too, run once more in a wide font that is the same on every machine, and look for anything cut at every width. `cut.spec.ts`,
+  `wide-font.spec.ts`, `home.spec.ts`, `rewind.spec.ts`.
 - [x] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)" ([#147](https://github.com/tilnp/cassetta/pull/147)), the handoff.
 
 **The owner's answers of 2026-12-26 and where they are:**
