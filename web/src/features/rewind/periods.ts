@@ -159,10 +159,17 @@ export function landing(offers: readonly Offer[]): string | null {
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+// upcomingDay is the day an upcoming period opens, "25 December".
+export function upcomingDay(u: Schemas["RewindUpcoming"] | null): string {
+  if (!u) return "";
+  const on = utc(u.availableOn);
+  return `${String(on.getUTCDate())} ${MONTHS[on.getUTCMonth()] ?? ""}`;
+}
+
 // upcomingText says when an upcoming period opens.
 export function upcomingText(u: Schemas["RewindUpcoming"]): string {
   const on = utc(u.availableOn);
-  const day = `${String(on.getUTCDate())} ${MONTHS[on.getUTCMonth()] ?? ""}`;
+  const day = upcomingDay(u);
   const p = parsePeriod(u.address);
   switch (p?.kind) {
     case "week":
