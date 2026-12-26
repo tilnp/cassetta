@@ -113,7 +113,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
         <Periods
           id="guest-calendar"
           legend="Overview: calendar periods"
-          help={<CalendarHelp />}
+          help={<CalendarHelp disabled={!settings} />}
           hint="Any calendar year, month, week or day, however far back: how far guests may go back in Rewind doesn't apply here. The overview has no control for these periods, but Cassetta's API answers them."
           choices={CALENDAR}
           chosen={chosen}
@@ -136,7 +136,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
           <legend className="mb-2 text-sm font-medium">Revealing details</legend>
           <CheckboxField
             label="Activity heatmap"
-            help={<HeatmapHelp />}
+            help={<HeatmapHelp disabled={!settings} />}
             hint="Shows plays per day, so it reveals daily listening habits."
             checked={heatmap}
             disabled={!settings}
@@ -147,7 +147,7 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
           />
           <CheckboxField
             label="Show more (top 25)"
-            help={<ShowMoreHelp />}
+            help={<ShowMoreHelp disabled={!settings} />}
             hint="Without it a guest sees at most 10 entries per top list."
             checked={showMore}
             disabled={!settings}
