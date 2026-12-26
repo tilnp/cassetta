@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { InfoButton } from "./InfoButton";
@@ -88,6 +88,27 @@ describe("InfoButton", () => {
     await user.pointer({ keys: "[TouchA]", target: screen.getByText("Something to know.") });
     expect(text()).toBeVisible();
     await user.pointer({ keys: "[TouchA]", target: screen.getByRole("main") });
+    expect(text()).toBeNull();
+  });
+
+  it("closes with its button after a press on its text, where a press gives a button no focus (Safari)", () => {
+    render(
+      <main tabIndex={-1}>
+        <InfoButton label="About this">Something to know.</InfoButton>
+      </main>,
+    );
+    const press = (on: Element) => {
+      fireEvent.pointerDown(on);
+      act(() => {
+        on.parentElement?.closest<HTMLElement>("[tabindex]")?.focus();
+      });
+      fireEvent.click(on);
+    };
+    const button = screen.getByRole("button");
+    press(button);
+    press(screen.getByText("Something to know."));
+    expect(text()).toBeVisible();
+    press(button);
     expect(text()).toBeNull();
   });
 });

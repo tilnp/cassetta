@@ -9,6 +9,7 @@ import { InfoIcon } from "./icons";
 export function InfoButton({ label, children }: { label: string; children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   const id = useId();
+  const pressed = useRef(false); // the last thing used was a pointer, not a key
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
   const open = pinned || hovered;
@@ -22,6 +23,7 @@ export function InfoButton({ label, children }: { label: string; children: React
     if (!open) return;
     // On the document: a mouse can open it without the focus being here.
     const key = (e: KeyboardEvent) => {
+      pressed.current = false;
       if (e.key === "Escape") close();
     };
     const outside = (e: PointerEvent) => {
@@ -45,8 +47,12 @@ export function InfoButton({ label, children }: { label: string; children: React
       onPointerLeave={() => {
         setHovered(false);
       }}
+      onPointerDown={() => {
+        pressed.current = true;
+      }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setPinned(false);
+        // A press in here can take the focus out of it: to the page, from the text, and in Safari from the button too.
+        if (!pressed.current && !e.currentTarget.contains(e.relatedTarget)) setPinned(false);
       }}
     >
       <button
@@ -70,8 +76,7 @@ export function InfoButton({ label, children }: { label: string; children: React
         className={open ? "pointer-events-none absolute inset-x-0 top-full z-30 flex" : ""}
       >
         {open && (
-          // It can have the focus, so a tap on it is not leaving.
-          <span tabIndex={-1} className="pointer-events-auto max-w-72 pt-1">
+          <span className="pointer-events-auto max-w-72 pt-1">
             <span className="border-border bg-surface shadow-float block rounded-md border px-3 py-2 text-[0.8125rem] leading-5">
               {children}
             </span>
