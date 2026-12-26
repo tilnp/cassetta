@@ -67,6 +67,8 @@ Not mitigated:
 - Cards use listens from outside the periods a guest may open: when an artist was first heard, how long a comeback's gap was, which number a milestone has.
 - A finer kind that reaches further back than a coarser one can rebuild most of a period that isn't open.
 - When the weeks a guest may open begin inside a month, a date shown as that month lies in its days before them.
+- **"Single days" hides the views by day, not every way to work out a day** (owner, 2026-12-26). What guests may open can, taken together, narrow a date down to one
+  day. The settings page says so; whoever needs single days to stay private closes Rewind for guests.
 - With the heatmap on and "Single days" off, the biggest day is still the darkest cell of the heatmap.
 
 ## Consequences

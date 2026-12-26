@@ -281,7 +281,7 @@ describe("GuestAccessCard", () => {
         "The current period, and as many before it as you choose; 0 is only the current one.",
       );
       expect(rewind("Single days")).toHaveAccessibleDescription(
-        "Plays per day, the top days, the longest streak, and exact dates.",
+        "Plays per day, the top days, the longest streak, and exact dates. Turning it off hides these views, not every way to work out a single day.",
       );
       expect(rewind("Listening habits")).toHaveAccessibleDescription(
         "Plays per hour and per weekday.",
