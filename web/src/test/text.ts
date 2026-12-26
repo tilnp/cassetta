@@ -12,3 +12,10 @@ export function said(el: Element): string {
   for (const hidden of copy.querySelectorAll("[aria-hidden='true']")) hidden.remove();
   return copy.textContent;
 }
+
+// ticks are the labels under a chart's bars, those that have one.
+export function ticks(): string[] {
+  return [...document.querySelectorAll("[data-ticks] > *")]
+    .map((t) => t.textContent)
+    .filter((t) => t !== "");
+}

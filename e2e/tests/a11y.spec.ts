@@ -13,12 +13,15 @@ const guestPages: [string, string, string?][] = [
   ["/login", "Sign in"],
   ["/settings", "Settings", "/settings/appearance"],
   ["/no/such/page", "Page not found"],
+  ["/rewind/2023-W46", "Week 46, 2023"], // refused: weeks are off
 ];
 const adminPages: [string, string, string?][] = [
   ["/", "Overview"],
   ["/?timeframe=all-time", "Overview"],
   ["/?timeframe=custom&from=2023-11-01&to=2023-11-30", "Overview"],
   ["/?timeframe=all-time&top=artists", "Overview"], // the top 25 dialog
+  ["/rewind/2023", "2023"],
+  ["/rewind/2010", "2010"], // no listens
   ["/settings/appearance", "Settings"],
   ["/settings/timezone", "Settings"],
   ["/settings/guest-access", "Settings"],
