@@ -270,6 +270,19 @@ describe("Heatmap", () => {
     expect(screen.getByRole("region", { name: "Activity" })).not.toContainElement(tip);
   });
 
+  // An open modal covers the rest of the page's body.
+  it("puts the tooltip in the modal it is shown in", () => {
+    render(
+      <dialog open aria-label="Help">
+        <Heatmap days={days} today={TODAY} />
+      </dialog>,
+    );
+    act(() => {
+      grid().focus();
+    });
+    expect(screen.getByRole("tooltip").parentElement).toBe(screen.getByRole("dialog"));
+  });
+
   it("closes the tooltip on Esc until the day moves", async () => {
     render(<Heatmap days={days} today={TODAY} />);
     act(() => {
