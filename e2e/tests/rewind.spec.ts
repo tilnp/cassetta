@@ -296,6 +296,22 @@ test.describe("the heatmap's days", () => {
     await expect(page).toHaveURL(/\/rewind\/\d{4}-W\d{2}$/);
   });
 
+  test("open the running week's page, which says when it is available", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/");
+    const monday = page
+      .getByRole("grid", { name: /^Plays per day/ })
+      .getByRole("row")
+      .first()
+      .getByRole("gridcell")
+      .last(); // this week's Monday
+    await expect(monday).toHaveAccessibleDescription(/^Opens Week/);
+    await monday.click();
+    await expect(
+      page.getByRole("heading", { name: /^This week's Rewind is available on Monday, / }),
+    ).toBeVisible();
+  });
+
   test.describe("on a touch screen", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

@@ -133,12 +133,12 @@ export function nearest(address: string, offer: Offer): { earlier?: string; late
 }
 
 // periodOfDay is the Rewind a day of the heatmap opens: its week, or its month where the viewer may not open weeks (that far back);
-// null while that week or month isn't over yet, and without access.
+// a running one too, whose page says when it opens; null without access.
 export function periodOfDay(day: string, offers: readonly Offer[]): Period | null {
   const weeks = offerOf("week", offers);
   const week = periodOf("week", day);
   const period = weeks && week.address >= weeks.from ? week : periodOf("month", day);
-  return status(period, offers) === "open" ? period : null;
+  return status(period, offers) === "closed" ? null : period;
 }
 
 // step is the period before (-1) or after (1) another, from the first one the viewer may open to the upcoming one; null at the

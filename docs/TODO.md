@@ -186,7 +186,7 @@ the offer's upcoming one.
 - [x] 57. Empty and refused states, with links to the nearest periods that have listens; an upcoming period says when it opens ("This week's Rewind is available on Monday,
       4 January", "December's Rewind is available on 1 January", "Your 2027 Rewind opens on 25 December"). A test per state.
 - [x] 58. ← and →. Test: nothing happens in a field, a menu or a dialog.
-- [x] 59. The heatmap opens the week or the month, if it is available already. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
+- [x] 59. The heatmap opens the week or the month, if it is available already (61d: a running one too). `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
 - [x] 60. The staggered entrance. Test: none with reduced motion.
 - [x] 61. `rewind.spec.ts`: admin and guest, axe, desktop and phones of 390, 360 and 320 px, skeleton against loaded size, three browsers.
 - [x] 61a. Decided by the owner on 2026-12-26, like 61b and 61c: a bar whose month or year isn't over (December in a year's preview, the running year in all time) stays, for guests
@@ -194,6 +194,8 @@ the offer's upcoming one.
 - [x] 61b. A track and its artist on one line are separated by a dot, not by a comma that reads like a second artist. `Breakdown.test.tsx`, `Milestones.test.tsx`.
 - [x] 61c. The heatmap's tooltip gets no third line. An info button at the card's top opens a small popover (click, or hover with a mouse; keyboard and screen reader) that says a click
       on a day opens its Rewind; only where a day can open one. `InfoButton.test.tsx`, `HomePage.test.tsx`, axe in `rewind.spec.ts`.
+- [x] 61d. Decided by the owner on 2026-12-26, after looking at the page: a click on a day in a week or month that isn't over opens that upcoming period's page, which says when it is
+      available; who gets the week, the month or no link stays as in 59. `periods.test.ts`, `HomePage.test.tsx`, `rewind.spec.ts`.
 - [x] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.
 - [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
 

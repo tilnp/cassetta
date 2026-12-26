@@ -136,22 +136,33 @@ describe("HomePage", () => {
     ).toBeInTheDocument();
   });
 
-  // docs/design.md (Heatmap): a day opens its week in Rewind; a guest without weeks gets the month; none that isn't over yet.
+  // docs/design.md (Heatmap): a day opens its week in Rewind; a guest without weeks gets the month; one that isn't over yet too.
   describe("a day of the heatmap", () => {
     const day = (name: string) => screen.findByRole("gridcell", { name });
 
-    it("opens its week, but not a running one", async () => {
+    it("opens its week", async () => {
       renderAt("/");
       const friday = await day("Fri, 4 Dec 2026: no plays");
       await waitFor(() => {
         expect(friday).toHaveAccessibleDescription("Opens Week 49, 2026");
       });
-      expect(await day("Mon, 7 Dec 2026: no plays")).not.toHaveAccessibleDescription();
       fireEvent.click(friday);
       expect(await screen.findByRole("heading", { level: 1, name: "Week 49, 2026" })).toBeVisible();
     });
 
-    it("opens its month for a guest without weeks, but not a running one", async () => {
+    it("opens the running week's page, which says when it opens", async () => {
+      renderAt("/");
+      const monday = await day("Mon, 7 Dec 2026: no plays");
+      await waitFor(() => {
+        expect(monday).toHaveAccessibleDescription("Opens Week 50, 2026");
+      });
+      fireEvent.click(monday);
+      expect(
+        await screen.findByRole("heading", { name: /^This week's Rewind is available on/ }),
+      ).toBeVisible();
+    });
+
+    it("opens its month for a guest without weeks, a running one too", async () => {
       useSession("guest");
       answerViewer({ timeframes: ["all-time"], rewind: [{ kind: "month", from: "2026-01" }] });
       useRewindPeriods(["month"]);
@@ -161,21 +172,23 @@ describe("HomePage", () => {
           "Opens November 2026",
         );
       });
-      expect(await day("Tue, 1 Dec 2026: no plays")).not.toHaveAccessibleDescription();
+      expect(await day("Tue, 1 Dec 2026: no plays")).toHaveAccessibleDescription(
+        "Opens December 2026",
+      );
     });
 
     // Decided by the owner, 2026-12-26: a button at the card's top says so, only where a day can open something.
     it.each([
-      ["admin", undefined, "its week in Rewind, once that week is over"],
-      ["guest", [{ kind: "week", from: null }], "its week in Rewind, once that week is over"],
-      ["guest", [{ kind: "month", from: null }], "its month in Rewind, once that month is over"],
+      ["admin", undefined, "its week in Rewind"],
+      ["guest", [{ kind: "week", from: null }], "its week in Rewind"],
+      ["guest", [{ kind: "month", from: null }], "its month in Rewind"],
       [
         "guest",
         [
           { kind: "month", from: "2025-11" },
           { kind: "week", from: "2026-W45" },
         ],
-        "its week or month in Rewind, once that is over",
+        "its week or month in Rewind",
       ],
     ] as const)("is explained by a button: %s, %j", async (role, rewind, what) => {
       useSession(role);

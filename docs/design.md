@@ -554,8 +554,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
     global rule would slide it for an instant from where it mounts). The square's accessible name keeps the full
     information, the weekday included ("Fri, 4 Dec 2026: 1,234 plays").
   - **A day opens its week in Rewind** with a click or Enter (M10); on a touch screen the first tap shows its tooltip, a
-    second on the same day opens it. Where a guest may not open the week, its month opens. A week or month that isn't over
-    yet, or that the viewer may not open, isn't a link: the day only shows its tooltip. The square's description says what
+    second on the same day opens it. Where a guest may not open the week, its month opens. One that isn't over yet
+    opens too: its page says when it is available (owner, 2026-12-26). Where the viewer may open neither, the day only shows its tooltip. The square's description says what
     it opens ("Opens Week 49, 2026"). The tooltip doesn't: it keeps its two lines (owner, 2026-12-26).
   - **An info button** beside the card's title, "About the days", says that a click opens the day's week (or month) in
     Rewind. Only for a viewer who may open weeks or months; the admin always has it.
