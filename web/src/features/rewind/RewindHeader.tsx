@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
 import { Segments, SegmentsSkeleton } from "../../components/Segments";
 import { PeriodPicker } from "./PeriodPicker";
+import { formatDay } from "../../timeframes";
 import {
   periodRange,
   periodTitle,
@@ -103,10 +104,13 @@ export function RewindHeader({
   period,
   offers,
   kinds = [],
+  until = null,
 }: {
   period: Period;
   offers: Offer[] | undefined;
   kinds?: RewindKind[];
+  // until is the day a year's preview runs to (ADR-0033).
+  until?: string | null;
 }) {
   const upcoming = offers && status(period, offers) === "upcoming";
   return (
@@ -119,6 +123,7 @@ export function RewindHeader({
         {/* Kept in place when empty, so the header is as tall for every period. */}
         <p className="text-muted flex min-h-5 items-center gap-2 text-[0.8125rem] leading-5">
           {periodRange(period)}
+          {until && `Preview up to ${formatDay(until)}, final on 1 January`}
           {upcoming && (
             <span className="border-control-border rounded-sm border border-dashed px-1.5 leading-4">
               Upcoming

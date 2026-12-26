@@ -129,6 +129,35 @@ export function useRewindPeriods(
   server.use(http.get("/api/rewind", () => HttpResponse.json({ kinds: offers })));
 }
 
+// rewind is a year's answer with only the main card; over adds cards or changes it.
+export function rewind(over: Partial<Schemas["Rewind"]> = {}): Schemas["Rewind"] {
+  return {
+    period: {
+      address: "2025",
+      kind: "year",
+      first: "2025-01-01",
+      last: "2025-12-31",
+      preview: false,
+      until: null,
+    },
+    main: {
+      plays: 1234,
+      durationMs: 4_000 * 60_000,
+      daysActive: 210,
+      artists: 87,
+      releases: 120,
+      tracks: 456,
+      change: null,
+    },
+    ...over,
+  };
+}
+
+// useRewind answers GET /api/rewind/{period}, whichever it is, with rewind(over).
+export function useRewind(over: Partial<Schemas["Rewind"]> = {}) {
+  server.use(http.get("/api/rewind/:period", () => HttpResponse.json(rewind(over))));
+}
+
 export function useTotals(over: Partial<Schemas["Totals"]> = {}) {
   server.use(http.get("/api/stats/totals", () => HttpResponse.json(totals(over))));
 }
