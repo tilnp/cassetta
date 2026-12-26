@@ -155,8 +155,8 @@ Rules the owner added on 2026-12-26 (they are in the ADRs):
 - [x] 37a. Only periods that are over, a year from 25 December as a preview. `TestAvailable`, `TestNewest`, `TestPreviousSpan`, `TestThePreviewChangesFromDayToDay`
       (without new listens), `TestARunningPeriodIsEmpty`, `TestRunningPeriodsAreNotOffered`.
 - [x] 37b. The running period of each kind as upcoming, with the day it opens. `TestUpcoming`, `TestUpcomingPeriods`: the admin, a guest, a kind that is off, never data.
-- [ ] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
-      `make e2e-browsers`, the PR "M10 Rewind (part 1)", the handoff on the issue.
+- [x] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
+      `make e2e-browsers`, the PR "M10 Rewind (part 1)" ([#141](https://github.com/tilnp/cassetta/pull/141)), the handoff on the issue.
 
 ### Part 2: the page (branch `feat/m10-rewind-ui`, from `main` once part 1 is merged)
 
@@ -196,7 +196,7 @@ and the tests already known.
 
 1. M12 cover art proxy (done, PR #129): [#31](https://github.com/tilnp/cassetta/issues/31)
 2. M9 backup export and restore (done, PR #137): [#32](https://github.com/tilnp/cassetta/issues/32)
-3. M10 Rewind, in two parts (in progress, above): [#33](https://github.com/tilnp/cassetta/issues/33)
+3. M10 Rewind, in two parts (part 1 done, PR #141; part 2 above): [#33](https://github.com/tilnp/cassetta/issues/33)
 4. M11a changes engine, edit operations, Apply, rebuild (backend): [#34](https://github.com/tilnp/cassetta/issues/34)
 5. Search, the editing UI's entity picker: [#35](https://github.com/tilnp/cassetta/issues/35)
 6. M11b editing UI and admin panel: [#36](https://github.com/tilnp/cassetta/issues/36)
