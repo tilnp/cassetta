@@ -177,7 +177,7 @@ the offer's upcoming one.
 - [x] 48. Main card. Slices 48 to 56: a test at every size the card declares.
 - [x] 49. Top artists, albums and tracks.
 - [x] 50. Cover wall.
-- [ ] 51. The bar chart and the breakdown.
+- [x] 51. The bar chart and the breakdown.
 - [ ] 52. Clock and weekdays.
 - [ ] 53. Discoveries, comebacks, climbers.
 - [ ] 54. Top days, on repeat, session, binge.
