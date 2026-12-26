@@ -368,6 +368,9 @@ func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewi
 		}
 	}
 	r := days{sp.first, sp.last}.of(account)
+	if err := d.cut(ctx, tx, r); err != nil {
+		return nil, err
+	}
 	if err := d.describe(ctx, tx, r); err != nil {
 		return nil, err
 	}
@@ -376,6 +379,45 @@ func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewi
 	}
 	d.settle(sp.kind)
 	return d, nil
+}
+
+// cut leaves of the lists that best made only as many as the cards show.
+func (d *data) cut(ctx context.Context, tx persistence.RewindTx, r persistence.StatsRange) (err error) {
+	if d.gaps, err = firstNamed(ctx, tx, r, persistence.KindArtist, d.gaps, comebacksOf(d.span.kind), compareGaps, func(g rewind.Gap) int64 { return g.Artist }); err != nil {
+		return err
+	}
+	for kind, marks := range d.marks {
+		if d.marks[kind], err = firstNamed(ctx, tx, r, kind, marks, maxMarks, compareMarks, func(m rewind.Mark) int64 { return m.ID }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// namesAtOnce is how many equals' names firstNamed reads at a time: of very many, only those of the first ones stay in memory.
+const namesAtOnce = 250
+
+// firstNamed are the first n of the list in the order of compare, equals by name.
+func firstNamed[T any](ctx context.Context, tx persistence.RewindTx, r persistence.StatsRange, kind persistence.Kind, list []T, n int,
+	compare func(a, b T) int, id func(T) int64,
+) ([]T, error) {
+	if len(list) <= n {
+		return list, nil
+	}
+	var first []T
+	for some := range slices.Chunk(list, namesAtOnce) {
+		some = slices.Concat(first, some)
+		ids := make([]int64, len(some))
+		for i, x := range some {
+			ids[i] = id(x)
+		}
+		names, err := tx.Describe(ctx, kind, r, unique(ids))
+		if err != nil {
+			return nil, err
+		}
+		first = settled(some, n, compare, func(x T) string { return names[id(x)].Name })
+	}
+	return slices.Clone(first), nil
 }
 
 // describe reads what the cards say of the entities they name by id.
@@ -419,8 +461,7 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 	return nil
 }
 
-// settle puts comebacks and milestones of the same second in the order of their names and cuts the lists: until the names were
-// read, best kept every equal of the last one.
+// settle puts comebacks and milestones of the same second in the order of their names.
 func (d *data) settle(kind timeframe.Kind) {
 	name := func(id int64) string { return d.about[persistence.KindArtist][id].Name }
 	for kind, marks := range d.marks {
