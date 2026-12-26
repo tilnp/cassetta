@@ -199,6 +199,21 @@ the offer's upcoming one.
 - [x] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.
 - [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
 
+**The owner's answers of 2026-12-26 and where they are:**
+
+| Answer | Status |
+|---|---|
+| The hanging backup test (#143) gets its own small PR | done: #144 |
+| Bars of a month or year that isn't over stay for everyone, marked "so far", all time's running year too | done: 61a; ADR-0034 |
+| Rewind requests wait for each other | accepted: ADR-0033, nothing to build |
+| No third line in the heatmap's tooltip; an info button instead | done: 61c |
+| A dot between a track and its artist, not a comma | done: 61b |
+| Help for the guest-access settings, with the real cards and made-up numbers | planned: its own small PR after part 2 (below) |
+| A day in a running week or month opens the upcoming period's page | done: 61d; ADR-0034 |
+| Check A: some milestones have no date for guests | intended, no change: the month isn't open to guests, or isn't over (ADR-0034, "Dates") |
+| Check B: 2024 has no ± % | intended, no change: the listens begin during 2023 (ADR-0033, "Comparisons") |
+| Check C: what "Overview: calendar periods" does | explained, no change; its text joins the help in the settings |
+
 ### After part 2: help in the settings (its own small PR)
 
 Decided by the owner on 2026-12-26. A help button beside a guest-access setting opens a modal that explains it, with the real cards filled with made-up numbers as the example (no image files). "Single
