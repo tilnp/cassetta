@@ -75,4 +75,19 @@ describe("InfoButton", () => {
     await userEvent.pointer({ keys: "[TouchA]", target: button });
     expect(text()).toBeNull();
   });
+
+  // A press on what can't have the focus gives it to the nearest element around it that can: the page's <main> (AppShell).
+  it("stays open for a tap on its text", async () => {
+    render(
+      <main tabIndex={-1}>
+        <InfoButton label="About this">Something to know.</InfoButton>
+      </main>,
+    );
+    const user = userEvent.setup();
+    await user.pointer({ keys: "[TouchA]", target: screen.getByRole("button") });
+    await user.pointer({ keys: "[TouchA]", target: screen.getByText("Something to know.") });
+    expect(text()).toBeVisible();
+    await user.pointer({ keys: "[TouchA]", target: screen.getByRole("main") });
+    expect(text()).toBeNull();
+  });
 });

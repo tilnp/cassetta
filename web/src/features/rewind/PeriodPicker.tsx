@@ -264,10 +264,12 @@ const CHOOSE = { year: "Choose a year", month: "Choose a month", week: "Choose a
 
 // PeriodPicker is the page's heading, the period's title, and for a year, a month or a week the button that opens a panel to
 // choose another one (docs/design.md, Rewind). The panel takes the focus and gives it back; Esc, a click elsewhere and leaving it
-// close it.
+// close it. The heading and the panel can have the focus themselves (tabIndex -1): a press on something in them that can't, in
+// Safari a link or a button too, would give it to the page's <main>, which is leaving them.
 export function PeriodPicker({ period, offers }: { period: Period; offers: Offer[] | undefined }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const top = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   const offer = offers?.find((o) => o.kind === period.kind);
@@ -279,7 +281,7 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
     (start("a[aria-current]") ?? start("a"))?.focus();
     const outside = (e: Event) => {
       const at = e.target as Node;
-      if (!panel.current?.contains(at) && !button.current?.contains(at)) setOpen(false);
+      if (!panel.current?.contains(at) && !top.current?.contains(at)) setOpen(false);
     };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
@@ -300,7 +302,7 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
   if (period.kind === "all-time" || !offer) return <h1 className={heading}>{title}</h1>;
   return (
     <>
-      <h1 className={heading}>
+      <h1 ref={top} tabIndex={-1} className={`w-fit ${heading}`}>
         <button
           ref={button}
           type="button"
@@ -324,6 +326,7 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
           ref={panel}
           id={id}
           role="dialog"
+          tabIndex={-1}
           aria-label={CHOOSE[period.kind]}
           onKeyDown={(e) => {
             if (e.key === "Escape") {

@@ -70,7 +70,8 @@ export function InfoButton({ label, children }: { label: string; children: React
         className={open ? "pointer-events-none absolute inset-x-0 top-full z-30 flex" : ""}
       >
         {open && (
-          <span className="pointer-events-auto max-w-72 pt-1">
+          // It can have the focus, so a tap on it is not leaving.
+          <span tabIndex={-1} className="pointer-events-auto max-w-72 pt-1">
             <span className="border-border bg-surface shadow-float block rounded-md border px-3 py-2 text-[0.8125rem] leading-5">
               {children}
             </span>
