@@ -88,7 +88,10 @@ export function Fact({
             />
           ))}
           <div className="flex min-w-0 flex-1 flex-col">
-            <p data-figure className="truncate text-2xl leading-8 font-semibold tracking-tight">
+            <p
+              data-figure
+              className="truncate text-xl leading-8 font-semibold tracking-tight @[9rem]:text-2xl"
+            >
               {figure}
             </p>
             {first && (

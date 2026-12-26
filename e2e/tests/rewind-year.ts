@@ -90,7 +90,7 @@ export const year: Schemas["Rewind"] = {
   },
   clock: { hours: range(24).map((i) => i * 100), peak: 23 },
   weekdays: { days: range(7).map((i) => i * 1000), peak: 6 },
-  onRepeat: { track: track(3), week: "2025-W22", plays: 163 },
+  onRepeat: { track: track(3), week: "2025-W22", plays: 1163 },
   comebacks: range(3).map((i) => ({
     artist: artist(i),
     last: `2020-0${String(i)}-01`,
@@ -113,7 +113,7 @@ export const year: Schemas["Rewind"] = {
     })),
     streak: { days: 365, first: "2025-01-01", last: "2025-12-31" },
   },
-  duo: { artists: [artist(3), artist(6)], plays: 343 },
+  duo: { artists: [artist(3), artist(6)], plays: 4343 },
   diversity: { top: 10, share: 0.65, playedOnce: 4321 },
   artistMilestones: range(3).map((i) => ({ artist: artist(i), ...reached(i) })),
   releaseMilestones: range(3).map((i) => ({ release: release(i), ...reached(i) })),

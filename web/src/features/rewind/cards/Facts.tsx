@@ -32,11 +32,12 @@ export function Session({ session }: { session: Schemas["RewindSession"] }) {
 
 // Binge is the artist heard most times in a row.
 export function Binge({ binge }: { binge: Schemas["RewindBinge"] }) {
+  const when = dateText(binge.date);
   return (
     <Fact
       title="Biggest binge"
-      figure={`${formatCount(binge.plays)} in a row`}
-      lines={[binge.artist.name, dateText(binge.date)]}
+      figure={plays(binge.plays)}
+      lines={[binge.artist.name, when ? `In a row: ${when}` : "In a row"]}
       of={[binge.artist]}
     />
   );

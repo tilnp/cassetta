@@ -54,12 +54,12 @@ describe("the biggest binge", () => {
   const artist = { id: 1, name: "Pashanim", cover: null };
   it("says how many in a row, whose and when", () => {
     render(<Binge binge={{ artist, plays: 47, date: "2026-06-09" }} />);
-    expect(text("Biggest binge")).toEqual(["47 in a row", "Pashanim", "9 Jun 2026"]);
+    expect(text("Biggest binge")).toEqual(["47 plays", "Pashanim", "In a row: 9 Jun 2026"]);
   });
 
   it("without its day for a guest", () => {
     render(<Binge binge={{ artist, plays: 47, date: null }} />);
-    expect(text("Biggest binge")).toEqual(["47 in a row", "Pashanim"]);
+    expect(text("Biggest binge")).toEqual(["47 plays", "Pashanim", "In a row"]);
   });
 });
 
