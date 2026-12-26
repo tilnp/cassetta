@@ -1,8 +1,9 @@
 import { useId, useState, type SubmitEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import type { Schemas } from "../../api/client";
 import { FormMessage } from "../../components/form";
+import { Segments } from "../../components/Segments";
 import { Button, Skeleton } from "../../components/ui";
 import {
   isValidDate,
@@ -15,8 +16,6 @@ import {
   type TimeframeKind,
 } from "../../timeframes";
 
-const segment =
-  "flex min-h-8 flex-1 items-center justify-center rounded-md px-1.5 text-[0.8125rem] font-medium whitespace-nowrap transition-colors md:flex-none md:px-3";
 const control =
   "border-control-border bg-surface text-fg aria-invalid:border-danger min-h-10 rounded-md border px-3 py-1.5 text-base md:min-h-9 md:text-sm";
 // ROW is the picker's row (docs/design.md, Timeframe picker): the control, then the custom range to its right, centred
@@ -135,25 +134,16 @@ export function TimeframePicker({
   const { pathname } = useLocation();
   return (
     <div className={ROW} data-geometry="picker">
-      <nav aria-label="Timeframe" className="flex w-full justify-center md:w-auto">
-        <ul className="bg-surface-2 flex w-full gap-0.5 rounded-lg p-[0.1875rem] md:w-auto">
-          {overviewKinds(viewer).map(([kind, label, long]) => {
-            const current = value.kind === kind;
-            return (
-              <li key={kind} className="flex flex-1 md:flex-none">
-                <Link
-                  to={{ pathname, search: kindOnly(kind) }}
-                  title={long}
-                  aria-current={current ? "true" : undefined}
-                  className={`${segment} ${current ? "bg-accent-soft text-accent" : "text-muted hover:text-fg"}`}
-                >
-                  {label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <Segments
+        label="Timeframe"
+        items={overviewKinds(viewer).map(([kind, label, long]) => ({
+          key: kind,
+          to: { pathname, search: kindOnly(kind) },
+          label,
+          title: long,
+          current: value.kind === kind,
+        }))}
+      />
       {value.kind === "custom" && (
         <CustomRow
           key={`${value.from}/${value.to}`}
