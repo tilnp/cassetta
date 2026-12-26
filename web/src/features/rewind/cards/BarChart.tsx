@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { plays } from "../../home/TopList";
 
@@ -25,6 +25,7 @@ const KEYS: Record<string, (i: number, n: number) => number> = {
 // heatmap has: a list of options whose names carry the same, so neither colour nor height is the only cue.
 export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; peak: number }) {
   const id = useId();
+  const list = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const shown = bars[hovered ?? active ?? peak] ?? bars[peak];
@@ -55,6 +56,7 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
         )}
       </p>
       <div
+        ref={list}
         role="listbox"
         aria-label={label}
         aria-orientation="horizontal"
@@ -76,6 +78,11 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
             aria-label={`${nameOf(b)}: ${plays(b.plays)}${b.detail ? `, ${b.detail.join(" by ")}` : ""}`}
             onMouseEnter={() => {
               setHovered(i);
+            }}
+            onMouseDown={(e) => {
+              // A click picks the bar and keeps the focus on the chart (one tab stop).
+              e.preventDefault();
+              list.current?.focus();
             }}
             onClick={() => {
               setActive(i);

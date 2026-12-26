@@ -61,6 +61,16 @@ describe("the breakdown", () => {
     expect(readout()).toBe("February 2025 · 0 plays");
   });
 
+  it("keeps the focus on the chart when a bar is clicked, so the arrows go on from it", async () => {
+    render(<Breakdown breakdown={months} today="2025-06-01" />);
+    const chart = screen.getByRole("listbox");
+    await userEvent.click(screen.getByRole("option", { name: /^January/ }));
+    expect(chart).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(readout()).toMatch(/^February/);
+    expect(chart).toHaveFocus();
+  });
+
   it("is one tab stop whose arrows move from bar to bar", async () => {
     render(<Breakdown breakdown={months} today="2025-06-01" />);
     await userEvent.tab();
