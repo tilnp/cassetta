@@ -31,11 +31,11 @@ const PICTURE = Buffer.from(
   "base64",
 );
 
-// openYear opens the made-up 2025 with every card (rewind-year.ts) as the admin.
-async function openYear(page: Page) {
+// openYear opens the made-up 2025 with every card (rewind-year.ts) as the admin, or another answer in its place.
+async function openYear(page: Page, answer = year) {
   await signIn(page);
   await page.route("**/api/rewind", (route) => route.fulfill({ json: periods }));
-  await page.route("**/api/rewind/*", (route) => route.fulfill({ json: year }));
+  await page.route("**/api/rewind/*", (route) => route.fulfill({ json: answer }));
   // On the year's last day, so its December isn't over: the longest a chart's labels get.
   await page.route("**/api/viewer", async (route) => {
     const response = await route.fetch();
@@ -49,7 +49,7 @@ async function openYear(page: Page) {
   );
   await page.goto("/rewind/2025");
   await opened(page, "2025");
-  await expect(page.getByRole("option", { name: /^December 2025 so far/ })).toBeAttached();
+  await expect(page.getByRole("option", { name: /2025 so far/ })).toBeAttached();
 }
 
 const sideways = (page: Page) =>
@@ -240,6 +240,40 @@ for (const [width, height, columns] of [
       await expect(page.getByRole("dialog", { name: "Choose a year" })).toBeVisible();
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       await expectAccessible(page);
+    });
+  });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 800],
+  [320, 640],
+] as const) {
+  test.describe(`twelve years at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("have names that don't touch", async ({ page }) => {
+      const bars = Array.from({ length: 12 }, (_, i) => ({
+        of: String(2014 + i),
+        plays: 1000 * (i + 1),
+        durationMs: 0,
+        track: null,
+      }));
+      await openYear(page, { ...year, breakdown: { by: "year", bars } });
+      const ticks = page
+        .getByRole("region", { name: "Plays by year" })
+        .locator("[data-ticks] > * > :first-child");
+      const names = await ticks.evaluateAll((all) =>
+        all.flatMap((t) => {
+          const range = document.createRange();
+          range.selectNodeContents(t);
+          const { left, right, width } = range.getBoundingClientRect();
+          return width > 0 ? [[left, right] as const] : [];
+        }),
+      );
+      expect(names.length).toBeGreaterThanOrEqual(6);
+      const gaps = names.slice(1).map(([left], i) => left - (names[i]?.[1] ?? 0));
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
     });
   });
 }

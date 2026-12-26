@@ -121,7 +121,8 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
   );
 }
 
-// every is which of n bars are named: all of a few, else every nth, so the names never touch.
+// every is which of n bars are named: all of up to eight, else every nth of them, so the names (years) never touch, on the narrowest
+// phone either.
 export function every(n: number): number {
-  return n <= 12 ? 1 : Math.ceil(n / 8);
+  return n <= 8 ? 1 : Math.ceil(n / 8);
 }
