@@ -144,6 +144,15 @@ func (s span) key(account int64) stats.Key {
 	return stats.Key{Op: op, Account: account, Start: s.first, End: s.last}
 }
 
+// heard reports whether anything was heard on the span's days or on those it is compared with; on is the days with listens, in order.
+func (s span) heard(on []int64) bool {
+	one := func(d days) bool {
+		i, _ := slices.BinarySearch(on, d.first)
+		return i < len(on) && on[i] <= d.last
+	}
+	return one(days{s.first, s.last}) || s.prev != nil && one(*s.prev)
+}
+
 // data is what a period's cards are made of, the same for everyone who may open it: it names no hidden entity, except where a
 // field says so, and nobody modifies it.
 type data struct {
@@ -233,6 +242,13 @@ func (s *Service) data(ctx context.Context, p rewind.Period, today int64) (*data
 	}
 	if err != nil {
 		return nil, fmt.Errorf("rewind: the current account: %w", err)
+	}
+	h, err := s.history(ctx, acct.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !sp.heard(h.Days) {
+		return none, nil // many addresses are of such days: they take neither a turn nor room in the cache
 	}
 	return stats.Cached(ctx, s.results, sp.key(acct.ID), func(ctx context.Context) (*data, error) {
 		for range 3 {
