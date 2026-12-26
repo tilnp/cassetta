@@ -11,7 +11,7 @@ import {
   periodTitle,
   status,
   step,
-  upcomingDay,
+  dayAndMonth,
   weeksByMonth,
 } from "./periods";
 import type { Offer, Period } from "./periods";
@@ -44,7 +44,7 @@ function Entry({
   const notes = [periodTitle(period), ...(days ? [days] : [])];
   let look = "text-fg font-medium border-transparent hover:bg-surface-2";
   if (state === "upcoming") {
-    notes.push("upcoming", `opens on ${upcomingDay(offer.upcoming)}`);
+    notes.push("upcoming", `opens on ${dayAndMonth(offer.upcoming?.availableOn ?? "")}`);
     look = "text-muted border-control-border border-dashed hover:bg-surface-2";
   } else if (offer.preview && period.address === offer.to) notes.push("preview");
   if (state === "open" && !heard(period.address, offer)) {

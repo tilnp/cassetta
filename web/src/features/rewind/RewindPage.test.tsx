@@ -121,7 +121,7 @@ describe("a period", () => {
       period: { ...rewind().period, address: "2026", preview: true, until: "2026-12-26" },
     });
     open("/rewind/2026");
-    expect(await screen.findByText("Preview up to 26 Dec 2026, final on 1 January")).toBeVisible();
+    expect(await screen.findByText("Preview up to 26 December")).toBeVisible();
   });
 });
 

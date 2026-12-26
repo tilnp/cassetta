@@ -6,6 +6,6 @@ import { MainCard } from "./MainCard";
 // for this viewer, isn't there (ADR-0033, ADR-0034).
 export function cardsOf(rewind: Schemas["Rewind"]): Cards {
   return {
-    main: () => <MainCard main={rewind.main} title="In numbers" />,
+    main: () => <MainCard main={rewind.main} />,
   };
 }
