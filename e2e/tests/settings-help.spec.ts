@@ -30,8 +30,6 @@ async function openHelp(page: Page, about: string) {
   await dialog(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
 }
 
-const close = (page: Page) => dialog(page).getByRole("button", { name: "Close" }).click();
-
 for (const [size, viewport] of [
   ["desktop", { width: 1280, height: 720 }],
   ["phone", { width: 390, height: 844 }],
@@ -98,12 +96,12 @@ test("the heatmap's tooltip is over the modal, and Esc closes it first", async (
   await expect(dialog(page)).toHaveCount(0);
 });
 
-test("nothing in the help is cut, at any width", LAYOUT, async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await openSettings(page);
-  const problems: Record<string, string[]> = {};
-  for (const about of HELP) {
+for (const about of HELP) {
+  test(`nothing in the help of ${about} is cut, at any width`, LAYOUT, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openSettings(page);
     await openHelp(page, about);
+    const problems: Record<string, string[]> = {};
     // From 768 px the modal is 640 px wide, whatever the window.
     for (let width = 320; width <= 800; width += 16) {
       await page.setViewportSize({ width, height: 900 });
@@ -115,12 +113,11 @@ test("nothing in the help is cut, at any width", LAYOUT, async ({ page }) => {
         ),
       );
       if (sideways) found.push("the modal scrolls sideways");
-      if (found.length > 0) problems[`${about}, ${String(width)} px`] = found;
+      if (found.length > 0) problems[width] = found;
     }
-    await close(page);
-  }
-  expect(problems).toEqual({});
-});
+    expect(problems).toEqual({});
+  });
+}
 
 test(
   "the help buttons fit beside their settings on the narrowest phone",
