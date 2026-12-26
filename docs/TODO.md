@@ -238,7 +238,7 @@ the offer's upcoming one.
 | Rewind requests wait for each other | accepted: ADR-0033, nothing to build |
 | No third line in the heatmap's tooltip; an info button instead | done: 61c |
 | A dot between a track and its artist, not a comma | done: 61b |
-| Help for the guest-access settings, with the real cards and made-up numbers | in progress: its own small PR after part 2 (below) |
+| Help for the guest-access settings, with the real cards and made-up numbers | done: #148 (below) |
 | A day in a running week or month opens the upcoming period's page | done: 61d; ADR-0034 |
 | Check A: some milestones have no date for guests | intended, no change: the month isn't open to guests, or isn't over (ADR-0034, "Dates"); an idea for later: [#145](https://github.com/tilnp/cassetta/issues/145) |
 | Check B: 2024 has no ± % | intended, no change: the listens begin during 2023 (ADR-0033, "Comparisons") |
@@ -260,7 +260,7 @@ days": top days and plays per day. "Listening habits": clock and weekdays. "Acti
 - [x] H8. Design, usage, CHANGELOG, the screenshot of the guest access. Test: `TestDocLinksResolve`.
 - [x] H8a. Found by `/code-review`: the heatmap's card grew after its skeleton where the legend goes under the streak. `home.spec.ts` at 320 px, and with a long streak up to
       400 px. And an open help closed when the settings arrived: no help until they are there. `GuestAccessCard.test.tsx`.
-- [ ] H9. `/code-review`, fixes, `make docker-test`, `make e2e-browsers`, the PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
+- [x] H9. `/code-review`, fixes, `make docker-test`, `make e2e-browsers`, the PR ([#148](https://github.com/tilnp/cassetta/pull/148)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
 ## Iterations 2 and 3
 
