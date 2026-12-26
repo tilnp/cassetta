@@ -576,18 +576,26 @@ for (const [width, height] of [
   test.describe(`the heatmap's info button at ${String(width)} px`, () => {
     test.use({ viewport: { width, height } });
 
-    test("says what a day opens: click, mouse, keyboard", LAYOUT, async ({ page }) => {
+    test("the text fits the window", LAYOUT, async ({ page }) => {
       await signIn(page);
       await page.goto("/");
-      const button = page.getByRole("button", { name: "About the days" });
+      await page.getByRole("button", { name: "About the days" }).click();
       const text = page.getByText(/^Click a day to open its week in Rewind/);
-      await button.click();
       await expect(text).toBeVisible();
       const box = await text.boundingBox();
       expect(box?.x).toBeGreaterThanOrEqual(0);
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
       expect(box?.height).toBeLessThanOrEqual(120);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+
+    test("says what a day opens: click, mouse, keyboard", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/");
+      const button = page.getByRole("button", { name: "About the days" });
+      const text = page.getByText(/^Click a day to open its week in Rewind/);
+      await button.click();
+      await expect(text).toBeVisible();
       await expectAccessible(page);
       await page.keyboard.press("Escape");
       await expect(text).toHaveCount(0);

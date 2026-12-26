@@ -153,3 +153,66 @@ test("only the WebKit run switches Cross-Origin-Opener-Policy off", () => {
     assert.deepEqual(JSON.parse(out), [null, null, want, want], `E2E_BROWSER=${browser}`);
   }
 });
+
+// ADR-0023 (A wide font): a second run is worth its time only for a test whose outcome the text's width can change.
+test("the wide-font run has the tests of what fits, not of fixed sizes or behaviour", () => {
+  const out = execFileSync("npx", ["playwright", "test", "--list"], {
+    cwd: import.meta.dirname,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      E2E_BROWSER: "chromium",
+      E2E_DATA_DIR: "/nonexistent/data",
+      E2E_PORT: "18090",
+      E2E_LB_PORT: "18091",
+      E2E_CAA_PORT: "18092",
+      E2E_EMPTY_PORT: "18093",
+    },
+  });
+  // "  [chromium] › home.spec.ts:56:3 › the custom range …", without the line.
+  const testsOf = (project: string) =>
+    out
+      .split("\n")
+      .filter((line) => line.startsWith(`  [${project}] › `))
+      .map((line) => line.replace(/^.*?\] › /, "").replace(/:\d+:\d+/, ""));
+  const all = testsOf("chromium");
+  const wide = testsOf("chromium-wide-font");
+  const some = (tests: string[], part: string) => tests.some((t) => t.includes(part));
+
+  for (const part of [
+    "home.spec.ts › the overview's largest numbers fit",
+    "home.spec.ts › the top 25's largest numbers fit",
+    "› the overview's skeleton has the loaded layout",
+    "› the overview fits 1920 × 930",
+    "› a tap shows it inside the window",
+    "rewind.spec.ts › the largest numbers fit",
+    "› the text fits the window",
+    "settings-index.spec.ts › a short page doesn't scroll",
+    "skeleton.spec.ts",
+    "wide-font.spec.ts",
+  ])
+    assert.ok(some(wide, part), `not in the wide font: ${part}`);
+
+  // These still run, in the machine's font.
+  for (const part of [
+    "cut.spec.ts",
+    "layout.spec.ts",
+    "› the lead art is a square",
+    "› its columns follow the screen",
+    "› the top 25's separators",
+    "› the top 25's rows",
+    "› in a short window the top 25 keeps 21 rem columns",
+    "› the stats' skeleton has the loaded layout with wide letters",
+    "› on hover it floats above its day",
+    "› says what a day opens",
+  ]) {
+    assert.ok(some(all, part), `runs nowhere: ${part}`);
+    assert.ok(!some(wide, part), `needs no wide font: ${part}`);
+  }
+
+  // Nothing runs in the wide font only, but the check of that font.
+  assert.deepEqual(
+    wide.filter((t) => !all.includes(t) && !t.startsWith("wide-font.spec.ts")),
+    [],
+  );
+});

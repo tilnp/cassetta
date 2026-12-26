@@ -83,8 +83,8 @@ export default defineConfig<Fonts>({
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
   // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
   // guest access and puts the default back), then covers (which takes the fake archive down and switches covers off, and puts
-  // both back), then everything else, in a project named after the browser, and beside it the layout's tests once more in a wide
-  // font (tests/fixtures.ts), and last backup (a restore replaces everything, the import that the others look at with it).
+  // both back), then everything else, in a project named after the browser, and beside it the tests of what fits (LAYOUT) once
+  // more in a wide font (tests/fixtures.ts), and last backup (a restore replaces everything, the import that the others look at with it).
   projects: [
     { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...browser.device } },
     {

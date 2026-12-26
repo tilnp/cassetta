@@ -247,35 +247,33 @@ test.describe("on a 1920 × 930 desktop", () => {
 
   // docs/design.md (Lead entry, owner 2026-12-15): the artists' and albums' #1 is a square as wide as its column, and
   // in the dialog every list's #1 too, a short list's included.
-  test(
-    "the lead art is a square as wide as its column, on the overview and in the dialog",
-    LAYOUT,
-    async ({ page }) => {
-      await signIn(page);
-      let artists = fakeArtists;
-      await page.route(/\/api\/stats\/top-artists\?/, (route) => artists(route));
-      await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
-      await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
-      await page.goto("/?timeframe=all-time");
-      const card = page.getByRole("region", { name: "Top artists" });
-      await expect(card.getByRole("listitem")).toHaveCount(5);
-      expectFullWidthSquare(await leadArt(card));
-      expectFullWidthSquare(await leadArt(page.getByRole("region", { name: "Top albums" })));
+  test("the lead art is a square as wide as its column, on the overview and in the dialog", async ({
+    page,
+  }) => {
+    await signIn(page);
+    let artists = fakeArtists;
+    await page.route(/\/api\/stats\/top-artists\?/, (route) => artists(route));
+    await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
+    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+    await page.goto("/?timeframe=all-time");
+    const card = page.getByRole("region", { name: "Top artists" });
+    await expect(card.getByRole("listitem")).toHaveCount(5);
+    expectFullWidthSquare(await leadArt(card));
+    expectFullWidthSquare(await leadArt(page.getByRole("region", { name: "Top albums" })));
 
-      for (const kind of ["artists", "albums", "tracks"]) {
-        await page.goto(`/?timeframe=all-time&top=${kind}`);
-        const dialog = page.getByRole("dialog");
-        await expect(dialog.getByRole("listitem")).toHaveCount(25);
-        expectFullWidthSquare(await leadArt(dialog));
-      }
+    for (const kind of ["artists", "albums", "tracks"]) {
+      await page.goto(`/?timeframe=all-time&top=${kind}`);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      expectFullWidthSquare(await leadArt(dialog));
+    }
 
-      artists = artistsOf(3);
-      await page.goto("/?timeframe=all-time&top=artists");
-      const short = page.getByRole("dialog");
-      await expect(short.getByRole("listitem")).toHaveCount(3);
-      expectFullWidthSquare(await leadArt(short));
-    },
-  );
+    artists = artistsOf(3);
+    await page.goto("/?timeframe=all-time&top=artists");
+    const short = page.getByRole("dialog");
+    await expect(short.getByRole("listitem")).toHaveCount(3);
+    expectFullWidthSquare(await leadArt(short));
+  });
 
   // docs/design.md (Lead entry, layout A): the text over the art keeps 4.5 : 1, measured over a white cover, on the
   // overview (artists, albums with their artist) and in the dialog (the tracks' credit), in both themes.
@@ -879,7 +877,7 @@ async function tipPlace(page: Page, cell: Locator) {
 // docs/design.md (Heatmap): the day's tooltip floats above the page over its square (above it, below only without
 // room), centred on it but kept 8 px inside the window; two lines, the date without its weekday and the plays.
 test.describe("the heatmap's tooltip", () => {
-  test("on hover it floats above its day, in two lines", LAYOUT, async ({ page }) => {
+  test("on hover it floats above its day, in two lines", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     // Reduced motion: it appears in place at once, no instant's slide from a corner.
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -1141,7 +1139,7 @@ for (const viewport of [
 
     // docs/design.md ("Show more"): three columns of equal height (5 | 10 | 10), the first the lead's width, on a
     // desktop, each 0.2832 × the overview's content; full screen and one column on a phone.
-    test("its columns follow the screen", LAYOUT, async ({ page }) => {
+    test("its columns follow the screen", async ({ page }) => {
       await signIn(page);
       await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
       await page.goto("/?timeframe=all-time&top=artists");
@@ -1260,7 +1258,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 1920, height: 930 },
 ]) {
-  test(`the top 25's separators at ${String(viewport.width)} px`, LAYOUT, async ({ page }) => {
+  test(`the top 25's separators at ${String(viewport.width)} px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await signIn(page);
     await fullLists(page);
@@ -1489,27 +1487,22 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     }
   }
 
-  test(
-    "keep the overview's text, gap and padding, a 46 px thumbnail, every list",
-    LAYOUT,
-    async ({ page }) => {
-      await signIn(page);
-      await fullLists(page);
-      for (const kind of ["artists", "albums", "tracks"]) {
-        await page.goto(`/?timeframe=all-time&top=${kind}`);
-        const dialog = page.getByRole("dialog");
-        await expect(dialog.getByRole("listitem")).toHaveCount(25);
-        await settle(page);
-        for (const n of [1, 6, 24])
-          expectRow(
-            await rowParts(dialog.getByRole("listitem").nth(n)),
-            `${kind} ${String(n + 1)}`,
-          );
-      }
-    },
-  );
+  test("keep the overview's text, gap and padding, a 46 px thumbnail, every list", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await fullLists(page);
+    for (const kind of ["artists", "albums", "tracks"]) {
+      await page.goto(`/?timeframe=all-time&top=${kind}`);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("listitem")).toHaveCount(25);
+      await settle(page);
+      for (const n of [1, 6, 24])
+        expectRow(await rowParts(dialog.getByRole("listitem").nth(n)), `${kind} ${String(n + 1)}`);
+    }
+  });
 
-  test("their skeleton's rows are the same", LAYOUT, async ({ page }) => {
+  test("their skeleton's rows are the same", async ({ page }) => {
     await signIn(page);
     // Never answered: the dialog keeps its skeleton.
     await page.route(/\/api\/stats\/top-tracks\?/, () => undefined);
@@ -1562,7 +1555,7 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     }
   });
 
-  test("the overview's rows keep their sizes", LAYOUT, async ({ page }) => {
+  test("the overview's rows keep their sizes", async ({ page }) => {
     await signIn(page);
     await fullLists(page);
     await page.goto("/?timeframe=all-time");
@@ -1591,33 +1584,31 @@ test.describe("the top 25's rows at 1920 × 930", () => {
 test.describe("the top 25's rows in a 1024 px window", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test(
-    "keep their thumbnail a share of the row, at least the overview's 40 px",
-    LAYOUT,
-    async ({ page }) => {
-      await signIn(page);
-      await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
-      await page.goto("/?timeframe=all-time&top=tracks");
-      const dialog = page.getByRole("dialog");
-      await expect(dialog.getByRole("listitem")).toHaveCount(25);
-      await settle(page);
-      const row = (290.67 + 8) / 6;
-      for (const n of [1, 6, 24]) {
-        const parts = await rowParts(dialog.getByRole("listitem").nth(n));
-        expect(parts.row, String(n)).toBeCloseTo(row, 1);
-        expect(parts.art.width, String(n)).toBeCloseTo(40, 1);
-        expect(parts.art.height, String(n)).toBeCloseTo(40, 1);
-        expect(Math.abs(parts.art.offset), String(n)).toBeLessThanOrEqual(0.5);
-        expect(parts.art.height / parts.row, String(n)).toBeLessThan(0.83);
-      }
-    },
-  );
+  test("keep their thumbnail a share of the row, at least the overview's 40 px", async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
+    await page.goto("/?timeframe=all-time&top=tracks");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("listitem")).toHaveCount(25);
+    await settle(page);
+    const row = (290.67 + 8) / 6;
+    for (const n of [1, 6, 24]) {
+      const parts = await rowParts(dialog.getByRole("listitem").nth(n));
+      expect(parts.row, String(n)).toBeCloseTo(row, 1);
+      expect(parts.art.width, String(n)).toBeCloseTo(40, 1);
+      expect(parts.art.height, String(n)).toBeCloseTo(40, 1);
+      expect(Math.abs(parts.art.offset), String(n)).toBeLessThanOrEqual(0.5);
+      expect(parts.art.height / parts.row, String(n)).toBeLessThan(0.83);
+    }
+  });
 });
 
 test.describe("the top 25's rows on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("keep the overview's sizes", LAYOUT, async ({ page }) => {
+  test("keep the overview's sizes", async ({ page }) => {
     await signIn(page);
     await page.route(/\/api\/stats\/top-artists\?/, fakeArtists);
     await page.goto("/?timeframe=all-time&top=artists");
@@ -1648,7 +1639,7 @@ test.describe("the top 25's rows on a phone", () => {
 // docs/design.md ("Show more"): the dialog never gets narrower than 21 rem columns (68.5 rem in all); a window too
 // short for those (1280 × 700) scrolls the body, the dialog 32 px from the window's top and bottom, the columns
 // still level.
-test("in a short window the top 25 keeps 21 rem columns and scrolls", LAYOUT, async ({ page }) => {
+test("in a short window the top 25 keeps 21 rem columns and scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await signIn(page);
   await fullLists(page);
@@ -1758,7 +1749,7 @@ for (const width of [336, 360, 376, 390, 400]) {
 // The system font decides how wide a label is: with a wide one, a figure's block must not push its label onto a line of
 // its own where the loaded figure doesn't. WCAG 1.4.12's letter spacing stands in for such a font on every machine (an
 // adopted style sheet, which the CSP allows).
-test("the stats' skeleton has the loaded layout with wide letters", LAYOUT, async ({ page }) => {
+test("the stats' skeleton has the loaded layout with wide letters", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => {
     const wide = new CSSStyleSheet();
