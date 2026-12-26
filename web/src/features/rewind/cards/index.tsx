@@ -7,8 +7,10 @@ import { Climbers } from "./Climbers";
 import { Comebacks } from "./Comebacks";
 import { CoverWall } from "./CoverWall";
 import { Discoveries } from "./Discoveries";
+import { Binge, OnRepeat, Session } from "./Facts";
 import { Clock, Weekdays } from "./Habits";
 import { MainCard } from "./MainCard";
+import { TopDays } from "./TopDays";
 import { albumsOf, artistsOf, TopCard, tracksOf } from "./TopCard";
 
 // given is a card for its data, none without.
@@ -31,5 +33,9 @@ export function cardsOf(r: Schemas["Rewind"]): Cards {
     discoveries: given(r.discoveries, (d, room) => <Discoveries discoveries={d} room={room} />),
     comebacks: given(r.comebacks, (d, room) => <Comebacks comebacks={d} room={room} />),
     climbers: given(r.climbers, (d, room) => <Climbers climbers={d} room={room} />),
+    topDays: given(r.topDays, (d, room) => <TopDays topDays={d} room={room} />),
+    onRepeat: given(r.onRepeat, (d) => <OnRepeat onRepeat={d} />),
+    session: given(r.session, (d) => <Session session={d} />),
+    binge: given(r.binge, (d) => <Binge binge={d} />),
   };
 }

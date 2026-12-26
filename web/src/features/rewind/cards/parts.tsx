@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 
 import type { Schemas } from "../../../api/client";
 import { Cover } from "../../home/TopList";
+import { RewindCard } from "../Collage";
 
 // UpdatedAt is when the cards were asked for last: a cover that couldn't be shown is tried again then (TopList's Picture).
 export const UpdatedAt = createContext(0);
@@ -58,5 +59,49 @@ export function Line({
       </span>
       {value && <span className="shrink-0 text-[0.8125rem]">{value}</span>}
     </li>
+  );
+}
+
+// Fact is a card with one thing to say: a figure and what it is of, beside its cover where there is room for one.
+export function Fact({
+  title,
+  figure,
+  lines,
+  of = [],
+}: {
+  title: string;
+  figure: string;
+  // lines are said under the figure, the first the most important; an empty one is left out.
+  lines: (string | null)[];
+  of?: Pictured[];
+}) {
+  const [first, ...rest] = lines.filter((l) => l !== null);
+  return (
+    <RewindCard title={title}>
+      <div className="@container flex min-h-0 flex-1 items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          {of.map((o) => (
+            <Art
+              key={o.name}
+              of={o}
+              className={`hidden size-20 @md:size-28 ${of.length > 1 ? "@md:block" : "@[13rem]:block"}`}
+            />
+          ))}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <p className="truncate text-2xl leading-8 font-semibold tracking-tight">{figure}</p>
+            {first && (
+              <p className="truncate text-sm font-medium" title={first}>
+                {first}
+              </p>
+            )}
+            {rest.map((l) => (
+              <p key={l} className="text-muted truncate text-[0.8125rem]" title={l}>
+                {l}
+              </p>
+            ))}
+          </div>
+        </div>
+      </div>
+    </RewindCard>
   );
 }
