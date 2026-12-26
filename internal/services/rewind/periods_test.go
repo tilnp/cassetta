@@ -51,8 +51,10 @@ func TestRewindPeriodsForGuests(t *testing.T) {
 		"this month and the last, this week": {domain.Access{
 			Month: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 1}}, Week: domain.KindAccess{Enabled: true},
 		}, "[2025-05 to 2025-06 [2025-06 2025-05] 2025-W24 to 2025-W24 [2025-W24]]"},
-		"two years, nothing heard in one": {domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 1}}}, "[2024 to 2025 [2025]]"},
-		"further back than the listens":   {domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 50}}}, "[2021 to 2025 [2025 2023 2021]]"},
+		// From 2025, as if there were nothing before 2024 either.
+		"two years, nothing heard in one":       {domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 1}}}, "[2025 to 2025 [2025]]"},
+		"three years, nothing heard in the 2nd": {domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 2}}}, "[2023 to 2025 [2025 2023]]"},
+		"further back than the listens":         {domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 50}}}, "[2021 to 2025 [2025 2023 2021]]"},
 	} {
 		f.guests(c.guests)
 		if got := f.periods(t.Context()); got != c.want {
@@ -70,6 +72,17 @@ func TestRewindPeriodsForGuests(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// With listens only before what is open, a guest gets the answer there is without any.
+func TestRewindPeriodsWithEarlierListensOnly(t *testing.T) {
+	f := newFixture(t)
+	f.guests(domain.Access{Year: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 2}}, Month: domain.KindAccess{Enabled: true, Reach: domain.Reach{Previous: 3}}})
+	without := f.periods(t.Context())
+	f.add(f.play("2021-01-01 10:00", "Alpha", "One", "LP"))
+	if got := f.periods(t.Context()); got != without || got != "[2025 to 2025 [] 2025-06 to 2025-06 []]" {
+		t.Errorf("%s, without any listens %s", got, without)
 	}
 }
 

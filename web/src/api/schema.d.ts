@@ -1047,8 +1047,8 @@ export interface components {
         RewindOffer: {
             kind: components["schemas"]["RewindKind"];
             /**
-             * @description The address of the earliest period: as far back as the viewer may go, but not before the one with the first listen. The
-             *     current one without listens.
+             * @description The address of the earliest period: the first one with a listen, as far back as the viewer may go. The current one when nothing
+             *     was heard in any of them.
              */
             from: string;
             /** @description The address of the current period, the last one. */
