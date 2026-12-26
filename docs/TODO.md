@@ -214,7 +214,7 @@ the offer's upcoming one.
 - [ ] 63m. Cards that change places don't come in again. `Collage.test.tsx`, `rewind.spec.ts`.
 - [x] 63n. "over 99%", not "100%", while something else was played. `dates.test.ts`.
 - [x] 63o. A session of listens without a known length is 0 min long, not 1. `dates.test.ts`.
-- [ ] 63p. The browser test asks for a period before the first listen that is within the guest's reach. `rewind.spec.ts`.
+- [x] 63p. The browser test asks for a period before the first listen that is within the guest's reach. `rewind.spec.ts`.
 - [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
 
 **The owner's answers of 2026-12-26 and where they are:**
