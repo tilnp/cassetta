@@ -73,22 +73,27 @@ func (r *rewindTx) Catalog(ctx context.Context, maxBytes int) (rewind.Catalog, e
 	// The artists of many credits share an array: most credits have one or two, too few for one each.
 	var array, artists []int64
 	var credit int64
-	keep := func() {
+	keep := func() error {
 		if len(artists) == 0 {
-			return
+			return nil
 		}
+		var unused int
 		if cap(array)-len(array) < len(artists) {
+			unused = cap(array) - len(array)
 			array = make([]int64, 0, max(1024, len(artists)))
 		}
 		n := len(array)
 		array = append(array, artists...)
 		cat.Credits[credit] = array[n:len(array):len(array)]
 		artists = artists[:0]
+		return takes(bytesPerArtist * unused)
 	}
 	if err := r.eachPair(ctx, rewindCredits, func(id, artist int64) error {
 		n := bytesPerArtist
 		if id != credit {
-			keep()
+			if err := keep(); err != nil {
+				return err
+			}
 			credit = id
 			n += bytesPerCredit
 		}
@@ -97,7 +102,9 @@ func (r *rewindTx) Catalog(ctx context.Context, maxBytes int) (rewind.Catalog, e
 	}); err != nil {
 		return rewind.Catalog{}, fmt.Errorf("sqlite: rewind: credits: %w", err)
 	}
-	keep()
+	if err := keep(); err != nil {
+		return rewind.Catalog{}, fmt.Errorf("sqlite: rewind: credits: %w", err)
+	}
 	for query, set := range map[string]*map[int64]struct{}{
 		hiddenArtists: &cat.HiddenArtists, hiddenReleases: &cat.HiddenReleases, hiddenTracks: &cat.HiddenTracks,
 	} {
