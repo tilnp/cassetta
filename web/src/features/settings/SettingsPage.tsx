@@ -165,8 +165,10 @@ export function SettingsPage() {
   const { section } = useParams();
   const { pathname, search, hash, key } = useLocation();
   const [params] = useSearchParams();
-  // The address the last sign-in was sent at. Not the one its success is rendered at: the form may have led on by then.
+  // The address the last sign-in was sent at, until the first navigation away from it. Not the one its success is rendered at:
+  // the form may have led on by then. (Cleared while rendering, React's "adjusting state" pattern.)
   const [held, setHeld] = useState<string | null>(null);
+  if (held !== null && held !== key) setHeld(null);
   if (section !== undefined && !KNOWN.has(section)) return <NotFoundPage />;
   // Only without an answer yet: a failed background check keeps the page and what was typed into it.
   if (session.isPending || session.isLoadingError) {
