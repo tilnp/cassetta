@@ -31,13 +31,13 @@ export function Loyal({
   per: "month" | "year";
   room: Room;
 }) {
-  const { artists, parts } = loyal;
-  const n = room.width === 1 ? 3 : room.wide ? 7 : 4;
+  const { artists } = loyal;
+  const n = Math.max(1, Math.floor((room.inner + 0.75) / 4.75)); // covers of 4 rem, 0.75 apart
+  const parts = `${artists.length === 1 ? "1 artist" : `${String(artists.length)} artists`} in the top 10 of all ${String(loyal.parts)} ${per}s`;
   return (
     <RewindCard title="Loyal favourites">
-      <p className="text-muted truncate text-[0.8125rem] leading-4">
-        {artists.length === 1 ? "1 artist" : `${String(artists.length)} artists`} in the top 10 of
-        all {parts} {per}s
+      <p className="text-muted truncate text-[0.8125rem] leading-4" title={parts}>
+        {parts}
       </p>
       <ul className="flex min-h-0 flex-1 items-center gap-3">
         {artists.slice(0, n).map((a) => (

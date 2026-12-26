@@ -31,9 +31,9 @@ describe("your milestones", () => {
   };
 
   it.each([
-    ["flat", { width: 2, height: 1, wide: true }],
-    ["on a phone", { width: 2, height: 1, wide: false }],
-    ["small", { width: 1, height: 1, wide: false }],
+    ["flat", { width: 2, height: 1, wide: true, inner: 34.875 }],
+    ["on a phone", { width: 2, height: 1, wide: false, inner: 20 }],
+    ["small", { width: 1, height: 1, wide: false, inner: 14 }],
   ])("%s: every one, the latest first, reachable by keyboard", (_, room) => {
     render(<Milestones milestones={milestones} room={room} />);
     expect(items("Your milestones")).toEqual([
@@ -49,7 +49,9 @@ describe("your milestones", () => {
 
   it("without the track and without a date for a guest", () => {
     const guests = { plays: [{ plays: 1000, date: null, track: null }], minutes: [] };
-    render(<Milestones milestones={guests} room={{ width: 1, height: 1, wide: false }} />);
+    render(
+      <Milestones milestones={guests} room={{ width: 1, height: 1, wide: false, inner: 14 }} />,
+    );
     expect(items("Your milestones")).toEqual(["1,000 plays"]);
   });
 });

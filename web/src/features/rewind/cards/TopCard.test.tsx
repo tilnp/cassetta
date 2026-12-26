@@ -33,10 +33,10 @@ const tracks: Schemas["TrackEntry"][] = ranks.map((n) => ({
       : [],
 }));
 
-const LARGE: Room = { width: 2, height: 2, wide: true };
-const PHONE: Room = { width: 2, height: 2, wide: false };
-const FLAT: Room = { width: 2, height: 1, wide: true };
-const SMALL: Room = { width: 1, height: 1, wide: false };
+const LARGE: Room = { width: 2, height: 2, wide: true, inner: 34.875 };
+const PHONE: Room = { width: 2, height: 2, wide: false, inner: 20 };
+const FLAT: Room = { width: 2, height: 1, wide: true, inner: 34.875 };
+const SMALL: Room = { width: 1, height: 1, wide: false, inner: 14 };
 
 const images = () => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src"));
 

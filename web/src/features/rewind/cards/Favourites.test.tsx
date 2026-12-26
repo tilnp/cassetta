@@ -29,9 +29,9 @@ describe("loyal favourites", () => {
   const loyal = { artists: [1, 2, 3, 4, 5, 6, 7, 8].map(artist), parts: 11 };
 
   it.each([
-    ["flat", { width: 2, height: 1, wide: true }, 7],
-    ["on a phone", { width: 2, height: 1, wide: false }, 4],
-    ["small", { width: 1, height: 1, wide: false }, 3],
+    ["flat", { width: 2, height: 1, wide: true, inner: 34.875 }, 7],
+    ["on a phone", { width: 2, height: 1, wide: false, inner: 20 }, 4],
+    ["small", { width: 1, height: 1, wide: false, inner: 14 }, 3],
   ])("%s: as many artists as fit, and how many there are", (_, room, n) => {
     render(<Loyal loyal={loyal} per="month" room={room} />);
     expect(text("Loyal favourites")).toEqual(["8 artists in the top 10 of all 11 months"]);
@@ -40,8 +40,18 @@ describe("loyal favourites", () => {
     );
   });
 
+  it.each([
+    [26, 5], // side by side, but not wide enough for seven
+    [11, 2], // the smallest card at 1024 px
+    [8, 1],
+  ])("in %s rem shows %s covers, so none is over another", (inner, n) => {
+    const room = { width: 1, height: 1, wide: inner > 25, inner };
+    render(<Loyal loyal={loyal} per="month" room={room} />);
+    expect(items("Loyal favourites")).toHaveLength(n);
+  });
+
   it("counts years for all time", () => {
-    const room = { width: 1, height: 1, wide: false };
+    const room = { width: 1, height: 1, wide: false, inner: 14 };
     render(<Loyal loyal={{ artists: [artist(1)], parts: 4 }} per="year" room={room} />);
     expect(text("Loyal favourites")).toEqual(["1 artist in the top 10 of all 4 years"]);
   });
