@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { useLocation } from "react-router";
 
 import { AppRoutes } from "../../AppRoutes";
@@ -34,7 +34,9 @@ describe("the landing", () => {
     open("/rewind");
     expect(await screen.findByRole("heading", { level: 1, name: "2025" })).toBeVisible();
     expect(address()).toBe("/rewind/2025");
-    expect(document.title).toBe("2025 · Rewind · Cassetta");
+    await waitFor(() => {
+      expect(document.title).toBe("2025 · Rewind · Cassetta");
+    });
   });
 
   it("leads a guest to the first kind that is open", async () => {

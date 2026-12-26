@@ -15,6 +15,8 @@ interface Props {
   // wide is the overview: the whole content width (87.5 rem, more past 1920 px), a visually hidden h1 and 16 px
   // between its parts; every other page keeps its body within 75 rem, centred (docs/design.md, Content).
   wide?: boolean;
+  // header is a page's own top, holding its h1, for a page as wide as the content with 24 px between its parts (Rewind).
+  header?: ReactNode;
   children?: ReactNode;
 }
 
@@ -26,6 +28,7 @@ export function Page({
   back,
   narrow = false,
   wide = false,
+  header,
   children,
 }: Props) {
   const docTitle = documentTitle ?? title;
@@ -39,6 +42,14 @@ export function Page({
           <CassetteIcon size={40} className="text-accent" />
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         </div>
+        {children}
+      </div>
+    );
+  }
+  if (header) {
+    return (
+      <div data-page className="flex flex-col gap-4 md:gap-6">
+        {header}
         {children}
       </div>
     );
