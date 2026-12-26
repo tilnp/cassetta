@@ -253,7 +253,7 @@ days": top days and plays per day. "Listening habits": clock and weekdays. "Acti
 - [x] H2. The help button and its icon. `HelpButton.test.tsx`: its name, mouse and keyboard, Esc and Close, the focus goes back, a form around it isn't submitted.
 - [x] H3. A checkbox with a help button keeps its name and its description. `form.test.tsx`.
 - [x] H4. The heatmap's tooltip shows in a modal too, not behind it. `Heatmap.test.tsx`.
-- [ ] H5. "Single days" and "Listening habits", with Rewind's cards. `GuestAccessCard.test.tsx`: the cards, "Example with made-up numbers", unsaved choices stay.
+- [x] H5. "Single days" and "Listening habits", with Rewind's cards. `GuestAccessCard.test.tsx`: the cards, "Example with made-up numbers", unsaved choices stay.
 - [ ] H6. "Activity heatmap", "Show more (top 25)" and "Overview: calendar periods". Same test file; the groups keep their names.
 - [ ] H7. `settings-help.spec.ts`: axe in light and dark, desktop and phone; keyboard only; the tooltip over the modal; nothing cut, in the wide font too.
 - [ ] H8. Design, usage, CHANGELOG, the screenshot of the guest access. Test: `TestDocLinksResolve`.
