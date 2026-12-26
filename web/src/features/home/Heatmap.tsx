@@ -13,6 +13,7 @@ import type { Schemas } from "../../api/client";
 import { Card, Skeleton } from "../../components/ui";
 import { formatCount } from "../../format";
 import { formatDay } from "../../timeframes";
+import { periodTitle, type Period } from "../rewind/periods";
 
 // FALLBACK_WEEKS is a year, shown until the card's width is known (and where nothing is laid out, as in jsdom).
 const FALLBACK_WEEKS = 53;
@@ -210,16 +211,22 @@ function Footer({ current }: { current?: Schemas["Streak"] | null | undefined })
 // ending with today; a heat level per day; the current streak and the legend under it. One tab stop: the grid keeps
 // focus and points at the active day (aria-activedescendant), which the arrows move (Home and End: its week's Monday
 // and Sunday); the active or hovered day shows in a tooltip, and its name carries the date and plays, so colour is
-// never the only cue.
+// never the only cue. A day opens its Rewind (periodOf) with a click or Enter; on a touch screen the first tap shows the day, a
+// second on the same day opens it.
 export function Heatmap({
   days,
   today,
   current,
+  periodOf = () => null,
+  onOpen,
 }: {
   days: Schemas["Heatmap"]["days"];
   today: string;
   // current is the current streak: null for none, undefined while unknown.
   current?: Schemas["Streak"] | null | undefined;
+  // periodOf is the Rewind a day opens, null for none; onOpen opens it.
+  periodOf?: (date: string) => Period | null;
+  onOpen?: (period: Period) => void;
 }) {
   const measured = useRef<HTMLDivElement>(null);
   const weeks = useWeeks(measured);
@@ -238,8 +245,24 @@ export function Heatmap({
   const [dismissed, setDismissed] = useState(false);
   const id = useId();
   const gridRef = useRef<HTMLDivElement>(null);
+  const touch = useRef(false); // the pointer that pressed last is a finger
+  const tapped = useRef<string | null>(null); // the day whose tooltip the last tap brought up
+
+  const periods = cells.map((d) => periodOf(d.date));
+  const opens = new Map(periods.flatMap((p) => (p ? [[p.address, p]] : [])));
+
+  function open(i: number) {
+    const period = periods[i];
+    if (period) onOpen?.(period);
+  }
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    tapped.current = null;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      open(active);
+      return;
+    }
     if (e.key === "Escape") {
       if (shown !== null) e.preventDefault();
       setDismissed(true);
@@ -264,6 +287,7 @@ export function Heatmap({
   const shown = dismissed ? null : (hovered ?? (focused ? active : null));
   const tip = shown === null ? undefined : cells[shown];
   const cellId = (i: number) => `${id}-day-${String(i)}`;
+  const periodId = (p: Period) => `${id}-opens-${p.address}`;
 
   return (
     <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap" dense>
@@ -289,11 +313,21 @@ export function Heatmap({
               aria-activedescendant={cellId(active)}
               tabIndex={0}
               onKeyDown={onKeyDown}
+              onPointerDown={(e) => {
+                touch.current = e.pointerType === "touch";
+              }}
+              onClick={(e) => {
+                const i = cells.findIndex((_, i) => cellId(i) === (e.target as Element).id);
+                const day = cells[i]?.date ?? null; // null between the squares
+                if (touch.current && tapped.current !== day) tapped.current = day;
+                else open(i);
+              }}
               onFocus={() => {
                 setFocused(true);
                 setDismissed(false);
               }}
               onBlur={() => {
+                tapped.current = null;
                 setFocused(false);
               }}
               onMouseLeave={() => {
@@ -303,34 +337,46 @@ export function Heatmap({
             >
               {rows.map((row, wd) => (
                 <div role="row" key={WEEKDAYS[wd]} className="flex gap-[0.1875rem]">
-                  {row.map(([d, i]) => (
-                    <span
-                      key={d.date}
-                      id={cellId(i)}
-                      role="gridcell"
-                      tabIndex={-1}
-                      aria-label={`${formatDay(d.date, true)}: ${playsText(d.plays)}`}
-                      aria-selected={focused && i === active ? true : undefined}
-                      data-level={d.level}
-                      onMouseDown={(e) => {
-                        // A click picks the day and keeps focus on the grid (one tab stop).
-                        e.preventDefault();
-                        setActive(i);
-                        setDismissed(false);
-                        gridRef.current?.focus();
-                      }}
-                      onMouseEnter={() => {
-                        setHovered(i);
-                        setDismissed(false);
-                      }}
-                      className={`block size-[0.6875rem] rounded-[0.125rem] ${LEVEL_CLASS[d.level] ?? ""} ${
-                        focused && i === active ? "outline-focus outline-2 outline-offset-1" : ""
-                      }`}
-                    />
-                  ))}
+                  {row.map(([d, i]) => {
+                    const period = periods[i];
+                    return (
+                      <span
+                        key={d.date}
+                        id={cellId(i)}
+                        role="gridcell"
+                        tabIndex={-1}
+                        aria-label={`${formatDay(d.date, true)}: ${playsText(d.plays)}`}
+                        aria-selected={focused && i === active ? true : undefined}
+                        aria-describedby={period ? periodId(period) : undefined}
+                        data-level={d.level}
+                        onMouseDown={(e) => {
+                          // A click picks the day and keeps focus on the grid (one tab stop).
+                          e.preventDefault();
+                          setActive(i);
+                          setDismissed(false);
+                          gridRef.current?.focus();
+                        }}
+                        onMouseEnter={() => {
+                          setHovered(i);
+                          setDismissed(false);
+                        }}
+                        className={`block size-[0.6875rem] rounded-[0.125rem] ${LEVEL_CLASS[d.level] ?? ""} ${
+                          focused && i === active ? "outline-focus outline-2 outline-offset-1" : ""
+                        } ${period ? "cursor-pointer" : ""}`}
+                      />
+                    );
+                  })}
                 </div>
               ))}
             </div>
+          </div>
+          {/* What the days open, as their descriptions: the names stay the date and the plays. */}
+          <div hidden>
+            {[...opens.values()].map((p) => (
+              <span key={p.address} id={periodId(p)}>
+                {`Opens ${periodTitle(p)}`}
+              </span>
+            ))}
           </div>
           {tip && shown !== null && <Tip day={tip} anchorId={cellId(shown)} />}
           <Footer current={current} />
