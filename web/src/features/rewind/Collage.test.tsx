@@ -33,6 +33,28 @@ describe("Collage", () => {
   });
 });
 
+describe("the cards' entrance", () => {
+  const cards = {
+    main: () => <RewindCard title="Main">m</RewindCard>,
+    duo: () => <RewindCard title="Duo">d</RewindCard>,
+    session: () => <RewindCard title="Session">s</RewindCard>,
+  };
+  const delays = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>("[data-card]")].map((c) => c.style.animationDelay);
+
+  it("is one after another, in the order they are read", () => {
+    const { container } = render(<Collage cards={cards} />);
+    expect(container.querySelector("[data-entrance]")).toBeInTheDocument();
+    expect(delays(container)).toEqual(["0ms", "30ms", "60ms"]);
+  });
+
+  it("isn't the skeleton's", () => {
+    const { container } = render(<CollageSkeleton />);
+    expect(container.querySelector("[data-entrance]")).toBeNull();
+    expect(new Set(delays(container))).toEqual(new Set([""]));
+  });
+});
+
 describe("CollageSkeleton", () => {
   it("has the main card's place and a few others, without any words", () => {
     const { container } = render(<CollageSkeleton />);
