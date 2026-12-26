@@ -214,7 +214,7 @@ func (m *moving) RewindSnapshot(ctx context.Context, fn func(persistence.RewindT
 // A period is never put together from the history of other data: when listens arrive between the two, both are read again,
 // in the end from one snapshot.
 func TestPeriodAndHistoryAreOfOneGeneration(t *testing.T) {
-	for writes, want := range map[int]int{0: 2, 1: 4, 2: 6, 3: 7} {
+	for writes, want := range map[int]int{0: 2, 1: 3, 2: 5, 3: 7, 4: 8} {
 		f := newFixture(t)
 		f.add(f.play("2025-01-01 10:00", "A", "first", "L"))
 		m := &moving{Store: f.store, f: f, left: writes}
@@ -242,7 +242,7 @@ func TestRewindIsKept(t *testing.T) {
 	}{
 		{"the first", func() { f.open(admin(t), "2025") }, 2},
 		{"again, for a guest too", func() { f.open(admin(t), "2025"); f.open(t.Context(), "2025") }, 0},
-		{"another period", func() { f.open(admin(t), "2024") }, 1},
+		{"another period", func() { f.open(admin(t), "2025-01") }, 1},
 		{"after a write", func() { f.add(f.play("2025-01-02 10:00", "A", "2", "L")); f.open(admin(t), "2025") }, 2},
 		{"tomorrow", func() { f.now = f.now.Add(24 * time.Hour); f.open(admin(t), "2025") }, 1},
 	} {
@@ -250,5 +250,27 @@ func TestRewindIsKept(t *testing.T) {
 		if step.do(); m.scans != step.want {
 			t.Errorf("%s: %d snapshots, want %d", step.what, m.scans, step.want)
 		}
+	}
+}
+
+// A period in which nothing was heard, nor in the one it is compared with, needs no computation of its own: the history says so.
+func TestAnEmptyPeriodIsNotComputed(t *testing.T) {
+	f := newFixture(t)
+	f.add(f.play("2023-01-01 10:00", "A", "1", "L"), f.play("2025-02-01 10:00", "A", "2", "L"))
+	m := &moving{Store: f.store, f: f}
+	f.serve(m)
+	f.open(admin(t), "all")
+	m.scans = 0
+	for _, address := range []string{"0100", "2022", "2022-12", "2023-03", "2025-W10", "2025-11"} {
+		p, err := domain.Parse(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := f.open(admin(t), address); !reflect.DeepEqual(got, rewind.Rewind{Period: p}) || m.scans != 0 {
+			t.Errorf("%s: %d snapshots, %+v", address, m.scans, got)
+		}
+	}
+	if got := change(f.open(admin(t), "2024").Main.Change); got != "2023: -100,-100,-100,-100,-100,-100" || m.scans != 1 {
+		t.Errorf("nothing heard after a year with a listen: %s, %d snapshots", got, m.scans)
 	}
 }
