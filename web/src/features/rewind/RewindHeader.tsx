@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { useHref, useLinkClickHandler, useNavigate } from "react-router";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
 import { Segments, SegmentsSkeleton } from "../../components/Segments";
@@ -37,7 +37,8 @@ function Kinds({ period, offers }: { period: Period; offers: Offer[] }) {
 const STEP =
   "border-control-border bg-surface text-fg grid size-9 place-items-center rounded-md border transition-colors pointer-coarse:size-10";
 
-// Step is one of the stepper's two arrows; at an end it stays in its place as a disabled link.
+// Step is one of the stepper's two arrows; at an end it stays in its place as a disabled link: the same element, so it keeps the
+// focus if it led there, though no longer a tab stop.
 function Step({
   name,
   to,
@@ -49,29 +50,22 @@ function Step({
   offers: Offer[];
   children: ReactNode;
 }) {
-  if (!to) {
-    return (
-      <span
-        role="link"
-        aria-disabled="true"
-        aria-label={name}
-        className={`${STEP} cursor-not-allowed opacity-40`}
-      >
-        {children}
-      </span>
-    );
-  }
-  const upcoming = status(to, offers) === "upcoming" ? ", upcoming" : "";
-  const label = `${name}: ${periodTitle(to)}${upcoming}`;
+  const address = `/rewind/${to?.address ?? ""}`;
+  const href = useHref(address);
+  const follow = useLinkClickHandler(address);
+  const upcoming = to && status(to, offers) === "upcoming" ? ", upcoming" : "";
+  const label = to ? `${name}: ${periodTitle(to)}${upcoming}` : name;
+  const link = to
+    ? { href, title: label, onClick: follow }
+    : { role: "link", "aria-disabled": true, tabIndex: -1 };
   return (
-    <Link
-      to={`/rewind/${to.address}`}
+    <a
+      {...link}
       aria-label={label}
-      title={label}
-      className={`${STEP} hover:bg-surface-2`}
+      className={`${STEP} ${to ? "hover:bg-surface-2" : "cursor-not-allowed opacity-40"}`}
     >
       {children}
-    </Link>
+    </a>
   );
 }
 

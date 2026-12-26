@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
+import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 
 import { rewindOffers } from "../../test/handlers";
@@ -72,6 +73,23 @@ describe("the header of Rewind", () => {
     const previous = within(steps()).getByRole("link", { name: "Previous" });
     expect(previous).toHaveAttribute("aria-disabled", "true");
     expect(previous).not.toHaveAttribute("href");
+  });
+
+  it("keeps the focus on the step that led to the first period", async () => {
+    function Follows() {
+      const period = parsePeriod(useLocation().pathname.split("/").at(-1) ?? "");
+      return period && <RewindHeader period={period} offers={rewindOffers()} />;
+    }
+    renderAt("/rewind/2025", <Follows />);
+    const previous = within(steps()).getByRole("link", { name: "Previous: 2024" });
+    previous.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("2024");
+    expect(within(steps()).getByRole("link", { name: "Previous" })).toHaveFocus();
+    await userEvent.tab();
+    expect(within(steps()).getByRole("link", { name: "Next: 2025" })).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(within(steps()).getByRole("link", { name: "Previous" })).not.toHaveFocus(); // no tab stop
   });
 
   it("has the upcoming period as its last entry, marked", () => {

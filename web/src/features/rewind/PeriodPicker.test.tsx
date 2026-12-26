@@ -82,11 +82,16 @@ describe("the picker of months", () => {
   it("turns to another year and opens a month of it", async () => {
     show("2024-06");
     const picker = await openPicker("June 2024");
-    expect(within(picker).getByRole("button", { name: "Previous year" })).toBeDisabled();
-    await userEvent.click(within(picker).getByRole("button", { name: "Next year" }));
-    expect(within(picker).getByRole("combobox", { name: "Year" })).toHaveValue("2025");
-    await userEvent.selectOptions(within(picker).getByRole("combobox"), "2026");
-    expect(within(picker).getByRole("button", { name: "Next year" })).toBeDisabled();
+    const year = within(picker).getByRole("combobox", { name: "Year" });
+    const turn = (name: string) => within(picker).getByRole("button", { name });
+    expect(turn("Previous year")).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(turn("Previous year"));
+    expect(year).toHaveValue("2024");
+    await userEvent.click(turn("Next year"));
+    expect(year).toHaveValue("2025");
+    expect(turn("Previous year")).toHaveAttribute("aria-disabled", "false");
+    await userEvent.selectOptions(year, "2026");
+    expect(turn("Next year")).toHaveAttribute("aria-disabled", "true");
     expect(
       within(picker).getByRole("link", { name: "December 2026, upcoming, opens on 1 January" }),
     ).toHaveAttribute("href", "/rewind/2026-12");
@@ -162,6 +167,21 @@ describe("the picker by keyboard", () => {
     await userEvent.keyboard("{End}{Tab}");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
+  });
+});
+
+describe("the picker's last year", () => {
+  it("keeps the focus on the button that led there, so Esc still closes it", async () => {
+    show("2025-06");
+    const picker = await openPicker("June 2025");
+    const next = within(picker).getByRole("button", { name: "Next year" });
+    next.focus();
+    await userEvent.keyboard("{Enter}{Enter}");
+    expect(within(picker).getByRole("combobox")).toHaveValue("2026");
+    expect(next).toBeEnabled(); // a button that is disabled loses the focus
+    expect(next).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

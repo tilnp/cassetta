@@ -200,7 +200,7 @@ the offer's upcoming one.
 **What the reviews of part 2 found** (2026-12-26; `/code-review`, two `bug-reviewer`s; `/security-review` found nothing), each with its failing test first:
 
 - [x] 63a. A press inside the picker, or on the info button's text, keeps it open (Safari's too). `PeriodPicker.test.tsx`, `InfoButton.test.tsx`, `rewind.spec.ts`.
-- [ ] 63b. The picker's year buttons and the stepper keep the focus at an end, so Esc still closes the picker. `PeriodPicker.test.tsx`, `RewindHeader.test.tsx`.
+- [x] 63b. The picker's year buttons and the stepper keep the focus at an end, so Esc still closes the picker. `PeriodPicker.test.tsx`, `RewindHeader.test.tsx`.
 - [ ] 63c. Going Back or Forward closes the picker. `PeriodPicker.test.tsx`.
 - [ ] 63d. `/rewind` left open follows what the viewer may open. `RewindPage.test.tsx`.
 - [ ] 63e. The heatmap leaves keys with a modifier to the browser. `Heatmap.test.tsx`.
