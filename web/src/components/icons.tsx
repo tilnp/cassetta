@@ -52,6 +52,16 @@ export function BarsIcon(props: IconProps) {
   );
 }
 
+// Help: a question mark in a circle.
+export function HelpIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.25" />
+      <path d="M9.75 9.75a2.25 2.25 0 1 1 3.4 1.94c-.75.44-1.15.9-1.15 1.56M12 16v.01" />
+    </Icon>
+  );
+}
+
 // Info: an i in a circle.
 export function InfoIcon(props: IconProps) {
   return (

@@ -250,7 +250,7 @@ Decided by the owner on 2026-12-26. A help button beside a guest-access setting 
 days": top days and plays per day. "Listening habits": clock and weekdays. "Activity heatmap": a small heatmap. "Show more (top 25)" and "Overview: calendar periods": text only. Branch `feat/settings-help`:
 
 - [x] H1. These slices, and the ideas for after iteration 3 (below) with what is decided about Connect. Test: `TestDocLinksResolve`.
-- [ ] H2. The help button and its icon. `HelpButton.test.tsx`: its name, mouse and keyboard, Esc and Close, the focus goes back, a form around it isn't submitted.
+- [x] H2. The help button and its icon. `HelpButton.test.tsx`: its name, mouse and keyboard, Esc and Close, the focus goes back, a form around it isn't submitted.
 - [ ] H3. A checkbox with a help button keeps its name and its description. `form.test.tsx`.
 - [ ] H4. The heatmap's tooltip shows in a modal too, not behind it. `Heatmap.test.tsx`.
 - [ ] H5. "Single days" and "Listening habits", with Rewind's cards. `GuestAccessCard.test.tsx`: the cards, "Example with made-up numbers", unsaved choices stay.

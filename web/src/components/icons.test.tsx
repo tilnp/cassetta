@@ -16,6 +16,7 @@ describe("icons", () => {
       "ChevronRightIcon",
       "CloseIcon",
       "HalfDiscIcon",
+      "HelpIcon",
       "InfoIcon",
       "MoonIcon",
       "RewindIcon",
