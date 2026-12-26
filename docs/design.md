@@ -566,18 +566,19 @@ The eight states (ADR-0005) keep their behaviour; the look:
     stepper (`‹ ›`, none for all time) and the kinds as a segmented control, only those the viewer may open. On phones the header stays at the top while the page scrolls;
     there is no swipe. ← and → step too, unless a field, a menu, a chart or a dialog has a use for them.
   - **Picker:** a popover under the title (24 rem; on phones as wide as the page): years, a year's months, or a year's weeks under their months. A period without listens is dimmed
-    but opens; what the viewer may not open is disabled. The upcoming one is last and marked.
+    but opens; what the viewer may not open is disabled. The upcoming one is last and marked. Esc, a press elsewhere, leaving it with the
+    keyboard and another period close it; a press on anything in it doesn't. At the first and last year the buttons stay focusable.
   - **Collage:** 4 columns from 56 rem of content, 2 below, 1 on phones narrower than about 340 px; rows of 11 rem, 16 px gaps. Each card names the
     sizes it is made for, and `pack` chooses among them so that no row has a hole; the same cards always give the same layout. The main card comes
-    first at 2 × 2; the others keep their order (`CARDS` in `pack.ts`) as far as the rows allow. A card never cuts a figure: names are
-    shortened, figures get smaller.
+    first at 2 × 2; the others keep their order (`CARDS` in `pack.ts`) as far as the rows allow. A card never cuts a figure or a date: names are
+    shortened (whole in their `title`), figures get smaller, dates wrap.
   - **Cards:** the usual frame and title; only the cover wall shows no title, just its covers edge to edge (their names on hover and for screen readers). Dates are as exact as the server
     sends them. Listening time is in `accent`, as on the overview.
   - **Bar charts** (days, months, years, hours, weekdays; our own, ADR-0005): the busiest bar in `accent`, the others in `control-border`. The line above
     names the busiest bar until another is pointed at, tapped or reached with the arrow keys ("March 2025 · 1,234 plays · Good Life · OneRepublic"). One tab stop. A bar
     whose month or year isn't over has "so far" under its label and in its name (owner, 2026-12-26).
   - **A track and its artist on one line** are separated by a dot, as are the plays: a comma reads like a second artist (owner, 2026-12-26).
-  - **Entrance:** the cards rise in one after another, 30 ms apart, when a period opens; not when it is read again, and not under reduced motion.
+  - **Entrance:** the cards rise in one after another, 30 ms apart, when a period opens; not when it is read again or a card changes its place, and not under reduced motion.
   - **States:** the skeleton is the header and the first cards' places. "No listens in March 2025" leads to the nearest periods with some. An upcoming period says when it opens
     ("December's Rewind is available on 1 January."). A guest gets one text for whatever they may not open ("This Rewind isn't available").
 - **Info button** (`InfoButton`): a 16 px "i" in a circle, `muted`, 24 px to press. Its popover (`surface`, border,
