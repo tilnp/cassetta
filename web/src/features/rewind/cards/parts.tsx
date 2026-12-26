@@ -77,7 +77,7 @@ export function Line({
           )}
           {value && (
             <span
-              className={`col-start-2 row-start-1 text-[0.8125rem] ${date ? "leading-[1.125rem]" : "row-span-2 self-center"}`}
+              className={`col-start-2 row-start-1 text-[0.8125rem] ${date ? "leading-[1.125rem]" : `self-center ${sub ? "row-span-2" : ""}`}`}
             >
               {value}
             </span>
