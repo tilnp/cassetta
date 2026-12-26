@@ -14,3 +14,12 @@ export function percent(part: number): string {
   const n = Math.round(part * 100);
   return n === 0 && part > 0 ? "under 1%" : `${String(n)}%`;
 }
+
+// lengthOf is a length of time as "17 h 4 min", "42 min".
+export function lengthOf(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const [h, min] = [Math.floor(minutes / 60), minutes % 60];
+  return [h > 0 && `${String(h)} h`, (min > 0 || h === 0) && `${String(min)} min`]
+    .filter(Boolean)
+    .join(" ");
+}
