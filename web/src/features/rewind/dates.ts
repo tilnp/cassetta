@@ -9,15 +9,16 @@ export function dateText(date: string | null): string | null {
   return period ? periodTitle(period) : formatDay(date);
 }
 
-// percent is a part of 1 in whole percent; a small one that rounds to nothing is "under 1%".
+// percent is a part of 1 in whole percent; one that would round to nothing or to all of it is "under 1%" or "over 99%".
 export function percent(part: number): string {
   const n = Math.round(part * 100);
-  return n === 0 && part > 0 ? "under 1%" : `${String(n)}%`;
+  if (n === 0 && part > 0) return "under 1%";
+  return n === 100 && part < 1 ? "over 99%" : `${String(n)}%`;
 }
 
-// lengthOf is a length of time as "17 h 4 min", "42 min".
+// lengthOf is a length of time as "17 h 4 min", "42 min"; 0 where no listen says how long it is.
 export function lengthOf(seconds: number): string {
-  const minutes = Math.max(1, Math.round(seconds / 60));
+  const minutes = seconds === 0 ? 0 : Math.max(1, Math.round(seconds / 60));
   const [h, min] = [Math.floor(minutes / 60), minutes % 60];
   return [h > 0 && `${String(h)} h`, (min > 0 || h === 0) && `${String(min)} min`]
     .filter(Boolean)
