@@ -2,6 +2,7 @@ package rewind
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"time"
 
@@ -243,19 +244,13 @@ func (s *HistoryScan) isNew(at int64, hidden bool, of func(*NewDay) *Counts) {
 // Result is the history of the listens added. The scan is over then.
 func (s *HistoryScan) Result() *History {
 	h := s.h
-	open := map[int]struct{}{}
+	const never = math.MinInt64
 	for _, t := range s.artists {
-		for _, i := range t.open {
-			open[i] = struct{}{}
+		for _, i := range t.open { // the artist didn't get to playsAfter plays
+			h.Gaps[i].Fifth = never
 		}
 	}
-	var gaps []Gap // without those whose artist didn't get to playsAfter plays
-	for i, g := range h.Gaps {
-		if _, ok := open[i]; !ok {
-			gaps = append(gaps, g)
-		}
-	}
-	h.Gaps = gaps
+	h.Gaps = slices.DeleteFunc(h.Gaps, func(g Gap) bool { return g.Fifth == never }) // in place: they can be most of the scan's memory
 	// What was heard at one second gets an order that doesn't depend on the order of a credit's artists.
 	slices.SortFunc(h.Artists, compareFirsts)
 	slices.SortFunc(h.Gaps, compareGaps)

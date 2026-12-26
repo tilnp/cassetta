@@ -71,3 +71,27 @@ func TestScansCountWhatTheResultNeeds(t *testing.T) {
 		t.Errorf("%d bytes, without the %d artists of each year", size, artists)
 	}
 }
+
+// A history's result is what the scan holds, not a copy of it: gaps can be most of what an import made for it takes.
+func TestHistoryResultCopiesNothing(t *testing.T) {
+	const artists, visits = 1000, 60
+	all := make([]int64, artists)
+	for i := range all {
+		all[i] = int64(i) + 1
+	}
+	scan := NewHistoryScan(Catalog{Credits: map[int64][]int64{1: all}})
+	for i := range int64(playsBefore + visits) { // each after the tenth is a return after half a year
+		scan.Add(Play{At: i * 200 * timeframe.SecondsPerDay, Track: 1, Credit: 1})
+	}
+	size := scan.Size()
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	h := scan.Result()
+	runtime.ReadMemStats(&after)
+	if want := artists * (visits - playsAfter + 1); len(h.Gaps) != want { // the last ones aren't followed by enough plays
+		t.Errorf("%d gaps, want %d", len(h.Gaps), want)
+	}
+	if took := int(after.TotalAlloc - before.TotalAlloc); took > size/20 { //nolint:gosec // far below 2^63
+		t.Errorf("the result took %d bytes more, the scan %d", took, size)
+	}
+}
