@@ -456,6 +456,35 @@ describe("GuestAccessCard", () => {
       expect(sum(clock)).toBe(sum(weekdays));
     });
 
+    it("shows the activity heatmap as the overview does", async () => {
+      renderAt("/settings", <GuestAccessCard settings={access([])} />);
+      const help = await openHelp("Activity heatmap");
+      const example = within(help.getByRole("figure", { name: EXAMPLE }));
+      const card = within(example.getByRole("region", { name: "Activity" }));
+      const levels = card.getAllByRole("gridcell").map((d) => d.getAttribute("data-level"));
+      expect(new Set(levels)).toEqual(new Set(["0", "1", "2", "3", "4"]));
+      expect(card.getByText("Current streak · 5 days")).toBeVisible();
+      expect(card.queryByRole("button")).toBeNull(); // its days open nothing
+    });
+
+    it.each([
+      ["Show more (top 25)", "18 covers instead of 9"],
+      ["Overview: calendar periods", "Cassetta's API"],
+    ])("explains %s in words", async (about, text) => {
+      renderAt("/settings", <GuestAccessCard settings={access([])} />);
+      const help = await openHelp(about);
+      expect(help.getByText(text, { exact: false })).toBeVisible();
+      expect(help.queryByRole("figure")).toBeNull();
+    });
+
+    it("leaves the group's name as it is", () => {
+      renderAt("/settings", <GuestAccessCard settings={access([])} />);
+      expect(within(group(CALENDAR_LEGEND)).getByRole("button")).toHaveAccessibleName(
+        `Help: ${CALENDAR_LEGEND}`,
+      );
+      expect(within(group("Overview periods")).queryByRole("button")).toBeNull();
+    });
+
     it("keeps the choices that aren't saved yet, and saves nothing", async () => {
       const sent = captureSave();
       renderAt("/settings", <GuestAccessCard settings={access([])} />);
