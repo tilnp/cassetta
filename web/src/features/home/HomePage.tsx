@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
 import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
 import { overviewRefresh } from "../../api/refresh";
+import { useRewindPeriods } from "../../api/rewind";
 import { useSession } from "../../api/session";
 import { useViewer } from "../../api/viewer";
 import { BarsIcon } from "../../components/icons";
@@ -13,6 +14,7 @@ import { Page } from "../../components/Page";
 import { Card } from "../../components/ui";
 import { EmptyState, ErrorView } from "../../components/ViewState";
 import { parseTimeframe, type Timeframe } from "../../timeframes";
+import { periodOfDay } from "../rewind/periods";
 import { Heatmap, HeatmapSkeleton } from "./Heatmap";
 import { NoListens } from "./NoListens";
 import { StatsBlock } from "./StatsBlock";
@@ -96,13 +98,16 @@ function Stats({
 function Activity({
   heatmap,
   streaks,
-  today,
+  viewer,
 }: {
   heatmap: AllTime["heatmap"];
   streaks: AllTime["streaks"];
-  today: string;
+  viewer: Schemas["Viewer"];
 }) {
   const id = useId();
+  const navigate = useNavigate();
+  // What the days open; until it is known, or if it can't be, they open nothing.
+  const offers = useRewindPeriods({ enabled: viewer.rewind.length > 0 }).data?.kinds ?? [];
   if (heatmap.isLoadingError) {
     return (
       <Card title="Activity" headingId={id} dense>
@@ -122,8 +127,10 @@ function Activity({
   return (
     <Heatmap
       days={heatmap.data.days}
-      today={today}
+      today={viewer.today}
       current={streaks.data ? (streaks.data.current ?? null) : undefined}
+      periodOf={(day) => periodOfDay(day, offers)}
+      onOpen={(period) => void navigate(`/rewind/${period.address}`)}
     />
   );
 }
@@ -246,7 +253,7 @@ export function HomePage() {
         <TopRow heatmap={viewer.data.heatmap}>
           <Stats totals={stats.totals} streaks={stats.streaks} heatmap={viewer.data.heatmap} />
           {viewer.data.heatmap && (
-            <Activity heatmap={stats.heatmap} streaks={stats.streaks} today={viewer.data.today} />
+            <Activity heatmap={stats.heatmap} streaks={stats.streaks} viewer={viewer.data} />
           )}
         </TopRow>
       )}
