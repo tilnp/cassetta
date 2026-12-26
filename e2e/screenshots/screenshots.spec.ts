@@ -31,6 +31,27 @@ async function storeCovers(page: Page): Promise<void> {
   }
 }
 
+// storeRewindCovers does the same for a year's Rewind: its top lists and its cover wall.
+async function storeRewindCovers(page: Page, year: string): Promise<void> {
+  const r = await page.request.get(`/api/rewind/${year}`);
+  const { topArtists, topReleases, topTracks, coverWall } = (await r.json()) as Record<
+    string,
+    unknown
+  >;
+  const shown = JSON.stringify([topArtists, topReleases, topTracks, coverWall]);
+  for (const src of new Set(shown.match(/\/api\/art\/[^"]+/g)))
+    await expect
+      .poll(async () => (await page.request.get(src)).status(), { timeout: 30_000 })
+      .toBe(200);
+}
+
+// rewind opens a year's Rewind.
+async function rewind(page: Page, year: string): Promise<void> {
+  await page.goto(`/rewind/${year}`);
+  await expect(page.getByRole("region", { name: "Top artists" })).toContainText("plays");
+  await coversShown(page);
+}
+
 interface Cover {
   small: string;
   large: string;
@@ -87,6 +108,8 @@ test("the docs' screenshots", async ({ browser, page }) => {
   );
 
   await storeCovers(page);
+  const lastYear = String(new Date().getFullYear() - 1); // over, and the made-up listens cover it
+  await storeRewindCovers(page, lastYear);
 
   const storageState = await page.context().storageState();
   for (const colorScheme of ["dark", "light"] as const) {
@@ -100,7 +123,10 @@ test("the docs' screenshots", async ({ browser, page }) => {
     const shot = await context.newPage();
     await overview(shot);
     await shot.screenshot({ path: `${images}/overview-${colorScheme}.png` });
+    await rewind(shot, lastYear);
+    await shot.screenshot({ path: `${images}/rewind-${colorScheme}.png` });
     if (colorScheme === "dark") {
+      await overview(shot);
       await shot
         .getByRole("region", { name: "Top tracks" })
         .getByRole("button", { name: /Show more/ })

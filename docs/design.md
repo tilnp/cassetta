@@ -523,7 +523,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
 - **Timeframe picker:** one segmented control, centred: *Day · Week · Month · Year · All · Custom*. Day, Week, Month
   and Year are rolling windows (the last 24 hours, the last 7, 30 and 365 days, `last-24-hours` … `last-365-days`),
   labelled simply; each segment's `title` names its window ("Last 30 days"). The calendar kinds and the `‹ ›` stepper
-  are not on the overview (they stay in the API for Rewind, M10). Custom shows two date inputs and Apply to the right
+  are not on the overview (they are Rewind's). Custom shows two date inputs and Apply to the right
   of the control, on the same row (owner, 2026-12-15: the lists keep their space), each label before its input
   ("From", "To"); the row stays centred (a guest's are month inputs, first and last month, since a guest's range is
   whole months). An entry error shows under the row. Kinds
@@ -559,6 +559,27 @@ The eight states (ADR-0005) keep their behaviour; the look:
     it opens ("Opens Week 49, 2026"). The tooltip doesn't: it keeps its two lines (owner, 2026-12-26).
   - **An info button** beside the card's title, "About the days", says that a click opens the day's week (or month) in
     Rewind. Only for a viewer who may open weeks or months; the admin always has it.
+- **Rewind (`/rewind/2025`, `/rewind/2025-03`, `/rewind/2025-W14`, `/rewind/all`; M10, ADR-0033, ADR-0034):** a period as a collage of cards under
+  a header. `/rewind` leads to the newest available period of the first kind the viewer may open, in the order year, month, week, all time.
+  - **Header:** the title ("2025", "March 2025", "Week 14, 2025", "All time") is a button that opens the picker; under it a line that is always
+    there, so the header is as tall for every period: a week's days ("31 Mar – 6 Apr"), "Preview up to 26 December", or "Upcoming". Then the
+    stepper (`‹ ›`, none for all time) and the kinds as a segmented control, only those the viewer may open. On phones the header stays at the top while the page scrolls;
+    there is no swipe. ← and → step too, unless a field, a menu, a chart or a dialog has a use for them.
+  - **Picker:** a popover under the title (24 rem; on phones as wide as the page): years, a year's months, or a year's weeks under their months. A period without listens is dimmed
+    but opens; what the viewer may not open is disabled. The upcoming one is last and marked.
+  - **Collage:** 4 columns from 56 rem of content, 2 below, 1 on phones narrower than about 340 px; rows of 11 rem, 16 px gaps. Each card names the
+    sizes it is made for, and `pack` chooses among them so that no row has a hole; the same cards always give the same layout. The main card comes
+    first at 2 × 2; the others keep their order (`CARDS` in `pack.ts`) as far as the rows allow. A card never cuts a figure: names are
+    shortened, figures get smaller.
+  - **Cards:** the usual frame and title; only the cover wall shows no title, just its covers edge to edge (their names on hover and for screen readers). Dates are as exact as the server
+    sends them. Listening time is in `accent`, as on the overview.
+  - **Bar charts** (days, months, years, hours, weekdays; our own, ADR-0005): the busiest bar in `accent`, the others in `control-border`. The line above
+    names the busiest bar until another is pointed at, tapped or reached with the arrow keys ("March 2025 · 1,234 plays · Good Life · OneRepublic"). One tab stop. A bar
+    whose month or year isn't over has "so far" under its label and in its name (owner, 2026-12-26).
+  - **A track and its artist on one line** are separated by a dot, as are the plays: a comma reads like a second artist (owner, 2026-12-26).
+  - **Entrance:** the cards rise in one after another, 30 ms apart, when a period opens; not when it is read again, and not under reduced motion.
+  - **States:** the skeleton is the header and the first cards' places. "No listens in March 2025" leads to the nearest periods with some. An upcoming period says when it opens
+    ("December's Rewind is available on 1 January."). A guest gets one text for whatever they may not open ("This Rewind isn't available").
 - **Info button** (`InfoButton`): a 16 px "i" in a circle, `muted`, 24 px to press. Its popover (`surface`, border,
   `shadow-float`, 13 px, at most 18 rem and never wider than the card) opens with a click, a tap or the keyboard, and
   while a mouse is on the button or on the text. Esc, a click elsewhere and leaving it with the keyboard close it. A

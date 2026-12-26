@@ -16,8 +16,10 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ### Added
 
-- **Rewind in the API:** `GET /api/rewind/{period}` answers with a week, a month, a year or all time as cards ([how](docs/usage.md#the-api)). A week or a month is there once it is over, a year from
-  25 December as a preview. Its page isn't there yet.
+- **Rewind:** a week, a month, a year or all time as a page of cards: totals against the period before, top lists, a wall of covers, discoveries, comebacks, milestones, sessions and
+  more ([how](docs/usage.md#rewind)). A week or a month opens once it is over, a year on 25 December as a preview.
+- **Rewind in the API:** `GET /api/rewind/{period}` answers with the same cards ([how](docs/usage.md#the-api)).
+- **The heatmap leads to Rewind:** a click on a day opens its week. The button beside "Activity" says so.
 - **Settings › Guest access:** which Rewinds guests may open, how far back, and whether they see single days and listening habits.
 
 ## [0.3.0] - 2026-12-25
