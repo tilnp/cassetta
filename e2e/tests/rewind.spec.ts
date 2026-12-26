@@ -175,6 +175,9 @@ for (const [width, height, columns] of [
             const shortened = around.some(
               (c) => c.textOverflow === "ellipsis" || !["none", ""].includes(c.webkitLineClamp),
             );
+            // A name in a list keeps room to be told by.
+            if (id.startsWith("top") && el.matches("li [title]") && el.clientWidth < 80)
+              problems.push(`${id}: ${String(el.clientWidth)} px for "${el.textContent ?? ""}"`);
             // Names may be shortened, a card's figure never.
             if (el.hasAttribute("data-figure") && el.scrollWidth > el.clientWidth)
               problems.push(`${id}: the figure "${el.textContent ?? ""}" is shortened`);
@@ -209,6 +212,28 @@ for (const [width, height, columns] of [
     });
   });
 }
+
+test.describe("on the narrowest phone", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("the longest title takes one line, so the header is as tall for every period", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const heights: (number | undefined)[] = [];
+    for (const [address, title] of [
+      ["2023", "2023"],
+      ["2023-09", "September 2023"],
+      ["2023-W46", "Week 46, 2023"],
+    ] as const) {
+      await page.goto(`/rewind/${address}`);
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      await expect(kind(page, "Year")).toBeVisible();
+      heights.push((await geometry(page))["rewind-header"]?.height);
+    }
+    expect(new Set(heights).size).toBe(1);
+  });
+});
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
