@@ -26,6 +26,8 @@ async function openSettings(page: Page) {
 async function openHelp(page: Page, about: string) {
   await helpButton(page, about).click();
   await expect(page.getByRole("dialog", { name: about, exact: true })).toBeVisible();
+  // While the modal comes in, it moves and holds what is placed by the window, such as a tooltip.
+  await dialog(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
 }
 
 const close = (page: Page) => dialog(page).getByRole("button", { name: "Close" }).click();
@@ -75,7 +77,6 @@ test("a click closes the help too, and gives the focus back", async ({ page }) =
 });
 
 test("the heatmap's tooltip is over the modal, and Esc closes it first", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" }); // while the modal comes in, it moves the tooltip too
   await openSettings(page);
   await openHelp(page, "Activity heatmap");
   await dialog(page).getByRole("grid").focus();
