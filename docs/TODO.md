@@ -178,7 +178,7 @@ the offer's upcoming one.
 - [x] 49. Top artists, albums and tracks.
 - [x] 50. Cover wall.
 - [x] 51. The bar chart and the breakdown.
-- [ ] 52. Clock and weekdays.
+- [x] 52. Clock and weekdays.
 - [ ] 53. Discoveries, comebacks, climbers.
 - [ ] 54. Top days, on repeat, session, binge.
 - [ ] 55. Deep dives, loyal favourites, duo, diversity.
