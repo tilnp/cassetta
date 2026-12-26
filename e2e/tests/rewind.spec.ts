@@ -95,6 +95,28 @@ test("the admin finds a year, a month and a week with listens", async ({ page })
   await opened(page, "Week 46, 2023");
 });
 
+test("the picker stays open for a press inside it, and opens a month with the mouse", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.goto("/rewind/2023-11");
+  await opened(page, "November 2023");
+  await page.getByRole("button", { name: "November 2023" }).click();
+  const months = page.getByRole("dialog", { name: "Choose a month" });
+  // Before the first listen: can't be opened. Playwright wouldn't press what is disabled; a mouse does.
+  await months.getByText("Jan", { exact: true }).click({ force: true });
+  await expect(months).toBeVisible();
+  await months.click({ position: { x: 3, y: 3 } }); // the panel's padding
+  await expect(months).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(months).toHaveCount(0);
+  await page.getByRole("button", { name: "November 2023" }).click();
+  await months.getByRole("button", { name: "Next year" }).click();
+  await months.getByRole("link", { name: /^March 2024/ }).click();
+  await expect(page).toHaveURL("/rewind/2024-03");
+  await expect(months).toHaveCount(0);
+});
+
 test("a guest is refused the kinds that are off, and what is before the first listen", async ({
   page,
 }) => {
@@ -324,6 +346,17 @@ test.describe("the heatmap's days", () => {
       await expect(page).toHaveURL("/");
       await day(page).tap();
       await expect(page).toHaveURL(/\/rewind\/\d{4}-W\d{2}$/);
+    });
+
+    test("are explained by a button, whose text stays for a tap on it", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/");
+      await page.getByRole("button", { name: "About the days" }).tap();
+      const text = page.getByText(/^Click a day to open its week in Rewind/);
+      await text.tap();
+      await expect(text).toBeVisible();
+      await page.getByRole("heading", { name: "Activity" }).tap();
+      await expect(text).toHaveCount(0);
     });
   });
 });

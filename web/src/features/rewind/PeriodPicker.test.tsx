@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useParams } from "react-router";
 
@@ -7,13 +7,14 @@ import { renderAt } from "../../test/render";
 import { PeriodPicker } from "./PeriodPicker";
 import { parsePeriod, type Offer, type RewindKind } from "./periods";
 
+// In the app's <main>, which takes the focus of a press on what can't have it itself (AppShell).
 function Shown({ offers }: { offers: Offer[] }) {
   const period = parsePeriod(useParams()["period"] ?? "");
   return (
-    <>
+    <main tabIndex={-1}>
       {period && <PeriodPicker period={period} offers={offers} />}
       <button type="button">Elsewhere</button>
-    </>
+    </main>
   );
 }
 
@@ -172,6 +173,42 @@ describe("the picker by mouse", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     await openPicker("2024");
     await userEvent.click(screen.getByRole("button", { name: "2024" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a press inside the picker", () => {
+  it.each([
+    ["a month that can't be opened", (d: HTMLElement) => within(d).getByText("Mar")],
+    ["the panel itself", (d: HTMLElement) => d],
+  ])("on %s keeps it open, and Esc closes it still", async (_, target) => {
+    show("2024-06");
+    const picker = await openPicker("June 2024");
+    await userEvent.click(target(picker));
+    expect(picker).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "June 2024" })).toHaveFocus();
+  });
+
+  // Safari gives a link or a button no focus for a press: the nearest element around it that can have it gets it.
+  function pressInSafari(on: HTMLElement) {
+    fireEvent.pointerDown(on);
+    act(() => {
+      on.parentElement?.closest<HTMLElement>("[tabindex]")?.focus();
+    });
+  }
+
+  it("on a link or a button that takes no focus leaves it there for the click (Safari)", async () => {
+    show("2024-06");
+    const picker = await openPicker("June 2024");
+    pressInSafari(within(picker).getByRole("button", { name: "Next year" }));
+    expect(picker).toBeInTheDocument();
+    pressInSafari(within(picker).getByRole("link", { name: "April 2024" }));
+    expect(picker).toBeInTheDocument();
+    const title = screen.getByRole("button", { name: "June 2024" });
+    pressInSafari(title);
+    fireEvent.click(title);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
