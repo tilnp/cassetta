@@ -13,8 +13,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
@@ -136,7 +138,8 @@ func TestBackupErrorAfterTheFirstByte(t *testing.T) {
 }
 
 // stalledDownload serves a backup of a database that is far larger than what the connection buffers, and starts to download it
-// without reading on. ended gets the time the handler took once it ends.
+// without reading on. ended gets the time the handler took once it ends. It needs a synctest bubble, whose clock stands still while the
+// backup is made: a limit on it runs out only once the download waits for its client, however slow the machine is.
 func stalledDownload(t *testing.T, opts api.Options) (db *sqlite.DB, ended <-chan time.Duration) {
 	t.Helper()
 	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
@@ -165,19 +168,18 @@ func stalledDownload(t *testing.T, opts api.Options) (db *sqlite.DB, ended <-cha
 	opts.Backups = backup.NewService(sqlite.NewStore(db, sqlite.EmbeddedMigrations()), backup.Options{})
 	h := api.NewHandler(opts)
 	done := make(chan time.Duration, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	conn, server := net.Pipe() // a real connection's reads would keep the bubble's clock from moving
+	t.Cleanup(func() { _ = conn.Close() })
+	ln := &oneConn{conn: make(chan net.Conn, 1)}
+	ln.conn <- server
+	srv := &http.Server{ReadHeaderTimeout: time.Minute, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		defer func() { done <- time.Since(start) }()
 		h.ServeHTTP(w, r)
-	}))
-	t.Cleanup(srv.Close)
-	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", srv.Listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	r := asAdminReq(newReq(t, http.MethodGet, srv.URL+"/api/backup", nil))
-	if err := r.Write(conn); err != nil {
+	})}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	if err := asAdminReq(newReq(t, http.MethodGet, "http://cassetta.test/api/backup", nil)).Write(conn); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := io.ReadFull(conn, make([]byte, 1000)); err != nil { // it has begun
@@ -185,6 +187,23 @@ func stalledDownload(t *testing.T, opts api.Options) (db *sqlite.DB, ended <-cha
 	}
 	return db, done
 }
+
+// oneConn is a listener with the connections in conn.
+type oneConn struct {
+	conn  chan net.Conn
+	close sync.Once
+}
+
+func (l *oneConn) Accept() (net.Conn, error) {
+	if c, ok := <-l.conn; ok {
+		return c, nil
+	}
+	return nil, net.ErrClosed
+}
+
+func (l *oneConn) Close() error { l.close.Do(func() { close(l.conn) }); return nil }
+
+func (l *oneConn) Addr() net.Addr { return &net.TCPAddr{} }
 
 // checkpointed reports whether the whole write-ahead log can be moved into the database file: no open snapshot needs it.
 func checkpointed(t *testing.T, db *sqlite.DB) bool {
@@ -210,14 +229,15 @@ func within(t *testing.T, ended <-chan time.Duration, limit time.Duration) time.
 // TestBackupStalledClient: a client that takes nothing, or is too slow in all, is cut off, and with it the snapshot that would
 // make the write-ahead log grow without end (ADR-0019).
 func TestBackupStalledClient(t *testing.T) {
+	const limit = time.Microsecond // on a real clock it would be over before the first byte
 	for name, opts := range map[string]api.Options{
-		"idle":  {BackupIdleTimeout: 300 * time.Millisecond},
-		"total": {BackupTimeout: 300 * time.Millisecond},
+		"idle":  {BackupIdleTimeout: limit},
+		"total": {BackupTimeout: limit},
 	} {
-		t.Run(name, func(t *testing.T) {
+		inBubble := func(t *testing.T) {
 			db, ended := stalledDownload(t, opts)
-			if took := within(t, ended, 10*time.Second); took < 300*time.Millisecond {
-				t.Errorf("cut off after %v, want the limit's 300 ms", took)
+			if took := within(t, ended, 10*time.Second); took != limit {
+				t.Errorf("cut off after %v, want the limit's %v", took, limit)
 			}
 			if _, err := db.Write.ExecContext(t.Context(), `UPDATE accounts SET created_at = 1`); err != nil {
 				t.Fatal(err)
@@ -225,19 +245,23 @@ func TestBackupStalledClient(t *testing.T) {
 			if !checkpointed(t, db) {
 				t.Error("a snapshot is still open")
 			}
-		})
+		}
+		t.Run(name, func(t *testing.T) { synctest.Test(t, inBubble) })
 	}
 }
 
 // TestBackupAtShutdown: a download doesn't hold the shutdown up, also when its client takes nothing.
-func TestBackupAtShutdown(t *testing.T) {
+func TestBackupAtShutdown(t *testing.T) { synctest.Test(t, backupAtShutdown) }
+
+func backupAtShutdown(t *testing.T) {
 	stopping, stop := context.WithCancel(t.Context())
 	defer stop()
 	db, ended := stalledDownload(t, api.Options{Stopping: stopping})
+	synctest.Wait()
 	select {
 	case <-ended:
 		t.Fatal("the download ended before the shutdown")
-	case <-time.After(300 * time.Millisecond):
+	default:
 	}
 	stop()
 	within(t, ended, 2*time.Second)
