@@ -15,7 +15,7 @@ it("the listening clock has 24 hours from midnight and says the busiest", () => 
   expect(screen.getAllByRole("option")).toHaveLength(24);
   expect(screen.getByRole("option", { name: "01:00 – 02:00: 1 play" })).toBeInTheDocument();
   expect(readout()).toBe("23:00 – 00:00 · 23 plays");
-  expect(ticks()).toEqual(["00:00", "06:00", "12:00", "18:00"]);
+  expect(ticks()).toEqual(["00", "06", "12", "18"]);
 });
 
 it("the weekdays start on Monday and say the busiest", () => {

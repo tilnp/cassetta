@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { dateText, percent } from "./dates";
+import { dateText, lengthOf, percent } from "./dates";
 
 it.each([
   ["2025-03-14", "14 Mar 2025"],
@@ -18,4 +18,13 @@ it.each([
   [1, "100%"],
 ])("%d of all is %s", (part, text) => {
   expect(percent(part)).toBe(text);
+});
+
+it.each([
+  [20, "1 min"],
+  [2520, "42 min"],
+  [3600, "1 h"],
+  [61482, "17 h 5 min"],
+])("%d seconds are %s", (seconds, text) => {
+  expect(lengthOf(seconds)).toBe(text);
 });

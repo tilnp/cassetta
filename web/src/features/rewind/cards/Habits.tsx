@@ -16,7 +16,7 @@ export function Clock({ clock }: { clock: Schemas["RewindClock"] }) {
         bars={clock.hours.map((plays, h) => ({
           key: String(h),
           name: `${hour(h)} – ${hour(h + 1)}`,
-          tick: h % 6 === 0 ? hour(h) : "",
+          tick: h % 6 === 0 ? hour(h).slice(0, 2) : "",
           plays,
         }))}
       />
