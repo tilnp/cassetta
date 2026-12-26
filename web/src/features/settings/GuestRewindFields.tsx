@@ -1,4 +1,5 @@
 import { CheckboxField, TextField } from "../../components/form";
+import { ListeningHabitsHelp, SingleDaysHelp } from "./guestHelp";
 import {
   finerReachesFurther,
   REWIND_KINDS,
@@ -83,6 +84,7 @@ export function GuestRewindFields({
       />
       <CheckboxField
         label="Single days"
+        help={<SingleDaysHelp />}
         hint="Plays per day, the top days, the longest streak, and exact dates. Turning it off hides these views, not every way to work out a single day."
         checked={value.singleDays}
         disabled={disabled}
@@ -92,6 +94,7 @@ export function GuestRewindFields({
       />
       <CheckboxField
         label="Listening habits"
+        help={<ListeningHabitsHelp />}
         hint="Plays per hour and per weekday."
         checked={value.listeningHabits}
         disabled={disabled}

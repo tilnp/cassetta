@@ -415,4 +415,56 @@ describe("GuestAccessCard", () => {
     expect(detail("Show more (top 25)")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save guest access" })).toBeDisabled();
   });
+
+  // docs/design.md (Guest access): what a setting shows guests, explained with the real cards and made-up numbers.
+  describe("help", () => {
+    const EXAMPLE = "Example with made-up numbers";
+    async function openHelp(about: string) {
+      await userEvent.click(screen.getByRole("button", { name: `Help: ${about}` }));
+      return within(screen.getByRole("dialog", { name: about }));
+    }
+
+    it("shows single days as Rewind does", async () => {
+      renderAt("/settings", <GuestAccessCard settings={access([])} />);
+      const help = await openHelp("Single days");
+      const example = within(help.getByRole("figure", { name: EXAMPLE }));
+      const days = within(example.getByRole("region", { name: "Plays by day" }));
+      expect(days.getAllByRole("option")).toHaveLength(31);
+      const top = within(example.getByRole("region", { name: "Top days" }));
+      // The two cards tell of the same month.
+      const [first] = top.getAllByRole("listitem");
+      expect(first).toHaveTextContent("Sat, 22 Mar 2025118 plays");
+      expect(days.getByRole("option", { selected: true })).toHaveAccessibleName(
+        "Sat, 22 Mar 2025: 118 plays",
+      );
+      expect(top.getByText("20 days")).toBeVisible();
+    });
+
+    it("shows listening habits as Rewind does", async () => {
+      renderAt("/settings", <GuestAccessCard settings={access([])} />);
+      const help = await openHelp("Listening habits");
+      const example = within(help.getByRole("figure", { name: EXAMPLE }));
+      const plays = (card: string) =>
+        within(example.getByRole("region", { name: card }))
+          .getAllByRole("option")
+          .map((o) => Number(/: ([\d,]+) play/.exec(o.getAttribute("aria-label") ?? "")?.[1]));
+      const clock = plays("Listening clock");
+      const weekdays = plays("Weekdays");
+      expect(clock).toHaveLength(24);
+      expect(weekdays).toHaveLength(7);
+      const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
+      expect(sum(clock)).toBe(sum(weekdays));
+    });
+
+    it("keeps the choices that aren't saved yet, and saves nothing", async () => {
+      const sent = captureSave();
+      renderAt("/settings", <GuestAccessCard settings={access([])} />);
+      await userEvent.click(rewind("Single days"));
+      const help = await openHelp("Single days");
+      await userEvent.click(help.getByRole("button", { name: "Close" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(rewind("Single days")).toBeChecked();
+      expect(sent).toEqual([]);
+    });
+  });
 });
