@@ -125,6 +125,13 @@ export function heard(address: string, offer: Offer): boolean {
   return offer.heard.includes(address);
 }
 
+// nearest are the closest periods with listens before and after another, whether that one is offered or not.
+export function nearest(address: string, offer: Offer): { earlier?: string; later?: string } {
+  const earlier = offer.heard.find((h) => h < address); // the latest first
+  const later = offer.heard.findLast((h) => h > address);
+  return { ...(earlier && { earlier }), ...(later && { later }) };
+}
+
 // step is the period before (-1) or after (1) another, from the first one the viewer may open to the upcoming one; null at the
 // ends. From a period outside them the step back in leads to the nearest end.
 export function step(p: Period, by: -1 | 1, offers: readonly Offer[]): Period | null {

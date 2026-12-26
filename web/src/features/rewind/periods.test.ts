@@ -4,6 +4,7 @@ import type { Schemas } from "../../api/client";
 import {
   heard,
   landing,
+  nearest,
   parsePeriod,
   periodOf,
   periodRange,
@@ -154,6 +155,17 @@ describe("heard", () => {
     const o = offer("year", { heard: ["2025", "2023"] });
     expect(heard("2025", o)).toBe(true);
     expect(heard("2024", o)).toBe(false);
+  });
+});
+
+describe("nearest", () => {
+  const o = offer("year", { heard: ["2025", "2023", "2019"] });
+  it.each([
+    ["2024", { earlier: "2023", later: "2025" }],
+    ["2018", { later: "2019" }],
+    ["2030", { earlier: "2025" }],
+  ])("to %s are %o", (address, want) => {
+    expect(nearest(address, o)).toEqual(want);
   });
 });
 

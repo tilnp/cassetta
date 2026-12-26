@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useLocation } from "react-router";
 
@@ -122,6 +122,106 @@ describe("a period", () => {
     });
     open("/rewind/2026");
     expect(await screen.findByText("Preview up to 26 December")).toBeVisible();
+  });
+});
+
+describe("a period without cards", () => {
+  const links = () =>
+    within(screen.getByRole("main"))
+      .getAllByRole("link")
+      .filter((a) => a.closest("nav") === null)
+      .map((a) => [a.textContent, a.getAttribute("href")]);
+  // Nothing is asked for that has nothing to show.
+  const unasked = () => {
+    server.use(
+      http.get("/api/rewind/:period", () => {
+        throw new Error("asked for the period");
+      }),
+    );
+  };
+
+  it("without listens leads to the nearest with some", async () => {
+    unasked();
+    open("/rewind/2025-03");
+    expect(await screen.findByRole("heading", { name: "No listens in March 2025" })).toBeVisible();
+    expect(links()).toEqual([
+      ["February 2025", "/rewind/2025-02"],
+      ["April 2025", "/rewind/2025-04"],
+    ]);
+  });
+
+  it("names a week in a sentence, and leads only where there is something", async () => {
+    unasked();
+    open("/rewind/2020-W10");
+    expect(
+      await screen.findByRole("heading", { name: "No listens in week 10, 2020" }),
+    ).toBeVisible();
+    expect(links()).toEqual([["Week 14, 2024", "/rewind/2024-W14"]]);
+  });
+
+  it("whose listens don't count any more says the same", async () => {
+    useRewind({ main: { ...rewind().main, plays: 0 } });
+    open("/rewind/2025");
+    expect(await screen.findByRole("heading", { name: "No listens in 2025" })).toBeVisible();
+  });
+
+  it.each([
+    ["2026", "Your 2026 Rewind opens on 25 December.", "2025", "2025"],
+    ["2026-12", "December's Rewind is available on 1 January.", "2026-11", "November 2026"],
+    [
+      "2026-W50",
+      "This week's Rewind is available on Monday, 14 December.",
+      "2026-W49",
+      "Week 49, 2026",
+    ],
+  ])("%s, upcoming, says when it opens", async (path, text, before, name) => {
+    unasked();
+    open(`/rewind/${path}`);
+    expect(await screen.findByRole("heading", { name: text })).toBeVisible();
+    expect(links()).toEqual([[name, `/rewind/${before}`]]);
+  });
+
+  it.each(["2010", "2030", "2025-03", "2025-W14", "all"])(
+    "closed to a guest is refused alike, and not asked for (%s)",
+    async (path) => {
+      useSession("guest");
+      useRewindPeriods(["year"]);
+      unasked();
+      open(`/rewind/${path}`);
+      expect(
+        await screen.findByRole("heading", { name: "This Rewind isn't available" }),
+      ).toBeVisible();
+      expect(links()).toEqual([["2025", "/rewind/2025"]]);
+    },
+  );
+
+  it("the server's refusal says the same", async () => {
+    useSession("guest");
+    server.use(http.get("/api/rewind/:period", () => problem(403)));
+    open("/rewind/2025");
+    expect(
+      await screen.findByRole("heading", { name: "This Rewind isn't available" }),
+    ).toBeVisible();
+  });
+
+  it("while nothing was ever heard shows the first steps", async () => {
+    const heard: string[] = [];
+    useRewindPeriods(undefined, {
+      year: { heard },
+      month: { heard },
+      week: { heard },
+      "all-time": { heard },
+    });
+    open("/rewind/2025");
+    expect(await screen.findByRole("heading", { name: "No listens yet" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Import an export" })).toBeVisible();
+  });
+
+  it("while no kind is open to guests says so", async () => {
+    useSession("guest");
+    useRewindPeriods([]);
+    open("/rewind/2025");
+    expect(await screen.findByRole("heading", { name: "Rewind isn't available" })).toBeVisible();
   });
 });
 

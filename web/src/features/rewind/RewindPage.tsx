@@ -1,16 +1,19 @@
 import { Navigate, useParams } from "react-router";
 
+import { ApiError } from "../../api/errors";
 import { useRewind, useRewindPeriods } from "../../api/rewind";
+import { useIsAdmin } from "../../api/session";
 import { useViewer } from "../../api/viewer";
-import { RewindIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
-import { EmptyState, ErrorView, QueryView } from "../../components/ViewState";
+import { ErrorView, QueryView } from "../../components/ViewState";
+import { NoListens } from "../home/NoListens";
 import { NotFoundPage } from "../errors/NotFoundPage";
 import { cardsOf } from "./cards";
 import { UpdatedAt } from "./cards/parts";
 import { Collage, CollageSkeleton } from "./Collage";
 import { heard, landing, parsePeriod, periodTitle, status, type Period } from "./periods";
 import { RewindHeader } from "./RewindHeader";
+import { NoRewind, Refused, Silent, Upcoming } from "./states";
 
 // RewindLanding is /rewind: it leads to the newest available period of the first kind the viewer may open (ADR-0033).
 export function RewindLanding() {
@@ -26,25 +29,36 @@ export function RewindLanding() {
   );
 }
 
-// NoRewind is what a guest sees at Rewind's addresses while no kind of it is open to guests.
-function NoRewind() {
-  return (
-    <EmptyState title="Rewind isn't available" icon={<RewindIcon size={24} />}>
-      The owner hasn't made it public.
-    </EmptyState>
-  );
-}
+const refused = (error: unknown) => error instanceof ApiError && error.status === 403;
 
 // Content is what is under the header: the period's cards, or the state it is in.
 function Content({
+  period,
   periods,
   rewind,
 }: {
+  period: Period;
   periods: ReturnType<typeof useRewindPeriods>;
   rewind: ReturnType<typeof useRewind>;
 }) {
+  const admin = useIsAdmin();
   if (periods.isLoadingError) {
     return <ErrorView error={periods.error} onRetry={() => void periods.refetch()} />;
+  }
+  if (periods.data) {
+    const offers = periods.data.kinds;
+    if (offers.length === 0) return <NoRewind />;
+    const offer = offers.find((o) => o.kind === period.kind);
+    // What the server refuses is the same whatever the reason (ADR-0034): a kind that is off, too far back, not there yet.
+    if (!offer || refused(rewind.error)) return <Refused offers={offers} />;
+    if (offer.upcoming?.address === period.address) {
+      return <Upcoming upcoming={offer.upcoming} offer={offer} />;
+    }
+    if (status(period, offers) === "closed" && !admin) return <Refused offers={offers} />;
+    if (offers.every((o) => o.heard.length === 0)) return <NoListens />;
+    if (!heard(period.address, offer) || rewind.data?.main.plays === 0) {
+      return <Silent period={period} offer={offer} />;
+    }
   }
   return (
     <QueryView query={rewind} label="Rewind" skeleton={<CollageSkeleton />}>
@@ -80,7 +94,7 @@ function Rewind({ period }: { period: Period }) {
         />
       }
     >
-      <Content periods={periods} rewind={rewind} />
+      <Content period={period} periods={periods} rewind={rewind} />
     </Page>
   );
 }

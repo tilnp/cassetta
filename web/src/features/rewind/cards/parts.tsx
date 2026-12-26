@@ -90,12 +90,16 @@ export function Fact({
           <div className="flex min-w-0 flex-1 flex-col">
             <p className="truncate text-2xl leading-8 font-semibold tracking-tight">{figure}</p>
             {first && (
-              <p className="truncate text-sm font-medium" title={first}>
+              <p className="line-clamp-2 text-sm font-medium" title={first}>
                 {first}
               </p>
             )}
             {rest.map((l) => (
-              <p key={l} className="text-muted truncate text-[0.8125rem]" title={l}>
+              <p
+                key={l}
+                className={`text-muted text-[0.8125rem] ${rest.length > 1 ? "truncate" : "line-clamp-2"}`}
+                title={l}
+              >
                 {l}
               </p>
             ))}
