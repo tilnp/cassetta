@@ -11,6 +11,13 @@ import { DeepDives, Loyal } from "./Favourites";
 import { Binge, Diversity, Duo, OnRepeat, Session } from "./Facts";
 import { Clock, Weekdays } from "./Habits";
 import { MainCard } from "./MainCard";
+import {
+  AlbumMilestones,
+  ArtistMilestones,
+  Bookends,
+  Milestones,
+  TrackMilestones,
+} from "./Milestones";
 import { TopDays } from "./TopDays";
 import { albumsOf, artistsOf, TopCard, tracksOf } from "./TopCard";
 
@@ -44,5 +51,10 @@ export function cardsOf(r: Schemas["Rewind"]): Cards {
     loyal: given(r.loyal, (d, room) => (
       <Loyal loyal={d} per={r.period.kind === "year" ? "month" : "year"} room={room} />
     )),
+    milestones: given(r.milestones, (d, room) => <Milestones milestones={d} room={room} />),
+    artistMilestones: given(r.artistMilestones, (d) => <ArtistMilestones reached={d} />),
+    releaseMilestones: given(r.releaseMilestones, (d) => <AlbumMilestones reached={d} />),
+    trackMilestones: given(r.trackMilestones, (d) => <TrackMilestones reached={d} />),
+    bookends: given(r.bookends, (d) => <Bookends bookends={d} />),
   };
 }
