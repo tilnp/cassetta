@@ -62,6 +62,38 @@ describe("the picker of years", () => {
   });
 });
 
+describe("the picker of months", () => {
+  it("shows the open month's year, with what can't be opened in its place", async () => {
+    show("2024-06");
+    const picker = await openPicker("June 2024");
+    expect(picker).toHaveAccessibleName("Choose a month");
+    const entries = within(picker).getAllByRole("link");
+    expect(entries.map((a) => a.textContent)).toEqual(
+      "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" "),
+    );
+    expect(entries[2]).toHaveAttribute("aria-disabled", "true"); // before the first listen
+    expect(entries[2]).not.toHaveAttribute("href");
+    expect(entries[3]).toHaveAccessibleName("April 2024");
+    expect(entries[4]).toHaveAccessibleName("May 2024, no listens");
+    expect(entries[5]).toHaveFocus();
+  });
+
+  it("turns to another year and opens a month of it", async () => {
+    show("2024-06");
+    const picker = await openPicker("June 2024");
+    expect(within(picker).getByRole("button", { name: "Previous year" })).toBeDisabled();
+    await userEvent.click(within(picker).getByRole("button", { name: "Next year" }));
+    expect(within(picker).getByRole("combobox", { name: "Year" })).toHaveValue("2025");
+    await userEvent.selectOptions(within(picker).getByRole("combobox"), "2026");
+    expect(within(picker).getByRole("button", { name: "Next year" })).toBeDisabled();
+    expect(
+      within(picker).getByRole("link", { name: "December 2026, upcoming, opens on 1 January" }),
+    ).toHaveAttribute("href", "/rewind/2026-12");
+    await userEvent.click(within(picker).getByRole("link", { name: "October 2026" }));
+    expect(heading()).toBe("October 2026");
+  });
+});
+
 describe("the picker by keyboard", () => {
   it("starts on the open period, and the arrows move", async () => {
     show("2023", { year: { from: "2015", heard: [] } });
