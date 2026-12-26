@@ -52,6 +52,15 @@ export function BarsIcon(props: IconProps) {
   );
 }
 
+// Rewind: two triangles pointing left, touching.
+export function RewindIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 6.25v11.5L3.75 12zM20.25 6.25v11.5L12 12z" />
+    </Icon>
+  );
+}
+
 // Settings: two slider tracks with square knobs.
 export function SlidersIcon(props: IconProps) {
   return (
