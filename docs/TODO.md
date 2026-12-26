@@ -179,7 +179,7 @@ the offer's upcoming one.
 - [x] 50. Cover wall.
 - [x] 51. The bar chart and the breakdown.
 - [x] 52. Clock and weekdays.
-- [ ] 53. Discoveries, comebacks, climbers.
+- [x] 53. Discoveries, comebacks, climbers.
 - [ ] 54. Top days, on repeat, session, binge.
 - [ ] 55. Deep dives, loyal favourites, duo, diversity.
 - [ ] 56. The milestone cards and bookends.
