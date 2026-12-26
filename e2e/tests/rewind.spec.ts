@@ -175,6 +175,9 @@ for (const [width, height, columns] of [
             const shortened = around.some(
               (c) => c.textOverflow === "ellipsis" || !["none", ""].includes(c.webkitLineClamp),
             );
+            // Names may be shortened, a card's figure never.
+            if (el.hasAttribute("data-figure") && el.scrollWidth > el.clientWidth)
+              problems.push(`${id}: the figure "${el.textContent ?? ""}" is shortened`);
             const e = el.getBoundingClientRect();
             if (e.bottom > inside.bottom + 0.5 || (!shortened && e.right > inside.right + 0.5))
               problems.push(`${id}: "${(el.textContent ?? "").slice(0, 40)}" is cut`);
