@@ -1,13 +1,9 @@
 import { render, screen } from "@testing-library/react";
 
+import { ticks } from "../../../test/text";
 import { Clock, Weekdays } from "./Habits";
 
 const readout = () => document.querySelector("[data-readout]")?.textContent;
-const ticks = () =>
-  screen
-    .getAllByRole("option")
-    .map((o) => o.textContent)
-    .filter(Boolean);
 
 it("the listening clock has 24 hours from midnight and says the busiest", () => {
   render(<Clock clock={{ hours: Array.from({ length: 24 }, (_, h) => h), peak: 23 }} />);

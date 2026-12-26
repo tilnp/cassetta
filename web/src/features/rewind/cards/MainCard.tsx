@@ -27,7 +27,7 @@ export function MainCard({ main }: { main: Main }) {
   const stat = (key: Counted, label: string, figure: ReactNode, large = false) => {
     const percent = change?.[key] ?? null;
     return (
-      <div className="flex min-w-0 flex-col">
+      <div className={`flex min-w-0 flex-col ${large ? "@md:col-span-2" : ""}`}>
         <dt className={`text-muted text-sm ${key === "durationMs" ? "sr-only" : ""}`}>{label}</dt>
         <dd className={`order-first ${key === "durationMs" ? "" : large ? LARGE : SMALL}`}>
           {figure}
@@ -45,14 +45,13 @@ export function MainCard({ main }: { main: Main }) {
     <RewindCard title="In numbers">
       <div className="@container flex flex-1 flex-col justify-between gap-2">
         <dl className="grid flex-1 grid-cols-2 content-evenly gap-x-4 gap-y-3 @md:grid-cols-4">
-          <div className="contents @md:col-span-4 @md:grid @md:grid-cols-2 @md:gap-x-4">
-            {stat("plays", main.plays === 1 ? "Play" : "Plays", formatCount(main.plays), true)}
-            {stat(
-              "durationMs",
-              "Listening time",
-              <ListeningTime ms={main.durationMs} figure={LARGE} />,
-            )}
-          </div>
+          {stat("plays", main.plays === 1 ? "Play" : "Plays", formatCount(main.plays), true)}
+          {stat(
+            "durationMs",
+            "Listening time",
+            <ListeningTime ms={main.durationMs} figure={LARGE} />,
+            true,
+          )}
           {stat(
             "daysActive",
             main.daysActive === 1 ? "Day active" : "Days active",

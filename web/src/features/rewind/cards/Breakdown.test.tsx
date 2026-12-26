@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import type { Schemas } from "../../../api/client";
+import { ticks } from "../../../test/text";
 import { Breakdown } from "./Breakdown";
 
 const track: Schemas["RewindTrack"] = {
@@ -83,11 +84,6 @@ describe("the breakdown", () => {
 
   it("names a week's days and every seventh of a month's", () => {
     const day = (month: string, n: number) => bar(`${month}-${String(n).padStart(2, "0")}`, n);
-    const ticks = () =>
-      screen
-        .getAllByRole("option")
-        .map((o) => o.textContent)
-        .filter(Boolean);
     const { unmount } = render(
       <Breakdown breakdown={{ by: "day", bars: [10, 11, 12].map((n) => day("2025-03", n)) }} />,
     );
@@ -102,11 +98,9 @@ describe("the breakdown", () => {
   it("names at most eight of many years", () => {
     const bars = Array.from({ length: 21 }, (_, i) => bar(String(2005 + i), i + 1));
     render(<Breakdown breakdown={{ by: "year", bars }} />);
-    const ticks = screen
-      .getAllByRole("option")
-      .map((o) => o.textContent)
-      .filter(Boolean);
-    expect(ticks.length).toBeLessThanOrEqual(8);
-    expect(ticks[0]).toBe("2005");
+    // A label inside an option would have to be in its name too (axe: label-content-name-mismatch).
+    for (const option of screen.getAllByRole("option")) expect(option.textContent).toBe("");
+    expect(ticks().length).toBeLessThanOrEqual(8);
+    expect(ticks()[0]).toBe("2005");
   });
 });

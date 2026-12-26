@@ -89,10 +89,17 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
                 } ${active === i && i !== peak ? "bg-fg" : ""}`}
               />
             </span>
+          </div>
+        ))}
+      </div>
+      {/* Beside the options, not in them: what an option shows would have to be part of its name. */}
+      <div aria-hidden="true" data-ticks className="-mt-1.5 flex gap-0.5">
+        {bars.map((b) => (
+          <span key={b.key} className="flex min-w-0 flex-1 flex-col items-center">
             <span className="text-muted flex h-4 w-0 justify-center text-[0.6875rem] leading-4 whitespace-nowrap">
               {b.tick}
             </span>
-          </div>
+          </span>
         ))}
       </div>
     </div>
