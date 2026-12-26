@@ -95,6 +95,17 @@ function Stats({
   return <StatsBlock totals={totals.data} streaks={streaks.data} heatmap={heatmap} />;
 }
 
+// daysOpen says what the heatmap's days open in Rewind: their week, or their month where weeks are off or further back than allowed
+// (periodOfDay); undefined for a viewer who may open neither.
+function daysOpen(rewind: Schemas["Viewer"]["rewind"]): string | undefined {
+  const week = rewind.find((r) => r.kind === "week");
+  const month = rewind.some((r) => r.kind === "month");
+  if (!week && !month) return undefined;
+  const either = week && week.from !== null && month;
+  const what = either ? "week or month" : week ? "week" : "month";
+  return `Click a day to open its ${what} in Rewind, once that ${either ? "is" : `${what} is`} over. On a touch screen, tap the day twice.`;
+}
+
 function Activity({
   heatmap,
   streaks,
@@ -131,6 +142,7 @@ function Activity({
       current={streaks.data ? (streaks.data.current ?? null) : undefined}
       periodOf={(day) => periodOfDay(day, offers)}
       onOpen={(period) => void navigate(`/rewind/${period.address}`)}
+      info={daysOpen(viewer.rewind)}
     />
   );
 }

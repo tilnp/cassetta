@@ -45,6 +45,7 @@ export function Card({
   geometry,
   id,
   dense = false,
+  info,
 }: {
   title: string;
   headingId: string;
@@ -54,6 +55,8 @@ export function Card({
   id?: string;
   // dense: 16 px padding and 8 px under the title at every width (the overview's cards, so it fits one screen).
   dense?: boolean;
+  // info is an InfoButton beside the title; what it opens hangs under the title and is at most as wide as the card.
+  info?: ReactNode;
 }) {
   return (
     <section
@@ -62,12 +65,12 @@ export function Card({
       data-geometry={geometry}
       className={`border-border bg-surface scroll-mt-6 rounded-lg border ${dense ? "p-4" : "p-4 sm:p-5"} ${className}`}
     >
-      <h2
-        id={headingId}
-        className={`${dense ? "mb-2" : "mb-3"} text-[0.9375rem] leading-5 font-semibold`}
-      >
-        {title}
-      </h2>
+      <div className={`${dense ? "mb-2" : "mb-3"} relative flex h-fit items-center gap-1`}>
+        <h2 id={headingId} className="text-[0.9375rem] leading-5 font-semibold">
+          {title}
+        </h2>
+        {info}
+      </div>
       {children}
     </section>
   );

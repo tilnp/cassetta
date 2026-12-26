@@ -164,6 +164,41 @@ describe("HomePage", () => {
       expect(await day("Tue, 1 Dec 2026: no plays")).not.toHaveAccessibleDescription();
     });
 
+    // Decided by the owner, 2026-12-26: a button at the card's top says so, only where a day can open something.
+    it.each([
+      ["admin", undefined, "its week in Rewind, once that week is over"],
+      ["guest", [{ kind: "week", from: null }], "its week in Rewind, once that week is over"],
+      ["guest", [{ kind: "month", from: null }], "its month in Rewind, once that month is over"],
+      [
+        "guest",
+        [
+          { kind: "month", from: "2025-11" },
+          { kind: "week", from: "2026-W45" },
+        ],
+        "its week or month in Rewind, once that is over",
+      ],
+    ] as const)("is explained by a button: %s, %j", async (role, rewind, what) => {
+      useSession(role);
+      if (rewind) answerViewer({ timeframes: ["all-time"], rewind: [...rewind] });
+      renderAt("/");
+      await day("Fri, 4 Dec 2026: no plays");
+      const card = screen.getByRole("region", { name: "Activity" });
+      fireEvent.click(within(card).getByRole("button", { name: "About the days" }));
+      expect(within(card).getByText(new RegExp(`^Click a day to open ${what}\\.`))).toBeVisible();
+    });
+
+    it.each([
+      [[]],
+      [[{ kind: "year", from: null }]],
+      [[{ kind: "all-time", from: null }]],
+    ] as const)("isn't explained to a guest who can't open one: %j", async (rewind) => {
+      useSession("guest");
+      answerViewer({ timeframes: ["all-time"], rewind: [...rewind] });
+      renderAt("/");
+      await day("Fri, 4 Dec 2026: no plays");
+      expect(screen.queryByRole("button", { name: "About the days" })).toBeNull();
+    });
+
     it("opens nothing for a guest without Rewind, which isn't asked for", async () => {
       useSession("guest");
       answerViewer({ timeframes: ["all-time"], rewind: [] });
