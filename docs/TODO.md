@@ -189,9 +189,9 @@ the offer's upcoming one.
 - [x] 59. The heatmap opens the week or the month, if it is available already. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
 - [x] 60. The staggered entrance. Test: none with reduced motion.
 - [x] 61. `rewind.spec.ts`: admin and guest, axe, desktop and phones of 390, 360 and 320 px, skeleton against loaded size, three browsers.
-- [ ] 61a. Decided by the owner on 2026-12-26, like 61b and 61c: a bar whose month or year isn't over (December in a year's preview, the running year in all time) stays, for guests
+- [x] 61a. Decided by the owner on 2026-12-26, like 61b and 61c: a bar whose month or year isn't over (December in a year's preview, the running year in all time) stays, for guests
       too, and is marked "so far". `Breakdown.test.tsx`, `index.test.tsx`.
-- [ ] 61b. A track and its artist on one line are separated by a dot, not by a comma that reads like a second artist. `Breakdown.test.tsx`, `Milestones.test.tsx`.
+- [x] 61b. A track and its artist on one line are separated by a dot, not by a comma that reads like a second artist. `Breakdown.test.tsx`, `Milestones.test.tsx`.
 - [ ] 61c. The heatmap's tooltip gets no third line. An info button at the card's top opens a small popover (click, or hover with a mouse; keyboard and screen reader) that says a click
       on a day opens its Rewind; only where a day can open one. `InfoButton.test.tsx`, `HomePage.test.tsx`, axe in `home.spec.ts`.
 - [ ] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.

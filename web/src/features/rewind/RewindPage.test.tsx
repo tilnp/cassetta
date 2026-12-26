@@ -119,9 +119,12 @@ describe("a period", () => {
     });
     useRewind({
       period: { ...rewind().period, address: "2026", preview: true, until: "2026-12-26" },
+      breakdown: { by: "month", bars: [{ of: "2026-12", plays: 1, durationMs: 0, track: null }] },
     });
     open("/rewind/2026");
     expect(await screen.findByText("Preview up to 26 December")).toBeVisible();
+    // By the viewer's today, 13 December in the tests.
+    expect(await screen.findByRole("option", { name: /^December 2026 so far/ })).toBeVisible();
   });
 });
 

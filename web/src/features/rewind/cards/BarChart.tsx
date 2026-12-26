@@ -7,8 +7,11 @@ export interface Bar {
   name: string; // "March 2025"
   tick: string; // under the bar; empty for none
   plays: number;
-  detail?: string | undefined;
+  detail?: readonly [track: string, artist: string] | undefined;
+  soFar?: boolean; // its time isn't over
 }
+
+const nameOf = (b: Bar) => (b.soFar ? `${b.name} so far` : b.name);
 
 const KEYS: Record<string, (i: number, n: number) => number> = {
   ArrowLeft: (i) => i - 1,
@@ -42,11 +45,11 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
       <p aria-hidden="true" data-readout className="truncate text-[0.8125rem] leading-4">
         {shown && (
           <>
-            <span className="font-medium">{shown.name}</span>
+            <span className="font-medium">{nameOf(shown)}</span>
             <span className="text-muted">
               {" · "}
               {plays(shown.plays)}
-              {shown.detail && ` · ${shown.detail}`}
+              {shown.detail && ` · ${shown.detail.join(" · ")}`}
             </span>
           </>
         )}
@@ -70,7 +73,7 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
             role="option"
             tabIndex={-1}
             aria-selected={i === at}
-            aria-label={`${b.name}: ${plays(b.plays)}${b.detail ? `, ${b.detail}` : ""}`}
+            aria-label={`${nameOf(b)}: ${plays(b.plays)}${b.detail ? `, ${b.detail.join(" by ")}` : ""}`}
             onMouseEnter={() => {
               setHovered(i);
             }}
@@ -99,6 +102,11 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
             <span className="text-muted flex h-4 w-0 justify-center text-[0.6875rem] leading-4 whitespace-nowrap">
               {b.tick}
             </span>
+            {b.soFar && (
+              <span className="text-muted flex h-3 w-0 justify-center text-[0.6875rem] leading-3 whitespace-nowrap">
+                so far
+              </span>
+            )}
           </span>
         ))}
       </div>

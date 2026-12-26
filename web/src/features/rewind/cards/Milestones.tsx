@@ -47,7 +47,7 @@ export function Milestones({
     .map(({ plays: n, date, track }) => ({
       figure: plays(n),
       date: dateText(date),
-      track: track && `${track.name}, ${creditOf(track)}`,
+      track: track && `${track.name} · ${creditOf(track)}`,
     }))
     .reverse();
   const ofMinutes = milestones.minutes
