@@ -1,6 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { signIn } from "./helpers";
+import {
+  expectAccessible,
+  expectSameGeometry,
+  geometry,
+  signIn,
+  skeletonGeometry,
+} from "./helpers";
+import { periods, year } from "./rewind-year";
 
 // Rewind (docs/design.md, ADR-0033/0034). The imported export has 3 listens of "E2E Artist" on Tuesday 14 November 2023, so 2023,
 // November 2023 and week 46 have cards.
@@ -18,6 +25,255 @@ const entrance = (page: Page) =>
       return { name: s.animationName, delay: s.animationDelay };
     }),
   );
+
+const PICTURE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+// openYear opens the made-up 2025 with every card (rewind-year.ts) as the admin.
+async function openYear(page: Page) {
+  await signIn(page);
+  await page.route("**/api/rewind", (route) => route.fulfill({ json: periods }));
+  await page.route("**/api/rewind/*", (route) => route.fulfill({ json: year }));
+  await page.route("**/api/art/**", (route) =>
+    route.fulfill({ contentType: "image/png", body: PICTURE }),
+  );
+  await page.goto("/rewind/2025");
+  await opened(page, "2025");
+}
+
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+const kind = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Kind of period" }).getByRole("link", { name });
+
+test("the admin finds a year, a month and a week with listens", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Rewind" })
+    .click();
+  await expect(page).toHaveURL(/\/rewind\/\d{4}$/); // the newest year that is open has no listens
+  await page.getByRole("main").getByRole("link", { name: "2023", exact: true }).click();
+  await opened(page, "2023");
+  await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
+  await expect(page.getByRole("region", { name: "Top tracks" })).toContainText("Song 1");
+
+  await kind(page, "Month").click();
+  await expect(page.getByRole("heading", { name: "No listens in December 2023" })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await opened(page, "November 2023");
+  await expect(page).toHaveURL("/rewind/2023-11");
+
+  await page.getByRole("button", { name: "November 2023" }).press("Enter"); // the picker
+  const months = page.getByRole("dialog", { name: "Choose a month" });
+  await expect(months.getByRole("link", { name: "November 2023" })).toBeFocused();
+  await page.keyboard.press("ArrowRight"); // the picker's key, not the page's
+  await expect(months.getByRole("link", { name: "December 2023, no listens" })).toBeFocused();
+  await expect(page).toHaveURL("/rewind/2023-11");
+  await page.keyboard.press("Escape");
+  await expect(months).toHaveCount(0);
+
+  await page.goto("/rewind/2023-W46");
+  await opened(page, "Week 46, 2023");
+  await expect(page.getByText("13 – 19 Nov")).toBeVisible();
+  await kind(page, "Year").click();
+  await opened(page, "2023");
+  await page.goBack();
+  await opened(page, "Week 46, 2023");
+});
+
+test("a guest is refused the kinds that are off, and what is before the first listen", async ({
+  page,
+}) => {
+  for (const address of ["2023-W46", "all", "2010"]) {
+    await page.goto(`/rewind/${address}`);
+    await expect(page.getByRole("heading", { name: "This Rewind isn't available" })).toBeVisible();
+    expect((await page.request.get(`/api/rewind/${address}`)).status()).toBe(403);
+  }
+  await expect(kind(page, "Week")).toHaveCount(0);
+  await expect(kind(page, "Month")).toBeVisible();
+});
+
+test("a period that isn't over says when it opens", async ({ page }) => {
+  await signIn(page);
+  const { kinds } = (await (await page.request.get("/api/rewind")).json()) as typeof periods;
+  const upcoming = kinds.find((k) => k.kind === "week")?.upcoming;
+  expect(upcoming).toBeTruthy();
+  await page.goto(`/rewind/${upcoming?.address ?? ""}`);
+  await expect(
+    page.getByRole("heading", { name: /^This week's Rewind is available on Monday, / }),
+  ).toBeVisible();
+  await expect(page.locator("[data-entrance]")).toHaveCount(0);
+});
+
+test("the arrow keys belong to a chart that has the focus", async ({ page }) => {
+  await openYear(page);
+  await page.getByRole("listbox").first().focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL("/rewind/2025");
+  await page.getByRole("listbox").first().blur();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL("/rewind/2024");
+});
+
+// docs/design.md (Rewind): 4 columns from 56 rem of content, 2 on tablets and phones, 1 below about 340 px; no holes, nothing cut.
+for (const [width, height, columns] of [
+  [1920, 1080, 4],
+  [1280, 800, 4],
+  [1024, 768, 4],
+  [768, 1024, 2],
+  [390, 844, 2],
+  [360, 800, 2],
+  [320, 640, 1],
+] as const) {
+  test.describe(`every card at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("has its place, and what it says fits it", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openYear(page);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      const got = await page.locator("[data-entrance]").evaluate((grid) => {
+        const box = grid.getBoundingClientRect();
+        const style = getComputedStyle(grid);
+        const tracks = style.gridTemplateColumns.split(" ").length;
+        const gap = parseFloat(style.columnGap);
+        const row = parseFloat(style.gridAutoRows);
+        const column = (box.width - gap * (tracks - 1)) / tracks;
+        const taken = new Map<string, string>();
+        const problems: string[] = [];
+        for (const tile of grid.children) {
+          const id = tile.getAttribute("data-card") ?? "?";
+          const r = tile.getBoundingClientRect();
+          const at = (v: number, size: number) => Math.round(v / (size + gap));
+          for (let x = at(r.left - box.left, column); x < at(r.right - box.left + gap, column); x++)
+            for (let y = at(r.top - box.top, row); y < at(r.bottom - box.top + gap, row); y++) {
+              const cell = `${String(x)},${String(y)}`;
+              if (taken.has(cell)) problems.push(`${id} is on ${taken.get(cell) ?? ""}`);
+              taken.set(cell, id);
+            }
+          // What a card cuts off, but for a name's own ellipsis, clamped lines and what scrolls.
+          const card = tile.firstElementChild;
+          if (!card) continue;
+          const inside = card.getBoundingClientRect();
+          for (const el of card.querySelectorAll("*")) {
+            if (el.closest(".sr-only, svg")) continue;
+            if (
+              ![...el.childNodes].some(
+                (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+              )
+            )
+              continue;
+            const around: CSSStyleDeclaration[] = [];
+            for (let a: Element | null = el; a && a !== card; a = a.parentElement)
+              around.push(getComputedStyle(a));
+            if (around.some((c) => c.overflowY === "auto")) continue;
+            const shortened = around.some(
+              (c) => c.textOverflow === "ellipsis" || !["none", ""].includes(c.webkitLineClamp),
+            );
+            const e = el.getBoundingClientRect();
+            if (e.bottom > inside.bottom + 0.5 || (!shortened && e.right > inside.right + 0.5))
+              problems.push(`${id}: "${(el.textContent ?? "").slice(0, 40)}" is cut`);
+          }
+        }
+        const rows = Math.round((box.height + gap) / (row + gap));
+        return {
+          columns: tracks,
+          cards: grid.children.length,
+          holes: tracks * rows - taken.size,
+          problems,
+        };
+      });
+      expect(got).toEqual({ columns, cards: 24, holes: 0, problems: [] });
+    });
+
+    test("passes axe", async ({ page }) => {
+      await openYear(page);
+      await expectAccessible(page);
+    });
+
+    // On its own: expectAccessible gives the color scheme back at its end, and the colors take a moment to follow.
+    test("passes axe with the picker open", async ({ page }) => {
+      await openYear(page);
+      await page.getByRole("button", { name: "2025" }).click();
+      await expect(page.getByRole("dialog", { name: "Choose a year" })).toBeVisible();
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await expectAccessible(page);
+    });
+  });
+}
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the header stays at the top while the page scrolls", async ({ page }) => {
+    await openYear(page);
+    await page.evaluate(() => {
+      window.scrollTo(0, 1500);
+    });
+    await expect.poll(async () => (await geometry(page))["rewind-header"]?.y).toBe(0);
+    await page.getByRole("link", { name: "Previous: 2024" }).click();
+    await expect(page).toHaveURL("/rewind/2024");
+  });
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [768, 1024],
+  [390, 844],
+  [320, 640],
+] as const) {
+  test.describe(`the skeleton at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height } });
+
+    test("has the loaded layout", async ({ page }) => {
+      await signIn(page);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const got = await skeletonGeometry(page, "/rewind/2023", /\/api\/rewind(\/.*)?$/, () =>
+        opened(page, "2023"),
+      );
+      expectSameGeometry(got);
+    });
+  });
+}
+
+test.describe("the heatmap's days", () => {
+  // A day four weeks ago: its week is over, whatever today is.
+  const day = (page: Page) =>
+    page
+      .getByRole("grid", { name: /^Plays per day/ })
+      .getByRole("row")
+      .first()
+      .getByRole("gridcell")
+      .nth(-5);
+
+  test("open their week with a click", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/");
+    await expect(day(page)).toHaveAccessibleDescription(/^Opens Week \d+, \d{4}$/);
+    await day(page).click();
+    await expect(page).toHaveURL(/\/rewind\/\d{4}-W\d{2}$/);
+  });
+
+  test.describe("on a touch screen", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test("show their tooltip first, and open with a second tap", async ({ page }) => {
+      await signIn(page);
+      await page.goto("/");
+      await expect(day(page)).toHaveAccessibleDescription(/^Opens Week/);
+      await day(page).tap();
+      await expect(page.getByRole("tooltip")).toBeVisible();
+      await expect(page).toHaveURL("/");
+      await day(page).tap();
+      await expect(page).toHaveURL(/\/rewind\/\d{4}-W\d{2}$/);
+    });
+  });
+});
 
 test("the cards come in one after another, and at once under reduced motion", async ({ page }) => {
   await signIn(page);

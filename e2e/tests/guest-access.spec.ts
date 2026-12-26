@@ -22,10 +22,11 @@ async function setGuestAccess(
   timeframes: string[],
   heatmap: boolean,
   showMore = false,
+  ofRewind: typeof rewind = rewind,
 ) {
   const r = await request.put("/api/settings/guest-access", {
     headers: csrf,
-    data: { timeframes, heatmap, showMore, rewind },
+    data: { timeframes, heatmap, showMore, rewind: ofRewind },
   });
   expect(r.status()).toBe(200);
 }
@@ -123,6 +124,41 @@ test("a guest without periods gets one empty state", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Nothing to show yet" })).toBeVisible();
   await expect(picker(page)).toHaveCount(0);
   await expect(page.getByRole("region", { name: "All time" })).toHaveCount(0);
+});
+
+// ADR-0034: a guest opens the kinds of Rewind the admin allows, as far back, and never the period's first and last track.
+test("a guest opens only the kinds of Rewind the admin allows", async ({ browser, page }) => {
+  const admin = await browser.newPage();
+  await signIn(admin);
+  const off = { enabled: false, unlimited: false, lookback: 0 };
+  const only = { ...rewind, month: off, week: off };
+  await setGuestAccess(admin.request, [], true, false, {
+    ...only,
+    year: { enabled: true, unlimited: true, lookback: 0 },
+  });
+  const nav = page.getByRole("navigation", { name: "Main" });
+
+  await page.goto("/rewind/2023");
+  await expect(page.getByRole("heading", { level: 1, name: "2023" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "In numbers" })).toContainText("3");
+  await expect(page.getByRole("region", { name: "Top artists" })).toContainText("E2E Artist");
+  await expect(page.getByRole("region", { name: "Bookends" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Rewind" })).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("navigation", { name: "Kind of period" }).getByRole("link"),
+  ).toHaveText(["Year"]);
+  await admin.goto("/rewind/2023");
+  await expect(admin.getByRole("region", { name: "Bookends" })).toBeVisible();
+
+  await page.goto("/rewind/2023-11");
+  await expect(page.getByRole("heading", { name: "This Rewind isn't available" })).toBeVisible();
+
+  await setGuestAccess(admin.request, [], true, false, { ...only, year: off });
+  await page.goto("/rewind");
+  await expect(page.getByRole("heading", { name: "Rewind isn't available" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Rewind" })).toHaveCount(0);
+  await admin.close();
 });
 
 // docs/design.md (Guest access): the card's four groups; "Show more (top 25)" lets guests open the top 25, which the
