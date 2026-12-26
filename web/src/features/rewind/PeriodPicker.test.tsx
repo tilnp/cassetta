@@ -94,6 +94,35 @@ describe("the picker of months", () => {
   });
 });
 
+describe("the picker of weeks", () => {
+  it("has a row per month, with a week under its Thursday's month", async () => {
+    show("2025-W14");
+    const picker = await openPicker("Week 14, 2025");
+    expect(picker).toHaveAccessibleName("Choose a week");
+    expect(within(picker).getAllByRole("link")).toHaveLength(52);
+    const open = within(picker).getByRole("link", { current: true });
+    expect(open).toHaveTextContent("31–6");
+    expect(open).toHaveAccessibleName("Week 14, 2025, 31 Mar – 6 Apr, no listens");
+    expect(open).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}"); // from April's first to March's first
+    expect(document.activeElement).toHaveTextContent("3–9");
+    await userEvent.keyboard("{ArrowDown}{ArrowLeft}{Enter}");
+    expect(heading()).toBe("Week 13, 2025");
+  });
+
+  it("ends with the upcoming week", async () => {
+    show("2026-W49");
+    const picker = await openPicker("Week 49, 2026");
+    const entries = within(picker).getAllByRole("link");
+    expect(
+      within(picker).getByRole("link", {
+        name: "Week 50, 2026, 7 – 13 Dec, upcoming, opens on 14 December",
+      }),
+    ).toBeVisible();
+    expect(entries.filter((e) => e.hasAttribute("href")).at(-1)).toHaveTextContent("7–13");
+  });
+});
+
 describe("the picker by keyboard", () => {
   it("starts on the open period, and the arrows move", async () => {
     show("2023", { year: { from: "2015", heard: [] } });
