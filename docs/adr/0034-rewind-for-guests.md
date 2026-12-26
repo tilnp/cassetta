@@ -15,14 +15,15 @@ one by one.
 
 | | Default | How far back |
 |---|---|---|
-| Year | on | the current one and 5 before it |
-| Month | on | the current one and 12 before it |
-| Week | off | the current one and 4 before it |
+| Year | on | the newest available one and 5 before it |
+| Month | on | the newest available one and 12 before it |
+| Week | off | the newest available one and 4 before it |
 | All time | off | no limit |
 | Single days | off | |
 | Listening habits | off | |
 
-- How far back is a number from 0 to 999, or every period. The current period is always included.
+- How far back is a number from 0 to 999, or every period, counted from the newest available period (ADR-0033); 0 is only that one. So on 25 December, when a year's preview
+  opens, the oldest open year closes.
 - **An existing installation** gets it once, from `guest_timeframes`: a kind that is off there starts off, one that is on gets the default above, all
   time starts off. `guest_timeframes` is only read. From then on the two are independent.
 - The settings page warns when a finer kind reaches further back than a coarser one, and saves it anyway.
@@ -31,10 +32,10 @@ one by one.
 **The statistics API stays as it is.** `/api/stats/*` still answers a guest the calendar kinds in `guest_timeframes`. Accepted limit: Rewind's limits
 don't apply there. Whoever wants them to hold turns the calendar periods off for the overview; the settings page says so.
 
-**One refusal.** A kind that is off, a period too far back and one in the future are the same 403, whether or not the period has listens.
+**One refusal.** A kind that is off, a period too far back and one that isn't available yet, still running or in the future, are the same 403, whether or not the period has listens.
 
 **Dates.** Every date a guest gets goes through one function, which gives the finest one the guest may open: the day with "Single days", else the week
-if its Rewind is open to guests, else the month, else none. A guest never gets a time of day.
+if its Rewind is open to guests, else the month, else none. A week or a month that isn't available yet isn't open, so a day in it gets a coarser date or none. A guest never gets a time of day.
 
 **Per card:**
 
@@ -62,7 +63,7 @@ milestones show the true listen, also a hidden one.
 
 Not mitigated:
 
-- Someone who looks every day can work out each day's plays.
+- Someone who looks every day can work out each day's plays, from all time and from a year's preview.
 - Comparisons say something about the period just before the oldest one a guest may open.
 - Cards use listens from outside the periods a guest may open: when an artist was first heard, how long a comeback's gap was, which number a milestone has.
 - A finer kind that reaches further back than a coarser one can rebuild most of a period that isn't open.

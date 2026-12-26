@@ -36,7 +36,7 @@ const (
 	xx = "Xx "
 )
 
-// randomListens are about 2,500 listens from January 2024 to June 2025: 14 artists, some hidden, with two albums of eight tracks
+// randomListens are about 3,500 listens from January 2024 to today, 28 December 2025: 14 artists, some hidden, with two albums of eight tracks
 // each, some with a second artist in the list or in the title, heard in sessions.
 func randomListens(r *rand.Rand, zone *time.Location) []domainlisten.Raw {
 	type track struct {
@@ -86,8 +86,8 @@ func randomListens(r *rand.Rand, zone *time.Location) []domainlisten.Raw {
 	}
 	var out []domainlisten.Raw
 	from := time.Date(2024, 1, 1, 0, 0, 0, 0, zone)
-	for range 130 {
-		at := from.AddDate(0, 0, r.IntN(530)).Add(time.Duration(r.IntN(24*3600)) * time.Second)
+	for range 180 {
+		at := from.AddDate(0, 0, r.IntN(727)).Add(time.Duration(r.IntN(24*3600)) * time.Second)
 		away := at.After(time.Date(2024, 4, 1, 0, 0, 0, 0, zone)) && at.Before(time.Date(2025, 1, 1, 0, 0, 0, 0, zone))
 		i := r.IntN(len(artists))
 		loyal, loop := r.IntN(2) == 0, r.IntN(5) == 0
@@ -120,7 +120,7 @@ func randomListens(r *rand.Rand, zone *time.Location) []domainlisten.Raw {
 	return out
 }
 
-// rewindAPI is the API over the real services and random listens, the clock at 2025-06-15 14:00 in Ljubljana, with the names above
+// rewindAPI is the API over the real services and random listens, the clock at 2025-12-28 13:00 in Ljubljana, a Sunday, with the names above
 // hidden and excluded, and covers.
 func rewindAPI(t *testing.T, r *rand.Rand) (http.Handler, *sqlite.Store, *sqlite.DB) {
 	t.Helper()
@@ -169,7 +169,7 @@ func rewindAPI(t *testing.T, r *rand.Rand) (http.Handler, *sqlite.Store, *sqlite
 	if err := covers.Recompute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	now := func() time.Time { return time.Date(2025, 6, 15, 12, 0, 0, 0, time.UTC) }
+	now := func() time.Time { return time.Date(2025, 12, 28, 12, 0, 0, 0, time.UTC) }
 	p := period.NewService(store, period.Options{Now: now})
 	st := stats.NewService(store, p, stats.Options{Now: now})
 	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Stats: st, Rewind: rewind.NewService(store, p, st.Results()), Art: covers}), store, db
@@ -232,7 +232,7 @@ func TestGuestRewindNamesNothingHidden(t *testing.T) {
 			some := func() domain.KindAccess {
 				return domain.KindAccess{Enabled: r.IntN(3) > 0, Reach: domain.Reach{All: r.IntN(3) == 0, Previous: r.IntN(8)}}
 			}
-			viewer := domain.Viewer{Today: timeframe.DayOf(time.Date(2025, 6, 15, 0, 0, 0, 0, time.UTC).Unix()), Access: domain.Access{
+			viewer := domain.Viewer{Today: timeframe.DayOf(time.Date(2025, 12, 28, 0, 0, 0, 0, time.UTC).Unix()), Access: domain.Access{
 				Year: some(), Month: some(), Week: some(), AllTime: r.IntN(2) == 0, SingleDays: r.IntN(4) == 0, ListeningHabits: r.IntN(2) == 0,
 			}}
 			raw, err := json.Marshal(viewer.Access)
@@ -246,7 +246,8 @@ func TestGuestRewindNamesNothingHidden(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, address := range []string{
-				"all", "2025", "2024", fmt.Sprintf("2025-%02d", 1+r.IntN(6)), fmt.Sprintf("2024-%02d", 1+r.IntN(12)), fmt.Sprintf("2025-W%02d", 1+r.IntN(24)),
+				"all", "2025", "2024", fmt.Sprintf("2025-%02d", 1+r.IntN(11)), fmt.Sprintf("2024-%02d", 1+r.IntN(12)), fmt.Sprintf("2025-W%02d", 1+r.IntN(51)),
+				"2025-12", "2025-W52", // still running
 			} {
 				p, err := domain.Parse(address)
 				if err != nil {

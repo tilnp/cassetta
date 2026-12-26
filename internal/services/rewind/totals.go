@@ -17,7 +17,7 @@ type Main struct {
 // Change is how the numbers changed against the previous period, in percent, rounded; nil for one that was 0 then.
 type Change struct {
 	With     rewind.Period // the previous period
-	SameDays bool          // compared with its same days only, because the period isn't over
+	SameDays bool          // compared with its same days only: a year's preview
 	Plays, DurationMS, DaysActive,
 	Artists, Releases, Tracks *int64
 }
@@ -30,7 +30,7 @@ func (v view) main() Main {
 	was := v.totals(v.prev)
 	with, _ := v.period.Previous()
 	m.Change = &Change{
-		With: with, SameDays: v.Today <= v.period.Last,
+		With: with, SameDays: v.period.Preview(v.Today),
 		Plays: percent(m.Plays, was.Plays), DurationMS: percent(m.DurationMS, was.DurationMS), DaysActive: percent(m.DaysActive, was.DaysActive),
 		Artists: percent(m.Artists, was.Artists), Releases: percent(m.Releases, was.Releases), Tracks: percent(m.Tracks, was.Tracks),
 	}

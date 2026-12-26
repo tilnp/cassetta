@@ -11,7 +11,7 @@ import (
 )
 
 // Periods are the periods the caller may open and which of them have listens; none for a guest to whom no kind is open. Without an
-// account or listens each kind has its current period only.
+// account or listens each kind has its newest available period only.
 func (s *Service) Periods(ctx context.Context) ([]rewind.Offer, error) {
 	return stats.Answer(ctx, s.results, func(ctx context.Context) ([]rewind.Offer, error) {
 		v, err := s.period.RewindViewer(ctx)

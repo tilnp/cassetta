@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/domain/errs"
@@ -55,11 +56,13 @@ func everyCard() rewind.Rewind {
 	first := timeframe.DayOf(1_741_910_400) // 2025-03-14
 	day := domain.Viewer{Admin: true}.Date(first)
 	week := domain.Viewer{Admin: true}.DateOfWeek(first)
-	month := domain.Viewer{Access: domain.Access{Month: domain.KindAccess{Enabled: true, Reach: domain.Reach{All: true}}}, Today: first}.Date(first)
+	month := domain.Viewer{Access: domain.Access{Month: domain.KindAccess{Enabled: true, Reach: domain.Reach{All: true}}}, Today: first + 31}.Date(first)
 	five, artist, track, release := int64(5), entry("Artist"), entry("Track"), entry("Album")
 	last := rewind.Listen{Track: track, At: first*86_400 + 86_399}
 	was, _ := domain.Parse("2024")
+	until := timeframe.DayOf(time.Date(2025, 12, 26, 0, 0, 0, 0, time.UTC).Unix())
 	return rewind.Rewind{
+		Until: &until,
 		Main: rewind.Main{
 			Plays: 10, DurationMS: 100, DaysActive: 3, Artists: 4, Releases: 5, Tracks: 6,
 			Change: &rewind.Change{With: was, SameDays: true, Plays: &five},
@@ -138,7 +141,7 @@ func TestRewindThroughTheAPI(t *testing.T) {
 	cards := getRewind(t, h, "/api/rewind/2025")
 
 	want := map[string]string{
-		"period":  `{"address":"2025","first":"2025-01-01","kind":"year","last":"2025-12-31"}`,
+		"period":  `{"address":"2025","first":"2025-01-01","kind":"year","last":"2025-12-31","preview":true,"until":"2025-12-26"}`,
 		"main":    `{"artists":4,"change":{"artists":null,"daysActive":null,"durationMs":null,"plays":5,"releases":null,"sameDays":true,"tracks":null,"with":"2024"},"daysActive":3,"durationMs":100,"plays":10,"releases":5,"tracks":6}`,
 		"clock":   `{"hours":[` + strings.Repeat("0,", 23) + `7],"peak":23}`,
 		"session": `{"date":"2025-03-14","plays":12,"seconds":3600}`, "weekdays": `{"days":[0,0,0,0,0,0,7],"peak":6}`,
@@ -208,8 +211,8 @@ func TestRewindThroughTheAPI(t *testing.T) {
 func TestRewindWithoutListens(t *testing.T) {
 	h := rewindHandler(t)
 	for target, period := range map[string]string{
-		"/api/rewind/2020-W53": `{"address":"2020-W53","first":"2020-12-28","kind":"week","last":"2021-01-03"}`,
-		"/api/rewind/9999":     `{"address":"9999","first":"9999-01-01","kind":"year","last":"9999-12-31"}`,
+		"/api/rewind/2020-W53": `{"address":"2020-W53","first":"2020-12-28","kind":"week","last":"2021-01-03","preview":false,"until":null}`,
+		"/api/rewind/9999":     `{"address":"9999","first":"9999-01-01","kind":"year","last":"9999-12-31","preview":false,"until":null}`,
 	} {
 		cards := getRewind(t, h, target)
 		if len(cards) != 2 || string(cards["period"]) != period ||
@@ -217,7 +220,7 @@ func TestRewindWithoutListens(t *testing.T) {
 			t.Errorf("%s: %s", target, cards)
 		}
 	}
-	if cards := getRewind(t, h, "/api/rewind/all"); string(cards["period"]) != `{"address":"all","first":null,"kind":"all-time","last":null}` {
+	if cards := getRewind(t, h, "/api/rewind/all"); string(cards["period"]) != `{"address":"all","first":null,"kind":"all-time","last":null,"preview":false,"until":null}` {
 		t.Errorf("all time: %s", cards["period"])
 	}
 }

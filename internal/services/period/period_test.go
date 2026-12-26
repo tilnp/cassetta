@@ -321,7 +321,7 @@ func TestViewer(t *testing.T) {
 		t.Fatalf("the admin: %+v, %v; want %+v", got, err, want)
 	}
 	got, err = svc.Viewer(t.Context())
-	year, month := address(t, "2020"), address(t, "2024-03")
+	year, month := address(t, "2019"), address(t, "2024-02")
 	want := period.Viewer{
 		Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, CustomRangeWholeMonths: true, TopListLimit: 10,
 		Rewind: []rewind.Opening{{Kind: timeframe.Year, From: &year}, {Kind: timeframe.Month, From: &month}}, Today: day(t, "2025-03-14"),
