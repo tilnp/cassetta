@@ -32,7 +32,7 @@ are computed in the background. A shutdown ends that at once.
 **Budgets** at 1M listens (p95): a warm answer ≤ 50 ms; a week, a month or a year ≤ 1 s once the history is warm; all time ≤ 2.5 s; the history alone
 ≤ 2.5 s. `make bench` checks them; the measurements are in ADR-0013.
 
-**Memory.** The list of who is credited where, and each pass, may take about 128 MiB; a history of a million listens needs a tenth of that. One that needs more, which
+**Memory.** The list of who is credited where, and each pass with what its result needs, may take about 128 MiB; a history of a million listens needs a tenth of that. One that needs more, which
 only an import made for it reaches, isn't computed: Rewind is a 503 then, and the log says why. The import, the sync and the overview go on.
 
 **The order of listens** is their local time; at the same local second `listened_at`, then ListenBrainz's id (`recording_msid`). Nothing depends on row ids, so

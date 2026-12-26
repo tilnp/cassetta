@@ -338,7 +338,9 @@ func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewi
 	for i, a := range d.artists {
 		top[i] = a.ID
 	}
-	d.facts = now.Result(news, top)
+	if d.facts, err = now.Result(ctx, news, top); err != nil {
+		return nil, err
+	}
 	d.news = newIn(sp, h)
 	d.gaps = gapsIn(sp, h)
 	d.playMarks = slices.Clone(within(h.PlayMarks, sp, func(m rewind.PlayMark) int64 { return m.At }))
@@ -353,7 +355,11 @@ func (s *Service) compute(ctx context.Context, tx persistence.RewindTx, cat rewi
 		if err != nil {
 			return nil, err
 		}
-		if f := prev.Result(nil, nil); f.Plays > 0 {
+		f, err := prev.Result(ctx, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		if f.Plays > 0 {
 			d.prev, d.whole = f, timeframe.DayOf(h.First.At) <= sp.prev.first
 			d.was = prev.Standings(top)
 			if d.out, err = left(ctx, tx, sp.prev.of(account), now, top); err != nil {

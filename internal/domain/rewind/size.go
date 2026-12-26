@@ -20,6 +20,9 @@ const (
 	bytesPerTally = 112
 	bytesPerRun   = 64
 	bytesPerPair  = 40
+	// For the best duo: a credit and an artist in its lists, and an artist of a credit, which is in two.
+	bytesPerListed = 48
+	bytesPerMember = 8
 )
 
 // Size is about how much memory the scan takes so far, in bytes.
@@ -27,11 +30,12 @@ func (s *HistoryScan) Size() int {
 	return s.h.Size() + bytesPerTally*(len(s.artists)+len(s.releases)+len(s.tracks))
 }
 
-// Size is about how much memory the scan takes so far, in bytes.
+// Size is about how much memory the scan takes so far, in bytes, with what its result will need.
 func (s *PeriodScan) Size() int {
 	shares := len(s.artists) + len(s.releases) + len(s.tracks) + len(s.credits) + len(s.perAlbum) +
 		len(s.bucketArtists) + len(s.bucketTracks) + len(s.weekTracks)
-	return bytesOf(s.f.Days) + bytesOf(s.f.Buckets) + bytesPerShare*shares + bytesPerRun*len(s.runs) + bytesPerPair*len(s.onAlbum)
+	return bytesOf(s.f.Days) + bytesOf(s.f.Buckets) + 8*s.inBuckets + bytesPerShare*shares + bytesPerRun*len(s.runs) + bytesPerPair*len(s.onAlbum) +
+		bytesPerListed*(len(s.credits)+len(s.artists)) + bytesPerMember*s.members
 }
 
 // Size is about how much memory the history's lists take, in bytes: the result cache is bounded by it (ADR-0013).
