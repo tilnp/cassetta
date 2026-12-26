@@ -1,12 +1,14 @@
 import { Navigate, useParams } from "react-router";
 
-import { useRewindPeriods } from "../../api/rewind";
+import { useRewind, useRewindPeriods } from "../../api/rewind";
 import { useViewer } from "../../api/viewer";
 import { RewindIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
-import { EmptyState, QueryView } from "../../components/ViewState";
+import { EmptyState, ErrorView, QueryView } from "../../components/ViewState";
 import { NotFoundPage } from "../errors/NotFoundPage";
-import { landing, parsePeriod, periodTitle, type Period } from "./periods";
+import { cardsOf } from "./cards";
+import { Collage, CollageSkeleton } from "./Collage";
+import { heard, landing, parsePeriod, periodTitle, status, type Period } from "./periods";
 import { RewindHeader } from "./RewindHeader";
 
 // RewindLanding is /rewind: it leads to the newest available period of the first kind the viewer may open (ADR-0033).
@@ -32,9 +34,33 @@ function NoRewind() {
   );
 }
 
+// Content is what is under the header: the period's cards, or the state it is in.
+function Content({
+  periods,
+  rewind,
+}: {
+  periods: ReturnType<typeof useRewindPeriods>;
+  rewind: ReturnType<typeof useRewind>;
+}) {
+  if (periods.isLoadingError) {
+    return <ErrorView error={periods.error} onRetry={() => void periods.refetch()} />;
+  }
+  return (
+    <QueryView query={rewind} label="Rewind" skeleton={<CollageSkeleton />}>
+      {(data) => <Collage cards={cardsOf(data)} />}
+    </QueryView>
+  );
+}
+
 function Rewind({ period }: { period: Period }) {
   const periods = useRewindPeriods();
   const viewer = useViewer();
+  const offers = periods.data?.kinds;
+  const offer = offers?.find((o) => o.kind === period.kind);
+  const open = offers !== undefined && status(period, offers) === "open";
+  const rewind = useRewind(period.address, {
+    enabled: open && offer !== undefined && heard(period.address, offer),
+  });
   const title = periodTitle(period);
   return (
     <Page
@@ -43,11 +69,14 @@ function Rewind({ period }: { period: Period }) {
       header={
         <RewindHeader
           period={period}
-          offers={periods.data?.kinds}
+          offers={offers}
           kinds={viewer.data?.rewind.map((r) => r.kind) ?? []}
+          until={rewind.data?.period.until ?? null}
         />
       }
-    />
+    >
+      <Content periods={periods} rewind={rewind} />
+    </Page>
   );
 }
 

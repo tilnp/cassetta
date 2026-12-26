@@ -1,0 +1,127 @@
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+
+import { Skeleton } from "../../components/ui";
+import { CARDS, pack, type CardId, type Columns, type Tile } from "./pack";
+
+// Room is what a card gets: its size in columns and rows, and whether it is wide (28 rem or more), so it can set its parts side
+// by side.
+export interface Room {
+  width: number;
+  height: number;
+  wide: boolean;
+}
+
+export type Cards = Partial<Record<CardId, (room: Room) => ReactNode>>;
+
+const GAP = 1; // rem, the space between cards
+
+// layoutFor is the collage's columns for its width in rem (docs/design.md, Rewind) and how wide one is: 4 from 56 rem, 2 on
+// tablets and phones, 1 where the window is narrower than about 340 px.
+export function layoutFor(width: number): { columns: Columns; column: number } {
+  const columns = width >= 56 ? 4 : width >= 19.25 ? 2 : 1;
+  return { columns, column: (width - GAP * (columns - 1)) / columns };
+}
+
+// useLayout measures the collage before the first paint and whenever it resizes; where nothing is laid out (jsdom) it is a
+// desktop's.
+function useLayout(ref: RefObject<HTMLDivElement | null>) {
+  const [width, setWidth] = useState(75);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      if (el.clientWidth > 0) setWidth(el.clientWidth / rem);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref]);
+  return layoutFor(width);
+}
+
+const COLUMNS: Record<Columns, string> = { 4: "grid-cols-4", 2: "grid-cols-2", 1: "grid-cols-1" };
+const WIDTH: Record<number, string> = { 1: "col-span-1", 2: "col-span-2", 4: "col-span-4" };
+const HEIGHT: Record<number, string> = { 1: "row-span-1", 2: "row-span-2" };
+
+function Grid({
+  ids,
+  children,
+}: {
+  ids: readonly CardId[];
+  children: (tile: Tile, room: Room) => ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { columns, column } = useLayout(ref);
+  const key = ids.join();
+  const tiles = useMemo(() => pack(key.split(",") as CardId[], columns), [key, columns]);
+  return (
+    // The tiles' order is the one they are read in; the browser puts each where pack did (pack.test.ts).
+    <div
+      ref={ref}
+      data-collage={columns}
+      className={`grid auto-rows-[11rem] grid-flow-row-dense gap-4 ${COLUMNS[columns]}`}
+    >
+      {tiles.map((t) => (
+        <div
+          key={t.id}
+          data-card={t.id}
+          data-geometry={t.id === "main" ? "rewind-main" : undefined}
+          className={`min-w-0 ${WIDTH[t.width] ?? ""} ${HEIGHT[t.height] ?? ""}`}
+        >
+          {children(t, {
+            width: t.width,
+            height: t.height,
+            wide: t.width * column + (t.width - 1) * GAP >= 28,
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Collage lays the cards out without holes (pack), each at the size it gets; one that is absent leaves none.
+export function Collage({ cards }: { cards: Cards }) {
+  return (
+    <Grid ids={CARDS.filter((id) => cards[id])}>{(tile, room) => cards[tile.id]?.(room)}</Grid>
+  );
+}
+
+const LOADING: readonly CardId[] = ["main", "topArtists", "coverWall", "topTracks", "topReleases"];
+
+// CollageSkeleton is the loading layout: the main card's place and a few others. Which cards a period has isn't known yet.
+export function CollageSkeleton() {
+  return (
+    <Grid ids={LOADING}>
+      {() => <Skeleton name="rewind-card" className="size-full rounded-lg" />}
+    </Grid>
+  );
+}
+
+// RewindCard is a card's frame: its title over content that takes the rest and never grows out of it.
+export function RewindCard({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className="border-border bg-surface flex size-full flex-col overflow-hidden rounded-lg border p-4"
+    >
+      <h2 id={id} className="mb-2 truncate text-[0.9375rem] leading-5 font-semibold">
+        {title}
+      </h2>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+    </section>
+  );
+}

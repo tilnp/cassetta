@@ -173,7 +173,7 @@ the offer's upcoming one.
 - [x] 44. The picker's months. Same test file.
 - [x] 45. The picker's weeks. Same test file.
 - [x] 46. The packing function. `pack.test.ts`: main first, no holes, the same result every time, in 4, 2 and 1 columns.
-- [ ] 47. The collage, its skeleton and the card frame; a preview says up to which day it runs. A test per view state.
+- [x] 47. The collage, its skeleton and the card frame; a preview says up to which day it runs. A test per view state.
 - [ ] 48. Main card. Slices 48 to 56: a test at every size the card declares.
 - [ ] 49. Top artists, albums and tracks.
 - [ ] 50. Cover wall.

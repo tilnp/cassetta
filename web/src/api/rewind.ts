@@ -18,3 +18,14 @@ export function useRewindPeriods() {
     ...overviewRefresh,
   });
 }
+
+// useRewind is a period's cards (GET /api/rewind/{period}), asked for only once the viewer may open it and something was heard in it.
+export function useRewind(period: string, { enabled }: { enabled: boolean }) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...rewindKey, "period", period],
+    queryFn: () => call(api.GET("/api/rewind/{period}", { params: { path: { period } } })),
+    ...overviewRefresh,
+    enabled,
+  });
+}
