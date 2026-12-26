@@ -5,3 +5,10 @@ export function shownText(el: Element | undefined): string {
   for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
   return copy.textContent.replace(/\s+/g, " ").trim();
 }
+
+// said is an element's text as a screen reader gets it: without what is hidden from it (a cover's initials).
+export function said(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll("[aria-hidden='true']")) hidden.remove();
+  return copy.textContent;
+}

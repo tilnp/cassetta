@@ -7,6 +7,7 @@ import { Page } from "../../components/Page";
 import { EmptyState, ErrorView, QueryView } from "../../components/ViewState";
 import { NotFoundPage } from "../errors/NotFoundPage";
 import { cardsOf } from "./cards";
+import { UpdatedAt } from "./cards/parts";
 import { Collage, CollageSkeleton } from "./Collage";
 import { heard, landing, parsePeriod, periodTitle, status, type Period } from "./periods";
 import { RewindHeader } from "./RewindHeader";
@@ -47,7 +48,11 @@ function Content({
   }
   return (
     <QueryView query={rewind} label="Rewind" skeleton={<CollageSkeleton />}>
-      {(data) => <Collage cards={cardsOf(data)} />}
+      {(data) => (
+        <UpdatedAt value={rewind.dataUpdatedAt}>
+          <Collage cards={cardsOf(data)} />
+        </UpdatedAt>
+      )}
     </QueryView>
   );
 }
