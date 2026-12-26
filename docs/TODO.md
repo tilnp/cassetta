@@ -158,7 +158,7 @@ Rules the owner added on 2026-12-26 (they are in the ADRs):
 - [x] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
       `make e2e-browsers`, the PR "M10 Rewind (part 1)" ([#141](https://github.com/tilnp/cassetta/pull/141)), the handoff on the issue.
 
-### Part 2: the page (branch `feat/m10-rewind-ui`, stacked on part 1; onto `main` once part 1 is merged)
+### Part 2: the page (branch `feat/m10-rewind-ui`)
 
 Every slice is in `web/src/features/rewind` unless it names another place. A period is opened, stepped to and linked only between an offer's `from` and `to` (`GET /api/rewind`), or it is
 the offer's upcoming one.
@@ -189,8 +189,18 @@ the offer's upcoming one.
 - [x] 59. The heatmap opens the week or the month, if it is available already. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
 - [x] 60. The staggered entrance. Test: none with reduced motion.
 - [x] 61. `rewind.spec.ts`: admin and guest, axe, desktop and phones of 390, 360 and 320 px, skeleton against loaded size, three browsers.
+- [ ] 61a. Decided by the owner on 2026-12-26, like 61b and 61c: a bar whose month or year isn't over (December in a year's preview, the running year in all time) stays, for guests
+      too, and is marked "so far". `Breakdown.test.tsx`, `index.test.tsx`.
+- [ ] 61b. A track and its artist on one line are separated by a dot, not by a comma that reads like a second artist. `Breakdown.test.tsx`, `Milestones.test.tsx`.
+- [ ] 61c. The heatmap's tooltip gets no third line. An info button at the card's top opens a small popover (click, or hover with a mouse; keyboard and screen reader) that says a click
+      on a day opens its Rewind; only where a day can open one. `InfoButton.test.tsx`, `HomePage.test.tsx`, axe in `home.spec.ts`.
 - [ ] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.
 - [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
+
+### After part 2: help in the settings (its own small PR)
+
+Decided by the owner on 2026-12-26. A help button beside a guest-access setting opens a modal that explains it, with the real cards filled with made-up numbers as the example (no image files). "Single
+days": top days and plays per day. "Listening habits": clock and weekdays. "Activity heatmap": a small heatmap. "Show more (top 25)" and "Overview: calendar periods": text only. Sliced when it starts.
 
 ## Iterations 2 and 3
 
