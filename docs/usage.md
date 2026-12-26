@@ -145,7 +145,7 @@ sees initials ([ADR-0022](adr/0022-cover-art.md)).
 ## What guests see
 
 Anyone who can open the address and isn't signed in is a guest. A guest sees the overview and Rewind, and through the API also calendar
-periods. **Settings › Guest access** decides how much:
+periods. **Settings › Guest access** decides how much. The "?" beside a setting explains it, with an example of what guests see:
 
 | Setting | Default for guests |
 |---|---|

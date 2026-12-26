@@ -321,7 +321,7 @@ drag that ends there, nor a double click's second click) closes it only when not
 the control that opened it. On phones a modal is a bottom sheet, full width, up to 90 % of the height, with a grab
 handle; the large one is full screen.
 
-Modals are for confirming, for short tasks, and for a closer look at something on the page (the top 25). One a
+Modals are for confirming, for short tasks, for help with a setting, and for a closer look at something on the page (the top 25). One a
 person may want to link to or go back from keeps its state in the URL (`?top=artists`): back closes it, a reload
 reopens it. A settings section stays a page.
 
@@ -541,14 +541,14 @@ The eight states (ADR-0005) keep their behaviour; the look:
   sideways scroll; the block of weekday labels and grid is centred in the card, so the margins left and right of it
   are equal. Weekday labels on every second row: Mon, Wed, Fri, Sun. No month labels (the tooltip names the day).
   Under the grid, aligned with its edges: the current streak bottom left ("Current streak · 3 days"), the legend
-  bottom right ("Less", five cells, "More"). One tab stop; arrow keys move a focused day (Home/End: the week's first
+  bottom right ("Less", five cells, "More"), or under the streak where the card has less than 18 rem for them (a 320 px phone). One tab stop; arrow keys move a focused day (Home/End: the week's first
   and last), whose date and plays show in a tooltip and are announced. Cell colour is never the only cue: the
   tooltip and the announcement carry the number. Its skeleton is the card with a block the grid's size.
   - **The tooltip** (owner, 2026-12-15, review 7; as in the reference): shown for the hovered square (a mouse), the
     tapped one (a phone: a tap picks the day) or the focused day (the keyboard); a tap elsewhere, the pointer
     leaving, the focus leaving or Esc closes it (Esc until the day moves again). Whichever moved last decides: an
     arrow key shows the focused day, also with the pointer resting on another. It floats above the page: in the
-    page's body, fixed, so the card never clips it; over its square, 6 px above it (below only when there is no
+    page's body (in a modal: in the modal, which covers the body), fixed, so the card never clips it; over its square, 6 px above it (below only when there is no
     room above), centred on it but kept 8 px inside the window, placed again on scroll and resize. Two lines, 12 px,
     `fg` background and `bg` text, `shadow-float`: the date without its weekday ("4 Dec 2026", 600) and the plays
     ("1,234 plays", "1 play", "0 plays"). It ignores the pointer and has no transition (under reduced motion the
@@ -587,6 +587,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
   `shadow-float`, 13 px, at most 18 rem and never wider than the card) opens with a click, a tap or the keyboard, and
   while a mouse is on the button or on the text. Esc, a click elsewhere and leaving it with the keyboard close it. A
   screen reader reads the text out when it opens.
+- **Help button** (`HelpButton`): for an explanation that needs more room than the info button's line. A 16 px "?" in a circle, `muted`, 24 px to
+  press (40 px on coarse pointers), beside a setting's label or a group's legend, never in its name; its own name is "Help: Single days". A click, a tap or the
+  keyboard opens a 640 px modal titled like the setting; nothing opens on hover.
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
 - **Import:** the Data page of Settings (owner, PR #11: inside the settings layout like every other section, the
@@ -644,6 +647,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
       shorter period reaches further back than a longer one, or is on while the longer one is off. Then All time, "Single days" (its hint says that turning it off hides the views by day, not every way to work out a day) and "Listening habits".
     - **Revealing details**, each its own toggle: the activity heatmap (it shows plays per day; on by default) and "Show more (top 25)" (off by default:
       without it a guest sees at most 10 entries per top list).
+    - **Help** (owner, 2026-12-26): a help button beside a setting whose name doesn't say what guests see. The modal says what they see with it and what without,
+      then "Example with made-up numbers": the real cards, not pictures of them. "Single days": plays by day and top days of one March; "Listening habits": the clock and
+      the weekdays; "Activity heatmap": the heatmap, whose days open nothing here. "Show more (top 25)" and "Overview: calendar periods" are text only.
 
     Defaults: overview All time, Year and Month; calendar Year and Month; Rewind the years 5 back and the months 12 back, nothing else.
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text

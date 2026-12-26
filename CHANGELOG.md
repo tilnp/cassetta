@@ -21,6 +21,7 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 - **Rewind in the API:** `GET /api/rewind/{period}` answers with the same cards ([how](docs/usage.md#the-api)).
 - **The heatmap leads to Rewind:** a click on a day opens its week. The button beside "Activity" says so.
 - **Settings › Guest access:** which Rewinds guests may open, how far back, and whether they see single days and listening habits.
+- **Help in Settings › Guest access:** the "?" beside a setting explains it and shows the cards guests see, with made-up numbers.
 
 ## [0.3.0] - 2026-12-25
 
