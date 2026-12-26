@@ -20,14 +20,11 @@ async function opened(page: Page, title: string) {
   await expect(page.locator("[data-entrance]")).toBeVisible();
 }
 
-// entrance is each card's animation: its name, delay and length.
-const entrance = (page: Page) =>
-  page.locator("[data-entrance] > *").evaluateAll((cards) =>
-    cards.map((card) => {
-      const s = getComputedStyle(card);
-      return { name: s.animationName, delay: s.animationDelay };
-    }),
-  );
+// entrances are the names of the cards' animations.
+const entrances = (page: Page) =>
+  page
+    .locator("[data-entrance] > *")
+    .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).animationName));
 
 const PICTURE = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -470,22 +467,49 @@ for (const [width, height] of [
   });
 }
 
-test("the cards come in one after another, and at once under reduced motion", async ({ page }) => {
+test("the cards come in one after another, once, and at once under reduced motion", async ({
+  page,
+}) => {
+  // Every card's entrance as it starts, after its delay: read from the page at one moment, an early one may be over.
+  await page.addInitScript(() => {
+    const started: { name: string; delay: string }[] = [];
+    Object.assign(window, { started });
+    document.addEventListener("animationstart", (e) => {
+      if (!(e.target as Element).matches("[data-entrance] > *")) return;
+      const { animationDelay, animationDuration } = getComputedStyle(e.target as Element);
+      started.push({ name: e.animationName, delay: `${animationDelay} ${animationDuration}` });
+    });
+  });
+  const started = () =>
+    page.evaluate(
+      () => (window as unknown as { started: { name: string; delay: string }[] }).started,
+    );
   await signIn(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/rewind/2023");
-  await opened(page, "2023");
-  const cards = await entrance(page);
-  expect(cards.length).toBeGreaterThan(3);
+  await openYear(page);
+  await expect(page.locator("[data-entrance=done]")).toBeVisible();
+  const cards = await started();
+  expect(cards).toHaveLength(24);
   expect(cards.slice(0, 3)).toEqual([
-    { name: "rise-in", delay: "0s" },
-    { name: "rise-in", delay: "0.03s" },
-    { name: "rise-in", delay: "0.06s" },
+    { name: "rise-in", delay: "0s 0.18s" },
+    { name: "rise-in", delay: "0.03s 0.18s" },
+    { name: "rise-in", delay: "0.06s 0.18s" },
   ]);
+
+  await page.setViewportSize({ width: 800, height: 900 }); // two columns: some cards change places
+  await expect(page.locator("[data-collage='2']")).toBeVisible();
+  const waiting = () =>
+    page.evaluate(
+      () =>
+        document.getAnimations().filter((a) => (a as CSSAnimation).animationName === "rise-in")
+          .length,
+    );
+  expect(await waiting()).toBe(0); // one that starts again waits for its delay first
+  expect(await started()).toHaveLength(24);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await opened(page, "2023");
-  expect(new Set((await entrance(page)).map((c) => c.name))).toEqual(new Set(["none"]));
+  await opened(page, "2025");
+  expect(new Set(await entrances(page))).toEqual(new Set(["none"]));
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
