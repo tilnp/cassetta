@@ -53,19 +53,23 @@ type Offer struct {
 }
 
 // Offers are the periods to offer the viewer, in the order of Openings, never nil. days are the days with listens, in order;
-// those after today don't count.
+// those after today don't count. The periods begin with the first one within the reach that has a listen: where nothing was heard, a
+// guest doesn't learn whether anything was before.
 func (v Viewer) Offers(days []int64) []Offer {
 	n, _ := slices.BinarySearch(days, v.Today+1)
 	days = days[:n]
-	first := v.Today
-	if n > 0 {
-		first = days[0]
-	}
 	out := []Offer{}
 	for _, open := range v.Openings() {
 		reach := Reach{All: true}
 		if !v.Admin {
 			reach = v.kind(open.Kind).Reach
+		}
+		first, from := v.Today, 0
+		if open.From != nil {
+			from, _ = slices.BinarySearch(days, open.From.First)
+		}
+		if from < n {
+			first = days[from]
 		}
 		o := Offer{Kind: open.Kind}
 		o.From, o.To = Window(open.Kind, reach, v.Today, first)
