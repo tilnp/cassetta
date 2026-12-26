@@ -85,10 +85,15 @@ export function TopCard({ title, entries, share, since, room }: Top & { room: Ro
         <div
           className={`flex min-h-0 flex-1 ${room.wide ? "gap-4 [--line:3.5rem] [--row-art:3.25rem]" : "flex-col gap-2 [--row-art:2.25rem]"}`}
         >
+          {/* Beside the list a square, but never so wide that the names have no room. */}
           <Hero
             entry={first}
             {...{ share, since }}
-            className={room.wide && rest.length > 0 ? "aspect-square h-full" : "w-full flex-1"}
+            className={
+              room.wide && rest.length > 0
+                ? "aspect-square h-full max-w-[40%] shrink-0"
+                : "w-full flex-1"
+            }
           />
           {rest.length > 0 && (
             <ol

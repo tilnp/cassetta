@@ -294,7 +294,9 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
     button.current?.focus();
   }
 
-  const heading = "text-2xl leading-8 font-bold tracking-tight md:text-4xl md:leading-10";
+  // The narrowest phones get a smaller title: "September 2023" beside the steps takes one line.
+  const heading =
+    "text-lg leading-8 font-bold tracking-tight min-[22rem]:text-2xl md:text-4xl md:leading-10";
   if (period.kind === "all-time" || !offer) return <h1 className={heading}>{title}</h1>;
   return (
     <>
@@ -309,7 +311,7 @@ export function PeriodPicker({ period, offers }: { period: Period; offers: Offer
           onClick={() => {
             setOpen(!open);
           }}
-          className="hover:bg-surface-2 -mx-1.5 flex cursor-pointer items-center gap-1.5 rounded-md px-1.5"
+          className="hover:bg-surface-2 -mx-1.5 flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left"
         >
           {title}
           <ChevronDownIcon className="text-muted" />
