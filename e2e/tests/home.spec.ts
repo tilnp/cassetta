@@ -1694,6 +1694,7 @@ function fixedParts(boxes: Record<string, Box>, stacked: boolean): Record<string
 for (const viewport of [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
+  { width: 320, height: 700 }, // where the heatmap's legend goes under its streak
 ]) {
   test.describe(`at ${String(viewport.width)} px`, () => {
     test.use({ viewport });
