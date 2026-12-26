@@ -197,6 +197,24 @@ the offer's upcoming one.
 - [x] 61d. Decided by the owner on 2026-12-26, after looking at the page: a click on a day in a week or month that isn't over opens that upcoming period's page, which says when it is
       available; who gets the week, the month or no link stays as in 59. `periods.test.ts`, `HomePage.test.tsx`, `rewind.spec.ts`.
 - [x] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.
+**What the reviews of part 2 found** (2026-12-26; `/code-review`, two `bug-reviewer`s; `/security-review` found nothing), each with its failing test first:
+
+- [ ] 63a. A press inside the picker, or on the info button's text, keeps it open (Safari's too). `PeriodPicker.test.tsx`, `InfoButton.test.tsx`, `rewind.spec.ts`.
+- [ ] 63b. The picker's year buttons and the stepper keep the focus at an end, so Esc still closes the picker. `PeriodPicker.test.tsx`, `RewindHeader.test.tsx`.
+- [ ] 63c. Going Back or Forward closes the picker. `PeriodPicker.test.tsx`.
+- [ ] 63d. `/rewind` left open follows what the viewer may open. `RewindPage.test.tsx`.
+- [ ] 63e. The heatmap leaves keys with a modifier to the browser. `Heatmap.test.tsx`.
+- [ ] 63f. A guest without a period with listens isn't told that there are no listens at all. `RewindPage.test.tsx`.
+- [ ] 63g. The dates of Bookends and On repeat are never cut. `Milestones.test.tsx`, `rewind.spec.ts`.
+- [ ] 63h. Loyal favourites shows as many covers as fit. `Favourites.test.tsx`, `rewind.spec.ts`.
+- [ ] 63i. A shortened line has its full text in its `title`. `rewind.spec.ts`.
+- [ ] 63j. A click on a bar keeps the focus on the chart. `Breakdown.test.tsx`.
+- [ ] 63k. The names of 9 to 12 years don't touch on a phone. `Breakdown.test.tsx`.
+- [ ] 63l. Loyal favourites says how many there are, more than ten too: `count` in the API. `TestLoyalFavouritesOfManyEquals`, `Favourites.test.tsx`.
+- [ ] 63m. Cards that change places don't come in again. `Collage.test.tsx`, `rewind.spec.ts`.
+- [ ] 63n. "over 99%", not "100%", while something else was played. `dates.test.ts`.
+- [ ] 63o. A session of listens without a known length is 0 min long, not 1. `dates.test.ts`.
+- [ ] 63p. The browser test asks for a period before the first listen that is within the guest's reach. `rewind.spec.ts`.
 - [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
 
 **The owner's answers of 2026-12-26 and where they are:**
@@ -210,9 +228,9 @@ the offer's upcoming one.
 | A dot between a track and its artist, not a comma | done: 61b |
 | Help for the guest-access settings, with the real cards and made-up numbers | planned: its own small PR after part 2 (below) |
 | A day in a running week or month opens the upcoming period's page | done: 61d; ADR-0034 |
-| Check A: some milestones have no date for guests | intended, no change: the month isn't open to guests, or isn't over (ADR-0034, "Dates") |
+| Check A: some milestones have no date for guests | intended, no change: the month isn't open to guests, or isn't over (ADR-0034, "Dates"); an idea for later: [#145](https://github.com/tilnp/cassetta/issues/145) |
 | Check B: 2024 has no ± % | intended, no change: the listens begin during 2023 (ADR-0033, "Comparisons") |
-| Check C: what "Overview: calendar periods" does | explained, no change; its text joins the help in the settings |
+| Check C: what "Overview: calendar periods" does | explained, no change; its text joins the help in the settings; off by default or removed: [#146](https://github.com/tilnp/cassetta/issues/146) |
 
 ### After part 2: help in the settings (its own small PR)
 
