@@ -189,16 +189,24 @@ function daysText(n: number): string {
   return `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
 }
 
+// FOOTER is the space under the grid, the skeleton's too: one line, two on the narrowest phones.
+const FOOTER = "mt-2 min-h-4 @max-[18rem]:min-h-9";
+
 // Footer is the line under the grid, aligned with its block: the current streak left (empty while unknown, so it
-// keeps its place), the legend right, or under it where the two have no room on one line. w-0 min-w-full: as wide as
-// the block, never widening it.
+// keeps its place), the legend right. Below 18 rem the legend always goes under it, whatever the streak, so
+// the skeleton knows the height. w-0 min-w-full: as wide as the block, never widening it.
 function Footer({ current }: { current?: Schemas["Streak"] | null | undefined }) {
   return (
-    <div className="text-muted mt-2 flex min-h-4 w-0 min-w-full flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] leading-4 whitespace-nowrap">
-      <span data-current-streak>
+    <div
+      className={`text-muted ${FOOTER} flex w-0 min-w-full flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] leading-4 whitespace-nowrap`}
+    >
+      <span data-current-streak className="min-h-4">
         {current !== undefined && `Current streak · ${daysText(current?.days ?? 0)}`}
       </span>
-      <span aria-hidden="true" className="ml-auto flex items-center gap-1">
+      <span
+        aria-hidden="true"
+        className="ml-auto flex items-center justify-end gap-1 @max-[18rem]:w-full"
+      >
         <span className="mr-1">Less</span>
         {LEVEL_CLASS.map((c) => (
           <span key={c} className={`block size-[0.6875rem] rounded-[0.125rem] ${c}`} />
@@ -303,7 +311,7 @@ export function Heatmap({
       dense
       info={info && <InfoButton label="About the days">{info}</InfoButton>}
     >
-      <div ref={measured}>
+      <div ref={measured} className="@container">
         {/* The block of labels and grid, centred: equal margins left and right of it. */}
         <div className="relative mx-auto w-max">
           <div className="flex gap-2">
@@ -406,7 +414,7 @@ export function HeatmapSkeleton() {
   const weeks = useWeeks(measured);
   return (
     <Card title="Activity" headingId={`${id}-heading`} geometry="heatmap" dense>
-      <div ref={measured}>
+      <div ref={measured} className="@container">
         <div className="mx-auto flex w-max gap-2">
           <div className="w-6" />
           <Skeleton
@@ -415,7 +423,7 @@ export function HeatmapSkeleton() {
             style={{ width: rem(weeks * CELL - 3) }}
           />
         </div>
-        <div className="mt-2 h-4" />
+        <div className={FOOTER} />
       </div>
     </Card>
   );
