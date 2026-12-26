@@ -222,7 +222,7 @@ the offer's upcoming one.
 - [x] 63r. The info button closes its text with a second press in Safari after a press on the text. `InfoButton.test.tsx`.
 - [x] 63s. Back gives the focus from the picker to the title. `PeriodPicker.test.tsx`.
 - [ ] 63t. The dates and figures of the milestones are whole in the smallest card, and the days of Top days. `rewind.spec.ts`.
-- [ ] 63u. The browser test of a year before the first listen holds on any date. `rewind.spec.ts`.
+- [x] 63u. The browser test of a year before the first listen holds on any date. `rewind.spec.ts`.
 - [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
 
 **The owner's answers of 2026-12-26 and where they are:**

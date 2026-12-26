@@ -134,9 +134,8 @@ test("a guest doesn't get a year before the first listen", async ({ page }) => {
   const { rewind } = (await get("/api/viewer")) as Schemas["Viewer"];
   const before = String(Number(kinds.find((k) => k.kind === "year")?.from) - 1);
   const reach = rewind.find((k) => k.kind === "year")?.from ?? "";
-  expect(before).toBe("2022");
   const answer = await page.request.get(`/api/rewind/${before}`);
-  expect(answer.status()).toBe(before >= reach ? 200 : 403); // from 2029 on it is too far back
+  expect(answer.status()).toBe(before >= reach ? 200 : 403); // too far back once 2028 is over
   if (answer.ok()) expect(((await answer.json()) as typeof year).main.plays).toBe(0);
   await page.goto(`/rewind/${before}`);
   await expect(page.getByRole("heading", { name: "This Rewind isn't available" })).toBeVisible();
@@ -152,6 +151,20 @@ test("a period that isn't over says when it opens", async ({ page }) => {
     page.getByRole("heading", { name: /^This week's Rewind is available on Monday, / }),
   ).toBeVisible();
   await expect(page.locator("[data-entrance]")).toHaveCount(0);
+});
+
+test("the steps keep the focus at an end, and on the way back", async ({ page }) => {
+  await openYear(page);
+  const steps = page.getByRole("navigation", { name: "Previous and next period" });
+  await steps.getByRole("link", { name: "Previous: 2024" }).press("Enter");
+  await expect(page).toHaveURL("/rewind/2024");
+  const previous = steps.getByRole("link", { name: /^Previous/ });
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+  await expect(previous).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL("/rewind/2025");
+  await expect(previous).toHaveAttribute("href", "/rewind/2024");
+  await expect(previous).toBeFocused();
 });
 
 test("the arrow keys belong to a chart that has the focus", async ({ page }) => {
