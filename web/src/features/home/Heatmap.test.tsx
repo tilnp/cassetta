@@ -178,6 +178,17 @@ describe("Heatmap", () => {
     expect(screen.getByRole("button", { name: "after" })).toHaveFocus();
   });
 
+  it("leaves the browser its own shortcuts, such as Alt and left for Back", () => {
+    render(<Heatmap days={days} today={TODAY} />);
+    act(() => {
+      grid().focus();
+    });
+    for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }])
+      for (const key of ["ArrowLeft", "ArrowUp", "Home", "Enter"])
+        expect(fireEvent.keyDown(grid(), { key, ...held })).toBe(true); // not prevented
+    expect(active()).toHaveAccessibleName("Sun, 13 Dec 2026: 40 plays");
+  });
+
   it("stops at the first day", async () => {
     render(<Heatmap days={days} today={TODAY} />);
     act(() => {
