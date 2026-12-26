@@ -3,16 +3,16 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz and covers from the Cover Art Archive. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M9 (backup and restore). `cmd/cassetta` has `serve`, `backup`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
+> Status: M10 (Rewind). `cmd/cassetta` has `serve`, `backup`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
 > `version` (and `fake-lb` and `fake-caa` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
 > path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
-> `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache), `services/rewind` (Rewind's cards, only in the API so far),
+> `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache), `services/rewind` (Rewind's cards),
 > `services/timezone` (also as a background job), `services/importexport`
 > (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/backup` (backup and restore), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
 > `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/backupfile`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
 > `internal/diskspace`, `internal/ratelimit` and `internal/synth` exist.
-> The layout below is the plan for all milestones: M1–M8 build iteration 1; rewind, changes, search
+> The layout below is the plan for all milestones: M1–M8 build iteration 1; changes, search
 > and `rebuild` are still to come.
 
 ## Layers

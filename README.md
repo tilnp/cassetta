@@ -17,13 +17,20 @@ export, keeps up with new listens and shows what you listened to, in any period.
 - **Stays up to date.** Fetches new listens from ListenBrainz every few hours, or when you ask.
 - **Any period.** The last day, week, month or year, all time, or any two dates: totals, streaks, an activity heatmap, and top artists,
   albums and tracks.
+- **Rewind.** A week, a month, a year or all time as a page of cards: what you discovered, who came back, what you had on repeat, which milestones
+  you reached, and how it compares with the time before.
 - **Songs, not database rows.** The single and the album version of a song count as one track, and a song by two artists counts for both.
-- **Public or private.** Anyone with the address can be a guest. You choose which periods guests see, whether they see the heatmap, or that they
-  see nothing. The server enforces it.
+- **Public or private.** Anyone with the address can be a guest. You choose which periods and which Rewinds guests see, whether they see the heatmap, or
+  that they see nothing. The server enforces it.
 - **With covers.** Album covers come from the [Cover Art Archive](https://coverartarchive.org) through your server, so visitors' browsers never
   contact it. One switch turns them off.
 - **Your data stays yours.** A backup is one click or one command, while Cassetta runs, and a restore puts it back on any server.
 - **Small.** One container and one SQLite file, for one ListenBrainz user. It connects to ListenBrainz and the Cover Art Archive, and nothing else.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/rewind-dark.png">
+  <img src="docs/images/rewind-light.png" alt="A year's Rewind: its plays and minutes against the year before, the top artists, albums and tracks, and a wall of album covers">
+</picture>
 
 | Top tracks | Guest access | On a phone |
 |---|---|---|
@@ -31,8 +38,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
 
 The screenshots show made-up listens.
 
-**Planned next:** a yearly (or any other period's) Rewind, search, and editing: merging, renaming and hiding artists, albums and
-tracks. [docs/TODO.md](docs/TODO.md) has the details.
+**Planned next:** search, and editing: merging, renaming and hiding artists, albums and tracks. [docs/TODO.md](docs/TODO.md) has the details.
 
 ## Quick start
 

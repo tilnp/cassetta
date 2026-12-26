@@ -101,6 +101,32 @@ Scheduled backups, the disk space a restore needs, and how to undo one are in [d
 lists, but its plays still count in the totals. An excluded listen counts nowhere. The pages to hide and exclude things come
 with the editing features; until then nothing is hidden or excluded.
 
+## Rewind
+
+**Rewind** in the navigation shows a week, a month, a year or all time as a page of cards. A card is there only when there is something to say, so a quiet week has few and
+a full year up to 24.
+
+**Finding a period:**
+
+- **Choose the kind** (Week, Month, Year, All time) at the top. Switching keeps the time you are looking at: a year leads to its December, a month to its year.
+- **Go to the one before or after** with the arrows, or with ← and → on the keyboard.
+- **Pick any other** by clicking the title. Periods without listens are dimmed.
+- **From the overview,** click a day in the heatmap to open its week. On a touch screen, tap the day twice.
+
+**When a period opens:** a week on the Monday after it, a month on the 1st of the next one. Until then it is marked as upcoming and says when it opens. A year opens on 25 December
+as a preview up to today; the numbers are final from 1 January.
+
+**Reading the cards:**
+
+- **The percentages** compare with the whole period before, and in a year's preview with the same days of the year before. There are none when your listens don't reach back to
+  the start of that period.
+- **"So far"** marks a month or a year that isn't over, in a preview and in all time.
+- **A bar chart** names its busiest bar. Point at another one, tap it, or use the arrow keys to read it.
+- **A comeback** is an artist you hear again after at least six months.
+- **A session** is listening without a break of 30 minutes.
+
+What guests see of it is your choice: [What guests see](#what-guests-see). The exact rule of every card is in [ADR-0033](adr/0033-rewind-computation.md).
+
 ## Cover art
 
 The top lists show album covers from the [Cover Art Archive](https://coverartarchive.org), for the releases ListenBrainz has matched your listens to.
@@ -118,8 +144,8 @@ sees initials ([ADR-0022](adr/0022-cover-art.md)).
 
 ## What guests see
 
-Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, and through the API also calendar
-periods and Rewind, which has no page yet. **Settings › Guest access** decides how much:
+Anyone who can open the address and isn't signed in is a guest. A guest sees the overview and Rewind, and through the API also calendar
+periods. **Settings › Guest access** decides how much:
 
 | Setting | Default for guests |
 |---|---|
@@ -135,6 +161,9 @@ periods and Rewind, which has no page yet. **Settings › Guest access** decides
 The server enforces these rules, not only the pages. Guests never see a hidden artist, also not in a credit or in a "feat." part
 of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release". The cover of
 a hidden album, or of a hidden artist's album, is never sent to a guest; a name printed on another cover is a [known limit](../SECURITY.md#known-limits).
+
+In Rewind, a guest reads each date only as exactly as they may open it: a week, a month, or no date at all. The first and last listen of a year, and which
+track was the 10,000th, are shown only to you.
 
 Turning off Day, or Rewind's single days, doesn't make single days secret: they can be worked out by comparing other periods. This is a
 [known limit](../SECURITY.md#known-limits).
