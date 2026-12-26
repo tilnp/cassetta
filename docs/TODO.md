@@ -183,7 +183,7 @@ the offer's upcoming one.
 - [x] 54. Top days, on repeat, session, binge.
 - [x] 55. Deep dives, loyal favourites, duo, diversity.
 - [x] 56. The milestone cards and bookends.
-- [ ] 57. Empty and refused states, with links to the nearest periods that have listens; an upcoming period says when it opens ("This week's Rewind is available on Monday,
+- [x] 57. Empty and refused states, with links to the nearest periods that have listens; an upcoming period says when it opens ("This week's Rewind is available on Monday,
       4 January", "December's Rewind is available on 1 January", "Your 2027 Rewind opens on 25 December"). A test per state.
 - [ ] 58. ← and →. Test: nothing happens in a field, a menu or a dialog.
 - [ ] 59. The heatmap opens the week or the month, if it is available already. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.

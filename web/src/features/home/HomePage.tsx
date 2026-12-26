@@ -6,14 +6,15 @@ import type { Schemas } from "../../api/client";
 import { call } from "../../api/errors";
 import { useApi } from "../../api/hooks";
 import { overviewRefresh } from "../../api/refresh";
-import { useIsAdmin, useSession } from "../../api/session";
+import { useSession } from "../../api/session";
 import { useViewer } from "../../api/viewer";
 import { BarsIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
-import { ButtonLink, Card } from "../../components/ui";
+import { Card } from "../../components/ui";
 import { EmptyState, ErrorView } from "../../components/ViewState";
 import { parseTimeframe, type Timeframe } from "../../timeframes";
 import { Heatmap, HeatmapSkeleton } from "./Heatmap";
+import { NoListens } from "./NoListens";
 import { StatsBlock } from "./StatsBlock";
 import { PickerSkeleton, TimeframePicker } from "./TimeframePicker";
 import { ListCard, ListSkeleton, TopList, type ChartKind } from "./TopList";
@@ -181,30 +182,6 @@ function NoStatistics() {
   return (
     <EmptyState title="Nothing to show yet" icon={<BarsIcon size={24} />}>
       The owner hasn't made any statistics public.
-    </EmptyState>
-  );
-}
-
-function NoListens() {
-  const admin = useIsAdmin();
-  return (
-    <EmptyState
-      title="No listens yet"
-      icon={<BarsIcon size={24} />}
-      action={
-        admin && (
-          <div className="flex flex-wrap gap-2">
-            <ButtonLink to="/settings/data" variant="primary">
-              Import an export
-            </ButtonLink>
-            <ButtonLink to="/settings/sync">Sync from ListenBrainz</ButtonLink>
-          </div>
-        )
-      }
-    >
-      {admin
-        ? "Import your ListenBrainz export, or sync your listens from ListenBrainz."
-        : "There is nothing to show yet."}
     </EmptyState>
   );
 }
