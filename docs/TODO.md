@@ -276,11 +276,13 @@ and the tests already known.
 
 **Ideas for after iteration 3, not planned** (owner, 2026-12-26):
 
-1. **Reset Cassetta from the web app:** replaces all data with an empty database and leads to the setup page, for example to change the ListenBrainz user without the idea of
+1. **First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`:** on its first start Cassetta prints a one-time setup code in its log; whoever enters it creates the admin password,
+   which proves the server is theirs. The environment variable stays as an option. Needs a security review and a change to [ADR-0015](adr/0015-auth-and-roles.md).
+2. **Reset Cassetta from the web app:** replaces all data with an empty database and leads to the setup page, for example to change the ListenBrainz user without the idea of
    switching while keeping the data ([#47](https://github.com/tilnp/cassetta/issues/47)). It reuses the restore's machinery ([ADR-0019](adr/0019-backup-format.md)): the swap, the safety copy, the new cover key. Admin only,
    with CSRF protection, a typed confirmation ("reset") and a prompt to download a backup first. Until then there is [the manual way](deploy.md#starting-over-with-an-empty-database).
-2. **First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`:** on its first start Cassetta prints a one-time setup code in its log; whoever enters it creates the admin password,
-   which proves the server is theirs. The environment variable stays as an option. Needs a security review and a change to [ADR-0015](adr/0015-auth-and-roles.md).
+   Depends on the first-run setup code: only once the admin password is stored in the database (not in `CASSETTA_ADMIN_PASSWORD_HASH`) can a reset also clear it, so the next start
+   asks for a new setup code. With the environment variable, a reset keeps the password.
 3. **The image on Docker Hub too:** the release workflow needs a Docker Hub token for it, a change to the supply-chain rules of [ADR-0032](adr/0032-releases-and-ci.md).
 4. **Connect:** compare statistics and Rewinds with friends' Cassetta instances, through their guest API only. The comparison covers what both instances open to guests; if a
    friend opens nothing, there is nothing to compare. No new permissions between instances. Needs outbound requests to hosts the user enters: the outbound policy and SSRF
