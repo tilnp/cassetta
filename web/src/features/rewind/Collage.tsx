@@ -130,7 +130,7 @@ export function CollageSkeleton() {
   );
 }
 
-// RewindCard is a card's frame: its title over content that takes the rest and never grows out of it.
+// RewindCard is a card's frame: its title, on two lines where it has no room on one, over content that takes the rest.
 export function RewindCard({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
@@ -138,7 +138,7 @@ export function RewindCard({ title, children }: { title: string; children: React
       aria-labelledby={id}
       className="border-border bg-surface flex size-full flex-col overflow-hidden rounded-lg border p-4"
     >
-      <h2 id={id} className="mb-2 truncate text-[0.9375rem] leading-5 font-semibold">
+      <h2 id={id} className="mb-2 text-[0.9375rem] leading-5 font-semibold">
         {title}
       </h2>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>

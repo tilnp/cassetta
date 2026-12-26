@@ -3,6 +3,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { Schemas } from "../../../api/client";
 import { Cover } from "../../home/TopList";
 import { RewindCard } from "../Collage";
+import { fit } from "../fit";
 
 // UpdatedAt is when the cards were asked for last: a cover that couldn't be shown is tried again then (TopList's Picture).
 export const UpdatedAt = createContext(0);
@@ -87,7 +88,8 @@ export function Line({
   );
 }
 
-// Fact is a card with one thing to say: a figure and what it is of, beside its cover where there is room for one.
+// Fact is a card with one thing to say: a figure and what it is of, beside its cover where there is room for one. The figure gets
+// smaller where it has no room, and is never cut.
 export function Fact({
   title,
   figure,
@@ -96,7 +98,8 @@ export function Fact({
 }: {
   title: string;
   figure: string;
-  // lines are said under the figure, the first the most important, the last (a date) never shortened; an empty one is left out.
+  // lines are said under the figure, the first the most important (a name, or else never shortened), the last (a date) never shortened;
+  // an empty one is left out.
   lines: (string | null)[];
   of?: Pictured[];
 }) {
@@ -112,16 +115,18 @@ export function Fact({
               className={`hidden size-20 @md:size-28 ${of.length > 1 ? "@md:block" : "@[13rem]:block"}`}
             />
           ))}
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="@container flex min-w-0 flex-1 flex-col [--figure:1.25rem] @[9rem]:[--figure:1.5rem]">
             <p
               data-figure
-              className="truncate text-xl leading-8 font-semibold tracking-tight @[9rem]:text-2xl"
+              className="leading-8 font-semibold tracking-tight"
+              style={fit(figure, "var(--figure)")}
             >
               {figure}
             </p>
             {first && (
               // One line where two more follow: the last may need two.
               <p
+                data-whole={of.length === 0 || undefined}
                 className={`text-sm font-medium ${rest.length > 1 ? "truncate" : "line-clamp-2"}`}
                 title={first}
               >

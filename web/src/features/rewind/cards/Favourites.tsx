@@ -36,12 +36,12 @@ export function Loyal({
   const parts = `${count === 1 ? "1 artist" : `${formatCount(count)} artists`} in the top 10 of all ${String(loyal.parts)} ${per}s`;
   return (
     <RewindCard title="Loyal favourites">
-      <p className="text-muted truncate text-[0.8125rem] leading-4" title={parts}>
+      <p data-whole className="text-muted text-[0.8125rem] leading-4">
         {parts}
       </p>
       <ul className="flex min-h-0 flex-1 items-center gap-3">
         {artists.slice(0, n).map((a) => (
-          <li key={a.id} title={a.name} className="flex w-16 min-w-0 flex-col gap-1">
+          <li key={a.id} title={a.name} className="flex w-16 min-w-0 flex-col gap-0.5">
             <Art of={a} className="size-16" />
             <span className="truncate text-xs">{a.name}</span>
           </li>

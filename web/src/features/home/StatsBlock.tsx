@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import type { Schemas } from "../../api/client";
 import { Skeleton } from "../../components/ui";
@@ -32,8 +32,16 @@ const LABEL = "text-muted text-sm";
 
 // ListeningTime is the first stat as a button, figure and label (owner, PR #11): each press shows the next unit,
 // minutes → hours → days, always starting in minutes. Its name says what a press does; the new value is announced.
-// Rewind's main card has it too, with a larger figure and the unit always under it.
-export function ListeningTime({ ms, figure }: { ms: number; figure?: string }) {
+// Rewind's main card has it too, with a larger figure (its class, and its size for what it says) and the unit always under it.
+export function ListeningTime({
+  ms,
+  figure,
+  sized,
+}: {
+  ms: number;
+  figure?: string;
+  sized?: (figure: string) => CSSProperties;
+}) {
   const [unit, setUnit] = useState<TimeUnit>("minutes");
   const [announce, setAnnounce] = useState("");
   const shown = formatListeningTime(ms, unit);
@@ -53,7 +61,11 @@ export function ListeningTime({ ms, figure }: { ms: number; figure?: string }) {
             2,058 hours. Show in days". */}
         <span className="sr-only">Listening time:</span>{" "}
         {/* The figure in accent says it can be pressed (owner, 2026-12-15, replacing a dotted underline). */}
-        <span data-figure className={`${figure ?? FIGURE} text-accent`}>
+        <span
+          data-figure
+          className={`${figure ?? FIGURE} text-accent`}
+          style={sized?.(shown.figure)}
+        >
           {shown.figure}
         </span>{" "}
         <span data-unit className={`${LABEL} capitalize`}>

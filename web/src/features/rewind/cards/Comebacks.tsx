@@ -1,14 +1,20 @@
 import type { Schemas } from "../../../api/client";
 import { RewindCard, type Room } from "../Collage";
 import { dateText } from "../dates";
+import { fits } from "../fit";
 import { Line, Lines } from "./parts";
 
+// away is how long it was, and since when and until when as far as there is room beside the cover: a date is whole or not there.
 function away({ months, last, back }: Schemas["RewindComeback"], room: Room): string {
-  const parts = [`After ${String(months)} months`];
+  const after = `After ${String(months)} months`;
   const [from, to] = [dateText(last), dateText(back)];
-  if (room.wide && from) parts.push(`last heard ${from}`);
-  if (room.width > 1 && to) parts.push(`back ${to}`);
-  return parts.join(" · ");
+  const until = [after, to && `back ${to}`];
+  const all = [after, from && `last heard ${from}`, to && `back ${to}`];
+  return (
+    [all, until]
+      .map((parts) => parts.filter(Boolean).join(" · "))
+      .find((said) => fits(said, 0.75, room.inner - 2.625)) ?? after
+  );
 }
 
 // Comebacks are the artists heard again after half a year or more (ADR-0033), the longest gap first.

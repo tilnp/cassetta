@@ -6,6 +6,7 @@ import { formatDay } from "../../../timeframes";
 import { Cover, plays } from "../../home/TopList";
 import { RewindCard, type Room } from "../Collage";
 import { dateText } from "../dates";
+import { fit } from "../fit";
 import { Line, Lines, UpdatedAt } from "./parts";
 import { creditOf } from "./TopCard";
 
@@ -23,7 +24,7 @@ function Timeline({ reached }: { reached: Reached[] }) {
         <li key={m.figure} className="flex min-h-9 flex-col justify-center">
           {/* The date goes under the figure where both have no room on one line. */}
           <span className="flex flex-wrap justify-between gap-x-3 leading-[1.125rem]">
-            <span data-whole className="truncate text-sm font-medium">
+            <span data-whole className="text-sm font-medium">
               {m.figure}
             </span>
             <span data-whole className="shrink-0 text-[0.8125rem]">
@@ -138,20 +139,25 @@ export function TrackMilestones({ reached }: { reached: Schemas["RewindTrackMile
 export function Bookends({ bookends }: { bookends: Schemas["RewindBookends"] }) {
   const { first, last } = bookends;
   const updatedAt = useContext(UpdatedAt);
-  // The time has a line of its own, so it is whole on a phone too, where the cover makes room for it.
+  // The time has a line of its own, a little smaller on a narrow phone, so it is whole there too, where the cover makes room for it.
   const line = (name: string, { track, at }: Schemas["RewindListen"]) => {
+    const when = `${formatDay(at.slice(0, 10))}, ${at.slice(11, 16)}`;
     const whose = `${name} · ${creditOf(track)}`;
     return (
       <li className="@container flex">
-        <span className="hidden self-center pr-2.5 @[10rem]:block">
+        <span className="hidden self-center pr-2.5 @[12rem]:block">
           <Cover row={track} updatedAt={updatedAt} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm leading-[1.125rem] font-medium" title={track.name}>
             {track.name}
           </span>
-          <span data-whole className="truncate text-xs">
-            {`${formatDay(at.slice(0, 10))}, ${at.slice(11, 16)}`}
+          <span
+            data-whole
+            className="leading-4"
+            style={fit(when, "0.75rem", { weight: "regular" })}
+          >
+            {when}
           </span>
           <span className="text-muted truncate text-xs" title={whose}>
             {whose}
