@@ -205,9 +205,9 @@ the offer's upcoming one.
 - [x] 63d. `/rewind` left open follows what the viewer may open. `RewindPage.test.tsx`.
 - [x] 63e. The heatmap leaves keys with a modifier to the browser. `Heatmap.test.tsx`.
 - [x] 63f. A guest without a period with listens isn't told that there are no listens at all. `RewindPage.test.tsx`.
-- [ ] 63g. The dates of Bookends and On repeat are never cut. `Milestones.test.tsx`, `rewind.spec.ts`.
+- [x] 63g. The dates of Bookends and On repeat are never cut. `Milestones.test.tsx`, `rewind.spec.ts`.
 - [x] 63h. Loyal favourites shows as many covers as fit. `Favourites.test.tsx`, `rewind.spec.ts`.
-- [ ] 63i. A shortened line has its full text in its `title`. `rewind.spec.ts`.
+- [x] 63i. A shortened line has its full text in its `title`. `rewind.spec.ts`.
 - [x] 63j. A click on a bar keeps the focus on the chart. `Breakdown.test.tsx`.
 - [x] 63k. The names of 9 to 12 years don't touch on a phone. `Breakdown.test.tsx`.
 - [ ] 63l. Loyal favourites says how many there are, more than ten too: `count` in the API. `TestLoyalFavouritesOfManyEquals`, `Favourites.test.tsx`.

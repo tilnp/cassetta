@@ -43,7 +43,12 @@ export function BarChart({ label, bars, peak }: { label: string; bars: Bar[]; pe
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-      <p aria-hidden="true" data-readout className="truncate text-[0.8125rem] leading-4">
+      <p
+        aria-hidden="true"
+        data-readout
+        title={shown && [nameOf(shown), plays(shown.plays), ...(shown.detail ?? [])].join(" · ")}
+        className="truncate text-[0.8125rem] leading-4"
+      >
         {shown && (
           <>
             <span className="font-medium">{nameOf(shown)}</span>

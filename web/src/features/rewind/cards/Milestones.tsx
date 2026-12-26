@@ -1,10 +1,12 @@
+import { useContext } from "react";
+
 import type { Schemas } from "../../../api/client";
 import { formatCount } from "../../../format";
 import { formatDay } from "../../../timeframes";
-import { plays } from "../../home/TopList";
+import { Cover, plays } from "../../home/TopList";
 import { RewindCard, type Room } from "../Collage";
 import { dateText } from "../dates";
-import { Line, Lines } from "./parts";
+import { Line, Lines, UpdatedAt } from "./parts";
 import { creditOf } from "./TopCard";
 
 interface Reached {
@@ -131,12 +133,29 @@ export function TrackMilestones({ reached }: { reached: Schemas["RewindTrackMile
 // (ADR-0034).
 export function Bookends({ bookends }: { bookends: Schemas["RewindBookends"] }) {
   const { first, last } = bookends;
-  const line = (name: string, { track, at }: Schemas["RewindListen"]) => (
-    <Line
-      of={track}
-      sub={`${name}: ${formatDay(at.slice(0, 10))}, ${at.slice(11, 16)} · ${creditOf(track)}`}
-    />
-  );
+  const updatedAt = useContext(UpdatedAt);
+  // The time has a line of its own, so it is whole on a phone too, where the cover makes room for it.
+  const line = (name: string, { track, at }: Schemas["RewindListen"]) => {
+    const whose = `${name} · ${creditOf(track)}`;
+    return (
+      <li className="@container flex">
+        <span className="hidden self-center pr-2.5 @[10rem]:block">
+          <Cover row={track} updatedAt={updatedAt} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm leading-[1.125rem] font-medium" title={track.name}>
+            {track.name}
+          </span>
+          <span data-whole className="truncate text-xs">
+            {`${formatDay(at.slice(0, 10))}, ${at.slice(11, 16)}`}
+          </span>
+          <span className="text-muted truncate text-xs" title={whose}>
+            {whose}
+          </span>
+        </span>
+      </li>
+    );
+  };
   return (
     <RewindCard title={last ? "Bookends" : "First listen"}>
       <Lines>

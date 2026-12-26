@@ -36,7 +36,7 @@ export function Line({
   rank,
 }: {
   of: Pictured;
-  sub?: ReactNode;
+  sub?: string | null | undefined;
   value?: ReactNode;
   rank?: number;
 }) {
@@ -55,7 +55,11 @@ export function Line({
         <span className="truncate text-sm leading-[1.125rem] font-medium" title={of.name}>
           {of.name}
         </span>
-        {sub && <span className="text-muted truncate text-xs">{sub}</span>}
+        {sub && (
+          <span className="text-muted truncate text-xs" title={sub}>
+            {sub}
+          </span>
+        )}
       </span>
       {value && <span className="shrink-0 text-[0.8125rem]">{value}</span>}
     </li>
@@ -71,7 +75,7 @@ export function Fact({
 }: {
   title: string;
   figure: string;
-  // lines are said under the figure, the first the most important; an empty one is left out.
+  // lines are said under the figure, the first the most important, the last (a date) never shortened; an empty one is left out.
   lines: (string | null)[];
   of?: Pictured[];
 }) {
@@ -95,14 +99,19 @@ export function Fact({
               {figure}
             </p>
             {first && (
-              <p className="line-clamp-2 text-sm font-medium" title={first}>
+              // One line where two more follow: the last may need two.
+              <p
+                className={`text-sm font-medium ${rest.length > 1 ? "truncate" : "line-clamp-2"}`}
+                title={first}
+              >
                 {first}
               </p>
             )}
-            {rest.map((l) => (
+            {rest.map((l, i) => (
               <p
                 key={l}
-                className={`text-muted text-[0.8125rem] ${rest.length > 1 ? "truncate" : "line-clamp-2"}`}
+                data-whole={i === rest.length - 1 || undefined}
+                className={`text-muted text-[0.8125rem] ${i < rest.length - 1 ? "truncate" : "line-clamp-2"}`}
                 title={l}
               >
                 {l}

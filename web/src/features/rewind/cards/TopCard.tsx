@@ -51,6 +51,7 @@ function Hero({
   since,
   className,
 }: Pick<Top, "share" | "since"> & { entry: Entry; className: string }) {
+  const figures = [plays(entry.plays), share].filter(Boolean).join(" · ");
   return (
     <div data-hero className={`relative min-h-0 ${className}`}>
       <Art of={entry} className="absolute! inset-0" />
@@ -61,12 +62,19 @@ function Hero({
           <span className="sr-only">{entry.rank} </span>
           {entry.name}
         </span>
-        {entry.sub && <span className="text-on-art/85 truncate text-[0.8125rem]">{entry.sub}</span>}
-        <span className="text-on-art/85 truncate text-[0.8125rem] font-medium">
-          {plays(entry.plays)}
-          {share && ` · ${share}`}
+        {entry.sub && (
+          <span className="text-on-art/85 truncate text-[0.8125rem]" title={entry.sub}>
+            {entry.sub}
+          </span>
+        )}
+        <span className="text-on-art/85 truncate text-[0.8125rem] font-medium" title={figures}>
+          {figures}
         </span>
-        {since && <span className="text-on-art/85 truncate text-[0.8125rem]">{since}</span>}
+        {since && (
+          <span className="text-on-art/85 truncate text-[0.8125rem]" title={since}>
+            {since}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -122,7 +130,11 @@ export function TopCard({ title, entries, share, since, room }: Top & { room: Ro
           <span className="truncate font-semibold" title={first.name}>
             {first.name}
           </span>
-          {first.sub && <span className="text-muted truncate text-[0.8125rem]">{first.sub}</span>}
+          {first.sub && (
+            <span className="text-muted truncate text-[0.8125rem]" title={first.sub}>
+              {first.sub}
+            </span>
+          )}
           <span className="text-[0.8125rem]">{plays(first.plays)}</span>
         </span>
       </div>

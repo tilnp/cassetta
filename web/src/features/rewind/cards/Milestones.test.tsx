@@ -89,8 +89,8 @@ describe("bookends", () => {
   it("are a year's first and last listen with their time", () => {
     render(<Bookends bookends={{ first, last: { track, at: "2025-12-31T23:58:00" } }} />);
     expect(items("Bookends")).toEqual([
-      "OthersideFirst: 1 Jan 2025, 00:05 · Someone",
-      "OthersideLast: 31 Dec 2025, 23:58 · Someone",
+      "Otherside1 Jan 2025, 00:05First · Someone",
+      "Otherside31 Dec 2025, 23:58Last · Someone",
     ]);
   });
 
