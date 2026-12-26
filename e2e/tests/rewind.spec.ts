@@ -177,6 +177,80 @@ test("the arrow keys belong to a chart that has the focus", async ({ page }) => 
   await expect(page).toHaveURL("/rewind/2024");
 });
 
+// layoutOf is what the collage's grid is like, and what is wrong with its cards: one on another, words that are cut, covers that touch.
+const layoutOf = (page: Page) =>
+  page.locator("[data-entrance]").evaluate((grid) => {
+    const box = grid.getBoundingClientRect();
+    const style = getComputedStyle(grid);
+    const tracks = style.gridTemplateColumns.split(" ").length;
+    const gap = parseFloat(style.columnGap);
+    const row = parseFloat(style.gridAutoRows);
+    const column = (box.width - gap * (tracks - 1)) / tracks;
+    const taken = new Map<string, string>();
+    const problems: string[] = [];
+    for (const tile of grid.children) {
+      const id = tile.getAttribute("data-card") ?? "?";
+      const r = tile.getBoundingClientRect();
+      const at = (v: number, size: number) => Math.round(v / (size + gap));
+      for (let x = at(r.left - box.left, column); x < at(r.right - box.left + gap, column); x++)
+        for (let y = at(r.top - box.top, row); y < at(r.bottom - box.top + gap, row); y++) {
+          const cell = `${String(x)},${String(y)}`;
+          if (taken.has(cell)) problems.push(`${id} is on ${taken.get(cell) ?? ""}`);
+          taken.set(cell, id);
+        }
+      // What a card cuts off, but for a name's own ellipsis, clamped lines and what scrolls.
+      const card = tile.firstElementChild;
+      if (!card) continue;
+      const inside = card.getBoundingClientRect();
+      for (const el of card.querySelectorAll("*")) {
+        if (el.closest(".sr-only, svg")) continue;
+        if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()))
+          continue;
+        // What is shortened is whole in its title, which a desktop shows (docs/design.md, Long names); a date never is.
+        const line = el.closest<HTMLElement>(".truncate, [class*=line-clamp]");
+        if (
+          line &&
+          (line.scrollWidth > line.clientWidth || line.scrollHeight > line.clientHeight + 1)
+        ) {
+          const said = (line.textContent ?? "").slice(0, 40);
+          if (!line.closest("[title]")) problems.push(`${id}: "${said}" has no title`);
+          if (line.closest("[data-whole]")) problems.push(`${id}: "${said}" is cut`);
+        }
+        const around: CSSStyleDeclaration[] = [];
+        for (let a: Element | null = el; a && a !== card; a = a.parentElement)
+          around.push(getComputedStyle(a));
+        if (around.some((c) => c.overflowY === "auto")) continue;
+        const shortened = around.some(
+          (c) => c.textOverflow === "ellipsis" || !["none", ""].includes(c.webkitLineClamp),
+        );
+        // A name in a list keeps room to be told by.
+        if (id.startsWith("top") && el.matches("li [title]") && el.clientWidth < 80)
+          problems.push(`${id}: ${String(el.clientWidth)} px for "${el.textContent ?? ""}"`);
+        // Names may be shortened, a card's figure never.
+        if (el.hasAttribute("data-figure") && el.scrollWidth > el.clientWidth)
+          problems.push(`${id}: the figure "${el.textContent ?? ""}" is shortened`);
+        const e = el.getBoundingClientRect();
+        if (e.bottom > inside.bottom + 0.5 || (!shortened && e.right > inside.right + 0.5))
+          problems.push(`${id}: "${(el.textContent ?? "").slice(0, 40)}" is cut`);
+      }
+    }
+    const covers = [...grid.querySelectorAll("[data-card=loyal] li")].map((li) => {
+      const r = (li.firstElementChild ?? li).getBoundingClientRect();
+      return [r.left, r.right] as const;
+    });
+    covers.forEach(([left], i) => {
+      const before = covers[i - 1]?.[1] ?? -Infinity;
+      if (left - before < 11) problems.push(`loyal: ${String(left - before)} px between covers`);
+    });
+    const rows = Math.round((box.height + gap) / (row + gap));
+    return {
+      columns: tracks,
+      cards: grid.children.length,
+      holes: tracks * rows - taken.size,
+      problems,
+    };
+  });
+
 // docs/design.md (Rewind): 4 columns from 56 rem of content, 2 on tablets and phones, 1 below about 340 px; no holes, nothing cut.
 for (const [width, height, columns] of [
   [1920, 1080, 4],
@@ -194,83 +268,7 @@ for (const [width, height, columns] of [
       await page.emulateMedia({ reducedMotion: "reduce" });
       await openYear(page);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
-      const got = await page.locator("[data-entrance]").evaluate((grid) => {
-        const box = grid.getBoundingClientRect();
-        const style = getComputedStyle(grid);
-        const tracks = style.gridTemplateColumns.split(" ").length;
-        const gap = parseFloat(style.columnGap);
-        const row = parseFloat(style.gridAutoRows);
-        const column = (box.width - gap * (tracks - 1)) / tracks;
-        const taken = new Map<string, string>();
-        const problems: string[] = [];
-        for (const tile of grid.children) {
-          const id = tile.getAttribute("data-card") ?? "?";
-          const r = tile.getBoundingClientRect();
-          const at = (v: number, size: number) => Math.round(v / (size + gap));
-          for (let x = at(r.left - box.left, column); x < at(r.right - box.left + gap, column); x++)
-            for (let y = at(r.top - box.top, row); y < at(r.bottom - box.top + gap, row); y++) {
-              const cell = `${String(x)},${String(y)}`;
-              if (taken.has(cell)) problems.push(`${id} is on ${taken.get(cell) ?? ""}`);
-              taken.set(cell, id);
-            }
-          // What a card cuts off, but for a name's own ellipsis, clamped lines and what scrolls.
-          const card = tile.firstElementChild;
-          if (!card) continue;
-          const inside = card.getBoundingClientRect();
-          for (const el of card.querySelectorAll("*")) {
-            if (el.closest(".sr-only, svg")) continue;
-            if (
-              ![...el.childNodes].some(
-                (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
-              )
-            )
-              continue;
-            const around: CSSStyleDeclaration[] = [];
-            for (let a: Element | null = el; a && a !== card; a = a.parentElement)
-              around.push(getComputedStyle(a));
-            if (around.some((c) => c.overflowY === "auto")) continue;
-            const shortened = around.some(
-              (c) => c.textOverflow === "ellipsis" || !["none", ""].includes(c.webkitLineClamp),
-            );
-            // What is shortened is whole in its title, which a desktop shows (docs/design.md, Long names); a date never is.
-            const line = el.closest<HTMLElement>(".truncate, [class*=line-clamp]");
-            if (
-              line &&
-              (line.scrollWidth > line.clientWidth || line.scrollHeight > line.clientHeight + 1)
-            ) {
-              const said = (line.textContent ?? "").slice(0, 40);
-              if (!line.closest("[title]")) problems.push(`${id}: "${said}" has no title`);
-              if (line.closest("[data-whole]")) problems.push(`${id}: "${said}" is cut`);
-            }
-            // A name in a list keeps room to be told by.
-            if (id.startsWith("top") && el.matches("li [title]") && el.clientWidth < 80)
-              problems.push(`${id}: ${String(el.clientWidth)} px for "${el.textContent ?? ""}"`);
-            // Names may be shortened, a card's figure never.
-            if (el.hasAttribute("data-figure") && el.scrollWidth > el.clientWidth)
-              problems.push(`${id}: the figure "${el.textContent ?? ""}" is shortened`);
-            const e = el.getBoundingClientRect();
-            if (e.bottom > inside.bottom + 0.5 || (!shortened && e.right > inside.right + 0.5))
-              problems.push(`${id}: "${(el.textContent ?? "").slice(0, 40)}" is cut`);
-          }
-        }
-        const covers = [...grid.querySelectorAll("[data-card=loyal] li")].map((li) => {
-          const r = (li.firstElementChild ?? li).getBoundingClientRect();
-          return [r.left, r.right] as const;
-        });
-        covers.forEach(([left], i) => {
-          const before = covers[i - 1]?.[1] ?? -Infinity;
-          if (left - before < 11)
-            problems.push(`loyal: ${String(left - before)} px between covers`);
-        });
-        const rows = Math.round((box.height + gap) / (row + gap));
-        return {
-          columns: tracks,
-          cards: grid.children.length,
-          holes: tracks * rows - taken.size,
-          problems,
-        };
-      });
-      expect(got).toEqual({ columns, cards: 24, holes: 0, problems: [] });
+      expect(await layoutOf(page)).toEqual({ columns, cards: 24, holes: 0, problems: [] });
     });
 
     test("passes axe", async ({ page }) => {
@@ -288,6 +286,39 @@ for (const [width, height, columns] of [
     });
   });
 }
+
+// The narrowest cards there are, one of four columns just above 56 rem, in sets of cards that give them that size (pack), with the
+// longest dates a guest gets.
+test.describe("in the smallest cards", () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  const date = "2025-09";
+  const guests = {
+    ...year,
+    artistMilestones: year.artistMilestones?.map((m) => ({ ...m, date })),
+    releaseMilestones: year.releaseMilestones?.map((m) => ({ ...m, date })),
+    trackMilestones: year.trackMilestones?.map((m) => ({ ...m, date })),
+    milestones: {
+      plays: [{ plays: 100_000, date, track: null }],
+      minutes: [{ minutes: 1_000_000, date }],
+    },
+  };
+  for (const [id, beside] of [
+    ["artistMilestones", "session"],
+    ["releaseMilestones", "duo"],
+    ["trackMilestones", "releaseMilestones"],
+    ["milestones", "releaseMilestones"],
+    ["topDays", "duo"],
+  ] as const) {
+    test(`dates and figures are whole: ${id}`, async ({ page }) => {
+      const shown = ["period", "main", "breakdown", id, beside];
+      const some = Object.entries(guests).filter(([k]) => shown.includes(k));
+      await openYear(page, Object.fromEntries(some) as Schemas["Rewind"]);
+      expect((await page.locator(`[data-card=${id}]`).boundingBox())?.width).toBeLessThan(260);
+      expect((await layoutOf(page)).problems).toEqual([]);
+    });
+  }
+});
 
 for (const [width, height] of [
   [390, 844],

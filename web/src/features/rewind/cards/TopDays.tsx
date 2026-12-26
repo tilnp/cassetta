@@ -4,7 +4,7 @@ import { formatDay } from "../../../timeframes";
 import { plays } from "../../home/TopList";
 import { RewindCard, type Room } from "../Collage";
 
-// TopDays are the three days with the most plays and the longest run of days with a listen.
+// TopDays are the three days with the most plays, with their weekday where it has room, and the longest run of days with a listen.
 export function TopDays({ topDays, room }: { topDays: Schemas["RewindTopDays"]; room: Room }) {
   const { days, streak } = topDays;
   const length = `${formatCount(streak.days)} ${streak.days === 1 ? "day" : "days"}`;
@@ -19,7 +19,9 @@ export function TopDays({ topDays, room }: { topDays: Schemas["RewindTopDays"]; 
         <ol className={`flex flex-col ${room.wide ? "flex-1 justify-evenly" : ""}`}>
           {days.map((d) => (
             <li key={d.date} className="flex justify-between gap-3 text-sm leading-6">
-              <span className="truncate font-medium">{formatDay(d.date, true)}</span>
+              <span data-whole className="truncate font-medium">
+                {formatDay(d.date, room.inner >= 13)}
+              </span>
               <span className="shrink-0 text-[0.8125rem]">{plays(d.plays)}</span>
             </li>
           ))}
