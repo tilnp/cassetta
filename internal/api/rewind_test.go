@@ -225,12 +225,13 @@ func TestRewindWithoutListens(t *testing.T) {
 	}
 }
 
-// rewindHandler is the API over the real service and statsHandler's listens.
+// rewindHandler is the API over the real service and statsHandler's listens, on 28 December 2025, a Sunday.
 func rewindHandler(t *testing.T) http.Handler {
 	t.Helper()
 	_, store := statsHandlerStore(t)
-	p := period.NewService(store, period.Options{})
-	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Rewind: rewind.NewService(store, p, stats.NewService(store, p, stats.Options{}).Results())})
+	now := func() time.Time { return time.Date(2025, 12, 28, 12, 0, 0, 0, time.UTC) }
+	p := period.NewService(store, period.Options{Now: now})
+	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Rewind: rewind.NewService(store, p, stats.NewService(store, p, stats.Options{Now: now}).Results())})
 }
 
 // A guest's refusal is one 403, whatever the reason; the admin may open every period.
@@ -310,26 +311,19 @@ func failsQuietly(t *testing.T, target string, err error, code int) {
 
 func TestRewindPeriodsThroughTheAPI(t *testing.T) {
 	h := rewindHandler(t)
-	kinds := func(asAdmin bool) map[string][]string {
-		var out struct {
-			Kinds []struct {
-				Kind, From, To string
-				Heard          []string
-			}
+	const (
+		all   = `{"from":"all","heard":["all"],"kind":"all-time","preview":false,"to":"all","upcoming":null}`
+		year  = `{"from":"2025","heard":["2025"],"kind":"year","preview":true,"to":"2025","upcoming":null}`
+		month = `"heard":["2025-01"],"kind":"month","preview":false,"to":"2025-11","upcoming":{"address":"2025-12","availableOn":"2026-01-01"}}`
+		week  = `{"from":"2025-W01","heard":["2025-W02","2025-W01"],"kind":"week","preview":false,"to":"2025-W51","upcoming":{"address":"2025-W52","availableOn":"2025-12-29"}}`
+	)
+	for asAdmin, want := range map[bool]string{
+		true:  `{"kinds":[` + all + "," + year + `,{"from":"2025-01",` + month + "," + week + `]}`,
+		false: `{"kinds":[` + year + `,{"from":"2025-01",` + month + `]}`, // the default access
+	} {
+		var out json.RawMessage
+		if code := getStats(t, h, "/api/rewind", asAdmin, &out); code != http.StatusOK || flat(t, out) != want {
+			t.Errorf("admin %t: %d %s, want %s", asAdmin, code, out, want)
 		}
-		if code := getStats(t, h, "/api/rewind", asAdmin, &out); code != http.StatusOK {
-			t.Fatalf("admin %t: %d", asAdmin, code)
-		}
-		m := map[string][]string{}
-		for _, k := range out.Kinds {
-			m[k.Kind] = append([]string{k.From}, k.Heard...)
-		}
-		return m
-	}
-	if got := fmt.Sprint(kinds(true)); got != "map[all-time:[all all] month:[2025-01 2025-01] week:[2025-W01 2025-W02 2025-W01] year:[2025 2025]]" {
-		t.Errorf("the admin: %s", got)
-	}
-	if got := kinds(false); len(got) != 2 || got["year"] == nil || got["month"] == nil { // the default access
-		t.Errorf("a guest: %v", got)
 	}
 }

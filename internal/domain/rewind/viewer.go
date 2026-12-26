@@ -45,12 +45,14 @@ func (v Viewer) Openings() []Opening {
 }
 
 // Offer is a kind of Rewind a viewer may open: its periods from From to To, the newest available one, whether To is a preview, and
-// which of them have listens, the latest first.
+// which of them have listens, the latest first. Upcoming is the running period after To, nil once it is available and for all time: it
+// can't be opened, and nothing is said of it but that it comes (Period.AvailableFrom).
 type Offer struct {
 	Kind     timeframe.Kind
 	From, To Period
 	Preview  bool
 	Heard    []Period
+	Upcoming *Period
 }
 
 // Offers are the periods to offer the viewer, in the order of Openings, never nil. days are the days with listens, in order;
@@ -78,6 +80,9 @@ func (v Viewer) Offers(days []int64) []Offer {
 		o := Offer{Kind: open.Kind}
 		o.From, o.To = Window(open.Kind, reach, v.Today, first)
 		o.Preview = o.To.Preview(v.Today)
+		if p := Of(open.Kind, v.Today); !p.Available(v.Today) {
+			o.Upcoming = &p
+		}
 		for i := n; i > 0; {
 			p := Of(open.Kind, days[i-1])
 			if p.First < o.From.First {

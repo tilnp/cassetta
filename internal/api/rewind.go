@@ -30,7 +30,9 @@ func (s strictServer) GetRewindPeriods(ctx context.Context, _ gen.GetRewindPerio
 		return nil, err
 	}
 	return gen.GetRewindPeriods200JSONResponse{Kinds: each(offers, func(o domain.Offer) gen.RewindOffer {
-		return gen.RewindOffer{Kind: gen.RewindKind(o.Kind), From: o.From.String(), To: o.To.String(), Preview: o.Preview, Heard: each(o.Heard, domain.Period.String)}
+		return gen.RewindOffer{Kind: gen.RewindKind(o.Kind), From: o.From.String(), To: o.To.String(), Preview: o.Preview, Heard: each(o.Heard, domain.Period.String), Upcoming: card(o.Upcoming, func(p domain.Period) gen.RewindUpcoming {
+			return gen.RewindUpcoming{Address: p.String(), AvailableOn: date(p.AvailableFrom())}
+		})}
 	})}, nil
 }
 

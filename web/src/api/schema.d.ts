@@ -558,7 +558,8 @@ export interface paths {
         };
         /**
          * The periods of Rewind
-         * @description The periods the viewer may open (ADR-0034) and which of them have listens. A guest learns nothing of the others, not even
+         * @description The periods the viewer may open (ADR-0034), which of them have listens, and for each kind the running period with the day it
+         *     opens. A guest learns nothing of the others, not even
          *     that there are listens. No kind is open to a guest: `kinds` is empty.
          */
         get: operations["getRewindPeriods"];
@@ -583,7 +584,7 @@ export interface paths {
          *     may not see (ADR-0034), without saying which of the two it is. A period without listens has only `main`, all 0.
          *
          *     A guest may open only the periods in `GET /api/viewer`'s `rewind`. Every other one is the same 403: a kind that is off, one
-         *     too far back, one in the future, with or without listens. Hidden entities are in no ranked card, for the admin either;
+         *     too far back, one that is still running or in the future, with or without listens. The admin gets such a one without cards and listens. Hidden entities are in no ranked card, for the admin either;
          *     their listens count in the plays, the listening time, the days, the clock, the weekdays and the sessions.
          */
         get: operations["getRewind"];
@@ -1057,6 +1058,17 @@ export interface components {
             preview: boolean;
             /** @description The addresses of those from `from` to `to` that have listens, the latest first. */
             heard: string[];
+            /** @description The running period after `to`, which can't be opened yet; null while it is a year's preview, and for all time. */
+            upcoming: components["schemas"]["RewindUpcoming"] | null;
+        };
+        /** @description A running period (ADR-0033): when it opens, and nothing of what was heard in it, not even whether anything was. */
+        RewindUpcoming: {
+            address: string;
+            /**
+             * Format: date
+             * @description The first day on which it can be opened, in the configured zone: the Monday after a week, the 1st after a month, a year's 25 December.
+             */
+            availableOn: string;
         };
         RewindPeriod: {
             /** @description As in the path, such as `2025`. */

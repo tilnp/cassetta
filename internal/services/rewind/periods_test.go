@@ -2,10 +2,16 @@ package rewind_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"reflect"
+	"slices"
 	"testing"
 
+	"github.com/tilnp/cassetta/internal/domain/errs"
 	domain "github.com/tilnp/cassetta/internal/domain/rewind"
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/services/rewind"
 )
 
 func (f *fixture) periods(ctx context.Context) string {
@@ -88,6 +94,59 @@ func TestRewindPeriodsWithEarlierListensOnly(t *testing.T) {
 	f.add(f.play("2021-01-01 10:00", "Alpha", "One", "LP"))
 	if got := f.periods(t.Context()); got != without || got != "[2025 to 2025 (preview) [] 2025-11 to 2025-11 []]" {
 		t.Errorf("%s, without any listens %s", got, without)
+	}
+}
+
+// Each kind the caller may open has its running period with the day it opens, and nothing of it: the answer is the same whether or not
+// it has listens. A kind that is off isn't there, and what is upcoming can't be opened.
+func TestUpcomingPeriods(t *testing.T) {
+	f := newFixture(t)
+	f.now = f.at("2025-06-15 14:00")
+	upcoming := func(ctx context.Context) string {
+		offers, err := f.svc.Periods(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, o := range offers {
+			if o.Upcoming == nil {
+				out = append(out, string(o.Kind))
+				continue
+			}
+			out = append(out, fmt.Sprint(o.Upcoming, " ", timeframe.Date(o.Upcoming.AvailableFrom())))
+			if slices.Contains(o.Heard, *o.Upcoming) || o.To == *o.Upcoming {
+				t.Errorf("%s is upcoming and offered", o.Upcoming)
+			}
+			if _, err := f.svc.Period(t.Context(), *o.Upcoming); !errors.Is(err, errs.ErrForbidden) {
+				t.Errorf("a guest opens %s: %v", o.Upcoming, err)
+			}
+			if got := f.open(admin(t), o.Upcoming.String()); !reflect.DeepEqual(got, rewind.Rewind{Period: *o.Upcoming}) {
+				t.Errorf("%s has data: %+v", o.Upcoming, got)
+			}
+		}
+		return fmt.Sprint(out)
+	}
+	every := "[all-time 2025 2025-12-25 2025-06 2025-07-01 2025-W24 2025-06-16]"
+	month := domain.Access{Month: domain.KindAccess{Enabled: true}}
+	for _, heard := range []bool{false, true} {
+		if heard {
+			f.add(f.play("2025-06-14 10:00", "Alpha", "One", "LP"))
+		}
+		if got := upcoming(admin(t)); got != every {
+			t.Errorf("the admin, listens %t: %s", heard, got)
+		}
+		f.guests(everything)
+		if got := upcoming(t.Context()); got != every {
+			t.Errorf("a guest who may open everything, listens %t: %s", heard, got)
+		}
+		f.guests(month)
+		if got := upcoming(t.Context()); got != "[2025-06 2025-07-01]" {
+			t.Errorf("a guest who may open months, listens %t: %s", heard, got)
+		}
+		f.guests(domain.Access{SingleDays: true})
+		if got := upcoming(t.Context()); got != "[]" {
+			t.Errorf("a guest to whom nothing is open, listens %t: %s", heard, got)
+		}
 	}
 }
 

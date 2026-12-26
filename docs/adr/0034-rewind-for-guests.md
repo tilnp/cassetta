@@ -34,6 +34,9 @@ don't apply there. Whoever wants them to hold turns the calendar periods off for
 
 **One refusal.** A kind that is off, a period too far back and one that isn't available yet, still running or in the future, are the same 403, whether or not the period has listens.
 
+**Upcoming periods.** A guest is told of the running week, month or year of a kind that is open to them, with the day it opens (ADR-0033), which only depends on the date. Of a kind
+that is off they are told nothing.
+
 **Dates.** Every date a guest gets goes through one function, which gives the finest one the guest may open: the day with "Single days", else the week
 if its Rewind is open to guests, else the month, else none. A week or a month that isn't available yet isn't open, so a day in it gets a coarser date or none. A guest never gets a time of day.
 

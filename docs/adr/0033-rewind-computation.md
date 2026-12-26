@@ -80,7 +80,8 @@ that was 0 there has none either.
 | Bookends | year, all | the first and the last track of the period; a preview and all time the first only |
 
 **The API.** `GET /api/rewind/{period}` answers every card the caller gets, `GET /api/rewind` the periods the caller may open and which of them have
-listens.
+listens. It also names each of their kinds' running period as upcoming, with the day it opens (owner, 2026-12-26), and nothing else of it: no number, not even whether anything was
+heard. Its own address is still treated like one in the future.
 
 ## Consequences
 

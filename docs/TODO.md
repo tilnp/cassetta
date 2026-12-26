@@ -85,6 +85,7 @@ Rules the owner added on 2026-12-26 (they are in the ADRs):
 
 - **Only periods that are over:** a week from the Monday after it, a month from the 1st of the next; a running one is like a future one, for both roles. A year from 25 December as a
   preview up to today, compared with the same dates of the year before; final from 1 January. The landing is the newest available period of the first kind the viewer may open.
+- **Upcoming:** `GET /api/rewind` names each open kind's running period with the day it opens, never any data of it; its address refuses as before.
 - **64 MiB** for one computation, one at a time.
 
 ### Part 1: rules, guest access, computation, API (branch `feat/m10-rewind`)
@@ -153,6 +154,7 @@ Rules the owner added on 2026-12-26 (they are in the ADRs):
 - [x] 37. The bench's numbers in ADR-0013; usage, SECURITY, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
 - [x] 37a. Only periods that are over, a year from 25 December as a preview. `TestAvailable`, `TestNewest`, `TestPreviousSpan`, `TestThePreviewChangesFromDayToDay`
       (without new listens), `TestARunningPeriodIsEmpty`, `TestRunningPeriodsAreNotOffered`.
+- [x] 37b. The running period of each kind as upcoming, with the day it opens. `TestUpcoming`, `TestUpcomingPeriods`: the admin, a guest, a kind that is off, never data.
 - [ ] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
       `make e2e-browsers`, the PR "M10 Rewind (part 1)", the handoff on the issue.
 
@@ -161,8 +163,8 @@ Rules the owner added on 2026-12-26 (they are in the ADRs):
 - [ ] 39. These slices, checked against what part 1 became.
 - [ ] 40. Addresses, labels, stepping and switching kinds. `periods.test.ts`: 2025-W01, 2026-W01 and 2026-W53 to their month and year.
 - [ ] 41. Route, navigation item and icon, only with a Rewind period to show. `Nav.test.tsx`.
-- [ ] 42. The header: kinds and stepper; sticky on phones, no swipe. `RewindHeader.test.tsx`.
-- [ ] 43. The picker's years, with empty ones dimmed but selectable. `PeriodPicker.test.tsx`: keyboard and focus too.
+- [ ] 42. The header: kinds and stepper; sticky on phones, no swipe. The stepper's last entry is the upcoming period, marked. `RewindHeader.test.tsx`.
+- [ ] 43. The picker's years, with empty ones dimmed but selectable, and the upcoming one last, marked (so in 44 and 45). `PeriodPicker.test.tsx`: keyboard and focus too.
 - [ ] 44. The picker's months. Same test file.
 - [ ] 45. The picker's weeks. Same test file.
 - [ ] 46. The packing function. `pack.test.ts`: main first, no holes, the same result every time, in 4, 2 and 1 columns.
@@ -176,9 +178,10 @@ Rules the owner added on 2026-12-26 (they are in the ADRs):
 - [ ] 54. Top days, on repeat, session, binge.
 - [ ] 55. Deep dives, loyal favourites, duo, diversity.
 - [ ] 56. The milestone cards and bookends.
-- [ ] 57. Empty and refused states, with links to the nearest periods that have listens. A test per state.
+- [ ] 57. Empty and refused states, with links to the nearest periods that have listens; an upcoming period says when it opens ("This week's Rewind is available on Monday,
+      4 January", "December's Rewind is available on 1 January", "Your 2027 Rewind opens on 25 December"). A test per state.
 - [ ] 58. ← and →. Test: nothing happens in a field, a menu or a dialog.
-- [ ] 59. The heatmap opens the week or the month. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access.
+- [ ] 59. The heatmap opens the week or the month, if it is available already. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
 - [ ] 60. The staggered entrance. Test: none with reduced motion.
 - [ ] 61. `rewind.spec.ts`: admin and guest, axe, desktop and phones of 390, 360 and 320 px, skeleton against loaded size, three browsers.
 - [ ] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.

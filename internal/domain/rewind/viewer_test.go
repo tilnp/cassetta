@@ -34,6 +34,29 @@ func TestViewerMay(t *testing.T) {
 	}
 }
 
+// A running week, month and year is upcoming, with the day it opens; a year not from its preview on, and all time never.
+func TestUpcoming(t *testing.T) {
+	for _, c := range []struct{ today, want string }{
+		{"2026-06-15", "[all-time year 2026 2026-12-25 month 2026-06 2026-07-01 week 2026-W25 2026-06-22]"}, // a Monday
+		{"2026-06-14", "[all-time year 2026 2026-12-25 month 2026-06 2026-07-01 week 2026-W24 2026-06-15]"},
+		{"2026-12-24", "[all-time year 2026 2026-12-25 month 2026-12 2027-01-01 week 2026-W52 2026-12-28]"},
+		{"2026-12-25", "[all-time year month 2026-12 2027-01-01 week 2026-W52 2026-12-28]"},
+		{"2027-01-01", "[all-time year 2027 2027-12-25 month 2027-01 2027-02-01 week 2026-W53 2027-01-04]"},
+	} {
+		var got []string
+		for _, o := range (rewind.Viewer{Admin: true, Today: day(t, c.today)}).Offers([]int64{day(t, c.today)}) {
+			s := string(o.Kind)
+			if u := o.Upcoming; u != nil {
+				s += " " + u.String() + " " + timeframe.Date(u.AvailableFrom())
+			}
+			got = append(got, s)
+		}
+		if fmt.Sprint(got) != c.want {
+			t.Errorf("on %s: %v, want %s", c.today, got, c.want)
+		}
+	}
+}
+
 func TestOpenings(t *testing.T) {
 	today := day(t, "2026-12-25")
 	for _, c := range []struct {

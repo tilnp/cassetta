@@ -203,7 +203,7 @@ period: totals and how they changed, top lists, discoveries, comebacks, mileston
 the periods you may open and which of them have listens.
 
 A week and a month are there once they are over. A year is there from 25 December, as a preview up to today (`preview` and `until` say so) that changes every day; from 1 January
-it is final.
+it is final. `upcoming` names the one that is still running, with the day it opens.
 
 ```bash
 curl 'https://cassetta.example.org/api/rewind/2025'
