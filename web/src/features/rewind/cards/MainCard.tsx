@@ -23,6 +23,8 @@ const SMALL = "text-xl font-semibold tracking-tight @md:text-2xl";
 export function MainCard({ main }: { main: Main }) {
   const { change } = main;
   const against = change && parsePeriod(change.with);
+  const compared =
+    against && `Compared with ${change.sameDays ? "the same days of " : ""}${periodTitle(against)}`;
 
   const stat = (key: Counted, label: string, figure: ReactNode, large = false) => {
     const percent = change?.[key] ?? null;
@@ -61,10 +63,9 @@ export function MainCard({ main }: { main: Main }) {
           {stat("releases", main.releases === 1 ? "Album" : "Albums", formatCount(main.releases))}
           {stat("tracks", main.tracks === 1 ? "Track" : "Tracks", formatCount(main.tracks))}
         </dl>
-        {change && against && (
-          <p className="text-muted truncate text-[0.8125rem]">
-            Compared with {change.sameDays ? "the same days of " : ""}
-            {periodTitle(against)}
+        {compared && (
+          <p className="text-muted truncate text-[0.8125rem]" title={compared}>
+            {compared}
           </p>
         )}
       </div>

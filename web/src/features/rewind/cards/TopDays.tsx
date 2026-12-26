@@ -28,7 +28,9 @@ export function TopDays({ topDays, room }: { topDays: Schemas["RewindTopDays"]; 
           <div className="flex min-w-0 flex-1 flex-col justify-center">
             <p className="text-2xl leading-8 font-semibold tracking-tight">{length}</p>
             <p className="text-sm font-medium">Longest streak</p>
-            <p className="text-muted truncate text-[0.8125rem]">{dates}</p>
+            <p className="text-muted truncate text-[0.8125rem]" title={dates ?? undefined}>
+              {dates}
+            </p>
           </div>
         ) : (
           <p className="border-border flex justify-between gap-3 border-t pt-1.5 text-sm leading-6">

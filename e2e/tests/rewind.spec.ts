@@ -206,6 +206,16 @@ for (const [width, height, columns] of [
             const shortened = around.some(
               (c) => c.textOverflow === "ellipsis" || !["none", ""].includes(c.webkitLineClamp),
             );
+            // What is shortened is whole in its title, which a desktop shows (docs/design.md, Long names); a date never is.
+            const line = el.closest<HTMLElement>(".truncate, [class*=line-clamp]");
+            if (
+              line &&
+              (line.scrollWidth > line.clientWidth || line.scrollHeight > line.clientHeight + 1)
+            ) {
+              const said = (line.textContent ?? "").slice(0, 40);
+              if (!line.closest("[title]")) problems.push(`${id}: "${said}" has no title`);
+              if (line.closest("[data-whole]")) problems.push(`${id}: "${said}" is cut`);
+            }
             // A name in a list keeps room to be told by.
             if (id.startsWith("top") && el.matches("li [title]") && el.clientWidth < 80)
               problems.push(`${id}: ${String(el.clientWidth)} px for "${el.textContent ?? ""}"`);
