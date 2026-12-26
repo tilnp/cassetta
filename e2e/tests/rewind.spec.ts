@@ -217,6 +217,15 @@ for (const [width, height, columns] of [
               problems.push(`${id}: "${(el.textContent ?? "").slice(0, 40)}" is cut`);
           }
         }
+        const covers = [...grid.querySelectorAll("[data-card=loyal] li")].map((li) => {
+          const r = (li.firstElementChild ?? li).getBoundingClientRect();
+          return [r.left, r.right] as const;
+        });
+        covers.forEach(([left], i) => {
+          const before = covers[i - 1]?.[1] ?? -Infinity;
+          if (left - before < 11)
+            problems.push(`loyal: ${String(left - before)} px between covers`);
+        });
         const rows = Math.round((box.height + gap) / (row + gap));
         return {
           columns: tracks,

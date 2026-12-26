@@ -74,9 +74,9 @@ describe("the top days", () => {
   const card = () => screen.getByRole("region", { name: "Top days" });
 
   it.each([
-    ["flat", { width: 2, height: 1, wide: true }],
-    ["on a phone", { width: 2, height: 1, wide: false }],
-    ["small", { width: 1, height: 1, wide: false }],
+    ["flat", { width: 2, height: 1, wide: true, inner: 34.875 }],
+    ["on a phone", { width: 2, height: 1, wide: false, inner: 20 }],
+    ["small", { width: 1, height: 1, wide: false, inner: 14 }],
   ])("%s: the days and the longest streak", (_, room) => {
     render(<TopDays topDays={topDays} room={room} />);
     expect(within(card()).getAllByRole("listitem").map(said)).toEqual([

@@ -14,12 +14,12 @@ const releases: Schemas["RewindRelease"][] = Array.from({ length: 18 }, (_, i) =
 }));
 
 const ROOMS: [string, Room][] = [
-  ["large", { width: 2, height: 2, wide: true }],
-  ["large on a phone", { width: 2, height: 2, wide: false }],
-  ["flat", { width: 2, height: 1, wide: true }],
-  ["flat on a phone", { width: 2, height: 1, wide: false }],
-  ["one column", { width: 1, height: 2, wide: false }],
-  ["a whole row", { width: 4, height: 2, wide: true }],
+  ["large", { width: 2, height: 2, wide: true, inner: 34.875 }],
+  ["large on a phone", { width: 2, height: 2, wide: false, inner: 20 }],
+  ["flat", { width: 2, height: 1, wide: true, inner: 34.875 }],
+  ["flat on a phone", { width: 2, height: 1, wide: false, inner: 20 }],
+  ["one column", { width: 1, height: 2, wide: false, inner: 14 }],
+  ["a whole row", { width: 4, height: 2, wide: true, inner: 71.5 }],
 ];
 
 describe.each(ROOMS)("the cover wall, %s", (_, room) => {

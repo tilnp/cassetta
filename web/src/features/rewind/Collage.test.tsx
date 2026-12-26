@@ -28,8 +28,8 @@ describe("Collage", () => {
     const regions = screen.getAllByRole("region");
     expect(regions).toHaveLength(3);
     expect(regions[0]).toHaveAccessibleName("Main");
-    expect(rooms["Main"]).toEqual({ width: 2, height: 2, wide: true });
-    expect(rooms["Duo"]).toEqual({ width: 2, height: 1, wide: true });
+    expect(rooms["Main"]).toEqual({ width: 2, height: 2, wide: true, inner: 34.875 });
+    expect(rooms["Duo"]).toEqual({ width: 2, height: 1, wide: true, inner: 34.875 });
   });
 });
 

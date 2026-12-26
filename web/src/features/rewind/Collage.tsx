@@ -11,17 +11,19 @@ import {
 import { Skeleton } from "../../components/ui";
 import { CARDS, pack, type CardId, type Columns, type Tile } from "./pack";
 
-// Room is what a card gets: its size in columns and rows, and whether it is wide (28 rem or more), so it can set its parts side
-// by side.
+// Room is what a card gets: its size in columns and rows, whether it is wide (28 rem or more), so it can set its parts side by
+// side, and how many rem wide what is in it can be.
 export interface Room {
   width: number;
   height: number;
   wide: boolean;
+  inner: number;
 }
 
 export type Cards = Partial<Record<CardId, ((room: Room) => ReactNode) | undefined>>;
 
 const GAP = 1; // rem, the space between cards
+const FRAME = 2.125; // rem, a card's padding and border, both sides (RewindCard)
 
 // layoutFor is the collage's columns for its width in rem (docs/design.md, Rewind) and how wide one is: 4 from 56 rem, 2 on
 // tablets and phones, 1 where the window is narrower than about 340 px.
@@ -79,21 +81,25 @@ function Grid({
       data-entrance={entrance || undefined}
       className={`grid auto-rows-[11rem] grid-flow-row-dense gap-4 ${COLUMNS[columns]}`}
     >
-      {tiles.map((t, i) => (
-        <div
-          key={t.id}
-          data-card={t.id}
-          data-geometry={t.id === "main" ? "rewind-main" : undefined}
-          style={entrance ? { animationDelay: `${String(i * STAGGER)}ms` } : undefined}
-          className={`min-w-0 ${WIDTH[t.width] ?? ""} ${HEIGHT[t.height] ?? ""}`}
-        >
-          {children(t, {
-            width: t.width,
-            height: t.height,
-            wide: t.width * column + (t.width - 1) * GAP >= 28,
-          })}
-        </div>
-      ))}
+      {tiles.map((t, i) => {
+        const across = t.width * column + (t.width - 1) * GAP;
+        return (
+          <div
+            key={t.id}
+            data-card={t.id}
+            data-geometry={t.id === "main" ? "rewind-main" : undefined}
+            style={entrance ? { animationDelay: `${String(i * STAGGER)}ms` } : undefined}
+            className={`min-w-0 ${WIDTH[t.width] ?? ""} ${HEIGHT[t.height] ?? ""}`}
+          >
+            {children(t, {
+              width: t.width,
+              height: t.height,
+              wide: across >= 28,
+              inner: across - FRAME,
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }
