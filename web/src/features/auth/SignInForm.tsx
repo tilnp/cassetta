@@ -30,14 +30,16 @@ function failureText(error: unknown): string {
 
 // SignInForm is the admin's sign-in (docs/design.md, Sign in): on /login and on Settings › Sign in. On success it goes
 // to next (a path of this app, safeNext), or to setup while setup isn't done. The caller owns the login mutation, so
-// it can tell a fresh sign-in from an admin who was already signed in.
+// it can tell a fresh sign-in from an admin who was already signed in; onSubmit tells it when one starts.
 export function SignInForm({
   login,
   next,
+  onSubmit,
   className = "",
 }: {
   login: ReturnType<typeof useLogin>;
   next: string;
+  onSubmit?: () => void;
   className?: string;
 }) {
   const api = useApi();
@@ -49,6 +51,7 @@ export function SignInForm({
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    onSubmit?.();
     login.mutate(password, {
       onSuccess: () => {
         // Setup comes first: Settings stays open before it (to sign out), so the gate alone wouldn't lead there. If

@@ -1,3 +1,4 @@
+import { notifyManager } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -442,6 +443,30 @@ describe("SettingsPage for a guest", () => {
     });
     const index = screen.getByRole("navigation", { name: "Settings sections" });
     expect(within(index).getByRole("link", { name: "Account" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  // The form's navigation doesn't wait for the page to render the sign-in: on a busy machine it can come first.
+  it("leads the admin on when the form was faster than the page", async () => {
+    server.use(
+      http.post("/api/session", () => {
+        useSession("admin");
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    useSettings();
+    useSyncs();
+    renderWithAddress(signInTo("/settings/sign-in"));
+    await screen.findByLabelText("Password");
+    notifyManager.setScheduler((tell) => setTimeout(tell, 200)); // the page hears of every answer later
+    try {
+      await typePassword();
+      await waitFor(() => {
+        expect(address().textContent).toBe("/settings/appearance");
+      });
+    } finally {
+      notifyManager.setScheduler((tell) => setTimeout(tell, 0));
+    }
     expect(screen.queryByLabelText("Password")).toBeNull();
   });
 
