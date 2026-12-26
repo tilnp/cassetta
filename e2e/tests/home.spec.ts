@@ -1729,6 +1729,32 @@ for (const viewport of [
   });
 }
 
+// The line under the heatmap is one or two lines tall by the card's width alone: the longest streak must fit where it is one.
+for (const width of [336, 360, 376, 390, 400]) {
+  test(
+    `the heatmap's skeleton is as tall with a long streak at ${String(width)} px`,
+    LAYOUT,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await signIn(page);
+      await page.route(/\/api\/stats\/streaks/, async (route) => {
+        const response = await route.fetch();
+        const streak = { days: 1234, first: "2023-01-01", last: "2026-05-18" };
+        await route.fulfill({ response, json: { ...(await response.json()), current: streak } });
+      });
+      const got = await skeletonGeometry(
+        page,
+        "/?timeframe=all-time",
+        /\/stats\/heatmap/,
+        async () => {
+          await expect(page.getByText("Current streak · 1,234 days")).toBeVisible();
+        },
+      );
+      expect(got.ready["heatmap"]?.height).toBeCloseTo(got.loading["heatmap"]?.height ?? NaN, 0);
+    },
+  );
+}
+
 // The system font decides how wide a label is: with a wide one, a figure's block must not push its label onto a line of
 // its own where the loaded figure doesn't. WCAG 1.4.12's letter spacing stands in for such a font on every machine (an
 // adopted style sheet, which the CSP allows).

@@ -189,23 +189,24 @@ function daysText(n: number): string {
   return `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
 }
 
-// FOOTER is the space under the grid, the skeleton's too: one line, two on the narrowest phones.
-const FOOTER = "mt-2 min-h-4 @max-[18rem]:min-h-9";
+// FOOTER is the space under the grid, the skeleton's too: one line, two on phones under 390 px, where a
+// long streak and the legend have no room beside each other.
+const FOOTER = "mt-2 min-h-4 @max-[20.25rem]:min-h-9";
 
 // Footer is the line under the grid, aligned with its block: the current streak left (empty while unknown, so it
-// keeps its place), the legend right. Below 18 rem the legend always goes under it, whatever the streak, so
-// the skeleton knows the height. w-0 min-w-full: as wide as the block, never widening it.
+// keeps its place), the legend right. Below 20.25 rem the legend always goes under it, whatever the streak,
+// so the skeleton knows the height. w-0 min-w-full: as wide as the block, never widening it.
 function Footer({ current }: { current?: Schemas["Streak"] | null | undefined }) {
   return (
     <div
-      className={`text-muted ${FOOTER} flex w-0 min-w-full flex-wrap items-center gap-x-4 gap-y-1 text-[0.75rem] leading-4 whitespace-nowrap`}
+      className={`text-muted ${FOOTER} flex w-0 min-w-full flex-wrap items-center gap-x-3 gap-y-1 text-[0.75rem] leading-4 whitespace-nowrap`}
     >
       <span data-current-streak className="min-h-4">
         {current !== undefined && `Current streak · ${daysText(current?.days ?? 0)}`}
       </span>
       <span
         aria-hidden="true"
-        className="ml-auto flex items-center justify-end gap-1 @max-[18rem]:w-full"
+        className="ml-auto flex items-center justify-end gap-1 @max-[20.25rem]:w-full"
       >
         <span className="mr-1">Less</span>
         {LEVEL_CLASS.map((c) => (

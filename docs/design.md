@@ -541,7 +541,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
   sideways scroll; the block of weekday labels and grid is centred in the card, so the margins left and right of it
   are equal. Weekday labels on every second row: Mon, Wed, Fri, Sun. No month labels (the tooltip names the day).
   Under the grid, aligned with its edges: the current streak bottom left ("Current streak · 3 days"), the legend
-  bottom right ("Less", five cells, "More"), or under the streak where the card has less than 18 rem for them (a 320 px phone). One tab stop; arrow keys move a focused day (Home/End: the week's first
+  bottom right ("Less", five cells, "More"), or under the streak where the card has less than 20.25 rem for them (phones under 390 px). One tab stop; arrow keys move a focused day (Home/End: the week's first
   and last), whose date and plays show in a tooltip and are announced. Cell colour is never the only cue: the
   tooltip and the announcement carry the number. Its skeleton is the card with a block the grid's size.
   - **The tooltip** (owner, 2026-12-15, review 7; as in the reference): shown for the hovered square (a mouse), the
