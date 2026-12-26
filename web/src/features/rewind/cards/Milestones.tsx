@@ -20,10 +20,15 @@ function Timeline({ reached }: { reached: Reached[] }) {
   return (
     <ol className="flex flex-col gap-1">
       {reached.map((m) => (
-        <li key={m.figure} className="flex h-9 flex-col justify-center">
-          <span className="flex justify-between gap-3 leading-[1.125rem]">
-            <span className="truncate text-sm font-medium">{m.figure}</span>
-            <span className="shrink-0 text-[0.8125rem]">{m.date}</span>
+        <li key={m.figure} className="flex min-h-9 flex-col justify-center">
+          {/* The date goes under the figure where both have no room on one line. */}
+          <span className="flex flex-wrap justify-between gap-x-3 leading-[1.125rem]">
+            <span data-whole className="truncate text-sm font-medium">
+              {m.figure}
+            </span>
+            <span data-whole className="shrink-0 text-[0.8125rem]">
+              {m.date}
+            </span>
           </span>
           {m.track && (
             <span className="text-muted truncate text-xs" title={m.track}>
@@ -80,15 +85,12 @@ export function Milestones({
   );
 }
 
-// said is what a row adds to a name: whose it is, and when, as far as the viewer may know.
-const said = (...parts: (string | null)[]) => parts.filter(Boolean).join(" · ");
-
 export function ArtistMilestones({ reached }: { reached: Schemas["RewindArtistMilestone"][] }) {
   return (
     <RewindCard title="Artist milestones">
       <Lines>
         {reached.map((m) => (
-          <Line key={m.artist.id} of={m.artist} sub={dateText(m.date)} value={plays(m.plays)} />
+          <Line key={m.artist.id} of={m.artist} date={dateText(m.date)} value={plays(m.plays)} />
         ))}
       </Lines>
     </RewindCard>
@@ -103,7 +105,8 @@ export function AlbumMilestones({ reached }: { reached: Schemas["RewindReleaseMi
           <Line
             key={m.release.id}
             of={m.release}
-            sub={said(dateText(m.date), m.release.artist.name)}
+            date={dateText(m.date)}
+            sub={m.release.artist.name}
             value={plays(m.plays)}
           />
         ))}
@@ -120,7 +123,8 @@ export function TrackMilestones({ reached }: { reached: Schemas["RewindTrackMile
           <Line
             key={m.track.id}
             of={m.track}
-            sub={said(dateText(m.date), creditOf(m.track))}
+            date={dateText(m.date)}
+            sub={creditOf(m.track)}
             value={plays(m.plays)}
           />
         ))}

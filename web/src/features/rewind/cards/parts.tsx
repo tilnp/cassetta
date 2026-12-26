@@ -28,40 +28,61 @@ export function Lines({ children }: { children: ReactNode }) {
   );
 }
 
-// Line is one row: a small cover, a name over what is said of it, and a figure at the end.
+// Line is one row: a small cover, a name over what is said of it, and a figure at the end. With a date the figure is beside the name
+// alone and in the narrowest cards the cover isn't there, so the date is never cut.
 export function Line({
   of,
+  date,
   sub,
   value,
   rank,
 }: {
   of: Pictured;
+  date?: string | null;
   sub?: string | null | undefined;
   value?: ReactNode;
   rank?: number;
 }) {
   const updatedAt = useContext(UpdatedAt);
   return (
-    <li className="flex h-[var(--line,2.25rem)] min-w-0 items-center gap-2.5">
-      {rank !== undefined && (
-        <span
-          className={`w-3.5 shrink-0 text-right text-xs font-medium ${rank === 1 ? "text-accent" : "text-muted"}`}
-        >
-          {rank}
-        </span>
-      )}
-      <Cover row={of} updatedAt={updatedAt} />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm leading-[1.125rem] font-medium" title={of.name}>
-          {of.name}
-        </span>
-        {sub && (
-          <span className="text-muted truncate text-xs" title={sub}>
-            {sub}
+    <li className="@container min-w-0">
+      <div className="flex h-[var(--line,2.25rem)] items-center gap-2.5">
+        {rank !== undefined && (
+          <span
+            className={`w-3.5 shrink-0 text-right text-xs font-medium ${rank === 1 ? "text-accent" : "text-muted"}`}
+          >
+            {rank}
           </span>
         )}
-      </span>
-      {value && <span className="shrink-0 text-[0.8125rem]">{value}</span>}
+        <span className={date ? "hidden @[14rem]:block" : "contents"}>
+          <Cover row={of} updatedAt={updatedAt} />
+        </span>
+        <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-2.5">
+          <span className="truncate text-sm leading-[1.125rem] font-medium" title={of.name}>
+            {of.name}
+          </span>
+          {(date ?? sub) && (
+            <span
+              className={`text-muted row-start-2 flex text-xs ${date ? "col-span-2" : ""}`}
+              title={[date, sub].filter(Boolean).join(" · ")}
+            >
+              {date && (
+                <span data-whole className="max-w-full shrink-0 truncate">
+                  {date}
+                </span>
+              )}
+              {sub && <span className="truncate whitespace-pre">{date ? ` · ${sub}` : sub}</span>}
+            </span>
+          )}
+          {value && (
+            <span
+              className={`col-start-2 row-start-1 text-[0.8125rem] ${date ? "leading-[1.125rem]" : "row-span-2 self-center"}`}
+            >
+              {value}
+            </span>
+          )}
+        </span>
+      </div>
     </li>
   );
 }
