@@ -176,7 +176,7 @@ the offer's upcoming one.
 - [x] 47. The collage, its skeleton and the card frame; a preview says up to which day it runs. A test per view state.
 - [x] 48. Main card. Slices 48 to 56: a test at every size the card declares.
 - [x] 49. Top artists, albums and tracks.
-- [ ] 50. Cover wall.
+- [x] 50. Cover wall.
 - [ ] 51. The bar chart and the breakdown.
 - [ ] 52. Clock and weekdays.
 - [ ] 53. Discoveries, comebacks, climbers.
