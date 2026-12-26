@@ -27,15 +27,15 @@ function given<T>(data: T | undefined, card: (data: T, room: Room) => ReactNode)
 }
 
 // cardsOf are the cards of an answer (GET /api/rewind/{period}): one the server left out, for want of data or because it isn't
-// for this viewer, isn't there (ADR-0033, ADR-0034).
-export function cardsOf(r: Schemas["Rewind"]): Cards {
+// for this viewer, isn't there (ADR-0033, ADR-0034). today is the viewer's, null while unknown.
+export function cardsOf(r: Schemas["Rewind"], today: string | null): Cards {
   return {
     main: () => <MainCard main={r.main} />,
     topArtists: given(r.topArtists, (d, room) => <TopCard {...artistsOf(d)} room={room} />),
     topReleases: given(r.topReleases, (d, room) => <TopCard {...albumsOf(d)} room={room} />),
     topTracks: given(r.topTracks, (d, room) => <TopCard {...tracksOf(d)} room={room} />),
     coverWall: given(r.coverWall, (d, room) => <CoverWall releases={d} room={room} />),
-    breakdown: given(r.breakdown, (d) => <Breakdown breakdown={d} />),
+    breakdown: given(r.breakdown, (d) => <Breakdown breakdown={d} today={today} />),
     clock: given(r.clock, (d) => <Clock clock={d} />),
     weekdays: given(r.weekdays, (d) => <Weekdays weekdays={d} />),
     discoveries: given(r.discoveries, (d, room) => <Discoveries discoveries={d} room={room} />),

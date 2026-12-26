@@ -36,10 +36,12 @@ function Content({
   period,
   periods,
   rewind,
+  today,
 }: {
   period: Period;
   periods: ReturnType<typeof useRewindPeriods>;
   rewind: ReturnType<typeof useRewind>;
+  today: string | null;
 }) {
   const admin = useIsAdmin();
   if (periods.isLoadingError) {
@@ -65,7 +67,7 @@ function Content({
       {(data) => (
         <UpdatedAt value={rewind.dataUpdatedAt}>
           {/* Another period's cards come in anew; the same period's stay when it is read again. */}
-          <Collage key={period.address} cards={cardsOf(data)} />
+          <Collage key={period.address} cards={cardsOf(data, today)} />
         </UpdatedAt>
       )}
     </QueryView>
@@ -95,7 +97,12 @@ function Rewind({ period }: { period: Period }) {
         />
       }
     >
-      <Content period={period} periods={periods} rewind={rewind} />
+      <Content
+        period={period}
+        periods={periods}
+        rewind={rewind}
+        today={viewer.data?.today ?? null}
+      />
     </Page>
   );
 }

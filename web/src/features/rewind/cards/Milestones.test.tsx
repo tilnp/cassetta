@@ -37,8 +37,8 @@ describe("your milestones", () => {
   ])("%s: every one, the latest first, reachable by keyboard", (_, room) => {
     render(<Milestones milestones={milestones} room={room} />);
     expect(items("Your milestones")).toEqual([
-      "50,000 plays1 May 2025Otherside, Someone",
-      "25,000 plays1 May 2024Otherside, Someone",
+      "50,000 plays1 May 2025Otherside · Someone",
+      "25,000 plays1 May 2024Otherside · Someone",
       "100,000 minutesWeek 11, 2025",
     ]);
     expect(screen.getByRole("group", { name: "Plays and listening time" })).toHaveAttribute(
