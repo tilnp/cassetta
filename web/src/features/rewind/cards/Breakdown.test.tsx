@@ -108,8 +108,9 @@ describe("the breakdown", () => {
     expect(ticks()).toEqual(["1", "8", "15", "22", "29"]);
   });
 
-  it("names at most eight of many years", () => {
-    const bars = Array.from({ length: 21 }, (_, i) => bar(String(2005 + i), i + 1));
+  // Of 12 years each has 21 px on the narrowest phone, a name 25 (rewind.spec.ts).
+  it.each([12, 21])("names at most eight of %s years", (n) => {
+    const bars = Array.from({ length: n }, (_, i) => bar(String(2005 + i), i + 1));
     render(<Breakdown breakdown={{ by: "year", bars }} today="2026-01-01" />);
     // A label inside an option would have to be in its name too (axe: label-content-name-mismatch).
     for (const option of screen.getAllByRole("option")) expect(option.textContent).toBe("");

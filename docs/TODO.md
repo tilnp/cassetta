@@ -209,7 +209,7 @@ the offer's upcoming one.
 - [ ] 63h. Loyal favourites shows as many covers as fit. `Favourites.test.tsx`, `rewind.spec.ts`.
 - [ ] 63i. A shortened line has its full text in its `title`. `rewind.spec.ts`.
 - [x] 63j. A click on a bar keeps the focus on the chart. `Breakdown.test.tsx`.
-- [ ] 63k. The names of 9 to 12 years don't touch on a phone. `Breakdown.test.tsx`.
+- [x] 63k. The names of 9 to 12 years don't touch on a phone. `Breakdown.test.tsx`.
 - [ ] 63l. Loyal favourites says how many there are, more than ten too: `count` in the API. `TestLoyalFavouritesOfManyEquals`, `Favourites.test.tsx`.
 - [ ] 63m. Cards that change places don't come in again. `Collage.test.tsx`, `rewind.spec.ts`.
 - [ ] 63n. "over 99%", not "100%", while something else was played. `dates.test.ts`.
