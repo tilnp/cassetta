@@ -142,8 +142,8 @@ function tipPlays(n: number): string {
 const TIP_GAP = 6; // between the square and the tooltip
 const TIP_MARGIN = 8; // the least room between the tooltip and the window's edge
 
-// Tip is a day's tooltip (docs/design.md, Heatmap; as in the reference): in the page's body and fixed, so no card
-// clips it; over its square (above it, below only without room there), centred on it but kept inside the window;
+// Tip is a day's tooltip (docs/design.md, Heatmap; as in the reference): in the page's body, or in the modal around the heatmap
+// (which covers the body), and fixed, so no card clips it; over its square (above it, below only without room there), centred on it but kept inside the window;
 // placed again on scroll and resize. Two lines: the date without its weekday, the plays. It ignores the pointer;
 // the square's accessible name carries the same and the weekday.
 function Tip({ day, anchorId }: { day: Day; anchorId: string }) {
@@ -181,7 +181,7 @@ function Tip({ day, anchorId }: { day: Day; anchorId: string }) {
       <div className="font-semibold">{formatDay(day.date)}</div>
       <div>{tipPlays(day.plays)}</div>
     </div>,
-    document.body,
+    document.getElementById(anchorId)?.closest("dialog") ?? document.body,
   );
 }
 
