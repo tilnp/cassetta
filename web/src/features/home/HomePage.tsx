@@ -103,7 +103,7 @@ function daysOpen(rewind: Schemas["Viewer"]["rewind"]): string | undefined {
   if (!week && !month) return undefined;
   const either = week && week.from !== null && month;
   const what = either ? "week or month" : week ? "week" : "month";
-  return `Click a day to open its ${what} in Rewind, once that ${either ? "is" : `${what} is`} over. On a touch screen, tap the day twice.`;
+  return `Click a day to open its ${what} in Rewind. On a touch screen, tap the day twice.`;
 }
 
 function Activity({
