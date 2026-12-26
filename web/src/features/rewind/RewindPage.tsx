@@ -64,7 +64,8 @@ function Content({
     <QueryView query={rewind} label="Rewind" skeleton={<CollageSkeleton />}>
       {(data) => (
         <UpdatedAt value={rewind.dataUpdatedAt}>
-          <Collage cards={cardsOf(data)} />
+          {/* Another period's cards come in anew; the same period's stay when it is read again. */}
+          <Collage key={period.address} cards={cardsOf(data)} />
         </UpdatedAt>
       )}
     </QueryView>

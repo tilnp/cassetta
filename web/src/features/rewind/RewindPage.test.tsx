@@ -125,6 +125,28 @@ describe("a period", () => {
   });
 });
 
+describe("the cards' entrance", () => {
+  const main = () => document.querySelector("[data-entrance] > [data-card='main']");
+
+  it("comes again with another period, not when the same one is read again", async () => {
+    const { client } = open("/rewind/2025");
+    await waitFor(() => {
+      expect(main()).toBeInTheDocument();
+    });
+    const first = main();
+    useRewind({ main: { ...rewind().main, plays: 4321 } });
+    await client.refetchQueries({ queryKey: ["stats", "rewind", "period"] });
+    expect(await screen.findByText("4,321")).toBeInTheDocument();
+    expect(main()).toBe(first);
+    await userEvent.keyboard("{ArrowLeft}");
+    await waitFor(() => {
+      expect(address()).toBe("/rewind/2024");
+      expect(main()).toBeInTheDocument();
+    });
+    expect(main()).not.toBe(first);
+  });
+});
+
 describe("a period without cards", () => {
   const links = () =>
     within(screen.getByRole("main"))

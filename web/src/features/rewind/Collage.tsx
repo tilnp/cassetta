@@ -56,11 +56,15 @@ const COLUMNS: Record<Columns, string> = { 4: "grid-cols-4", 2: "grid-cols-2", 1
 const WIDTH: Record<number, string> = { 1: "col-span-1", 2: "col-span-2", 4: "col-span-4" };
 const HEIGHT: Record<number, string> = { 1: "row-span-1", 2: "row-span-2" };
 
+const STAGGER = 30; // ms between two cards' entrances
+
 function Grid({
   ids,
+  entrance = false,
   children,
 }: {
   ids: readonly CardId[];
+  entrance?: boolean;
   children: (tile: Tile, room: Room) => ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -72,13 +76,15 @@ function Grid({
     <div
       ref={ref}
       data-collage={columns}
+      data-entrance={entrance || undefined}
       className={`grid auto-rows-[11rem] grid-flow-row-dense gap-4 ${COLUMNS[columns]}`}
     >
-      {tiles.map((t) => (
+      {tiles.map((t, i) => (
         <div
           key={t.id}
           data-card={t.id}
           data-geometry={t.id === "main" ? "rewind-main" : undefined}
+          style={entrance ? { animationDelay: `${String(i * STAGGER)}ms` } : undefined}
           className={`min-w-0 ${WIDTH[t.width] ?? ""} ${HEIGHT[t.height] ?? ""}`}
         >
           {children(t, {
@@ -95,7 +101,9 @@ function Grid({
 // Collage lays the cards out without holes (pack), each at the size it gets; one that is absent leaves none.
 export function Collage({ cards }: { cards: Cards }) {
   return (
-    <Grid ids={CARDS.filter((id) => cards[id])}>{(tile, room) => cards[tile.id]?.(room)}</Grid>
+    <Grid ids={CARDS.filter((id) => cards[id])} entrance>
+      {(tile, room) => cards[tile.id]?.(room)}
+    </Grid>
   );
 }
 

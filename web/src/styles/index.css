@@ -146,7 +146,7 @@ dialog::backdrop {
 }
 
 /* A modal comes in with a 180 ms fade and 8 px rise (docs/design.md, Motion); reduced motion makes it instant. */
-@keyframes modal-in {
+@keyframes rise-in {
   from {
     opacity: 0;
     transform: translateY(8px);
@@ -154,5 +154,13 @@ dialog::backdrop {
 }
 
 dialog[open] {
-  animation: modal-in 180ms ease-out;
+  animation: rise-in 180ms ease-out;
+}
+
+/* Rewind's cards come in one after another (docs/design.md, Rewind), each at the delay its place gives it (Collage.tsx);
+   under reduced motion all are there at once, so there is no animation whose delay could hide one. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-entrance] > * {
+    animation: rise-in 180ms ease-out backwards;
+  }
 }
