@@ -187,7 +187,7 @@ the offer's upcoming one.
       4 January", "December's Rewind is available on 1 January", "Your 2027 Rewind opens on 25 December"). A test per state.
 - [x] 58. ← and →. Test: nothing happens in a field, a menu or a dialog.
 - [x] 59. The heatmap opens the week or the month, if it is available already. `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
-- [ ] 60. The staggered entrance. Test: none with reduced motion.
+- [x] 60. The staggered entrance. Test: none with reduced motion.
 - [ ] 61. `rewind.spec.ts`: admin and guest, axe, desktop and phones of 390, 360 and 320 px, skeleton against loaded size, three browsers.
 - [ ] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.
 - [ ] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)", the handoff.
