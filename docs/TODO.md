@@ -164,7 +164,7 @@ Every slice is in `web/src/features/rewind` unless it names another place. A per
 the offer's upcoming one.
 
 - [x] 39. These slices, checked against what part 1 became: periods that are over, the preview, upcoming periods. Test: `TestDocLinksResolve`.
-- [ ] 40. Addresses, labels, stepping and switching kinds, always to a period the viewer may open. `periods.test.ts`: 2025-W01, 2026-W01 and 2026-W53 to their month and year; a year's
+- [x] 40. Addresses, labels, stepping and switching kinds, always to a period the viewer may open. `periods.test.ts`: 2025-W01, 2026-W01 and 2026-W53 to their month and year; a year's
       preview to its newest month that is over; the landing.
 - [ ] 41. Route, navigation item and icon, only with a kind of Rewind to open; `/rewind` leads to the landing period. A change of what the viewer may open drops the cached Rewinds.
       `Nav.test.tsx`, `RewindPage.test.tsx`, `viewer.test.tsx`.

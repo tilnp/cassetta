@@ -43,7 +43,7 @@ export type Timeframe =
 export type CustomRange = Extract<Timeframe, { kind: "custom" }>;
 
 // Dates are local days of the configured zone as "YYYY-MM-DD", read as UTC midnights.
-function utc(date: string): Date {
+export function utc(date: string): Date {
   return new Date(`${date}T00:00:00Z`);
 }
 
@@ -51,7 +51,7 @@ function pad(n: number, width = 2): string {
   return String(n).padStart(width, "0");
 }
 
-function dateOf(d: Date): string {
+export function dateOf(d: Date): string {
   return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
@@ -118,7 +118,7 @@ export function parseTimeframe(params: URLSearchParams, viewer: Viewer): Timefra
   return make(kind, viewer.today); // a rolling kind or all time: no parameters
 }
 
-const MONTHS = [
+export const MONTHS = [
   "January",
   "February",
   "March",
