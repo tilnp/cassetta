@@ -99,7 +99,7 @@ within thumb reach.
 | primary | Admin (the admin panel and edit tray) | always | never | stack | `/admin` | M11 |
 | utility | Settings | always | always (display preferences and sign-in only) | sliders | `/settings` | M8a |
 
-Iteration 1 therefore renders Home and Settings, for everyone. A guest's navigation is never more than Home,
+A guest's navigation is never more than Home,
 Rewind (when allowed) and Settings: a guest sees statistics only on the overview and Rewind, and any other page
 with statistics (search, artist or album pages) is admin-only (ADR-0012 amendment 2026-12-13).
 

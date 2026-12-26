@@ -73,9 +73,11 @@ describe("useViewer", () => {
         expect(result.current.data?.timeframes).toEqual(["year", "month"]);
       });
       client.setQueryData(["stats", "top"], "the admin's");
+      client.setQueryData(["stats", "rewind", "periods"], "the admin's");
       answerViewer({ timeframes: ["year"] }); // and out
       await act(() => client.refetchQueries({ queryKey: viewerKey }));
       expect(client.getQueryData(["stats", "top"])).toBeUndefined();
+      expect(client.getQueryData(["stats", "rewind", "periods"])).toBeUndefined();
     } finally {
       resetTab();
     }

@@ -1,7 +1,9 @@
 import type { ComponentType } from "react";
 import { Link, useLocation } from "react-router";
 
-import { BarsIcon, SlidersIcon } from "./icons";
+import type { Schemas } from "../api/client";
+import { useViewer } from "../api/viewer";
+import { BarsIcon, RewindIcon, SlidersIcon } from "./icons";
 
 interface Item {
   to: string;
@@ -10,13 +12,22 @@ interface Item {
   current: (path: string) => boolean;
   // utility items sit at the bottom of the rail (docs/design.md); the others form the primary group, centred.
   utility?: boolean;
+  // shown: which viewers have it; every one, also while the viewer isn't known, without it.
+  shown?: (viewer: Schemas["Viewer"] | undefined) => boolean;
 }
 
-// The main navigation (docs/design.md): at most five items, the same on the rail and the phone's bottom bar. In
-// iteration 1 every viewer has Home and Settings; signing in and out and the import live in Settings, so Settings is
-// also the current item on pages under it.
+// The main navigation (docs/design.md): at most five items, the same on the rail and the phone's bottom bar. Every viewer
+// has Home and Settings; Rewind shows to those who may open a kind of it. Signing in and out and the import live in Settings,
+// so Settings is also the current item on pages under it.
 const items: Item[] = [
   { to: "/", label: "Home", Icon: BarsIcon, current: (path) => path === "/" },
+  {
+    to: "/rewind",
+    label: "Rewind",
+    Icon: RewindIcon,
+    current: (path) => path === "/rewind" || path.startsWith("/rewind/"),
+    shown: (viewer) => (viewer?.rewind.length ?? 0) > 0,
+  },
   {
     to: "/settings",
     label: "Settings",
@@ -28,13 +39,15 @@ const items: Item[] = [
 
 export function Nav() {
   const { pathname } = useLocation();
+  const viewer = useViewer().data;
+  const visible = items.filter(({ shown }) => shown?.(viewer) ?? true);
   return (
     <ul className="flex h-14 md:h-full md:flex-col md:items-center md:gap-2 md:py-3">
-      {items.map(({ to, label, Icon, current, utility }, i) => {
+      {visible.map(({ to, label, Icon, current, utility }, i) => {
         const active = current(pathname);
         // On the rail the first primary item and the utility group each take the free space above them: the primary
         // group ends up centred and the utility group at the bottom.
-        const push = i === 0 || (utility && !items[i - 1]?.utility) ? "md:mt-auto" : "";
+        const push = i === 0 || (utility && !visible[i - 1]?.utility) ? "md:mt-auto" : "";
         return (
           <li key={to} className={`flex flex-1 md:flex-none ${push}`}>
             <Link
