@@ -158,17 +158,22 @@ Rules the owner added on 2026-12-26 (they are in the ADRs):
 - [x] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
       `make e2e-browsers`, the PR "M10 Rewind (part 1)" ([#141](https://github.com/tilnp/cassetta/pull/141)), the handoff on the issue.
 
-### Part 2: the page (branch `feat/m10-rewind-ui`, from `main` once part 1 is merged)
+### Part 2: the page (branch `feat/m10-rewind-ui`, stacked on part 1; onto `main` once part 1 is merged)
 
-- [ ] 39. These slices, checked against what part 1 became.
-- [ ] 40. Addresses, labels, stepping and switching kinds. `periods.test.ts`: 2025-W01, 2026-W01 and 2026-W53 to their month and year.
-- [ ] 41. Route, navigation item and icon, only with a Rewind period to show. `Nav.test.tsx`.
+Every slice is in `web/src/features/rewind` unless it names another place. A period is opened, stepped to and linked only between an offer's `from` and `to` (`GET /api/rewind`), or it is
+the offer's upcoming one.
+
+- [x] 39. These slices, checked against what part 1 became: periods that are over, the preview, upcoming periods. Test: `TestDocLinksResolve`.
+- [ ] 40. Addresses, labels, stepping and switching kinds, always to a period the viewer may open. `periods.test.ts`: 2025-W01, 2026-W01 and 2026-W53 to their month and year; a year's
+      preview to its newest month that is over; the landing.
+- [ ] 41. Route, navigation item and icon, only with a kind of Rewind to open; `/rewind` leads to the landing period. A change of what the viewer may open drops the cached Rewinds.
+      `Nav.test.tsx`, `RewindPage.test.tsx`, `viewer.test.tsx`.
 - [ ] 42. The header: kinds and stepper; sticky on phones, no swipe. The stepper's last entry is the upcoming period, marked. `RewindHeader.test.tsx`.
 - [ ] 43. The picker's years, with empty ones dimmed but selectable, and the upcoming one last, marked (so in 44 and 45). `PeriodPicker.test.tsx`: keyboard and focus too.
 - [ ] 44. The picker's months. Same test file.
 - [ ] 45. The picker's weeks. Same test file.
 - [ ] 46. The packing function. `pack.test.ts`: main first, no holes, the same result every time, in 4, 2 and 1 columns.
-- [ ] 47. The collage, its skeleton and the card frame. A test per view state.
+- [ ] 47. The collage, its skeleton and the card frame; a preview says up to which day it runs. A test per view state.
 - [ ] 48. Main card. Slices 48 to 56: a test at every size the card declares.
 - [ ] 49. Top artists, albums and tracks.
 - [ ] 50. Cover wall.
