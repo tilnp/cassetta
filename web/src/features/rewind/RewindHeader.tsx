@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
 import { Segments, SegmentsSkeleton } from "../../components/Segments";
+import { PeriodPicker } from "./PeriodPicker";
 import {
   periodRange,
   periodTitle,
@@ -96,7 +97,7 @@ function StepperSkeleton() {
 }
 
 // RewindHeader names the period and leads to others (docs/design.md, Rewind): its title, the steps to the periods beside it, the
-// last of them the upcoming one, and the kinds. On phones it stays at the top while the page scrolls. Without offers it is
+// last of them the upcoming one, and the kinds; the title opens the picker. On phones it stays at the top while the page scrolls. Without offers it is
 // its own loading layout; kinds are those the viewer may open.
 export function RewindHeader({
   period,
@@ -111,12 +112,10 @@ export function RewindHeader({
   return (
     <div
       data-geometry="rewind-header"
-      className="bg-bg sticky top-0 z-20 -mx-4 -mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3 md:static md:m-0 md:gap-x-6 md:p-0"
+      className="bg-bg sticky top-0 z-20 -mx-4 -mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-3 md:relative md:m-0 md:gap-x-6 md:p-0"
     >
       <div className="min-w-0 flex-1">
-        <h1 className="text-2xl leading-8 font-bold tracking-tight md:text-4xl md:leading-10">
-          {periodTitle(period)}
-        </h1>
+        <PeriodPicker period={period} offers={offers} />
         {/* Kept in place when empty, so the header is as tall for every period. */}
         <p className="text-muted flex min-h-5 items-center gap-2 text-[0.8125rem] leading-5">
           {periodRange(period)}

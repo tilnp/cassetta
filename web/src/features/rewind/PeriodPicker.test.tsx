@@ -1,0 +1,122 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes, useParams } from "react-router";
+
+import { rewindOffers } from "../../test/handlers";
+import { renderAt } from "../../test/render";
+import { PeriodPicker } from "./PeriodPicker";
+import { parsePeriod, type Offer, type RewindKind } from "./periods";
+
+function Shown({ offers }: { offers: Offer[] }) {
+  const period = parsePeriod(useParams()["period"] ?? "");
+  return (
+    <>
+      {period && <PeriodPicker period={period} offers={offers} />}
+      <button type="button">Elsewhere</button>
+    </>
+  );
+}
+
+function show(address: string, over: Partial<Record<RewindKind, Partial<Offer>>> = {}) {
+  const offers = rewindOffers().map((o) => ({ ...o, ...over[o.kind] }));
+  return renderAt(
+    `/rewind/${address}`,
+    <Routes>
+      <Route path="/rewind/:period" element={<Shown offers={offers} />} />
+    </Routes>,
+  );
+}
+
+async function openPicker(name: string) {
+  await userEvent.click(screen.getByRole("button", { name }));
+  return screen.getByRole("dialog");
+}
+
+const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
+
+describe("the picker of years", () => {
+  it("lists every year the viewer may open and the upcoming one last", async () => {
+    show("2024", { year: { from: "2022", heard: ["2025", "2024", "2022"] } });
+    const picker = await openPicker("2024");
+    expect(picker).toHaveAccessibleName("Choose a year");
+    expect(
+      within(picker)
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("aria-label")),
+    ).toEqual(["2022", "2023, no listens", "2024", "2025", "2026, upcoming, opens on 25 December"]);
+  });
+
+  it("marks a preview", async () => {
+    show("2026", { year: { to: "2026", preview: true, upcoming: null, heard: ["2026"] } });
+    const picker = await openPicker("2026");
+    expect(within(picker).getByRole("link", { name: "2026, preview" })).toBeVisible();
+  });
+
+  it("opens a year without listens too, closes, and gives the focus back", async () => {
+    show("2024", { year: { from: "2022", heard: ["2024"] } });
+    const picker = await openPicker("2024");
+    await userEvent.click(within(picker).getByRole("link", { name: "2023, no listens" }));
+    expect(heading()).toBe("2023");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "2023" })).toHaveFocus();
+  });
+});
+
+describe("the picker by keyboard", () => {
+  it("starts on the open period, and the arrows move", async () => {
+    show("2023", { year: { from: "2015", heard: [] } });
+    screen.getByRole("button", { name: "2023" }).focus();
+    await userEvent.keyboard("{Enter}");
+    const focused = () => document.activeElement?.textContent;
+    expect(focused()).toBe("2023");
+    expect(document.activeElement).toHaveAttribute("aria-current", "true");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(focused()).toBe("2024");
+    await userEvent.keyboard("{ArrowUp}");
+    expect(focused()).toBe("2020");
+    await userEvent.keyboard("{ArrowDown}{ArrowLeft}");
+    expect(focused()).toBe("2023");
+    await userEvent.keyboard("{Home}");
+    expect(focused()).toBe("2015");
+    await userEvent.keyboard("{ArrowLeft}{ArrowUp}");
+    expect(focused()).toBe("2015");
+    await userEvent.keyboard("{End}");
+    expect(focused()).toContain("2026");
+    await userEvent.keyboard("{Enter}");
+    expect(heading()).toBe("2026");
+  });
+
+  it("closes on Esc and gives the focus back", async () => {
+    show("2024");
+    await openPicker("2024");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "2024" })).toHaveFocus();
+  });
+
+  it("closes when the focus leaves it, and keeps it where it went", async () => {
+    show("2024");
+    await openPicker("2024");
+    await userEvent.keyboard("{End}{Tab}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Elsewhere" })).toHaveFocus();
+  });
+});
+
+describe("the picker by mouse", () => {
+  it("closes on a click elsewhere and on its own button", async () => {
+    show("2024");
+    await openPicker("2024");
+    await userEvent.click(document.body);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await openPicker("2024");
+    await userEvent.click(screen.getByRole("button", { name: "2024" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+it("all time is a plain heading", () => {
+  show("all");
+  expect(heading()).toBe("All time");
+  expect(within(screen.getByRole("heading", { level: 1 })).queryByRole("button")).toBeNull();
+});
