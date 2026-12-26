@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import type { components } from "../../web/src/api/schema";
 import {
   expectAccessible,
   expectSameGeometry,
@@ -8,6 +9,8 @@ import {
   skeletonGeometry,
 } from "./helpers";
 import { periods, year } from "./rewind-year";
+
+type Schemas = components["schemas"];
 
 // Rewind (docs/design.md, ADR-0033/0034). The imported export has 3 listens of "E2E Artist" on Tuesday 14 November 2023, so 2023,
 // November 2023 and week 46 have cards.
@@ -117,9 +120,7 @@ test("the picker stays open for a press inside it, and opens a month with the mo
   await expect(months).toHaveCount(0);
 });
 
-test("a guest is refused the kinds that are off, and what is before the first listen", async ({
-  page,
-}) => {
+test("a guest is refused the kinds that are off, and what is too far back", async ({ page }) => {
   for (const address of ["2023-W46", "all", "2010"]) {
     await page.goto(`/rewind/${address}`);
     await expect(page.getByRole("heading", { name: "This Rewind isn't available" })).toBeVisible();
@@ -127,6 +128,21 @@ test("a guest is refused the kinds that are off, and what is before the first li
   }
   await expect(kind(page, "Week")).toHaveCount(0);
   await expect(kind(page, "Month")).toBeVisible();
+});
+
+// The server answers by what the guest may open, whether or not anything was heard (ADR-0034); the page doesn't offer such a year.
+test("a guest doesn't get a year before the first listen", async ({ page }) => {
+  const get = async (path: string) => (await page.request.get(path)).json() as Promise<unknown>;
+  const { kinds } = (await get("/api/rewind")) as typeof periods;
+  const { rewind } = (await get("/api/viewer")) as Schemas["Viewer"];
+  const before = String(Number(kinds.find((k) => k.kind === "year")?.from) - 1);
+  const reach = rewind.find((k) => k.kind === "year")?.from ?? "";
+  expect(before).toBe("2022");
+  const answer = await page.request.get(`/api/rewind/${before}`);
+  expect(answer.status()).toBe(before >= reach ? 200 : 403); // from 2029 on it is too far back
+  if (answer.ok()) expect(((await answer.json()) as typeof year).main.plays).toBe(0);
+  await page.goto(`/rewind/${before}`);
+  await expect(page.getByRole("heading", { name: "This Rewind isn't available" })).toBeVisible();
 });
 
 test("a period that isn't over says when it opens", async ({ page }) => {
