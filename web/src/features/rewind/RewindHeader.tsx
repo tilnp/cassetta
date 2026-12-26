@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { useEffect, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "../../components/icons";
 import { Segments, SegmentsSkeleton } from "../../components/Segments";
@@ -75,13 +75,43 @@ function Step({
   );
 }
 
+// TAKEN are the places that have a use of their own for the arrow keys.
+const TAKEN =
+  "input, textarea, select, [contenteditable], [role=menu], [role=listbox], [role=grid], [role=dialog]";
+
+// useArrows steps with the left and right arrow keys, unless something else has a use for them: a field, a menu, a chart, a dialog
+// (the picker too), a modifier.
+function useArrows(previous: string | undefined, next: string | undefined) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat)
+        return;
+      if (e.target instanceof Element && e.target.closest(TAKEN)) return;
+      if (document.querySelector("dialog[open], [role=dialog]")) return;
+      const to = e.key === "ArrowLeft" ? previous : next;
+      if (to === undefined) return;
+      e.preventDefault();
+      void navigate(`/rewind/${to}`);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [previous, next, navigate]);
+}
+
 function Stepper({ period, offers }: { period: Period; offers: Offer[] }) {
+  const previous = step(period, -1, offers);
+  const next = step(period, 1, offers);
+  useArrows(previous?.address, next?.address);
   return (
     <nav aria-label="Previous and next period" className="flex gap-1.5">
-      <Step name="Previous" to={step(period, -1, offers)} offers={offers}>
+      <Step name="Previous" to={previous} offers={offers}>
         <ChevronLeftIcon />
       </Step>
-      <Step name="Next" to={step(period, 1, offers)} offers={offers}>
+      <Step name="Next" to={next} offers={offers}>
         <ChevronRightIcon />
       </Step>
     </nav>
