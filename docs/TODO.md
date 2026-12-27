@@ -309,6 +309,20 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 - [x] C21. `make check`, `make docker-test`, `make e2e-browsers`, screenshots; the owner's OK (2026-12-27). Left: [#156](https://github.com/tilnp/cassetta/issues/156), a test of the overview that failed once.
 - [x] C22. The PR ([#157](https://github.com/tilnp/cassetta/pull/157)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
+### The running month, and the Cover wall first (its own PR)
+
+Planned and approved by the owner on 2026-12-27: guests read the month that is still running ([ADR-0034](adr/0034-rewind-for-guests.md#amendment-2026-12-27-the-month-that-is-still-running)),
+and the Cover wall comes before Top artists. Branch `feat/rewind-running-month`:
+
+- [x] D1. These slices, the ADR, the digest, `SECURITY.md`. Test: `TestDocLinksResolve`.
+- [ ] D2. The rule in `date.go`. `TestDatePrecision`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestDateOfWeek`, `TestGuestsReadTheRunningMonth`.
+- [ ] D3. `RewindDate` in the spec, CHANGELOG.
+- [ ] D4. The Cover wall first in the API's list of cards. `TestSpecRewindCardsAreTheDomains`, `TestSetRewindCardsThroughTheAPI`.
+- [ ] D5. The Cover wall first on Rewind, in its loading layout and in Settings. `pack.test.ts`, `Collage.test.tsx`, `RewindCardsCard.test.tsx`; CHANGELOG.
+- [ ] D6. The README's two pictures of Rewind.
+- [ ] D7. `/code-review`, `/security-review`, `bug-reviewer`; fixes.
+- [ ] D8. `make docker-test`, `make e2e-browsers`, the PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). The issues hold what is decided

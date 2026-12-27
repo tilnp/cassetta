@@ -38,4 +38,4 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |
 | [0032](0032-releases-and-ci.md) | Releases, CI and their supply chain | Accepted |
 | [0033](0033-rewind-computation.md) | Rewind: its periods and how it is computed | Accepted (amended: the admin chooses the cards) |
-| [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted (amended: the admin chooses the cards) |
+| [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted (amended: the admin chooses the cards; the running month) |
