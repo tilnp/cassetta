@@ -37,12 +37,15 @@ export function useDialogClose(
   }, [ref, onClose, keep]);
 }
 
-// scrollbarWidth is how much space a scrollbar takes up: none where it lies over the page (phones, macOS by default).
+// scrollbarWidth is how much space a scrollbar takes up: none where it lies over the page (phones, macOS by default). Exactly,
+// so from the box of what is inside: at a zoom it is no whole number of pixels.
 function scrollbarWidth(): number {
   const probe = document.createElement("div");
   probe.style.cssText = "position:absolute;top:-99px;width:50px;height:50px;overflow-y:scroll";
+  const inside = document.createElement("div");
+  probe.append(inside);
   document.body.append(probe);
-  const width = probe.offsetWidth - probe.clientWidth;
+  const width = probe.getBoundingClientRect().width - inside.getBoundingClientRect().width;
   probe.remove();
   return width;
 }
@@ -55,12 +58,17 @@ function scrollbarWidth(): number {
 export function showModal(dialog: HTMLDialogElement): () => void {
   const root = document.documentElement;
   const width = scrollbarWidth();
-  const measure = () => {
-    const scrolls = root.scrollHeight > root.clientHeight;
-    root.style.setProperty("--page-scrollbar", `${String(scrolls ? width : 0)}px`);
+  const keep = (px: number) => {
+    root.style.setProperty("--page-scrollbar", `${String(px)}px`);
   };
-  measure();
+  // As a browser decides it: whether the page is too tall without a scrollbar. With the space kept free it can be shorter (the
+  // overview's covers are as tall as wide), and asking then would switch it on and off for ever.
+  const measure = () => {
+    keep(0);
+    if (root.scrollHeight > root.clientHeight) keep(width);
+  };
   if (!dialog.open) dialog.showModal();
+  measure();
   window.addEventListener("resize", measure);
   const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
   observer?.observe(document.body);
