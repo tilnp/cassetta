@@ -61,7 +61,8 @@ const ABOUT: Record<RewindCardId, string> = {
   comebacks: "Artists you came back to after at least six months without them.",
   diversity:
     "How much of your listening the ten most played artists make up, and how many artists you played only once.",
-  milestones: "The round numbers of all your plays and minutes that you reached in the period.",
+  milestones:
+    "The round numbers of all your plays and minutes that you reached in the period. Only you see which track it was.",
   artistMilestones: "Artists whose plays reached a round number, such as 100 or 1,000.",
   releaseMilestones: "Albums whose plays reached a round number, such as 50 or 500.",
   trackMilestones: "Tracks whose plays reached a round number, such as 25 or 100.",
