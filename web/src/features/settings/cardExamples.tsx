@@ -41,16 +41,16 @@ export function CardsExample({ cards }: { cards: readonly RewindCardId[] }) {
 // ABOUT says what a card shows (ADR-0033 has the exact rules).
 const ABOUT: Record<RewindCardId, string> = {
   topArtists:
-    "The five artists you played most. The first one comes with its share of all plays and how long you have been listening to it.",
+    "The five artists you played most. The first one comes with its share of all plays and how long you have been listening to them.",
   coverWall:
     "The covers of the albums you played most, up to 18, the first ones larger. It needs at least 9 albums with a cover. The example has initials instead of covers.",
   topTracks: "The five tracks you played most.",
   topReleases: "The five albums you played most.",
-  onRepeat: "The track you played most within a single week, from 10 plays.",
+  onRepeat: "The track you played most within a single week, at least 10 times.",
   loyal:
     "The artists who were in your top 10 in every month of a year, or in every year of all time.",
-  duo: "The two artists you heard together on the same tracks most, from 10 plays.",
-  deepDives: "The albums of which you played the most different tracks, from 5.",
+  duo: "The two artists you heard together on the same tracks most often, at least 10 times.",
+  deepDives: "The albums of which you played the most different tracks, at least 5.",
   breakdown:
     "How your plays spread over the period: by day in a week or a month, by month in a year, by year in all time.",
   clock: "At which hours of the day you listen, added up over the period.",
@@ -66,7 +66,7 @@ const ABOUT: Record<RewindCardId, string> = {
   releaseMilestones: "Albums whose plays reached a round number, such as 50 or 500.",
   trackMilestones: "Tracks whose plays reached a round number, such as 25 or 100.",
   session: "The longest you listened without a break of 30 minutes.",
-  binge: "The artist you played most times in a row, from 10 plays.",
+  binge: "The artist you played most times in a row, at least 10.",
   bookends:
     "The first and the last track of a year. All time, and a year that isn't over, have only the first.",
 };

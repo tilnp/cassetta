@@ -2,7 +2,8 @@ import { expect, type Page } from "@playwright/test";
 
 import { cutOff } from "./cut";
 import { LAYOUT, test } from "./fixtures";
-import { settled, signIn } from "./helpers";
+import { cutInHelp, dialog, helpButton, helpOpened, openHelp } from "./help";
+import { expectAccessible, settled, signIn } from "./helpers";
 
 // Settings › Rewind as only a browser shows it (docs/design.md, Settings): the texts are in RewindCardsCard.test.tsx, what a choice does in
 // rewind-cards.spec.ts, axe in a11y.spec.ts. Nothing here saves.
@@ -41,4 +42,103 @@ test("the periods are no part of the keyboard's way through the cards", async ({
   }
   expect(seen.filter((s) => s.endsWith(" LI") || s.endsWith(" UL"))).toEqual([]);
   expect(seen).toContain("topDays INPUT");
+});
+
+// The help of each card has the card itself with made-up numbers: which one, and that no id is there twice, is in cardExamples.test.tsx.
+test.describe("the cards' help", () => {
+  const GROUPS = ["Most played", "Over time", "What changed", "Milestones", "Records"];
+
+  // cardsIn are the cards of a group that have a help.
+  async function cardsIn(page: Page, group: string): Promise<string[]> {
+    const buttons = page.getByRole("group", { name: group }).getByRole("button", { name: "Help:" });
+    const names = await buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+    expect(names.length).toBeGreaterThan(2);
+    return names.map((n) => (n ?? "").replace("Help: ", ""));
+  }
+
+  async function closeHelp(page: Page) {
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+  }
+
+  for (const group of GROUPS) {
+    for (const [size, viewport] of [
+      ["desktop", { width: 1280, height: 720 }],
+      ["phone", { width: 390, height: 844 }],
+    ] as const) {
+      test(`axe: ${group}, ${size}`, async ({ page }) => {
+        test.slow(); // up to eight helps, each in light and dark
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await openSettings(page);
+        for (const card of await cardsIn(page, group)) {
+          await openHelp(page, card);
+          await expectAccessible(page);
+          await closeHelp(page);
+        }
+      });
+    }
+
+    test(`nothing is cut, at any width: ${group}`, LAYOUT, async ({ page }) => {
+      test.slow(); // up to eight helps, each at every width
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openSettings(page);
+      const problems: Record<string, Record<string, string[]>> = {};
+      for (const card of await cardsIn(page, group)) {
+        await openHelp(page, card);
+        const found = await cutInHelp(page, 32);
+        if (Object.keys(found).length > 0) problems[card] = found;
+        await closeHelp(page);
+      }
+      expect(problems).toEqual({});
+    });
+  }
+
+  test("a click opens it and gives the focus back, without a request and without a choice", async ({
+    page,
+  }) => {
+    await openSettings(page);
+    await settled(page);
+    const asked: string[] = [];
+    page.on("request", (r) => asked.push(r.url()));
+    for (const group of GROUPS)
+      for (const card of await cardsIn(page, group)) {
+        await openHelp(page, card);
+        await page.mouse.click(5, 5); // beside the modal
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(helpButton(page, card)).toBeFocused();
+        await expect(page.getByRole("checkbox", { name: card, exact: true })).toBeChecked();
+      }
+    expect(asked).toEqual([]);
+  });
+
+  test("the keyboard opens it, moves in a chart and closes it", async ({ page }) => {
+    await openSettings(page);
+    await page.getByRole("checkbox", { name: "Weekdays" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(helpButton(page, "Weekdays")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await helpOpened(page, "Weekdays");
+    const days = dialog(page).getByRole("listbox");
+    await days.focus();
+    const selected = days.getByRole("option", { selected: true });
+    const busiest = (await selected.getAttribute("aria-label")) ?? "";
+    await page.keyboard.press("ArrowLeft");
+    await expect(selected).not.toHaveAccessibleName(busiest);
+    await closeHelp(page);
+    await expect(helpButton(page, "Weekdays")).toBeFocused();
+  });
+
+  test.describe("on a touch screen", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test("a tap opens and closes it", async ({ page }) => {
+      await openSettings(page);
+      await helpButton(page, "Top artists").tap();
+      await helpOpened(page, "Top artists");
+      await dialog(page).getByRole("button", { name: "Close" }).tap();
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.getByRole("checkbox", { name: "Top artists" })).toBeChecked();
+    });
+  });
 });
