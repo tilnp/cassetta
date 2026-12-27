@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
 
@@ -154,5 +156,37 @@ func TestReadRewindCardsStored(t *testing.T) {
 		if (err == nil) != c.ok || errors.Is(err, errs.ErrNotFound) || c.ok && !slices.Equal(cardsOff(s.RewindCards), []rewind.Card{rewind.CardDuo}) {
 			t.Errorf("%s: %v off, %v", c.raw, cardsOff(s.RewindCards), err)
 		}
+	}
+}
+
+// savedMeanwhile is a store in which a save of the guest access gets the writer first, while the cards' save waits for it.
+type savedMeanwhile struct {
+	*sqlite.Store
+	save func()
+}
+
+func (s savedMeanwhile) SetSetting(ctx context.Context, key string, value json.RawMessage) error {
+	s.save()
+	return s.Store.SetSetting(ctx, key, value)
+}
+
+// The answer says what guests get as it is stored once the cards are, not as it was before the wait.
+func TestSetRewindCardsAnswersWhatIsStored(t *testing.T) {
+	store := seededStore(t)
+	svc := settings.NewService(savedMeanwhile{store, func() {
+		a, err := json.Marshal(rewind.Access{AllTime: true, ListeningHabits: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SetSetting(t.Context(), persistence.SettingGuestRewind, a); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	got, err := svc.SetRewindCards(admin(t), []string{"duo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := svc.Read(admin(t)); err != nil || !reflect.DeepEqual(got, s.RewindCards) {
+		t.Errorf("answered %+v, stored %+v, %v", got, s.RewindCards, err)
 	}
 }
