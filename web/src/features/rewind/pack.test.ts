@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { layoutFor } from "./Collage";
 import { CARDS, pack, type CardId, type Columns, type Tile } from "./pack";
 
 // place lays tiles out as CSS Grid does with `dense`: each at the first place it fits, rows first.
@@ -40,7 +41,25 @@ function random(seed: number): () => number {
   };
 }
 
-const COLUMNS: Columns[] = [4, 2, 1];
+// Every number of columns the page uses, from the narrowest collage to the widest.
+const COLUMNS: Columns[] = [
+  ...new Set(Array.from({ length: 200 }, (_, rem) => layoutFor(rem).columns)),
+];
+
+// fits packs the cards at every number of columns, and fails when one is missing, there twice, or a row isn't full.
+function fits(ids: readonly CardId[]): void {
+  const want = [...ids].sort().join();
+  for (const columns of COLUMNS) {
+    const tiles = pack(ids, columns);
+    const got = tiles
+      .map((t) => t.id)
+      .sort()
+      .join();
+    const left = holes(tiles, columns);
+    if (got !== want || left !== 0)
+      throw new Error(`${String(left)} holes in ${String(columns)}: ${want}; packed ${got}`);
+  }
+}
 
 describe("pack", () => {
   it("puts the main card first, top left, however the cards are given", () => {
@@ -51,19 +70,38 @@ describe("pack", () => {
     }
   });
 
+  it("knows every number of columns", () => {
+    expect([...COLUMNS].sort()).toEqual([1, 2, 4]);
+  });
+
   it("leaves no hole and no card out, for every random set of cards", () => {
     const next = random(1);
     for (let n = 0; n < 2000; n++) {
       const keep = next();
-      const ids = CARDS.filter((id) => id === "main" || next() < keep);
-      for (const columns of COLUMNS) {
-        const tiles = pack(ids, columns);
-        expect(tiles.map((t) => t.id).sort()).toEqual([...ids].sort());
-        const left = holes(tiles, columns);
-        if (left !== 0)
-          throw new Error(`${String(left)} holes in ${String(columns)}: ${ids.join()}`);
-      }
+      fits(CARDS.filter((id) => id === "main" || next() < keep));
     }
+  });
+
+  // The admin can switch every card but the main one off (ADR-0033).
+  const others = CARDS.filter((id) => id !== "main");
+
+  it("leaves no hole with the main card alone, or with any one, two or three others", () => {
+    fits(["main"]);
+    others.forEach((a, i) => {
+      fits(["main", a]);
+      others.slice(i + 1).forEach((b, j) => {
+        fits(["main", a, b]);
+        for (const c of others.slice(i + j + 2)) fits(["main", a, b, c]);
+      });
+    });
+  });
+
+  it("leaves no hole with every card but any one or two", () => {
+    fits(CARDS);
+    others.forEach((a, i) => {
+      fits(CARDS.filter((id) => id !== a));
+      for (const b of others.slice(i + 1)) fits(CARDS.filter((id) => id !== a && id !== b));
+    });
   });
 
   it("gives the same layout for the same cards, in whatever order they come", () => {
