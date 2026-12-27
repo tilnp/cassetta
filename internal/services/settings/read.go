@@ -49,7 +49,8 @@ type Settings struct {
 	Timezone     string // the IANA zone of local_ts
 	GuestAccess  GuestAccess
 	SyncSchedule SyncSchedule
-	CoverArt     bool // whether covers are fetched and shown (ADR-0022)
+	CoverArt     bool         // whether covers are fetched and shown (ADR-0022)
+	RewindCards  []RewindCard // every card of Rewind, in the order of rewind.Cards
 }
 
 // GuestAccess is what guests may see (ADR-0014 amendments 2026-12-13 and 2026-12-14).
@@ -92,10 +93,12 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	if out.GuestAccess.Heatmap, err = s.readBool(ctx, persistence.SettingGuestHeatmap); err != nil {
 		return Settings{}, err
 	}
-	if out.GuestAccess.ShowMore, err = s.readBool(ctx, persistence.SettingGuestShowMore); err != nil {
+	guests, err := s.readGuests(ctx)
+	if err != nil {
 		return Settings{}, err
 	}
-	if out.GuestAccess.Rewind, err = s.readRewind(ctx); err != nil {
+	out.GuestAccess.ShowMore, out.GuestAccess.Rewind = guests.ShowMore, guests.Access
+	if out.RewindCards, err = s.readRewindCards(ctx, guests); err != nil {
 		return Settings{}, err
 	}
 	if err := s.read(ctx, persistence.SettingSyncSchedule, &out.SyncSchedule); err != nil {

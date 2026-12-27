@@ -12,10 +12,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/api/gen"
 	domain "github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/services/settings"
 )
 
 // The definition's cards are the members of the API's answer: all but the period and the main card, which can't be switched off (ADR-0033).
@@ -166,5 +168,125 @@ func TestDamagedRewindCards(t *testing.T) {
 		if code := getStats(t, h, "/api/rewind", admin, nil); code != http.StatusOK {
 			t.Errorf("admin %v: the list of periods is %d", admin, code)
 		}
+	}
+}
+
+// defaultRewindCards are the cards of a new installation as the API writes them, with what guests get by default.
+var defaultRewindCards = func() string {
+	const (
+		all    = `{"kind":"week","guests":"period-closed"},{"kind":"month","guests":"MONTH"},{"kind":"year","guests":"YEAR"},{"kind":"all-time","guests":"period-closed"}`
+		noWeek = `{"kind":"month","guests":"MONTH"},{"kind":"year","guests":"YEAR"},{"kind":"all-time","guests":"period-closed"}`
+		long   = `{"kind":"year","guests":"YEAR"},{"kind":"all-time","guests":"period-closed"}`
+		short  = `{"kind":"week","guests":"period-closed"},{"kind":"month","guests":"MONTH"},{"kind":"year","guests":"YEAR"}`
+	)
+	var out []string
+	for _, c := range []struct{ card, periods, guests string }{
+		{"topArtists", all, "exact-dates"},
+		{"coverWall", all, "half-the-covers"},
+		{"topTracks", all, "shown"},
+		{"topReleases", all, "shown"},
+		{"onRepeat", noWeek, "exact-dates"},
+		{"loyal", long, "shown"},
+		{"duo", all, "shown"},
+		{"deepDives", noWeek, "shown"},
+		{"breakdown", `{"kind":"week","by":"day","guests":"period-closed"},{"kind":"month","by":"day","guests":"single-days-off"},` +
+			`{"kind":"year","by":"month","guests":"shown"},{"kind":"all-time","by":"year","guests":"period-closed"}`, ""},
+		{"clock", all, "listening-habits-off"},
+		{"weekdays", noWeek, "listening-habits-off"},
+		{"topDays", noWeek, "single-days-off"},
+		{"discoveries", short, "shown"},
+		{"climbers", short, "shown"},
+		{"comebacks", noWeek, "exact-dates"},
+		{"diversity", all, "shown"},
+		{"milestones", all, "exact-dates"},
+		{"artistMilestones", all, "exact-dates"},
+		{"releaseMilestones", all, "exact-dates"},
+		{"trackMilestones", all, "exact-dates"},
+		{"session", all, "exact-dates"},
+		{"binge", all, "exact-dates"},
+		{"bookends", `{"kind":"year","guests":"never"},{"kind":"all-time","guests":"never"}`, ""},
+	} {
+		periods := strings.NewReplacer("MONTH", c.guests, "YEAR", c.guests).Replace(c.periods)
+		out = append(out, `{"card":"`+c.card+`","on":true,"periods":[`+periods+`]}`)
+	}
+	return "[" + strings.Join(out, ",") + "]"
+}()
+
+// The spec's cards are the domain's, in order: the settings page and a client get them in that order.
+func TestSpecRewindCardsAreTheDomains(t *testing.T) {
+	spec, err := gen.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []domain.Card
+	for _, v := range spec.Components.Schemas["RewindCard"].Value.Enum {
+		got = append(got, domain.Card(fmt.Sprint(v)))
+	}
+	if !slices.Equal(got, domain.Cards()) {
+		t.Errorf("the spec has %v, the domain %v", got, domain.Cards())
+	}
+}
+
+// PUT /api/settings/rewind-cards stores the whole list and answers every card. A guest is a 401, a request without the CSRF header a 403, and a
+// list that is missing, null or has a card there isn't a 400; none of them changes what is stored, or shows what was sent.
+func TestSetRewindCardsThroughTheAPI(t *testing.T) {
+	_, store := settingsHandler(t)
+	stored := func() string {
+		t.Helper()
+		raw, err := store.Setting(t.Context(), persistence.SettingRewindCards)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	var log bytes.Buffer
+	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Settings: settings.NewService(store), Logger: testLogger(&log)})
+	put := func(body string, admin, csrf bool) (int, string) {
+		t.Helper()
+		r := newReq(t, http.MethodPut, "/api/settings/rewind-cards", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		if admin {
+			r = asAdminReq(r)
+		}
+		if csrf {
+			r.Header.Set(api.CSRFHeader, "1")
+		}
+		rec := serve(t, h, r)
+		validateResponse(t, r, rec)
+		return rec.Code, strings.TrimSpace(rec.Body.String())
+	}
+	off := strings.NewReplacer(`{"card":"duo","on":true`, `{"card":"duo","on":false`, `{"card":"session","on":true`, `{"card":"session","on":false`)
+	if code, body := put(`{"off":["session","duo"]}`, true, true); code != 200 || !sameJSON(t, body, off.Replace(defaultRewindCards)) {
+		t.Fatalf("PUT = %d %s", code, body)
+	}
+	const kept = `["duo","session"]`
+	if got := stored(); got != kept {
+		t.Fatalf("stored %s, want %s", got, kept)
+	}
+	if _, body := getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil))); !strings.Contains(body, `{"card":"duo","on":false,`) {
+		t.Errorf("the settings don't have it: %s", body)
+	}
+	for name, c := range map[string]struct {
+		body        string
+		admin, csrf bool
+		code        int
+	}{
+		"a guest": {`{"off":[]}`, false, true, 401}, "no CSRF header": {`{"off":[]}`, true, false, 403},
+		"an unknown card": {`{"off":["duo","secretcard"]}`, true, true, 400}, "the main card": {`{"off":["main"]}`, true, true, 400},
+		"a repeated card": {`{"off":["duo","duo"]}`, true, true, 400}, "no list": {`{}`, true, true, 400}, "null": {`{"off":null}`, true, true, 400},
+		"another type": {`{"off":"secretcard"}`, true, true, 400}, "another member": {`{"off":[],"secretcard":true}`, true, true, 400},
+		"no body": {``, true, true, 400},
+	} {
+		log.Reset()
+		code, body := put(c.body, c.admin, c.csrf)
+		if code != c.code || strings.Contains(body, "secretcard") || strings.Contains(log.String(), "secretcard") {
+			t.Errorf("%s: %d %s, want %d without what was sent; log %s", name, code, body, c.code, log.String())
+		}
+		if got := stored(); got != kept {
+			t.Fatalf("%s stored %s", name, got)
+		}
+	}
+	if code, body := put(`{"off":[]}`, true, true); code != 200 || !sameJSON(t, body, defaultRewindCards) || stored() != `[]` {
+		t.Errorf("an empty list: %d %s, stored %s", code, body, stored())
 	}
 }

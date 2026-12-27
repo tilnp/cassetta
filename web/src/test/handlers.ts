@@ -1,6 +1,7 @@
 import { http, HttpResponse } from "msw";
 
 import type { Schemas } from "../api/client";
+import { rewindCards } from "./rewindCards";
 import { server } from "./server";
 
 export function problem(status: number, headers: Record<string, string> = {}, extra: object = {}) {
@@ -244,6 +245,7 @@ export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Sett
     },
     syncSchedule: { enabled: true, intervalHours: 6 },
     coverArt: { enabled: true },
+    rewindCards: rewindCards(),
     ...over,
   };
 }

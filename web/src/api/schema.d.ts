@@ -239,6 +239,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/rewind-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the cards of Rewind
+         * @description Which cards of Rewind are off, for the admin and for guests, in every period (ADR-0033): the whole list, so an empty one switches every card on.
+         *     A card that is off is missing from `GET /api/rewind/{period}`; nothing is computed again. The guest access applies on top of it, unchanged.
+         */
+        put: operations["setRewindCards"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backup": {
         parameters: {
             query?: never;
@@ -669,6 +690,40 @@ export interface components {
             guestAccess: components["schemas"]["GuestAccess"];
             syncSchedule: components["schemas"]["SyncSchedule"];
             coverArt: components["schemas"]["CoverArt"];
+            rewindCards: components["schemas"]["RewindCards"];
+        };
+        RewindCardsOff: {
+            /** @description The cards that are off; every other one is on. */
+            off: components["schemas"]["RewindCard"][];
+        };
+        /**
+         * @description A card of Rewind, by its name in `Rewind`. The main card ("In numbers") is none: it can't be switched off.
+         * @enum {string}
+         */
+        RewindCard: "topArtists" | "coverWall" | "topTracks" | "topReleases" | "onRepeat" | "loyal" | "duo" | "deepDives" | "breakdown" | "clock" | "weekdays" | "topDays" | "discoveries" | "climbers" | "comebacks" | "diversity" | "milestones" | "artistMilestones" | "releaseMilestones" | "trackMilestones" | "session" | "binge" | "bookends";
+        /** @description Every card of Rewind, in the order of `RewindCard`. */
+        RewindCards: components["schemas"]["RewindCardSetting"][];
+        RewindCardSetting: {
+            card: components["schemas"]["RewindCard"];
+            /** @description Whether Rewind has the card, for the admin and, as far as the guest access allows, for guests. */
+            on: boolean;
+            /** @description The kinds of period the card is on, short to long. A period without enough listens for the card doesn't have it. */
+            periods: components["schemas"]["RewindCardPeriod"][];
+        };
+        RewindCardPeriod: {
+            kind: components["schemas"]["RewindKind"];
+            /**
+             * @description What the bars of `breakdown` are in this kind of period; absent for every other card.
+             * @enum {string}
+             */
+            by?: "day" | "month" | "year";
+            /**
+             * @description What guests get of the card, while it is on, by the stored guest access (ADR-0034): `shown` all of it; `exact-dates` or `half-the-covers` all but that. Else why
+             *     they don't get it: `never` whatever the guest access is, `period-closed` this kind of period isn't open to them, `single-days-off` and
+             *     `listening-habits-off` that switch is off, `months-closed` and `years-closed` the bars are months or years, and those aren't open to them.
+             * @enum {string}
+             */
+            guests: "shown" | "exact-dates" | "half-the-covers" | "never" | "period-closed" | "single-days-off" | "listening-habits-off" | "months-closed" | "years-closed";
         };
         CoverArt: {
             /** @description Whether covers are fetched and shown (ADR-0022). */
@@ -1002,7 +1057,7 @@ export interface components {
             id: number;
             name: string;
         };
-        /** @description A period's cards. A card that is absent has nothing to show, or isn't for this viewer. */
+        /** @description A period's cards. A card that is absent has nothing to show, isn't for this viewer, or is switched off in the settings; nothing says which. */
         Rewind: {
             period: components["schemas"]["RewindPeriod"];
             main: components["schemas"]["RewindMain"];
@@ -2107,6 +2162,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CoverArt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    setRewindCards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewindCardsOff"];
+            };
+        };
+        responses: {
+            /** @description Every card, as it is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewindCards"];
                 };
             };
             400: components["responses"]["BadRequest"];

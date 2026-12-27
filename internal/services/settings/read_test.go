@@ -49,6 +49,7 @@ func TestReadOnAFreshDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	got.RewindCards = nil // TestSetRewindCardsRoundTrips, TestRewindCardsSayWhatGuestsGet
 	want := settings.Settings{
 		Timezone: "Europe/Ljubljana", GuestAccess: settings.GuestAccess{
 			Timeframes: timeframe.DefaultGuestKinds(), Heatmap: true, Rewind: rewind.AccessFromKinds(timeframe.DefaultGuestKinds()),
