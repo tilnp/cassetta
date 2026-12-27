@@ -29,12 +29,13 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
     e.preventDefault();
     if (!settings) return; // the button waits for them
     setChanged(false);
+    const off = settings.rewindCards.map((c) => c.card).filter((c) => !isOn(c));
     save.mutate(
-      { off: settings.rewindCards.map((c) => c.card).filter((c) => !isOn(c)) },
+      { off },
       {
         onSuccess: () => {
-          // What was sent is stored now; a card switched again during the save stays a choice.
-          setChoices((now) => new Map([...now].filter(([c, on]) => choices.get(c) !== on)));
+          // What was sent is stored now; a card switched away from it during the save stays a choice.
+          setChoices((now) => new Map([...now].filter(([c, on]) => on === off.includes(c))));
         },
       },
     );
@@ -42,7 +43,12 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
 
   function toggle(card: RewindCardId, on: boolean) {
     setChanged(true);
-    setChoices((old) => new Map(old).set(card, on));
+    setChoices((old) => {
+      const next = new Map(old).set(card, on);
+      // Back at what is stored, it is no choice; during a save, what will be stored is known only at its end.
+      if (!save.isPending && known.get(card)?.on === on) next.delete(card);
+      return next;
+    });
   }
 
   return (
