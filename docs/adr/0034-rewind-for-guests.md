@@ -42,7 +42,8 @@ that is off they are told nothing.
 too, which says when it opens (owner, 2026-12-26). Nothing new is told by that: the upcoming period is named anyway.
 
 **Dates.** Every date a guest gets goes through one function, which gives the finest one the guest may open: the day with "Single days", else the week
-if its Rewind is open to guests, else the month, else none. A week or a month that isn't available yet isn't open, so a day in it gets a coarser date or none. A guest never gets a time of day.
+if its Rewind is open to guests, else the month, else none. A week or a month that isn't available yet isn't open, so a day in it gets a coarser date or none; since the amendment
+[on the running month](#amendment-2026-12-27-the-month-that-is-still-running), the running month is named where months are open. A guest never gets a time of day.
 
 **Per card:**
 
@@ -96,3 +97,11 @@ Not mitigated:
   still running shows as its month, or without a date. Where weeks are off it says "without exact dates", as for the cards whose date is a day.
 - **One state of the settings decides:** the guest access, the cards that are off and the timezone are read at once (`SettingsStore.Settings`), never one after the other.
 - **A card that a later version adds** is on by default. If it shows guests a new kind of data, it comes with a guest setting that starts off. The change that adds the card decides which.
+
+## Amendment (2026-12-27): the month that is still running
+
+- **A date in the running month is that month** ("December 2026") for guests who may open months, however far back. Before, it was left out until the month was over, though a year's
+  preview shows the month as a bar anyway. A running week still isn't named: its days read as the month, and where months are off there is no date.
+- **Its Rewind stays closed** until the month is over, and what is said of a single day (the longest session, the biggest binge) still has no date without "Single days".
+- **Accepted** (owner, 2026-12-27): all time can be opened every day, so at the start of a month its name covers only a few days, and on the 1st it is that day. Where weeks are open,
+  the same holds at the start of a week, as the weeks before it have their own names. All time is off for guests by default.
