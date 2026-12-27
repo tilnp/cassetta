@@ -34,6 +34,7 @@ Updated in every change that starts, finishes or defers something.
 | M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
 | Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
 | M11b | Editing UI (edit side panel, tray), admin panel (hidden items, merged items) | 2 | todo | |
+| Setup code | First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`: a one-time setup code | 2 | todo | |
 | Iter. 3 | Merge suggestions, themes, keyboard shortcuts, polish animations, maintenance | 3 | todo | |
 | M13 | Artist, album and track detail pages (admin only): an idea, not confirmed | – | idea | |
 
@@ -58,6 +59,7 @@ Updated in every change that starts, finishes or defers something.
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
 | Cover art proxy | P2 | 2 | M12 | done | #129 |
 | Admin panel: hidden items, merged items | P1 | 2 | M11b | todo | |
+| First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH` (a one-time setup code in the log) | P1 | 2 | Setup code | todo | |
 | Themes (built-in presets, custom editor, contrast check) | P2 | 3 | Iter. 3 | todo | |
 | Keyboard shortcuts (central registry, help overlay) | P2 | 3 | Iter. 3 | todo | |
 | Search (admin only, ADR-0027; the editing UI's entity picker) | P1 | 2 | Search | todo | |
@@ -275,6 +277,9 @@ and the tests already known.
 4. M11a changes engine, edit operations, Apply, rebuild (backend): [#34](https://github.com/tilnp/cassetta/issues/34)
 5. Search, the editing UI's entity picker: [#35](https://github.com/tilnp/cassetta/issues/35)
 6. M11b editing UI and admin panel: [#36](https://github.com/tilnp/cassetta/issues/36)
+7. **First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`** (added by the owner, 2026-12-27): on its first start Cassetta prints a one-time setup code in its log; whoever enters it creates the admin password,
+   which proves the server is theirs. The environment variable stays as an option. Needs a security review and a change to [ADR-0015](adr/0015-auth-and-roles.md):
+   [#154](https://github.com/tilnp/cassetta/issues/154)
 
 **Iteration 3** ([#114](https://github.com/tilnp/cassetta/issues/114)):
 
@@ -287,28 +292,23 @@ and the tests already known.
 - Done (owner, 2026-12-27): the wide-font run has only the tests of what fits. `e2e/config.test.ts`.
 - E2e tests, in milestone Iteration 2: remove the WebKit exception for `Cross-Origin-Opener-Policy` [#134](https://github.com/tilnp/cassetta/issues/134)
 
-**Later, ideas, not confirmed:**
-
-- Detail pages (M13): [#46](https://github.com/tilnp/cassetta/issues/46)
-- Changing the ListenBrainz user, the current data kept or deleted: [#47](https://github.com/tilnp/cassetta/issues/47)
-
 **Ideas for after iteration 3, not planned** (owner, 2026-12-26):
 
-1. **First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`:** on its first start Cassetta prints a one-time setup code in its log; whoever enters it creates the admin password,
-   which proves the server is theirs. The environment variable stays as an option. Needs a security review and a change to [ADR-0015](adr/0015-auth-and-roles.md).
-2. **Reset Cassetta from the web app:** replaces all data with an empty database and leads to the setup page, for example to change the ListenBrainz user without the idea of
+1. **Reset Cassetta from the web app:** replaces all data with an empty database and leads to the setup page, for example to change the ListenBrainz user without the idea of
    switching while keeping the data ([#47](https://github.com/tilnp/cassetta/issues/47)). It reuses the restore's machinery ([ADR-0019](adr/0019-backup-format.md)): the swap, the safety copy, the new cover key. Admin only,
    with CSRF protection, a typed confirmation ("reset") and a prompt to download a backup first. Until then there is [the manual way](deploy.md#starting-over-with-an-empty-database).
-   Depends on the first-run setup code: only once the admin password is stored in the database (not in `CASSETTA_ADMIN_PASSWORD_HASH`) can a reset also clear it, so the next start
+   Depends on the first-run setup code (iteration 2, point 7): only once the admin password is stored in the database (not in `CASSETTA_ADMIN_PASSWORD_HASH`) can a reset also clear it, so the next start
    asks for a new setup code. With the environment variable, a reset keeps the password.
-3. **The image on Docker Hub too:** the release workflow needs a Docker Hub token for it, a change to the supply-chain rules of [ADR-0032](adr/0032-releases-and-ci.md).
-4. **Connect:** compare statistics and Rewinds with friends' Cassetta instances, through their guest API only. The comparison covers what both instances open to guests; if a
+2. **Changing the ListenBrainz user,** the current data kept or deleted: [#47](https://github.com/tilnp/cassetta/issues/47)
+3. **Detail pages** (M13) for artists, albums and tracks: [#46](https://github.com/tilnp/cassetta/issues/46)
+4. **The image on Docker Hub too:** the release workflow needs a Docker Hub token for it, a change to the supply-chain rules of [ADR-0032](adr/0032-releases-and-ci.md).
+5. **Connect:** compare statistics and Rewinds with friends' Cassetta instances, through their guest API only. The comparison covers what both instances open to guests; if a
    friend opens nothing, there is nothing to compare. No new permissions between instances. Needs outbound requests to hosts the user enters: the outbound policy and SSRF
    protection ([ADR-0020](adr/0020-security-baseline.md)). A custom port exists already (`CASSETTA_LISTEN_ADDR`), and several instances on one host work with Docker's port mapping.
    - **Optional keys per friend** for a dedicated Connect endpoint: for consent and revocation, not data protection, since the guest view stays public.
    - **The server fetches and caches friends' data,** not the browser, so visitors' addresses don't reach friends' servers, as with covers ([ADR-0022](adr/0022-cover-art.md)).
    - **A cap on friends,** for clarity and against abuse; the number is decided with the design (around 5 as a starting idea).
-5. **More importers** ([#48](https://github.com/tilnp/cassetta/issues/48)): Spotify (the extended streaming history), Apple Music (the privacy data export), and others such as
+6. **More importers** ([#48](https://github.com/tilnp/cassetta/issues/48)): Spotify (the extended streaming history), Apple Music (the privacy data export), and others such as
    Last.fm. Their exports have no MusicBrainz IDs, so matching and covers rely on names. Consider whether importing into ListenBrainz first and syncing covers part of it.
 
 **Findings not fixed yet:** the open issues labelled
