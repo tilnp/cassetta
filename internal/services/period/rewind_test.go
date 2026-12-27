@@ -1,6 +1,7 @@
 package period_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -106,6 +107,15 @@ func TestAuthorizeRewindFailsClosed(t *testing.T) {
 	svc := period.NewService(oneBroken{SettingsStore: seeded(t), key: persistence.SettingGuestRewind, err: errs.ErrNotFound}, at("2026-12-25T12:00:00Z"))
 	if _, err := svc.AuthorizeRewind(t.Context(), address(t, "2026")); err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
 		t.Errorf("unset: %v, want an internal error", err)
+	}
+	for name, b := range map[string]oneBroken{"unset": {err: errs.ErrNotFound}, "malformed": {value: json.RawMessage(`null`)}} {
+		b.SettingsStore, b.key = seeded(t), persistence.SettingRewindCards
+		svc = period.NewService(b, at("2026-12-25T12:00:00Z"))
+		for who, ctx := range map[string]context.Context{"a guest": t.Context(), "the admin": asAdmin(t)} {
+			if _, err := svc.AuthorizeRewind(ctx, address(t, "2025")); err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
+				t.Errorf("%s, the cards that are off %s: %v, want an internal error", who, name, err)
+			}
+		}
 	}
 	svc = period.NewService(oneBroken{SettingsStore: seeded(t), key: persistence.SettingGuestShowMore, err: errs.ErrNotFound}, at("2026-12-25T12:00:00Z"))
 	if _, err := svc.AuthorizeRewind(t.Context(), address(t, "2025")); err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
