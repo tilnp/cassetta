@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
 import type { Schemas } from "./client";
 
@@ -20,17 +20,22 @@ export function useSettings(pollMs?: number) {
   });
 }
 
+// stored puts what a save answered into the cached settings. A read that began before it would bring the old ones back, so it is dropped, and
+// they are read again: another save's effect may have been in it, such as what guests get of each card of Rewind.
+async function stored(client: QueryClient, saved: Partial<Schemas["Settings"]>) {
+  await client.cancelQueries({ queryKey: settingsKey });
+  client.setQueryData<Schemas["Settings"]>(settingsKey, (old) => old && { ...old, ...saved });
+  void client.invalidateQueries({ queryKey: settingsKey });
+}
+
 export function useSaveSchedule() {
   const api = useApi();
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Schemas["SyncSchedule"]) =>
       call(api.PUT("/api/settings/sync-schedule", { body })),
-    onSuccess: (syncSchedule) => {
-      client.setQueryData<Schemas["Settings"]>(
-        settingsKey,
-        (old) => old && { ...old, syncSchedule },
-      );
+    onSuccess: async (syncSchedule) => {
+      await stored(client, { syncSchedule });
     },
   });
 }
@@ -41,12 +46,8 @@ export function useSetTimezone() {
   return useMutation({
     mutationFn: (timezone: string) =>
       call(api.PUT("/api/settings/timezone", { body: { timezone } })),
-    onSuccess: (timezoneRebuild) => {
-      client.setQueryData<Schemas["Settings"]>(
-        settingsKey,
-        (old) => old && { ...old, timezoneRebuild },
-      );
-      void client.invalidateQueries({ queryKey: settingsKey });
+    onSuccess: async (timezoneRebuild) => {
+      await stored(client, { timezoneRebuild });
       void client.invalidateQueries({ queryKey: viewerKey }); // today in the new zone
     },
   });
@@ -58,12 +59,8 @@ export function useSaveGuestAccess() {
   return useMutation({
     mutationFn: (body: Schemas["GuestAccess"]) =>
       call(api.PUT("/api/settings/guest-access", { body })),
-    onSuccess: (guestAccess) => {
-      client.setQueryData<Schemas["Settings"]>(
-        settingsKey,
-        (old) => old && { ...old, guestAccess },
-      );
-      void client.invalidateQueries({ queryKey: settingsKey }); // what guests get of each card of Rewind follows from it
+    onSuccess: async (guestAccess) => {
+      await stored(client, { guestAccess });
     },
   });
 }
@@ -76,11 +73,8 @@ export function useSaveRewindCards() {
   return useMutation({
     mutationFn: (body: Schemas["RewindCardsOff"]) =>
       call(api.PUT("/api/settings/rewind-cards", { body })),
-    onSuccess: (rewindCards) => {
-      client.setQueryData<Schemas["Settings"]>(
-        settingsKey,
-        (old) => old && { ...old, rewindCards },
-      );
+    onSuccess: async (rewindCards) => {
+      await stored(client, { rewindCards });
       client.removeQueries({ queryKey: rewindKey });
     },
   });
@@ -92,8 +86,8 @@ export function useSaveCoverArt() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Schemas["CoverArt"]) => call(api.PUT("/api/settings/cover-art", { body })),
-    onSuccess: (coverArt) => {
-      client.setQueryData<Schemas["Settings"]>(settingsKey, (old) => old && { ...old, coverArt });
+    onSuccess: async (coverArt) => {
+      await stored(client, { coverArt });
       void client.invalidateQueries({ queryKey: ["stats"] });
     },
   });
