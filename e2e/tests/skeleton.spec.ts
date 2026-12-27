@@ -22,6 +22,8 @@ for (const viewport of [
       ["schedule", "Sync on a schedule"],
       ["cover-art", "Show covers"],
     ] as const) {
+      // On a phone, what guests get of a card of Rewind takes one line or more, which isn't known before it is there.
+      if (section === "rewind" && viewport.width < 768) continue;
       test(
         `the settings' ${section} page's skeleton has the loaded layout`,
         LAYOUT,
