@@ -54,7 +54,7 @@ Updated in every change that starts, finishes or defers something.
 | Docker image | P0 | 1 | M1, M8 | done (published images: R1 part 5) | #2 |
 | Backup export and restore | P1 | 2 | M9 | done | #137 |
 | Change LB user (keep / delete) | – | later | | idea (not planned) | |
-| Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | done | #141 (API), #147 (UI) |
+| Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | done | #141 (API), #147 (UI), #157 (choosing the cards) |
 | Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
 | Cover art proxy | P2 | 2 | M12 | done | #129 |
@@ -306,8 +306,8 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 - [x] C20. `/code-review`, `/security-review`, `bug-reviewer`; fixes. A second `bug-reviewer`, as one fix concerned what guests see. Result in [#33](https://github.com/tilnp/cassetta/issues/33); left: [#155](https://github.com/tilnp/cassetta/issues/155).
 - [x] C20a. What Settings says guests get of "On repeat" (owner, 2026-12-27): "the week only if guests may open it", never less than they see. Tests: `TestOnRepeatAsTheSettingsSayIt`,
   `TestNoExactDayWithoutSingleDays`.
-- [ ] C21. `make check`, `make docker-test`, `make e2e-browsers`, screenshots; then wait for the owner's OK.
-- [ ] C22. The PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
+- [x] C21. `make check`, `make docker-test`, `make e2e-browsers`, screenshots; the owner's OK (2026-12-27). Left: [#156](https://github.com/tilnp/cassetta/issues/156), a test of the overview that failed once.
+- [x] C22. The PR ([#157](https://github.com/tilnp/cassetta/pull/157)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
 ## Iterations 2 and 3
 
