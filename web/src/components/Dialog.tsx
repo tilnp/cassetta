@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { CloseIcon } from "./icons";
 
@@ -72,6 +72,53 @@ export function showModal(dialog: HTMLDialogElement): () => void {
   };
 }
 
+// ModalBody is the scrolling part of a modal titled title. While its content is taller than it, it is a Tab stop with a name,
+// so the keys scroll it in every browser. It is checked again when the content or the window changes size: rows load after
+// the modal opened, a phone is turned. Otherwise it is no Tab stop, but it can still hold the focus (-1): if it stops
+// scrolling while it has it, the focus stays in the modal. Its focus ring is in index.css.
+export function ModalBody({
+  title,
+  className = "",
+  children,
+}: {
+  title: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const body = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = body.current;
+    if (!el || !content.current) return;
+    const measure = () => {
+      setScrolls(el.scrollHeight > el.clientHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    observer.observe(content.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return (
+    <div
+      ref={body}
+      data-modal-body
+      role={scrolls ? "group" : undefined}
+      aria-label={scrolls ? `Content of ${title}` : undefined}
+      // Scrolled with the keyboard too.
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      tabIndex={scrolls ? 0 : -1}
+      className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 md:rounded-b-xl ${className}`}
+    >
+      <div ref={content}>{children}</div>
+    </div>
+  );
+}
+
 // FormDialog is a modal for a short task (docs/design.md, Modals): 640 px, a sheet at the bottom on phones. Focus starts
 // in it; returnFocus, which never changes, puts it back on what opened it when it closes, without scrolling to it (Safari doesn't focus a clicked button, so
 // the dialog can't tell). keep: something is unsaved, so a click beside it doesn't close it.
@@ -120,7 +167,7 @@ export function FormDialog({
             <CloseIcon />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">{children}</div>
+        <ModalBody title={title}>{children}</ModalBody>
       </div>
     </dialog>
   );
