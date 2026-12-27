@@ -7,6 +7,7 @@ import { useIsAdmin } from "../../api/session";
 import { useSaveRewindCards } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Button, Card, Skeleton } from "../../components/ui";
+import { CardHelp } from "./cardExamples";
 import { guestStatus } from "./guestStatus";
 import { CARD_GROUPS, CARD_NAMES, KIND_NAMES, type RewindCardId } from "./rewindCards";
 
@@ -81,6 +82,8 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
   );
 }
 
+const HELP: readonly RewindCardId[] = ["breakdown", "clock", "weekdays", "topDays"];
+
 // Row is one card: its checkbox, and beside it, or under it on a phone, the periods it is on, then what guests get of it by the stored guest
 // access; without either while the settings load.
 function Row({
@@ -109,6 +112,7 @@ function Row({
     >
       <CheckboxField
         label={CARD_NAMES[card]}
+        help={HELP.includes(card) && <CardHelp card={card} disabled={!periods} />}
         checked={on}
         disabled={!periods}
         aria-describedby={periods && id}
