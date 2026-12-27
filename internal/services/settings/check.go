@@ -15,7 +15,7 @@ import (
 var ErrInvalid = errors.New("settings: not a valid value of a setting the admin can change")
 
 // Check returns value, the JSON of the setting key, as the settings API would store it. ErrInvalid for one it would refuse, and
-// for a key it doesn't offer. A restore stores no other (ADR-0019).
+// for a key it doesn't offer. Only cards of Rewind that this version doesn't know are left out, not refused: a later version may have stored them. A restore stores no other (ADR-0019).
 func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 	switch key {
 	case persistence.SettingTimezone:
@@ -49,6 +49,12 @@ func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 			return nil, ErrInvalid
 		}
 		return mustJSON(a), nil
+	case persistence.SettingRewindCards:
+		off, err := rewind.ParseSwitchedOff(value)
+		if err != nil {
+			return nil, ErrInvalid
+		}
+		return mustJSON(off), nil
 	case persistence.SettingSyncSchedule:
 		v, err := strictly[struct {
 			Enabled       *bool `json:"enabled"`

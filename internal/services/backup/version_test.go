@@ -19,15 +19,26 @@ import (
 // version1 is a backup as Cassetta 0.3 wrote it (format version 1), for guests who may use the timeframe kinds.
 func version1(t *testing.T, guestKinds string) *backupfile.Archive {
 	t.Helper()
+	return older(t, 1, "0.3.0", guestKinds, "")
+}
+
+// version2 is a backup as Cassetta 0.4 wrote it (format version 2), with what guests may see of Rewind.
+func version2(t *testing.T, guestRewind string) *backupfile.Archive {
+	t.Helper()
+	return older(t, 2, "0.4.0", `["year"]`, `{"key":"guest_rewind","value":`+guestRewind+`}`+"\n")
+}
+
+func older(t *testing.T, version int, app, guestKinds, guestRewind string) *backupfile.Archive {
+	t.Helper()
 	files := []struct{ name, data string }{
 		{"accounts.ndjson", `{"id":1,"username":"rob","createdAt":11,"current":true}` + "\n"},
-		{"settings.ndjson", `{"key":"cover_art","value":true}` + "\n" + `{"key":"guest_heatmap","value":true}` + "\n" + `{"key":"guest_show_more","value":false}` + "\n" +
+		{"settings.ndjson", `{"key":"cover_art","value":true}` + "\n" + `{"key":"guest_heatmap","value":true}` + "\n" + guestRewind + `{"key":"guest_show_more","value":false}` + "\n" +
 			`{"key":"guest_timeframes","value":` + guestKinds + `}` + "\n" + `{"key":"sync_schedule","value":{"enabled":true,"intervalHours":6}}` + "\n" +
 			`{"key":"timezone","value":"Europe/Ljubljana"}` + "\n"},
 		{"sync_runs.ndjson", ""},
 		{"listens/000001.ndjson", `{"account":1,"origin":"export","listenedAt":1700000000,"recordingMsid":"c5a3b0a6-9f2e-4a55-8d3e-2f6f0f1c7a11","artistName":"Alpha","trackName":"One"}` + "\n"},
 	}
-	manifest := backupfile.Manifest{Format: "cassetta-backup", Version: 1, App: "0.3.0", CreatedAt: testNow.Unix()}
+	manifest := backupfile.Manifest{Format: "cassetta-backup", Version: version, App: app, CreatedAt: testNow.Unix()}
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
 	write := func(name, data string) {
@@ -82,23 +93,61 @@ func TestRestoreVersion1(t *testing.T) {
 		if got, err := fresh.Setting(t.Context(), "guest_timeframes"); err != nil || string(got) != kinds {
 			t.Errorf("guest_timeframes = %s, %v; want %s", got, err, kinds)
 		}
+		if got, err := fresh.Setting(t.Context(), "rewind_cards"); err != nil || string(got) != `[]` {
+			t.Errorf("rewind_cards = %s, %v; want every card on", got, err)
+		}
 		if v, err := check.Run(t.Context(), fresh); err != nil || len(v) != 0 {
 			t.Errorf("invariants %v, %v", v, err)
 		}
 	}
 }
 
-// A backup keeps what the admin chose for Rewind, whatever the timeframe kinds would give.
-func TestRewindAccessRoundTrips(t *testing.T) {
-	const chosen = `{"year":{"enabled":false,"unlimited":false,"lookback":9},"month":{"enabled":true,"unlimited":true,"lookback":3},` +
-		`"week":{"enabled":true,"unlimited":false,"lookback":0},"allTime":true,"singleDays":true,"listeningHabits":false}`
+// chosenRewind isn't what any timeframe kinds would give.
+const chosenRewind = `{"year":{"enabled":false,"unlimited":false,"lookback":9},"month":{"enabled":true,"unlimited":true,"lookback":3},` +
+	`"week":{"enabled":true,"unlimited":false,"lookback":0},"allTime":true,"singleDays":true,"listeningHabits":false}`
+
+// A backup made before the cards of Rewind could be switched off restores with every card on, and what guests may see as it was (ADR-0019).
+func TestRestoreVersion2(t *testing.T) {
+	fresh := freshStore(t)
+	if err := backup.Fill(t.Context(), version2(t, chosenRewind), fresh); err != nil {
+		t.Fatal(err)
+	}
+	if err := backup.Derive(t.Context(), fresh); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"rewind_cards": `[]`, "guest_rewind": chosenRewind} {
+		if got, err := fresh.Setting(t.Context(), key); err != nil || string(got) != want {
+			t.Errorf("%s = %s, %v; want %s", key, got, err, want)
+		}
+	}
+	if v, err := check.Run(t.Context(), fresh); err != nil || len(v) != 0 {
+		t.Errorf("invariants %v, %v", v, err)
+	}
+}
+
+// A backup keeps which cards are off. One that only a later version knows, stored before going back to this one, doesn't stop the
+// backup: it is left out.
+func TestRewindCardsRoundTrip(t *testing.T) {
 	store, db := testStore(t)
-	sqlExec(t, db, fillCatalog, `INSERT INTO settings (key, value) VALUES ('guest_timeframes', '["year"]'), ('guest_rewind', '`+chosen+`')`)
+	sqlExec(t, db, fillCatalog, `INSERT INTO settings (key, value) VALUES ('rewind_cards', '["session","aCardOfALater","duo"]')`)
 	fresh := freshStore(t)
 	if err := backup.Fill(t.Context(), opened(t, written(t, store)), fresh); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := fresh.Setting(t.Context(), "guest_rewind"); err != nil || string(got) != chosen {
-		t.Errorf("guest_rewind = %s, %v; want %s", got, err, chosen)
+	if got, err := fresh.Setting(t.Context(), "rewind_cards"); err != nil || string(got) != `["duo","session"]` {
+		t.Errorf("rewind_cards = %s, %v", got, err)
+	}
+}
+
+// A backup keeps what the admin chose for Rewind, whatever the timeframe kinds would give.
+func TestRewindAccessRoundTrips(t *testing.T) {
+	store, db := testStore(t)
+	sqlExec(t, db, fillCatalog, `INSERT INTO settings (key, value) VALUES ('guest_timeframes', '["year"]'), ('guest_rewind', '`+chosenRewind+`')`)
+	fresh := freshStore(t)
+	if err := backup.Fill(t.Context(), opened(t, written(t, store)), fresh); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := fresh.Setting(t.Context(), "guest_rewind"); err != nil || string(got) != chosenRewind {
+		t.Errorf("guest_rewind = %s, %v; want %s", got, err, chosenRewind)
 	}
 }

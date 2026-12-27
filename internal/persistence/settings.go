@@ -25,6 +25,8 @@ const (
 	SettingGuestShowMore = "guest_show_more"
 	// SettingGuestRewind is what guests may see of Rewind (a JSON domain/rewind.Access; ADR-0034).
 	SettingGuestRewind = "guest_rewind"
+	// SettingRewindCards lists the cards of Rewind that the admin switched off, for everyone (a JSON list of domain/rewind.Card; ADR-0033).
+	SettingRewindCards = "rewind_cards"
 	// SettingSyncSchedule is whether and how often the ListenBrainz sync runs (ADR-0017): {enabled, intervalHours}.
 	SettingSyncSchedule = "sync_schedule"
 	// SettingCoversGeneration is the db_generation the covers were computed at (ADR-0022); at another one, or unset, they
