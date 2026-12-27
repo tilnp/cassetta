@@ -111,9 +111,40 @@ func (v view) rewind() Rewind {
 	}
 	return Rewind{
 		Period: v.period, Until: until, Main: v.main(),
-		TopArtists: v.topArtists(), TopReleases: v.topReleases(), TopTracks: v.topTracks(),
-		CoverWall: v.coverWall(), Discoveries: v.discoveries(), Comebacks: v.comebacks(), Breakdown: v.breakdown(), Diversity: v.diversity(), Clock: v.clock(), Weekdays: v.weekdays(), TopDays: v.topDays(), OnRepeat: v.onRepeat(), DeepDives: v.deepDives(), Loyal: v.loyal(), Climbers: v.climbers(), Duo: v.duo(), Milestones: v.milestones(), Reached: v.reached(), Session: v.session(), Binge: v.binge(), Bookends: v.bookends(),
+		TopArtists:  card(v, rewind.CardTopArtists, v.topArtists),
+		TopReleases: card(v, rewind.CardTopReleases, v.topReleases),
+		TopTracks:   card(v, rewind.CardTopTracks, v.topTracks),
+		CoverWall:   card(v, rewind.CardCoverWall, v.coverWall),
+		Discoveries: card(v, rewind.CardDiscoveries, v.discoveries),
+		Comebacks:   card(v, rewind.CardComebacks, v.comebacks),
+		Breakdown:   card(v, rewind.CardBreakdown, v.breakdown),
+		Diversity:   card(v, rewind.CardDiversity, v.diversity),
+		Clock:       card(v, rewind.CardClock, v.clock),
+		Weekdays:    card(v, rewind.CardWeekdays, v.weekdays),
+		TopDays:     card(v, rewind.CardTopDays, v.topDays),
+		OnRepeat:    card(v, rewind.CardOnRepeat, v.onRepeat),
+		DeepDives:   card(v, rewind.CardDeepDives, v.deepDives),
+		Loyal:       card(v, rewind.CardLoyal, v.loyal),
+		Climbers:    card(v, rewind.CardClimbers, v.climbers),
+		Duo:         card(v, rewind.CardDuo, v.duo),
+		Milestones:  card(v, rewind.CardMilestones, v.milestones),
+		Reached: Reached{
+			Artists:  card(v, rewind.CardArtistMilestones, v.artistMilestones),
+			Releases: card(v, rewind.CardReleaseMilestones, v.releaseMilestones),
+			Tracks:   card(v, rewind.CardTrackMilestones, v.trackMilestones),
+		},
+		Session:  card(v, rewind.CardSession, v.session),
+		Binge:    card(v, rewind.CardBinge, v.binge),
+		Bookends: card(v, rewind.CardBookends, v.bookends),
 	}
+}
+
+// card is what of makes, or nothing where the period doesn't have the card (rewind.Cards). Every card goes through it.
+func card[T any](v view, c rewind.Card, of func() T) (out T) {
+	if !c.On(v.period.Kind) {
+		return out
+	}
+	return of()
 }
 
 // span is the days a period is computed for, and those it is compared with.
@@ -478,7 +509,7 @@ func (d *data) describe(ctx context.Context, tx persistence.RewindTx, r persiste
 		artists = append(artists, a.ID)
 	}
 	tracks := []int64{d.facts.Repeat.Track}
-	if d.span.kind == timeframe.Year { // the track of each month
+	if rewind.BreakdownBy(d.span.kind) == timeframe.Month { // the track of each month
 		for _, b := range d.facts.Buckets {
 			tracks = append(tracks, b.Track)
 		}

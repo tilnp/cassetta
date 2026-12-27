@@ -34,10 +34,10 @@ func (v view) discoveries() *Discoveries {
 	return d
 }
 
-// newIn counts what was first heard in the span. nil for all time and for a period that contains the first listen, where
+// newIn counts what was first heard in the span. nil for a period without the card and for one that contains the first listen, where
 // everything is new.
 func newIn(sp span, h *rewind.History) *rewind.NewDay {
-	if sp.kind == timeframe.AllTime || h.Plays == 0 || timeframe.DayOf(h.First.At) >= sp.first {
+	if !rewind.CardDiscoveries.On(sp.kind) || h.Plays == 0 || timeframe.DayOf(h.First.At) >= sp.first {
 		return nil
 	}
 	var sum rewind.NewDay

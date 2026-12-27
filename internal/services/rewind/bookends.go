@@ -21,13 +21,12 @@ type Listen struct {
 // bookends is for the admin only, whatever guests may see (ADR-0034): a card that left out hidden listens would tell a guest
 // something untrue, one that didn't would tell too much.
 func (v view) bookends() *Bookends {
-	year := v.span.kind == timeframe.Year
-	if !v.Admin || v.facts.Plays == 0 || !year && v.span.kind != timeframe.AllTime {
+	if !v.Admin || v.facts.Plays == 0 {
 		return nil
 	}
 	listen := func(p rewind.Play) Listen { return Listen{Track: *v.listen(heard{p.Track, p.Credit}), At: p.At} }
 	out := &Bookends{First: listen(v.facts.First)}
-	if year && v.Today > v.period.Last {
+	if v.span.kind == timeframe.Year && v.Today > v.period.Last {
 		last := listen(v.facts.Last)
 		out.Last = &last
 	}

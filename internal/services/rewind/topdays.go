@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/rewind"
-	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/services/stats"
 )
 
@@ -17,9 +16,9 @@ type TopDays struct {
 	Streak stats.Streak
 }
 
-// topDays is nil in a week, and for a guest who may not see what single days held.
+// topDays is nil for a guest who may not see what single days held.
 func (v view) topDays() *TopDays {
-	if v.facts.Plays == 0 || v.span.kind == timeframe.Week || !v.SeesDays() {
+	if v.facts.Plays == 0 || !v.SeesDays() {
 		return nil
 	}
 	days := slices.Clone(v.facts.Days)
