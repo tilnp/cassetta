@@ -282,7 +282,7 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 - [x] C5. Reading the list of cards that are off. `TestParseSwitchedOff`: unknown ones ignored; null, an object, numbers refused.
 - [x] C6. The setting `rewind_cards`, its seed, backup format 3. `TestRestoreVersion2`, `TestEverySettingIsDecided`; a list with an unknown card is backed up.
 - [x] C7. Rewind leaves the cards out. `TestSwitchedOffCards`: each one, admin and guest, the rest identical; `TestSwitchingComputesNothing`; a damaged setting is a generic 500.
-- [ ] C8. `GET /api/settings` and `PUT /api/settings/rewind-cards`. API tests: 400 (unknown, repeated, `main`, a missing or null `off`), 401, CSRF, 503, no value in the body or the log.
+- [x] C8. `GET /api/settings` and `PUT /api/settings/rewind-cards`. API tests: 400 (unknown, repeated, `main`, a missing or null `off`), 401, CSRF, 503, no value in the body or the log.
 
 **Web**
 

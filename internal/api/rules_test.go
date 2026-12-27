@@ -31,6 +31,13 @@ func TestEveryFailureIsListedWithItsRule(t *testing.T) {
 		{"PUT", "/api/settings/guest-access", `{"timeframes":[],"showMore":true,"rewind":` + defaultRewind + `}`, []string{"/heatmap required"}},
 		{"PUT", "/api/settings/guest-access", `{"timeframes":[],"heatmap":true,"rewind":` + defaultRewind + `}`, []string{"/showMore required"}},
 		{"PUT", "/api/settings/guest-access", `null`, []string{" type"}},
+		{"PUT", "/api/settings/rewind-cards", `{}`, []string{"/off required"}},
+		{"PUT", "/api/settings/rewind-cards", `{"off":null}`, []string{"/off type"}},
+		{"PUT", "/api/settings/rewind-cards", `{"off":"duo"}`, []string{"/off type"}},
+		{"PUT", "/api/settings/rewind-cards", `{"off":["main","duo","aCard"]}`, []string{"/off/0 enum", "/off/2 enum"}},
+		{"PUT", "/api/settings/rewind-cards", `{"off":["duo",null]}`, []string{"/off/1 enum"}},
+		{"PUT", "/api/settings/rewind-cards", `{"off":["duo","duo"]}`, []string{"/off uniqueItems"}},
+		{"PUT", "/api/settings/rewind-cards", `{"off":[],"on":["duo"]}`, []string{" additionalProperties"}},
 		{"POST", "/api/setup", `{"lbUsername":null}`, []string{"/lbUsername type"}},
 	} {
 		t.Run(tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {

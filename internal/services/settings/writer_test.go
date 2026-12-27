@@ -28,6 +28,10 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 			_, err := s.SetGuestAccess(ctx, settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: &yes, ShowMore: &yes, Rewind: new(rewind.Access)})
 			return err
 		},
+		"the cards of Rewind": func(ctx context.Context, s *settings.Service) error {
+			_, err := s.SetRewindCards(ctx, []string{"duo"})
+			return err
+		},
 		"cover art": func(ctx context.Context, s *settings.Service) error {
 			_, err := s.SetCoverArt(ctx, false)
 			return err

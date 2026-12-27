@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/tilnp/cassetta/internal/api/gen"
@@ -17,6 +18,7 @@ type SettingsService interface {
 	SetGuestAccess(ctx context.Context, in settings.GuestAccessInput) (settings.GuestAccess, error)
 	SetSyncSchedule(ctx context.Context, s settings.SyncSchedule) (settings.SyncSchedule, error)
 	SetCoverArt(ctx context.Context, on bool) (bool, error)
+	SetRewindCards(ctx context.Context, off []string) ([]settings.RewindCard, error)
 }
 
 func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestObject) (gen.GetSettingsResponseObject, error) {
@@ -35,7 +37,7 @@ func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestO
 	}
 	out := gen.GetSettings200JSONResponse{
 		Timezone: st.Timezone, TimezoneRebuild: rebuildStatus(rebuild), GuestAccess: guestAccessOut(st.GuestAccess),
-		SyncSchedule: scheduleOut(st.SyncSchedule), CoverArt: gen.CoverArt{Enabled: st.CoverArt},
+		SyncSchedule: scheduleOut(st.SyncSchedule), CoverArt: gen.CoverArt{Enabled: st.CoverArt}, RewindCards: rewindCardsOut(st.RewindCards),
 	}
 	if st.LBUsername != "" {
 		out.LbUsername = &st.LBUsername
@@ -128,4 +130,45 @@ func (s strictServer) SetCoverArt(ctx context.Context, req gen.SetCoverArtReques
 		return nil, err
 	}
 	return gen.SetCoverArt200JSONResponse{Enabled: on}, nil
+}
+
+func (s strictServer) SetRewindCards(ctx context.Context, req gen.SetRewindCardsRequestObject) (gen.SetRewindCardsResponseObject, error) {
+	if s.settings == nil {
+		return nil, errs.ErrUnavailable
+	}
+	if req.Body == nil { // the validator requires the body; never reached
+		return nil, &errs.ValidationError{Fields: []errs.FieldError{{Path: "", Rule: "required"}}}
+	}
+	var off []string
+	if req.Body.Off != nil {
+		off = make([]string, len(req.Body.Off))
+		for i, c := range req.Body.Off {
+			off[i] = string(c)
+		}
+	}
+	cards, err := s.settings.SetRewindCards(ctx, off)
+	if err != nil {
+		return nil, err
+	}
+	return gen.SetRewindCards200JSONResponse(rewindCardsOut(cards)), nil
+}
+
+func rewindCardsOut(cards []settings.RewindCard) gen.RewindCards {
+	out := make(gen.RewindCards, len(cards))
+	for i, c := range cards {
+		periods := make([]gen.RewindCardPeriod, len(c.Periods))
+		for j, p := range c.Periods {
+			periods[j] = gen.RewindCardPeriod{Kind: gen.RewindKind(p.Kind), Guests: guestsGet(p.Gate)}
+			if p.By != "" {
+				periods[j].By = new(gen.RewindCardPeriodBy(p.By))
+			}
+		}
+		out[i] = gen.RewindCardSetting{Card: gen.RewindCard(c.Card), On: c.On, Periods: periods}
+	}
+	return out
+}
+
+// guestsGet is a card's gate as the API writes it: the reason, else the missing part, else "shown".
+func guestsGet(g rewind.Gate) gen.RewindCardPeriodGuests {
+	return gen.RewindCardPeriodGuests(cmp.Or(string(g.Closed), string(g.Missing), "shown"))
 }

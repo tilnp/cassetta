@@ -411,6 +411,41 @@ paths:
           $ref: "#/components/responses/InternalError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /api/settings/rewind-cards:
+    put:
+      operationId: setRewindCards
+      tags: [settings]
+      summary: Choose the cards of Rewind
+      description: |
+        Which cards of Rewind are off, for the admin and for guests, in every period (ADR-0033): the whole list, so an empty one switches every card on.
+        A card that is off is missing from `GET /api/rewind/{period}`; nothing is computed again. The guest access applies on top of it, unchanged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RewindCardsOff"
+      responses:
+        "200":
+          description: Every card, as it is stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RewindCards"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/backup:
     get:
       operationId: getBackup
@@ -1241,7 +1276,7 @@ components:
     Settings:
       type: object
       additionalProperties: false
-      required: [lbUsername, timezone, timezoneRebuild, guestAccess, syncSchedule, coverArt]
+      required: [lbUsername, timezone, timezoneRebuild, guestAccess, syncSchedule, coverArt, rewindCards]
       properties:
         lbUsername:
           type: [string, "null"]
@@ -1257,6 +1292,64 @@ components:
           $ref: "#/components/schemas/SyncSchedule"
         coverArt:
           $ref: "#/components/schemas/CoverArt"
+        rewindCards:
+          $ref: "#/components/schemas/RewindCards"
+    RewindCardsOff:
+      type: object
+      additionalProperties: false
+      required: ["off"]
+      properties:
+        "off":
+          type: array
+          uniqueItems: true
+          description: The cards that are off; every other one is on.
+          items:
+            $ref: "#/components/schemas/RewindCard"
+    RewindCard:
+      type: string
+      description: |
+        A card of Rewind, by its name in `Rewind`. The main card ("In numbers") is none: it can't be switched off.
+      enum: [topArtists, coverWall, topTracks, topReleases, onRepeat, loyal, duo, deepDives, breakdown, clock, weekdays, topDays, discoveries, climbers,
+        comebacks, diversity, milestones, artistMilestones, releaseMilestones, trackMilestones, session, binge, bookends]
+    RewindCards:
+      type: array
+      description: Every card of Rewind, in the order of `RewindCard`.
+      items:
+        $ref: "#/components/schemas/RewindCardSetting"
+    RewindCardSetting:
+      type: object
+      additionalProperties: false
+      required: [card, "on", periods]
+      properties:
+        card:
+          $ref: "#/components/schemas/RewindCard"
+        "on":
+          type: boolean
+          description: Whether Rewind has the card, for the admin and, as far as the guest access allows, for guests.
+        periods:
+          type: array
+          minItems: 1
+          description: The kinds of period the card is on, short to long. A period without enough listens for the card doesn't have it.
+          items:
+            $ref: "#/components/schemas/RewindCardPeriod"
+    RewindCardPeriod:
+      type: object
+      additionalProperties: false
+      required: [kind, guests]
+      properties:
+        kind:
+          $ref: "#/components/schemas/RewindKind"
+        by:
+          type: string
+          enum: [day, month, year]
+          description: What the bars of `breakdown` are in this kind of period; absent for every other card.
+        guests:
+          type: string
+          enum: [shown, exact-dates, half-the-covers, never, period-closed, single-days-off, listening-habits-off, months-closed, years-closed]
+          description: |
+            What guests get of the card, while it is on, by the stored guest access (ADR-0034): `shown` all of it; `exact-dates` or `half-the-covers` all but that. Else why
+            they don't get it: `never` whatever the guest access is, `period-closed` this kind of period isn't open to them, `single-days-off` and
+            `listening-habits-off` that switch is off, `months-closed` and `years-closed` the bars are months or years, and those aren't open to them.
     CoverArt:
       type: object
       additionalProperties: false
@@ -1694,7 +1787,7 @@ components:
       additionalProperties: false
       required: [period, main]
       description: |
-        A period's cards. A card that is absent has nothing to show, or isn't for this viewer.
+        A period's cards. A card that is absent has nothing to show, isn't for this viewer, or is switched off in the settings; nothing says which.
       properties:
         period:
           $ref: "#/components/schemas/RewindPeriod"
