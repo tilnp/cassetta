@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { useId, useState, type SubmitEvent } from "react";
 import { Link } from "react-router";
 
 import type { Schemas } from "../../api/client";
@@ -7,6 +7,7 @@ import { useIsAdmin } from "../../api/session";
 import { useSaveRewindCards } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Button, Card, Skeleton } from "../../components/ui";
+import { guestStatus } from "./guestStatus";
 import { CARD_GROUPS, CARD_NAMES, KIND_NAMES, type RewindCardId } from "./rewindCards";
 
 type Period = Schemas["RewindCardPeriod"];
@@ -59,6 +60,7 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
                 key={card}
                 card={card}
                 on={!off.has(card)}
+                coverArt={settings?.coverArt.enabled ?? true}
                 periods={settings?.rewindCards.find((c) => c.card === card)?.periods}
                 onToggle={toggle}
               />
@@ -79,18 +81,27 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
   );
 }
 
-// Row is one card: its checkbox, and beside it, or under it on a phone, the periods it is on; without them while the settings load.
+// Row is one card: its checkbox, and beside it, or under it on a phone, the periods it is on, then what guests get of it by the stored guest
+// access; without either while the settings load.
 function Row({
   card,
   on,
+  coverArt,
   periods,
   onToggle,
 }: {
   card: RewindCardId;
   on: boolean;
+  coverArt: boolean;
   periods: readonly Period[] | undefined;
   onToggle: (card: RewindCardId, on: boolean) => void;
 }) {
+  const id = useId();
+  const { text, switched } = !on
+    ? { text: "Off for you and guests", switched: false }
+    : card === "coverWall" && !coverArt
+      ? { text: "Not shown, Cover art is off", switched: false }
+      : guestStatus(periods ?? []);
   return (
     <div
       data-row={card}
@@ -100,6 +111,7 @@ function Row({
         label={CARD_NAMES[card]}
         checked={on}
         disabled={!periods}
+        aria-describedby={periods && id}
         onChange={(e) => {
           onToggle(card, e.target.checked);
         }}
@@ -108,6 +120,19 @@ function Row({
         <Periods card={card} periods={periods} />
       ) : (
         <Skeleton className="ml-6 h-5 w-48 md:ml-0" />
+      )}
+      {periods ? (
+        <p id={id} className="text-muted pl-6 text-[0.8125rem] leading-5 md:col-span-2">
+          {text}
+          {switched && (
+            <>
+              {" · "}
+              <GuestAccessLink />
+            </>
+          )}
+        </p>
+      ) : (
+        <Skeleton className="ml-6 h-5 w-56 md:col-span-2" />
       )}
     </div>
   );

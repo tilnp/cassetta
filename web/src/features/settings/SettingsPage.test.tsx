@@ -16,6 +16,7 @@ import {
   useSyncs,
 } from "../../test/handlers";
 import { failRefetch, renderAt } from "../../test/render";
+import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
 import { SCHEME_KEY } from "../../theme";
 
@@ -184,6 +185,33 @@ describe("SettingsPage for the admin", () => {
     renderAt("/settings/timezone");
     expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("says what guests get of Rewind's cards by the guest access just saved", async () => {
+    let stored = settings();
+    server.use(
+      http.get("/api/settings", () => HttpResponse.json(stored)),
+      http.put("/api/settings/guest-access", async ({ request }) => {
+        const guestAccess = (await request.json()) as typeof stored.guestAccess;
+        const guests = { clock: guestAccess.rewind.listeningHabits ? "shown" : "never" } as const;
+        stored = { ...stored, guestAccess, rewindCards: rewindCards([], guests) };
+        return HttpResponse.json(guestAccess);
+      }),
+    );
+    renderAt("/settings/rewind");
+    const clock = () => screen.getByRole("checkbox", { name: "Listening clock" });
+    await waitFor(() => {
+      expect(clock()).toHaveAccessibleDescription(/Listening habits is off/);
+    });
+    const index = () => screen.getByRole("navigation", { name: "Settings sections" });
+    await userEvent.click(within(index()).getByRole("link", { name: "Guest access" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Listening habits" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
+    await screen.findByText("Guest access saved.");
+    await userEvent.click(within(index()).getByRole("link", { name: "Rewind" }));
+    await waitFor(() => {
+      expect(clock()).toHaveAccessibleDescription("Guests: Week, Month, Year and All time");
+    });
   });
 
   it("keeps an unsaved choice when asking for the settings again fails", async () => {
