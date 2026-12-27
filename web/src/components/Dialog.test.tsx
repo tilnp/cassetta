@@ -40,7 +40,7 @@ afterEach(() => {
 
 function show() {
   const { container, unmount } = render(<ModalBody title="Single days">Plays per day.</ModalBody>);
-  const body = container.firstElementChild;
+  const body = container.querySelector("[data-modal-body]");
   if (!(body instanceof HTMLElement)) throw new Error("no body");
   return { body, unmount };
 }

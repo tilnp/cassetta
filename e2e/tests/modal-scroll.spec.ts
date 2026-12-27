@@ -236,6 +236,39 @@ const focused = (page: Page) =>
     return el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName;
   });
 
+// ringed is how many CSS pixels of the focus ring show at the middle of each edge of the modal's scrolling part.
+async function ringed(page: Page): Promise<Record<string, number>> {
+  const box = await body(page).boundingBox();
+  if (!box) throw new Error("no box");
+  const ring = await page.evaluate(() => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--color-focus");
+    ctx.fillRect(0, 0, 1, 1);
+    return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  });
+  const [midX, midY] = [box.x + box.width / 2, box.y + box.height / 2];
+  // The 5 px from just outside each edge inwards hold the ring's 2 px.
+  const edges = {
+    top: { x: midX, y: box.y - 1, width: 1, height: 5 },
+    right: { x: box.x + box.width - 4, y: midY, width: 5, height: 1 },
+    bottom: { x: midX, y: box.y + box.height - 4, width: 1, height: 5 },
+    left: { x: box.x - 1, y: midY, width: 5, height: 1 },
+  };
+  const density = await page.evaluate(() => window.devicePixelRatio);
+  const seen: Record<string, number> = {};
+  for (const [edge, { x, y, width, height }] of Object.entries(edges)) {
+    const clip = { x: Math.max(0, Math.round(x)), y: Math.round(y), width, height };
+    const { data } = decodePng(await page.screenshot({ clip }));
+    const pixels = Array.from({ length: data.length / 4 }, (_, i) => i * 4);
+    const pixelsOfRing = pixels.filter((at) =>
+      ring.every((v, c) => Math.abs((data[at + c] ?? 0) - v) <= 40),
+    ).length;
+    seen[edge] = pixelsOfRing / density ** 2;
+  }
+  return seen;
+}
+
 // docs/design.md (Modals): the focus starts on Close; where the modal scrolls, one Tab moves it to the scrolling part, and the
 // keys scroll that.
 test.describe("the keyboard", () => {
@@ -363,37 +396,21 @@ test.describe("the keyboard", () => {
       await openScrolled(page, LONG);
       await page.keyboard.press("Tab");
       await expect(body(page)).toBeFocused();
-      const box = await body(page).boundingBox();
-      if (!box) throw new Error("no box");
-      const ring = await page.evaluate(() => {
-        const ctx = document.createElement("canvas").getContext("2d");
-        if (!ctx) throw new Error("no canvas");
-        ctx.fillStyle = getComputedStyle(document.activeElement ?? document.body).outlineColor;
-        ctx.fillRect(0, 0, 1, 1);
-        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
-      });
-      const [midX, midY] = [box.x + box.width / 2, box.y + box.height / 2];
-      // The 5 px from just outside each edge inwards hold the ring's 2 px.
-      const edges = {
-        top: { x: midX, y: box.y - 1, width: 1, height: 5 },
-        right: { x: box.x + box.width - 4, y: midY, width: 5, height: 1 },
-        bottom: { x: midX, y: box.y + box.height - 4, width: 1, height: 5 },
-        left: { x: box.x - 1, y: midY, width: 5, height: 1 },
-      };
-      const density = await page.evaluate(() => window.devicePixelRatio);
-      const seen: Record<string, number> = {};
-      for (const [edge, { x, y, width, height }] of Object.entries(edges)) {
-        const clip = { x: Math.max(0, Math.round(x)), y: Math.round(y), width, height };
-        const { data } = decodePng(await page.screenshot({ clip }));
-        const pixels = Array.from({ length: data.length / 4 }, (_, i) => i * 4);
-        const ringed = pixels.filter((at) =>
-          ring.every((v, c) => Math.abs((data[at + c] ?? 0) - v) <= 40),
-        ).length;
-        seen[edge] = ringed / density ** 2;
-      }
-      expect(seen).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
+      expect(await ringed(page)).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
       await expectAccessible(page);
     });
+
+  // Covers are positioned, so they would be painted over a ring that is the scrolling part's own.
+  test("the focus ring stays over the covers that scroll past", async ({ page }) => {
+    await openScrolled(page, TOP_ARTISTS);
+    await page.keyboard.press("Tab");
+    await expect(body(page)).toBeFocused();
+    await body(page).evaluate((el) => {
+      el.scrollTop = 100; // the lead cover crosses the top edge
+    });
+    await settled(page);
+    expect(await ringed(page)).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
+  });
 });
 
 // Only Chromium can simulate a finger that scrolls (its DevTools protocol). Firefox and Safari's engine are not tested with touch
