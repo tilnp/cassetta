@@ -69,7 +69,7 @@ func (v Viewer) Gate(c Card, kind timeframe.Kind) Gate {
 		if !v.Access.ListeningHabits {
 			return Gate{Closed: HabitsOff}
 		}
-	case CardOnRepeat: // its date is a week
+	case CardOnRepeat: // its date is a week; that the week still running isn't open yet (DateOfWeek) isn't said: it is over in days
 		if every := v.Access.Week.Enabled && v.Access.Week.All; !v.SeesDays() && !every {
 			return Gate{Missing: ExactDates}
 		}
