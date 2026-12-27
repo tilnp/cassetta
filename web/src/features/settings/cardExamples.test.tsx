@@ -54,6 +54,13 @@ describe("the examples of Rewind's cards", () => {
     },
   );
 
+  // No switch of the guest access changes it, so the row's status doesn't say it.
+  it("says that only the admin sees which track a milestone was", async () => {
+    renderAt("/settings/rewind", <RewindCardsCard settings={settings()} />, "admin");
+    await userEvent.click(help("Your milestones"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Only you see which track it was.");
+  });
+
   it("can't be opened while the settings load", () => {
     renderAt("/settings/rewind", <RewindCardsCard />, "admin");
     // The card is put in anew when they are there, which would close an open help.
