@@ -379,6 +379,17 @@ and the tests already known.
 7. **More importers** ([#48](https://github.com/tilnp/cassetta/issues/48)): Spotify (the extended streaming history), Apple Music (the privacy data export), and others such as
    Last.fm. Their exports have no MusicBrainz IDs, so matching and covers rely on names. Consider whether importing into ListenBrainz first and syncing covers part of it.
 
+### The page behind a modal stays where it is ([#153](https://github.com/tilnp/cassetta/issues/153))
+
+Branch `fix/modal-scroll`, one PR. Each slice's test fails first in Chromium, Firefox and WebKit:
+
+- [ ] S1. The page doesn't scroll while a modal is open. `modal-scroll.spec.ts`: wheel and keys on a long and a short modal in full, one of each on the others.
+- [ ] S2. The page is where it was after closing, however it is closed; giving the focus back doesn't scroll it. Same file.
+- [ ] S3. No shift sideways where the scrollbar takes up space. `modal-scrollbar.spec.ts`: a long and a short page, visible scrollbars.
+- [ ] S4. The keys scroll a long modal: its scrolling part takes the focus while it scrolls (owner, 2026-12-27). `Dialog.test.tsx`, `modal-scroll.spec.ts`.
+- [ ] S5. Touch, in Chromium only (Playwright can't simulate it in the others). `modal-scroll.spec.ts`.
+- [ ] S6. Design and CHANGELOG. Test: `TestDocLinksResolve`.
+
 **Findings not fixed yet:** the open issues labelled
 [`bug`](https://github.com/tilnp/cassetta/issues?q=is%3Aissue+is%3Aopen+label%3Abug) and
 [`chore`](https://github.com/tilnp/cassetta/issues?q=is%3Aissue+is%3Aopen+label%3Achore).
