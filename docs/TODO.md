@@ -275,7 +275,7 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 
 **Server**
 
-- [ ] C3. One definition of the cards and the periods each appears on, which Rewind uses. `TestCardsOnTheirPeriods`, `TestCardsAreTheAPIs`.
+- [x] C3. One definition of the cards and the periods each appears on, which Rewind uses. `TestCardsOnTheirPeriods`, `TestCardsAreTheAPIs`.
 - [ ] C4. One function for what keeps a card, or a part of it, from guests. `TestGate`; the guest tests there are stay unchanged.
 - [ ] C4a. The way back, early: the published 0.4.0 on a database with `rewind_cards` in it. If it fails, stop and ask.
 - [ ] C5. Reading the list of cards that are off. `TestParseSwitchedOff`: unknown ones ignored; null, an object, numbers refused.

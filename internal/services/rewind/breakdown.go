@@ -26,13 +26,9 @@ func (v view) breakdown() *Breakdown {
 	if v.facts.Plays == 0 {
 		return nil
 	}
-	by := timeframe.Day
-	first := v.span.first
-	switch v.span.kind {
-	case timeframe.Year:
-		by = timeframe.Month
-	case timeframe.AllTime:
-		by, first = timeframe.Year, v.facts.Days[0].Day
+	by, first := rewind.BreakdownBy(v.span.kind), v.span.first
+	if v.span.kind == timeframe.AllTime {
+		first = v.facts.Days[0].Day
 	}
 	if by == timeframe.Day && !v.SeesDays() || by != timeframe.Day && !v.SeesKind(by) {
 		return nil

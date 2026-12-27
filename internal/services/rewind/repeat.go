@@ -11,10 +11,9 @@ type OnRepeat struct {
 	Week  rewind.Date
 }
 
-// onRepeat is nil in a week, whose top track says the same.
 func (v view) onRepeat() *OnRepeat {
 	r := v.facts.Repeat
-	if r.Track == 0 || v.span.kind == timeframe.Week {
+	if r.Track == 0 {
 		return nil
 	}
 	// By a day on which it was heard: a week that lies in two months is dated to the one it was played in.

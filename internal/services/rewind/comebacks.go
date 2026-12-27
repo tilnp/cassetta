@@ -7,16 +7,12 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
 
-// comebacksOf is how many comebacks a period of the kind shows: of all time only the longest, in a week none.
+// comebacksOf is how many comebacks a period of the kind shows: of all time only the longest.
 func comebacksOf(kind timeframe.Kind) int {
-	switch kind {
-	case timeframe.Week:
-		return 0
-	case timeframe.AllTime:
+	if kind == timeframe.AllTime {
 		return 1
-	default:
-		return 3
 	}
+	return 3
 }
 
 // Comeback is an artist heard again after at least half a year: how many whole months, and when it was last heard before
@@ -39,7 +35,7 @@ func (v view) comebacks() (out []Comeback) {
 
 // gapsIn are the longest gaps that ended in the span, one per artist, whose artist was heard often enough again before its end.
 func gapsIn(sp span, h *rewind.History) []rewind.Gap {
-	if comebacksOf(sp.kind) == 0 {
+	if !rewind.CardComebacks.On(sp.kind) {
 		return nil
 	}
 	longest := map[int64]rewind.Gap{}

@@ -23,18 +23,23 @@ type Milestone struct {
 	Date  rewind.Date
 }
 
-func (v view) reached() Reached {
-	list := func(kind persistence.Kind, entry func(id int64) Entry) (out []Milestone) {
-		for _, m := range v.marks[kind] {
-			out = append(out, Milestone{Entry: entry(m.ID), Plays: m.Plays, Date: v.Date(timeframe.DayOf(m.At))})
-		}
-		return out
+func (v view) artistMilestones() []Milestone {
+	return v.reached(persistence.KindArtist, func(id int64) Entry { return v.artist(rewind.Ranked{ID: id}) })
+}
+
+func (v view) releaseMilestones() []Milestone {
+	return v.reached(persistence.KindRelease, func(id int64) Entry { return v.release(id, 0) })
+}
+
+func (v view) trackMilestones() []Milestone {
+	return v.reached(persistence.KindTrack, func(id int64) Entry { return *v.track(id, 0) })
+}
+
+func (v view) reached(kind persistence.Kind, entry func(id int64) Entry) (out []Milestone) {
+	for _, m := range v.marks[kind] {
+		out = append(out, Milestone{Entry: entry(m.ID), Plays: m.Plays, Date: v.Date(timeframe.DayOf(m.At))})
 	}
-	return Reached{
-		Artists:  list(persistence.KindArtist, func(id int64) Entry { return v.artist(rewind.Ranked{ID: id}) }),
-		Releases: list(persistence.KindRelease, func(id int64) Entry { return v.release(id, 0) }),
-		Tracks:   list(persistence.KindTrack, func(id int64) Entry { return *v.track(id, 0) }),
-	}
+	return out
 }
 
 // marksIn are the highest milestones reached in the span, one per entity.

@@ -34,6 +34,9 @@ func (v view) loyal() *Loyal {
 // loyalOf are the artists in the top ten of every part of the span that counts, and how many parts do: a year needs 3 months
 // that are over, all time 2 years, the current one too.
 func loyalOf(sp span, parts []rewind.Bucket) (artists []int64, n int) {
+	if !rewind.CardLoyal.On(sp.kind) {
+		return nil, 0
+	}
 	least := map[timeframe.Kind]int{timeframe.Year: 3, timeframe.AllTime: 2}[sp.kind]
 	for _, b := range parts {
 		if len(b.Artists) == 0 || sp.kind == timeframe.Year && !sp.over && rewind.Of(timeframe.Month, b.First).Last >= sp.last {
@@ -48,7 +51,7 @@ func loyalOf(sp span, parts []rewind.Bucket) (artists []int64, n int) {
 		}
 		artists = slices.DeleteFunc(artists, func(a int64) bool { _, ok := top[a]; return !ok })
 	}
-	if least == 0 || n < least {
+	if n < least {
 		return nil, 0
 	}
 	return artists, n

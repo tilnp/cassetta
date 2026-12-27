@@ -22,9 +22,8 @@ func (v view) clock() *Clock {
 	return &Clock{Hours: v.facts.Hours, Peak: peak(v.facts.Hours[:])}
 }
 
-// weekdays is nil in a week too, where each is one day of the breakdown.
 func (v view) weekdays() *Weekdays {
-	if v.facts.Plays == 0 || v.span.kind == timeframe.Week || !v.SeesHabits() {
+	if v.facts.Plays == 0 || !v.SeesHabits() {
 		return nil
 	}
 	var w Weekdays
