@@ -1,7 +1,7 @@
 # 0029. Refuse a database with a newer schema
 
 - **Status:** Accepted; implemented 2026-12-23; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-way-back-with-a-backup)
-  and [Amendment](#amendment-2026-12-25-from-04-back-to-03))
+  and [Amendment](#amendment-2026-12-25-from-04-back-to-03)) and 2026-12-27 ([Amendment](#amendment-2026-12-27-from-05-back-to-04))
 - **Date:** 2026-12-20
 
 ## Context
@@ -51,3 +51,12 @@ published 0.3.0 image on made-up listens: it becomes ready, imports new listens,
 `cassetta check` passes. It ignores `guest_rewind` and leaves it as it is, so 0.4 finds it again.
 
 A backup is no way back from 0.4 to 0.3 unless 0.3 made it: 0.4 writes format version 2 (ADR-0019), which 0.3 refuses as `backup-too-new`, changing nothing.
+
+## Amendment (2026-12-27): from 0.5 back to 0.4
+
+0.5 adds no migration, only the setting `rewind_cards` (ADR-0033). So 0.4 starts on a database that 0.5 has used and keeps the current data. Tested in both directions
+with the published 0.4.0 image and an image of the change, on made-up listens: 0.4.0 becomes ready, shows every card of Rewind again, to a guest within the guest access, saves the
+guest access, imports new listens, and its `cassetta check` passes. It ignores `rewind_cards` and leaves it as it is, so 0.5 finds the same cards off again.
+
+A backup is no way back from 0.5 to 0.4 unless 0.4 or older made it: 0.5 writes format version 3 (ADR-0019), which 0.4 refuses as `backup-too-new`, changing nothing. 0.5
+restores a backup of 0.4 with every card on.
