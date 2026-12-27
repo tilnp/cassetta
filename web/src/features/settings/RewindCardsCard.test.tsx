@@ -97,7 +97,8 @@ describe("RewindCardsCard", () => {
     expect(card).toHaveTextContent(/for you and for guests/);
     expect(card).toHaveTextContent(/removes the card, not the information/);
     expect(card).toHaveTextContent(/"In numbers" is always shown/);
-    expect(within(card).getByRole("link", { name: "Guest access" })).toHaveAttribute(
+    const intro = screen.getByText(/decides what guests may see/);
+    expect(within(intro).getByRole("link", { name: "Guest access" })).toHaveAttribute(
       "href",
       "/settings/guest-access",
     );
@@ -181,6 +182,94 @@ describe("RewindCardsCard", () => {
     );
     show({ rewindCards: cards });
     expect(periods("Best duo")).toEqual(["All time"]);
+  });
+
+  // What a row says of guests, and whether it links to the guest access: only where a switch there hides the card, or a part of it.
+  const NONE = {
+    week: "period-closed",
+    month: "period-closed",
+    year: "period-closed",
+    "all-time": "period-closed",
+  } as const;
+  it.each([
+    ["Top albums", "Guests: Month and Year", false], // merely missing in a closed period
+    ["Top artists", "Guests: Month and Year, without exact dates (Single days is off)", true],
+    ["Cover wall", "Guests: Month and Year, at most 9 covers (Show more is off)", true],
+    ["Plays by day, month or year", "Guests: Year. Not in Month, Single days is off", true],
+    ["Listening clock", "Guests: not shown, Listening habits is off", true],
+    ["Weekdays", "Guests: not shown, Listening habits is off", true],
+    ["Top days", "Guests: not shown, Single days is off", true],
+    ["Loyal favourites", "Guests: Year", false],
+    ["Bookends", "Never shown to guests", false],
+  ])("says what guests get of %s: %s", (name, status, linked) => {
+    show();
+    const link = within(row(name)).queryByRole("link", { name: "Guest access" });
+    expect(box(name)).toHaveAccessibleDescription(linked ? `${status} · Guest access` : status);
+    if (linked) expect(link).toHaveAttribute("href", "/settings/guest-access");
+    else expect(link).toBeNull();
+  });
+
+  it.each([
+    ["every period open", { duo: "shown" }, "Guests: Week, Month, Year and All time", false],
+    ["none open", { duo: NONE }, "Guests: not shown, none of its periods is open to them", true],
+  ] as const)("says it with %s", (_, guests, status, linked) => {
+    show({ rewindCards: rewindCards([], guests) });
+    expect(box("Best duo")).toHaveAccessibleDescription(
+      linked ? `${status} · Guest access` : status,
+    );
+  });
+
+  it.each([
+    [
+      { week: "shown", month: "shown", year: "months-closed", "all-time": "years-closed" },
+      "Guests: Week and Month. Not in Year, Month is off. Not in All time, Year is off",
+    ],
+    [
+      { week: "single-days-off", month: "single-days-off", year: "shown", "all-time": "shown" },
+      "Guests: Year and All time. Not in Week and Month, Single days is off",
+    ],
+    [
+      {
+        week: "period-closed",
+        month: "period-closed",
+        year: "months-closed",
+        "all-time": "period-closed",
+      },
+      "Guests: not shown, Month is off",
+    ],
+    [
+      {
+        week: "single-days-off",
+        month: "period-closed",
+        year: "months-closed",
+        "all-time": "period-closed",
+      },
+      "Guests: not shown. Not in Week, Single days is off. Not in Year, Month is off",
+    ],
+  ] as const)("says which version of the plays guests miss: %o", (breakdown, status) => {
+    show({ rewindCards: rewindCards([], { breakdown }) });
+    expect(box("Plays by day, month or year")).toHaveAccessibleDescription(
+      `${status} · Guest access`,
+    );
+  });
+
+  it("says of a card that is off only that, as soon as it is unticked", async () => {
+    show({ rewindCards: rewindCards(["bookends"]) });
+    expect(box("Bookends")).toHaveAccessibleDescription("Off for you and guests");
+    await userEvent.click(box("Listening clock"));
+    expect(box("Listening clock")).toHaveAccessibleDescription("Off for you and guests");
+    expect(within(row("Listening clock")).queryByRole("link")).toBeNull();
+    await userEvent.click(box("Bookends"));
+    expect(box("Bookends")).toHaveAccessibleDescription("Never shown to guests");
+  });
+
+  it("says that there is no cover wall while covers are off", async () => {
+    show({ coverArt: { enabled: false } });
+    expect(box("Cover wall")).toHaveAccessibleDescription("Not shown, Cover art is off");
+    expect(within(row("Cover wall")).queryByRole("link")).toBeNull();
+    expect(box("Top albums")).toHaveAccessibleDescription("Guests: Month and Year");
+    await userEvent.click(box("Cover wall"));
+    expect(box("Cover wall")).toHaveAccessibleDescription("Off for you and guests");
   });
 
   it("is disabled while the settings load", () => {

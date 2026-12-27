@@ -63,6 +63,7 @@ export function useSaveGuestAccess() {
         settingsKey,
         (old) => old && { ...old, guestAccess },
       );
+      void client.invalidateQueries({ queryKey: settingsKey }); // what guests get of each card of Rewind follows from it
     },
   });
 }
