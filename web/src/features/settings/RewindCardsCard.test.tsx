@@ -294,6 +294,16 @@ describe("RewindCardsCard", () => {
     else expect(link).toBeNull();
   });
 
+  // The date of "On repeat" is a week, so guests who may open weeks can read it: "without exact dates" would say less than they see.
+  it("says that guests read the week of On repeat only if they may open it", () => {
+    show({
+      rewindCards: rewindCards([], { onRepeat: { year: "closed-weeks", month: "closed-weeks" } }),
+    });
+    expect(box("On repeat")).toHaveAccessibleDescription(
+      "Guests: Month and Year, the week only if guests may open it (Single days is off) · Guest access",
+    );
+  });
+
   it.each([
     ["every period open", { duo: "shown" }, "Guests: Week, Month, Year and All time", false],
     ["none open", { duo: NONE }, "Guests: not shown, none of its periods is open to them", true],

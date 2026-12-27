@@ -14,6 +14,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/api/gen"
+	"github.com/tilnp/cassetta/internal/domain/access"
 	domain "github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -145,6 +146,88 @@ func TestSwitchedOffCards(t *testing.T) {
 		set(persistence.SettingRewindCards, string(everyone))
 		if got := slices.Sorted(maps.Keys(open(c.admin))); !slices.Equal(got, []string{"main", "period"}) {
 			t.Errorf("%s with every card off: %v", name, got)
+		}
+	}
+}
+
+// Where the settings say that guests get a card without exact dates, or with a week only if they may open it, no answer of that card has a day:
+// every period, with "Single days" off and weeks off, limited and every one. The admin's have days, but for "On repeat", whose date is a week.
+func TestNoExactDayWithoutSingleDays(t *testing.T) {
+	h, store, _ := rewindAPI(t, rand.New(rand.NewPCG(1, 10))) //nolint:gosec // reproducible test data, not secrets
+	set := func(key, value string) {
+		t.Helper()
+		if err := store.SetSetting(t.Context(), key, json.RawMessage(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	addresses := []string{"all", "2024", "2025"}
+	for y := 2024; y <= 2025; y++ {
+		for m := 1; m <= 11; m++ {
+			addresses = append(addresses, fmt.Sprintf("%d-%02d", y, m))
+		}
+		for w := 3; w <= 51; w += 4 { // the last two are within the reach of 4
+			addresses = append(addresses, fmt.Sprintf("%d-W%02d", y, w))
+		}
+	}
+	full := map[string]map[string]json.RawMessage{}
+	for _, address := range addresses {
+		full[address] = getRewind(t, h, "/api/rewind/"+address)
+	}
+	const every = `{"enabled":true,"unlimited":true,"lookback":0}`
+	dated := []domain.Card{
+		domain.CardTopArtists, domain.CardOnRepeat, domain.CardComebacks, domain.CardMilestones, domain.CardArtistMilestones,
+		domain.CardReleaseMilestones, domain.CardTrackMilestones, domain.CardSession, domain.CardBinge,
+	}
+	for name, week := range map[string]string{
+		"off": `{"enabled":false,"unlimited":false,"lookback":4}`, "4 back": `{"enabled":true,"unlimited":false,"lookback":4}`, "every": every,
+	} {
+		set(persistence.SettingGuestRewind, `{"year":`+every+`,"month":`+every+`,"week":`+week+`,"allTime":true,"singleDays":false,"listeningHabits":true}`)
+		saved, err := settings.NewService(store).Read(access.WithRole(t.Context(), access.Admin))
+		if err != nil {
+			t.Fatal(err)
+		}
+		partly := map[timeframe.Kind][]string{} // the cards whose dates guests don't get in full, as the settings say it
+		all := map[domain.Card]bool{}
+		for _, c := range saved.RewindCards {
+			for _, p := range c.Periods {
+				if p.Gate.Missing == domain.ExactDates || p.Gate.Missing == domain.ClosedWeeks {
+					partly[p.Kind] = append(partly[p.Kind], string(c.Card))
+					all[c.Card] = true
+				}
+			}
+		}
+		if len(all) != len(dated) || slices.ContainsFunc(dated, func(c domain.Card) bool { return !all[c] }) {
+			t.Errorf("weeks %s: the settings say it of %v, want %v", name, all, dated)
+		}
+		guests, admins := map[string]bool{}, map[string]bool{}
+		for _, address := range addresses {
+			p, err := domain.Parse(address)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var cards map[string]json.RawMessage
+			switch code := getStats(t, h, "/api/rewind/"+address, false, &cards); {
+			case code == http.StatusForbidden && p.Kind == timeframe.Week && name != "every":
+				continue
+			case code != http.StatusOK:
+				t.Fatalf("weeks %s, %s: %d", name, address, code)
+			}
+			for _, card := range partly[p.Kind] {
+				if raw, ok := cards[card]; ok {
+					guests[card] = true
+					if day := exactDay.Find(raw); day != nil {
+						t.Errorf("weeks %s, %s: a guest's %s has the day %s", name, address, card, day)
+					}
+				}
+				if exactDay.Match(full[address][card]) {
+					admins[card] = true
+				}
+			}
+		}
+		for _, card := range dated {
+			if !guests[string(card)] || admins[string(card)] != (card != domain.CardOnRepeat) {
+				t.Errorf("weeks %s: guests got %s %t, the admin a day in it %t: the test proves nothing of it", name, card, guests[string(card)], admins[string(card)])
+			}
 		}
 	}
 }
