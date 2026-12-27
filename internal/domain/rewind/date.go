@@ -36,9 +36,6 @@ func (v Viewer) DateOfWeek(day int64) Date {
 // SeesDays reports whether the viewer may see what single days held.
 func (v Viewer) SeesDays() bool { return v.Admin || v.Access.SingleDays }
 
-// SeesHabits reports whether the viewer may see the plays per hour and per weekday.
-func (v Viewer) SeesHabits() bool { return v.Admin || v.Access.ListeningHabits }
-
 // SeesKind reports whether the viewer may open periods of the kind at all, however far back: the bars of a chart by months or
 // years follow it.
 func (v Viewer) SeesKind(k timeframe.Kind) bool { return v.Admin || v.kind(k).Enabled }

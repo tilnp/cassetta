@@ -14,16 +14,15 @@ type Weekdays struct {
 	Peak int
 }
 
-// clock and weekdays are listening habits, which a guest sees only when the admin allows it (ADR-0034).
 func (v view) clock() *Clock {
-	if v.facts.Plays == 0 || !v.SeesHabits() {
+	if v.facts.Plays == 0 {
 		return nil
 	}
 	return &Clock{Hours: v.facts.Hours, Peak: peak(v.facts.Hours[:])}
 }
 
 func (v view) weekdays() *Weekdays {
-	if v.facts.Plays == 0 || !v.SeesHabits() {
+	if v.facts.Plays == 0 {
 		return nil
 	}
 	var w Weekdays

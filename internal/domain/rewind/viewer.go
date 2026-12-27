@@ -9,9 +9,10 @@ import (
 // Viewer is who looks at Rewind, and today in the configured zone: the admin, who sees everything, or a guest with what guests
 // may see (ADR-0034).
 type Viewer struct {
-	Admin  bool
-	Access Access // a guest's; unused for the admin
-	Today  int64
+	Admin    bool
+	Access   Access // a guest's; unused for the admin
+	ShowMore bool   // whether a guest gets the longer lists (guest_show_more); unused for the admin
+	Today    int64
 }
 
 // May reports whether the viewer may open the period. It doesn't depend on what was heard.
