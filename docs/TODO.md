@@ -383,7 +383,7 @@ and the tests already known.
 
 Branch `fix/modal-scroll`, one PR. Each slice's test fails first in Chromium, Firefox and WebKit:
 
-- [ ] S1. The page doesn't scroll while a modal is open. `modal-scroll.spec.ts`: wheel and keys on a long and a short modal in full, one of each on the others.
+- [x] S1. The page doesn't scroll while a modal is open. `modal-scroll.spec.ts`: wheel and keys on a long and a short modal in full, one of each on the others.
 - [ ] S2. The page is where it was after closing, however it is closed; giving the focus back doesn't scroll it. Same file.
 - [ ] S3. No shift sideways where the scrollbar takes up space. `modal-scrollbar.spec.ts`: a long and a short page, visible scrollbars.
 - [ ] S4. The keys scroll a long modal: its scrolling part takes the focus while it scrolls (owner, 2026-12-27). `Dialog.test.tsx`, `modal-scroll.spec.ts`.
