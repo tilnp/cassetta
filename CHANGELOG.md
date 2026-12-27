@@ -5,23 +5,47 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
-**Before you upgrade from 0.3:**
+## [0.4.0] - 2026-12-27
 
-- **The database isn't migrated:** 0.3 also starts on a database that this version has used, and keeps the current data
-  ([how to go back](docs/deploy.md#going-back-to-an-older-version)).
-- **0.3 can't restore a backup made by this version.** To go back to the data from before the upgrade, [copy the database first](docs/deploy.md#upgrading), or keep a
-  backup made by 0.3. This version restores backups made by 0.3.
-- **Guests and Rewind:** what guests may open in Rewind is a new setting, in Settings › Guest access. After the upgrade it follows the calendar periods you allow guests now:
-  if the year or the month is on, guests may open that Rewind, 5 years or 12 months back.
+Rewind: a week, a month, a year or all time as a page of cards.
+
+**Before you upgrade:**
+
+- **Guests may see Rewind right after the upgrade.** What they may open is a new setting, filled once from the calendar periods you allow them now: each of year, month and week
+  that is on opens that Rewind to them, 5 years, 12 months or 4 weeks back. Year and month are on by default. To start with Rewind closed to guests, clear Year, Month and Week
+  under "Rewind periods" in Settings › Guest access before you upgrade. You can change it at any time afterwards.
+- **0.3 can't restore a backup made by 0.4.** 0.4 restores backups made by 0.3. To be able to go back to the data from before the upgrade,
+  [copy the database first](docs/deploy.md#upgrading), or keep a backup made by 0.3.
+- **Going back to 0.3 keeps your current data:** the database isn't migrated, so 0.3 also starts on one that 0.4 has used
+  ([how](docs/deploy.md#going-back-to-an-older-version)).
+- **From 0.2 or older,** read [the notes for 0.3.0](CHANGELOG.md#030---2026-12-25) too.
+- **Change the image's tag** to `0.4`, in your `docker` commands or in `compose.yaml`. The tag `0.3` stays with the old version.
 
 ### Added
 
-- **Rewind:** a week, a month, a year or all time as a page of cards: totals against the period before, top lists, a wall of covers, discoveries, comebacks, milestones, sessions and
-  more ([how](docs/usage.md#rewind)). A week or a month opens once it is over, a year on 25 December as a preview.
-- **Rewind in the API:** `GET /api/rewind/{period}` answers with the same cards ([how](docs/usage.md#the-api)).
-- **The heatmap leads to Rewind:** a click on a day opens its week. The button beside "Activity" says so.
-- **Settings › Guest access:** which Rewinds guests may open, how far back, and whether they see single days and listening habits.
-- **Help in Settings › Guest access:** the "?" beside a setting explains it and shows the cards guests see, with made-up numbers.
+- **Rewind:** totals against the period before, top lists, a wall of covers, discoveries, comebacks, milestones, sessions and more ([how](docs/usage.md#rewind)).
+  - **Periods:** a week opens on the Monday after it, a month on the 1st of the next one. All time is always there.
+  - **The year's preview:** a year opens on 25 December, with the numbers up to today against the same days of the year before. They are final from 1 January.
+  - **From the heatmap:** a click on a day opens its week. The button beside "Activity" says so.
+- **Guest access to Rewind,** in Settings › Guest access ([what guests see](docs/usage.md#what-guests-see)):
+  - **Years, months, weeks and all time,** each on or off, and how many years, months or weeks back guests may go.
+  - **Single days:** plays per day, the top days and exact dates. Off by default.
+  - **Listening habits:** plays per hour and weekday. Off by default.
+- **Help in Settings › Guest access:** the "?" beside a setting explains it. For single days, listening habits and the heatmap it also shows what guests see, with made-up
+  numbers.
+- **Rewind in the API:** `GET /api/rewind` lists the periods, and `GET /api/rewind/{period}` answers with the cards ([how](docs/usage.md#the-api)).
+
+### Changed
+
+- **For scripts that use the API:** `PUT /api/settings/guest-access` now needs the member `rewind`, and answers 400 without it.
+- "Rewind periods" in Settings › Guest access is now called "Overview: calendar periods". These periods are what the API answers guests. Rewind has its own settings.
+- The overview's totals are computed in advance after a start and after a change of the timezone too, so the first visit doesn't wait for them.
+
+### Fixed
+
+- After signing in on a slow device, the sign-in form could stay open as if nothing had happened.
+- On narrow phones, a long current streak and the heatmap's legend didn't fit beside each other.
+- With the heatmap focused, keyboard shortcuts such as Alt+← now reach the browser.
 
 ## [0.3.0] - 2026-12-25
 
@@ -94,7 +118,8 @@ The first release.
 - One Docker image for amd64 and arm64, with health checks and `cassetta check` for the database.
 - Guides for [using](docs/usage.md) and [running](docs/deploy.md) Cassetta.
 
-[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.3.0...main
+[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.4.0...main
+[0.4.0]: https://github.com/tilnp/cassetta/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tilnp/cassetta/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tilnp/cassetta/releases/tag/v0.2.0
 [0.1.0]: https://github.com/tilnp/cassetta/releases/tag/v0.1.0
