@@ -113,5 +113,6 @@ guest's date is:
 - **Only one running period is named,** the week or the month, never both: where weeks are open, a month named beside them would mean the few days that no week's name covers.
 - **Accepted** (owner, 2026-12-27): on the first day of a running week (weeks open) or month (weeks off), its name means that exact day, and in the days after it only a few. It shows
   in all time and in a year's preview. Where weeks are open to guests, naming the running week can also narrow a date down to one day on other pages: the date in that week, another date
-  in the same month, or a missing date. With weeks 4 back and months 12 back, as the settings begin, the only new exact day is the first day of a running week; a test compares every page day by day.
+  in the same month, a missing date, or, for a comeback, the day the artist was last heard, as its two dates come with the months between them. With weeks 4 back and months 12 back, as
+  the settings begin, the only new exact day that one date tells by itself is the first day of a running week; a test compares every page day by day.
   Weeks and all time are off for guests by default, and whoever needs single days to stay private closes Rewind for guests.

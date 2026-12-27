@@ -157,7 +157,7 @@ func told(name func(day int64) string, first, last int64) map[int64]bool {
 }
 
 // Naming the running week or month tells a guest more exact days than naming only what is open (accepted limits, ADR-0034). With weeks 4 back and months 12 back, as the
-// settings begin, it is the running week's first day on that day, and with weeks off the running month's: on every page a guest can open, day by day.
+// settings begin, what one date tells by itself (a comeback has two) is the running week's first day on that day, and with weeks off the running month's: on every page a guest can open, day by day.
 func TestExactDaysOfTheRunningWeek(t *testing.T) {
 	back := func(n int) rewind.KindAccess {
 		return rewind.KindAccess{Enabled: true, Reach: rewind.Reach{Previous: n}}

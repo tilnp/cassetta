@@ -797,7 +797,7 @@ export interface components {
             allTime: boolean;
             /**
              * @description Whether guests see what single days held (bars per day, top days, the longest streak) and exact dates; without it
-             *     a date is the week or the month they may open, or left out.
+             *     a date is the week or the month they may open or that is still running, or left out (RewindDate).
              */
             singleDays: boolean;
             /** @description Whether guests see the plays per hour and per weekday. */
