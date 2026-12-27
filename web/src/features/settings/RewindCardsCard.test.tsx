@@ -177,6 +177,21 @@ describe("RewindCardsCard", () => {
     expect(box("Longest session")).toBeChecked();
   });
 
+  it("has no choice left of a card that was switched there and back", async () => {
+    const sent = saves();
+    const { client } = show();
+    await userEvent.click(box("Best duo"));
+    await userEvent.click(box("Best duo"));
+    stored = { ...stored, rewindCards: rewindCards(["duo"]) };
+    await act(() => client.invalidateQueries({ queryKey: settingsKey }));
+    await waitFor(() => {
+      expect(box("Best duo")).not.toBeChecked();
+    });
+    await userEvent.click(save());
+    await screen.findByText("Cards saved.");
+    expect(sent).toEqual([{ off: ["duo"] }]);
+  });
+
   it("keeps a choice made while a save is running", async () => {
     let release: () => void = () => undefined;
     const held = new Promise<void>((r) => {
