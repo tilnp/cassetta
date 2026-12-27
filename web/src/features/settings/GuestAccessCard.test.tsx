@@ -476,6 +476,17 @@ describe("GuestAccessCard", () => {
       expect(top.getByText("20 days")).toBeVisible();
     });
 
+    // ADR-0034: guests read the running week or month too, so "only what they may open" would say less than they see.
+    it("says which dates guests read without single days", async () => {
+      renderAt("/settings", <GuestAccessCard settings={access([])} />);
+      const help = await openHelp("Single days");
+      expect(help.getByText(/^Without it/)).toHaveTextContent(
+        "Without it, these cards are left out, and guests read a date only as its week or month, or not at all, by what they may open. " +
+          "The running week or month is named too: on its first day, that is the exact day. " +
+          "Guests may still work out other single days by comparing dates and periods.",
+      );
+    });
+
     it("shows listening habits as Rewind does", async () => {
       renderAt("/settings", <GuestAccessCard settings={access([])} />);
       const help = await openHelp("Listening habits");

@@ -15,9 +15,10 @@ export function SingleDaysHelp({ disabled }: { disabled: boolean }) {
           month, the days with the most plays and the longest streak. They also read exact dates.
         </p>
         <p>
-          Without it, these cards are left out, and a date is only as exact as the Rewinds guests
-          may open: a week, a month, or no date at all. Guests may still work out a single day by
-          comparing periods.
+          Without it, these cards are left out, and guests read a date only as its week or month, or
+          not at all, by what they may open. The running week or month is named too: on its first
+          day, that is the exact day. Guests may still work out other single days by comparing dates
+          and periods.
         </p>
       </Text>
       <CardsExample cards={["breakdown", "topDays"]} />

@@ -172,11 +172,12 @@ The server enforces these rules, not only the pages. Guests never see a hidden a
 of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release". The cover of
 a hidden album, or of a hidden artist's album, is never sent to a guest; a name printed on another cover is a [known limit](../SECURITY.md#known-limits).
 
-In Rewind, a guest reads each date only as exactly as they may open it: a week, a month, or no date at all. The first and last listen of a year, and which
-track was the 10,000th, are shown only to you.
+In Rewind without "Single days", a guest reads a date as its week, if they may open that week, else as its month, if they may open that, else there is no date. The week that is still
+running is named too where weeks are open to guests; where they are off, the running month is, if months are open. Its own Rewind still opens when it is over. The first and last
+listen of a year, and which track was the 10,000th, are shown only to you.
 
-Turning off Day, or Rewind's single days, doesn't make single days secret: they can be worked out by comparing other periods. This is a
-[known limit](../SECURITY.md#known-limits).
+Turning off Day, or Rewind's single days, doesn't make single days secret: they can be worked out by comparing other periods, and on the first day of a running week or month its
+name is that exact day. This is a [known limit](../SECURITY.md#known-limits). If single days must stay private, close Rewind to guests.
 
 **To keep your statistics to yourself,** clear every period there, the calendar ones and Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
 statistics public.
