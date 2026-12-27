@@ -264,6 +264,48 @@ days": top days and plays per day. "Listening habits": clock and weekdays. "Acti
       400 px. And an open help closed when the settings arrived: no help until they are there. `GuestAccessCard.test.tsx`.
 - [x] H9. `/code-review`, fixes, `make docker-test`, `make e2e-browsers`, the PR ([#148](https://github.com/tilnp/cassetta/pull/148)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
+### Cards on Rewind (its own PR)
+
+Planned and approved by the owner on 2026-12-27: the admin chooses which cards Rewind has, for everyone; guest access applies on top, unchanged. The decisions are in
+[ADR-0033](adr/0033-rewind-computation.md#amendment-2026-12-27-the-admin-chooses-the-cards) and [ADR-0034](adr/0034-rewind-for-guests.md#amendment-2026-12-27-the-admin-chooses-the-cards).
+If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
+
+- [x] C1. The release rule: when an rc is required. `docs/releasing.md`, ADR-0032. Test: `TestDocLinksResolve`.
+- [x] C2. These slices, the ADRs, the digest, `schema.md`. Same test.
+
+**Server**
+
+- [ ] C3. One definition of the cards and the periods each appears on, which Rewind uses. `TestCardsOnTheirPeriods`, `TestCardsAreTheAPIs`.
+- [ ] C4. One function for what keeps a card, or a part of it, from guests. `TestGate`; the guest tests there are stay unchanged.
+- [ ] C4a. The way back, early: the published 0.4.0 on a database with `rewind_cards` in it. If it fails, stop and ask.
+- [ ] C5. Reading the list of cards that are off. `TestParseSwitchedOff`: unknown ones ignored; null, an object, numbers refused.
+- [ ] C6. The setting `rewind_cards`, its seed, backup format 3. `TestRestoreVersion2`, `TestEverySettingIsDecided`; a list with an unknown card is backed up.
+- [ ] C7. Rewind leaves the cards out. `TestSwitchedOffCards`: each one, admin and guest, the rest identical; `TestSwitchingComputesNothing`; a damaged setting is a generic 500.
+- [ ] C8. `GET /api/settings` and `PUT /api/settings/rewind-cards`. API tests: 400 (unknown, repeated, `main`, a missing or null `off`), 401, CSRF, 503, no value in the body or the log.
+
+**Web**
+
+- [ ] C9. The layout check over many sets of cards, at every column count the page uses. `pack.test.ts`.
+- [ ] C10. Settings › Rewind: groups, checkboxes, Save. `RewindCardsCard.test.tsx`, `SettingsPage.test.tsx`; the cached Rewinds are gone after saving.
+- [ ] C11. The periods of each card as tags. Same test file.
+- [ ] C12. What guests get of each card, with a link where a guest switch hides something. Same test file.
+- [ ] C13. Guest access: a note under "Listening habits" while both of its cards are off. `GuestAccessCard.test.tsx`.
+- [ ] C14. `rewind-cards.spec.ts`: off for the admin and a guest on the next load, axe, nothing cut; skeleton and index; Rewind with very few cards. Then first screenshots.
+
+**Examples**
+
+- [ ] C15. A help button per card; the four examples of the guest access shared. `cardExamples.test.tsx`: nothing is rendered before a help is opened.
+- [ ] C16. The other 19 cards' examples. Same test file: the card with the row's name, no request, no id twice. The bundle grows by at most about 20 KB, gzipped.
+- [ ] C17. `rewind-cards.spec.ts`: click, tap, keyboard; axe in light and dark, desktop and phone; nothing cut; no request.
+
+**Finish**
+
+- [ ] C18. Design, usage, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
+- [ ] C19. The way back to 0.4 in full, with the published image. The result goes into ADR-0029, `deploy.md` and the CHANGELOG. If it fails, stop and ask.
+- [ ] C20. `/code-review`, `/security-review`, one `bug-reviewer`; fixes.
+- [ ] C21. `make check`, `make docker-test`, `make e2e-browsers`, screenshots; then wait for the owner's OK.
+- [ ] C22. The PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
+
 ## Iterations 2 and 3
 
 Sliced when they start (CLAUDE.md: the first step of every milestone re-checks its slices). The issues hold what is decided

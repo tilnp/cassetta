@@ -7,7 +7,8 @@
   [Amendment](#amendment-2026-12-23-the-wait-for-the-databases-writer),
   [Amendment](#amendment-2026-12-23-accepted-limits-of-the-sign-in-limiter)) and 2026-12-25 (see
   [Amendment](#amendment-2026-12-25-sessions-survive-a-restore),
-  [Amendment](#amendment-2026-12-25-guest-access-to-rewind))
+  [Amendment](#amendment-2026-12-25-guest-access-to-rewind)) and 2026-12-27 (see
+  [Amendment](#amendment-2026-12-27-the-cards-of-rewind))
 - **Date:** 2026-12-04
 
 ## Context
@@ -207,3 +208,8 @@ page that started the restore can show how it ended. To end every session, chang
 For M10 (ADR-0034). `services/period` decides Rewind's guest rules too: which period a guest may open, how exact a date may be, "Single days" and "Listening
 habits". Each fails closed. `PUT /api/settings/guest-access` sets `guest_rewind` in the same write as the other guest settings, and `GET /api/viewer` answers which
 kinds of Rewind the viewer may open and from which period on. A guest who may open only Rewind counts as one who may see statistics, so they get covers.
+
+## Amendment (2026-12-27): the cards of Rewind
+
+`PUT /api/settings/rewind-cards` (ADR-0033) is for the admin only, needs the CSRF header like every change, and waits for the database's writer as the other settings do. `services/period`
+reads the setting for each request of a Rewind and fails closed, for the admin too.

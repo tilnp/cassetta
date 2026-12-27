@@ -1,7 +1,8 @@
 # 0019. Backup format
 
 - **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art) and
-  [Amendment](#amendment-2026-12-25-the-design-for-m9) and [Amendment](#amendment-2026-12-25-format-version-2))
+  [Amendment](#amendment-2026-12-25-the-design-for-m9) and [Amendment](#amendment-2026-12-25-format-version-2)) and 2026-12-27 (see
+  [Amendment](#amendment-2026-12-27-format-version-3))
 - **Date:** 2026-12-04
 
 ## Context
@@ -115,3 +116,10 @@ up to about four times the database's size to be free (measured: 3.8 times asked
 M10 adds the setting `guest_rewind` (ADR-0034), so the format's version becomes 2. A backup of version 1 is converted: the setting is filled from the backup's
 `guest_timeframes`, as an upgrade fills it. Nothing else changed. A version of Cassetta that knows only version 1 (0.3) refuses a backup of version 2 as
 `backup-too-new`.
+
+## Amendment (2026-12-27): format version 3
+
+The setting `rewind_cards` (ADR-0033) joins the backup, so the format's version becomes 3. In a backup of version 1 or 2 every card is on, as after an upgrade. A card that this version
+doesn't know is left out of the list, when a backup is made and when one is restored: a list from a later version must not make the backup fail.
+
+M11a changes the format too. If version 3 isn't released by then, M11a extends it, and there is no version 4 (owner, 2026-12-27).

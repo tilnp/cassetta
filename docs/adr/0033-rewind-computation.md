@@ -1,6 +1,7 @@
 # 0033. Rewind: its periods and how it is computed
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-27
+  (see [Amendment](#amendment-2026-12-27-the-admin-chooses-the-cards))
 - **Date:** 2026-12-25
 
 ## Context
@@ -90,3 +91,19 @@ heard. Its own address is still treated like one in the future.
 - The first request after a sync pays for the computation unless it is warm. The benchmark guards how long that takes (ADR-0013).
 - Accepted limit: sessions use local time, so the night of a clock change can split a session or join two.
 - Tests: the history equals a plain recount of random listens; a table of when each kind is available and of comparison spans; a preview that changes from one day to the next without new listens; for each card its numbers, when it is absent, and what a guest gets.
+
+## Amendment (2026-12-27): the admin chooses the cards
+
+Owner decisions of 2026-12-27.
+
+- **One setting, `rewind_cards`,** for everyone: the list of the cards that are switched off. It holds for all periods. What guests may see is decided on top of it, by the guest
+  access as before (ADR-0034).
+- **Every card can be switched off but the main one,** the bookends and the cover wall included. The breakdown by days, months or years is one card. The header is no card.
+- **It removes a card, not the information.** Other cards, the overview and the statistics API may still say the same. Climbers, for example, name most of the top artists.
+- **The server leaves the card out,** for the admin too. The answer doesn't say why a card is absent: switched off looks like not enough data, and the page gives no hint
+  either. The other cards keep their order, and the rows fill as with any set of cards.
+- **Nothing is computed again.** The cards are left out of the copy that is made for each caller, after the cache. The setting isn't statistics, so `db_generation` stays.
+- **One definition** (`domain/rewind`) says which cards there are and on which periods each appears. Rewind follows it, and the settings show it.
+- **Reading ignores a card it doesn't know,** so a list that a later version stored never breaks the page. A value that isn't a list of names is an error (a 500), for the admin
+  too. Saving refuses an unknown card, and a request without the list: only an explicit empty one switches every card on.
+- **Accepted limit:** a version that doesn't know a card drops it from the list when the cards are saved there. After the next upgrade that card is on again.
