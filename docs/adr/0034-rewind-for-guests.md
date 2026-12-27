@@ -91,6 +91,8 @@ Not mitigated:
 - **A card that is switched off** (`rewind_cards`, ADR-0033) is off for guests too. One that is on is shown to guests by the rules above, which don't change. An upgrade therefore opens
   nothing: every card starts on, and `guest_rewind` stays as it is.
 - **One function** (`domain/rewind`) says what keeps a card from guests, or a part of it. The cards ask it, and the settings page shows its answer.
-  Accepted: where guests may open every week, the page says that they get all of "On repeat", also while its week is still running and they read only its month, or no date.
+- **The page never says that guests see less than they do.** One line stands for every period of a kind, and the date of "On repeat" is a week that is open to guests in one
+  period and not in the next. So where "Single days" is off and weeks are open, however far back, it says "the week only if guests may open it": a week that is too far back or
+  still running shows as its month, or without a date. Where weeks are off it says "without exact dates", as for the cards whose date is a day.
 - **One state of the settings decides:** the guest access, the cards that are off and the timezone are read at once (`SettingsStore.Settings`), never one after the other.
 - **A card that a later version adds** is on by default. If it shows guests a new kind of data, it comes with a guest setting that starts off. The change that adds the card decides which.

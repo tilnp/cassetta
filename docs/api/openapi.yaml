@@ -1345,10 +1345,11 @@ components:
           description: What the bars of `breakdown` are in this kind of period; absent for every other card.
         guests:
           type: string
-          enum: [shown, exact-dates, half-the-covers, never, period-closed, single-days-off, listening-habits-off, months-closed, years-closed]
+          enum: [shown, exact-dates, closed-weeks, half-the-covers, never, period-closed, single-days-off, listening-habits-off, months-closed, years-closed]
           description: |
             What guests get of the card, while it is on, by the stored guest access (ADR-0034): `shown` all that guests ever get of it
-            (never the track of a play milestone); `exact-dates` or `half-the-covers` all but that. Else why
+            (never the track of a play milestone); `exact-dates` or `half-the-covers` all but that; `closed-weeks` its date, a week, only where
+            guests may open that week, else at most its month. Else why
             they don't get it: `never` whatever the guest access is, `period-closed` this kind of period isn't open to them, `single-days-off` and
             `listening-habits-off` that switch is off, `months-closed` and `years-closed` the bars are months or years, and those aren't open to them.
     CoverArt:

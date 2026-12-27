@@ -719,12 +719,13 @@ export interface components {
             by?: "day" | "month" | "year";
             /**
              * @description What guests get of the card, while it is on, by the stored guest access (ADR-0034): `shown` all that guests ever get of it
-             *     (never the track of a play milestone); `exact-dates` or `half-the-covers` all but that. Else why
+             *     (never the track of a play milestone); `exact-dates` or `half-the-covers` all but that; `closed-weeks` its date, a week, only where
+             *     guests may open that week, else at most its month. Else why
              *     they don't get it: `never` whatever the guest access is, `period-closed` this kind of period isn't open to them, `single-days-off` and
              *     `listening-habits-off` that switch is off, `months-closed` and `years-closed` the bars are months or years, and those aren't open to them.
              * @enum {string}
              */
-            guests: "shown" | "exact-dates" | "half-the-covers" | "never" | "period-closed" | "single-days-off" | "listening-habits-off" | "months-closed" | "years-closed";
+            guests: "shown" | "exact-dates" | "closed-weeks" | "half-the-covers" | "never" | "period-closed" | "single-days-off" | "listening-habits-off" | "months-closed" | "years-closed";
         };
         CoverArt: {
             /** @description Whether covers are fetched and shown (ADR-0022). */

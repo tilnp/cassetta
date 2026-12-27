@@ -43,6 +43,8 @@ func TestGate(t *testing.T) {
 					want.Closed = rewind.MonthsClosed
 				case card == rewind.CardBreakdown && kind == timeframe.AllTime && !open[timeframe.Year]:
 					want.Closed = rewind.YearsClosed
+				case card == rewind.CardOnRepeat && !days && open[timeframe.Week]:
+					want.Missing = rewind.ClosedWeeks
 				case slices.Contains(dated, card) && !days:
 					want.Missing = rewind.ExactDates
 				case card == rewind.CardCoverWall && !more:
@@ -56,22 +58,26 @@ func TestGate(t *testing.T) {
 	}
 }
 
-// The date of "On repeat" is a week: a guest who may open every week misses nothing of it (DateOfWeek), but for the week still running, an accepted limit (ADR-0034). With a limit, older weeks are coarser.
+// The date of "On repeat" is a week, which guests get only if they may open it (DateOfWeek): with any reach some are closed to them, at least the one
+// still running. Without weeks they get its month at most, and with "Single days" they miss nothing.
 func TestGateOfAWeeksDate(t *testing.T) {
 	every, some := rewind.Reach{All: true}, rewind.Reach{Previous: 52}
 	for _, c := range []struct {
 		week rewind.KindAccess
+		days bool
 		want rewind.Part
 	}{
-		{rewind.KindAccess{Enabled: true, Reach: every}, ""},
-		{rewind.KindAccess{Enabled: true, Reach: some}, rewind.ExactDates},
-		{rewind.KindAccess{Reach: every}, rewind.ExactDates},
+		{rewind.KindAccess{Enabled: true, Reach: every}, false, rewind.ClosedWeeks},
+		{rewind.KindAccess{Enabled: true, Reach: some}, false, rewind.ClosedWeeks},
+		{rewind.KindAccess{Reach: every}, false, rewind.ExactDates},
+		{rewind.KindAccess{Enabled: true, Reach: some}, true, ""},
+		{rewind.KindAccess{Reach: every}, true, ""},
 	} {
-		guest := rewind.Viewer{Access: rewind.Access{Week: c.week, Year: rewind.KindAccess{Enabled: true}}}
+		guest := rewind.Viewer{Access: rewind.Access{Week: c.week, Year: rewind.KindAccess{Enabled: true}, SingleDays: c.days}}
 		if got := guest.Gate(rewind.CardOnRepeat, timeframe.Year); got != (rewind.Gate{Missing: c.want}) {
-			t.Errorf("weeks %+v: %+v, want %q missing", c.week, got, c.want)
+			t.Errorf("weeks %+v, single days %t: %+v, want %q missing", c.week, c.days, got, c.want)
 		}
-		if got := guest.Gate(rewind.CardBinge, timeframe.Year); got.Missing != rewind.ExactDates {
+		if got := guest.Gate(rewind.CardBinge, timeframe.Year); !c.days && got.Missing != rewind.ExactDates {
 			t.Errorf("weeks %+v: the binge, which has a day, misses %q", c.week, got.Missing)
 		}
 	}

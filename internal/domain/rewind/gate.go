@@ -37,6 +37,7 @@ type Part string
 // The parts. The dates of a card are then coarser, or there are none (Date).
 const (
 	ExactDates    Part = "exact-dates"
+	ClosedWeeks   Part = "closed-weeks" // the date is a week, and is there only if the guest may open that week
 	HalfTheCovers Part = "half-the-covers"
 )
 
@@ -69,8 +70,12 @@ func (v Viewer) Gate(c Card, kind timeframe.Kind) Gate {
 		if !v.Access.ListeningHabits {
 			return Gate{Closed: HabitsOff}
 		}
-	case CardOnRepeat: // its date is a week; that the week still running isn't open yet (DateOfWeek) isn't said: it is over in days
-		if every := v.Access.Week.Enabled && v.Access.Week.All; !v.SeesDays() && !every {
+	case CardOnRepeat: // its date is a week (DateOfWeek)
+		switch {
+		case v.SeesDays():
+		case v.SeesKind(timeframe.Week):
+			return Gate{Missing: ClosedWeeks} // with every reach: a week still running isn't open to them yet
+		default:
 			return Gate{Missing: ExactDates}
 		}
 	case CardTopArtists, CardComebacks, CardMilestones, CardArtistMilestones, CardReleaseMilestones, CardTrackMilestones, CardSession, CardBinge:
