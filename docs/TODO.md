@@ -309,17 +309,20 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 - [x] C21. `make check`, `make docker-test`, `make e2e-browsers`, screenshots; the owner's OK (2026-12-27). Left: [#156](https://github.com/tilnp/cassetta/issues/156), a test of the overview that failed once.
 - [x] C22. The PR ([#157](https://github.com/tilnp/cassetta/pull/157)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
-### The running month, and the Cover wall first (its own PR)
+### The running week or month, and the Cover wall first (its own PR)
 
-Planned and approved by the owner on 2026-12-27: guests read the month that is still running ([ADR-0034](adr/0034-rewind-for-guests.md#amendment-2026-12-27-the-month-that-is-still-running)),
+Planned and approved by the owner on 2026-12-27: guests read the week or month that is still running ([ADR-0034](adr/0034-rewind-for-guests.md#amendment-2026-12-27-the-week-or-month-that-is-still-running)),
 and the Cover wall comes before Top artists. Branch `feat/rewind-running-month`:
 
 - [x] D1. These slices, the ADR, the digest, `SECURITY.md`. Test: `TestDocLinksResolve`.
-- [x] D2. The rule in `date.go`. `TestDatePrecision`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestDateOfWeek`, `TestGuestsReadTheRunningMonth`.
+- [x] D2. The rule in `date.go`. `TestDatePrecision`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestDateOfWeek`, `TestGuestsReadTheRunningPeriod`.
 - [x] D3. `RewindDate` in the spec, CHANGELOG.
 - [x] D4. The Cover wall first in the API's list of cards. `TestSpecRewindCardsAreTheDomains`, `TestSetRewindCardsThroughTheAPI`.
 - [x] D5. The Cover wall first on Rewind, in its loading layout (now the first five of `CARDS`) and in Settings. `pack.test.ts`, `RewindCardsCard.test.tsx`, `skeleton.spec.ts`; CHANGELOG.
 - [x] D6. The README's two pictures of Rewind.
+- [ ] D6a. The rule after the first reviews (owner, 2026-12-27): the running week where weeks are open, else the running month where months are. The ADR first, then `date.go`:
+  `TestDateInTheRunningWeek`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestExactDaysOfTheRunningWeek`, `TestGuestsReadTheRunningPeriod`.
+- [ ] D6b. What Settings says of "On repeat", the help of "Single days", the spec, `usage.md`. `TestOnRepeatAsTheSettingsSayIt`, `RewindCardsCard.test.tsx`, `GuestAccessCard.test.tsx`.
 - [ ] D7. `/code-review`, `/security-review`, `bug-reviewer`; fixes.
 - [ ] D8. `make docker-test`, `make e2e-browsers`, the PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 

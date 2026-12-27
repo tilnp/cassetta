@@ -1,7 +1,7 @@
 # 0034. What guests see in Rewind
 
 - **Status:** Accepted; amended 2026-12-27
-  (see [Amendment](#amendment-2026-12-27-the-admin-chooses-the-cards))
+  (see the amendments on [the cards](#amendment-2026-12-27-the-admin-chooses-the-cards) and on [the running week or month](#amendment-2026-12-27-the-week-or-month-that-is-still-running))
 - **Date:** 2026-12-25
 
 ## Context
@@ -42,8 +42,8 @@ that is off they are told nothing.
 too, which says when it opens (owner, 2026-12-26). Nothing new is told by that: the upcoming period is named anyway.
 
 **Dates.** Every date a guest gets goes through one function, which gives the finest one the guest may open: the day with "Single days", else the week
-if its Rewind is open to guests, else the month, else none. A week or a month that isn't available yet isn't open, so a day in it gets a coarser date or none; since the amendment
-[on the running month](#amendment-2026-12-27-the-month-that-is-still-running), the running month is named where months are open. A guest never gets a time of day.
+if its Rewind is open to guests, else the month, else none. A week or a month that isn't available yet isn't open, so a day in it gets a coarser date or none, except as the amendment
+on [the running week or month](#amendment-2026-12-27-the-week-or-month-that-is-still-running) says. A guest never gets a time of day.
 
 **Per card:**
 
@@ -93,15 +93,25 @@ Not mitigated:
   nothing: every card starts on, and `guest_rewind` stays as it is.
 - **One function** (`domain/rewind`) says what keeps a card from guests, or a part of it. The cards ask it, and the settings page shows its answer.
 - **The page never says that guests see less than they do.** One line stands for every period of a kind, and the date of "On repeat" is a week that is open to guests in one
-  period and not in the next. So where "Single days" is off and weeks are open, however far back, it says "the week only if guests may open it": a week that is too far back or
-  still running shows as its month, or without a date. Where weeks are off it says "without exact dates", as for the cards whose date is a day.
+  period and not in the next. So where "Single days" is off and weeks are open, however far back, it says "the week only if it is open to guests or still running": a week that is
+  too far back shows as its month, or without a date. Where weeks are off it says "without exact dates", as for the cards whose date is a day.
 - **One state of the settings decides:** the guest access, the cards that are off and the timezone are read at once (`SettingsStore.Settings`), never one after the other.
 - **A card that a later version adds** is on by default. If it shows guests a new kind of data, it comes with a guest setting that starts off. The change that adds the card decides which.
 
-## Amendment (2026-12-27): the month that is still running
+## Amendment (2026-12-27): the week or month that is still running
 
-- **A date in the running month is that month** ("December 2026") for guests who may open months, however far back. Before, it was left out until the month was over, though a year's
-  preview shows the month as a bar anyway. A running week still isn't named: its days read as the month, and where months are off there is no date.
-- **Its Rewind stays closed** until the month is over, and what is said of a single day (the longest session, the biggest binge) still has no date without "Single days".
-- **Accepted** (owner, 2026-12-27): all time can be opened every day, so at the start of a month its name covers only a few days, and on the 1st it is that day. Where weeks are open,
-  the same holds at the start of a week, as the weeks before it have their own names. All time is off for guests by default.
+Before, a date in the running week or month was coarser or left out until that was over, though a year's preview shows the month as a bar anyway. Now, without "Single days", a
+guest's date is:
+
+1. the week, if they may open it, or if it is the running week and weeks are open to guests;
+2. else the month, if they may open it, or if it is the running month, months are open to guests and weeks are off;
+3. else no date.
+
+- **"Open" and "off" mean the switch,** not how far back a kind goes.
+- **The Rewind of a running week or month stays closed** until it is over, and what is said of a single day (the longest session, the biggest binge) still has no date without
+  "Single days".
+- **Only one running period is named,** the week or the month, never both: where weeks are open, a month named beside them would mean the few days that no week's name covers.
+- **Accepted** (owner, 2026-12-27): on the first day of a running week (weeks open) or month (weeks off), its name means that exact day, and in the days after it only a few. It shows
+  in all time and in a year's preview. Where weeks are open to guests, naming the running week can also narrow a date down to one day on other pages: the date in that week, another date
+  in the same month, or a missing date. With weeks 4 back and months 12 back, as the settings begin, the only new exact day is the first day of a running week; a test compares every page day by day.
+  Weeks and all time are off for guests by default, and whoever needs single days to stay private closes Rewind for guests.
