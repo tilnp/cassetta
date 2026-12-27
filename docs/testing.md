@@ -92,6 +92,9 @@ In WebKit the test server leaves out the `Cross-Origin-Opener-Policy` header, be
 Before axe checks a page, the tests remove the properties that name an element for ARIA (`ariaLabelledByElements` and the like) from the browser. Axe reads
 them, and Playwright's Firefox crashes on that; Cassetta doesn't use them.
 
+A test that runs much script on a page (`evaluate`, `evaluateAll`) finds the cards there by `data-geometry` or `data-card`, not with `getByRole("region")`:
+Playwright's Firefox now and then crashes when such a script runs after that.
+
 `tests/backup.spec.ts` replaces the whole database, so it runs last. It also restores into a second server that starts empty.
 
 The test servers listen on free ports. `E2E_PORT`, `E2E_EMPTY_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` fix them, for example to look at a running test instance. They end with the

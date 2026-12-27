@@ -256,10 +256,10 @@ test.describe("on a 1920 × 930 desktop", () => {
     await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
     await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
     await page.goto("/?timeframe=all-time");
-    const card = page.getByRole("region", { name: "Top artists" });
+    const card = page.locator("[data-geometry=top-artists]");
     await expect(card.getByRole("listitem")).toHaveCount(5);
     expectFullWidthSquare(await leadArt(card));
-    expectFullWidthSquare(await leadArt(page.getByRole("region", { name: "Top albums" })));
+    expectFullWidthSquare(await leadArt(page.locator("[data-geometry=top-albums]")));
 
     for (const kind of ["artists", "albums", "tracks"]) {
       await page.goto(`/?timeframe=all-time&top=${kind}`);
@@ -305,9 +305,9 @@ test.describe("on a 1920 × 930 desktop", () => {
       await page.goto("/?timeframe=all-time");
       // Every list loaded and nothing still to come, so no cover is drawn anew after it is painted white.
       await expect(page.locator("main [data-lead]")).toHaveCount(2);
-      await expect(
-        page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
-      ).toHaveCount(10);
+      await expect(page.locator("[data-geometry=top-tracks]").getByRole("listitem")).toHaveCount(
+        10,
+      );
       await page.waitForLoadState("networkidle");
       const overview = await leadContrasts(page, page.locator("main"));
       expect(Object.keys(overview)).toEqual(
@@ -444,9 +444,9 @@ for (const viewport of DESKTOPS) {
       await page.route(/\/api\/stats\/top-releases\?/, fakeReleases);
       await page.route(/\/api\/stats\/top-tracks\?/, fakeTracks);
       await page.goto("/?timeframe=all-time");
-      await expect(
-        page.getByRole("region", { name: "Top tracks" }).getByRole("listitem"),
-      ).toHaveCount(10);
+      await expect(page.locator("[data-geometry=top-tracks]").getByRole("listitem")).toHaveCount(
+        10,
+      );
       await expect(page.getByRole("grid", { name: /^Plays per day/ })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Listening time/ })).toBeVisible();
 
@@ -505,11 +505,11 @@ async function fullLists(page: Page) {
 
 async function expectFullLists(page: Page) {
   for (const [name, n] of [
-    ["Top artists", 5],
-    ["Top albums", 5],
-    ["Top tracks", 10],
+    ["top-artists", 5],
+    ["top-albums", 5],
+    ["top-tracks", 10],
   ] as const) {
-    await expect(page.getByRole("region", { name }).getByRole("listitem")).toHaveCount(n);
+    await expect(page.locator(`[data-geometry=${name}]`).getByRole("listitem")).toHaveCount(n);
   }
 }
 
@@ -1031,7 +1031,7 @@ for (const [from, to] of [
         await loud(page);
         if (!heatmap) await withoutHeatmap(page);
         await page.goto("/?timeframe=all-time");
-        await expect(page.getByRole("region", { name: "Top tracks" })).toContainText("1,234,567");
+        await expect(page.locator("[data-geometry=top-tracks]")).toContainText("1,234,567");
         const problems: Record<string, string[]> = {};
         for (let width = from; width <= to; width += 16) {
           await page.setViewportSize({ width, height: 900 });
@@ -1533,9 +1533,7 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     await fullLists(page);
     await page.goto("/?timeframe=all-time");
     await expectFullLists(page);
-    const overview = await leadText(
-      page.getByRole("region", { name: "Top albums" }).locator("[data-lead]"),
-    );
+    const overview = await leadText(page.locator("[data-geometry=top-albums] [data-lead]"));
     expect(overview).toEqual({
       name: "20px 600 / 28px",
       sub: expect.stringMatching(/^13px 400 \/ /),
@@ -1560,8 +1558,10 @@ test.describe("the top 25's rows at 1920 × 930", () => {
     await fullLists(page);
     await page.goto("/?timeframe=all-time");
     await expectFullLists(page);
-    for (const name of ["Top artists", "Top tracks"]) {
-      const parts = await rowParts(page.getByRole("region", { name }).getByRole("listitem").nth(2));
+    for (const name of ["top-artists", "top-tracks"]) {
+      const parts = await rowParts(
+        page.locator(`[data-geometry=${name}]`).getByRole("listitem").nth(2),
+      );
       expect(parts.art, name).toEqual(expect.objectContaining({ width: 40, height: 40 }));
       expect(
         { pad: parts.pad, gap: parts.gap, name: parts.name, plays: parts.plays },
@@ -1706,9 +1706,7 @@ for (const viewport of [
         async ({ page }) => {
           await signIn(page);
           const got = await skeletonGeometry(page, path, held, async () => {
-            await expect(page.getByRole("region", { name: "Top artists" })).toContainText(
-              "E2E Artist",
-            );
+            await expect(page.locator("[data-geometry=top-artists]")).toContainText("E2E Artist");
           });
           expectSameGeometry({
             loading: fixedParts(got.loading, stacked),

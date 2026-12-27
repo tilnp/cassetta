@@ -432,9 +432,7 @@ for (const [width, height] of [
         track: null,
       }));
       await openYear(page, { ...year, breakdown: { by: "year", bars } });
-      const ticks = page
-        .getByRole("region", { name: "Plays by year" })
-        .locator("[data-ticks] > * > :first-child");
+      const ticks = page.locator("[data-card=breakdown] [data-ticks] > * > :first-child");
       const names = await ticks.evaluateAll((all) =>
         all.flatMap((t) => {
           const range = document.createRange();

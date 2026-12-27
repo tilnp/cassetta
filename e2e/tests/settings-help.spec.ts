@@ -126,6 +126,6 @@ test(
     await page.setViewportSize({ width: 320, height: 800 });
     await openSettings(page);
     await settled(page);
-    expect(await cutOff(page.getByRole("region", { name: "Guest access" }))).toEqual([]);
+    expect(await cutOff(page.locator("[data-geometry=settings-guests]"))).toEqual([]);
   },
 );
