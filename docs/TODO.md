@@ -345,10 +345,14 @@ and the tests already known.
 
 **Iteration 3** ([#114](https://github.com/tilnp/cassetta/issues/114)):
 
+- **Custom artist separators + never split names (rules), 2 settings** (added by the owner, 2026-12-27): the admin edits the separators that split an artist string into its artists ([ADR-0008](adr/0008-artist-credits.md)).
+  Today the defaults are stored in the database and used, but no API or page changes them. A change splits all credits again, so it needs M11a's rebuild. To settle first:
+  a word separator could cut an artist's name ([#105](https://github.com/tilnp/cassetta/issues/105)). Issue: [#159](https://github.com/tilnp/cassetta/issues/159)
 - Merge and never-split suggestions: [#37](https://github.com/tilnp/cassetta/issues/37)
 - Themes: [#38](https://github.com/tilnp/cassetta/issues/38)
 - Keyboard shortcuts: [#39](https://github.com/tilnp/cassetta/issues/39)
 - Polish animations: [#40](https://github.com/tilnp/cassetta/issues/40)
+  - Numbers (like the overview's all-time stats, rewinds in numbers, ...) count up from 0 to their value; not under `prefers-reduced-motion`.
 - PWA ([ADR-0030](adr/0030-pwa-app-shell-only.md)): [#41](https://github.com/tilnp/cassetta/issues/41)
 - Maintenance: the timezone no-op [#42](https://github.com/tilnp/cassetta/issues/42), the suspected Playwright flake [#43](https://github.com/tilnp/cassetta/issues/43)
 - Done (owner, 2026-12-27): the wide-font run has only the tests of what fits. `e2e/config.test.ts`.
@@ -356,21 +360,23 @@ and the tests already known.
 
 **Ideas for after iteration 3, not planned** (owner, 2026-12-26):
 
-1. **Reset Cassetta from the web app:** replaces all data with an empty database and leads to the setup page, for example to change the ListenBrainz user without the idea of
+1. **Importing during setup,** not only restoring a backup (added 2026-12-27): the setup page also takes a listening export. For now that is the ListenBrainz export,
+   which today is imported after the setup; other formats follow with more importers (point 7). Issue: [#160](https://github.com/tilnp/cassetta/issues/160)
+2. **Reset Cassetta from the web app:** replaces all data with an empty database and leads to the setup page, for example to change the ListenBrainz user without the idea of
    switching while keeping the data ([#47](https://github.com/tilnp/cassetta/issues/47)). It reuses the restore's machinery ([ADR-0019](adr/0019-backup-format.md)): the swap, the safety copy, the new cover key. Admin only,
    with CSRF protection, a typed confirmation ("reset") and a prompt to download a backup first. Until then there is [the manual way](deploy.md#starting-over-with-an-empty-database).
    Depends on the first-run setup code (iteration 2, point 7): only once the admin password is stored in the database (not in `CASSETTA_ADMIN_PASSWORD_HASH`) can a reset also clear it, so the next start
    asks for a new setup code. With the environment variable, a reset keeps the password.
-2. **Changing the ListenBrainz user,** the current data kept or deleted: [#47](https://github.com/tilnp/cassetta/issues/47)
-3. **Detail pages** (M13) for artists, albums and tracks: [#46](https://github.com/tilnp/cassetta/issues/46)
-4. **The image on Docker Hub too:** the release workflow needs a Docker Hub token for it, a change to the supply-chain rules of [ADR-0032](adr/0032-releases-and-ci.md).
-5. **Connect:** compare statistics and Rewinds with friends' Cassetta instances, through their guest API only. The comparison covers what both instances open to guests; if a
+3. **Changing the ListenBrainz user,** the current data kept or deleted: [#47](https://github.com/tilnp/cassetta/issues/47)
+4. **Detail pages** (M13) for artists, albums and tracks: [#46](https://github.com/tilnp/cassetta/issues/46)
+5. **The image on Docker Hub too:** the release workflow needs a Docker Hub token for it, a change to the supply-chain rules of [ADR-0032](adr/0032-releases-and-ci.md).
+6. **Connect:** compare statistics and Rewinds with friends' Cassetta instances, through their guest API only. The comparison covers what both instances open to guests; if a
    friend opens nothing, there is nothing to compare. No new permissions between instances. Needs outbound requests to hosts the user enters: the outbound policy and SSRF
    protection ([ADR-0020](adr/0020-security-baseline.md)). A custom port exists already (`CASSETTA_LISTEN_ADDR`), and several instances on one host work with Docker's port mapping.
    - **Optional keys per friend** for a dedicated Connect endpoint: for consent and revocation, not data protection, since the guest view stays public.
    - **The server fetches and caches friends' data,** not the browser, so visitors' addresses don't reach friends' servers, as with covers ([ADR-0022](adr/0022-cover-art.md)).
    - **A cap on friends,** for clarity and against abuse; the number is decided with the design (around 5 as a starting idea).
-6. **More importers** ([#48](https://github.com/tilnp/cassetta/issues/48)): Spotify (the extended streaming history), Apple Music (the privacy data export), and others such as
+7. **More importers** ([#48](https://github.com/tilnp/cassetta/issues/48)): Spotify (the extended streaming history), Apple Music (the privacy data export), and others such as
    Last.fm. Their exports have no MusicBrainz IDs, so matching and covers rely on names. Consider whether importing into ListenBrainz first and syncing covers part of it.
 
 **Findings not fixed yet:** the open issues labelled
