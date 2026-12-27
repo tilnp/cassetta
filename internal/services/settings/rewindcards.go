@@ -61,6 +61,10 @@ func (s *Service) SetRewindCards(ctx context.Context, off []string) ([]RewindCar
 	}); err != nil {
 		return nil, fmt.Errorf("settings: store %s: %w", persistence.SettingRewindCards, err)
 	}
+	// The save may have waited for another one, of the guest access. The cards are stored, so if this can't be read, what was read before does.
+	if now, err := s.guests(ctx); err == nil {
+		guests = now
+	}
 	return rewindCards(list, guests), nil
 }
 
