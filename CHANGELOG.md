@@ -26,6 +26,11 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
   this December says "December 2026", where it had no date until January. Its own Rewind still opens when it is over. On the first day of that week or month, guests read the exact
   day, and where weeks are open to them they can sometimes work out other days too ([known limit](SECURITY.md#known-limits)).
 
+### Fixed
+
+- **The page behind an open dialog no longer scrolls or shifts,** in "Show more", the help in Settings and "Restore a backup". When the dialog closes, the page is where you left it.
+- **A long dialog scrolls with the keyboard** in every browser: press Tab once, then Space, Page Down, the arrows or End.
+
 ## [0.4.0] - 2026-12-27
 
 Rewind: a week, a month, a year or all time as a page of cards.
