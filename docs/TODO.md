@@ -381,7 +381,7 @@ and the tests already known.
 
 ### The page behind a modal stays where it is ([#153](https://github.com/tilnp/cassetta/issues/153))
 
-Branch `fix/modal-scroll`, one PR. Each slice's test fails first in Chromium, Firefox and WebKit:
+Done: [#162](https://github.com/tilnp/cassetta/pull/162), branch `fix/modal-scroll`. Each slice's test failed first in Chromium, Firefox and WebKit. Still to do by hand: touch on a real iPhone.
 
 - [x] S1. The page doesn't scroll while a modal is open. `modal-scroll.spec.ts`: wheel and keys on a long and a short modal in full, one of each on the others.
 - [x] S2. The page is where it was after closing, however it is closed; giving the focus back doesn't scroll it. Same file.
