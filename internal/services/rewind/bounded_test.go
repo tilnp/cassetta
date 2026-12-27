@@ -2,10 +2,12 @@ package rewind_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -161,10 +163,10 @@ func TestOneComputationAtATime(t *testing.T) {
 	}
 }
 
-// asking counts the most entities described at once.
+// asking counts the snapshots, and the most entities described at once.
 type asking struct {
 	rewind.Store
-	most int
+	snapshots, most int
 }
 
 type askingTx struct {
@@ -173,6 +175,7 @@ type askingTx struct {
 }
 
 func (a *asking) RewindSnapshot(ctx context.Context, fn func(persistence.RewindTx) error) error {
+	a.snapshots++
 	return a.Store.RewindSnapshot(ctx, func(tx persistence.RewindTx) error { return fn(askingTx{tx, a}) })
 }
 
@@ -211,5 +214,39 @@ func TestMilestonesOfManyEquals(t *testing.T) {
 	}
 	if store.most > 300 {
 		t.Errorf("%d entities were described at once", store.most)
+	}
+}
+
+// Switching a card off or on computes nothing: no snapshot is read, and the data's generation stays (ADR-0033).
+func TestSwitchingComputesNothing(t *testing.T) {
+	f := newFixture(t)
+	f.add(f.times(20, f.play("2025-06-14 10:00", "Alpha", "Song", "LP"))...)
+	f.guests(everything)
+	store := &asking{Store: f.store}
+	f.serve(store)
+	generation := func() string {
+		t.Helper()
+		raw, err := f.store.Setting(t.Context(), persistence.SettingDBGeneration)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	if f.open(admin(t), "2025").Clock == nil || store.snapshots == 0 {
+		t.Fatalf("no clock, or no snapshot (%d): the test proves nothing", store.snapshots)
+	}
+	snapshots, gen := store.snapshots, generation()
+	for _, off := range []string{`["clock"]`, `[]`, `["clock","session"]`} {
+		if err := f.store.SetSetting(t.Context(), persistence.SettingRewindCards, json.RawMessage(off)); err != nil {
+			t.Fatal(err)
+		}
+		for name, ctx := range map[string]context.Context{"the admin": admin(t), "a guest": t.Context()} {
+			if got := f.open(ctx, "2025"); (got.Clock == nil) != strings.Contains(off, "clock") {
+				t.Errorf("%s with %s off: %v", name, off, got.Clock)
+			}
+		}
+	}
+	if store.snapshots != snapshots || generation() != gen {
+		t.Errorf("%d more snapshots, generation %s, was %s", store.snapshots-snapshots, generation(), gen)
 	}
 }

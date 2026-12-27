@@ -1,8 +1,12 @@
 package api_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"math/rand/v2"
+	"net/http"
 	"reflect"
 	"slices"
 	"strings"
@@ -11,6 +15,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api/gen"
 	domain "github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
+	"github.com/tilnp/cassetta/internal/persistence"
 )
 
 // The definition's cards are the members of the API's answer: all but the period and the main card, which can't be switched off (ADR-0033).
@@ -90,6 +95,76 @@ func TestCardsOnTheirPeriods(t *testing.T) {
 		}
 		if !slices.Equal(seen, want.cards) {
 			t.Errorf("%s has %v, want %v", kind, seen, want.cards)
+		}
+	}
+}
+
+// Each card can be switched off: then it is missing for the admin and for a guest, and everything else is the same to the byte.
+func TestSwitchedOffCards(t *testing.T) {
+	h, store, _ := rewindAPI(t, rand.New(rand.NewPCG(1, 10))) //nolint:gosec // reproducible test data, not secrets
+	set := func(key, value string) {
+		t.Helper()
+		if err := store.SetSetting(t.Context(), key, json.RawMessage(value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const all = `{"enabled":true,"unlimited":true,"lookback":0}`
+	set(persistence.SettingGuestRewind, `{"year":`+all+`,"month":`+all+`,"week":`+all+`,"allTime":true,"singleDays":true,"listeningHabits":true}`)
+	open := func(admin bool) map[string]json.RawMessage {
+		t.Helper()
+		var cards map[string]json.RawMessage
+		if code := getStats(t, h, "/api/rewind/2025", admin, &cards); code != http.StatusOK {
+			t.Fatalf("admin %v: %d", admin, code)
+		}
+		return cards
+	}
+	same := func(a, b json.RawMessage) bool { return bytes.Equal(a, b) }
+	for name, c := range map[string]struct {
+		admin bool
+		cards int
+	}{"the admin": {true, 23}, "a guest": {false, 22}} { // a guest never gets the bookends
+		set(persistence.SettingRewindCards, `[]`)
+		before := open(c.admin)
+		if n := len(before) - 2; n != c.cards { // without the period and the main card
+			t.Fatalf("%s has %d cards, want %d: the test proves nothing of those that are missing", name, n, c.cards)
+		}
+		for _, card := range domain.Cards() {
+			set(persistence.SettingRewindCards, `["`+string(card)+`"]`)
+			want := maps.Clone(before)
+			delete(want, string(card))
+			if got := open(c.admin); !maps.EqualFunc(got, want, same) {
+				t.Errorf("%s without %s: %v, want %v", name, card, slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+			}
+		}
+		everyone, err := json.Marshal(domain.Cards())
+		if err != nil {
+			t.Fatal(err)
+		}
+		set(persistence.SettingRewindCards, string(everyone))
+		if got := slices.Sorted(maps.Keys(open(c.admin))); !slices.Equal(got, []string{"main", "period"}) {
+			t.Errorf("%s with every card off: %v", name, got)
+		}
+	}
+}
+
+// With a damaged list nobody gets the period, since it isn't known what is off, and nothing says why. Which periods there are doesn't need it.
+func TestDamagedRewindCards(t *testing.T) {
+	h, store, _ := rewindAPI(t, rand.New(rand.NewPCG(1, 10))) //nolint:gosec // reproducible test data, not secrets
+	if err := store.SetSetting(t.Context(), persistence.SettingRewindCards, json.RawMessage(`{"secretcard":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, admin := range []bool{true, false} {
+		r := newReq(t, http.MethodGet, "/api/rewind/2025", nil)
+		if admin {
+			r = asAdminReq(r)
+		}
+		rec := serve(t, h, r)
+		validateResponse(t, r, rec)
+		if body := rec.Body.String(); rec.Code != http.StatusInternalServerError || strings.Contains(body, "card") {
+			t.Errorf("admin %v: %d %s", admin, rec.Code, body)
+		}
+		if code := getStats(t, h, "/api/rewind", admin, nil); code != http.StatusOK {
+			t.Errorf("admin %v: the list of periods is %d", admin, code)
 		}
 	}
 }

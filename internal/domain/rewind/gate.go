@@ -1,11 +1,21 @@
 package rewind
 
-import "github.com/tilnp/cassetta/internal/domain/timeframe"
+import (
+	"slices"
+
+	"github.com/tilnp/cassetta/internal/domain/timeframe"
+)
 
 // Gate is what keeps a card from the viewer, or a part of it; the zero value is nothing.
 type Gate struct {
 	Closed  Reason // why they don't get the card, "" when they do
 	Missing Part   // what a card they get leaves out, "" for nothing
+}
+
+// Has reports whether the viewer gets the card on the periods of a kind that are open to them: the card is on such periods, it isn't switched
+// off, and nothing keeps it from them.
+func (v Viewer) Has(c Card, kind timeframe.Kind) bool {
+	return c.On(kind) && !slices.Contains(v.Off, c) && v.Gate(c, kind).Closed == ""
 }
 
 // Reason is why a guest doesn't get a card.

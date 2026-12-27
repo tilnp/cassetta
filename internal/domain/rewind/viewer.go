@@ -6,12 +6,13 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 )
 
-// Viewer is who looks at Rewind, and today in the configured zone: the admin, who sees everything, or a guest with what guests
-// may see (ADR-0034).
+// Viewer is who looks at Rewind, and today in the configured zone: the admin, who sees every card that is on, or a guest with what
+// guests may see of those (ADR-0034).
 type Viewer struct {
 	Admin    bool
 	Access   Access // a guest's; unused for the admin
 	ShowMore bool   // whether a guest gets the longer lists (guest_show_more); unused for the admin
+	Off      []Card // the cards the admin switched off, for everyone (ADR-0033)
 	Today    int64
 }
 

@@ -133,10 +133,10 @@ func (v view) rewind() Rewind {
 	}
 }
 
-// card is what of makes, or nothing where the period doesn't have the card (rewind.Cards) or the viewer may not see it (Gate). Every card
-// goes through it.
+// card is what of makes, or nothing when the viewer doesn't have the card in the period (Viewer.Has). Every card goes through it, after the
+// cache: switching one off computes nothing (ADR-0033).
 func card[T any](v view, c rewind.Card, of func() T) (out T) {
-	if !c.On(v.period.Kind) || v.Gate(c, v.period.Kind).Closed != "" {
+	if !v.Has(c, v.period.Kind) {
 		return out
 	}
 	return of()
