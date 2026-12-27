@@ -123,7 +123,7 @@ func TestOnRepeatAsTheSettingsSayIt(t *testing.T) {
 				case "":
 					says = true
 				case domain.ClosedWeeks:
-					says = err == nil // only if they may open it
+					says = err == nil || week.Contains(timeframe.DayOf(f.now.Unix())) // only if they may open it, or if it is still running
 				case domain.ExactDates:
 				default:
 					t.Fatalf("weeks %s, single days %t: %q", name, days, status)
@@ -144,8 +144,12 @@ func TestOnRepeatAsTheSettingsSayIt(t *testing.T) {
 	if w := f.open(admin(t), "2025").OnRepeat.Week.String(); w != "2026-W01" {
 		t.Fatalf("the week is %s, not the running one: the test proves nothing of it", w)
 	}
+	before := got[string(domain.ClosedWeeks)]
 	check("2025")
 	check("all")
+	if n := got[string(domain.ClosedWeeks)] - before; n != 4 { // both pages, weeks 4 back and every one
+		t.Errorf("guests read the running week %d times, want 4", n)
+	}
 	if got[""] == 0 || got[string(domain.ClosedWeeks)] == 0 {
 		t.Errorf("no guest read a week: %v", got)
 	}

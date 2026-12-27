@@ -342,13 +342,14 @@ func checkGuests(t *testing.T, name, card, raw string, v domain.Viewer, hidden m
 		t.Errorf("%s has a date: %s", name, raw)
 	}
 	for _, m := range weekDate.FindAllStringSubmatch(raw, -1) {
-		if p, err := domain.Parse(m[1]); err != nil || !v.Access.SingleDays && !v.May(p) {
+		// the running week is named where weeks are open, though it can't be opened (ADR-0034)
+		if p, err := domain.Parse(m[1]); err != nil || !v.Access.SingleDays && !v.May(p) && (!v.Access.Week.Enabled || !p.Contains(v.Today)) {
 			t.Errorf("%s names %s: %s", name, m[1], raw)
 		}
 	}
 	for _, m := range monthDate.FindAllStringSubmatch(raw, -1) {
 		p, err := domain.Parse(m[1])
-		named := v.Access.Month.Enabled && (card == "breakdown" || p.Contains(v.Today)) // the running month is, though it isn't open (ADR-0034)
+		named := v.Access.Month.Enabled && (card == "breakdown" || !v.Access.Week.Enabled && p.Contains(v.Today)) // the running month is where weeks are off
 		if err != nil || !v.May(p) && !named {
 			t.Errorf("%s names %s: %s", name, m[1], raw)
 		}

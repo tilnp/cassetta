@@ -22,8 +22,9 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 ### Changed
 
 - **Rewind: the cover wall comes before the top artists,** right after "In numbers", and is first in Settings › Rewind too.
-- **Guests read the running month in Rewind's dates,** if they may open months: "200,000 minutes" reached this December says "December 2026", where it had no date until
-  January. The month itself still opens when it is over. If you also open All time to guests, a date read in the first days of a month is one of those few days.
+- **Guests read the week or month that is still running in Rewind's dates:** the week if they may open weeks, else the month if they may open months. "200,000 minutes" reached
+  this December says "December 2026", where it had no date until January. Its own Rewind still opens when it is over. On the first day of that week or month, guests read the exact
+  day, and where weeks are open to them they can sometimes work out other days too ([known limit](SECURITY.md#known-limits)).
 
 ## [0.4.0] - 2026-12-27
 
