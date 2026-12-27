@@ -1,6 +1,8 @@
 package rewind
 
 import (
+	jsonv2 "encoding/json/v2"
+	"errors"
 	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
@@ -107,4 +109,19 @@ func BreakdownBy(kind timeframe.Kind) timeframe.Kind {
 	default:
 		return timeframe.Day
 	}
+}
+
+// errSwitchedOff never quotes what was read.
+var errSwitchedOff = errors.New("rewind: not a list of cards")
+
+// ParseSwitchedOff reads a stored or restored list of the cards that are off, each once, in the order of Cards; never nil without an error.
+// A card this version doesn't know is ignored: a later version may have stored it.
+func ParseSwitchedOff(raw []byte) ([]Card, error) {
+	var names *[]*string
+	if err := jsonv2.Unmarshal(raw, &names); err != nil || names == nil || slices.Contains(*names, nil) {
+		return nil, errSwitchedOff
+	}
+	return slices.DeleteFunc(Cards(), func(c Card) bool {
+		return !slices.ContainsFunc(*names, func(n *string) bool { return *n == string(c) })
+	}), nil
 }
