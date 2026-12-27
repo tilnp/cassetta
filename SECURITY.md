@@ -41,8 +41,8 @@ These are decisions, not oversights. A report about one of them is welcome if it
   comparison with the previous period says something about that one too. How far back guests may go in Rewind doesn't limit the statistics API's calendar periods;
   those are switched off separately ([ADR-0034](docs/adr/0034-rewind-for-guests.md)).
 - **Rewind names the week that is still running** to guests who may open weeks, or else the month, if they may open months. On its first day that is the exact day, and in the days
-  after it one of a few. Where weeks are open to guests, this can also narrow a date down to one day in other ways: the date in that week, another date in the same month, or a missing
-  date. If single days must stay private, close Rewind to guests ([ADR-0034](docs/adr/0034-rewind-for-guests.md)).
+  after it one of a few. Where weeks are open to guests, this can also narrow a date down to one day in other ways: the date in that week, another date in the same month, a missing
+  date, or, for a comeback, the day the artist was last heard. If single days must stay private, close Rewind to guests ([ADR-0034](docs/adr/0034-rewind-for-guests.md)).
 - **Hiding an artist is best effort for malformed titles.** The usual ways to write "feat." are recognised everywhere; a broken one can leave the name in a
   title ([ADR-0010](docs/adr/0010-folding-and-title-keys.md)).
 - **A visible cover can name a hidden artist,** if the name is printed on it. The cover of a hidden album, or of an album by a hidden artist, is never sent to a
