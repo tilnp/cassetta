@@ -56,7 +56,7 @@ func TestGate(t *testing.T) {
 	}
 }
 
-// The date of "On repeat" is a week: a guest who may open every week misses nothing of it (DateOfWeek). With a limit, older weeks are coarser.
+// The date of "On repeat" is a week: a guest who may open every week misses nothing of it (DateOfWeek), but for the week still running, an accepted limit (ADR-0034). With a limit, older weeks are coarser.
 func TestGateOfAWeeksDate(t *testing.T) {
 	every, some := rewind.Reach{All: true}, rewind.Reach{Previous: 52}
 	for _, c := range []struct {
