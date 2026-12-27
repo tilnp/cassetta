@@ -146,9 +146,17 @@ dialog::backdrop {
 }
 
 /* While a modal is open the page behind doesn't scroll (docs/design.md, Modals): showModal alone only makes it inert. It
-   keeps its position, and nothing is left to undo: the rule ends with the modal, however that goes. */
+   keeps its position, and nothing is left to undo: the rule ends with the modal, however that goes. Its scrollbar goes
+   meanwhile; --page-gap keeps that space free, so nothing shifts (--page-scrollbar is 0 without one: Dialog.tsx). No
+   scrollbar-gutter: the scrim doesn't cover it, so it would show as a bright strip. */
+html {
+  --page-gap: 0px;
+}
+
 html:has(dialog:modal) {
+  --page-gap: var(--page-scrollbar, 0px);
   overflow: hidden;
+  padding-right: var(--page-gap);
 }
 
 /* A modal comes in with a 180 ms fade and 8 px rise (docs/design.md, Motion); reduced motion makes it instant. */

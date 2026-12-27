@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { useDialogClose } from "../../components/Dialog";
+import { showModal, useDialogClose } from "../../components/Dialog";
 import { CloseIcon } from "../../components/icons";
 import { QueryView } from "../../components/ViewState";
 import { timeframeLabel, type Timeframe } from "../../timeframes";
@@ -108,10 +108,10 @@ function TopDialog({
 
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    const close = dialog && showModal(dialog);
     closeButton.current?.focus();
     return () => {
-      dialog?.close();
+      close?.();
       document
         .querySelector<HTMLButtonElement>(`[data-show-more="${kind}"]`)
         ?.focus({ preventScroll: true });

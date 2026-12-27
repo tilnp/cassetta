@@ -58,6 +58,10 @@ for (const [size, viewport] of [
         const { end } = await bodyScroll(page);
         if (length === "long") expect(end).toBeGreaterThan(50);
         else expect(end).toBe(0);
+        // The scrollbar takes up no space here, as on phones and most Macs, so none is kept free.
+        expect(
+          await page.evaluate(() => getComputedStyle(document.documentElement).paddingRight),
+        ).toBe("0px");
         for (const by of [300, -300]) {
           await wheelAt(page, 5, 5, by); // the scrim
           expect(await still(page), `the scrim, ${String(by)}`).toBe(y);

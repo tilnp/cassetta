@@ -37,6 +37,41 @@ export function useDialogClose(
   }, [ref, onClose, keep]);
 }
 
+// scrollbarWidth is how much space a scrollbar takes up: none where it lies over the page (phones, macOS by default).
+function scrollbarWidth(): number {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;top:-99px;width:50px;height:50px;overflow-y:scroll";
+  document.body.append(probe);
+  const width = probe.offsetWidth - probe.clientWidth;
+  probe.remove();
+  return width;
+}
+
+// showModal opens the dialog as a modal and returns what closes it. In between, --page-scrollbar is as wide as the scrollbar
+// the page would have if it still scrolled, and index.css keeps that space free. The width is measured before the modal
+// opens, while the page isn't locked; whether the page would have a scrollbar also while it is open, since the page can grow
+// and the window can change. Only the value is set here: the lock is index.css's, so nothing can stay locked. Through the
+// CSSOM, which the Content-Security-Policy allows, unlike a style attribute.
+export function showModal(dialog: HTMLDialogElement): () => void {
+  const root = document.documentElement;
+  const width = scrollbarWidth();
+  const measure = () => {
+    const scrolls = root.scrollHeight > root.clientHeight;
+    root.style.setProperty("--page-scrollbar", `${String(scrolls ? width : 0)}px`);
+  };
+  measure();
+  if (!dialog.open) dialog.showModal();
+  window.addEventListener("resize", measure);
+  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+  observer?.observe(document.body);
+  return () => {
+    window.removeEventListener("resize", measure);
+    observer?.disconnect();
+    dialog.close();
+    root.style.removeProperty("--page-scrollbar");
+  };
+}
+
 // FormDialog is a modal for a short task (docs/design.md, Modals): 640 px, a sheet at the bottom on phones. Focus starts
 // in it; returnFocus, which never changes, puts it back on what opened it when it closes, without scrolling to it (Safari doesn't focus a clicked button, so
 // the dialog can't tell). keep: something is unsaved, so a click beside it doesn't close it.
@@ -57,9 +92,9 @@ export function FormDialog({
   const id = useId();
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    const close = dialog && showModal(dialog);
     return () => {
-      dialog?.close();
+      close?.();
       returnFocus();
     };
   }, [returnFocus]);

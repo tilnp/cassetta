@@ -31,7 +31,7 @@ export function AppShell({ nav, children }: Props) {
       </header>
       <nav
         aria-label="Main"
-        className="border-border bg-surface fixed inset-x-0 bottom-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:top-16 md:left-0 md:w-16 md:border-t-0 md:border-r md:pb-0"
+        className="border-border bg-surface fixed right-(--page-gap) bottom-0 left-0 z-30 border-t pb-[env(safe-area-inset-bottom)] md:top-16 md:right-auto md:left-0 md:w-16 md:border-t-0 md:border-r md:pb-0"
       >
         {nav}
       </nav>
