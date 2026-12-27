@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 
+import { artistsOf } from "./charts";
 import { test } from "./fixtures";
-import { dialog } from "./help";
-import { signIn } from "./helpers";
+import { dialog, helpOpened } from "./help";
+import { expectAccessible, settled, signIn } from "./helpers";
 import {
   body,
   bodyAt,
@@ -24,6 +25,7 @@ import {
   TOP_ARTISTS,
   wheelAt,
 } from "./modal";
+import { decodePng } from "./png";
 
 // docs/design.md (Modals), #153: while a modal is open only the modal scrolls, and the page behind keeps its position.
 
@@ -187,3 +189,172 @@ for (const [size, viewport] of [
     });
   });
 }
+
+// focused is what has the focus: "Close", "body" (the modal's scrolling part), another part of the modal, or "outside".
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el?.closest("dialog")) return "outside";
+    if (el.matches(".overflow-y-auto")) return "body";
+    return el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName;
+  });
+
+// docs/design.md (Modals): the focus starts on Close; where the modal scrolls, one Tab moves it to the scrolling part, and the
+// keys scroll that.
+test.describe("the keyboard", () => {
+  test.use({ viewport: PHONE });
+
+  for (const modal of [LONG, TOP_ARTISTS])
+    test(`${modal.name}: one Tab, and the keys scroll it to its end`, async ({ page }) => {
+      const y = await openScrolled(page, modal);
+      expect(await focused(page)).toBe("Close");
+      await page.keyboard.press("Tab");
+      await expect(body(page)).toBeFocused();
+      await expect(body(page)).toHaveRole("group");
+      await expect(body(page)).toHaveAccessibleName(
+        `Content of ${modal.name.replace(" All time", "")}`,
+      );
+      for (const key of ["Space", "PageDown", "ArrowDown"]) {
+        await page.keyboard.press("Home");
+        await expect.poll(() => bodyAt(page)).toBe("top");
+        for (let i = 0; i < 60 && (await bodyAt(page)) !== "end"; i++) {
+          await page.keyboard.press(key);
+          await settled(page);
+        }
+        await expect.poll(() => bodyAt(page), key).toBe("end");
+        await page.keyboard.press(key);
+        expect(await still(page), key).toBe(y);
+      }
+      await page.keyboard.press("Home");
+      await expect.poll(() => bodyAt(page)).toBe("top");
+      await page.keyboard.press("End");
+      await expect.poll(() => bodyAt(page)).toBe("end");
+      await page.keyboard.press("End");
+      expect(await still(page), "End").toBe(y);
+    });
+
+  test("a short modal's body is no Tab stop", async ({ page }) => {
+    await openScrolled(page, SHORT);
+    expect(await focused(page)).toBe("Close");
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press("Tab");
+      expect(await focused(page)).not.toBe("body");
+    }
+  });
+
+  // The rows come after the modal has opened, and 3 of them need no scrolling where the 25 of the skeleton did.
+  for (const total of [60, 3])
+    test(`the top 25 while it loads, and then with ${String(total)} artists`, async ({ page }) => {
+      await signIn(page);
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((done) => {
+        release = done;
+      });
+      await page.route(/\/api\/stats\/top-artists\?/, async (route) => {
+        await held;
+        await artistsOf(total)(route);
+      });
+      await page.goto("/?timeframe=all-time&top=artists");
+      await helpOpened(page, "Top artists All time");
+      await expect(dialog(page).getByRole("status")).toHaveText(/^Loading/);
+      expect(await focused(page)).toBe("Close");
+      await page.keyboard.press("Tab");
+      await expect(body(page)).toBeFocused();
+      await page.keyboard.press("End");
+      await expect.poll(() => bodyAt(page)).toBe("end");
+
+      release();
+      await expect(dialog(page).getByRole("listitem")).toHaveCount(Math.min(total, 25));
+      await settled(page);
+      await expect(body(page)).toBeFocused();
+      await expect(body(page)).toHaveAttribute("tabindex", total === 3 ? "-1" : "0");
+      await page.keyboard.press("End");
+      if (total > 3) await expect.poll(() => bodyAt(page)).toBe("end");
+      expect(await still(page)).toBe(0);
+      // Still in the modal: the way back is Close.
+      await page.keyboard.press("Shift+Tab");
+      expect(await focused(page)).toBe("Close");
+    });
+
+  test("a window made smaller and larger while a modal is open", async ({ page }) => {
+    const [tall, low] = [
+      { width: 390, height: 900 },
+      { width: 390, height: 500 },
+    ];
+    await page.setViewportSize(tall);
+    await openScrolled(page, LONG);
+    await expect(body(page)).toHaveAttribute("tabindex", "-1");
+    await page.setViewportSize(low);
+    await expect(body(page)).toHaveAttribute("tabindex", "0");
+    await page.keyboard.press("Tab");
+    await expect(body(page)).toBeFocused();
+    await page.setViewportSize(tall); // as a phone turned back
+    await expect(body(page)).toHaveAttribute("tabindex", "-1");
+    await expect(body(page)).toBeFocused();
+    await page.setViewportSize(low);
+    await expect(body(page)).toHaveAttribute("tabindex", "0");
+    await page.keyboard.press("End");
+    await expect.poll(() => bodyAt(page)).toBe("end");
+  });
+
+  test("Tab reaches the fields in a long modal, in order", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await openScrolled(page, RESTORE);
+    const inOrder = await dialog(page).evaluate((d) =>
+      [...d.querySelectorAll<HTMLElement>("*")]
+        .filter((el) => el.tabIndex === 0 && !el.matches(":disabled"))
+        .map((el) => el.outerHTML.slice(0, 80)),
+    );
+    expect(inOrder.length).toBeGreaterThan(3);
+    const reached: string[] = [];
+    for (let i = 0; i < inOrder.length - 1; i++) {
+      await page.keyboard.press("Tab");
+      reached.push(await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? ""));
+    }
+    // Safari's engine leaves links out, by its own setting; all else comes in the order of the page.
+    const links = (all: string[]) => all.filter((el) => !el.startsWith("<a "));
+    const expected = links(inOrder.slice(1));
+    expect(links(reached).slice(0, expected.length)).toEqual(expected);
+  });
+
+  for (const [size, viewport] of [
+    ["desktop", DESKTOP],
+    ["phone", PHONE],
+  ] as const)
+    test(`the scrolling part's focus ring is all there, ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await openScrolled(page, LONG);
+      await page.keyboard.press("Tab");
+      await expect(body(page)).toBeFocused();
+      const box = await body(page).boundingBox();
+      if (!box) throw new Error("no box");
+      const ring = await page.evaluate(() => {
+        const ctx = document.createElement("canvas").getContext("2d");
+        if (!ctx) throw new Error("no canvas");
+        ctx.fillStyle = getComputedStyle(document.activeElement ?? document.body).outlineColor;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      });
+      const [midX, midY] = [box.x + box.width / 2, box.y + box.height / 2];
+      // The 5 px from just outside each edge inwards hold the ring's 2 px.
+      const edges = {
+        top: { x: midX, y: box.y - 1, width: 1, height: 5 },
+        right: { x: box.x + box.width - 4, y: midY, width: 5, height: 1 },
+        bottom: { x: midX, y: box.y + box.height - 4, width: 1, height: 5 },
+        left: { x: box.x - 1, y: midY, width: 5, height: 1 },
+      };
+      const density = await page.evaluate(() => window.devicePixelRatio);
+      const seen: Record<string, number> = {};
+      for (const [edge, { x, y, width, height }] of Object.entries(edges)) {
+        const clip = { x: Math.max(0, Math.round(x)), y: Math.round(y), width, height };
+        const { data } = decodePng(await page.screenshot({ clip }));
+        const pixels = Array.from({ length: data.length / 4 }, (_, i) => i * 4);
+        const ringed = pixels.filter((at) =>
+          ring.every((v, c) => Math.abs((data[at + c] ?? 0) - v) <= 40),
+        ).length;
+        seen[edge] = ringed / density ** 2;
+      }
+      expect(seen).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
+      await expectAccessible(page);
+    });
+});

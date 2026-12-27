@@ -125,6 +125,11 @@ body {
   outline-offset: 2px;
 }
 
+/* A modal's scrolling part reaches the modal's edges, which cut off what is outside: its ring is drawn inside. */
+[data-modal-body]:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Reduced motion: no transitions or animations beyond an instant change. No transition at all (0s): a tiny duration would
    start one on every element that has none otherwise, and WebKit passes an inherited color down one level at a time. */
 @media (prefers-reduced-motion: reduce) {

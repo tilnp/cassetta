@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { showModal, useDialogClose } from "../../components/Dialog";
+import { ModalBody, showModal, useDialogClose } from "../../components/Dialog";
 import { CloseIcon } from "../../components/icons";
 import { QueryView } from "../../components/ViewState";
 import { timeframeLabel, type Timeframe } from "../../timeframes";
@@ -148,7 +148,7 @@ function TopDialog({
             <CloseIcon />
           </button>
         </div>
-        <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+        <ModalBody title={title} className="@container">
           <QueryView
             query={chart}
             label={`the ${title.toLowerCase()}`}
@@ -160,7 +160,7 @@ function TopDialog({
           >
             {(page) => <Columns rows={page.rows} updatedAt={chart.dataUpdatedAt} />}
           </QueryView>
-        </div>
+        </ModalBody>
       </div>
     </dialog>
   );
