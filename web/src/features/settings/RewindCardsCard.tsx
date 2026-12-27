@@ -105,7 +105,7 @@ function Row({
   return (
     <div
       data-row={card}
-      className="flex flex-col gap-y-1 pb-2 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-4"
+      className="flex flex-col gap-y-1 pb-2 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-4 md:gap-y-0"
     >
       <CheckboxField
         label={CARD_NAMES[card]}
@@ -156,7 +156,10 @@ function Periods({ card, periods }: { card: RewindCardId; periods: readonly Peri
 
 function GuestAccessLink() {
   return (
-    <Link to="/settings/guest-access" className="text-accent underline underline-offset-2">
+    <Link
+      to="/settings/guest-access"
+      className="text-accent whitespace-nowrap underline underline-offset-2"
+    >
       Guest access
     </Link>
   );
