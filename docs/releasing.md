@@ -10,7 +10,10 @@ How a version of Cassetta is published, for the maintainer. The rules behind it 
 ## Making a release
 
 1. **Choose the version.** [SemVer](https://semver.org): the last number for fixes, the middle one for new features and, before 1.0.0, for changes that
-   break something. A larger change gets a release candidate (rc) first, such as `v0.2.0-rc.1`.
+   break something. A release candidate (rc) first, such as `v0.2.0-rc.1`, is
+   - **required** if `.github/workflows/release.yml`, `scripts/release.sh`, `scripts/docker-test.sh` or the `Dockerfile` changed since the last release:
+     `git diff --stat v0.1.0 main -- .github/workflows/release.yml scripts/release.sh scripts/docker-test.sh Dockerfile`, with the last release's tag, lists them;
+   - **optional** otherwise, to try the published image on real data.
 2. **For a release, not an rc:** in [CHANGELOG.md](../CHANGELOG.md), give what is under `[Unreleased]` its own section
    `## [0.2.0] - YYYY-MM-DD`, with a link at the end of the file, and leave an empty `[Unreleased]` above it. This goes to `main` through a pull request.
    An rc takes its notes from `[Unreleased]`.

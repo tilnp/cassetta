@@ -23,6 +23,8 @@ runners. Actions and base images are other people's code too, and their tags can
   the newest release. An rc gets only its own, `0.1.0-rc.1`.
 - **The notes** of a release are its dated section in `CHANGELOG.md`, `## [X.Y.Z] - YYYY-MM-DD`. An rc uses that section if it is there, else
   `[Unreleased]`, which must not be empty. An rc is a GitHub prerelease and never "latest".
+- **An rc comes first** if `release.yml`, `scripts/release.sh`, `scripts/docker-test.sh` or the `Dockerfile` changed since the last release (owner, 2026-12-27).
+  Otherwise it is optional, to try the published image on real data.
 - **The owner is asked before a tag is pushed**, each time.
 
 ### CI
@@ -86,6 +88,7 @@ weakness of a running Cassetta. It is updated by hand: the `Dockerfile` together
 - A release costs one tag, but nothing is published if any step before `tag` fails.
 - Pins go stale: without the monthly updates the base images miss their fixes. [releasing.md](../releasing.md)
   says how to update them by hand.
-- arm64 runs for the first time in a release. An rc exists to find that out.
+- An image runs on arm64 for the first time in the release run, which tests it before it gets a tag. Where a failure is likely, after a change of how the image is
+  built or tested, an rc is required.
 - An image can't be traced to its build with a signature. A build attestation is an idea for after v0.1.0
   ([#122](https://github.com/tilnp/cassetta/issues/122)).
