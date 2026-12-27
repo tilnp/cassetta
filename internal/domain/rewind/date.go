@@ -9,25 +9,32 @@ type Date struct {
 	day  int64          // the day, or the first of the period
 }
 
-// Date is the only way a date gets into an answer (ADR-0034): the finest the viewer may open. The admin gets the day, and so does
-// a guest with "Single days"; else a guest gets the week if they may open its Rewind, else the month if they may open that, or if it is
-// the one still running and months are open to them, else nothing.
+// Date is the only way a date gets into an answer (ADR-0034). The admin gets the day, and so does a guest with "Single days". Another guest gets
+//
+//  1. the week, if they may open its Rewind, or if it is the running one and weeks are open to them;
+//  2. else the month, if they may open its Rewind, or if it is the running one, months are open to them and weeks are not;
+//  3. else nothing.
+//
+// Open means the switch of the kind, not how far back it goes. The Rewind of a running week or month stays closed (May).
 func (v Viewer) Date(day int64) Date {
 	if v.SeesDays() {
 		return Date{kind: timeframe.Day, day: day}
 	}
+	running := timeframe.Month
+	if v.SeesKind(timeframe.Week) {
+		running = timeframe.Week
+	}
 	for _, kind := range []timeframe.Kind{timeframe.Week, timeframe.Month} {
-		if p := Of(kind, day); v.May(p) || kind == timeframe.Month && v.SeesKind(kind) && p.Contains(v.Today) {
+		if p := Of(kind, day); v.May(p) || kind == running && v.SeesKind(kind) && p.Contains(v.Today) {
 			return Date{kind: kind, day: p.First}
 		}
 	}
 	return Date{}
 }
 
-// DateOfWeek is Date for what is said of a whole week, by a day of it: the week, for who may know its days or open it, else as
-// Date has it: the day's month, else nothing.
+// DateOfWeek is Date for what is said of a whole week, by a day of it: never finer than the week.
 func (v Viewer) DateOfWeek(day int64) Date {
-	if v.SeesDays() || v.May(Of(timeframe.Week, day)) {
+	if v.SeesDays() {
 		return Date{kind: timeframe.Week, day: Of(timeframe.Week, day).First}
 	}
 	return v.Date(day)

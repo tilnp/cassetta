@@ -58,8 +58,8 @@ func TestGate(t *testing.T) {
 	}
 }
 
-// The date of "On repeat" is a week, which guests get only if they may open it (DateOfWeek): with any reach some are closed to them, at least the one
-// still running. Without weeks they get its month at most, and with "Single days" they miss nothing.
+// The date of "On repeat" is a week, which guests get only if they may open it or it is still running (DateOfWeek), so the settings say it with any
+// reach. Without weeks they get its month at most, and with "Single days" they miss nothing.
 func TestGateOfAWeeksDate(t *testing.T) {
 	every, some := rewind.Reach{All: true}, rewind.Reach{Previous: 52}
 	for _, c := range []struct {
