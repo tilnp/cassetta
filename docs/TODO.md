@@ -54,7 +54,7 @@ Updated in every change that starts, finishes or defers something.
 | Docker image | P0 | 1 | M1, M8 | done (published images: R1 part 5) | #2 |
 | Backup export and restore | P1 | 2 | M9 | done | #137 |
 | Change LB user (keep / delete) | – | later | | idea (not planned) | |
-| Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | done | #141 (API), #147 (UI), #157 (choosing the cards) |
+| Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | done | #141 (API), #147 (UI), #157 (choosing the cards), #158 (the running week or month) |
 | Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
 | Cover art proxy | P2 | 2 | M12 | done | #129 |
@@ -324,7 +324,7 @@ and the Cover wall comes before Top artists. Branch `feat/rewind-running-month`:
   `TestDateInTheRunningWeek`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestExactDaysOfTheRunningWeek`, `TestGuestsReadTheRunningPeriod`.
 - [x] D6b. What Settings says of "On repeat", the help of "Single days", the spec, `usage.md`. `TestOnRepeatAsTheSettingsSayIt`, `RewindCardsCard.test.tsx`, `GuestAccessCard.test.tsx`.
 - [x] D7. `/code-review`, `/security-review`, `bug-reviewer` before and after D6a; fixes. Result in [#33](https://github.com/tilnp/cassetta/issues/33).
-- [ ] D8. `make docker-test`, `make e2e-browsers`, the PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
+- [x] D8. `make docker-test`, `make e2e-browsers`, the PR ([#158](https://github.com/tilnp/cassetta/pull/158)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
 ## Iterations 2 and 3
 
