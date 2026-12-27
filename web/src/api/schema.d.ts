@@ -1154,7 +1154,7 @@ export interface components {
         };
         /**
          * @description A date as exactly as the viewer may know it (ADR-0034): a day (`2025-03-14`), or the address of the ISO week (`2025-W11`) or of the
-         *     month (`2025-03`) it lies in. The admin always gets the day, except of what is said of a whole week.
+         *     month (`2025-03`) it lies in. The month can be the one still running, which can't be opened yet. The admin always gets the day, except of what is said of a whole week.
          */
         RewindDate: string;
         /** @description What was heard in the period; in a preview and in all time up to today. */
