@@ -8,6 +8,7 @@ import { testQueryClient } from "../test/render";
 import { rewindCards } from "../test/rewindCards";
 import { server } from "../test/server";
 import type { Schemas } from "./client";
+import { useRewind } from "./rewind";
 import {
   settingsKey,
   useSaveCoverArt,
@@ -116,6 +117,45 @@ describe("a save of the settings", () => {
       expect(client.getQueryData(settingsKey)).toEqual({ ...old, ...saved });
       // What the dropped read would have brought is read again.
       expect(client.getQueryState(settingsKey)?.isInvalidated).toBe(true);
+    },
+  );
+});
+
+// The Rewind that is open while the cards' save runs, for example after its link was pressed.
+describe("a save of Rewind's cards", () => {
+  it.each(["already answered", "still under way"])(
+    "asks again for a Rewind that is open, its first read %s",
+    async (first) => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((r) => {
+        release = r;
+      });
+      let reads = 0;
+      server.use(
+        http.get("/api/rewind/2025", async () => {
+          reads++;
+          if (reads > 1) return HttpResponse.json({ main: { plays: 2 } });
+          if (first === "still under way") await held;
+          return HttpResponse.json({ main: { plays: 1 } });
+        }),
+        http.put("/api/settings/rewind-cards", () => HttpResponse.json(rewindCards(["duo"]))),
+      );
+      const client = testQueryClient();
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      // Two pages: the save renders only its own again.
+      const save = renderHook(() => useSaveRewindCards(), { wrapper });
+      const { result } = renderHook(() => useRewind("2025", { enabled: true }), { wrapper });
+      await waitFor(() => {
+        expect(reads).toBe(1);
+        expect(result.current.isSuccess).toBe(first === "already answered");
+      });
+      await act(() => save.result.current.mutateAsync({ off: ["duo"] }));
+      release();
+      await waitFor(() => {
+        expect(result.current.data?.main.plays).toBe(2);
+      });
     },
   );
 });
