@@ -358,3 +358,61 @@ test.describe("the keyboard", () => {
       await expectAccessible(page);
     });
 });
+
+// Only Chromium can simulate a finger that scrolls (its DevTools protocol). Firefox and Safari's engine are not tested with touch
+// here, nor is any browser's momentum or rubber-banding: that takes a real phone (#153).
+test.describe("a finger", () => {
+  test.use({ viewport: PHONE, hasTouch: true });
+  test.skip(({ browserName }) => browserName !== "chromium", "only Chromium simulates touch");
+
+  // drag puts a finger down at a point, moves it by a distance (up where it is negative: the page scrolls down) and lifts it.
+  // It stays on the screen: a longer way takes more than one drag.
+  async function drag(page: Page, [x, y]: [number, number], by: number) {
+    const session = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: number) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: at === undefined ? [] : [{ x, y: at }],
+      });
+    await touch("touchStart", y);
+    const steps = 5;
+    for (let i = 1; i <= steps; i++) {
+      await touch("touchMove", y + (by * i) / steps);
+      await settled(page);
+    }
+    await touch("touchEnd");
+    await session.detach();
+  }
+
+  test("scrolls the page while no modal is open", async ({ page }) => {
+    await openPage(page, SHORT);
+    const y = await scrollY(page);
+    await drag(page, [200, 500], -300);
+    expect(await still(page)).toBeGreaterThan(y + 150);
+  });
+
+  for (const modal of [LONG, SHORT, TOP_ARTISTS])
+    test(`${modal.name}: scrolls only the modal`, async ({ page }) => {
+      const y = await openScrolled(page, modal);
+      const { end } = await bodyScroll(page);
+      const inside = await middle(page, "body");
+      const places: Record<string, [number, number]> = {
+        "the header": await middle(page, "header"),
+        ...(modal === TOP_ARTISTS ? {} : { "the scrim": [200, 30] }), // it fills a phone's screen
+      };
+      for (const [name, place] of Object.entries(places))
+        for (const by of [-200, 200]) {
+          await drag(page, place, by);
+          expect(await still(page), `${name}, ${String(by)}`).toBe(y);
+        }
+      // To the end and on past it, and back.
+      for (const by of [-250, 250]) {
+        // As many drags as it takes, and two more.
+        const there = by < 0 && end > 0 ? "end" : "top";
+        for (let i = 0; i < 20 && (await bodyAt(page)) !== there; i++) await drag(page, inside, by);
+        for (let i = 0; i < 2; i++) await drag(page, inside, by);
+        await expect.poll(() => bodyAt(page)).toBe(there);
+        expect(await still(page), `the body, ${String(by)}`).toBe(y);
+      }
+    });
+});
