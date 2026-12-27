@@ -388,8 +388,8 @@ Branch `fix/modal-scroll`, one PR. Each slice's test fails first in Chromium, Fi
 - [x] S3. No shift sideways where the scrollbar takes up space: the page gets padding as wide as it (owner, 2026-12-27; a `scrollbar-gutter` shows as a bright strip beside the scrim).
       `modal-scrollbar.spec.ts`: long and short pages, a resized window, what is fixed or sticky, visible scrollbars. Playwright's headless Firefox hides them: run with a window (the file says how).
 - [x] S4. The keys scroll a long modal: its scrolling part takes the focus while it scrolls (owner, 2026-12-27). `Dialog.test.tsx`, `modal-scroll.spec.ts`.
-- [ ] S5. Touch, in Chromium only (Playwright can't simulate it in the others). `modal-scroll.spec.ts`.
-- [ ] S6. Design and CHANGELOG. Test: `TestDocLinksResolve`.
+- [x] S5. Touch, in Chromium only (Playwright can't simulate it in the others). `modal-scroll.spec.ts`.
+- [x] S6. Design and CHANGELOG. Test: `TestDocLinksResolve`.
 
 **Findings not fixed yet:** the open issues labelled
 [`bug`](https://github.com/tilnp/cassetta/issues?q=is%3Aissue+is%3Aopen+label%3Abug) and

@@ -318,8 +318,22 @@ where the window's height asks, keeping 32 px above and below, at least 68.5 rem
 the window less 64 px; 75 rem with one column at 768–1023 px). A header (title, close icon button), a scrolling body, a footer with the
 actions right-aligned, primary last. Esc and the close button close it; a click on the scrim (pressed there too, not a
 drag that ends there, nor a double click's second click) closes it only when nothing is unsaved. Focus returns to
-the control that opened it. On phones a modal is a bottom sheet, full width, up to 90 % of the height, with a grab
+the control that opened it, without scrolling to it. On phones a modal is a bottom sheet, full width, up to 90 % of the height, with a grab
 handle; the large one is full screen.
+
+**Only the modal scrolls** ([#153](https://github.com/tilnp/cassetta/issues/153)). While one is open the page behind keeps its position, and has it again when the modal closes.
+
+- **The lock** is one CSS rule that holds while a modal is open (`html:has(dialog:modal)`), so nothing can stay locked. Scrolling on past the end of the modal's body doesn't
+  reach the page (`overscroll-behavior`).
+- **No shift sideways.** The page's scrollbar goes meanwhile. Where it takes up space, the page gets padding on the right, exactly as wide; what is fixed to the right edge keeps clear
+  of it too (`--page-gap`). With scrollbars that lie over the page, as on phones and most Macs, that is 0. Not a `scrollbar-gutter`: the scrim doesn't cover it, so it shows as a
+  bright strip (owner, 2026-12-27).
+- **Limits:** if the window or the page changes size while a modal is open, the padding follows a moment later, so the page can move behind the scrim; after closing nothing is left of
+  it. Safari leaves the scrollbar out of media queries: where it is always shown, in a window less than its width (about 15 px) above a breakpoint, the page's layout changes
+  while a modal is open (accepted by the owner).
+- **The keyboard:** focus starts on the close button. While the body is taller than its place it is a Tab stop, named "Content of" and the title, with the
+  focus ring inside its edge: one Tab, and Space, Page Down, the arrows and End scroll it. That is checked again when its content or the window changes size. If it stops scrolling
+  while it has the focus, it keeps it, so the focus stays in the modal. A short body is no Tab stop.
 
 Modals are for confirming, for short tasks, for help with a setting, and for a closer look at something on the page (the top 25). One a
 person may want to link to or go back from keeps its state in the URL (`?top=artists`): back closes it, a reload
