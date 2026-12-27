@@ -1,11 +1,14 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
 
 import type { Schemas } from "../../api/client";
-import { settingsKey } from "../../api/settings";
+import { sessionKey } from "../../api/session";
+import { settingsKey, useSettings } from "../../api/settings";
 import { problem, settings } from "../../test/handlers";
-import { renderAt } from "../../test/render";
+import { renderAt, testQueryClient } from "../../test/render";
 import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
 import { CARDS } from "../rewind/pack";
@@ -16,28 +19,42 @@ type Card = Schemas["RewindCard"];
 const box = (name: string) => screen.getByRole("checkbox", { name });
 const save = () => screen.getByRole("button", { name: "Save cards" });
 
-// saves answers each save with the cards as the server would, and records what was sent.
+// stored are the settings on the server.
+let stored: Schemas["Settings"];
+
+// saves answers each save with the cards as the server would, stores them, and records what was sent.
 function saves() {
   const sent: unknown[] = [];
   server.use(
     http.put("/api/settings/rewind-cards", async ({ request }) => {
       const body = (await request.json()) as { off: Card[] };
       sent.push(body);
-      return HttpResponse.json(rewindCards(body.off));
+      stored = { ...stored, rewindCards: rewindCards(body.off) };
+      return HttpResponse.json(stored.rewindCards);
     }),
   );
   return sent;
 }
 
-// render shows the card with these settings, which are in the cache too, as on the page.
+function Page() {
+  return <RewindCardsCard settings={useSettings().data} />;
+}
+
+// show shows the card as on the page: with these settings, which were read before and are read again after a save.
 function show(over: Partial<Schemas["Settings"]> = {}) {
-  const shown = renderAt(
-    "/settings/rewind",
-    <RewindCardsCard settings={settings(over)} />,
-    "admin",
+  stored = settings(over);
+  server.use(http.get("/api/settings", () => HttpResponse.json(stored)));
+  const client = testQueryClient();
+  client.setQueryData(sessionKey, { role: "admin" });
+  client.setQueryData(settingsKey, stored);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/settings/rewind"]}>
+        <Page />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
-  shown.client.setQueryData(settingsKey, settings(over));
-  return shown;
+  return { client };
 }
 
 // row is what is said of a card: all that is beside and under its checkbox.
@@ -133,6 +150,59 @@ describe("RewindCardsCard", () => {
     await userEvent.click(save());
     await screen.findByText("Cards saved.");
     expect(sent).toEqual([{ off: [] }]);
+  });
+
+  // Another tab or device: what it stored shows, and a save here doesn't undo it.
+  it("follows what is stored, and keeps the choices that aren't saved yet", async () => {
+    const sent = saves();
+    const { client } = show({ rewindCards: rewindCards(["clock"]) });
+    await userEvent.click(box("Best duo"));
+    await userEvent.click(box("Listening clock"));
+    stored = { ...stored, rewindCards: rewindCards(["clock", "session"]) };
+    await act(() => client.invalidateQueries({ queryKey: settingsKey }));
+    await waitFor(() => {
+      expect(box("Longest session")).not.toBeChecked();
+    });
+    expect(box("Best duo")).not.toBeChecked();
+    expect(box("Listening clock")).toBeChecked();
+    await userEvent.click(save());
+    await screen.findByText("Cards saved.");
+    expect(sent).toEqual([{ off: ["duo", "session"] }]);
+    // Saved, they are choices no more: the next change elsewhere shows too.
+    stored = { ...stored, rewindCards: rewindCards([]) };
+    await act(() => client.invalidateQueries({ queryKey: settingsKey }));
+    await waitFor(() => {
+      expect(box("Best duo")).toBeChecked();
+    });
+    expect(box("Longest session")).toBeChecked();
+  });
+
+  it("keeps a choice made while a save is running", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    show();
+    server.use(
+      http.put("/api/settings/rewind-cards", async () => {
+        await held;
+        stored = { ...stored, rewindCards: rewindCards(["duo", "clock"]) };
+        return HttpResponse.json(stored.rewindCards);
+      }),
+    );
+    await userEvent.click(box("Best duo"));
+    await userEvent.click(box("Listening clock"));
+    await userEvent.click(save());
+    await userEvent.click(box("Best duo")); // on again
+    await userEvent.click(box("Weekdays"));
+    release();
+    await waitFor(() => {
+      expect(save()).toBeEnabled();
+    });
+    expect(box("Best duo")).toBeChecked();
+    expect(box("Weekdays")).not.toBeChecked();
+    expect(box("Listening clock")).not.toBeChecked();
+    expect(screen.queryByText("Cards saved.")).toBeNull();
   });
 
   it("can't be saved twice at once, and shows a failure with its request id", async () => {
