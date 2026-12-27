@@ -1,6 +1,7 @@
 # 0034. What guests see in Rewind
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-27
+  (see [Amendment](#amendment-2026-12-27-the-admin-chooses-the-cards))
 - **Date:** 2026-12-25
 
 ## Context
@@ -84,3 +85,10 @@ Not mitigated:
 - Tests: a table of periods against settings; no date finer than what is open, for random settings; random catalogs with hidden entities, whose
   names, ids and exact dates never appear in a guest's answer.
 - The setting joins the backup, whose format version becomes 2 (ADR-0019).
+
+## Amendment (2026-12-27): the admin chooses the cards
+
+- **A card that is switched off** (`rewind_cards`, ADR-0033) is off for guests too. One that is on is shown to guests by the rules above, which don't change. An upgrade therefore opens
+  nothing: every card starts on, and `guest_rewind` stays as it is.
+- **One function** (`domain/rewind`) says what keeps a card from guests, or a part of it. The cards ask it, and the settings page shows its answer.
+- **A card that a later version adds** is on by default. If it shows guests a new kind of data, it comes with a guest setting that starts off. The change that adds the card decides which.

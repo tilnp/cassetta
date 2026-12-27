@@ -19,11 +19,11 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted (amended: guests, credits, where statistics show, single days, cover art, Rewind) |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark; limits on a request; Rewind) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests; Rewind's periods) |
-| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown; the wait for the writer; accepted limits of the limiter; a restore keeps the sessions; guest access to Rewind) |
+| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown; the wait for the writer; accepted limits of the limiter; a restore keeps the sessions; guest access to Rewind; the cards of Rewind) |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted (amended: the user change is an idea, not planned; another user's backup) |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted (amended: the implementation; one undecodable listen; the follow-up work and the outcome; the account read under the job lock) |
 | [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked; the implementation and review decisions; the outcome and `ANALYZE`; the guard shared with a restore) |
-| [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key; the design for M9; format version 2) |
+| [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key; the design for M9; format versions 2 and 3) |
 | [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method; cover art) |
 | [0021](0021-health-checks.md) | Health checks | Accepted |
 | [0022](0022-cover-art.md) | Cover art | Accepted (amended: the design for M12) |
@@ -37,5 +37,5 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: iteration 3) |
 | [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |
 | [0032](0032-releases-and-ci.md) | Releases, CI and their supply chain | Accepted |
-| [0033](0033-rewind-computation.md) | Rewind: its periods and how it is computed | Accepted |
-| [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted |
+| [0033](0033-rewind-computation.md) | Rewind: its periods and how it is computed | Accepted (amended: the admin chooses the cards) |
+| [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted (amended: the admin chooses the cards) |
