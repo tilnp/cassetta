@@ -45,6 +45,7 @@ test("the picker works with the keyboard", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/from=2023-11-01&to=2023-11-30/);
   await expect(page.getByRole("region", { name: "Top tracks" })).toContainText("Song 1");
+  await expect(page.getByRole("region", { name: "Top albums" })).toContainText("E2E Artist");
 });
 
 // docs/design.md (Timeframe picker, owner 2026-12-15): the custom range is on the control's row, to its right, so the

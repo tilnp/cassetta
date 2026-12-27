@@ -93,7 +93,7 @@ Before axe checks a page, the tests remove the properties that name an element f
 them, and Playwright's Firefox crashes on that; Cassetta doesn't use them.
 
 A test that runs much script on a page (`evaluate`, `evaluateAll`) finds the cards there by `data-geometry` or `data-card`, not with `getByRole("region")`:
-Playwright's Firefox now and then crashes when such a script runs after that.
+Playwright's Firefox now and then crashes when such a script runs after that. The card's role and name are checked in a test that runs no such script afterwards.
 
 `tests/backup.spec.ts` replaces the whole database, so it runs last. It also restores into a second server that starts empty.
 
