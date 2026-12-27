@@ -25,6 +25,7 @@ const adminPages: [string, string, string?][] = [
   ["/settings/appearance", "Settings"],
   ["/settings/timezone", "Settings"],
   ["/settings/guest-access", "Settings"],
+  ["/settings/rewind", "Settings"],
   ["/settings/cover-art", "Settings"],
   ["/settings/sync", "Settings"],
   ["/settings/schedule", "Settings"],

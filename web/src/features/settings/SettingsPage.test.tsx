@@ -28,6 +28,7 @@ const pages = [
   ["schedule", "Schedule", ["Sync schedule"]],
   ["timezone", "Timezone", ["Timezone"]],
   ["guest-access", "Guest access", ["Guest access"]],
+  ["rewind", "Rewind", ["Cards on Rewind"]],
   ["cover-art", "Cover art", ["Cover art"]],
   ["data", "Data", ["Data"]],
   ["info", "Info", ["Info"]],

@@ -17,6 +17,7 @@ for (const viewport of [
       ["account", "e2e_listener"],
       ["timezone", "Timezone"],
       ["guest-access", "Overview periods"],
+      ["rewind", "Most played"],
       ["sync", "Latest syncs"],
       ["schedule", "Sync on a schedule"],
       ["cover-art", "Show covers"],

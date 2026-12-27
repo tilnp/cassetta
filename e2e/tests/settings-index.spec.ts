@@ -15,6 +15,7 @@ const PAGES = [
   "schedule",
   "timezone",
   "guest-access",
+  "rewind",
   "cover-art",
   "data",
   "info",
