@@ -13,8 +13,8 @@ type Card string
 
 // The cards.
 const (
-	CardTopArtists        Card = "topArtists"
 	CardCoverWall         Card = "coverWall"
+	CardTopArtists        Card = "topArtists"
 	CardTopTracks         Card = "topTracks"
 	CardTopReleases       Card = "topReleases"
 	CardOnRepeat          Card = "onRepeat"
@@ -52,8 +52,8 @@ var definition = []struct {
 	card  Card
 	kinds []timeframe.Kind
 }{
-	{CardTopArtists, everywhere},
 	{CardCoverWall, everywhere},
+	{CardTopArtists, everywhere},
 	{CardTopTracks, everywhere},
 	{CardTopReleases, everywhere},
 	{CardOnRepeat, notInAWeek},

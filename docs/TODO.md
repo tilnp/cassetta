@@ -317,7 +317,7 @@ and the Cover wall comes before Top artists. Branch `feat/rewind-running-month`:
 - [x] D1. These slices, the ADR, the digest, `SECURITY.md`. Test: `TestDocLinksResolve`.
 - [x] D2. The rule in `date.go`. `TestDatePrecision`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestDateOfWeek`, `TestGuestsReadTheRunningMonth`.
 - [x] D3. `RewindDate` in the spec, CHANGELOG.
-- [ ] D4. The Cover wall first in the API's list of cards. `TestSpecRewindCardsAreTheDomains`, `TestSetRewindCardsThroughTheAPI`.
+- [x] D4. The Cover wall first in the API's list of cards. `TestSpecRewindCardsAreTheDomains`, `TestSetRewindCardsThroughTheAPI`.
 - [ ] D5. The Cover wall first on Rewind, in its loading layout and in Settings. `pack.test.ts`, `Collage.test.tsx`, `RewindCardsCard.test.tsx`; CHANGELOG.
 - [ ] D6. The README's two pictures of Rewind.
 - [ ] D7. `/code-review`, `/security-review`, `bug-reviewer`; fixes.

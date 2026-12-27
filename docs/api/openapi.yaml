@@ -1309,7 +1309,7 @@ components:
       type: string
       description: |
         A card of Rewind, by its name in `Rewind`. The main card ("In numbers") is none: it can't be switched off.
-      enum: [topArtists, coverWall, topTracks, topReleases, onRepeat, loyal, duo, deepDives, breakdown, clock, weekdays, topDays, discoveries, climbers,
+      enum: [coverWall, topArtists, topTracks, topReleases, onRepeat, loyal, duo, deepDives, breakdown, clock, weekdays, topDays, discoveries, climbers,
         comebacks, diversity, milestones, artistMilestones, releaseMilestones, trackMilestones, session, binge, bookends]
     RewindCards:
       type: array
