@@ -112,7 +112,9 @@ function TopDialog({
     closeButton.current?.focus();
     return () => {
       dialog?.close();
-      document.querySelector<HTMLButtonElement>(`[data-show-more="${kind}"]`)?.focus();
+      document
+        .querySelector<HTMLButtonElement>(`[data-show-more="${kind}"]`)
+        ?.focus({ preventScroll: true });
     };
   }, [kind]);
 

@@ -22,7 +22,7 @@ export function HelpButton({
     setOpen(false);
   }, []);
   const returnFocus = useCallback(() => {
-    button.current?.focus();
+    button.current?.focus({ preventScroll: true });
   }, []);
   return (
     <>
