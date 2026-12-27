@@ -315,7 +315,7 @@ Planned and approved by the owner on 2026-12-27: guests read the month that is s
 and the Cover wall comes before Top artists. Branch `feat/rewind-running-month`:
 
 - [x] D1. These slices, the ADR, the digest, `SECURITY.md`. Test: `TestDocLinksResolve`.
-- [ ] D2. The rule in `date.go`. `TestDatePrecision`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestDateOfWeek`, `TestGuestsReadTheRunningMonth`.
+- [x] D2. The rule in `date.go`. `TestDatePrecision`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestDateOfWeek`, `TestGuestsReadTheRunningMonth`.
 - [ ] D3. `RewindDate` in the spec, CHANGELOG.
 - [ ] D4. The Cover wall first in the API's list of cards. `TestSpecRewindCardsAreTheDomains`, `TestSetRewindCardsThroughTheAPI`.
 - [ ] D5. The Cover wall first on Rewind, in its loading layout and in Settings. `pack.test.ts`, `Collage.test.tsx`, `RewindCardsCard.test.tsx`; CHANGELOG.
