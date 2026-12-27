@@ -319,7 +319,7 @@ and the Cover wall comes before Top artists. Branch `feat/rewind-running-month`:
 - [x] D3. `RewindDate` in the spec, CHANGELOG.
 - [x] D4. The Cover wall first in the API's list of cards. `TestSpecRewindCardsAreTheDomains`, `TestSetRewindCardsThroughTheAPI`.
 - [x] D5. The Cover wall first on Rewind, in its loading layout (now the first five of `CARDS`) and in Settings. `pack.test.ts`, `RewindCardsCard.test.tsx`, `skeleton.spec.ts`; CHANGELOG.
-- [ ] D6. The README's two pictures of Rewind.
+- [x] D6. The README's two pictures of Rewind.
 - [ ] D7. `/code-review`, `/security-review`, `bug-reviewer`; fixes.
 - [ ] D8. `make docker-test`, `make e2e-browsers`, the PR, the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
 
