@@ -19,7 +19,9 @@ export function RestoreSection() {
   // Once a restore runs, the button is disabled and can't take the focus.
   const started = useRef(false);
   const returnFocus = useCallback(() => {
-    (started.current ? status : opener).current?.focus({ preventScroll: true });
+    // The page stays where it is, but a restore that has started must be seen.
+    if (started.current) status.current?.focus();
+    else opener.current?.focus({ preventScroll: true });
   }, []);
   const close = useCallback(() => {
     setOpen(false);
@@ -47,7 +49,8 @@ export function RestoreSection() {
           Restore a backup…
         </Button>
       </div>
-      <div ref={status} tabIndex={-1}>
+      {/* Scrolled to clear of the phone's navigation. */}
+      <div ref={status} tabIndex={-1} className="scroll-mb-20 md:scroll-mb-4">
         <RestoreStatus />
       </div>
       {open && (

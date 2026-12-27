@@ -136,6 +136,43 @@ for (const [size, viewport] of [
       });
     }
 
+    // The one closing after which the page may move: the restore's progress takes the focus, and must be seen.
+    test("a restore that starts shows its progress", async ({ page }) => {
+      await page.route(/\/api\/restore(\?|$)/, async (route) => {
+        const running = {
+          status: "running",
+          startedAt: "2026-01-02T03:04:05Z",
+          finishedAt: null,
+          backupTime: "2026-01-01T00:00:00Z",
+          listens: 10,
+          total: 100,
+          error: null,
+        };
+        if (route.request().method() === "POST") {
+          await route.fulfill({ status: 202, json: running });
+        } else await route.continue();
+      });
+      await openScrolled(page, RESTORE, viewport.height - (size === "phone" ? 100 : 50));
+      const name = "backup.zip";
+      await dialog(page)
+        .getByLabel("Backup (.zip)")
+        .setInputFiles({ name, mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await dialog(page)
+        .getByLabel(/Type “replace”/)
+        .fill("replace");
+      await dialog(page).getByRole("button", { name: "Replace everything" }).click();
+      await expect(dialog(page)).toHaveCount(0);
+      const progress = page.getByRole("progressbar", { name: "Restore progress" });
+      await expect(progress).toBeInViewport({ ratio: 1 });
+      // Nor is it behind the phone's navigation.
+      const seen = await progress.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return el.contains(top) || top?.contains(el);
+      });
+      expect(seen).toBe(true);
+    });
+
     test("the top 25 opened by its address: the page stays when it closes", async ({ page }) => {
       await signIn(page);
       await fakeCharts(page);
