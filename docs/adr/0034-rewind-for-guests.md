@@ -91,4 +91,5 @@ Not mitigated:
 - **A card that is switched off** (`rewind_cards`, ADR-0033) is off for guests too. One that is on is shown to guests by the rules above, which don't change. An upgrade therefore opens
   nothing: every card starts on, and `guest_rewind` stays as it is.
 - **One function** (`domain/rewind`) says what keeps a card from guests, or a part of it. The cards ask it, and the settings page shows its answer.
+- **One state of the settings decides:** the guest access, the cards that are off and the timezone are read at once (`SettingsStore.Settings`), never one after the other.
 - **A card that a later version adds** is on by default. If it shows guests a new kind of data, it comes with a guest setting that starts off. The change that adds the card decides which.
