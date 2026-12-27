@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 
 import { guestRewind, problem, settings } from "../../test/handlers";
 import { renderAt } from "../../test/render";
+import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
 import { GuestAccessCard } from "./GuestAccessCard";
 
@@ -274,6 +275,37 @@ describe("GuestAccessCard", () => {
       expect(rewind("Single days")).toBeChecked();
       expect(rewind("Listening habits")).not.toBeChecked();
     });
+
+    it("says so while both cards of the listening habits are off for everyone", () => {
+      renderAt(
+        "/settings",
+        <GuestAccessCard
+          settings={settings({ rewindCards: rewindCards(["clock", "weekdays"]) })}
+        />,
+      );
+      expect(rewind("Listening habits")).toHaveAccessibleDescription(
+        "Plays per hour and per weekday. Both cards are switched off in Rewind, so guests see neither.",
+      );
+      expect(rewind("Listening habits")).toBeEnabled(); // still a choice, for when a card is on again
+      expect(within(group("Rewind")).getByRole("link", { name: "Rewind" })).toHaveAttribute(
+        "href",
+        "/settings/rewind",
+      );
+    });
+
+    it.each([[[]], [["clock"]], [["weekdays", "topDays"]]] as const)(
+      "says nothing of it while one is on (off: %j)",
+      (off) => {
+        renderAt(
+          "/settings",
+          <GuestAccessCard settings={settings({ rewindCards: rewindCards([...off]) })} />,
+        );
+        expect(rewind("Listening habits")).toHaveAccessibleDescription(
+          "Plays per hour and per weekday.",
+        );
+        expect(within(group("Rewind")).queryByRole("link")).toBeNull();
+      },
+    );
 
     it("hints what each choice means", () => {
       renderAt("/settings", <GuestAccessCard settings={stored({})} />);
