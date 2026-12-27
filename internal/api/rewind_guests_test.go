@@ -348,7 +348,8 @@ func checkGuests(t *testing.T, name, card, raw string, v domain.Viewer, hidden m
 	}
 	for _, m := range monthDate.FindAllStringSubmatch(raw, -1) {
 		p, err := domain.Parse(m[1])
-		if bar := card == "breakdown" && v.Access.Month.Enabled; err != nil || !v.May(p) && !bar {
+		named := v.Access.Month.Enabled && (card == "breakdown" || p.Contains(v.Today)) // the running month is, though it isn't open (ADR-0034)
+		if err != nil || !v.May(p) && !named {
 			t.Errorf("%s names %s: %s", name, m[1], raw)
 		}
 	}
