@@ -134,7 +134,10 @@ Owner decisions (R1): the Playwright suite had only ever run in Chromium.
 - `E2E_BROWSER` (`chromium`, `firefox` or `webkit`) picks the browser when Playwright is run directly. Any other value fails.
 - Where Firefox or WebKit rounds a size differently, that one check may allow them up to 1 px. Chromium's value stays. A larger
   difference is a bug or a design decision.
-- A test is skipped in a browser only with the owner's OK. None is today.
+- A test is skipped in a browser only with the owner's OK, and only where the browser can't do what it tests. Two are (owner, 2026-12-27, #153):
+  - `modal-scrollbar.spec.ts` in headless Firefox: Playwright's build hides every scrollbar there, and nothing overrides that. So CI doesn't check Firefox for a page that shifts
+    sideways. After a change to modals or to what is fixed at the page's right edge, run it by hand in a Firefox with a window, on a virtual screen; the command is in the file.
+  - The touch tests of `modal-scroll.spec.ts` in Firefox and WebKit: Playwright can simulate a finger that scrolls only in Chromium.
 
 - **A wide font** (owner, 2026-12-26): the page is set in the system's font, so a layout could fit on one machine and not on the next (#147). The tests of
   what fits (tag `LAYOUT`) run twice in every browser: in the machine's font, and in DejaVu Sans, one of the widest a system comes with. It is a
@@ -154,7 +157,7 @@ GitHub Actions run `make check`, `make e2e-browsers` and, for a pull request int
 - **CI is the required gate:** a pull request is merged only when it is green. The pre-push hook stays as it is (owner decision, 2026-12-23): it is
   the early check, which finds a problem before the pull request does. `make e2e-browsers` and `make docker-test` still run on the author's
   machine before the pull request opens.
-- **No retries and no skipped tests** (owner decision, 2026-12-24). A test that fails only on the slower runners has a cause: usually a fixed sleep
+- **No retries and no skipped tests** (owner decision, 2026-12-24), but for the two a browser can't run (above). A test that fails only on the slower runners has a cause: usually a fixed sleep
   that assumes a state is reached, which becomes a real signal.
 - `make check` includes `actionlint`, and `internal/buildtest` checks the rules for workflows.
 
