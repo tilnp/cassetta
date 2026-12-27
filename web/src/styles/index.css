@@ -145,6 +145,12 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 
+/* While a modal is open the page behind doesn't scroll (docs/design.md, Modals): showModal alone only makes it inert. It
+   keeps its position, and nothing is left to undo: the rule ends with the modal, however that goes. */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 /* A modal comes in with a 180 ms fade and 8 px rise (docs/design.md, Motion); reduced motion makes it instant. */
 @keyframes rise-in {
   from {

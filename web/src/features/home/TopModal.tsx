@@ -146,7 +146,7 @@ function TopDialog({
             <CloseIcon />
           </button>
         </div>
-        <div className="@container min-h-0 flex-1 overflow-y-auto p-5">
+        <div className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
           <QueryView
             query={chart}
             label={`the ${title.toLowerCase()}`}
