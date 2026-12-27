@@ -416,6 +416,22 @@ test(
   },
 );
 
+const twelveYears: Schemas["RewindBreakdown"] = {
+  by: "year",
+  bars: Array.from({ length: 12 }, (_, i) => ({
+    of: String(2014 + i),
+    plays: 1000 * (i + 1),
+    durationMs: 0,
+    track: null,
+  })),
+};
+
+// On its own, and last: no script runs on the page after getByRole("region") (docs/testing.md).
+test("the chart of the years is a region with its name", async ({ page }) => {
+  await openYear(page, { ...year, breakdown: twelveYears });
+  await expect(page.getByRole("region", { name: "Plays by year" })).toBeVisible();
+});
+
 for (const [width, height] of [
   [390, 844],
   [360, 800],
@@ -425,13 +441,7 @@ for (const [width, height] of [
     test.use({ viewport: { width, height } });
 
     test("have names that don't touch", LAYOUT, async ({ page }) => {
-      const bars = Array.from({ length: 12 }, (_, i) => ({
-        of: String(2014 + i),
-        plays: 1000 * (i + 1),
-        durationMs: 0,
-        track: null,
-      }));
-      await openYear(page, { ...year, breakdown: { by: "year", bars } });
+      await openYear(page, { ...year, breakdown: twelveYears });
       const ticks = page.locator("[data-card=breakdown] [data-ticks] > * > :first-child");
       const names = await ticks.evaluateAll((all) =>
         all.flatMap((t) => {
