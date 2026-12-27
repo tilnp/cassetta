@@ -39,8 +39,8 @@ func NewService(store persistence.SettingsStore, opts Options) *Service {
 
 // Zone reads the configured zone of local_ts (ADR-0014), loaded from the embedded tzdata. Its errors never wrap a
 // typed one: an unset, malformed or unknown zone is a 500.
-func Zone(ctx context.Context, store persistence.SettingsStore) (*time.Location, error) {
-	raw, err := store.Setting(ctx, persistence.SettingTimezone)
+func Zone(ctx context.Context, set persistence.SettingReader) (*time.Location, error) {
+	raw, err := set.Setting(ctx, persistence.SettingTimezone)
 	if errors.Is(err, errs.ErrNotFound) {
 		return nil, fmt.Errorf("period: %s is unset", persistence.SettingTimezone) // not a 404
 	}
@@ -100,7 +100,7 @@ func (s *Service) AuthorizeAny(ctx context.Context) error {
 	if len(timeframe.Canonical(shown)) > 0 {
 		return nil
 	}
-	rewinds, err := s.guestRewind(ctx)
+	rewinds, err := guestRewind(ctx, s.store)
 	if err != nil {
 		return err
 	}
@@ -145,13 +145,13 @@ func (s *Service) AuthorizeHeatmap(ctx context.Context) error {
 
 // guestHeatmap reads the guest_heatmap setting. Its errors never wrap a typed one: an unset setting is a 500.
 func (s *Service) guestHeatmap(ctx context.Context) (bool, error) {
-	return s.guestBool(ctx, persistence.SettingGuestHeatmap)
+	return guestBool(ctx, s.store, persistence.SettingGuestHeatmap)
 }
 
 // guestBool reads a JSON boolean guest setting. Its errors never wrap a typed one: unset, malformed or null is a
 // 500.
-func (s *Service) guestBool(ctx context.Context, key string) (bool, error) {
-	raw, err := s.store.Setting(ctx, key)
+func guestBool(ctx context.Context, set persistence.SettingReader, key string) (bool, error) {
+	raw, err := set.Setting(ctx, key)
 	if errors.Is(err, errs.ErrNotFound) {
 		return false, fmt.Errorf("period: %s is unset", key) // not a 404
 	}
@@ -183,7 +183,7 @@ func (s *Service) TopListLimit(ctx context.Context) (int, error) {
 	if access.RoleOf(ctx) == access.Admin {
 		return NoTopListCap, nil
 	}
-	more, err := s.guestBool(ctx, persistence.SettingGuestShowMore)
+	more, err := guestBool(ctx, s.store, persistence.SettingGuestShowMore)
 	if err != nil {
 		return 0, err
 	}

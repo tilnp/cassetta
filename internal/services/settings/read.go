@@ -83,31 +83,36 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	case !errors.Is(err, errs.ErrNotFound):
 		return Settings{}, fmt.Errorf("settings: current account: %w", err)
 	}
-	if err := s.read(ctx, persistence.SettingTimezone, &out.Timezone); err != nil {
+	set, err := s.store.Settings(ctx, persistence.SettingTimezone, persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore,
+		persistence.SettingGuestRewind, persistence.SettingRewindCards, persistence.SettingSyncSchedule, persistence.SettingCoverArt)
+	if err != nil {
+		return Settings{}, fmt.Errorf("settings: read them: %w", err)
+	}
+	if err := read(ctx, set, persistence.SettingTimezone, &out.Timezone); err != nil {
 		return Settings{}, err
 	}
-	if err := s.read(ctx, persistence.SettingGuestTimeframes, &out.GuestAccess.Timeframes); err != nil {
+	if err := read(ctx, set, persistence.SettingGuestTimeframes, &out.GuestAccess.Timeframes); err != nil {
 		return Settings{}, err
 	}
 	out.GuestAccess.Timeframes = timeframe.Canonical(out.GuestAccess.Timeframes) // an unknown kind shows nothing
-	if out.GuestAccess.Heatmap, err = s.readBool(ctx, persistence.SettingGuestHeatmap); err != nil {
+	if out.GuestAccess.Heatmap, err = readBool(ctx, set, persistence.SettingGuestHeatmap); err != nil {
 		return Settings{}, err
 	}
-	guests, err := s.readGuests(ctx)
+	guests, err := readGuests(ctx, set)
 	if err != nil {
 		return Settings{}, err
 	}
 	out.GuestAccess.ShowMore, out.GuestAccess.Rewind = guests.ShowMore, guests.Access
-	if out.RewindCards, err = s.readRewindCards(ctx, guests); err != nil {
+	if out.RewindCards, err = readRewindCards(ctx, set, guests); err != nil {
 		return Settings{}, err
 	}
-	if err := s.read(ctx, persistence.SettingSyncSchedule, &out.SyncSchedule); err != nil {
+	if err := read(ctx, set, persistence.SettingSyncSchedule, &out.SyncSchedule); err != nil {
 		return Settings{}, err
 	}
 	if !out.SyncSchedule.valid() {
 		return Settings{}, fmt.Errorf("settings: %s has an invalid interval", persistence.SettingSyncSchedule)
 	}
-	if out.CoverArt, err = s.readBool(ctx, persistence.SettingCoverArt); err != nil {
+	if out.CoverArt, err = readBool(ctx, set, persistence.SettingCoverArt); err != nil {
 		return Settings{}, err
 	}
 	return out, nil
@@ -191,9 +196,9 @@ func reachErrors(a rewind.Access) []errs.FieldError {
 }
 
 // readRewind reads guest_rewind as strictly as a guest's check does, so the admin sees what counts.
-func (s *Service) readRewind(ctx context.Context) (rewind.Access, error) {
+func readRewind(ctx context.Context, set persistence.SettingReader) (rewind.Access, error) {
 	var raw json.RawMessage
-	if err := s.read(ctx, persistence.SettingGuestRewind, &raw); err != nil {
+	if err := read(ctx, set, persistence.SettingGuestRewind, &raw); err != nil {
 		return rewind.Access{}, err
 	}
 	a, err := rewind.ParseAccess(raw)
@@ -204,8 +209,8 @@ func (s *Service) readRewind(ctx context.Context) (rewind.Access, error) {
 }
 
 // read decodes key's value into v. Its errors never wrap the typed ones (an unset setting is no 404).
-func (s *Service) read(ctx context.Context, key string, v any) error {
-	raw, err := s.store.Setting(ctx, key)
+func read(ctx context.Context, set persistence.SettingReader, key string, v any) error {
+	raw, err := set.Setting(ctx, key)
 	if errors.Is(err, errs.ErrNotFound) {
 		return fmt.Errorf("settings: %s is unset", key)
 	}
@@ -219,9 +224,9 @@ func (s *Service) read(ctx context.Context, key string, v any) error {
 }
 
 // readBool reads a JSON boolean setting; null is an internal error like a malformed one.
-func (s *Service) readBool(ctx context.Context, key string) (bool, error) {
+func readBool(ctx context.Context, set persistence.SettingReader, key string) (bool, error) {
 	var v *bool
-	if err := s.read(ctx, key, &v); err != nil {
+	if err := read(ctx, set, key, &v); err != nil {
 		return false, err
 	}
 	if v == nil {

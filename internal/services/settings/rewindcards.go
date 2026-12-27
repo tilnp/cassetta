@@ -51,7 +51,7 @@ func (s *Service) SetRewindCards(ctx context.Context, off []string) ([]RewindCar
 	if len(fields) > 0 {
 		return nil, &errs.ValidationError{Fields: fields}
 	}
-	guests, err := s.readGuests(ctx) // first: when it fails, nothing is stored
+	guests, err := s.guests(ctx) // first: when it fails, nothing is stored
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +65,9 @@ func (s *Service) SetRewindCards(ctx context.Context, off []string) ([]RewindCar
 }
 
 // readRewindCards reads the cards, those that are off as strictly as Rewind itself does.
-func (s *Service) readRewindCards(ctx context.Context, guests rewind.Viewer) ([]RewindCard, error) {
+func readRewindCards(ctx context.Context, set persistence.SettingReader, guests rewind.Viewer) ([]RewindCard, error) {
 	var raw json.RawMessage
-	if err := s.read(ctx, persistence.SettingRewindCards, &raw); err != nil {
+	if err := read(ctx, set, persistence.SettingRewindCards, &raw); err != nil {
 		return nil, err
 	}
 	off, err := rewind.ParseSwitchedOff(raw)
@@ -77,12 +77,21 @@ func (s *Service) readRewindCards(ctx context.Context, guests rewind.Viewer) ([]
 	return rewindCards(off, guests), nil
 }
 
+// guests is readGuests of what is stored now.
+func (s *Service) guests(ctx context.Context) (rewind.Viewer, error) {
+	set, err := s.store.Settings(ctx, persistence.SettingGuestShowMore, persistence.SettingGuestRewind)
+	if err != nil {
+		return rewind.Viewer{}, fmt.Errorf("settings: read the guest access: %w", err)
+	}
+	return readGuests(ctx, set)
+}
+
 // readGuests is a guest as the stored access has them, to ask what keeps a card from them (rewind.Viewer.Gate).
-func (s *Service) readGuests(ctx context.Context) (guests rewind.Viewer, err error) {
-	if guests.ShowMore, err = s.readBool(ctx, persistence.SettingGuestShowMore); err != nil {
+func readGuests(ctx context.Context, set persistence.SettingReader) (guests rewind.Viewer, err error) {
+	if guests.ShowMore, err = readBool(ctx, set, persistence.SettingGuestShowMore); err != nil {
 		return rewind.Viewer{}, err
 	}
-	if guests.Access, err = s.readRewind(ctx); err != nil {
+	if guests.Access, err = readRewind(ctx, set); err != nil {
 		return rewind.Viewer{}, err
 	}
 	return guests, nil

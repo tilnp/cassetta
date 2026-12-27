@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
 
@@ -29,6 +30,21 @@ func compactJSON(v json.RawMessage) (string, error) {
 // Setting returns key's value from the read pool; errs.ErrNotFound when it is unset.
 func (s *Store) Setting(ctx context.Context, key string) (json.RawMessage, error) {
 	return setting(ctx, s.read, key)
+}
+
+// Settings returns the values of the keys that are set, read in one statement: all from one state.
+func (s *Store) Settings(ctx context.Context, keys ...string) (persistence.Settings, error) {
+	rows, err := s.read.AllSettings(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite: settings: %w", err)
+	}
+	out := make(persistence.Settings, len(keys))
+	for _, r := range rows {
+		if slices.Contains(keys, r.Key) {
+			out[r.Key] = json.RawMessage(r.Value)
+		}
+	}
+	return out, nil
 }
 
 func setting(ctx context.Context, q *sqlcgen.Queries, key string) (json.RawMessage, error) {

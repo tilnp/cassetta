@@ -129,3 +129,49 @@ func TestAuthorizeRewindFailsClosed(t *testing.T) {
 		t.Errorf("without a zone: %v, want an internal error", err)
 	}
 }
+
+// changing is a store whose settings are changed right after the first read.
+type changing struct {
+	*sqlite.Store
+	change func()
+}
+
+func (c *changing) Setting(ctx context.Context, key string) (json.RawMessage, error) {
+	defer c.once()
+	return c.Store.Setting(ctx, key)
+}
+
+func (c *changing) Settings(ctx context.Context, keys ...string) (persistence.Settings, error) {
+	defer c.once()
+	return c.Store.Settings(ctx, keys...)
+}
+
+func (c *changing) once() {
+	if c.change != nil {
+		c.change()
+		c.change = nil
+	}
+}
+
+// One state of the settings decides: a guest never gets a card by the guest access of one and the cards of another (ADR-0034).
+func TestAuthorizeRewindReadsOneState(t *testing.T) {
+	store := seeded(t)
+	year := rewind.KindAccess{Enabled: true, Reach: rewind.Reach{All: true}}
+	setRewind(t, store, rewind.Access{Year: year, ListeningHabits: true})
+	if err := store.SetSetting(t.Context(), persistence.SettingRewindCards, json.RawMessage(`["clock"]`)); err != nil {
+		t.Fatal(err)
+	}
+	c := &changing{Store: store, change: func() { // a restore, or two saves
+		setRewind(t, store, rewind.Access{Year: year})
+		if err := store.SetSetting(t.Context(), persistence.SettingRewindCards, json.RawMessage(`[]`)); err != nil {
+			t.Fatal(err)
+		}
+	}}
+	svc := period.NewService(c, at("2026-12-25T12:00:00Z"))
+	for _, state := range []string{"before the change", "after it"} {
+		v, err := svc.AuthorizeRewind(t.Context(), address(t, "2025"))
+		if err != nil || v.Has(rewind.CardClock, "year") {
+			t.Errorf("%s a guest gets the clock, which neither state allows: %+v, %v", state, v, err)
+		}
+	}
+}

@@ -63,14 +63,14 @@ func (s *Service) OnScheduleChange(fn func()) { s.onSchedule = fn }
 // binary doesn't know, is an error.
 func (s *Service) SyncConfig(ctx context.Context) (SyncSchedule, *time.Location, error) {
 	var sch SyncSchedule
-	if err := s.read(ctx, persistence.SettingSyncSchedule, &sch); err != nil {
+	if err := read(ctx, s.store, persistence.SettingSyncSchedule, &sch); err != nil {
 		return SyncSchedule{}, nil, err
 	}
 	if !sch.valid() {
 		return SyncSchedule{}, nil, fmt.Errorf("settings: %s has an invalid interval", persistence.SettingSyncSchedule)
 	}
 	var zone string
-	if err := s.read(ctx, persistence.SettingTimezone, &zone); err != nil {
+	if err := read(ctx, s.store, persistence.SettingTimezone, &zone); err != nil {
 		return SyncSchedule{}, nil, err
 	}
 	loc, err := domaintime.LoadZone(zone)
