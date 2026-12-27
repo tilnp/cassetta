@@ -391,6 +391,21 @@ func (b oneBroken) Setting(ctx context.Context, key string) (json.RawMessage, er
 	return b.SettingsStore.Setting(ctx, key)
 }
 
+// Settings are read one by one, each as Setting has it.
+func (b oneBroken) Settings(ctx context.Context, keys ...string) (persistence.Settings, error) {
+	out := persistence.Settings{}
+	for _, key := range keys {
+		v, err := b.Setting(ctx, key)
+		switch {
+		case err == nil:
+			out[key] = v
+		case !errors.Is(err, errs.ErrNotFound):
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 // Fail closed: a viewer whose settings can't be read gets an error (a 500): a guest for any of the guest access
 // settings and the zone, the admin for the zone (the only one it reads). An unknown stored kind is left out.
 func TestViewerFailsClosed(t *testing.T) {

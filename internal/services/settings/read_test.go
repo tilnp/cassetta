@@ -122,6 +122,21 @@ func (b brokenStore) Setting(ctx context.Context, key string) (json.RawMessage, 
 	return b.Store.Setting(ctx, key)
 }
 
+// Settings are read one by one, each as Setting has it.
+func (b brokenStore) Settings(ctx context.Context, keys ...string) (persistence.Settings, error) {
+	out := persistence.Settings{}
+	for _, key := range keys {
+		v, err := b.Setting(ctx, key)
+		switch {
+		case err == nil:
+			out[key] = v
+		case !errors.Is(err, errs.ErrNotFound):
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 func TestReadFailures(t *testing.T) {
 	boom := errors.New("database is locked")
 	for name, st := range map[string]brokenStore{

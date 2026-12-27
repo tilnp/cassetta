@@ -3,6 +3,9 @@ package persistence
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+
+	"github.com/tilnp/cassetta/internal/domain/errs"
 )
 
 // Setting keys (docs/schema.md). Every value is JSON.
@@ -44,10 +47,30 @@ const (
 	SettingAdminCredential = "admin_credential" //nolint:gosec // a setting key, not a credential
 )
 
-// SettingsStore reads and writes runtime settings (ADR-0024).
-type SettingsStore interface {
+// SettingReader reads one setting: the store as it is now, or Settings as they were at one moment.
+type SettingReader interface {
 	// Setting returns key's value; errs.ErrNotFound when it is unset.
 	Setting(ctx context.Context, key string) (json.RawMessage, error)
+}
+
+// Settings are settings read at one moment, by their keys.
+type Settings map[string]json.RawMessage
+
+// Setting returns key's value; errs.ErrNotFound when it was unset, or wasn't asked for.
+func (s Settings) Setting(_ context.Context, key string) (json.RawMessage, error) {
+	v, ok := s[key]
+	if !ok {
+		return nil, fmt.Errorf("persistence: setting %s: %w", key, errs.ErrNotFound)
+	}
+	return v, nil
+}
+
+// SettingsStore reads and writes runtime settings (ADR-0024).
+type SettingsStore interface {
+	SettingReader
+	// Settings returns the values of the keys that are set, all from one state: settings that decide something together are read so, as a
+	// restore or another save may change them between two reads.
+	Settings(ctx context.Context, keys ...string) (Settings, error)
 	// SetSetting stores key's value, which must be valid JSON. It never bumps db_generation: a setting that
 	// changes statistics does so through the job that applies it (ADR-0013).
 	SetSetting(ctx context.Context, key string, value json.RawMessage) error

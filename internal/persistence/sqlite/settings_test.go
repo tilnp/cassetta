@@ -1,6 +1,7 @@
 package sqlite_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -100,5 +101,30 @@ func TestSetSettingsStoresAllOrNone(t *testing.T) {
 	}
 	if got, _ := s.Setting(t.Context(), "a"); string(got) != `[1]` {
 		t.Fatalf("a failed SetSettings wrote part of its values: a = %s", got)
+	}
+}
+
+// Settings returns the keys asked for that are set, and an unset one is no error until it is read.
+func TestSettingsAtOnce(t *testing.T) {
+	store := migratedStore(t)
+	if err := store.SetSettings(t.Context(), map[string]json.RawMessage{"a": json.RawMessage(`1`), "b": json.RawMessage(`"x"`)}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Settings(t.Context(), "a", "unset")
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%v, %v; want a alone", got, err)
+	}
+	if v, err := got.Setting(t.Context(), "a"); err != nil || string(v) != `1` {
+		t.Errorf("a is %s, %v", v, err)
+	}
+	for _, key := range []string{"unset", "b"} {
+		if _, err := got.Setting(t.Context(), key); !errors.Is(err, errs.ErrNotFound) {
+			t.Errorf("%s: %v, want ErrNotFound", key, err)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := store.Settings(ctx, "a"); err == nil {
+		t.Error("no error for a canceled read")
 	}
 }
