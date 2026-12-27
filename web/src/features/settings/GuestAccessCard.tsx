@@ -126,6 +126,11 @@ export function GuestAccessCard({ settings }: { settings?: Schemas["Settings"] |
         </p>
         <GuestRewindFields
           value={rewind}
+          habitsOff={
+            settings?.rewindCards.some(
+              (c) => c.on && (c.card === "clock" || c.card === "weekdays"),
+            ) === false
+          }
           disabled={!settings}
           onChange={(next) => {
             clearSaved();

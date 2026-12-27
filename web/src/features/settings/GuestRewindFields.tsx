@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+
 import { CheckboxField, TextField } from "../../components/form";
 import { ListeningHabitsHelp, SingleDaysHelp } from "./guestHelp";
 import {
@@ -9,14 +11,17 @@ import {
 } from "./guestRewind";
 
 // GuestRewindFields: what guests may open in Rewind (docs/design.md, Guest access; ADR-0034). Each kind is on or
-// off and reaches a number of periods back, or to the first listen; then the two revealing details of its cards. The
+// off and reaches a number of periods back, or to the first listen; then the two revealing details of its cards. habitsOff: both cards of the
+// listening habits are off for everyone (Settings › Rewind). The
 // browser refuses a number out of range when the form is submitted.
 export function GuestRewindFields({
   value,
+  habitsOff,
   disabled,
   onChange,
 }: {
   value: RewindDraft;
+  habitsOff: boolean;
   disabled: boolean;
   onChange: (next: RewindDraft) => void;
 }) {
@@ -95,7 +100,20 @@ export function GuestRewindFields({
       <CheckboxField
         label="Listening habits"
         help={<ListeningHabitsHelp disabled={disabled} />}
-        hint="Plays per hour and per weekday."
+        hint={
+          <>
+            Plays per hour and per weekday.
+            {habitsOff && (
+              <>
+                {" Both cards are switched off in "}
+                <Link to="/settings/rewind" className="text-accent underline underline-offset-2">
+                  Rewind
+                </Link>
+                , so guests see neither.
+              </>
+            )}
+          </>
+        }
         checked={value.listeningHabits}
         disabled={disabled}
         onChange={(e) => {
