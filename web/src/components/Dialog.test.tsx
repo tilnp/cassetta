@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 
-import { ModalBody } from "./Dialog";
+import { ModalBody, showModal } from "./Dialog";
 
 // jsdom lays nothing out and has no ResizeObserver: the heights are set here, and a size change is told by hand. What a browser
 // makes of it (the keys, the focus) is in e2e/tests/modal-scroll.spec.ts.
@@ -83,5 +83,27 @@ describe("ModalBody", () => {
     const { body } = show();
     expect(body).toHaveTextContent("Plays per day.");
     expect(body).toHaveAttribute("tabindex", "0");
+  });
+});
+
+describe("showModal", () => {
+  // At a zoom of 110 % a scrollbar of 15 px is 15.45 px wide; offsetWidth and clientWidth are whole.
+  it("keeps the scrollbar's exact width free, and nothing after closing", () => {
+    height = 400;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(50);
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(35);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return new DOMRect(0, 0, this.childElementCount > 0 ? 50 : 34.55, 1);
+    });
+    const dialog = document.createElement("dialog");
+    document.body.append(dialog);
+    const close = showModal(dialog);
+    const kept = () => document.documentElement.style.getPropertyValue("--page-scrollbar");
+    expect(parseFloat(kept())).toBeCloseTo(15.45, 5);
+    close();
+    expect(kept()).toBe("");
+    dialog.remove();
   });
 });

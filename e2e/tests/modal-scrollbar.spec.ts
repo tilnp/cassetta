@@ -186,6 +186,41 @@ test("the window made smaller and larger while a modal is open leaves nothing be
   }
 });
 
+// The overview is shorter where it is narrower (its covers are as tall as wide), so in a window of just the right height it needs a
+// scrollbar only because it has none. The space kept free must not go back and forth.
+test("a page that a scrollbar makes just fit stays still", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 400 });
+  await withScrollbar(page);
+  await openPage(page, TOP_ARTISTS, false);
+  await expect(page.locator("main").getByRole("listitem").first()).toBeVisible();
+  const wide = await scrollbar(page);
+  const heights = await page.evaluate((wide) => {
+    const root = document.documentElement;
+    root.style.overflow = "hidden";
+    const without = root.scrollHeight;
+    root.style.paddingRight = `${String(wide)}px`;
+    const withOne = root.scrollHeight;
+    root.removeAttribute("style");
+    return { without, withOne };
+  }, wide);
+  expect(heights.without - heights.withOne).toBeGreaterThanOrEqual(3);
+  await page.setViewportSize({ width: 1300, height: heights.without - 2 });
+  await settled(page);
+  const before = await places(page);
+  expect(await scrollbar(page)).toBe(wide);
+  await clickOpener(page, TOP_ARTISTS);
+  const gaps = await page.evaluate(async () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      seen.add(getComputedStyle(document.documentElement).paddingRight);
+    }
+    return [...seen];
+  });
+  expect(gaps).toEqual([`${String(wide)}px`]);
+  expect(await places(page)).toEqual(before);
+});
+
 // Rewind opens no modal today. Below 768 px its header sticks to the top, across the page: checked with a dialog put into the page.
 test("Rewind's sticky header stays in place behind a modal", async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 600 });
