@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { cutOff } from "./cut";
 import { LAYOUT, test } from "./fixtures";
+import { cutInHelp, dialog, helpButton, openHelp } from "./help";
 import { expectAccessible, settled, signIn } from "./helpers";
 
 // The help of the guest-access settings (docs/design.md, Guest access): the texts and the numbers are in GuestAccessCard.test.tsx;
@@ -13,21 +14,11 @@ const HELP = [
   "Activity heatmap",
   "Show more (top 25)",
 ];
-const helpButton = (page: Page, about: string) =>
-  page.getByRole("button", { name: `Help: ${about}`, exact: true });
-const dialog = (page: Page) => page.getByRole("dialog");
 
 async function openSettings(page: Page) {
   await signIn(page);
   await page.goto("/settings/guest-access");
   await expect(page.getByRole("checkbox", { name: "Single days" })).toBeEnabled();
-}
-
-async function openHelp(page: Page, about: string) {
-  await helpButton(page, about).click();
-  await expect(page.getByRole("dialog", { name: about, exact: true })).toBeVisible();
-  // While the modal comes in, it moves and holds what is placed by the window, such as a tooltip.
-  await dialog(page).evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
 }
 
 for (const [size, viewport] of [
@@ -101,21 +92,7 @@ for (const about of HELP) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openSettings(page);
     await openHelp(page, about);
-    const problems: Record<string, string[]> = {};
-    // From 768 px the modal is 640 px wide, whatever the window.
-    for (let width = 320; width <= 800; width += 16) {
-      await page.setViewportSize({ width, height: 900 });
-      await settled(page);
-      const found = await cutOff(dialog(page));
-      const sideways = await dialog(page).evaluate((d) =>
-        [d, ...d.querySelectorAll("div")].some(
-          (el) => getComputedStyle(el).overflowY === "auto" && el.scrollWidth > el.clientWidth,
-        ),
-      );
-      if (sideways) found.push("the modal scrolls sideways");
-      if (found.length > 0) problems[width] = found;
-    }
-    expect(problems).toEqual({});
+    expect(await cutInHelp(page)).toEqual({});
   });
 }
 
