@@ -296,7 +296,7 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 **Examples**
 
 - [x] C15. A help button per card; the four examples of the guest access shared. `cardExamples.test.tsx`: nothing is rendered before a help is opened.
-- [ ] C16. The other 19 cards' examples. Same test file: the card with the row's name, no request, no id twice. The bundle grows by at most about 20 KB, gzipped.
+- [x] C16. The other 19 cards' examples. Same test file: the card with the row's name, no request, no id twice. The bundle grew by 2.3 kB, gzipped (limit: about 20 kB).
 - [ ] C17. `rewind-cards.spec.ts`: click, tap, keyboard; axe in light and dark, desktop and phone; nothing cut; no request.
 
 **Finish**
