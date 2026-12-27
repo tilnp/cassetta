@@ -16,29 +16,33 @@ type Period = Schemas["RewindCardPeriod"];
 // RewindCardsCard is Settings › Rewind (docs/design.md, Settings): which cards Rewind has, for everyone (ADR-0033). The server leaves the
 // others out; this only chooses.
 export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
-  const [off, setOff] = useState<ReadonlySet<RewindCardId>>(
-    () => new Set(settings?.rewindCards.filter((c) => !c.on).map((c) => c.card)),
-  );
+  // choices are the cards switched since the last save; the others are as stored, also when another tab or device changes them meanwhile.
+  const [choices, setChoices] = useState<ReadonlyMap<RewindCardId, boolean>>(new Map());
   // "Saved" describes the choices only until one changes, during the save or after it (as in ScheduleForm).
   const [changed, setChanged] = useState(false);
   const save = useSaveRewindCards();
   const admin = useIsAdmin();
+  const known = new Map(settings?.rewindCards.map((c) => [c.card, c]));
+  const isOn = (card: RewindCardId) => choices.get(card) ?? known.get(card)?.on ?? true;
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!settings) return; // the button waits for them
     setChanged(false);
-    save.mutate({ off: settings.rewindCards.map((c) => c.card).filter((c) => off.has(c)) });
+    save.mutate(
+      { off: settings.rewindCards.map((c) => c.card).filter((c) => !isOn(c)) },
+      {
+        onSuccess: () => {
+          // What was sent is stored now; a card switched again during the save stays a choice.
+          setChoices((now) => new Map([...now].filter(([c, on]) => choices.get(c) !== on)));
+        },
+      },
+    );
   }
 
   function toggle(card: RewindCardId, on: boolean) {
     setChanged(true);
-    setOff((old) => {
-      const next = new Set(old);
-      if (on) next.delete(card);
-      else next.add(card);
-      return next;
-    });
+    setChoices((old) => new Map(old).set(card, on));
   }
 
   return (
@@ -60,9 +64,9 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
               <Row
                 key={card}
                 card={card}
-                on={!off.has(card)}
+                on={isOn(card)}
                 coverArt={settings?.coverArt.enabled ?? true}
-                periods={settings?.rewindCards.find((c) => c.card === card)?.periods}
+                periods={known.get(card)?.periods}
                 onToggle={toggle}
               />
             ))}
