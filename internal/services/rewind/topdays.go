@@ -16,9 +16,8 @@ type TopDays struct {
 	Streak stats.Streak
 }
 
-// topDays is nil for a guest who may not see what single days held.
 func (v view) topDays() *TopDays {
-	if v.facts.Plays == 0 || !v.SeesDays() {
+	if v.facts.Plays == 0 {
 		return nil
 	}
 	days := slices.Clone(v.facts.Days)

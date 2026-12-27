@@ -20,8 +20,6 @@ type Bar struct {
 	Track             *Entry
 }
 
-// breakdown is nil without listens, and for a guest who may not see what such parts held: days need "Single days", months
-// and years that guests may open those kinds at all, however far back (ADR-0034).
 func (v view) breakdown() *Breakdown {
 	if v.facts.Plays == 0 {
 		return nil
@@ -29,9 +27,6 @@ func (v view) breakdown() *Breakdown {
 	by, first := rewind.BreakdownBy(v.span.kind), v.span.first
 	if v.span.kind == timeframe.AllTime {
 		first = v.facts.Days[0].Day
-	}
-	if by == timeframe.Day && !v.SeesDays() || by != timeframe.Day && !v.SeesKind(by) {
-		return nil
 	}
 	tracks := map[int64]*Entry{} // by the first day of their month
 	if by == timeframe.Month {

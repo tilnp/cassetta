@@ -107,6 +107,13 @@ func TestAuthorizeRewindFailsClosed(t *testing.T) {
 	if _, err := svc.AuthorizeRewind(t.Context(), address(t, "2026")); err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
 		t.Errorf("unset: %v, want an internal error", err)
 	}
+	svc = period.NewService(oneBroken{SettingsStore: seeded(t), key: persistence.SettingGuestShowMore, err: errs.ErrNotFound}, at("2026-12-25T12:00:00Z"))
+	if _, err := svc.AuthorizeRewind(t.Context(), address(t, "2025")); err == nil || errors.Is(err, errs.ErrNotFound) || errors.Is(err, errs.ErrForbidden) {
+		t.Errorf("without whether guests get the longer lists: %v, want an internal error", err)
+	}
+	if v, err := svc.AuthorizeRewind(asAdmin(t), address(t, "2025")); err != nil || v.Covers() != rewind.WallCovers {
+		t.Errorf("the admin without it: %+v, %v", v, err)
+	}
 	svc = period.NewService(oneBroken{SettingsStore: seeded(t), key: persistence.SettingTimezone, err: errs.ErrNotFound}, at("2026-12-25T12:00:00Z"))
 	if _, err := svc.AuthorizeRewind(asAdmin(t), address(t, "2026")); err == nil || errors.Is(err, errs.ErrNotFound) {
 		t.Errorf("without a zone: %v, want an internal error", err)

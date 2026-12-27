@@ -28,7 +28,6 @@ type Authorizer interface {
 	AuthorizeRewind(ctx context.Context, p rewind.Period) (rewind.Viewer, error)
 	RewindViewer(ctx context.Context) (rewind.Viewer, error)
 	Today(ctx context.Context) (int64, error)
-	TopListLimit(ctx context.Context) (int, error)
 }
 
 // Service answers Rewind.
@@ -84,15 +83,11 @@ func (s *Service) Period(ctx context.Context, p rewind.Period) (Rewind, error) {
 		if err != nil {
 			return Rewind{}, err
 		}
-		limit, err := s.period.TopListLimit(ctx)
-		if err != nil {
-			return Rewind{}, err
-		}
 		d, err := s.data(ctx, p, v.Today)
 		if err != nil {
 			return Rewind{}, err
 		}
-		return view{Viewer: v, period: p, data: d, limit: limit}.rewind(), nil
+		return view{Viewer: v, period: p, data: d}.rewind(), nil
 	})
 }
 
@@ -101,7 +96,6 @@ type view struct {
 	rewind.Viewer
 	*data
 	period rewind.Period
-	limit  int // how many entries of a top list they may see (ADR-0012)
 }
 
 func (v view) rewind() Rewind {
@@ -139,9 +133,10 @@ func (v view) rewind() Rewind {
 	}
 }
 
-// card is what of makes, or nothing where the period doesn't have the card (rewind.Cards). Every card goes through it.
+// card is what of makes, or nothing where the period doesn't have the card (rewind.Cards) or the viewer may not see it (Gate). Every card
+// goes through it.
 func card[T any](v view, c rewind.Card, of func() T) (out T) {
-	if !c.On(v.period.Kind) {
+	if !c.On(v.period.Kind) || v.Gate(c, v.period.Kind).Closed != "" {
 		return out
 	}
 	return of()

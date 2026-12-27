@@ -178,7 +178,7 @@ func (o cardWriter) coverWall(entries []rewind.Entry) *[]gen.RewindRelease {
 			wall = append(wall, r)
 		}
 	}
-	if len(wall) < rewind.WallLeast {
+	if len(wall) < domain.WallLeast {
 		return nil
 	}
 	return &wall

@@ -26,6 +26,11 @@ func (s *Service) AuthorizeRewind(ctx context.Context, p rewind.Period) (rewind.
 	if !v.May(p) {
 		return rewind.Viewer{}, errRewindClosed
 	}
+	if !v.Admin {
+		if v.ShowMore, err = s.guestBool(ctx, persistence.SettingGuestShowMore); err != nil {
+			return rewind.Viewer{}, err
+		}
+	}
 	return v, nil
 }
 

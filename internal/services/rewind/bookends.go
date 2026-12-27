@@ -18,10 +18,8 @@ type Listen struct {
 	At    int64
 }
 
-// bookends is for the admin only, whatever guests may see (ADR-0034): a card that left out hidden listens would tell a guest
-// something untrue, one that didn't would tell too much.
 func (v view) bookends() *Bookends {
-	if !v.Admin || v.facts.Plays == 0 {
+	if v.facts.Plays == 0 {
 		return nil
 	}
 	listen := func(p rewind.Play) Listen { return Listen{Track: *v.listen(heard{p.Track, p.Credit}), At: p.At} }
