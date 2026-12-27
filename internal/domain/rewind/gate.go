@@ -69,7 +69,11 @@ func (v Viewer) Gate(c Card, kind timeframe.Kind) Gate {
 		if !v.Access.ListeningHabits {
 			return Gate{Closed: HabitsOff}
 		}
-	case CardTopArtists, CardOnRepeat, CardComebacks, CardMilestones, CardArtistMilestones, CardReleaseMilestones, CardTrackMilestones, CardSession, CardBinge:
+	case CardOnRepeat: // its date is a week
+		if every := v.Access.Week.Enabled && v.Access.Week.All; !v.SeesDays() && !every {
+			return Gate{Missing: ExactDates}
+		}
+	case CardTopArtists, CardComebacks, CardMilestones, CardArtistMilestones, CardReleaseMilestones, CardTrackMilestones, CardSession, CardBinge:
 		if !v.SeesDays() {
 			return Gate{Missing: ExactDates}
 		}

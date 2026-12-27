@@ -56,6 +56,27 @@ func TestGate(t *testing.T) {
 	}
 }
 
+// The date of "On repeat" is a week: a guest who may open every week misses nothing of it (DateOfWeek). With a limit, older weeks are coarser.
+func TestGateOfAWeeksDate(t *testing.T) {
+	every, some := rewind.Reach{All: true}, rewind.Reach{Previous: 52}
+	for _, c := range []struct {
+		week rewind.KindAccess
+		want rewind.Part
+	}{
+		{rewind.KindAccess{Enabled: true, Reach: every}, ""},
+		{rewind.KindAccess{Enabled: true, Reach: some}, rewind.ExactDates},
+		{rewind.KindAccess{Reach: every}, rewind.ExactDates},
+	} {
+		guest := rewind.Viewer{Access: rewind.Access{Week: c.week, Year: rewind.KindAccess{Enabled: true}}}
+		if got := guest.Gate(rewind.CardOnRepeat, timeframe.Year); got != (rewind.Gate{Missing: c.want}) {
+			t.Errorf("weeks %+v: %+v, want %q missing", c.week, got, c.want)
+		}
+		if got := guest.Gate(rewind.CardBinge, timeframe.Year); got.Missing != rewind.ExactDates {
+			t.Errorf("weeks %+v: the binge, which has a day, misses %q", c.week, got.Missing)
+		}
+	}
+}
+
 func TestCovers(t *testing.T) {
 	for _, c := range []struct {
 		viewer rewind.Viewer
