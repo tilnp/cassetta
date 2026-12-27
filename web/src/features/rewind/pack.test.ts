@@ -121,8 +121,8 @@ describe("pack", () => {
     expect(size("coverWall")).toEqual([2, 2]);
     expect(tiles.slice(0, 5).map((t) => t.id)).toEqual([
       "main",
-      "topArtists",
       "coverWall",
+      "topArtists",
       "topTracks",
       "topReleases",
     ]);

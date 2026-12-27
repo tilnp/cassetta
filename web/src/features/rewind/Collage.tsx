@@ -119,7 +119,7 @@ export function Collage({ cards }: { cards: Cards }) {
   );
 }
 
-const LOADING: readonly CardId[] = ["main", "topArtists", "coverWall", "topTracks", "topReleases"];
+const LOADING = CARDS.slice(0, 5); // the main card and the four large ones after it
 
 // CollageSkeleton is the loading layout: the main card's place and a few others. Which cards a period has isn't known yet.
 export function CollageSkeleton() {
