@@ -4,8 +4,8 @@ export type RewindCardId = Schemas["RewindCard"];
 
 // CARD_NAMES are the cards' titles on Rewind; the breakdown's says all of its versions.
 export const CARD_NAMES: Record<RewindCardId, string> = {
-  topArtists: "Top artists",
   coverWall: "Cover wall",
+  topArtists: "Top artists",
   topTracks: "Top tracks",
   topReleases: "Top albums",
   onRepeat: "On repeat",
@@ -42,8 +42,8 @@ export const CARD_GROUPS: readonly { name: string; cards: readonly RewindCardId[
   {
     name: "Most played",
     cards: [
-      "topArtists",
       "coverWall",
+      "topArtists",
       "topTracks",
       "topReleases",
       "onRepeat",

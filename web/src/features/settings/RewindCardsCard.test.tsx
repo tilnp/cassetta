@@ -82,8 +82,8 @@ describe("RewindCardsCard", () => {
       [
         "Most played",
         [
-          "Top artists",
           "Cover wall",
+          "Top artists",
           "Top tracks",
           "Top albums",
           "On repeat",

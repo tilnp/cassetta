@@ -1,8 +1,8 @@
 // The cards of Rewind (ADR-0033) in the collage's order, main first; the others may move a little so that the rows fill.
 export const CARDS = [
   "main",
-  "topArtists",
   "coverWall",
+  "topArtists",
   "topTracks",
   "topReleases",
   "breakdown",

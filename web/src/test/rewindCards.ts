@@ -11,8 +11,8 @@ const calendar = all.slice(0, 3);
 
 // Each card with its periods and what guests get of it on one that is open to them: the default guest access.
 const cards: [Card, Kind[], Guests][] = [
-  ["topArtists", all, "exact-dates"],
   ["coverWall", all, "half-the-covers"],
+  ["topArtists", all, "exact-dates"],
   ["topTracks", all, "shown"],
   ["topReleases", all, "shown"],
   ["onRepeat", notWeek, "exact-dates"],
