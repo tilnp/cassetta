@@ -19,7 +19,7 @@ export function RestoreSection() {
   // Once a restore runs, the button is disabled and can't take the focus.
   const started = useRef(false);
   const returnFocus = useCallback(() => {
-    (started.current ? status : opener).current?.focus();
+    (started.current ? status : opener).current?.focus({ preventScroll: true });
   }, []);
   const close = useCallback(() => {
     setOpen(false);

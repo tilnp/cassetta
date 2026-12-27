@@ -38,7 +38,7 @@ export function useDialogClose(
 }
 
 // FormDialog is a modal for a short task (docs/design.md, Modals): 640 px, a sheet at the bottom on phones. Focus starts
-// in it; returnFocus, which never changes, puts it back on what opened it when it closes (Safari doesn't focus a clicked button, so
+// in it; returnFocus, which never changes, puts it back on what opened it when it closes, without scrolling to it (Safari doesn't focus a clicked button, so
 // the dialog can't tell). keep: something is unsaved, so a click beside it doesn't close it.
 export function FormDialog({
   title,
