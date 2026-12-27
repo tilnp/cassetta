@@ -5,6 +5,20 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+**Before you upgrade:**
+
+- **Every card of Rewind stays on.** Nothing changes until you switch one off.
+- **Going back to 0.4 keeps your current data,** but shows every card of Rewind again, to guests within what Settings › Guest access allows them
+  ([how](docs/deploy.md#going-back-to-an-older-version)). Your choice is kept for when you upgrade again.
+- **0.4 can't restore a backup made by this version.** This version restores backups made by 0.3 and 0.4, with every card on.
+
+### Added
+
+- **Choose the cards of Rewind,** in Settings › Rewind ([how](docs/usage.md#choosing-the-cards)). A card you switch off is gone for you and for guests, in every period.
+  - Each card says in which periods it can appear and what guests get of it.
+  - The "?" beside a card shows an example with made-up numbers.
+- **In the API:** `GET /api/settings` has `rewindCards`, and `PUT /api/settings/rewind-cards` changes which cards are off.
+
 ## [0.4.0] - 2026-12-27
 
 Rewind: a week, a month, a year or all time as a page of cards.

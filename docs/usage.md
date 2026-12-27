@@ -104,7 +104,7 @@ with the editing features; until then nothing is hidden or excluded.
 ## Rewind
 
 **Rewind** in the navigation shows a week, a month, a year or all time as a page of cards. A card is there only when there is something to say, so a quiet week has few and
-a full year up to 24.
+a full year up to 24. Which ones there are is [your choice](#choosing-the-cards).
 
 **Finding a period:**
 
@@ -126,6 +126,16 @@ as a preview up to today; the numbers are final from 1 January.
 - **A session** is listening without a break of 30 minutes.
 
 What guests see of it is your choice: [What guests see](#what-guests-see). The exact rule of every card is in [ADR-0033](adr/0033-rewind-computation.md).
+
+### Choosing the cards
+
+**Settings › Rewind** lists the cards, each with the periods it can appear in and what guests get of it. The "?" beside a card shows an example. Clear the ones you don't want and
+save:
+
+- **It applies to everyone,** you and your guests, and to every period. All cards are on at first. "In numbers" always stays.
+- **It removes the card, not the information.** Your longest streak, for example, is on the overview too. To keep something from guests, use
+  [Settings › Guest access](#what-guests-see).
+- **It takes effect** the next time a Rewind is loaded, and you can change it back at any time: nothing is deleted.
 
 ## Cover art
 
@@ -228,7 +238,7 @@ curl 'https://cassetta.example.org/api/stats/top-artists?timeframe=year&anchor=2
 ```
 
 **Read Rewind.** `/api/rewind/` takes a year (`2025`), a month (`2025-03`), an ISO week (`2025-W14`) or `all`, and answers with the cards of that
-period: totals and how they changed, top lists, discoveries, comebacks, milestones and more. A card with nothing to show is left out. `GET /api/rewind` lists
+period: totals and how they changed, top lists, discoveries, comebacks, milestones and more. A card with nothing to show is left out, and so is one that is switched off. `GET /api/rewind` lists
 the periods you may open and which of them have listens.
 
 A week and a month are there once they are over. A year is there from 25 December, as a preview up to today (`preview` and `until` say so) that changes every day; from 1 January

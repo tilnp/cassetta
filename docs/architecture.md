@@ -130,7 +130,9 @@ restore, a timezone change and a start end by warming the all-time totals (`Warm
 compared with, which ones a guest may open, the one function every date passes through, and two scans over the listens in the order they were heard.
 `HistoryScan` reads all of them once per `db_generation` (first listens, long gaps, milestones), `PeriodScan` a period's. The service adds
 the top lists and names from the same snapshot (`RewindSnapshot`), and keeps both parts in the statistics' cache. What is kept is the
-same for everyone: a view of it, made for each caller, has one method per card, which leaves out what a guest may not see. A card without enough data
+same for everyone: a view of it, made for each caller, has one method per card, which leaves out what a guest may not see. `domain/rewind` defines the cards and
+their periods (`cards.go`) and what keeps a card, or a part of it, from guests (`Viewer.Gate`); Settings › Rewind shows both from there. The cards switched off
+(`rewind_cards`) are left out of that view too, so a change computes nothing again. A card without enough data, or switched off,
 is absent from the answer (`GET /api/rewind/{period}`); `GET /api/rewind` lists the periods the caller may open.
 
 **Covers** (`services/art`, ADR-0022): at the end of an import, a sync or a timezone change, and at startup when `covers_generation` differs from
@@ -225,7 +227,7 @@ out lives only in Settings, so it stays reachable); signing in while setup isn't
 `next` says. The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
 so the projects run in order: `first-run` (sign in, setup), `import` (an export of the fake ListenBrainz's listens,
-built by `e2e/tests/zip.ts`), `guest-access`, then the rest. They run in Chromium (`make e2e`) and, before a PR, in Firefox
+built by `e2e/tests/zip.ts`), `guest-access`, `rewind-cards`, then the rest. They run in Chromium (`make e2e`) and, before a PR, in Firefox
 and WebKit (`make e2e-browsers`; `e2e/browser.ts`). `e2e/tests/skeleton.spec.ts` holds a page's
 API answers back, records the box of every `[data-geometry]` element of the loading layout, lets them through and
 requires the same boxes loaded, at desktop and phone widths (ADR-0005). The import (Settings › Data) uploads with
@@ -266,7 +268,7 @@ connection, which never goes into a log (ADR-0020).
   after 6 s, as to a client that never reads, is cut off (ADR-0020). A running timezone
   change is waited for (it can outlast that), and none starts once shutdown has begun (503).
 - One writer means that a request's write may have to wait for a job's transaction. The sign-out, the sign-in's new session
-  and the saves of the sync schedule and guest access do so through `internal/services/boundwait`: at most 30 s, and not once
+  and the saves of the sync schedule, guest access and Rewind's cards do so through `internal/services/boundwait`: at most 30 s, and not once
   the server is told to stop, then the generic 503. Once such a write has the writer it is
   finished (`Store.finish`), so an error means that nothing was stored. A sign-in then deletes the expired sessions,
   which waits at most 1 s and only logs a failure. The queued sign-in's 10 s wait for a verification slot uses it too

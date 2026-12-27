@@ -611,8 +611,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
     overview.
 - **Settings, for everyone:** one tabbed layout for the admin and a guest (owner, 2026-12-15, review 7), each tab a
   page with its own address. The admin's tabs, in this order: Appearance, Account, Sync, Schedule, Timezone, Guest
-  access, Cover art, Data, Info (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
-  `/settings/timezone`, `/settings/guest-access`, `/settings/cover-art`, `/settings/data`, `/settings/info`); a guest's: Appearance, Sign in
+  access, Rewind, Cover art, Data, Info (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
+  `/settings/timezone`, `/settings/guest-access`, `/settings/rewind`, `/settings/cover-art`, `/settings/data`, `/settings/info`); a guest's: Appearance, Sign in
   (`/settings/sign-in`), Info; `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
   left (links to the tabs, the current one marked `aria-current="page"`), the tab's page on the right, max 48 rem; on
   phones the index is a horizontal row of links under the title that scrolls sideways, and the current tab is
@@ -631,7 +631,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **Info** (both viewers, last): a line on what Cassetta is, then Name (Cassetta), Version (the server's, from the
     bootstrap element; "dev" in a development build), Source code (the GitHub repository) and License (MIT, the
     `LICENSE` file there), both links opening a new tab, `rel="noopener noreferrer"`.
-  - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* (below); *Sync* (start a sync, the latest runs);
+  - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* and *Rewind* (both below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Cover art* (whether covers are fetched and shown, and what is sent
     to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
@@ -645,6 +645,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     - **Rewind**: Year, Month and Week, each with a number of periods back (0 to 999, counted from the newest one that is over, a year from 25 December; 0 is only that one) or "Every year / month / week"; both are disabled
       while the kind is off, the number also while every period is open. The browser refuses a number out of range on Save. A warning, never a block, when a
       shorter period reaches further back than a longer one, or is on while the longer one is off. Then All time, "Single days" (its hint says that turning it off hides the views by day, not every way to work out a day) and "Listening habits".
+      While the clock and the weekdays are both switched off in Settings › Rewind, a note under "Listening habits" says that it has no effect, with a link there.
     - **Revealing details**, each its own toggle: the activity heatmap (it shows plays per day; on by default) and "Show more (top 25)" (off by default:
       without it a guest sees at most 10 entries per top list).
     - **Help** (owner, 2026-12-26): a help button beside a setting whose name doesn't say what guests see. The modal says what they see with it and what without,
@@ -652,6 +653,16 @@ The eight states (ADR-0005) keep their behaviour; the look:
       the weekdays; "Activity heatmap": the heatmap, whose days open nothing here. "Show more (top 25)" and "Overview: calendar periods" are text only.
 
     Defaults: overview All time, Year and Month; calendar Year and Month; Rewind the years 5 back and the months 12 back, nothing else.
+  - **Rewind** (ADR-0033): "Cards on Rewind", which cards there are, for everyone. One checkbox per card but "In numbers", in the groups Most played, Over time, What
+    changed, Milestones and Records, and one Save. The text above says that a card's information may still be in other cards and pages, and leads to Guest access.
+    - **Its periods** beside the name, on phones under it: small `muted` tags on `surface-2`, without a border or a tick, as there is nothing to choose. "Plays by day, month or
+      year" says how each period is divided ("Week: by day").
+    - **What guests get of it** on a line below, by the saved guest access: "Guests: Year. Not in Month, Single days is off". Periods closed to guests aren't listed. The link
+      "Guest access" is there only where one of its switches takes the card, or a part of it, from guests. A card switched off says "Off for you and guests", the cover wall
+      without cover art "Not shown, Cover art is off".
+    - **Help:** a help button beside each name: a sentence on what the card shows, and the card itself with made-up numbers, plays by… in its three versions. The covers are
+      initials, and nothing is asked of the server.
+    - Rewind itself never says that a card is switched off, not to the admin either (owner, 2026-12-27).
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text
     plus icon, never colour alone).
 - **Not found:** the centred block, with a link home.
