@@ -40,6 +40,18 @@ function show(over: Partial<Schemas["Settings"]> = {}) {
   return shown;
 }
 
+// row is what is said of a card: all that is beside and under its checkbox.
+function row(name: string): HTMLElement {
+  const el = box(name).closest<HTMLElement>("[data-row]");
+  if (!el) throw new Error(`no row of ${name}`);
+  return el;
+}
+
+const periods = (name: string) =>
+  within(within(row(name)).getByRole("list", { name: `Periods with ${name}` }))
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+
 describe("RewindCardsCard", () => {
   it("lists every card but the main one once, in groups, those that are off unticked", () => {
     show({ rewindCards: rewindCards(["duo", "clock"]) });
@@ -145,6 +157,30 @@ describe("RewindCardsCard", () => {
     expect(box("Diversity")).not.toBeChecked(); // the choice stays, to be tried again
     expect(client.getQueryData(settingsKey)).toEqual(settings());
     expect(screen.queryByText("Cards saved.")).toBeNull();
+  });
+
+  it("names the periods each card is on, as the server has them, with nothing to press", () => {
+    show();
+    expect(periods("Listening clock")).toEqual(["Week", "Month", "Year", "All time"]);
+    expect(periods("Weekdays")).toEqual(["Month", "Year", "All time"]);
+    expect(periods("New discoveries")).toEqual(["Week", "Month", "Year"]);
+    expect(periods("Bookends")).toEqual(["Year", "All time"]);
+    expect(periods("Plays by day, month or year")).toEqual([
+      "Week: by day",
+      "Month: by day",
+      "Year: by month",
+      "All time: by year",
+    ]);
+    const list = screen.getByRole("list", { name: "Periods with Weekdays" });
+    expect(list.querySelector("button, a, input, [role], [tabindex]")).toBeNull();
+  });
+
+  it("follows the server's periods, not a copy of them", () => {
+    const cards = rewindCards().map((c) =>
+      c.card === "duo" ? { ...c, periods: c.periods.slice(3) } : c,
+    );
+    show({ rewindCards: cards });
+    expect(periods("Best duo")).toEqual(["All time"]);
   });
 
   it("is disabled while the settings load", () => {

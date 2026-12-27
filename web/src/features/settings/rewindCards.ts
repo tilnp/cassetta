@@ -29,6 +29,14 @@ export const CARD_NAMES: Record<RewindCardId, string> = {
   bookends: "Bookends",
 };
 
+// KIND_NAMES are the kinds of period, as Rewind's own segments and the guest access name them.
+export const KIND_NAMES: Record<Schemas["RewindKind"], string> = {
+  week: "Week",
+  month: "Month",
+  year: "Year",
+  "all-time": "All time",
+};
+
 // CARD_GROUPS are the cards as Settings › Rewind shows them (docs/design.md, Settings).
 export const CARD_GROUPS: readonly { name: string; cards: readonly RewindCardId[] }[] = [
   {

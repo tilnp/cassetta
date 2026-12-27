@@ -6,8 +6,10 @@ import { genericFailure } from "../../api/messages";
 import { useIsAdmin } from "../../api/session";
 import { useSaveRewindCards } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
-import { Button, Card } from "../../components/ui";
-import { CARD_GROUPS, CARD_NAMES, type RewindCardId } from "./rewindCards";
+import { Button, Card, Skeleton } from "../../components/ui";
+import { CARD_GROUPS, CARD_NAMES, KIND_NAMES, type RewindCardId } from "./rewindCards";
+
+type Period = Schemas["RewindCardPeriod"];
 
 // RewindCardsCard is Settings › Rewind (docs/design.md, Settings): which cards Rewind has, for everyone (ADR-0033). The server leaves the
 // others out; this only chooses.
@@ -53,14 +55,12 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
           <fieldset key={name} className="flex flex-col gap-1">
             <legend className="mb-1 text-sm font-medium">{name}</legend>
             {cards.map((card) => (
-              <CheckboxField
+              <Row
                 key={card}
-                label={CARD_NAMES[card]}
-                checked={!off.has(card)}
-                disabled={!settings}
-                onChange={(e) => {
-                  toggle(card, e.target.checked);
-                }}
+                card={card}
+                on={!off.has(card)}
+                periods={settings?.rewindCards.find((c) => c.card === card)?.periods}
+                onToggle={toggle}
               />
             ))}
           </fieldset>
@@ -76,6 +76,56 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
         {save.isError && <FormMessage>{genericFailure(save.error, admin)}</FormMessage>}
       </form>
     </Card>
+  );
+}
+
+// Row is one card: its checkbox, and beside it, or under it on a phone, the periods it is on; without them while the settings load.
+function Row({
+  card,
+  on,
+  periods,
+  onToggle,
+}: {
+  card: RewindCardId;
+  on: boolean;
+  periods: readonly Period[] | undefined;
+  onToggle: (card: RewindCardId, on: boolean) => void;
+}) {
+  return (
+    <div
+      data-row={card}
+      className="flex flex-col gap-y-1 pb-2 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-4"
+    >
+      <CheckboxField
+        label={CARD_NAMES[card]}
+        checked={on}
+        disabled={!periods}
+        onChange={(e) => {
+          onToggle(card, e.target.checked);
+        }}
+      />
+      {periods ? (
+        <Periods card={card} periods={periods} />
+      ) : (
+        <Skeleton className="ml-6 h-5 w-48 md:ml-0" />
+      )}
+    </div>
+  );
+}
+
+// Periods are the kinds of period a card is on, as quiet tags: they say something, there is nothing to choose.
+function Periods({ card, periods }: { card: RewindCardId; periods: readonly Period[] }) {
+  return (
+    <ul
+      aria-label={`Periods with ${CARD_NAMES[card]}`}
+      className="flex flex-wrap gap-1 pl-6 md:justify-end md:pl-0"
+    >
+      {periods.map((p) => (
+        <li key={p.kind} className="bg-surface-2 text-muted rounded-sm px-1.5 text-xs leading-5">
+          {p.by ? `${KIND_NAMES[p.kind]}: by ${p.by}` : KIND_NAMES[p.kind]}
+        </li>
+      ))}
+    </ul>
   );
 }
 
