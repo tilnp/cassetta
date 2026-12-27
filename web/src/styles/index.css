@@ -125,9 +125,20 @@ body {
   outline-offset: 2px;
 }
 
-/* A modal's scrolling part reaches the modal's edges, which cut off what is outside: its ring is drawn inside. */
+/* A modal's scrolling part reaches the modal's edges, which cut off what is outside, and covers that scroll past would be
+   painted over a ring inside it: so its ring is drawn inside the box around it, over everything. */
 [data-modal-body]:focus-visible {
-  outline-offset: -2px;
+  outline: none;
+}
+
+:has(> [data-modal-body]:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  border: 2px solid var(--color-focus);
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 /* Reduced motion: no transitions or animations beyond an instant change. No transition at all (0s): a tiny duration would

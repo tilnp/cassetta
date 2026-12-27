@@ -104,17 +104,19 @@ export function ModalBody({
     };
   }, []);
   return (
-    <div
-      ref={body}
-      data-modal-body
-      role={scrolls ? "group" : undefined}
-      aria-label={scrolls ? `Content of ${title}` : undefined}
-      // Scrolled with the keyboard too.
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-      tabIndex={scrolls ? 0 : -1}
-      className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 md:rounded-b-xl ${className}`}
-    >
-      <div ref={content}>{children}</div>
+    <div className="relative isolate flex min-h-0 flex-1 flex-col md:rounded-b-xl">
+      <div
+        ref={body}
+        data-modal-body
+        role={scrolls ? "group" : undefined}
+        aria-label={scrolls ? `Content of ${title}` : undefined}
+        // Scrolled with the keyboard too.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        tabIndex={scrolls ? 0 : -1}
+        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[inherit] p-5 ${className}`}
+      >
+        <div ref={content}>{children}</div>
+      </div>
     </div>
   );
 }
