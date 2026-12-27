@@ -658,7 +658,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     - **Its periods** beside the name, on phones under it: small `muted` tags on `surface-2`, without a border or a tick, as there is nothing to choose. "Plays by day, month or
       year" says how each period is divided ("Week: by day").
     - **What guests get of it** on a line below, by the saved guest access: "Guests: Year. Not in Month, Single days is off". Periods closed to guests aren't listed. It never says
-      less than guests see: "On repeat" has "the week only if guests may open it" where weeks are open and single days aren't. The link
+      less than guests see: "On repeat" has "the week only if it is open to guests or still running" where weeks are open and single days aren't. The link
       "Guest access" is there only where one of its switches takes the card, or a part of it, from guests. A card switched off says "Off for you and guests", the cover wall
       without cover art "Not shown, Cover art is off".
     - **Help:** a help button beside each name: a sentence on what the card shows, and the card itself with made-up numbers, plays by… in its three versions. The covers are

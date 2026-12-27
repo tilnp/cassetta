@@ -720,7 +720,7 @@ export interface components {
             /**
              * @description What guests get of the card, while it is on, by the stored guest access (ADR-0034): `shown` all that guests ever get of it
              *     (never the track of a play milestone); `exact-dates` or `half-the-covers` all but that; `closed-weeks` its date, a week, only where
-             *     guests may open that week, else at most its month. Else why
+             *     guests may open that week or it is still running, else at most its month. Else why
              *     they don't get it: `never` whatever the guest access is, `period-closed` this kind of period isn't open to them, `single-days-off` and
              *     `listening-habits-off` that switch is off, `months-closed` and `years-closed` the bars are months or years, and those aren't open to them.
              * @enum {string}
@@ -1154,7 +1154,8 @@ export interface components {
         };
         /**
          * @description A date as exactly as the viewer may know it (ADR-0034): a day (`2025-03-14`), or the address of the ISO week (`2025-W11`) or of the
-         *     month (`2025-03`) it lies in. The month can be the one still running, which can't be opened yet. The admin always gets the day, except of what is said of a whole week.
+         *     month (`2025-03`) it lies in. For a guest without single days it can be the week still running, where weeks are open to
+         *     guests, else the month still running, where months are; neither can be opened yet. The admin always gets the day, except of what is said of a whole week.
          */
         RewindDate: string;
         /** @description What was heard in the period; in a preview and in all time up to today. */

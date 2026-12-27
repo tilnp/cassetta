@@ -21,7 +21,7 @@ const SWITCHES: Partial<Record<Guests, string>> = {
 // What guests who get a card miss of it.
 const PARTS: Partial<Record<Guests, string>> = {
   "exact-dates": ", without exact dates (Single days is off)",
-  "closed-weeks": ", the week only if guests may open it (Single days is off)",
+  "closed-weeks": ", the week only if it is open to guests or still running (Single days is off)",
   "half-the-covers": ", at most 9 covers (Show more is off)",
 };
 
