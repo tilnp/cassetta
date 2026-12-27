@@ -66,7 +66,7 @@ export function useSaveGuestAccess() {
 }
 
 // useSaveRewindCards stores which cards of Rewind are off. The Rewinds read before still have them, or lack them: they go, so the next
-// one is asked for.
+// one is asked for, and one that is open by now is asked for again.
 export function useSaveRewindCards() {
   const api = useApi();
   const client = useQueryClient();
@@ -75,7 +75,7 @@ export function useSaveRewindCards() {
       call(api.PUT("/api/settings/rewind-cards", { body })),
     onSuccess: async (rewindCards) => {
       await stored(client, { rewindCards });
-      client.removeQueries({ queryKey: rewindKey });
+      void client.resetQueries({ queryKey: rewindKey });
     },
   });
 }
