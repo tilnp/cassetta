@@ -321,18 +321,19 @@ drag that ends there, nor a double click's second click) closes it only when not
 the control that opened it, without scrolling to it. On phones a modal is a bottom sheet, full width, up to 90 % of the height, with a grab
 handle; the large one is full screen.
 
-**Only the modal scrolls** ([#153](https://github.com/tilnp/cassetta/issues/153)). While one is open the page behind keeps its position, and has it again when the modal closes.
+**Only the modal scrolls** ([#153](https://github.com/tilnp/cassetta/issues/153)). While one is open the page behind keeps its position, and has it again when the modal closes. One exception: when a
+restore has started, the page scrolls to its progress if that is out of view.
 
 - **The lock** is one CSS rule that holds while a modal is open (`html:has(dialog:modal)`), so nothing can stay locked. Scrolling on past the end of the modal's body doesn't
   reach the page (`overscroll-behavior`).
 - **No shift sideways.** The page's scrollbar goes meanwhile. Where it takes up space, the page gets padding on the right, exactly as wide; what is fixed to the right edge keeps clear
   of it too (`--page-gap`). With scrollbars that lie over the page, as on phones and most Macs, that is 0. Not a `scrollbar-gutter`: the scrim doesn't cover it, so it shows as a
   bright strip (owner, 2026-12-27).
-- **Limits:** if the window or the page changes size while a modal is open, the padding follows a moment later, so the page can move behind the scrim; after closing nothing is left of
-  it. Safari leaves the scrollbar out of media queries: where it is always shown, in a window less than its width (about 15 px) above a breakpoint, the page's layout changes
+- **Limits:** if the window or the page changes size while a modal is open, the padding follows a moment later, so the page can move behind the scrim. The scrollbar's width is measured before the modal opens, so after zooming in between
+  it is right again only once the modal closes. After closing nothing is left of it. Safari leaves the scrollbar out of media queries: where it is always shown, in a window less than its width (about 15 px) above a breakpoint, the page's layout changes
   while a modal is open (accepted by the owner).
 - **The keyboard:** focus starts on the close button. While the body is taller than its place it is a Tab stop, named "Content of" and the title, with the
-  focus ring inside its edge: one Tab, and Space, Page Down, the arrows and End scroll it. That is checked again when its content or the window changes size. If it stops scrolling
+  focus ring inside its edge, over what scrolls past: one Tab, and Space, Page Down, the arrows and End scroll it. That is checked again when its content or the window changes size. If it stops scrolling
   while it has the focus, it keeps it, so the focus stays in the modal. A short body is no Tab stop.
 
 Modals are for confirming, for short tasks, for help with a setting, and for a closer look at something on the page (the top 25). One a

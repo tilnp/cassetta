@@ -29,6 +29,7 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 ### Fixed
 
 - **The page behind an open dialog no longer scrolls or shifts,** in "Show more", the help in Settings and "Restore a backup". When the dialog closes, the page is where you left it.
+  Only a restore that has started may scroll the page, to show its progress.
 - **A long dialog scrolls with the keyboard** in every browser: press Tab once, then Space, Page Down, the arrows or End.
 
 ## [0.4.0] - 2026-12-27
