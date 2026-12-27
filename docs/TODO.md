@@ -385,7 +385,8 @@ Branch `fix/modal-scroll`, one PR. Each slice's test fails first in Chromium, Fi
 
 - [x] S1. The page doesn't scroll while a modal is open. `modal-scroll.spec.ts`: wheel and keys on a long and a short modal in full, one of each on the others.
 - [x] S2. The page is where it was after closing, however it is closed; giving the focus back doesn't scroll it. Same file.
-- [ ] S3. No shift sideways where the scrollbar takes up space. `modal-scrollbar.spec.ts`: a long and a short page, visible scrollbars.
+- [x] S3. No shift sideways where the scrollbar takes up space: the page gets padding as wide as it (owner, 2026-12-27; a `scrollbar-gutter` shows as a bright strip beside the scrim).
+      `modal-scrollbar.spec.ts`: long and short pages, a resized window, what is fixed or sticky, visible scrollbars. Playwright's headless Firefox hides them: run with a window (the file says how).
 - [ ] S4. The keys scroll a long modal: its scrolling part takes the focus while it scrolls (owner, 2026-12-27). `Dialog.test.tsx`, `modal-scroll.spec.ts`.
 - [ ] S5. Touch, in Chromium only (Playwright can't simulate it in the others). `modal-scroll.spec.ts`.
 - [ ] S6. Design and CHANGELOG. Test: `TestDocLinksResolve`.

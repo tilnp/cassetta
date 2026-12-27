@@ -64,13 +64,13 @@ export const lengthen = (page: Page) =>
     main.style.paddingBottom = "2000px";
   });
 
-// openPage opens the modal's page, made long.
-export async function openPage(page: Page, modal: Modal) {
+// openPage opens the modal's page, made long unless told not to.
+export async function openPage(page: Page, modal: Modal, long = true) {
   await signIn(page);
   await fakeCharts(page);
   await page.goto(modal.path);
   await expect(opener(page, modal)).toBeEnabled();
-  await lengthen(page);
+  if (long) await lengthen(page);
 }
 
 // openScrolled opens the modal from a page scrolled so that the opener is at `at` px from the window's top, and gives the
