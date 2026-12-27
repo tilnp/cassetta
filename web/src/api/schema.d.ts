@@ -700,7 +700,7 @@ export interface components {
          * @description A card of Rewind, by its name in `Rewind`. The main card ("In numbers") is none: it can't be switched off.
          * @enum {string}
          */
-        RewindCard: "topArtists" | "coverWall" | "topTracks" | "topReleases" | "onRepeat" | "loyal" | "duo" | "deepDives" | "breakdown" | "clock" | "weekdays" | "topDays" | "discoveries" | "climbers" | "comebacks" | "diversity" | "milestones" | "artistMilestones" | "releaseMilestones" | "trackMilestones" | "session" | "binge" | "bookends";
+        RewindCard: "coverWall" | "topArtists" | "topTracks" | "topReleases" | "onRepeat" | "loyal" | "duo" | "deepDives" | "breakdown" | "clock" | "weekdays" | "topDays" | "discoveries" | "climbers" | "comebacks" | "diversity" | "milestones" | "artistMilestones" | "releaseMilestones" | "trackMilestones" | "session" | "binge" | "bookends";
         /** @description Every card of Rewind, in the order of `RewindCard`. */
         RewindCards: components["schemas"]["RewindCardSetting"][];
         RewindCardSetting: {

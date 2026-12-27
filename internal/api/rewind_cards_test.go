@@ -264,8 +264,8 @@ var defaultRewindCards = func() string {
 	)
 	var out []string
 	for _, c := range []struct{ card, periods, guests string }{
-		{"topArtists", all, "exact-dates"},
 		{"coverWall", all, "half-the-covers"},
+		{"topArtists", all, "exact-dates"},
 		{"topTracks", all, "shown"},
 		{"topReleases", all, "shown"},
 		{"onRepeat", noWeek, "exact-dates"},
