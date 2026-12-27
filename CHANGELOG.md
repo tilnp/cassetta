@@ -19,6 +19,11 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
   - The "?" beside a card shows an example with made-up numbers.
 - **In the API:** `GET /api/settings` has `rewindCards`, and `PUT /api/settings/rewind-cards` changes which cards are off.
 
+### Changed
+
+- **Guests read the running month in Rewind's dates,** if they may open months: "200,000 minutes" reached this December says "December 2026", where it had no date until
+  January. The month itself still opens when it is over. If you also open All time to guests, a date read in the first days of a month is one of those few days.
+
 ## [0.4.0] - 2026-12-27
 
 Rewind: a week, a month, a year or all time as a page of cards.
