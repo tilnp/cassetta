@@ -98,13 +98,20 @@ test("E2E_BROWSER picks the browser of every project, Chromium by default", () =
   ] as const) {
     assert.deepEqual(
       projectBrowsers(value),
-      ["first-run", "import", "guest-access", "covers", want, `${want}-wide-font`, "backup"].map(
-        (name) => ({
-          name,
-          browser: want,
-          wideFont: name.endsWith("-wide-font"),
-        }),
-      ),
+      [
+        "first-run",
+        "import",
+        "guest-access",
+        "rewind-cards",
+        "covers",
+        want,
+        `${want}-wide-font`,
+        "backup",
+      ].map((name) => ({
+        name,
+        browser: want,
+        wideFont: name.endsWith("-wide-font"),
+      })),
       `E2E_BROWSER=${String(value)}`,
     );
   }

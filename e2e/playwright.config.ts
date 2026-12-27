@@ -72,7 +72,7 @@ function app(url: string, dir: string) {
   };
 }
 
-const OWN_PROJECT = /(first-run|import|guest-access|covers|backup)\.spec\.ts$/;
+const OWN_PROJECT = /(first-run|import|guest-access|rewind-cards|covers|backup)\.spec\.ts$/;
 
 export default defineConfig<Fonts>({
   testDir: "tests",
@@ -82,7 +82,7 @@ export default defineConfig<Fonts>({
   use: { baseURL, trace: "retain-on-failure" },
   // The tests share one server and data directory, so the flows that change global state run in a fixed order:
   // first-run (sign in, setup), then import (the fake ListenBrainz's listens), then guest-access (which changes the
-  // guest access and puts the default back), then covers (which takes the fake archive down and switches covers off, and puts
+  // guest access and puts the default back), then rewind-cards (which switches cards of Rewind off, and on again), then covers (which takes the fake archive down and switches covers off, and puts
   // both back), then everything else, in a project named after the browser, and beside it the tests of what fits (LAYOUT) once
   // more in a wide font (tests/fixtures.ts), and last backup (a restore replaces everything, the import that the others look at with it).
   projects: [
@@ -100,9 +100,15 @@ export default defineConfig<Fonts>({
       use: { ...browser.device },
     },
     {
+      name: "rewind-cards",
+      testMatch: /rewind-cards\.spec\.ts$/,
+      dependencies: ["guest-access"],
+      use: { ...browser.device },
+    },
+    {
       name: "covers",
       testMatch: /covers\.spec\.ts$/,
-      dependencies: ["guest-access"],
+      dependencies: ["rewind-cards"],
       use: { ...browser.device },
     },
     {

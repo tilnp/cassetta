@@ -291,7 +291,7 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 - [x] C11. The periods of each card as tags. Same test file.
 - [x] C12. What guests get of each card, with a link where a guest switch hides something. Same test file.
 - [x] C13. Guest access: a note under "Listening habits" while both of its cards are off. `GuestAccessCard.test.tsx`.
-- [ ] C14. `rewind-cards.spec.ts`: off for the admin and a guest on the next load, axe, nothing cut; skeleton and index; Rewind with very few cards. Then first screenshots.
+- [x] C14. In the browser: off for the admin and a guest on the next load (`rewind-cards.spec.ts`, a project of its own); axe, nothing cut, skeleton and index; Rewind with very few cards. Then first screenshots.
 
 **Examples**
 

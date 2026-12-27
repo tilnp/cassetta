@@ -365,6 +365,44 @@ for (const [width, height, columns] of [
   });
 }
 
+// The admin can switch off all cards but the main one (ADR-0033): alone, or with one other, it fills its rows, and what it says fits.
+for (const [width, height] of [
+  [1280, 800],
+  [390, 844],
+  [320, 640],
+] as const) {
+  test.describe(`very few cards at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height } });
+
+    const others = [undefined, ...CARDS.filter((id) => id !== "main")];
+    for (let from = 0; from < others.length; from += 6) {
+      const some = others.slice(from, from + 6);
+      test(
+        `the main card with ${some.map((id) => id ?? "nothing").join(" or ")}`,
+        LAYOUT,
+        async ({ page }) => {
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          const problems: Record<string, unknown> = {};
+          for (const id of some) {
+            const cards = id ? ["main", id] : ["main"];
+            await openYear(page, only(loud, cards));
+            const layout = await layoutOf(page);
+            const cut = await cutOff(page.getByRole("main"));
+            if (
+              layout.cards !== cards.length ||
+              layout.holes ||
+              layout.problems.length ||
+              cut.length
+            )
+              problems[cards.join()] = { ...layout, cut };
+          }
+          expect(problems).toEqual({});
+        },
+      );
+    }
+  });
+}
+
 // A card's parts have more or less room at every width, and what is beside what changes: what fits at the widths above may not fit
 // between them.
 for (const [from, to] of [
