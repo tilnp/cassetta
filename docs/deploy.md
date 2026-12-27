@@ -19,11 +19,11 @@ One Docker image, one volume, no other service. This page is for the person who 
 
 You need Docker on an amd64 or arm64 machine, and for access over the internet a domain and a reverse proxy that does HTTPS.
 
-The image is `ghcr.io/tilnp/cassetta`. This page uses its tag `0.3`, the newest 0.3 version. `0.3.0` is exactly that version, and `latest` the newest of
+The image is `ghcr.io/tilnp/cassetta`. This page uses its tag `0.4`, the newest 0.4 version. `0.4.0` is exactly that version, and `latest` the newest of
 all, which may be one that breaks something. The [changelog](../CHANGELOG.md) says what changed.
 
 You can also build the image yourself, from a clone of the repository and with Docker 25 or newer: `docker build -t cassetta .` Then use `cassetta` in
-place of `ghcr.io/tilnp/cassetta:0.3` everywhere on this page.
+place of `ghcr.io/tilnp/cassetta:0.4` everywhere on this page.
 
 **Signing in needs HTTPS.** Cassetta's session cookie is only for HTTPS. Over plain HTTP the sign-in seems to work, but the next page load
 signs you out. The only exception is `http://localhost` in Chrome and Firefox. So before you sign in for the first time, do one of these:
@@ -38,7 +38,7 @@ signs you out. The only exception is `http://localhost` in Chrome and Firefox. S
    line that starts with `$argon2id$`. Cassetta never stores the password itself.
 
    ```bash
-   docker run --rm -it ghcr.io/tilnp/cassetta:0.3 hash-password
+   docker run --rm -it ghcr.io/tilnp/cassetta:0.4 hash-password
    ```
 
 2. Create the file `cassetta.env` with that line after the `=`, without quotes or spaces:
@@ -54,7 +54,7 @@ signs you out. The only exception is `http://localhost` in Chrome and Firefox. S
 
    ```bash
    docker run -d --name cassetta --restart unless-stopped -p 127.0.0.1:8080:8080 \
-     -v cassetta-data:/data --env-file cassetta.env ghcr.io/tilnp/cassetta:0.3
+     -v cassetta-data:/data --env-file cassetta.env ghcr.io/tilnp/cassetta:0.4
    ```
 
 4. Check that it is ready: `docker ps` shows the container as `healthy`. If it isn't running, `docker logs cassetta` names the
@@ -90,7 +90,7 @@ services:
         ipv4_address: 172.30.0.2 # fixed: Cassetta trusts this address
 
   cassetta:
-    image: ghcr.io/tilnp/cassetta:0.3
+    image: ghcr.io/tilnp/cassetta:0.4
     container_name: cassetta
     restart: unless-stopped
     env_file:
@@ -469,13 +469,13 @@ the data from before. So **copy the database first, with Cassetta stopped**. Fro
 too, and Cassetta needs no stop for it; going back then takes longer, and everybody has to sign in again. To upgrade from 0.2 or older you need the copy:
 
 1. Keep the version that runs now under a second name, so that you can go back. Then get the new one and stop Cassetta. Read the
-   [changelog](../CHANGELOG.md) first. With Compose, look at the `image:` line in `compose.yaml`: if it names an older minor version, such as `0.2`, change it to
-   `ghcr.io/tilnp/cassetta:0.3`, or step 3 starts the old version again. If you build the image yourself, run `git pull` and `docker build -t cassetta .`
+   [changelog](../CHANGELOG.md) first. With Compose, look at the `image:` line in `compose.yaml`: if it names an older minor version, such as `0.3`, change it to
+   `ghcr.io/tilnp/cassetta:0.4`, or step 3 starts the old version again. If you build the image yourself, run `git pull` and `docker build -t cassetta .`
    instead of `docker pull`:
 
    ```bash
    docker tag "$(docker inspect -f '{{.Image}}' cassetta)" cassetta:before
-   docker pull ghcr.io/tilnp/cassetta:0.3
+   docker pull ghcr.io/tilnp/cassetta:0.4
    docker stop cassetta
    ```
 
@@ -497,12 +497,12 @@ too, and Cassetta needs no stop for it; going back then takes longer, and everyb
 
 3. Start the new version on the same volume, with the same settings as before. With Compose, run
    `docker compose up -d` instead; if you went back before, change `image: cassetta:before` back to
-   `image: ghcr.io/tilnp/cassetta:0.3` first.
+   `image: ghcr.io/tilnp/cassetta:0.4` first.
 
    ```bash
    docker rm cassetta
    docker run -d --name cassetta --restart unless-stopped -p 127.0.0.1:8080:8080 \
-     -v cassetta-data:/data --env-file cassetta.env ghcr.io/tilnp/cassetta:0.3
+     -v cassetta-data:/data --env-file cassetta.env ghcr.io/tilnp/cassetta:0.4
    ```
 
 4. Check that it is ready: `docker ps` shows the container as `healthy`, and this prints the new version:
@@ -562,7 +562,7 @@ The steps:
      echo "copy restored"'
    ```
 
-3. Start the old version (with Compose, change `image: ghcr.io/tilnp/cassetta:0.3` to `image: cassetta:before` and run `docker compose up -d` instead):
+3. Start the old version (with Compose, change `image: ghcr.io/tilnp/cassetta:0.4` to `image: cassetta:before` and run `docker compose up -d` instead):
 
    ```bash
    docker run -d --name cassetta --restart unless-stopped -p 127.0.0.1:8080:8080 \
