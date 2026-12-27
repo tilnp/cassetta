@@ -301,7 +301,7 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 
 **Finish**
 
-- [ ] C18. Design, usage, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
+- [x] C18. Design, usage, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
 - [ ] C19. The way back to 0.4 in full, with the published image. The result goes into ADR-0029, `deploy.md` and the CHANGELOG. If it fails, stop and ask.
 - [ ] C20. `/code-review`, `/security-review`, one `bug-reviewer`; fixes.
 - [ ] C21. `make check`, `make docker-test`, `make e2e-browsers`, screenshots; then wait for the owner's OK.
