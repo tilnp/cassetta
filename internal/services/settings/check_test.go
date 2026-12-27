@@ -30,6 +30,8 @@ func TestCheck(t *testing.T) {
 				`"week":{"enabled":true,"unlimited":true,"lookback":0},"allTime":true,"singleDays":true,"listeningHabits":false}`,
 		},
 		{persistence.SettingGuestShowMore, `false`, `false`},
+		{persistence.SettingRewindCards, `[ "session", "aCardOfALater", "duo", "duo" ]`, `["duo","session"]`},
+		{persistence.SettingRewindCards, `[]`, `[]`},
 		{persistence.SettingCoverArt, `false`, `false`},
 		{persistence.SettingSyncSchedule, `{"intervalHours": 24, "enabled": false}`, `{"enabled":false,"intervalHours":24}`},
 	} {
@@ -62,6 +64,10 @@ func TestCheck(t *testing.T) {
 		{persistence.SettingAdminCredential, `"x"`},
 		{persistence.SettingDBGeneration, `1`},
 		{"unheard_of", `1`},
+		{persistence.SettingRewindCards, `null`},
+		{persistence.SettingRewindCards, `{"off":[]}`},
+		{persistence.SettingRewindCards, `[1]`},
+		{persistence.SettingRewindCards, ``},
 		{persistence.SettingGuestRewind, `null`},
 		{persistence.SettingGuestRewind, `{}`},
 		{persistence.SettingGuestRewind, rewindWith(`"lookback":5`, `"lookback":1000`)},
@@ -87,7 +93,7 @@ func TestCheckTakesTheDefaults(t *testing.T) {
 	defaults := settings.Defaults(nil)
 	for _, key := range []string{
 		persistence.SettingTimezone, persistence.SettingGuestTimeframes, persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore,
-		persistence.SettingSyncSchedule, persistence.SettingCoverArt, persistence.SettingGuestRewind,
+		persistence.SettingSyncSchedule, persistence.SettingCoverArt, persistence.SettingGuestRewind, persistence.SettingRewindCards,
 	} {
 		if got, err := settings.Check(key, defaults[key]); err != nil || string(got) != string(defaults[key]) {
 			t.Errorf("%s: %s, %v; want %s", key, got, err, defaults[key])

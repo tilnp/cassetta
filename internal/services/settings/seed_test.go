@@ -46,6 +46,7 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingGuestShowMore:   `false`,
 		persistence.SettingGuestRewind: `{"year":{"enabled":true,"unlimited":false,"lookback":5},"month":{"enabled":true,"unlimited":false,"lookback":12},` +
 			`"week":{"enabled":false,"unlimited":false,"lookback":4},"allTime":false,"singleDays":false,"listeningHabits":false}`,
+		persistence.SettingRewindCards:  `[]`,
 		persistence.SettingSyncSchedule: `{"enabled":true,"intervalHours":6}`,
 		persistence.SettingCoverArt:     `true`,
 	}

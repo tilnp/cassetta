@@ -20,7 +20,7 @@ import (
 // Defaults are the settings of a fresh installation. The timezone comes from CASSETTA_TIMEZONE (ADR-0014); the
 // credit rules are credits.DefaultRules (ADR-0008); key_version is the binary's (ADR-0028); guests may use
 // timeframe.DefaultGuestKinds and see the heatmap but only the top 10 of a top list (ADR-0014 amendment
-// 2026-12-14), and Rewind as rewind.AccessFromKinds has it (ADR-0034); the sync runs every 6 hours (DefaultSyncSchedule); covers are shown (ADR-0022).
+// 2026-12-14), and Rewind as rewind.AccessFromKinds has it (ADR-0034); every card of Rewind is on (ADR-0033); the sync runs every 6 hours (DefaultSyncSchedule); covers are shown (ADR-0022).
 func Defaults(tz *time.Location) map[string]json.RawMessage {
 	if tz == nil {
 		tz = time.UTC
@@ -36,6 +36,7 @@ func Defaults(tz *time.Location) map[string]json.RawMessage {
 		persistence.SettingGuestHeatmap:    mustJSON(true),
 		persistence.SettingGuestShowMore:   mustJSON(false),
 		persistence.SettingGuestRewind:     mustJSON(rewind.AccessFromKinds(timeframe.DefaultGuestKinds())),
+		persistence.SettingRewindCards:     mustJSON([]rewind.Card{}),
 		persistence.SettingSyncSchedule:    mustJSON(DefaultSyncSchedule()),
 		persistence.SettingCoverArt:        mustJSON(true),
 	}
