@@ -16,6 +16,7 @@ import { CoverArtCard } from "./CoverArtCard";
 import { DataCard } from "./DataCard";
 import { GuestAccessCard } from "./GuestAccessCard";
 import { InfoCard } from "./InfoCard";
+import { RewindCardsCard } from "./RewindCardsCard";
 import { ScheduleCard } from "./ScheduleForm";
 import { SectionIndex, type Section } from "./SectionIndex";
 import { SyncCard } from "./SyncCard";
@@ -31,6 +32,7 @@ const ADMIN: readonly Section[] = [
   { id: "schedule", label: "Schedule" },
   { id: "timezone", label: "Timezone" },
   { id: "guest-access", label: "Guest access" },
+  { id: "rewind", label: "Rewind" },
   { id: "cover-art", label: "Cover art" },
   { id: "data", label: "Data" },
   { id: "info", label: "Info" },
@@ -90,6 +92,7 @@ const PAGES: Record<string, () => ReactNode> = {
   appearance: () => <AppearanceCard />,
   timezone: () => <WithSettings render={(s) => <TimezoneCard settings={s} />} />,
   "guest-access": () => <WithSettings render={(s) => <GuestAccessCard settings={s} />} />,
+  rewind: () => <WithSettings render={(s) => <RewindCardsCard settings={s} />} />,
   "cover-art": () => <WithSettings render={(s) => <CoverArtCard settings={s} />} />,
   sync: () => <WithSettings render={(s) => <SyncCard settings={s} />} />,
   schedule: () => <WithSettings render={(s) => <ScheduleCard settings={s} />} />,

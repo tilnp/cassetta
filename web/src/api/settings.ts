@@ -4,6 +4,7 @@ import type { Schemas } from "./client";
 
 import { call } from "./errors";
 import { useApi } from "./hooks";
+import { rewindKey } from "./rewind";
 import { viewerKey } from "./viewer";
 
 export const settingsKey = ["settings"] as const;
@@ -62,6 +63,24 @@ export function useSaveGuestAccess() {
         settingsKey,
         (old) => old && { ...old, guestAccess },
       );
+    },
+  });
+}
+
+// useSaveRewindCards stores which cards of Rewind are off. The Rewinds read before still have them, or lack them: they go, so the next
+// one is asked for.
+export function useSaveRewindCards() {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas["RewindCardsOff"]) =>
+      call(api.PUT("/api/settings/rewind-cards", { body })),
+    onSuccess: (rewindCards) => {
+      client.setQueryData<Schemas["Settings"]>(
+        settingsKey,
+        (old) => old && { ...old, rewindCards },
+      );
+      client.removeQueries({ queryKey: rewindKey });
     },
   });
 }

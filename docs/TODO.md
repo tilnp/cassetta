@@ -287,7 +287,7 @@ If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
 **Web**
 
 - [x] C9. The layout check over many sets of cards, at every column count the page uses. `pack.test.ts`.
-- [ ] C10. Settings › Rewind: groups, checkboxes, Save. `RewindCardsCard.test.tsx`, `SettingsPage.test.tsx`; the cached Rewinds are gone after saving.
+- [x] C10. Settings › Rewind: groups, checkboxes, Save. `RewindCardsCard.test.tsx`, `SettingsPage.test.tsx`; the cached Rewinds are gone after saving.
 - [ ] C11. The periods of each card as tags. Same test file.
 - [ ] C12. What guests get of each card, with a link where a guest switch hides something. Same test file.
 - [ ] C13. Guest access: a note under "Listening habits" while both of its cards are off. `GuestAccessCard.test.tsx`.
