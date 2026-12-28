@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 
 import {
+  problem,
   useCharts,
   useHeatmap,
   useSession,
@@ -43,7 +44,7 @@ const checkHangs = () => {
 };
 
 // otherTab is another tab of this browser: a query client of its own, which signs in and out.
-function otherTab() {
+function otherTab(role?: "admin") {
   server.use(
     http.post("/api/session", () => {
       useAdminAnswers();
@@ -55,6 +56,7 @@ function otherTab() {
     }),
   );
   const client = testQueryClient();
+  if (role) client.setQueryData(sessionKey, { role });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -231,4 +233,98 @@ describe("a sign-in or sign-out in another tab", () => {
     await act(() => new Promise((r) => setTimeout(r, 50)));
     expect(heatmap()).not.toBeChecked();
   });
+});
+
+// A tab whose session the server has ended (idle timeout, a password change) learns it from a 401. That may be about a session
+// a newer sign-in has replaced since, so the others ask the server instead of believing it.
+describe("a session that has ended, noticed in another tab", () => {
+  const otherGetsA401 = async () => {
+    const other = otherTab("admin");
+    server.use(http.delete("/api/session", () => problem(401)));
+    await expect(other.signOut()).rejects.toThrow();
+  };
+
+  it("turns an admin's page to the guest view", async () => {
+    useAdminAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    useGuestAnswers();
+    await otherGetsA401();
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    expect(screen.queryByText("Hidden artist")).toBeNull();
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+  });
+
+  it("leaves an admin's page alone when its session is still good", async () => {
+    useAdminAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    client.setQueryData(["stats", "probe"], "kept");
+    let asked = 0;
+    server.use(
+      http.get("/api/session", () => {
+        asked++;
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    await otherGetsA401();
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(client.getQueryData(["stats", "probe"])).toBe("kept");
+    expect(screen.getByText("Hidden artist")).toBeInTheDocument();
+  });
+
+  it("empties a guest's page, whose answers may be from before", async () => {
+    useGuestAnswers();
+    server.use(chart("Hidden artist"));
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    client.setQueryData(["stats", "probe"], "the admin's");
+    useGuestAnswers();
+    await otherGetsA401();
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    expect(screen.queryByText("Hidden artist")).toBeNull();
+    expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
+  });
+
+  // A third tab has just signed in when the second one's 401, about the session before, arrives.
+  it("doesn't keep a guest's page from a sign-in that came first", async () => {
+    useGuestAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    const third = otherTab();
+    server.use(
+      http.post("/api/session", () => {
+        useAdminAnswers();
+        checkHangs();
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    await third.signIn();
+    useAdminAnswers();
+    await otherGetsA401();
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    });
+  });
+});
+
+// Without BroadcastChannel (an old browser) a tab learns of it from its checks, as before.
+it("works in a browser without BroadcastChannel", async () => {
+  vi.stubGlobal("BroadcastChannel", undefined);
+  try {
+    useGuestAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    const other = otherTab();
+    await other.signIn();
+    await other.signOut();
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+    expect(screen.getByText("Shown artist")).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
