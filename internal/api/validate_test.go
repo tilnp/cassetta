@@ -499,6 +499,7 @@ const maxErrors = 100
 // It took minutes and tens of MB. The work is bounded by the collector's limit (TestCollectorStopsAtTheMost): a stopwatch
 // here failed on a busy CI runner.
 func TestAHugeInvalidListGetsASmall400(t *testing.T) {
+	t.Parallel()
 	var log bytes.Buffer
 	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, Logger: testLogger(&log)})
 	r := asAdminReq(newReq(t, http.MethodPut, "/api/settings/guest-access",

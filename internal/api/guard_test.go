@@ -249,12 +249,14 @@ func guardViolations(t *testing.T, spec *openapi3.T, h http.Handler, a *realAuth
 }
 
 func TestEveryOperationIsGuarded(t *testing.T) {
+	t.Parallel()
 	spec, err := gen.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, secure := range []bool{true, false} {
 		t.Run(fmt.Sprint("secure cookies ", secure), func(t *testing.T) {
+			t.Parallel()
 			a := newRealAuth(t)
 			h := api.NewHandler(api.Options{Auth: a.svc, SecureCookies: secure})
 			// Every answer, the gate's 401 and 403 included, is one the operation declares (ADR-0004).
