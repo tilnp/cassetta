@@ -31,7 +31,7 @@ Updated in every change that starts, finishes or defers something.
 | M12 | Cover art proxy | 2 | done | #129 |
 | M9 | Backup export and restore | 2 | done | #137 |
 | M10 | Rewind, in two parts | 2 | done | #141, #147 |
-| M11a | Edits, Apply, `cassetta rebuild` (backend), backups on the server, in seven parts | 2 | in progress | |
+| M11a | Edits, Apply, `cassetta rebuild` (backend), backups on the server, in seven parts | 2 | in progress | #172 |
 | Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
 | M11b | Editing UI (edit side panel), admin panel (the queue, hidden items, merged items) | 2 | todo | |
 | Setup code | First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`: a one-time setup code | 2 | todo | |
@@ -91,7 +91,7 @@ Seven parts, each a PR of its own that is safe to merge and release alone. **No 
 
 | Part | What | Slices | Status | PR |
 |---|---|---|---|---|
-| 1 | Tabs learn of a sign-in or sign-out at once | 1 to 5 | in progress | |
+| 1 | Tabs learn of a sign-in or sign-out at once | 1 to 5 | done | #172 |
 | 2 | Backups on the server, API and page | 0 to 25 | todo | |
 | 3 | The table computed from the edits (`internal/domain/edits`) | 0, E1 to E6 | todo | |
 | 4 | Rebuild | 0 to 9 | todo | |
@@ -156,7 +156,7 @@ A guest's tab can keep statistics it asked for while another tab of the same bro
 - [x] 4c. What the second re-review found: a 401 waits for the check that is already running, so a check that is refused itself (a proxy's sign-in), or 401s faster than its answer, still come to an end; what was
       refused is asked for again once for every answer. `staleSession.test.tsx`, `tabs.test.tsx`.
 - [x] 4d. What the third re-review found (minor only): a check that gets no answer within 15 s counts as failed; a 401 during a check that finds the session good is checked once more. `staleSession.test.tsx`.
-- [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
+- [x] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
 
 ### Part 2: backups on the server
 
