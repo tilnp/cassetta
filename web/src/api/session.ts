@@ -76,29 +76,31 @@ export function switchRole(client: QueryClient, session: Schemas["Session"]) {
 // dropped. The query client calls it for every query and mutation; a request outside them (the upload) calls it itself.
 export function endSessionOn401(client: QueryClient, error: unknown) {
   if (!(error instanceof ApiError) || error.status !== 401) return;
-  if (client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin")
-    switchRole(client, { role: "guest" });
+  if (client.getQueryData<Schemas["Session"]>(sessionKey)?.role !== "admin") return;
+  switchRole(client, { role: "guest" });
+  tellTabs(client, "ended");
 }
 
-// heed is what a tab does when another one of this browser has signed in or out. An admin's page loses the admin's answers at
-// a sign-out, without waiting for the server, and keeps its page at a sign-in, which changes nothing for it.
+// heed is what a tab does when another one of this browser has signed in or out, or found its session ended.
 //
-// A guest's page asks for its session at a sign-in. Until that is answered it still counts as a guest's, but what it asks for
-// comes with the admin's cookie. So a sign-out empties every view and asks again, although the role stays the same: only
-// removing the answers would leave them on the screen, and one still on its way would come through.
+// An admin's page loses the admin's answers at a sign-out, without waiting for the server. A sign-in changes nothing for it.
+// When a session has ended it asks the server, since the 401 may be about one that a newer sign-in has replaced.
+//
+// A guest's page asks for its session at a sign-in. Until that is answered it still counts as a guest's, but what it asks
+// for comes with the admin's cookie. So the end of a session empties every view and asks again, although the role stays the
+// same: only removing the answers would leave them on the screen, and one still on its way would come through.
 function heed(client: QueryClient, notice: Notice) {
-  const admin = client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin";
-  if (notice === "signed-in") {
-    if (!admin) recheck(client);
+  if (client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin") {
+    if (notice === "signed-out") switchRole(client, { role: "guest" });
+    if (notice === "ended") recheck(client);
     return;
   }
-  if (admin) {
-    switchRole(client, { role: "guest" });
-    return;
+  if (notice !== "signed-in") {
+    void client.cancelQueries({ queryKey: sessionKey });
+    client.setQueryData(sessionKey, { role: "guest" });
+    void client.resetQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
   }
-  void client.cancelQueries({ queryKey: sessionKey });
-  client.setQueryData(sessionKey, { role: "guest" });
-  void client.resetQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+  if (notice !== "signed-out") recheck(client);
 }
 
 // recheck asks for the session anew. A check still running was asked before the notice, so its answer no longer counts.
