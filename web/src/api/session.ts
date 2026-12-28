@@ -8,12 +8,27 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import type { Schemas } from "./client";
+import type { ApiClient, Schemas } from "./client";
 import { ApiError, call } from "./errors";
 import { useApi } from "./hooks";
 import { followTabs, tellTabs, type Notice } from "./tabs";
 
 export const sessionKey = ["session"] as const;
+
+// How long a check may go unanswered. Others wait for its outcome (recheck), so it must come to one.
+const CHECK_LIMIT_MS = 15_000;
+
+async function askSession(api: ApiClient) {
+  const limit = new AbortController();
+  const timer = setTimeout(() => {
+    limit.abort();
+  }, CHECK_LIMIT_MS);
+  try {
+    return await call(api.GET("/api/session", { signal: limit.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // useSessionOptions is the one definition of the session's query. When the answer's role isn't the cached one (the
 // session has ended on the server), every other cached answer goes first, so the page never shows the admin's answers
@@ -25,7 +40,7 @@ function useSessionOptions() {
     queryKey: sessionKey,
     queryFn: async ({ client, signal }) => {
       const before = client.getQueryData<Schemas["Session"]>(sessionKey);
-      const session = await call(api.GET("/api/session"));
+      const session = await askSession(api);
       if (signal.aborted) return session; // canceled by switchRole or recheck: the answer no longer counts
       const unknown = !before && (client.getQueryState(sessionKey)?.errorUpdateCount ?? 0) > 0; // a check failed first
       if (unknown || (before && before.role !== session.role)) {
@@ -93,10 +108,11 @@ const isAdmin = (client: QueryClient) =>
   client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin";
 
 // refused has the clients with a 401 that no check has been answered after, told those whose check another tab's notice has
-// caused, latest each client's newest recheck while it runs.
+// caused, latest each client's newest recheck while it runs, late those with a 401 that came during one.
 const refused = new WeakSet<QueryClient>();
 const told = new WeakSet<QueryClient>();
 const latest = new WeakMap<QueryClient, symbol>();
+const late = new WeakSet<QueryClient>();
 
 // recheck asks the server for the session anew. A check still running was asked for before, so its answer no longer counts,
 // and only the newest recheck decides what follows.
@@ -108,8 +124,10 @@ async function recheck(client: QueryClient) {
   if (latest.get(client) !== own) return;
   latest.delete(client);
   told.delete(client);
+  const again = late.delete(client);
   if (!refused.delete(client) || !isAdmin(client)) return;
   if (client.getQueryState(sessionKey)?.status === "error") switchRole(client, { role: "guest" });
+  else if (again) checkRefused(client);
   else askAgain(client);
 }
 
@@ -141,13 +159,18 @@ const is401 = (error: unknown) => error instanceof ApiError && error.status === 
 // server can't be asked. When the session is good, what was refused is asked for again.
 //
 // A 401 while such a check runs, the check's own among them, waits for its outcome: starting anew each time might never
-// come to one. If that check was asked for just before the session ended, asking again for what was refused finds it.
+// come to one. That check may have been asked for before the session ended, so if it says the session is good, the server
+// is asked once more.
 //
 // The query client calls it for every query and mutation; a request outside them (the upload) calls it itself.
 export function endSessionOn401(client: QueryClient, error: unknown) {
-  if (!is401(error) || !isAdmin(client)) return;
+  if (is401(error) && isAdmin(client)) checkRefused(client);
+}
+
+function checkRefused(client: QueryClient) {
   refused.add(client);
-  if (!latest.has(client)) void recheck(client);
+  if (latest.has(client)) late.add(client);
+  else void recheck(client);
 }
 
 // heed is what a tab does when another one of this browser has signed in or out, or found its session ended. It always asks

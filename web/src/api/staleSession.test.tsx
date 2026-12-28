@@ -117,7 +117,7 @@ describe("a 401 while the session is good", () => {
   });
 
   // Two requests are refused at once, after a background check that had failed. That check's error says nothing about the
-  // session, and one check answers for both.
+  // session. The second 401 came during the first one's check, which may be older than it, so the server is asked once more.
   it("keeps the page when a check had failed before two 401s", async () => {
     useSession("admin");
     useSetup(true);
@@ -147,7 +147,8 @@ describe("a 401 while the session is good", () => {
       endSessionOn401(client, new ApiError(401, undefined, undefined));
       await new Promise((r) => setTimeout(r, 200));
     });
-    expect(checks).toBe(1);
+    await act(() => new Promise((r) => setTimeout(r, 200)));
+    expect(checks).toBe(2);
     expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
     expect(heatmap()).not.toBeChecked();
   });
@@ -193,6 +194,66 @@ describe("a 401 while the session is good", () => {
       expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
     } finally {
       clearInterval(refusals);
+    }
+  });
+
+  // A save is refused while the answer to an older check is still on its way.
+  it("gives the page up when the session ends during a check that found it good", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/account");
+    await screen.findByRole("region", { name: "Account" });
+    const roles = ["admin", "guest"];
+    let checks = 0;
+    server.use(
+      http.get("/api/session", async () => {
+        const role = roles[checks++] ?? "guest";
+        await new Promise((r) => setTimeout(r, 100));
+        return HttpResponse.json({ role });
+      }),
+    );
+    act(() => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+    });
+    await waitFor(() => {
+      expect(checks).toBe(1);
+    });
+    act(() => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+    });
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+    expect(checks).toBe(2);
+  });
+
+  it("gives the page up when the check never gets an answer", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/account");
+    await screen.findByRole("region", { name: "Account" });
+    let checks = 0;
+    server.use(
+      http.get("/api/session", () => {
+        checks++;
+        return new Promise<never>(() => undefined);
+      }),
+    );
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      act(() => {
+        endSessionOn401(client, new ApiError(401, undefined, undefined));
+      });
+      await waitFor(() => {
+        expect(checks).toBe(1);
+      });
+      await act(() => vi.advanceTimersByTimeAsync(14_000));
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+      expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
     }
   });
 
