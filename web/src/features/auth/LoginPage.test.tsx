@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import { sessionKey } from "../../api/session";
 import { problem, useSession, useSetup, useTotals } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
@@ -31,6 +32,14 @@ describe("LoginPage", () => {
     await signIn();
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
     expect(body).toEqual({ password: "correct horse battery staple" });
+  });
+
+  it("goes to the page that asked for it when another tab signs in", async () => {
+    server.use(http.get("/api/settings", () => new Promise<never>(() => undefined)));
+    const { client } = renderAt("/login?next=%2Fsettings");
+    await screen.findByLabelText("Password");
+    client.setQueryData(sessionKey, { role: "admin" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
   });
 
   it("goes home when next is the sign-in page itself", async () => {

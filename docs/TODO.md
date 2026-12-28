@@ -149,6 +149,8 @@ A guest's tab can keep statistics it asked for while another tab of the same bro
 - [x] 2. Another tab signs in and out: this one drops its statistics without a check of its own. `tabs.test.tsx`. **Done when:** role changes are sent over `BroadcastChannel`, without any data.
 - [x] 3. A session that has ended (a 401) is announced too, and a browser without `BroadcastChannel` works as before. Same test file.
 - [x] 4. Two real tabs, in three browsers. `auth.spec.ts`.
+- [x] 4a. What `/code-review` and a `bug-reviewer` found: a role change empties every view, Rewind's too; the server is asked after every notice and after a 401; a check that was replaced changes nothing; a page still
+      loading; a browser that refuses `BroadcastChannel`; `/login` keeps its `next`. `tabs.test.tsx`, `staleSession.test.tsx`, `LoginPage.test.tsx`.
 - [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
 
 ### Part 2: backups on the server

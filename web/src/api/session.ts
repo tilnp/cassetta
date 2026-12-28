@@ -1,4 +1,5 @@
 import {
+  notifyManager,
   queryOptions,
   useMutation,
   useQuery,
@@ -16,18 +17,20 @@ export const sessionKey = ["session"] as const;
 
 // useSessionOptions is the one definition of the session's query. When the answer's role isn't the cached one (the
 // session has ended on the server), every other cached answer goes first, so the page never shows the admin's answers
-// in the guest view. So they do when the first check failed: they were asked for without knowing the role.
+// in the guest view. So they do when the first check failed: they were asked for without knowing the role. The other tabs
+// are told of an end, unless it was one of them that made this one ask.
 function useSessionOptions() {
   const api = useApi();
   return queryOptions({
     queryKey: sessionKey,
-    queryFn: async ({ client }) => {
-      const state = () => client.getQueryState<Schemas["Session"]>(sessionKey);
-      const { data: before, dataUpdateCount: count } = state() ?? {};
+    queryFn: async ({ client, signal }) => {
+      const before = client.getQueryData<Schemas["Session"]>(sessionKey);
       const session = await call(api.GET("/api/session"));
-      const current = state()?.dataUpdateCount === count; // else switchRole canceled this check
-      const unknown = !before && (state()?.errorUpdateCount ?? 0) > 0; // a check failed first
-      if (current && (unknown || (before && before.role !== session.role))) dropAnswers(client);
+      if (signal.aborted) return session; // canceled by switchRole or recheck: the answer no longer counts
+      const unknown = !before && (client.getQueryState(sessionKey)?.errorUpdateCount ?? 0) > 0; // a check failed first
+      if (unknown || (before && before.role !== session.role)) dropAnswers(client);
+      if (before?.role === "admin" && session.role === "guest" && !told.has(client))
+        tellTabs(client, "ended");
       return session;
     },
     staleTime: Infinity,
@@ -57,9 +60,22 @@ export function useIsAdmin(): boolean {
 }
 
 // dropAnswers drops every cached answer but the session itself: after the role changes, each may differ (a guest's
-// charts leave hidden artists out).
+// charts leave hidden artists out). Resetting a query empties the views that show it and ignores an answer still on its way.
+// Removing it would do neither: a view that doesn't render again by itself keeps the removed query and what it held.
+// The views ask again once they have rendered with the new role, so that the admin's requests aren't sent as a guest's.
 function dropAnswers(client: QueryClient) {
-  client.removeQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+  const dropped = client
+    .getQueryCache()
+    .findAll({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+  notifyManager.batch(() => {
+    for (const q of dropped) q.reset();
+  });
+  setTimeout(() => {
+    void client.refetchQueries({
+      type: "active",
+      predicate: (q) => dropped.includes(q) && q.state.data === undefined, // else asked for already
+    });
+  }, 0);
 }
 
 // switchRole sets the session to the new role and drops the other role's answers. A session check still running was
@@ -70,44 +86,50 @@ export function switchRole(client: QueryClient, session: Schemas["Session"]) {
   dropAnswers(client);
 }
 
-// endSessionOn401: a 401 from any request means the admin session has ended on the server (idle timeout, a password
-// change, a sign-out elsewhere). The cached role becomes guest, so the app shows the guest view and the sign-in page
-// instead of a stale admin view, and every other cached answer (charts with hidden artists, the viewer's kinds) is
-// dropped. The query client calls it for every query and mutation; a request outside them (the upload) calls it itself.
+const isAdmin = (client: QueryClient) =>
+  client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin";
+
+// recheck asks the server for the session anew. A check still running was asked for before, so its answer no longer counts.
+async function recheck(client: QueryClient) {
+  await client.cancelQueries({ queryKey: sessionKey });
+  await client.refetchQueries({ queryKey: sessionKey });
+}
+
+// endSessionOn401: a 401 from any request means that the session it was sent with has ended on the server (idle timeout, a
+// password change, a sign-out elsewhere). A newer sign-in in another tab may have replaced that one, so the server is asked:
+// when the session has ended, the role becomes guest, the app shows the guest view and the sign-in page instead of a stale
+// admin view, and every other cached answer (charts with hidden artists, the viewer's kinds) is dropped. So it is when the
+// server can't be asked. The query client calls it for every query and mutation; a request outside them (the upload)
+// calls it itself.
 export function endSessionOn401(client: QueryClient, error: unknown) {
-  if (!(error instanceof ApiError) || error.status !== 401) return;
-  if (client.getQueryData<Schemas["Session"]>(sessionKey)?.role !== "admin") return;
-  switchRole(client, { role: "guest" });
-  tellTabs(client, "ended");
+  if (!(error instanceof ApiError) || error.status !== 401 || !isAdmin(client)) return;
+  void recheck(client).then(() => {
+    if (isAdmin(client) && client.getQueryState(sessionKey)?.status === "error")
+      switchRole(client, { role: "guest" });
+  });
 }
 
-// heed is what a tab does when another one of this browser has signed in or out, or found its session ended.
+// told has the clients whose session check another tab's notice has caused.
+const told = new WeakSet<QueryClient>();
+
+// heed is what a tab does when another one of this browser has signed in or out, or found its session ended. It always asks
+// the server, since a notice may be older than another tab's sign-in, and doesn't wait for the answer to drop what may no
+// longer be shown:
 //
-// An admin's page loses the admin's answers at a sign-out, without waiting for the server. A sign-in changes nothing for it.
-// When a session has ended it asks the server, since the 401 may be about one that a newer sign-in has replaced.
-//
-// A guest's page asks for its session at a sign-in. Until that is answered it still counts as a guest's, but what it asks
-// for comes with the admin's cookie. So the end of a session empties every view and asks again, although the role stays the
-// same: only removing the answers would leave them on the screen, and one still on its way would come through.
+// - An admin's page loses the admin's answers at a sign-out. Otherwise it keeps its page, and what was typed into it,
+//   unless the server says that the session is gone.
+// - A guest's page counts as a guest's until the check at a sign-in is answered, but what it asks for comes with the
+//   admin's cookie. So the end of a session drops its answers although its role stays the same.
+// - A page that doesn't know its role yet can't tell whose answers it has.
 function heed(client: QueryClient, notice: Notice) {
-  if (client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin") {
+  const session = client.getQueryData<Schemas["Session"]>(sessionKey);
+  if (session?.role === "admin") {
     if (notice === "signed-out") switchRole(client, { role: "guest" });
-    if (notice === "ended") recheck(client);
-    return;
+  } else if (!session || notice !== "signed-in") {
+    dropAnswers(client);
   }
-  if (notice !== "signed-in") {
-    void client.cancelQueries({ queryKey: sessionKey });
-    client.setQueryData(sessionKey, { role: "guest" });
-    void client.resetQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
-  }
-  if (notice !== "signed-out") recheck(client);
-}
-
-// recheck asks for the session anew. A check still running was asked before the notice, so its answer no longer counts.
-function recheck(client: QueryClient) {
-  void client
-    .cancelQueries({ queryKey: sessionKey })
-    .then(() => client.refetchQueries({ queryKey: sessionKey }));
+  told.add(client);
+  void recheck(client).finally(() => told.delete(client));
 }
 
 // useFollowTabs heeds what the browser's other tabs say about the session. The layout uses it, so it works on every page.
@@ -137,11 +159,16 @@ export function useLogin() {
 export function useLogout() {
   const api = useApi();
   const client = useQueryClient();
+  const signedOut = () => {
+    switchRole(client, { role: "guest" });
+    tellTabs(client, "signed-out");
+  };
   return useMutation({
     mutationFn: () => call(api.DELETE("/api/session")),
-    onSuccess: () => {
-      switchRole(client, { role: "guest" });
-      tellTabs(client, "signed-out");
+    onSuccess: signedOut,
+    // Nothing is left to sign out of, so there is nothing to ask the server first.
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 401) signedOut();
     },
   });
 }

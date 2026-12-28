@@ -213,12 +213,13 @@ generic error, with the request id for the admin only (`useIsAdmin`, which reads
 too, through `genericFailure`); a retry where it helps, all as `role=alert`; only while nothing has loaded: a failed background refresh keeps the
 content), its empty state or its content. `src/api/session.ts` holds the role (`GET /api/session`); signing in or out sets it
 and drops every other cached answer, since a guest's differ. An ended session does the same, noticed in two ways: a 401 from
-any request (`endSessionOn401`; the import's upload, outside the query client, calls it itself), and, while the
+any request (`endSessionOn401`; the import's upload, outside the query client, calls it itself), after which the server is asked, since a newer sign-in may have replaced that session, and, while the
 role is the admin's (on the overview also while it is unknown), a check of `GET /api/session` every minute and on focus, since the overview's requests answer a guest too. A check
 that fails keeps the page; one still running when the role changes is canceled. A guest's page doesn't ask for its session;
 when what the viewer may use changes (`src/api/viewer.ts`, asked for every minute and each time the tab becomes visible), the cached statistics go, since another tab may have signed in
 and out in between. The tabs of a browser also tell each other at once (`src/api/tabs.ts`, a `BroadcastChannel`; a notice says what happened, never any data): at a sign-out
-the others drop every answer without waiting for a check, one still on its way too, and at a sign-in a guest's page asks for its session. `/settings` is for everyone: a guest gets the display
+the others drop every answer without waiting for a check, one still on its way too, and after every notice they ask the server for the session. Answers are dropped by resetting their queries, which empties the
+views that show them; removing them would leave a view that doesn't render again with what it held. `/settings` is for everyone: a guest gets the display
 preference (`src/theme.ts`, kept in the browser) and a sign-in link, the admin every section plus Data (the import)
 and Account (sign out); the navigation holds Home and Settings only. `RequireAdmin` sends a guest at an admin page to
 `/login?next=…` (a `next` that isn't a path of the app, or is `/login` itself, goes home); the server enforces the role anyway (ADR-0015).

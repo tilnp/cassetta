@@ -13,7 +13,8 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
 
-  if (session.data?.role === "admin" && !login.isSuccess) return <Navigate to="/" replace />;
+  // Signed in already, or just now in another tab.
+  if (session.data?.role === "admin" && !login.isSuccess) return <Navigate to={next} replace />;
 
   return (
     <Page title="Sign in" narrow>
