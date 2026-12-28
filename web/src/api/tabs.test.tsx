@@ -203,7 +203,7 @@ describe("a sign-in or sign-out in another tab", () => {
     useGuestAnswers();
     const { client } = renderAt("/");
     expect(await screen.findByText("Shown artist")).toBeInTheDocument();
-    const other = otherTab();
+    const other = otherTab("guest"); // it knows its role, so the one check below is this page's
     const answers: (() => void)[] = [];
     server.use(
       http.post("/api/session", () => {
