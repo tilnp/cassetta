@@ -5,10 +5,12 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import type { Schemas } from "./client";
 import { ApiError, call } from "./errors";
 import { useApi } from "./hooks";
+import { followTabs, tellTabs, type Notice } from "./tabs";
 
 export const sessionKey = ["session"] as const;
 
@@ -20,10 +22,11 @@ function useSessionOptions() {
   return queryOptions({
     queryKey: sessionKey,
     queryFn: async ({ client }) => {
-      const before = client.getQueryData<Schemas["Session"]>(sessionKey);
+      const state = () => client.getQueryState<Schemas["Session"]>(sessionKey);
+      const { data: before, dataUpdateCount: count } = state() ?? {};
       const session = await call(api.GET("/api/session"));
-      const current = client.getQueryData(sessionKey) === before; // else switchRole canceled this check
-      const unknown = !before && (client.getQueryState(sessionKey)?.errorUpdateCount ?? 0) > 0; // a check failed first
+      const current = state()?.dataUpdateCount === count; // else switchRole canceled this check
+      const unknown = !before && (state()?.errorUpdateCount ?? 0) > 0; // a check failed first
       if (current && (unknown || (before && before.role !== session.role))) dropAnswers(client);
       return session;
     },
@@ -77,6 +80,46 @@ export function endSessionOn401(client: QueryClient, error: unknown) {
     switchRole(client, { role: "guest" });
 }
 
+// heed is what a tab does when another one of this browser has signed in or out. An admin's page loses the admin's answers at
+// a sign-out, without waiting for the server, and keeps its page at a sign-in, which changes nothing for it.
+//
+// A guest's page asks for its session at a sign-in. Until that is answered it still counts as a guest's, but what it asks for
+// comes with the admin's cookie. So a sign-out empties every view and asks again, although the role stays the same: only
+// removing the answers would leave them on the screen, and one still on its way would come through.
+function heed(client: QueryClient, notice: Notice) {
+  const admin = client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin";
+  if (notice === "signed-in") {
+    if (!admin) recheck(client);
+    return;
+  }
+  if (admin) {
+    switchRole(client, { role: "guest" });
+    return;
+  }
+  void client.cancelQueries({ queryKey: sessionKey });
+  client.setQueryData(sessionKey, { role: "guest" });
+  void client.resetQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+}
+
+// recheck asks for the session anew. A check still running was asked before the notice, so its answer no longer counts.
+function recheck(client: QueryClient) {
+  void client
+    .cancelQueries({ queryKey: sessionKey })
+    .then(() => client.refetchQueries({ queryKey: sessionKey }));
+}
+
+// useFollowTabs heeds what the browser's other tabs say about the session. The layout uses it, so it works on every page.
+export function useFollowTabs() {
+  const client = useQueryClient();
+  useEffect(
+    () =>
+      followTabs(client, (notice) => {
+        heed(client, notice);
+      }),
+    [client],
+  );
+}
+
 export function useLogin() {
   const api = useApi();
   const client = useQueryClient();
@@ -84,6 +127,7 @@ export function useLogin() {
     mutationFn: (password: string) => call(api.POST("/api/session", { body: { password } })),
     onSuccess: (session) => {
       switchRole(client, session);
+      tellTabs(client, "signed-in");
     },
   });
 }
@@ -95,6 +139,7 @@ export function useLogout() {
     mutationFn: () => call(api.DELETE("/api/session")),
     onSuccess: () => {
       switchRole(client, { role: "guest" });
+      tellTabs(client, "signed-out");
     },
   });
 }

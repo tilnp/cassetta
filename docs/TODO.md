@@ -118,7 +118,9 @@ Owner, 2026-12-28. Each session has a git worktree of its own. The main folder k
 | 4 | part 6, then part 7 | nothing: part 6 needs parts 4 and 5 |
 
 - Whoever merges second rebases onto `main` and runs the checks again. `--force-with-lease` is allowed for that, on the session's own unmerged branch only.
-- `make docker-test` (both would use the same image tags) and `make bench` (the other's load would distort the numbers) run in one session at a time, and the owner is asked before either.
+- `make docker-test` (both would use the same image tags) and `make bench` (the other's load would distort the numbers) run in one session at a time. A session
+  asks the other one first, starts only when it says that it runs neither, and tells it at the start and the end. If it can't be reached, the owner is asked.
+- The sessions also tell each other when a PR is open, and when one changes a file the other needs. Nothing else is settled between them: decisions about the plan, permissions and merges are the owner's.
 - A test that fails on a time limit is run again alone before it counts as a bug. A limit is never raised because of the load.
 - What belongs in `local/`, such as `held-back.md`, is always written to the main folder's.
 - Within a session, subagents only search and review, several reviewers at once where the areas are separate. Only the session itself writes code.
@@ -144,7 +146,7 @@ Files both would touch, and which part changes them:
 A guest's tab can keep statistics it asked for while another tab of the same browser was signed in. Before anything can be hidden, that has to end.
 
 - [x] 1. These slices; split off is out of M11a and M11b; the measurement; ADR-0009, 0011, 0013, 0022, 0028, `schema.md`, `design.md`, the digest, the issues. Test: `TestDocLinksResolve`.
-- [ ] 2. Another tab signs in and out: this one drops its statistics without a check of its own. `tabs.test.tsx`. **Done when:** role changes are sent over `BroadcastChannel`, without any data.
+- [x] 2. Another tab signs in and out: this one drops its statistics without a check of its own. `tabs.test.tsx`. **Done when:** role changes are sent over `BroadcastChannel`, without any data.
 - [ ] 3. A session that has ended (a 401) is announced too, and a browser without `BroadcastChannel` works as before. Same test file.
 - [ ] 4. Two real tabs, in three browsers. `auth.spec.ts`.
 - [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
