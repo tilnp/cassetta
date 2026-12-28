@@ -277,13 +277,13 @@ CREATE INDEX artist_covers_release ON artist_covers(release_id);
 ## Later iterations
 
 ```sql
--- Iteration 2 (M11): staged edits, ADR-0011 / ADR-0028. Created by the M11 migration, not by 0001.
+-- Iteration 2 (M11a): staged edits, ADR-0011 / ADR-0028. Not built yet: the parts of M11a that do (docs/TODO.md) first
+-- bring this up to date. There is no snapshot_path any more, since a backup on the server is the way back.
 CREATE TABLE changesets (
   id            INTEGER PRIMARY KEY,
   status        TEXT    NOT NULL CHECK (status IN ('draft', 'applied', 'discarded')),
   created_at    INTEGER NOT NULL,
   applied_at    INTEGER,
-  snapshot_path TEXT,
   summary       TEXT
 );
 CREATE UNIQUE INDEX changesets_one_draft ON changesets(status) WHERE status = 'draft';
@@ -291,7 +291,7 @@ CREATE TABLE changes (
   id           INTEGER PRIMARY KEY,
   changeset_id INTEGER NOT NULL REFERENCES changesets ON DELETE CASCADE,
   seq          INTEGER NOT NULL,
-  op           TEXT    NOT NULL,                     -- rename, merge, hide, exclude, split_off, set_album_artist,
+  op           TEXT    NOT NULL,                     -- rename, merge, hide, exclude, set_album_artist,
                                                      -- move_track_release, …
   key_version  INTEGER NOT NULL,
   payload      TEXT    NOT NULL,                     -- JSON with natural entity refs, never only ids
@@ -308,10 +308,8 @@ CREATE TABLE track_release_rules (
   PRIMARY KEY (track_id, from_release_id)
 );
 
--- Iteration 2 (M11: images, the admin's own choice of a cover) / 3: art, pins, suggestions, themes. Each entity
--- reference also stores a *_ref JSON column (entity_ref, or a_ref / b_ref for pairs) so a rebuild can re-resolve it (ADR-0028).
-CREATE TABLE images (kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL, source TEXT NOT NULL,
-                     mbid TEXT, PRIMARY KEY (kind, entity_id));
+-- Iteration 3: pins, suggestions, themes. Each entity reference also stores a *_ref JSON column (entity_ref, or
+-- a_ref / b_ref for pairs) so a rebuild can re-resolve it (ADR-0028).
 CREATE TABLE home_pins (slot INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL);
 CREATE TABLE suggestion_dismissals (kind TEXT NOT NULL, a_id INTEGER NOT NULL, b_id INTEGER NOT NULL,
                                     a_ref TEXT NOT NULL, b_ref TEXT NOT NULL, PRIMARY KEY (kind, a_id, b_id));
@@ -335,8 +333,7 @@ CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
 - Keys are unique per scope and point at existing entities; `entity_mbids` has no orphans.
 - No orphaned entities: every track, release and credit is used by a listen of some account, and every artist by a
   credit, a release, a track or a key scope (a key scoped under it after a merge still routes its listens)
-  (ADR-0016, ADR-0017). From M11: images, home pins, suggestion dismissals and
-  track release rules point only at existing entities.
+  (ADR-0016, ADR-0017). Later: home pins, suggestion dismissals and track release rules point only at existing entities.
 - Credit JSON columns are in canonical form (re-serializing changes nothing).
 - A cover's MBID is canonical (a lowercase UUID), and the album a track or an artist takes its cover from is shown, as is
   its album artist (ADR-0022).

@@ -15,7 +15,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0008](0008-artist-credits.md) | Artist credits | Accepted (amended after the export scan; feat. parts in artist names) |
 | [0009](0009-track-and-release-identity.md) | Track and release identity | Accepted (amended: album artist of a multi-artist string) |
 | [0010](0010-folding-and-title-keys.md) | Folding and title keys (key version 1) | Accepted (amended: more edition, EP and bonus tags; long runs of combining marks; dashes after leading feat. parts; every feat. fix in the shared parser) |
-| [0011](0011-staged-edits.md) | Staged edits, Apply is final | Accepted |
+| [0011](0011-staged-edits.md) | Staged edits, Apply is final | Accepted (amended: the owner's decisions for M11a) |
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted (amended: guests, credits, where statistics show, single days, cover art, Rewind) |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark; limits on a request; Rewind) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests; Rewind's periods) |
@@ -26,7 +26,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key; the design for M9; format versions 2 and 3) |
 | [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method; cover art) |
 | [0021](0021-health-checks.md) | Health checks | Accepted |
-| [0022](0022-cover-art.md) | Cover art | Accepted (amended: the design for M12) |
+| [0022](0022-cover-art.md) | Cover art | Accepted (amended: the design for M12; the admin's own cover planned by itself) |
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted (amended: the gate enforced; cfcheck; the gate on a clean checkout; when a re-review is needed; findings become issues; Firefox and WebKit; CI) |
 | [0024](0024-config.md) | Configuration | Accepted |
 | [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups; a 400 lists at most 100 failures; problem types of their own) |

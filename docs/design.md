@@ -96,7 +96,7 @@ within thumb reach.
 | primary | Search | always | never (admin only, ADR-0027) | magnifier | opens the palette (no route) | iteration 3 |
 | primary | Home | always | always | bars | `/` | M8a |
 | primary | Rewind | always | only if guests may open a period of Rewind | rewind | `/rewind` | M10 |
-| primary | Admin (the admin panel and edit tray) | always | never | stack | `/admin` | M11 |
+| primary | Admin (the admin panel: the queue of edits, hidden and merged items) | always | never | stack | `/admin` | M11b |
 | utility | Settings | always | always (display preferences and sign-in only) | sliders | `/settings` | M8a |
 
 A guest's navigation is never more than Home,
@@ -127,8 +127,8 @@ with statistics (search, artist or album pages) is admin-only (ADR-0012 amendmen
   tile tinted `accent-soft`, the icon `accent`; `aria-current="page"`. Settings is also active under `/import`, its
   alias of Settings › Data.
 - **Hover:** tile `surface-2`, icon `fg`. Idle icons are `muted`.
-- **Badge** (M11): the Admin tile shows the number of staged edits as a small square-rounded badge at its top-right
-  (`edit` on `edit-fg`, 11 px tabular), part of its accessible name ("Admin, 3 staged edits").
+- **Badge** (M11b): the Admin tile shows the number of edits in the queue as a small square-rounded badge at its top-right
+  (`edit` on `edit-fg`, 11 px tabular), part of its accessible name ("Admin, 3 edits waiting").
 - **Tab order:** skip link, brand mark, the navigation top to bottom, then the content.
 
 ## Icons
@@ -171,7 +171,7 @@ token test checks every pair below for each theme.
 | `accent-fg` | text on `accent` | `#ffffff` | `#1b1208` |
 | `accent-soft` | active nav tile, active segment | `#fbe6d9` | `#3a2518` |
 | `focus` | focus ring | `#b3410e` | `#ff8f57` |
-| `edit` / `edit-fg` | edit mode only (M11) | `#6a48d7` / `#ffffff` | `#b39dff` / `#160f2e` |
+| `edit` / `edit-fg` | edit mode only (M11b) | `#6a48d7` / `#ffffff` | `#b39dff` / `#160f2e` |
 | `danger`, `success`, `warning` | status text and borders | `#b42318`, `#17723a`, `#8a5300` | `#ff7f73`, `#5fd394`, `#f2c14e` |
 | `skeleton` | loading blocks | `#e7e2db` | `#2a2724` |
 | `on-art` / `art-shade` | text over cover art / the gradient under it (lead tiles; the same in both schemes, as the art is) | `#ffffff` / `#000000` | `#ffffff` / `#000000` |
@@ -353,15 +353,15 @@ reopens it. A settings section stays a page.
 - Admin only (ADR-0027): a guest has no Search tile and the shortcuts don't open the palette for a guest.
 - On phones: a full-screen sheet with the field at the top.
 
-### Edit pattern (M11)
+### Edit pattern (M11b)
 
-The editable operations follow ADR-0011: rename, merge, hide, exclude, split off, set album artist, move track to
-release. Edits are staged in the tray and applied together, so the pattern is "stage, review, apply", never
-"save".
+The editable operations follow ADR-0011: rename, merge, hide, exclude, set album artist, move track to release. Edits that change the
+catalog are **queued and applied**: nothing changes, for guests either, before Apply. Only the admin's own cover
+([#166](https://github.com/tilnp/cassetta/issues/166)) is **saved**, with Save and at once, because it changes no statistics.
 
 1. **Edit mode.** The admin turns it on with a switch in the admin panel's header (the navigation's five slots are
    taken, so it's not a tile of its own). While it's on, a slim sticky **edit bar** in `edit` tone runs along the
-   top of the content on every page: "Edit mode · 3 staged · Review · Turn off" (Review opens the tray), and every
+   top of the content on every page: "Edit mode · 3 edits waiting · Review · Turn off" (Review opens the queue), and every
    entity row and lead tile gets an edit button at its right end: always visible in edit mode (not on hover only,
    for touch and keyboard), absent otherwise. Outside edit mode the pages look exactly like the guest's, which is
    also how the admin previews what guests see.
@@ -369,17 +369,31 @@ release. Edits are staged in the tray and applied together, so the pattern is "s
    dialog, so the list stays visible beside it. Its URL carries `?edit=track:123`, so back closes it and a reload
    reopens it. The panel's header names the entity and its kind; below, one section per operation that applies to
    that kind:
-   - *Rename* (a field and "Stage rename");
-   - *Merge into…* (a search field for the target, the candidates as ranked rows, "Stage merge");
+   - *Rename* (a field and "Add to queue"), or back to the *original name*;
+   - *Merge into…* (a search field for the target, the candidates as ranked rows, "Add to queue");
    - *Visibility*: Hide or Exclude as a two-option choice with a one-line explanation each (hidden: out of charts,
-     still in totals; excluded: counted nowhere, ADR-0012);
-   - *Split off* (tracks), *Set album artist* (releases), *Move to release* (tracks).
-   Every action is "Stage …", in the secondary style tinted `edit`; a staged edit shows as a line in the panel's
-   footer ("2 edits staged for this track"), and the Admin tile's badge counts up.
-3. **Tray and apply.** The admin panel (`/admin`, M11) lists the staged edits in order, each removable, with the
-   SAVEPOINT preview of what changes (counts before and after, ADR-0011) and one primary **Apply** with a confirming
-   dialog that names the snapshot taken first. Hidden and merged items have their own tabs on the same page
-   (`/admin/hidden`, `/admin/merged`); merge suggestions join them in iteration 3.
+     still in totals; excluded: counted nowhere, ADR-0012), or *Show again* and *Count again*;
+   - *Set album artist* (releases), *Move to release* (tracks).
+   These actions are in the secondary style tinted `edit`; a queued edit shows as a line in the panel's
+   footer ("2 edits waiting for this track"), and the Admin tile's badge counts up.
+   The own cover has a section of its own with a preview and Save. After Save it must be clear which is which: the cover is changed
+   now, a rename waits for Apply. Closing the panel with something unsaved asks first; if saving fails, the panel stays open with the chosen
+   image and the error.
+3. **The queue.** The admin panel is a page of its own (`/admin`), for the admin only, last of the primary items after Rewind. It lists the
+   queued edits in order. Each has **Apply** and **Cancel**, and the queue has **Apply all** and **Cancel all**. Cancel all asks for
+   confirmation, one edit doesn't. If an edit needs another one, or another needs it, the page names them and offers both or neither. An edit that no longer
+   fits is marked and says why. Hidden and merged items have their own tabs on the same page (`/admin/hidden`,
+   `/admin/merged`); merge suggestions join them in iteration 3.
+4. **The warning before every Apply,** a confirming dialog without a "don't warn me again". It says that merges are final and shows what a trial run
+   found: how many artists, albums and tracks are joined, the resulting names, and by name each shown item that would be hidden or excluded, with its plays. Its states:
+   - *working it out*; closing the dialog cancels that;
+   - *a job is running*: which one, instead of the numbers;
+   - *taking too long*: the numbers are missing, shown items could become hidden or excluded; for Apply all it suggests applying fewer edits at once.
+
+   It names the way back: "A backup is made first", or "The way back is the backup from 18:40. Restoring it also undoes the 7 edits applied since." with
+   the checkbox "Make a new backup first", off by default.
+
+Backups, the status of a rebuild and the decision about hidden items after one are in Settings › Data, not in the admin panel.
 
 ## "Show more" in the top lists
 

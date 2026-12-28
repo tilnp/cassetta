@@ -1,7 +1,7 @@
 # 0009. Track and release identity
 
 - **Status:** Accepted; amended 2026-12-05 after the export scan (see [Amendment](#amendment-2026-12-05)); known
-  limitation recorded 2026-12-06 (see [Consequences](#consequences)); amended 2026-12-23 (see
+  limitation recorded 2026-12-06, its repair moved out of M11a 2026-12-28 (see [Consequences](#consequences)); amended 2026-12-23 (see
   [Amendment](#amendment-2026-12-23-a-blank-release-artist))
 - **Date:** 2026-12-04
 
@@ -39,8 +39,9 @@ a different artist on every track; grouping a compilation by track artist splits
 - **Known limitation: different songs with one primary artist and one title are one track.** The key holds only
   the primary artist and the title key, so co-artists and MBIDs never split a track (ADR-0007). In the M2 key
   report (2026-12-06) David Guetta's "Together" with Hypaton and Bonnie Tyler (30 plays) and his "Together" with
-  MORTEN (1 play), two songs, are one track. The owner accepted this on 2026-12-06: the repair is the admin's
-  **split-off** edit (M11), which is replayable, so it survives a rebuild (ADR-0028).
+  MORTEN (1 play), two songs, are one track. The owner accepted this on 2026-12-06. No edit repairs it: both songs have
+  the same spelling and differ only in their co-artists, so an edit for it needs the credit as well. It isn't part of M11a
+  (owner, 2026-12-28), and has an issue of its own: [#167](https://github.com/tilnp/cassetta/issues/167).
 
 ## Amendment (2026-12-05)
 

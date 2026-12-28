@@ -31,9 +31,9 @@ Updated in every change that starts, finishes or defers something.
 | M12 | Cover art proxy | 2 | done | #129 |
 | M9 | Backup export and restore | 2 | done | #137 |
 | M10 | Rewind, in two parts | 2 | done | #141, #147 |
-| M11a | Changes engine, edit ops, Apply, `cassetta rebuild` (backend) | 2 | todo | |
+| M11a | Edits, Apply, `cassetta rebuild` (backend), backups on the server, in seven parts | 2 | in progress | |
 | Search | Search (admin only, ADR-0027): the editing UI's entity picker | 2 | todo | |
-| M11b | Editing UI (edit side panel, tray), admin panel (hidden items, merged items) | 2 | todo | |
+| M11b | Editing UI (edit side panel), admin panel (the queue, hidden items, merged items) | 2 | todo | |
 | Setup code | First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`: a one-time setup code | 2 | todo | |
 | Iter. 3 | Merge suggestions, themes, keyboard shortcuts, polish animations, maintenance | 3 | todo | |
 | M13 | Artist, album and track detail pages (admin only): an idea, not confirmed | – | idea | |
@@ -55,7 +55,9 @@ Updated in every change that starts, finishes or defers something.
 | Backup export and restore | P1 | 2 | M9 | done | #137 |
 | Change LB user (keep / delete) | – | later | | idea (not planned) | |
 | Rewind (a week, a month, a year, all time) | P1 | 2 | M10 | done | #141 (API), #147 (UI), #157 (choosing the cards), #158 (the running week or month) |
-| Entity editing: rename, merge, hide, exclude, split off, set album artist, move track to release; staged tray | P1 | 2 | M11a, M11b | todo | |
+| Entity editing: rename, merge, hide, exclude, set album artist, move track to release; a queue with Apply and Cancel | P1 | 2 | M11a, M11b | in progress | |
+| Backups on the server, with rules for deleting them | P1 | 2 | M11a | todo | |
+| The admin's own cover for an album, a track or an artist ([#166](https://github.com/tilnp/cassetta/issues/166)) | P2 | 2 | after M11b | todo | |
 | `cassetta rebuild` (edits survive key changes) | P1 | 2 | M11a | todo | |
 | Cover art proxy | P2 | 2 | M12 | done | #129 |
 | Admin panel: hidden items, merged items | P1 | 2 | M11b | todo | |
@@ -71,8 +73,8 @@ Updated in every change that starts, finishes or defers something.
 
 Finished milestones, reviews, the fix phase and all 50 questions with their answers: [docs/history/](history/README.md).
 
-M10 (Rewind) done, v0.4.0 released 2026-12-27, and v0.5.0 (choosing the cards, the page behind a modal) released 2026-12-28 → [M10 Rewind](#m10-rewind),
-[#33](https://github.com/tilnp/cassetta/issues/33).
+M10 (Rewind) done, v0.4.0 released 2026-12-27, and v0.5.0 (choosing the cards, the page behind a modal) released 2026-12-28 →
+[docs/history/m10-rewind.md](history/m10-rewind.md), [#33](https://github.com/tilnp/cassetta/issues/33).
 
 M9 (backup and restore) done, v0.3.0 released 2026-12-25 → [docs/history/m9-backup.md](history/m9-backup.md), [#32](https://github.com/tilnp/cassetta/issues/32).
 
@@ -80,254 +82,219 @@ M12 (cover art) done, v0.2.0 released 2026-12-25 → [docs/history/m12-cover-art
 
 R1 done, v0.1.0 released 2026-12-24 → [docs/history/r1-release-readiness.md](history/r1-release-readiness.md), [#30](https://github.com/tilnp/cassetta/issues/30).
 
-## M10 Rewind
+## M11a: edits, Apply, rebuild and backups on the server
 
-Issue: [#33](https://github.com/tilnp/cassetta/issues/33). Planned and approved on 2026-12-25. Two parts, each its own PR; the decisions are in
-[ADR-0033](adr/0033-rewind-computation.md) and [ADR-0034](adr/0034-rewind-for-guests.md). If something doesn't match the plan, stop and ask. If
-part 1 passes 65 commits before group E, stop and propose a further split.
+Issue: [#34](https://github.com/tilnp/cassetta/issues/34). Planned and approved by the owner on 2026-12-28; the decisions are in
+[ADR-0011](adr/0011-staged-edits.md#amendment-2026-12-28-the-owners-decisions-for-m11a). If something doesn't match the plan, stop and ask.
 
-Rules the owner added on 2026-12-26 (they are in the ADRs):
+Seven parts, each a PR of its own that is safe to merge and release alone. **No edit can be reached through the API before the last part,** when backup, restore, rebuild and Apply all handle it.
 
-- **Only periods that are over:** a week from the Monday after it, a month from the 1st of the next; a running one is like a future one, for both roles. A year from 25 December as a
-  preview up to today, compared with the same dates of the year before; final from 1 January. The landing is the newest available period of the first kind the viewer may open.
-- **Upcoming:** `GET /api/rewind` names each open kind's running period with the day it opens, never any data of it; its address refuses as before.
-- **64 MiB** for one computation, one at a time.
+| Part | What | Slices | Status | PR |
+|---|---|---|---|---|
+| 1 | Tabs learn of a sign-in or sign-out at once | 1 to 5 | in progress | |
+| 2 | Backups on the server, API and page | 0 to 25 | todo | |
+| 3 | The table computed from the edits (`internal/domain/edits`) | 0, E1 to E6 | todo | |
+| 4 | Rebuild | 0 to 9 | todo | |
+| 5 | The edit operations, not reachable | 0, E7 to E19 | todo | |
+| 6 | Backup, restore and rebuild with edits; the visibility check | 0, E20 to E24 | todo | |
+| 7 | Queue, trial run, Apply, API | 0 to 19 | todo | |
 
-### Part 1: rules, guest access, computation, API (branch `feat/m10-rewind`)
+Beside part 1: faster tests of `internal/api`, in a session of its own.
 
-**Start**
+- [ ] [#165](https://github.com/tilnp/cassetta/issues/165), with its result on the issue. Ticked by the session that has this file.
 
-- [x] 0a. These slices, checked against the ADRs and the schema; M9's moved to the history. Test: `TestDocLinksResolve`.
-- [x] 0b. ADR-0033 and 0034; ADR-0005, 0012, 0013, 0014, 0015 and 0019 amended, digest, `schema.md`. Same test.
+Each slice below names the failing test that comes first, when it is done and where the code is. New tests go into the service packages; `internal/api` gets only what needs HTTP: status codes, problem types,
+roles, CSRF.
 
-**A. Periods** (`internal/domain/rewind`, `internal/domain/timeframe`)
+### Two sessions side by side
 
-- [x] 1. Read and write `2025`, `2025-03`, `2025-W14` and `all`; previous and next. `TestPeriod`: week 53, New Year, a day refused; `FuzzPeriod`.
-- [x] 2. The span a period is compared with, today included. `TestPreviousSpan`: 31 March, 29 February, 25 December of a leap year, week 53.
-- [x] 3. The window a lookback opens. `TestLookbackWindow`: 0, n and "all"; never before the first listen.
+Owner, 2026-12-28. Each session has a git worktree of its own. The main folder keeps `local/` and `graphify-out/`.
 
-**B. Guest access** (`services/settings`, `services/period`, `services/art`, `services/backup`, `internal/api`, `web`)
+| Round | Main folder | The other worktree |
+|---|---|---|
+| 1 | part 1 | #165 |
+| 2 | part 2 | part 3 |
+| 3 | part 4 | part 5 |
+| 4 | part 6, then part 7 | nothing: part 6 needs parts 4 and 5 |
 
-- [x] 4. The setting `guest_rewind`, filled once from `guest_timeframes`. `TestRewindAccessFromOldKinds`: off stays off, `guest_timeframes`
-      unchanged, a second start changes nothing.
-- [x] 5. `AuthorizeRewind`. `TestGuestRewindWindow`: one refusal for every reason; an unset or malformed setting fails closed.
-- [x] 7. Covers for a guest who has only Rewind. `TestGuestCoverWithRewindOnly`; none when nothing is open. (6 was dropped in planning.)
-- [x] 8. How exact a guest's date is. `TestDatePrecision`: day, week, month, none; never finer than what the guest may open.
-- [x] 9. `PUT /api/settings/guest-access` and `GET /api/viewer` gain `rewind`. API tests: a 400 per field, 401, CSRF.
-- [x] 10. Backup format version 2. `TestRestoreVersion1`: its `guest_rewind` is filled as in slice 4; `TestEverySettingIsDecided`.
-- [x] 10b. The way back to 0.3 with the published image: it starts, imports, and `cassetta check` passes. If a step fails, stop and ask. The result
-      goes into ADR-0029, `deploy.md` and the CHANGELOG.
-- [x] 11. The settings: Rewind's kinds with their lookbacks, the two toggles, the warning; the old group becomes "Overview: calendar periods".
-      `GuestAccessCard.test.tsx`.
+- Whoever merges second rebases onto `main` and runs the checks again. `--force-with-lease` is allowed for that, on the session's own unmerged branch only.
+- `make docker-test` (both would use the same image tags) and `make bench` (the other's load would distort the numbers) run in one session at a time, and the owner is asked before either.
+- A test that fails on a time limit is run again alone before it counts as a bug. A limit is never raised because of the load.
+- What belongs in `local/`, such as `held-back.md`, is always written to the main folder's.
+- Within a session, subagents only search and review, several reviewers at once where the areas are separate. Only the session itself writes code.
+- Both worktrees run the main folder's `.githooks`, so neither session changes the hooks while the other one is open. Only the main folder updates the graphify graph.
 
-**C. The computation** (`persistence`, `domain/rewind`, `internal/bench`)
+Files both would touch, and which part changes them:
 
-- [x] 12. The history scan. `TestHistory`: equal to a plain recount of random listens; time and memory in `make bench`. If it misses, stop and ask.
-- [x] 13. The period scan, all time included. `TestPeriodScan`, and its bench. The same stop.
-- [x] 14. The cache and the shared reads serve both services. The tests of `services/stats` stay as they are; `TestCacheSizeOfRewind`.
+| Round | File | Changed by |
+|---|---|---|
+| 1 | `docs/TODO.md` | part 1 |
+| 1 | `Makefile`, `internal/api/*_test.go` | #165 |
+| 2, 3 | `docs/TODO.md` | each part only its own list and its row above |
+| 2, 3 | CLAUDE.md's digest | each part only the rows of its own ADRs |
+| 2 | `schema.md`, CHANGELOG, ADR-0003, 0019, 0024 | part 2 |
+| 2 | ADR-0028, `go.mod`, `go.sum` (`pgregory.net/rapid`, ADR-0023) | part 3 |
+| 3 | `migrations/`, `queries/`, `ingest/`, `services/check`, `services/edits`, `schema.md`, ADR-0010, 0011, 0012 | part 5; part 4 only adds a paragraph of its own to `schema.md`, and stops and asks if it needs a migration |
+| 3 | `replace.go`, `fresh.go`, `migrate.go`, `services/backup`, `services/rebuild`, `joblock`, `cmd/cassetta`, OpenAPI, `internal/api`, `web`, CHANGELOG, `architecture.md`, ADR-0013, 0017, 0021, 0025, 0028, 0029 | part 4 |
+| 3 | generated sqlc code | generated again after the rebase by whoever is second, never merged by hand |
+| 3 | part 4's list of what a swap does with each table | whoever is second adds part 5's tables; a test of part 4 fails until then |
 
-**D. The cards** (`services/rewind`). Every test covers the numbers, when the card is absent, admin against guest, a hidden and an excluded entity.
+### Part 1: tabs learn of a sign-in at once (branch `feat/m11a-tabs`)
 
-- [x] 15. Main card with ± %. `TestMainCardChange`: none for all time, for a previous period that isn't covered, or with 0 plays in it.
-- [x] 16. Top artists with share and "with you since", top albums, top tracks. `TestTopCards`.
-- [x] 17. Cover wall, with the guest's cap. `TestCoverWall`.
-- [x] 18. New discoveries. `TestDiscoveries`: absent for the periods with the first listen and all time; a find needs 5 plays.
-- [x] 19. Comebacks. `TestComebacks`.
-- [x] 20. Breakdown, with its gates and each month's track. `TestBreakdown`.
-- [x] 21. Diversity. `TestDiversity`: never over 100 %.
-- [x] 22. Listening clock and weekdays, behind "Listening habits". `TestHabits`.
-- [x] 23. Top days and longest streak, behind "Single days". `TestTopDays`.
-- [x] 24. On repeat. `TestOnRepeat`.
-- [x] 25. Deep dives. `TestDeepDives`.
-- [x] 26. Loyal favourites. `TestLoyalFavourites`.
-- [x] 27. Climbers and fallers, against the span of slice 2. `TestClimbers`.
-- [x] 28. Best duo. `TestBestDuo`.
-- [x] 29. Your milestones: plays and listening time. `TestPlayMilestones`: a guest never gets the track.
-- [x] 30. Artist, album and track milestones. `TestEntityMilestones`.
-- [x] 31. Longest session and biggest binge. `TestSessionAndBinge`.
-- [x] 32. Bookends. `TestBookendsAreAdminOnly`: a guest never gets the card, with every setting on and nothing hidden.
+A guest's tab can keep statistics it asked for while another tab of the same browser was signed in. Before anything can be hidden, that has to end.
 
-**E. The API and warming**
+- [x] 1. These slices; split off is out of M11a and M11b; the measurement; ADR-0009, 0011, 0013, 0022, 0028, `schema.md`, `design.md`, the digest, the issues. Test: `TestDocLinksResolve`.
+- [ ] 2. Another tab signs in and out: this one drops its statistics without a check of its own. `tabs.test.tsx`. **Done when:** role changes are sent over `BroadcastChannel`, without any data.
+- [ ] 3. A session that has ended (a 401) is announced too, and a browser without `BroadcastChannel` works as before. Same test file.
+- [ ] 4. Two real tabs, in three browsers. `auth.spec.ts`.
+- [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
 
-- [x] 33. `GET /api/rewind/{period}`. Tests: 400, 403, 503, the body and log line of a 5xx, no listens, before setup.
-- [x] 34. `GET /api/rewind`: the periods and which have listens. `TestRewindPeriodsForGuests`.
-- [x] 35. `TestGuestRewindNamesNothingHidden`: random catalogs; no hidden name, id or exact date anywhere in a guest's answer.
-- [x] 36. Warm after an import, a sync, a restore, a timezone change and a start. `TestRewindIsWarm`; a shutdown ends it at once.
+### Part 2: backups on the server
 
-**F. Finish**
+Migration `00007_server_backups.sql`: the table `server_backups` (file name made by the server, time, reason, size, checksum, still a good way back). The files are in `/data/backups`, mode 0600. The table isn't
+part of a backup; a restore carries it over like the sessions. A file the table doesn't know is listed as the admin's own, so it is never deleted automatically. Backup format 4: the deletion rules.
 
-- [x] 37. The bench's numbers in ADR-0013; usage, SECURITY, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
-- [x] 37a. Only periods that are over, a year from 25 December as a preview. `TestAvailable`, `TestNewest`, `TestPreviousSpan`, `TestThePreviewChangesFromDayToDay`
-      (without new listens), `TestARunningPeriodIsEmpty`, `TestRunningPeriodsAreNotOffered`.
-- [x] 37b. The running period of each kind as upcoming, with the day it opens. `TestUpcoming`, `TestUpcomingPeriods`: the admin, a guest, a kind that is off, never data.
-- [x] 38. Reviews (`/code-review`, `/security-review`, `bug-reviewer` per area), fixes, the way back again, `make docker-test`,
-      `make e2e-browsers`, the PR "M10 Rewind (part 1)" ([#141](https://github.com/tilnp/cassetta/pull/141)), the handoff on the issue.
+- [ ] 0. ADR-0003, 0019, 0024, `schema.md`, their digest rows: what this part builds. Test: `TestDocLinksResolve`.
+- [ ] 1. Migration up on a 0.5 database; format 3 restores with default rules. **Done when:** the test is green. *In:* `migrations/`, `internal/backupfile`.
+- [ ] 2. Save on the server: complete, checked, listed; canceled, disk full, crash: no row, no file. **Done when:** the file is read back, counts and SHA-256 match. *In:* `internal/services/backup/save.go`.
+- [ ] 3. List: total, free space, warning when free space is below what a restore needs. **Done when:** exact at the border. *In:* `internal/services/backup/save.go`, `internal/diskspace`.
+- [ ] 3a. An existing `before-restore.db` is listed with date and size, counts in the total and can be deleted; a start after the upgrade leaves it. **Done when:** a complete copy that a crash left as `.new` is still put in place, so it is listed too. *In:* `backup/save.go`, `backup/cleanup.go`.
+- [ ] 4. Delete one and several; one in use is refused. **Done when:** 409 for a pinned one, the others untouched. *In:* `backup/save.go`, `backup/cleanup.go`.
+- [ ] 5. Download by id; unknown id 404; no path is ever taken from the request. **Done when:** guest 401, cut off like today's download. *In:* `backup/save.go`, `backup/cleanup.go`.
+- [ ] 6. Restore by id: same checks as an upload. **Done when:** one shared path, tested for damaged, newer and another user's. *In:* `restore.go`.
+- [ ] 7. "Save first" fails: the restore doesn't start. **Done when:** live database unchanged. *In:* `restore.go`.
+- [ ] 8. No `before-restore.db`; crash before the commit leaves the old data. **Done when:** the disk estimate falls to about 2 times the database's size; the next successful restore deletes an old copy, and its dialog says so. *In:* `persistence/sqlite/replace.go`, `cmd/cassetta/main.go`.
+- [ ] 9. Rules: each alone, both, none; the newest and pinned ones stay; own ones stay; months across year end. **Done when:** table test and property test. *In:* `internal/domain/retention` (pure).
+- [ ] 10. Old ones go only after a new one is checked; daily run with a fake clock. **Done when:** the test is green. *In:* `backup/janitor.go`.
+- [ ] 11. Preview of stricter rules; next to go, or when. **Done when:** numbers equal what is then deleted. *In:* `backup/janitor.go`.
+- [ ] 12. Restore with stricter rules pauses deletion until confirmed. **Done when:** nothing deleted before. *In:* `backup/janitor.go`.
+- [ ] 13. A normal sync brings back the listens since a restored backup. **Done when:** green against the fake ListenBrainz. *In:* `internal/services/lbsync`.
+- [ ] 14. OpenAPI, then handlers. **Done when:** in the guard and declared tests. *In:* `docs/api/openapi.yaml`, `internal/api`.
+- [ ] 15. The page: the list, with an old `before-restore.db` (Delete only: Cassetta never opens a SQLite file, ADR-0019). **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 16. The page: save a backup on the server. **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 17. The page: download. **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 18. The page: restore, with "Save a backup on the server first". **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 19. The page: delete one and several, with what goes. **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 20. The page: the deletion rules, with what stricter ones would delete now. **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 21. The page: the warning when the disk is nearly full. **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 22. The page: the notes: what a restore loses, what a sync brings back, that these backups are lost with the disk. **Done when:** a Vitest per view state. *In:* `web/src/features/backup`.
+- [ ] 23. Whole flow, keyboard and axe. **Done when:** green in three browsers. *In:* `e2e/tests/backup.spec.ts`.
+- [ ] 24. Bench: save with check. **Done when:** numbers in ADR-0013. *In:* `internal/bench/backup_test.go`.
+- [ ] 25. Reviews; measured numbers and user docs only. **Done when:** PR open. *In:* ADR-0013, `deploy.md`, `usage.md`, SECURITY, CHANGELOG.
 
-### Part 2: the page (branch `feat/m10-rewind-ui`)
+**API:** `GET`/`POST /api/backups`, `DELETE /api/backups/{id}`, `POST /api/backups/deletions`, `GET /api/backups/{id}/file`, `POST /api/backups/{id}/restore`,
+`DELETE /api/backups/before-restore`, `PUT /api/settings/backup-rules` and its preview; `saveFirst` on `POST /api/restore`.
 
-Every slice is in `web/src/features/rewind` unless it names another place. A period is opened, stepped to and linked only between an offer's `from` and `to` (`GET /api/rewind`), or it is
-the offer's upcoming one.
+### Part 3: the table computed from the edits
 
-- [x] 39. These slices, checked against what part 1 became: periods that are over, the preview, upcoming periods. Test: `TestDocLinksResolve`.
-- [x] 40. Addresses, labels, stepping and switching kinds, always to a period the viewer may open. `periods.test.ts`: 2025-W01, 2026-W01 and 2026-W53 to their month and year; a year's
-      preview to its newest month that is over; the landing.
-- [x] 41. Route, navigation item and icon, only with a kind of Rewind to open; `/rewind` leads to the landing period. A change of what the viewer may open drops the cached Rewinds.
-      `Nav.test.tsx`, `RewindPage.test.tsx`, `viewer.test.tsx`.
-- [x] 42. The header: kinds and stepper; sticky on phones, no swipe. The stepper's last entry is the upcoming period, marked. `RewindHeader.test.tsx`.
-- [x] 43. The picker's years, with empty ones dimmed but selectable, and the upcoming one last, marked (so in 44 and 45). `PeriodPicker.test.tsx`: keyboard and focus too.
-- [x] 44. The picker's months. Same test file.
-- [x] 45. The picker's weeks. Same test file.
-- [x] 46. The packing function. `pack.test.ts`: main first, no holes, the same result every time, in 4, 2 and 1 columns.
-- [x] 47. The collage, its skeleton and the card frame; a preview says up to which day it runs. A test per view state.
-- [x] 48. Main card. Slices 48 to 56: a test at every size the card declares.
-- [x] 49. Top artists, albums and tracks.
-- [x] 50. Cover wall.
-- [x] 51. The bar chart and the breakdown.
-- [x] 52. Clock and weekdays.
-- [x] 53. Discoveries, comebacks, climbers.
-- [x] 54. Top days, on repeat, session, binge.
-- [x] 55. Deep dives, loyal favourites, duo, diversity.
-- [x] 56. The milestone cards and bookends.
-- [x] 57. Empty and refused states, with links to the nearest periods that have listens; an upcoming period says when it opens ("This week's Rewind is available on Monday,
-      4 January", "December's Rewind is available on 1 January", "Your 2027 Rewind opens on 25 December"). A test per state.
-- [x] 58. ← and →. Test: nothing happens in a field, a menu or a dialog.
-- [x] 59. The heatmap opens the week or the month, if it is available already (61d: a running one too). `Heatmap.test.tsx`: mouse, touch, keyboard, a guest without access, a running week and month.
-- [x] 60. The staggered entrance. Test: none with reduced motion.
-- [x] 61. `rewind.spec.ts`: admin and guest, axe, desktop and phones of 390, 360 and 320 px, skeleton against loaded size, three browsers.
-- [x] 61a. Decided by the owner on 2026-12-26, like 61b and 61c: a bar whose month or year isn't over (December in a year's preview, the running year in all time) stays, for guests
-      too, and is marked "so far". `Breakdown.test.tsx`, `index.test.tsx`.
-- [x] 61b. A track and its artist on one line are separated by a dot, not by a comma that reads like a second artist. `Breakdown.test.tsx`, `Milestones.test.tsx`.
-- [x] 61c. The heatmap's tooltip gets no third line. An info button at the card's top opens a small popover (click, or hover with a mouse; keyboard and screen reader) that says a click
-      on a day opens its Rewind; only where a day can open one. `InfoButton.test.tsx`, `HomePage.test.tsx`, axe in `rewind.spec.ts`.
-- [x] 61d. Decided by the owner on 2026-12-26, after looking at the page: a click on a day in a week or month that isn't over opens that upcoming period's page, which says when it is
-      available; who gets the week, the month or no link stays as in 59. `periods.test.ts`, `HomePage.test.tsx`, `rewind.spec.ts`.
-- [x] 62. Screenshots from made-up data, README, design, usage, CHANGELOG; then the owner looks at the page. Test: `TestDocLinksResolve`.
-**What the reviews of part 2 found** (2026-12-26; `/code-review`, two `bug-reviewer`s; `/security-review` found nothing), each with its failing test first:
+Only `internal/domain/edits`, a pure package that nothing uses yet. The numbers of its slices go on in parts 5 and 6.
 
-- [x] 63a. A press inside the picker, or on the info button's text, keeps it open (Safari's too). `PeriodPicker.test.tsx`, `InfoButton.test.tsx`, `rewind.spec.ts`.
-- [x] 63b. The picker's year buttons and the stepper keep the focus at an end, so Esc still closes the picker. `PeriodPicker.test.tsx`, `RewindHeader.test.tsx`.
-- [x] 63c. Going Back or Forward closes the picker. `PeriodPicker.test.tsx`.
-- [x] 63d. `/rewind` left open follows what the viewer may open. `RewindPage.test.tsx`.
-- [x] 63e. The heatmap leaves keys with a modifier to the browser. `Heatmap.test.tsx`.
-- [x] 63f. A guest without a period with listens isn't told that there are no listens at all. `RewindPage.test.tsx`.
-- [x] 63g. The dates of Bookends and On repeat are never cut. `Milestones.test.tsx`, `rewind.spec.ts`.
-- [x] 63h. Loyal favourites shows as many covers as fit. `Favourites.test.tsx`, `rewind.spec.ts`.
-- [x] 63i. A shortened line has its full text in its `title`. `rewind.spec.ts`.
-- [x] 63j. A click on a bar keeps the focus on the chart. `Breakdown.test.tsx`.
-- [x] 63k. The names of 9 to 12 years don't touch on a phone. `Breakdown.test.tsx`.
-- [x] 63l. Loyal favourites says how many there are, more than ten too: `count` in the API. `TestLoyalFavouritesOfManyEquals`, `Favourites.test.tsx`.
-- [x] 63m. Cards that change places don't come in again. `Collage.test.tsx`, `rewind.spec.ts`.
-- [x] 63n. "over 99%", not "100%", while something else was played. `dates.test.ts`.
-- [x] 63o. A session of listens without a known length is 0 min long, not 1. `dates.test.ts`.
-- [x] 63p. The browser test asks for a period before the first listen that is within the guest's reach. `rewind.spec.ts`.
+It computes the table `entity_edits` from the applied changes, in order. For each kind, scope key and key the table holds the key it leads to, its visibility, its fixed name and its album artist; the rules for
+moved tracks are kept by key too. Ingest (part 5) reads it only when it creates an entity. Apply (part 7) updates the table and changes the rows to match, in one transaction. A rebuild and a restore (part 6)
+compute the table first and then ingest every listen, so no change is replayed row by row.
 
-  The re-review of these fixes (a fresh `bug-reviewer`; nothing critical or major):
+- [ ] 0. ADR-0028 and its digest row: a table computed from the edits replaces "replay the applied changesets in order". Test: `TestDocLinksResolve`.
+- [ ] E1. Payloads: strict JSON, size limit, fuzz. **Done when:** what is written reads back the same, and the fuzz test finds nothing. *In:* `internal/domain/edits`.
+- [ ] E2. The table from names and visibility. **Done when:** table tests. *In:* `internal/domain/edits`.
+- [ ] E3. The table from merges: the stricter visibility wins, the target's name stays. **Done when:** table tests. *In:* `internal/domain/edits`.
+- [ ] E4. The table from album artists. **Done when:** table tests. *In:* `internal/domain/edits`.
+- [ ] E5. The table from moves: a chain is collapsed, A → A dropped, a cycle refused. **Done when:** table tests. *In:* `internal/domain/edits`.
+- [ ] E6. Property: any order of valid edits gives no chain, no cycle, no lost visibility. **Done when:** the property test (`rapid`) holds. *In:* `internal/domain/edits`.
+- [ ] E6a. `/code-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, the PR.
 
-- [x] 63q. Dropped: Chromium was said to lose the stepper's focus at an end; it doesn't, nor does another browser. The test stays. `rewind.spec.ts`.
-- [x] 63r. The info button closes its text with a second press in Safari after a press on the text. `InfoButton.test.tsx`.
-- [x] 63s. Back gives the focus from the picker to the title. `PeriodPicker.test.tsx`.
-- [x] 63t. The dates and figures of the milestones are whole in the smallest card, and the days of Top days. `rewind.spec.ts`.
-- [x] 63u. The browser test of a year before the first listen holds on any date. `rewind.spec.ts`.
-- [x] 63v. No card cuts a figure or its title in a system font wider than ours (found by CI on #147). `fit.test.ts`, `rewind.spec.ts`.
-- [x] 63w. The layout's browser tests, the overview's too, run once more in a wide font that is the same on every machine, and look for anything cut at every width. `cut.spec.ts`,
-  `wide-font.spec.ts`, `home.spec.ts`, `rewind.spec.ts`.
-- [x] 63x. A name with nothing under it is level with its cover again (since 63t). `rewind.spec.ts`.
-- [x] 63. Reviews, fixes, the way back once more, `make docker-test`, `make e2e-browsers`, the PR "M10 Rewind (part 2)" ([#147](https://github.com/tilnp/cassetta/pull/147)), the handoff.
+### Part 4: rebuild
 
-**The owner's answers of 2026-12-26 and where they are:**
+Reuses `FreshDatabase`, `filler` and `derive` (`internal/services/backup`) and `Store.Replace`.
 
-| Answer | Status |
+- [ ] 0. ADR-0017, 0021, 0025 (the running job is named), 0028 (who runs a rebuild), 0029 (key version), `schema.md`, their digest rows: what this part builds. Test: `TestDocLinksResolve`.
+- [ ] 1. `fill` from the live database equals `fill` from its backup. **Done when:** same catalog by natural references. *In:* `backup/fill.go` gets a source interface, new `internal/services/rebuild`.
+- [ ] 2. A setting, sign-out and skipped sync during a rebuild survive. **Done when:** sessions, all settings that aren't derived, runs, jobs and server backups kept; a test fails when a new table isn't classified. *In:* `persistence/sqlite/replace.go` (`carryOver` with a list per use).
+- [ ] 3. Failure, cancel, shutdown and full disk at each step. **Done when:** live database unchanged, no files left. *In:* `rebuild`.
+- [ ] 4. An older key version starts it once; interrupted: again at the next start; failed: not again. **Done when:** the state is stored. *In:* `rebuild`, `cmd/cassetta/main.go`.
+- [ ] 4a. A database with a newer key version: `serve` and `cassetta rebuild` refuse, before migrations and settings. **Done when:** exit 1; the error names both versions; the database is unchanged byte for byte. An older one rebuilds. *In:* `persistence/sqlite/migrate.go`, `cmd/cassetta/main.go`.
+- [ ] 5. `/readyz` is 200 meanwhile; import, sync and restore answer which job runs. **Done when:** `job-running` gets a member `job` from a fixed list; today the lock knows no holder, and the text lists every kind. *In:* `internal/joblock` (whoever takes the lock names itself), `health`, `internal/api/problem.go`.
+- [ ] 6. `cassetta rebuild` refuses while a server runs. **Done when:** exit 1, a clear message, nothing written. *In:* new lock file held by `serve`, `internal/joblock`, `cmd/cassetta/rebuild.go`.
+- [ ] 7. Status and retry, admin only. **Done when:** a guest sees nothing. *In:* OpenAPI, `internal/api`, Settings › Data.
+- [ ] 8. Bench at 1M: time, disk, heap, swap. **Done when:** within the limits in [ADR-0011](adr/0011-staged-edits.md#amendment-2026-12-28-the-owners-decisions-for-m11a). *In:* `internal/bench/rebuild_test.go`.
+- [ ] 9. Reviews; measured numbers and user docs only. **Done when:** PR open. *In:* ADR-0013, `deploy.md`, `architecture.md`, CHANGELOG.
+
+### Part 5: the edit operations, not reachable
+
+Migration `00008_edits.sql`: `changesets`, `changes`, `change_names` (names of joined items, one row each, so no record of a backup passes 64 KiB), `entity_edits`, `track_release_rules` by key,
+`server_backup_edits`, and the derived columns `listens.moved` and `releases.artist_locked`. The tables stay empty until part 7, so a backup without them loses nothing.
+
+- [ ] 0. ADR-0010, 0011, 0012, `schema.md`, their digest rows: what this part builds. Test: `TestDocLinksResolve`.
+- [ ] E7. An artist hidden by an edit loses all listens and returns: still hidden. **Done when:** the test is green and ingest stays above 10,000/s. *In:* `ingest/resolver.go`, `persistence/sqlite`.
+- [ ] E8. Later listens follow a merge, a move and an album artist. **Done when:** the test is green. *In:* `ingest`.
+- [ ] E9. Moved listens change neither title, cover, MBIDs nor compilation flag. **Done when:** the test is green. *In:* `queries/names.sql`, `covers.go`, `cleanup.sql`.
+- [ ] E10. Rename, original name. **Done when:** the test is green. *In:* `internal/services/edits` (new).
+- [ ] E11. Merge tracks; a test fails when a table that names an entity isn't in the merge's one list. **Done when:** the collision tests below pass. *In:* `internal/services/edits`.
+- [ ] E12. Merge albums. **Done when:** the collision tests below pass. *In:* `internal/services/edits`.
+- [ ] E13. Merge artists: their credits. **Done when:** the collision tests below pass. *In:* `internal/services/edits`.
+- [ ] E14. Merge artists: the albums and tracks joined along. **Done when:** the collision tests below pass. *In:* `internal/services/edits`.
+- [ ] E15. Hide, show again, exclude, count again. **Done when:** bit 2 of `excluded` is right, also for credited artists. *In:* `internal/services/edits`.
+- [ ] E16. Set album artist, with and without the same album there. **Done when:** the collision tests below pass. *In:* `internal/services/edits`.
+- [ ] E17. Move a track; an emptied album is deleted. **Done when:** rule kept, no orphan. *In:* `internal/services/edits`.
+- [ ] E18. `cassetta check` on a transaction, new invariants. **Done when:** sees uncommitted rows. *In:* `services/check`, `queries/check.sql`.
+- [ ] E19. Random merges over credits that share artists. **Done when:** never fails on a constraint. *In:* `edits/property_test.go`.
+- [ ] E19a. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make bench`, `make e2e-browsers`, `make docker-test`, the PR.
+
+**Collision tests, both sides holding a row:**
+
+| Operation | Collisions |
 |---|---|
-| The hanging backup test (#143) gets its own small PR | done: #144 |
-| Bars of a month or year that isn't over stay for everyone, marked "so far", all time's running year too | done: 61a; ADR-0034 |
-| Rewind requests wait for each other | accepted: ADR-0033, nothing to build |
-| No third line in the heatmap's tooltip; an info button instead | done: 61c |
-| A dot between a track and its artist, not a comma | done: 61b |
-| Help for the guest-access settings, with the real cards and made-up numbers | done: #148 (below) |
-| A day in a running week or month opens the upcoming period's page | done: 61d; ADR-0034 |
-| Check A: some milestones have no date for guests | intended, no change: the month isn't open to guests, or isn't over (ADR-0034, "Dates"); an idea for later: [#145](https://github.com/tilnp/cassetta/issues/145) |
-| Check B: 2024 has no ± % | intended, no change: the listens begin during 2023 (ADR-0033, "Comparisons") |
-| Check C: what "Overview: calendar periods" does | explained, no change; its text joins the help in the settings; off by default or removed: [#146](https://github.com/tilnp/cassetta/issues/146) |
+| Merge tracks | `track_keys`, `entity_mbids`, `track_release_rules` (target's rule stays), cover rows |
+| Merge albums | `release_keys`, `entity_mbids`, rules that become A → A, cover rows |
+| Merge artists | `artist_keys`, both keys of `credit_artists` (first position's name stays), scopes of `track_keys` and `release_keys` with joins |
+| Album artist | `release_keys` under the new artist |
+| Move | the rule's key, chain, cycle |
+| All | hidden or excluded with shown, renamed with renamed |
 
-### After part 2: help in the settings (its own small PR)
+### Part 6: backup, restore and rebuild with edits
 
-Decided by the owner on 2026-12-26. A help button beside a guest-access setting opens a modal that explains it, with the real cards filled with made-up numbers as the example (no image files). "Single
-days": top days and plays per day. "Listening habits": clock and weekdays. "Activity heatmap": a small heatmap. "Show more (top 25)" and "Overview: calendar periods": text only. Branch `feat/settings-help`:
+The backup format takes the applied changes, the queue and a note on each listen that is hidden or excluded: version 4 if part 2 isn't released yet, else 5.
 
-- [x] H1. These slices, and the ideas for after iteration 3 (below) with what is decided about Connect. Test: `TestDocLinksResolve`.
-- [x] H2. The help button and its icon. `HelpButton.test.tsx`: its name, mouse and keyboard, Esc and Close, the focus goes back, a form around it isn't submitted.
-- [x] H3. A checkbox with a help button keeps its name and its description. `form.test.tsx`.
-- [x] H4. The heatmap's tooltip shows in a modal too, not behind it. `Heatmap.test.tsx`.
-- [x] H5. "Single days" and "Listening habits", with Rewind's cards. `GuestAccessCard.test.tsx`: the cards, "Example with made-up numbers", unsaved choices stay.
-- [x] H6. "Activity heatmap", "Show more (top 25)" and "Overview: calendar periods". Same test file; the groups keep their names.
-- [x] H7. `settings-help.spec.ts`: axe in light and dark, desktop and phone; keyboard only; the tooltip over the modal; nothing cut, in the wide font too. It found the line under
-      the heatmap running into the days in a wide font at 320 px: the legend now goes under it there.
-- [x] H8. Design, usage, CHANGELOG, the screenshot of the guest access. Test: `TestDocLinksResolve`.
-- [x] H8a. Found by `/code-review`: the heatmap's card grew after its skeleton where the legend goes under the streak. `home.spec.ts` at 320 px, and with a long streak up to
-      400 px. And an open help closed when the settings arrived: no help until they are there. `GuestAccessCard.test.tsx`.
-- [x] H9. `/code-review`, fixes, `make docker-test`, `make e2e-browsers`, the PR ([#148](https://github.com/tilnp/cassetta/pull/148)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
+- [ ] 0. ADR-0017, 0019, their digest rows: what this part builds. Test: `TestDocLinksResolve`.
+- [ ] E20. Backup, restore and rebuild with edits and a queue; formats 1 to 3. **Done when:** the same names, visibility and rules. *In:* `backupfile`, `backup`, `rebuild`.
+- [ ] E20a. An edit queued, and one canceled, during a rebuild is still so after it. **Done when:** the queue comes from the live database, with its keys made again under the new rules; the applied edits come from the rebuilt one, with the admin's decisions. After a restore the backup's queue is there. *In:* `replace.go` (`carryOver`).
+- [ ] E21. Incremental equals rebuilt after random ingests, syncs, re-mapped listens, vanished listens and edits. **Done when:** catalog, keys, covers, statistics and Rewind equal. *In:* `ingest/property_test.go` extended.
+- [ ] E22. A rebuild **and a restore** that would show something hidden or excluded stop before the swap; also when a name is split into artists differently. **Done when:** one check for both, listen by listen; the tests store keys and backups as an older version made them. *In:* `internal/services/visibility` (new), `rebuild`, `backup/restore.go`, `backupfile`.
+- [ ] E22a. Keep, show, cancel a restore; a stop while waiting. **Done when:** after "Keep" the check finds nothing; the old data stays until then. *In:* `internal/services/visibility` (new), `rebuild`, `backup/restore.go`, `backupfile`.
+- [ ] E22b. An applied edit that no longer fits, after a rebuild and a restore. **Done when:** listed and marked, never dropped. *In:* `internal/services/visibility` (new), `rebuild`, `backup/restore.go`, `backupfile`.
+- [ ] E22c. API: read what waits, decide; a guest gets 401. **Done when:** at most 1,000 names with the full count; what isn't named individually is kept hidden. *In:* OpenAPI, `internal/api`.
+- [ ] E22d. View in Settings › Data beside the rebuild's status: items, choices, edits that no longer fit, "imports and syncs are stopped until you decide". **Done when:** every view state; Playwright and axe. *In:* `web/src/features/backup`, `SyncCard.tsx`, `ImportSection.tsx`.
+- [ ] E23. Bench: each operation. **Done when:** within the limits in [ADR-0011](adr/0011-staged-edits.md#amendment-2026-12-28-the-owners-decisions-for-m11a). *In:* `internal/bench/edits_test.go`.
+- [ ] E24. Reviews; measured numbers and user docs only. **Done when:** PR open. *In:* ADR-0013, `architecture.md`, CHANGELOG.
 
-### Cards on Rewind (its own PR)
+**API:** `GET`/`POST /api/visibility-decision`, for the rebuild and the restore alike. It touches no edit operation, so those stay unreachable.
 
-Planned and approved by the owner on 2026-12-27: the admin chooses which cards Rewind has, for everyone; guest access applies on top, unchanged. The decisions are in
-[ADR-0033](adr/0033-rewind-computation.md#amendment-2026-12-27-the-admin-chooses-the-cards) and [ADR-0034](adr/0034-rewind-for-guests.md#amendment-2026-12-27-the-admin-chooses-the-cards).
-If something doesn't match the plan, stop and ask. Branch `feat/rewind-cards`:
+### Part 7: queue, trial run, Apply, API
 
-- [x] C1. The release rule: when an rc is required. `docs/releasing.md`, ADR-0032. Test: `TestDocLinksResolve`.
-- [x] C2. These slices, the ADRs, the digest, `schema.md`. Same test.
+- [ ] 0. ADR-0011 (trial, Apply, the 30 minutes), 0013, 0025, their digest rows: what this part builds. Test: `TestDocLinksResolve`.
+- [ ] 1. Queue an edit: checked, stored by natural reference, one queue, a fixed maximum. **Done when:** survives a restart; catalog unchanged. *In:* `services/edits/queue.go`.
+- [ ] 2. Which edits need which; an edit that would now hit another item is marked. **Done when:** table tests. *In:* `domain/edits`, `queue.go`.
+- [ ] 3. Cancel one, all; one that others need names them. **Done when:** nothing canceled silently. *In:* `queue.go`.
+- [ ] 4. After a sync, import or Apply the queue is checked again. **Done when:** marked, not dropped. *In:* `queue.go`.
+- [ ] 5. After a trial, a canceled one and one past 15 s the database is unchanged, `db_generation` included. **Done when:** compared table by table. *In:* `persistence/sqlite/trial.go`.
+- [ ] 6. Pages read the old data during a trial; a sign-in during the longest one succeeds; a second trial is refused; closing cancels. **Done when:** the test is green. *In:* `services/edits/preview.go`.
+- [ ] 6a. A trial while an import, a sync, a restore, a timezone change or a rebuild runs. **Done when:** 409 `job-running` at once with `job` (part 4, slice 5), the job goes on undisturbed; queuing still works. *In:* `services/edits/preview.go`.
+- [ ] 7. Numbers: joined artists, albums, tracks; names; shown items that go, with plays; dropped renames. **Done when:** equal to what Apply then does (property test). *In:* `services/edits/preview.go`.
+- [ ] 8. 30 minutes: within, after, clock set back, deleted, damaged, import, restore, rebuild, full sync, normal sync. **Done when:** fake clock; the API gives the text's facts, with what a restore undoes by kind (only `edits` today). *In:* `services/edits/wayback.go`.
+- [ ] 9. Backup due or chosen fails: nothing applied. **Done when:** the test is green. *In:* `services/edits/apply.go`.
+- [ ] 10. Apply one, all; one that needs another; one that no longer fits blocks all. **Done when:** 409 names the edits; all or nothing. *In:* `services/edits/apply.go`.
+- [ ] 11. The queue changed since the warning. **Done when:** 409, nothing applied. *In:* `services/edits/apply.go`.
+- [ ] 12. Stop and kill at each step of Apply. **Done when:** what is left is what the table of steps in [ADR-0011](adr/0011-staged-edits.md#amendment-2026-12-28-the-owners-decisions-for-m11a) says. *In:* `services/edits/apply.go`, `cmd/cassetta`.
+- [ ] 13. Names, covers, cache and Rewind after Apply; warm-up after the lock is released. **Done when:** the test is green. *In:* `services/edits/apply.go`, `cmd/cassetta`.
+- [ ] 14. Edits applied after each automatic backup, also after a restore. **Done when:** listed. *In:* `server_backup_edits`, backup page.
+- [ ] 14a. The restore warning says that the backup's queue replaces the current one, with the number of edits waiting. **Done when:** only here, since nothing can be queued before this PR. *In:* `web/src/features/backup/RestoreSection.tsx`.
+- [ ] 15. Applied changes, hidden, excluded and merged items for M11b. **Done when:** paged, admin only. *In:* `services/edits/list.go`.
+- [ ] 16. OpenAPI, handlers, problem types. **Done when:** guard tests; every operation refuses a guest. *In:* `openapi.yaml`, `internal/api`, `docs/api/problems.md`.
+- [ ] 17. Guests: after hide, exclude and each kind of merge, no name, count or cover of it anywhere. **Done when:** overview, Rewind, covers. *In:* `internal/services` first, one test in `internal/api`.
+- [ ] 18. Bench: trial and Apply (small, largest artist, 50 edits), rollback. **Done when:** numbers in ADR-0011 and 0013. *In:* `internal/bench/apply_test.go`.
+- [ ] 19. Reviews, handoff on #34; measured numbers and user docs only. **Done when:** PR open. *In:* ADR-0011 and 0013 (numbers), `architecture.md`, `usage.md`, CHANGELOG.
 
-**Server**
-
-- [x] C3. One definition of the cards and the periods each appears on, which Rewind uses. `TestCardsOnTheirPeriods`, `TestCardsAreTheAPIs`.
-- [x] C4. One function for what keeps a card, or a part of it, from guests. `TestGate`; the guest tests there are stay unchanged.
-- [x] C4a. The way back, early: the published 0.4.0 on a database with `rewind_cards` in it (2026-12-27): it starts, Rewind is the same for the admin and a guest, saving the
-  guest access works, a backup works without the setting, `cassetta check` finds nothing, and the setting is unchanged.
-- [x] C5. Reading the list of cards that are off. `TestParseSwitchedOff`: unknown ones ignored; null, an object, numbers refused.
-- [x] C6. The setting `rewind_cards`, its seed, backup format 3. `TestRestoreVersion2`, `TestEverySettingIsDecided`; a list with an unknown card is backed up.
-- [x] C7. Rewind leaves the cards out. `TestSwitchedOffCards`: each one, admin and guest, the rest identical; `TestSwitchingComputesNothing`; a damaged setting is a generic 500.
-- [x] C8. `GET /api/settings` and `PUT /api/settings/rewind-cards`. API tests: 400 (unknown, repeated, `main`, a missing or null `off`), 401, CSRF, 503, no value in the body or the log.
-
-**Web**
-
-- [x] C9. The layout check over many sets of cards, at every column count the page uses. `pack.test.ts`.
-- [x] C10. Settings › Rewind: groups, checkboxes, Save. `RewindCardsCard.test.tsx`, `SettingsPage.test.tsx`; the cached Rewinds are gone after saving.
-- [x] C11. The periods of each card as tags. Same test file.
-- [x] C12. What guests get of each card, with a link where a guest switch hides something. Same test file.
-- [x] C13. Guest access: a note under "Listening habits" while both of its cards are off. `GuestAccessCard.test.tsx`.
-- [x] C14. In the browser: off for the admin and a guest on the next load (`rewind-cards.spec.ts`, a project of its own); axe, nothing cut, skeleton and index; Rewind with very few cards. Then first screenshots.
-
-**Examples**
-
-- [x] C15. A help button per card; the four examples of the guest access shared. `cardExamples.test.tsx`: nothing is rendered before a help is opened.
-- [x] C16. The other 19 cards' examples. Same test file: the card with the row's name, no request, no id twice. The bundle grew by 2.3 kB, gzipped (limit: about 20 kB).
-- [x] C17. `rewind-settings.spec.ts`: click, tap, keyboard; axe in light and dark, desktop and phone; nothing cut; no request.
-
-**Finish**
-
-- [x] C18. Design, usage, architecture, CHANGELOG. Test: `TestDocLinksResolve`.
-- [x] C19. The way back to 0.4 in full, with the published image, in both directions (2026-12-27): all checks passed (ADR-0029, `deploy.md`, CHANGELOG).
-- [x] C20. `/code-review`, `/security-review`, `bug-reviewer`; fixes. A second `bug-reviewer`, as one fix concerned what guests see. Result in [#33](https://github.com/tilnp/cassetta/issues/33); left: [#155](https://github.com/tilnp/cassetta/issues/155).
-- [x] C20a. What Settings says guests get of "On repeat" (owner, 2026-12-27): "the week only if guests may open it", never less than they see. Tests: `TestOnRepeatAsTheSettingsSayIt`,
-  `TestNoExactDayWithoutSingleDays`.
-- [x] C21. `make check`, `make docker-test`, `make e2e-browsers`, screenshots; the owner's OK (2026-12-27). Left: [#156](https://github.com/tilnp/cassetta/issues/156), a test of the overview that failed once.
-- [x] C22. The PR ([#157](https://github.com/tilnp/cassetta/pull/157)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
-
-### The running week or month, and the Cover wall first (its own PR)
-
-Planned and approved by the owner on 2026-12-27: guests read the week or month that is still running ([ADR-0034](adr/0034-rewind-for-guests.md#amendment-2026-12-27-the-week-or-month-that-is-still-running)),
-and the Cover wall comes before Top artists. Branch `feat/rewind-running-month`:
-
-- [x] D1. These slices, the ADR, the digest, `SECURITY.md`. Test: `TestDocLinksResolve`.
-- [x] D2. The rule in `date.go`. `TestDatePrecision`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestDateOfWeek`, `TestGuestsReadTheRunningPeriod`.
-- [x] D3. `RewindDate` in the spec, CHANGELOG.
-- [x] D4. The Cover wall first in the API's list of cards. `TestSpecRewindCardsAreTheDomains`, `TestSetRewindCardsThroughTheAPI`.
-- [x] D5. The Cover wall first on Rewind, in its loading layout (now the first five of `CARDS`) and in Settings. `pack.test.ts`, `RewindCardsCard.test.tsx`, `skeleton.spec.ts`; CHANGELOG.
-- [x] D6. The README's two pictures of Rewind.
-- [x] D6a. The rule after the first reviews (owner, 2026-12-27): the running week where weeks are open, else the running month where months are. The ADR first, then `date.go`:
-  `TestDateInTheRunningWeek`, `TestDateIsNeverFinerThanWhatIsOpen`, `TestExactDaysOfTheRunningWeek`, `TestGuestsReadTheRunningPeriod`.
-- [x] D6b. What Settings says of "On repeat", the help of "Single days", the spec, `usage.md`. `TestOnRepeatAsTheSettingsSayIt`, `RewindCardsCard.test.tsx`, `GuestAccessCard.test.tsx`.
-- [x] D7. `/code-review`, `/security-review`, `bug-reviewer` before and after D6a; fixes. Result in [#33](https://github.com/tilnp/cassetta/issues/33).
-- [x] D8. `make docker-test`, `make e2e-browsers`, the PR ([#158](https://github.com/tilnp/cassetta/pull/158)), the handoff on [#33](https://github.com/tilnp/cassetta/issues/33).
+**API:** `GET`/`POST`/`DELETE /api/edits`, `DELETE /api/edits/{id}`, `POST /api/edits/preview`, `POST`/`GET /api/edits/apply`, `GET /api/edits/applied`,
+`GET /api/edits/in-force`. All admin only, with the CSRF header on every change.
 
 ## Iterations 2 and 3
 
@@ -339,10 +306,11 @@ and the tests already known.
 1. M12 cover art proxy (done, PR #129): [#31](https://github.com/tilnp/cassetta/issues/31)
 2. M9 backup export and restore (done, PR #137): [#32](https://github.com/tilnp/cassetta/issues/32)
 3. M10 Rewind, in two parts (done, PRs #141 and #147): [#33](https://github.com/tilnp/cassetta/issues/33)
-4. M11a changes engine, edit operations, Apply, rebuild (backend): [#34](https://github.com/tilnp/cassetta/issues/34)
+4. M11a edits, Apply, rebuild (backend) and backups on the server, in seven parts (above): [#34](https://github.com/tilnp/cassetta/issues/34)
 5. Search, the editing UI's entity picker: [#35](https://github.com/tilnp/cassetta/issues/35)
 6. M11b editing UI and admin panel: [#36](https://github.com/tilnp/cassetta/issues/36)
-7. **First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`** (added by the owner, 2026-12-27): on its first start Cassetta prints a one-time setup code in its log; whoever enters it creates the admin password,
+7. The admin's own cover, one PR after M11b (owner, 2026-12-28): [#166](https://github.com/tilnp/cassetta/issues/166)
+8. **First-run setup without `CASSETTA_ADMIN_PASSWORD_HASH`** (added by the owner, 2026-12-27): on its first start Cassetta prints a one-time setup code in its log; whoever enters it creates the admin password,
    which proves the server is theirs. The environment variable stays as an option. Needs a security review and a change to [ADR-0015](adr/0015-auth-and-roles.md):
    [#154](https://github.com/tilnp/cassetta/issues/154)
 
@@ -368,7 +336,7 @@ and the tests already known.
 2. **Reset Cassetta from the web app:** replaces all data with an empty database and leads to the setup page, for example to change the ListenBrainz user without the idea of
    switching while keeping the data ([#47](https://github.com/tilnp/cassetta/issues/47)). It reuses the restore's machinery ([ADR-0019](adr/0019-backup-format.md)): the swap, the safety copy, the new cover key. Admin only,
    with CSRF protection, a typed confirmation ("reset") and a prompt to download a backup first. Until then there is [the manual way](deploy.md#starting-over-with-an-empty-database).
-   Depends on the first-run setup code (iteration 2, point 7): only once the admin password is stored in the database (not in `CASSETTA_ADMIN_PASSWORD_HASH`) can a reset also clear it, so the next start
+   Depends on the first-run setup code (iteration 2, point 8): only once the admin password is stored in the database (not in `CASSETTA_ADMIN_PASSWORD_HASH`) can a reset also clear it, so the next start
    asks for a new setup code. With the environment variable, a reset keeps the password.
 3. **Changing the ListenBrainz user,** the current data kept or deleted: [#47](https://github.com/tilnp/cassetta/issues/47)
 4. **Detail pages** (M13) for artists, albums and tracks: [#46](https://github.com/tilnp/cassetta/issues/46)

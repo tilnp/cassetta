@@ -1,6 +1,7 @@
 # 0022. Cover art
 
-- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-design-for-m12))
+- **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-design-for-m12)) and
+  2026-12-28 (see [Amendment](#amendment-2026-12-28-the-admins-own-cover-is-planned-by-itself))
 - **Date:** 2026-12-04
 
 ## Context
@@ -27,7 +28,7 @@ vector.
 ## Amendment (2026-12-25): the design for M12
 
 Owner decisions at the start of M12. They replace the decision above where they say otherwise: there is no `image_cache`
-table, the client's request carries a signature, and the admin's own choice of a cover moves to M11.
+table, the client's request carries a signature, and the admin's own choice of a cover isn't part of it.
 
 **Where covers come from.** Only the Cover Art Archive, and only for the release ListenBrainz names in a listen's
 `caa_release_mbid`. Cassetta looks nothing up itself. Browsers get covers only from Cassetta, so the app's CSP stays as it is.
@@ -97,5 +98,9 @@ server errors. Only a shutdown answers 503.
 - What is printed on a visible cover can name a hidden artist (ADR-0012).
 - When the archive replaces the picture of the same release, Cassetta doesn't notice until the file is evicted or deleted.
 
-**Moved to M11:** the admin's own choice of a cover, with the `images` table. It needs natural references (ADR-0028) and the
-edit tray (ADR-0011).
+**Not part of M12:** the admin's own choice of a cover (see the [amendment of 2026-12-28](#amendment-2026-12-28-the-admins-own-cover-is-planned-by-itself)).
+
+## Amendment (2026-12-28): the admin's own cover is planned by itself
+
+Owner decision. The admin's own cover is one PR after M11b ([#166](https://github.com/tilnp/cassetta/issues/166)), not part of M11a or M11b. It is an image the admin uploads, not another release's cover, so the `images` table with an MBID, planned until now, isn't built. It is
+saved at once and doesn't go through the queue of edits (ADR-0011), because it changes no statistics. Where it is stored is decided with its own plan. Nothing in M11a may rule it out.

@@ -124,7 +124,7 @@ count never reveals a hidden entity (ADR-0012). Results are cached in memory (at
 32 MiB together, least recently used dropped) under the `db_generation` read from the database on every request, so any stats-changing write, a CLI
 rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached.
 Requests for one result at the same time share its read; each gets at most 55 s, and a 503 at once at a shutdown. An import or sync that changed listens, a
-restore, a timezone change and a start end by warming the all-time totals (`WarmTotals`) and Rewind (Apply joins in M11). Before setup every statistic is empty.
+restore, a timezone change and a start end by warming the all-time totals (`WarmTotals`) and Rewind (Apply joins in M11a). Before setup every statistic is empty.
 
 **Rewind** (`services/rewind`, ADR-0033, ADR-0034): `domain/rewind` has what needs no database: the periods and their addresses, what a period is
 compared with, which ones a guest may open, the one function every date passes through, and two scans over the listens in the order they were heard.
@@ -143,9 +143,8 @@ signature, the entity's current cover, what the caller may see, the stored file,
 and pauses when the archive asks for it. Files live in `<data dir>/cache/art` through an `os.Root`; bytes are checked to be a
 JPEG when they arrive, and a stored file again the first time it is served after a start or a change. A middleware puts the stricter headers on everything under `/api/art/`.
 
-**Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a
-`VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural
-references so `cassetta rebuild` can replay them (ADR-0028).
+**Edits** (M11a, not built yet): queued on the server, tried out in a transaction that is rolled back, and applied in one transaction, with a backup on the
+server as the way back (ADR-0011). They hold natural references, so that they survive a rebuild (ADR-0028).
 
 ## Middleware
 
@@ -274,7 +273,7 @@ connection, which never goes into a log (ADR-0020).
   which waits at most 1 s and only logs a failure. The queued sign-in's 10 s wait for a verification slot uses it too
   (ADR-0015).
 - `/data` (volume): `cassetta.db` (+ WAL; one writer connection with `BEGIN IMMEDIATE`, a query-only read pool of
-  8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
+  8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `tmp/` (uploads), `cache/art/`.
   SQLite's own temp files for large sorts go there too (`SQLITE_TMPDIR=/data` in the image, ADR-0018).
 - Migrations: goose SQL files embedded from `internal/persistence/sqlite/migrations` (`00001_init.sql` creates the
   iteration-1 schema),

@@ -214,6 +214,21 @@ computation took 3.5 s instead of 2.1 s.
 
 30 s is how long a sign-out or a saved setting waits for the writer (ADR-0015).
 
+## Before M11a (2026-12-28)
+
+Measured with throwaway code before building, on the development machine at 1M listens, to see whether the plan holds. The edits are in
+[ADR-0011](0011-staged-edits.md#amendment-2026-12-28-the-owners-decisions-for-m11a).
+
+| At 1M listens | Measured | Limit |
+|---|---|---|
+| a backup, 90 MB as a zip | 13.3 s | |
+| reading it back, counts and checksums | 3.2 s | 30 s, the backup included |
+| a rebuild; a restore stands in for it, which does the same and reads the zip besides | 2 min 10 s | 5 min |
+| of it, the swap: how long the writer is held | 1.4 s | 30 s |
+| peak Go heap, a backup / a restore / the edits | 4 / 6 / 2 MiB | 64 MiB |
+
+`make bench` measures them again once they are built.
+
 ## Consequences
 
 - Stats are always consistent with edits; the cache is invalidated by every stats-changing write (generation bump),

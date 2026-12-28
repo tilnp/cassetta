@@ -1,7 +1,8 @@
 # 0028. Edits survive rebuilds
 
 - **Status:** Accepted (the rebuild command lands with the changes engine, M11); amended 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-cover-art) and [Amendment](#amendment-2026-12-25-a-restore-derives-the-catalog-again))
+  [Amendment](#amendment-2026-12-25-cover-art) and [Amendment](#amendment-2026-12-25-a-restore-derives-the-catalog-again));
+  the admin's own cover taken out 2026-12-28 (ADR-0022)
 - **Date:** 2026-12-04
 
 ## Context
@@ -19,11 +20,10 @@ at rows that no longer exist after a rebuild.
 - `keys.Version` is stored as `settings.key_version`.
 - Every change payload records **natural references**: entity kind, scope artist key, key under its version, and the
   raw spellings involved at apply time. Ids are only a cache. The same holds for every other table that points at
-  entities, with one `*_ref` JSON column per referenced entity: `entity_ref` for art overrides (`images`) and home
-  pins, `a_ref` / `b_ref` for suggestion dismissals, `track_ref` / `from_release_ref` / `to_release_ref` for track
+  entities, with one `*_ref` JSON column per referenced entity: `entity_ref` for home pins, `a_ref` / `b_ref` for suggestion dismissals, `track_ref` / `from_release_ref` / `to_release_ref` for track
   release rules.
 - **Rebuild** (`cassetta rebuild`): re-ingest all raw listens into fresh tables with the current key version, replay
-  the applied changesets in order (re-resolving refs through their raw spellings), re-attach art, pins, dismissals
+  the applied changesets in order (re-resolving refs through their raw spellings), re-attach pins, dismissals
   and track release rules by their refs (rules are upserted by their key, so a replayed "move track to release"
   and the re-attach can't duplicate one), run the invariant checks, then swap atomically. A ref that no longer
   resolves is reported, not guessed. Rebuild takes the global job lock (ADR-0017), runs `ANALYZE` (ADR-0003) and
@@ -44,8 +44,8 @@ at rows that no longer exist after a rebuild.
 
 Owner decisions at the start of M12 (ADR-0022). Which cover belongs to an album, a track or an artist is derived from the listens. A
 rebuild recomputes it and makes a new key for the cover addresses, so an address from before the rebuild can't show another
-entity's cover. Incremental equals rebuilt holds for the cover tables too. The admin's own choice of a cover (`images`, with its
-`entity_ref`) comes with M11.
+entity's cover. Incremental equals rebuilt holds for the cover tables too. The admin's own cover ([#166](https://github.com/tilnp/cassetta/issues/166)) has to survive a
+rebuild as well; how is decided with its own plan.
 
 ## Amendment (2026-12-25): a restore derives the catalog again
 
