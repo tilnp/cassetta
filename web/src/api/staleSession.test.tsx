@@ -115,6 +115,71 @@ describe("a 401 while the session is good", () => {
     expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
     expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
   });
+
+  // Two requests are refused at once, after a background check that had failed: the first 401's check is replaced by the
+  // second's, so what it leaves behind, the older check's error, says nothing.
+  it("keeps the page when a check had failed before two 401s", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/guest-access");
+    const heatmap = () => screen.getByRole("checkbox", { name: "Activity heatmap" });
+    await waitFor(() => {
+      expect(heatmap()).toBeEnabled(); // the skeleton's is disabled
+    });
+    await userEvent.click(heatmap());
+    server.use(http.get("/api/session", () => problem(500)));
+    await act(() => client.refetchQueries({ queryKey: sessionKey }));
+    expect(client.getQueryState(sessionKey)?.status).toBe("error");
+    let checks = 0;
+    useSession("admin");
+    server.use(
+      http.get("/api/session", () => {
+        checks++;
+        return checks === 1 ? new Promise<never>(() => undefined) : undefined; // else the handler before answers
+      }),
+    );
+    await act(async () => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+      await waitFor(() => {
+        expect(checks).toBe(1);
+      });
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    expect(heatmap()).not.toBeChecked();
+  });
+
+  it("asks again for what was refused, once", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    let asked = 0;
+    let refuse = 1;
+    server.use(
+      http.get("/api/settings", () => {
+        asked++;
+        return asked <= refuse ? problem(401) : undefined; // else the handler before answers
+      }),
+    );
+    const { unmount } = renderAt("/settings/guest-access");
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toBeEnabled();
+    });
+    expect(asked).toBe(2);
+    unmount();
+
+    // A server that goes on refusing isn't asked for ever.
+    asked = 0;
+    refuse = Infinity;
+    renderAt("/settings/guest-access");
+    await waitFor(() => {
+      expect(asked).toBe(2);
+    });
+    await act(() => new Promise((r) => setTimeout(r, 100)));
+    expect(asked).toBe(2);
+  });
 });
 
 // The session is asked for again in the background: a check that fails says nothing about the session, so it must not
@@ -341,6 +406,31 @@ it.each(["/setup", "/settings/account"])(
     }
   },
 );
+
+it("doesn't send the admin's requests as a guest's when a check finds the end", async () => {
+  useSession("admin");
+  useSetup(true);
+  let asked = 0;
+  useSettings();
+  server.events.on("request:start", ({ request }) => {
+    if (new URL(request.url).pathname === "/api/settings") asked++;
+  });
+  try {
+    const { client } = renderAt("/settings/guest-access");
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toBeEnabled();
+    });
+    const before = asked;
+    useSession("guest");
+    // Not in act, which would hold the page's rendering back until the refetch has been sent.
+    void client.refetchQueries({ queryKey: sessionKey });
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(asked).toBe(before);
+  } finally {
+    server.events.removeAllListeners();
+  }
+});
 
 // A check still running when the role changes was answered for the old role.
 describe("a session check answered late", () => {

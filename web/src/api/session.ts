@@ -4,6 +4,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type Query,
   type QueryClient,
 } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -28,7 +29,10 @@ function useSessionOptions() {
       const session = await call(api.GET("/api/session"));
       if (signal.aborted) return session; // canceled by switchRole or recheck: the answer no longer counts
       const unknown = !before && (client.getQueryState(sessionKey)?.errorUpdateCount ?? 0) > 0; // a check failed first
-      if (unknown || (before && before.role !== session.role)) dropAnswers(client);
+      if (unknown || (before && before.role !== session.role)) {
+        client.setQueryData(sessionKey, session); // the views learn of the role before they ask again
+        dropAnswers(client);
+      }
       if (before?.role === "admin" && session.role === "guest" && !told.has(client))
         tellTabs(client, "ended");
       return session;
@@ -89,28 +93,53 @@ export function switchRole(client: QueryClient, session: Schemas["Session"]) {
 const isAdmin = (client: QueryClient) =>
   client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin";
 
-// recheck asks the server for the session anew. A check still running was asked for before, so its answer no longer counts.
+// refused has the clients with a 401 that no check has been answered after, told those whose check another tab's notice has
+// caused, latest each client's newest recheck.
+const refused = new WeakSet<QueryClient>();
+const told = new WeakSet<QueryClient>();
+const latest = new WeakMap<QueryClient, symbol>();
+
+// recheck asks the server for the session anew. A check still running was asked for before, so its answer no longer counts,
+// and only the newest recheck decides what follows.
 async function recheck(client: QueryClient) {
+  const own = Symbol();
+  latest.set(client, own);
   await client.cancelQueries({ queryKey: sessionKey });
   await client.refetchQueries({ queryKey: sessionKey });
+  if (latest.get(client) !== own) return;
+  told.delete(client);
+  if (!refused.delete(client) || !isAdmin(client)) return;
+  if (client.getQueryState(sessionKey)?.status === "error") switchRole(client, { role: "guest" });
+  else askAgain(client);
 }
+
+// askedAgain has the queries that askAgain has asked for, each with the number of answers it had had by then.
+const askedAgain = new WeakMap<Query, number>();
+
+// askAgain asks again for what the page shows and an older session was refused, once the server has said that this one is
+// good: nothing else would. Once only until there is an answer, so that a server that goes on refusing isn't asked for ever.
+function askAgain(client: QueryClient) {
+  const again = client.getQueryCache().findAll({
+    type: "active",
+    predicate: (q) => is401(q.state.error) && askedAgain.get(q) !== q.state.dataUpdateCount,
+  });
+  for (const q of again) askedAgain.set(q, q.state.dataUpdateCount);
+  void client.refetchQueries({ type: "active", predicate: (q) => again.includes(q) });
+}
+
+const is401 = (error: unknown) => error instanceof ApiError && error.status === 401;
 
 // endSessionOn401: a 401 from any request means that the session it was sent with has ended on the server (idle timeout, a
 // password change, a sign-out elsewhere). A newer sign-in in another tab may have replaced that one, so the server is asked:
 // when the session has ended, the role becomes guest, the app shows the guest view and the sign-in page instead of a stale
 // admin view, and every other cached answer (charts with hidden artists, the viewer's kinds) is dropped. So it is when the
-// server can't be asked. The query client calls it for every query and mutation; a request outside them (the upload)
+// server can't be asked. When the session is good, what was refused is asked for again. The query client calls it for every query and mutation; a request outside them (the upload)
 // calls it itself.
 export function endSessionOn401(client: QueryClient, error: unknown) {
-  if (!(error instanceof ApiError) || error.status !== 401 || !isAdmin(client)) return;
-  void recheck(client).then(() => {
-    if (isAdmin(client) && client.getQueryState(sessionKey)?.status === "error")
-      switchRole(client, { role: "guest" });
-  });
+  if (!is401(error) || !isAdmin(client)) return;
+  refused.add(client);
+  void recheck(client);
 }
-
-// told has the clients whose session check another tab's notice has caused.
-const told = new WeakSet<QueryClient>();
 
 // heed is what a tab does when another one of this browser has signed in or out, or found its session ended. It always asks
 // the server, since a notice may be older than another tab's sign-in, and doesn't wait for the answer to drop what may no
@@ -129,7 +158,7 @@ function heed(client: QueryClient, notice: Notice) {
     dropAnswers(client);
   }
   told.add(client);
-  void recheck(client).finally(() => told.delete(client));
+  void recheck(client);
 }
 
 // useFollowTabs heeds what the browser's other tabs say about the session. The layout uses it, so it works on every page.
@@ -168,7 +197,7 @@ export function useLogout() {
     onSuccess: signedOut,
     // Nothing is left to sign out of, so there is nothing to ask the server first.
     onError: (error) => {
-      if (error instanceof ApiError && error.status === 401) signedOut();
+      if (is401(error)) signedOut();
     },
   });
 }
