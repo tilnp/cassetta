@@ -490,6 +490,32 @@ describe("a notice in the less usual states", () => {
     },
   );
 
+  // The check replaced by the notice's comes back with what was there before it: here an older check's error.
+  it("keeps an admin's page when a notice replaces a 401's check, after one that had failed", async () => {
+    useAdminAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    server.use(http.get("/api/session", () => HttpResponse.json({ status: 500 }, { status: 500 })));
+    await act(() => client.refetchQueries({ queryKey: sessionKey }));
+    expect(client.getQueryState(sessionKey)?.status).toBe("error");
+    const answers = slowFirstCheck();
+    act(() => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+    });
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    tell("signed-in");
+    await waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    await act(async () => {
+      answers[1]?.("admin");
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+  });
+
   it("doesn't tell the others of an end that two of them have told it of", async () => {
     useAdminAnswers();
     const { client } = renderAt("/");

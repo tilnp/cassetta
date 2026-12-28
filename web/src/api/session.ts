@@ -4,7 +4,6 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
-  type Query,
   type QueryClient,
 } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -94,7 +93,7 @@ const isAdmin = (client: QueryClient) =>
   client.getQueryData<Schemas["Session"]>(sessionKey)?.role === "admin";
 
 // refused has the clients with a 401 that no check has been answered after, told those whose check another tab's notice has
-// caused, latest each client's newest recheck.
+// caused, latest each client's newest recheck while it runs.
 const refused = new WeakSet<QueryClient>();
 const told = new WeakSet<QueryClient>();
 const latest = new WeakMap<QueryClient, symbol>();
@@ -107,23 +106,29 @@ async function recheck(client: QueryClient) {
   await client.cancelQueries({ queryKey: sessionKey });
   await client.refetchQueries({ queryKey: sessionKey });
   if (latest.get(client) !== own) return;
+  latest.delete(client);
   told.delete(client);
   if (!refused.delete(client) || !isAdmin(client)) return;
   if (client.getQueryState(sessionKey)?.status === "error") switchRole(client, { role: "guest" });
   else askAgain(client);
 }
 
-// askedAgain has the queries that askAgain has asked for, each with the number of answers it had had by then.
-const askedAgain = new WeakMap<Query, number>();
+// askedAgain has the queries that askAgain has asked for and that haven't been answered since.
+const askedAgain = new WeakSet<object>();
+
+// answered notes that a query has an answer. The query client calls it for every one.
+export function answered(query: object) {
+  askedAgain.delete(query);
+}
 
 // askAgain asks again for what the page shows and an older session was refused, once the server has said that this one is
 // good: nothing else would. Once only until there is an answer, so that a server that goes on refusing isn't asked for ever.
 function askAgain(client: QueryClient) {
   const again = client.getQueryCache().findAll({
     type: "active",
-    predicate: (q) => is401(q.state.error) && askedAgain.get(q) !== q.state.dataUpdateCount,
+    predicate: (q) => is401(q.state.error) && !askedAgain.has(q),
   });
-  for (const q of again) askedAgain.set(q, q.state.dataUpdateCount);
+  for (const q of again) askedAgain.add(q);
   void client.refetchQueries({ type: "active", predicate: (q) => again.includes(q) });
 }
 
@@ -133,12 +138,16 @@ const is401 = (error: unknown) => error instanceof ApiError && error.status === 
 // password change, a sign-out elsewhere). A newer sign-in in another tab may have replaced that one, so the server is asked:
 // when the session has ended, the role becomes guest, the app shows the guest view and the sign-in page instead of a stale
 // admin view, and every other cached answer (charts with hidden artists, the viewer's kinds) is dropped. So it is when the
-// server can't be asked. When the session is good, what was refused is asked for again. The query client calls it for every query and mutation; a request outside them (the upload)
-// calls it itself.
+// server can't be asked. When the session is good, what was refused is asked for again.
+//
+// A 401 while such a check runs, the check's own among them, waits for its outcome: starting anew each time might never
+// come to one. If that check was asked for just before the session ended, asking again for what was refused finds it.
+//
+// The query client calls it for every query and mutation; a request outside them (the upload) calls it itself.
 export function endSessionOn401(client: QueryClient, error: unknown) {
   if (!is401(error) || !isAdmin(client)) return;
   refused.add(client);
-  void recheck(client);
+  if (!latest.has(client)) void recheck(client);
 }
 
 // heed is what a tab does when another one of this browser has signed in or out, or found its session ended. It always asks
