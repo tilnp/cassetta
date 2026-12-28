@@ -333,14 +333,14 @@ func TestUploadTimeouts(t *testing.T) {
 
 // overAndStall sends r chunked, its one chunk size bytes, then stalls with the connection open, and returns the
 // status line the server answers within a second. The server must then hang up soon: a connection it goes on reading
-// holds a shutdown up.
+// holds a shutdown up. That is watched for while the test goes on, so that the waits of several run side by side; t
+// doesn't end before it.
 func overAndStall(t *testing.T, url string, r *http.Request, size int) string {
 	t.Helper()
 	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close() }()
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: cassetta.test\r\nTransfer-Encoding: chunked\r\n", r.Method, r.URL.RequestURI())
 	for k, vs := range r.Header {
@@ -350,19 +350,28 @@ func overAndStall(t *testing.T, url string, r *http.Request, size int) string {
 	}
 	fmt.Fprintf(&b, "\r\n%x\r\n%s\r\n", size, strings.Repeat("z", size))
 	if _, err := io.WriteString(conn, b.String()); err != nil {
+		_ = conn.Close()
 		t.Fatal(err)
 	}
 	_ = conn.SetReadDeadline(time.Now().Add(time.Second))
 	answer := bufio.NewReader(conn)
 	line, err := answer.ReadString('\n')
 	if err != nil {
+		_ = conn.Close()
 		return err.Error()
 	}
+	line = strings.TrimSpace(line)
 	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-	if _, err := io.Copy(io.Discard, answer); errors.Is(err, os.ErrDeadlineExceeded) {
-		t.Errorf("the connection is still open 2 s after the answer %q", strings.TrimSpace(line))
-	}
-	return strings.TrimSpace(line)
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		defer func() { _ = conn.Close() }()
+		if _, err := io.Copy(io.Discard, answer); errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Errorf("the connection is still open 2 s after the answer %q", line)
+		}
+	}()
+	t.Cleanup(func() { <-watched }) // runs before the server's Close, which was registered first
+	return line
 }
 
 // A body over its cap is answered at once and the connection closed: the rest is never waited for, which net/http
@@ -546,8 +555,6 @@ func TestAShutdownBeforeTheFirstRead(t *testing.T) {
 // Any answer, not only an upload's, is sent at once and its connection closed when the request's body hasn't been read to
 // its end (ADR-0020): net/http would wait for the rest first, until the read deadline.
 func TestARefusedBodyIsAnsweredAtOnce(t *testing.T) {
-	h := api.NewHandler(api.Options{Auth: &fakeAuth{}, SPA: spaFS()})
-	url := uploadServer(t, h, 10*time.Second)
 	guest := jsonPost(t, "/api/syncs", "")
 	noCSRF := jsonPost(t, "/api/session", "")
 	noCSRF.Header.Del(api.CSRFHeader)
@@ -563,6 +570,8 @@ func TestARefusedBodyIsAnsweredAtOnce(t *testing.T) {
 		"no such method":      {jsonPost(t, "/stats", ""), " 405 "},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, SPA: spaFS()}), 10*time.Second)
 			if got := overAndStall(t, url, c.r, 4); !strings.Contains(got, c.want) {
 				t.Errorf("answered %q, want %s", got, c.want)
 			}
@@ -604,7 +613,6 @@ func TestABodyThatWasReadKeepsTheConnection(t *testing.T) {
 // its body is refused while it is still sending: the server reads on for a moment. net/http closes such a connection at
 // once, and the unread data makes that a reset, which can take the answer with it.
 func TestARefusedBodyOfAClosingClientIsReadOn(t *testing.T) {
-	url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, MaxUploadBytes: 1000}), 10*time.Second)
 	for name, c := range map[string]struct{ head, want string }{
 		"not signed in, Connection: close": {"POST /api/imports HTTP/1.1\r\nConnection: close", " 401 "},
 		"not signed in, HTTP/1.0":          {"POST /api/syncs HTTP/1.0", " 401 "},
@@ -612,6 +620,8 @@ func TestARefusedBodyOfAClosingClientIsReadOn(t *testing.T) {
 		"no body in the spec":              {"DELETE /api/session HTTP/1.1\r\nConnection: close", " 204 "},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			url := uploadServer(t, api.NewHandler(api.Options{Auth: &fakeAuth{}, MaxUploadBytes: 1000}), 10*time.Second)
 			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(url, "http://"))
 			if err != nil {
 				t.Fatal(err)
