@@ -147,7 +147,7 @@ A guest's tab can keep statistics it asked for while another tab of the same bro
 
 - [x] 1. These slices; split off is out of M11a and M11b; the measurement; ADR-0009, 0011, 0013, 0022, 0028, `schema.md`, `design.md`, the digest, the issues. Test: `TestDocLinksResolve`.
 - [x] 2. Another tab signs in and out: this one drops its statistics without a check of its own. `tabs.test.tsx`. **Done when:** role changes are sent over `BroadcastChannel`, without any data.
-- [ ] 3. A session that has ended (a 401) is announced too, and a browser without `BroadcastChannel` works as before. Same test file.
+- [x] 3. A session that has ended (a 401) is announced too, and a browser without `BroadcastChannel` works as before. Same test file.
 - [ ] 4. Two real tabs, in three browsers. `auth.spec.ts`.
 - [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
 
