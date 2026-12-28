@@ -2,13 +2,18 @@ package api_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
@@ -194,18 +199,59 @@ func TestValidationPassesValidRequestsWithBodyIntact(t *testing.T) {
 	}
 }
 
+// parsedSpec is the real spec and its validator, with the spec as it was right after parsing.
+type parsedSpec struct {
+	doc    *openapi3.T
+	v      *api.Validator
+	parsed []byte // doc as JSON
+}
+
+// responseSpec is parsed once for all tests: parsing it for every answer took most of some tests' time. Only
+// validateResponse validates with it, and TestMain fails the run if it has changed.
+var responseSpec = sync.OnceValues(func() (parsedSpec, error) {
+	doc, err := gen.GetSpec()
+	if err != nil {
+		return parsedSpec{}, err
+	}
+	parsed, err := json.Marshal(doc)
+	if err != nil {
+		return parsedSpec{}, err
+	}
+	v, err := api.NewValidator(doc, api.NewErrorWriter(nil))
+	return parsedSpec{doc, v, parsed}, err
+})
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if err := responseSpecUnchanged(); err != nil {
+		fmt.Fprintln(os.Stderr, "FAIL:", err)
+		code = 1
+	}
+	os.Exit(code)
+}
+
+// responseSpecUnchanged says whether the shared spec is still as it was parsed: a test, or the validation itself, that
+// changed it would change what later tests check.
+func responseSpecUnchanged() error {
+	s, err := responseSpec()
+	if err != nil {
+		return err
+	}
+	now, err := json.Marshal(s.doc)
+	if err == nil && !bytes.Equal(now, s.parsed) {
+		err = errors.New("the spec that validateResponse shares was changed")
+	}
+	return err
+}
+
 // validateResponse checks a recorded response against the real spec (ADR-0004: responses validated in tests).
 func validateResponse(t *testing.T, req *http.Request, rec *httptest.ResponseRecorder) {
 	t.Helper()
-	spec, err := gen.GetSpec()
+	spec, err := responseSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := api.NewValidator(spec, api.NewErrorWriter(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	route, params, ok := v.FindRoute(req)
+	route, params, ok := spec.v.FindRoute(req)
 	if !ok {
 		t.Fatalf("%s %s is not in the spec", req.Method, req.URL.Path)
 	}
