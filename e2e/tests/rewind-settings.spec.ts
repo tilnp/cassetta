@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
+import { CARD_GROUPS, CARD_NAMES } from "../../web/src/features/settings/rewindCards.ts";
 import { cutOff } from "./cut";
 import { LAYOUT, test } from "./fixtures";
 import { cutInHelp, dialog, helpButton, helpOpened, openHelp } from "./help";
@@ -46,7 +47,7 @@ test("the periods are no part of the keyboard's way through the cards", async ({
 
 // The help of each card has the card itself with made-up numbers: which one, and that no id is there twice, is in cardExamples.test.tsx.
 test.describe("the cards' help", () => {
-  const GROUPS = ["Most played", "Over time", "What changed", "Milestones", "Records"];
+  const GROUPS = CARD_GROUPS.map((g) => g.name);
 
   // cardsIn are the cards of a group that have a help.
   async function cardsIn(page: Page, group: string): Promise<string[]> {
@@ -78,20 +79,28 @@ test.describe("the cards' help", () => {
         }
       });
     }
+  }
 
-    test(`nothing is cut, at any width: ${group}`, LAYOUT, async ({ page }) => {
-      test.slow(); // up to eight helps, each at every width
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await openSettings(page);
-      const problems: Record<string, Record<string, string[]>> = {};
-      for (const card of await cardsIn(page, group)) {
+  // One test for each card, so that each has a time limit of its own (#174). They are made from the list the page is built from;
+  // the first test fails when the helps on the page are not those of the list.
+  test("the helps are those of the list's cards", async ({ page }) => {
+    await openSettings(page);
+    const buttons = page.getByRole("button", { name: "Help:" });
+    const labels = await buttons.evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+    expect(labels).toEqual(
+      CARD_GROUPS.flatMap((g) => g.cards.map((c) => `Help: ${CARD_NAMES[c]}`)),
+    );
+  });
+
+  for (const group of CARD_GROUPS) {
+    for (const card of group.cards.map((c) => CARD_NAMES[c])) {
+      test(`nothing is cut, at any width: ${group.name}: ${card}`, LAYOUT, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await openSettings(page);
         await openHelp(page, card);
-        const found = await cutInHelp(page, 32);
-        if (Object.keys(found).length > 0) problems[card] = found;
-        await closeHelp(page);
-      }
-      expect(problems).toEqual({});
-    });
+        expect(await cutInHelp(page, 32)).toEqual({});
+      });
+    }
   }
 
   test("a click opens it and gives the focus back, without a request and without a choice", async ({
