@@ -5,6 +5,11 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- **Tabs of the same browser follow a sign-in or sign-out at once.** Until now, a guest's page in another tab could keep showing statistics it had loaded while you were signed in, for up to a minute after you
+  signed out. An open admin page now also turns to the guest's view as soon as you sign out in another tab.
+
 ## [0.5.0] - 2026-12-28
 
 Choose which cards Rewind has, and dialogs that keep the page behind them still.
