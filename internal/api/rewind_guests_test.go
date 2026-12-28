@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -120,23 +122,34 @@ func randomListens(r *rand.Rand, zone *time.Location) []domainlisten.Raw {
 	return out
 }
 
-// rewindAPI is the API over the real services and random listens, the clock at 2025-12-28 13:00 in Ljubljana, a Sunday, with the names above
-// hidden and excluded, and covers.
-func rewindAPI(t *testing.T, r *rand.Rand) (http.Handler, *sqlite.Store, *sqlite.DB) {
+// rewindData are rewindAPI's databases, by seed: each is built once, and every caller gets a copy of the file.
+var rewindData sync.Map // uint64 → *rewindFile
+
+type rewindFile struct {
+	sync.Mutex        // held while the file is built
+	db         []byte // nil until it is
+}
+
+// rewindDB is the database file of seed's listens, with the names above hidden and excluded, and covers.
+func rewindDB(t *testing.T, seed uint64, zone *time.Location, listens []domainlisten.Raw) []byte {
 	t.Helper()
-	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
+	v, _ := rewindData.LoadOrStore(seed, &rewindFile{})
+	f := v.(*rewindFile)
+	f.Lock()
+	defer f.Unlock()
+	if f.db != nil {
+		return f.db
+	}
+	dir := t.TempDir()
+	db, err := sqlite.Open(t.Context(), filepath.Join(dir, "cassetta.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	defer func() { _ = db.Close() }()
 	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
 		t.Fatal(err)
 	}
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-	zone, err := domaintime.LoadZone("Europe/Ljubljana")
-	if err != nil {
-		t.Fatal(err)
-	}
 	if err := settings.Seed(t.Context(), store, zone); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +158,7 @@ func rewindAPI(t *testing.T, r *rand.Rand) (http.Handler, *sqlite.Store, *sqlite
 		t.Fatal(err)
 	}
 	ingester := ingest.NewService(store, slog.New(slog.DiscardHandler))
-	if _, err := ingester.IngestBatch(t.Context(), acct.ID, domainlisten.OriginExport, randomListens(r, zone)); err != nil {
+	if _, err := ingester.IngestBatch(t.Context(), acct.ID, domainlisten.OriginExport, listens); err != nil {
 		t.Fatal(err)
 	}
 	if err := ingester.Recount(t.Context()); err != nil {
@@ -161,18 +174,49 @@ func rewindAPI(t *testing.T, r *rand.Rand) (http.Handler, *sqlite.Store, *sqlite
 			t.Fatal(err)
 		}
 	}
-	covers := art.NewService(store, art.Options{Dir: t.TempDir()})
-	t.Cleanup(covers.Close)
+	covers := art.NewService(store, art.Options{Dir: dir})
+	defer covers.Close()
 	if err := covers.EnsureKey(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if err := covers.Recompute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	snapshot := filepath.Join(dir, "snapshot.db") // one file, with nothing left in a write-ahead log
+	if _, err := db.Write.ExecContext(t.Context(), "VACUUM INTO ?", snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if f.db, err = os.ReadFile(snapshot); err != nil { //nolint:gosec // the test's own file
+		t.Fatal(err)
+	}
+	return f.db
+}
+
+// rewindAPI is the API over the real services and seed's random listens, on a database of its own, the clock at 2025-12-28
+// 13:00 in Ljubljana, a Sunday. The random source it returns is where the listens left it.
+func rewindAPI(t *testing.T, seed uint64) (http.Handler, *sqlite.Store, *sqlite.DB, *rand.Rand) {
+	t.Helper()
+	zone, err := domaintime.LoadZone("Europe/Ljubljana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := rand.New(rand.NewPCG(seed, 10)) //nolint:gosec // reproducible test data, not secrets
+	path := filepath.Join(t.TempDir(), "cassetta.db")
+	if err := os.WriteFile(path, rewindDB(t, seed, zone, randomListens(r, zone)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sqlite.Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	covers := art.NewService(store, art.Options{Dir: t.TempDir()})
+	t.Cleanup(covers.Close)
 	now := func() time.Time { return time.Date(2025, 12, 28, 12, 0, 0, 0, time.UTC) }
 	p := period.NewService(store, period.Options{Now: now})
 	st := stats.NewService(store, p, stats.Options{Now: now})
-	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Stats: st, Rewind: rewind.NewService(store, p, st.Results()), Art: covers}), store, db
+	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Stats: st, Rewind: rewind.NewService(store, p, st.Results()), Art: covers}), store, db, r
 }
 
 // entities are every {id, name} in an answer, by kind, and the kind and id of every cover's address.
@@ -218,8 +262,7 @@ func TestGuestRewindNamesNothingHidden(t *testing.T) {
 	seen := map[string]bool{} // the cards guests got, so that nothing is proved of cards that never came
 	var admins int            // the hidden names the admin saw
 	for seed := range uint64(4) {
-		r := rand.New(rand.NewPCG(seed, 10)) //nolint:gosec // reproducible test data, not secrets
-		h, store, db := rewindAPI(t, r)
+		h, store, db, r := rewindAPI(t, seed)
 		hidden := map[string]map[int64]bool{}
 		for table, query := range map[string]string{
 			"artists":  "SELECT id FROM artists WHERE visibility = 1",

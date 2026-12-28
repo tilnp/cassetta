@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"math/rand/v2"
 	"net/http"
 	"reflect"
 	"slices"
@@ -55,7 +54,7 @@ func TestCardsOnTheirPeriods(t *testing.T) {
 			months = append(months, fmt.Sprintf("%d-%02d", y, m))
 		}
 	}
-	h, _, _ := rewindAPI(t, rand.New(rand.NewPCG(1, 10))) //nolint:gosec // reproducible test data, not secrets
+	h, _, _, _ := rewindAPI(t, 1)
 	for kind, want := range map[timeframe.Kind]struct {
 		addresses []string
 		by        timeframe.Kind
@@ -104,7 +103,7 @@ func TestCardsOnTheirPeriods(t *testing.T) {
 
 // Each card can be switched off: then it is missing for the admin and for a guest, and everything else is the same to the byte.
 func TestSwitchedOffCards(t *testing.T) {
-	h, store, _ := rewindAPI(t, rand.New(rand.NewPCG(1, 10))) //nolint:gosec // reproducible test data, not secrets
+	h, store, _, _ := rewindAPI(t, 1)
 	set := func(key, value string) {
 		t.Helper()
 		if err := store.SetSetting(t.Context(), key, json.RawMessage(value)); err != nil {
@@ -153,7 +152,7 @@ func TestSwitchedOffCards(t *testing.T) {
 // Where the settings say that guests get a card without exact dates, or with a week only if they may open it, no answer of that card has a day:
 // every period, with "Single days" off and weeks off, limited and every one. The admin's have days, but for "On repeat", whose date is a week.
 func TestNoExactDayWithoutSingleDays(t *testing.T) {
-	h, store, _ := rewindAPI(t, rand.New(rand.NewPCG(1, 10))) //nolint:gosec // reproducible test data, not secrets
+	h, store, _, _ := rewindAPI(t, 1)
 	set := func(key, value string) {
 		t.Helper()
 		if err := store.SetSetting(t.Context(), key, json.RawMessage(value)); err != nil {
@@ -234,7 +233,7 @@ func TestNoExactDayWithoutSingleDays(t *testing.T) {
 
 // With a damaged list nobody gets the period, since it isn't known what is off, and nothing says why. Which periods there are doesn't need it.
 func TestDamagedRewindCards(t *testing.T) {
-	h, store, _ := rewindAPI(t, rand.New(rand.NewPCG(1, 10))) //nolint:gosec // reproducible test data, not secrets
+	h, store, _, _ := rewindAPI(t, 1)
 	if err := store.SetSetting(t.Context(), persistence.SettingRewindCards, json.RawMessage(`{"secretcard":1}`)); err != nil {
 		t.Fatal(err)
 	}
