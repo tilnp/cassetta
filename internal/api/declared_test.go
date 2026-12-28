@@ -58,6 +58,7 @@ func adminRequest(t *testing.T, o operation, body string) *http.Request {
 // operation that takes a body is also sent one over the cap (413) and one of another media type (415); one that
 // takes none ignores a body: a malformed one or one over the cap is not a 400 or 413 it doesn't declare.
 func TestEveryAnswerIsDeclared(t *testing.T) {
+	t.Parallel()
 	spec, err := gen.GetSpec()
 	if err != nil {
 		t.Fatal(err)

@@ -259,6 +259,7 @@ var (
 // No hidden name or id, nor a date finer than what is open to guests, is anywhere in a guest's answer: random listens, random
 // settings, every kind (ADR-0012, ADR-0034). Hidden entities are in no ranked card of the admin's either, nor excluded ones anywhere.
 func TestGuestRewindNamesNothingHidden(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{} // the cards guests got, so that nothing is proved of cards that never came
 	var admins int            // the hidden names the admin saw
 	for seed := range uint64(4) {

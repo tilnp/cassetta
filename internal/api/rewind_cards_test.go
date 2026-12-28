@@ -40,6 +40,7 @@ func TestCardsAreTheAPIs(t *testing.T) {
 
 // Each kind of period has exactly the cards the definition says, and the breakdown its parts: what the admin gets in two years of listens.
 func TestCardsOnTheirPeriods(t *testing.T) {
+	t.Parallel()
 	always := []string{
 		"topArtists", "topReleases", "topTracks", "coverWall", "breakdown", "clock", "milestones", "duo", "diversity", "artistMilestones",
 		"releaseMilestones", "trackMilestones", "binge", "session",
@@ -103,6 +104,7 @@ func TestCardsOnTheirPeriods(t *testing.T) {
 
 // Each card can be switched off: then it is missing for the admin and for a guest, and everything else is the same to the byte.
 func TestSwitchedOffCards(t *testing.T) {
+	t.Parallel()
 	h, store, _, _ := rewindAPI(t, 1)
 	set := func(key, value string) {
 		t.Helper()
@@ -152,6 +154,7 @@ func TestSwitchedOffCards(t *testing.T) {
 // Where the settings say that guests get a card without exact dates, or with a week only if they may open it, no answer of that card has a day:
 // every period, with "Single days" off and weeks off, limited and every one. The admin's have days, but for "On repeat", whose date is a week.
 func TestNoExactDayWithoutSingleDays(t *testing.T) {
+	t.Parallel()
 	h, store, _, _ := rewindAPI(t, 1)
 	set := func(key, value string) {
 		t.Helper()
@@ -233,6 +236,7 @@ func TestNoExactDayWithoutSingleDays(t *testing.T) {
 
 // With a damaged list nobody gets the period, since it isn't known what is off, and nothing says why. Which periods there are doesn't need it.
 func TestDamagedRewindCards(t *testing.T) {
+	t.Parallel()
 	h, store, _, _ := rewindAPI(t, 1)
 	if err := store.SetSetting(t.Context(), persistence.SettingRewindCards, json.RawMessage(`{"secretcard":1}`)); err != nil {
 		t.Fatal(err)
