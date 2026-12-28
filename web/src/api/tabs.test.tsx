@@ -5,9 +5,10 @@ import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 
 import {
-  problem,
   useCharts,
   useHeatmap,
+  useRewind,
+  useRewindPeriods,
   useSession,
   useSettings,
   useSetup,
@@ -17,7 +18,13 @@ import {
 } from "../test/handlers";
 import { renderAt, testQueryClient } from "../test/render";
 import { server } from "../test/server";
-import { sessionKey, useFollowTabs, useLogin, useLogout } from "./session";
+import {
+  sessionKey,
+  useFollowTabs,
+  useLogin,
+  useLogout,
+  useSession as useCurrentSession,
+} from "./session";
 
 const chart = (name: string) =>
   http.get("/api/stats/top-artists", () =>
@@ -63,6 +70,7 @@ function otherTab(role?: "admin") {
   const { result } = renderHook(
     () => {
       useFollowTabs();
+      useCurrentSession(); // as the layout does
       return { login: useLogin(), logout: useLogout() };
     },
     { wrapper },
@@ -70,8 +78,16 @@ function otherTab(role?: "admin") {
   return {
     signIn: () => act(() => result.current.login.mutateAsync("a password long enough")),
     signOut: () => act(() => result.current.logout.mutateAsync()),
+    check: () => act(() => client.refetchQueries({ queryKey: sessionKey })),
   };
 }
+
+// tell is a notice of a tab that isn't there, for an order of events that is hard to get otherwise.
+const tell = (notice: string) => {
+  const channel = new BroadcastChannel("cassetta-session");
+  channel.postMessage(notice);
+  channel.close();
+};
 
 beforeEach(() => {
   useSetup(true);
@@ -186,7 +202,7 @@ describe("a sign-in or sign-out in another tab", () => {
     const { client } = renderAt("/");
     expect(await screen.findByText("Shown artist")).toBeInTheDocument();
     const other = otherTab();
-    let answer: (() => void) | undefined;
+    const answers: (() => void)[] = [];
     server.use(
       http.post("/api/session", () => {
         server.use(
@@ -194,9 +210,9 @@ describe("a sign-in or sign-out in another tab", () => {
             "/api/session",
             () =>
               new Promise<Response>((resolve) => {
-                answer = () => {
+                answers.push(() => {
                   resolve(HttpResponse.json({ role: "admin" }));
-                };
+                });
               }),
           ),
         );
@@ -205,13 +221,16 @@ describe("a sign-in or sign-out in another tab", () => {
     );
     await other.signIn(); // this page asks for its session
     await waitFor(() => {
-      expect(answer).toBeDefined();
+      expect(answers).toHaveLength(1);
     });
+    client.setQueryData(["stats", "probe"], "the admin's");
     await other.signOut();
-    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
+    });
     client.setQueryData(["stats", "probe"], "the guest's");
     await act(async () => {
-      answer?.();
+      for (const answer of answers) answer();
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
@@ -235,21 +254,16 @@ describe("a sign-in or sign-out in another tab", () => {
   });
 });
 
-// A tab whose session the server has ended (idle timeout, a password change) learns it from a 401. That may be about a session
-// a newer sign-in has replaced since, so the others ask the server instead of believing it.
+// The server ends a session by itself too (idle timeout, a password change). The tab whose check finds it tells the others.
 describe("a session that has ended, noticed in another tab", () => {
-  const otherGetsA401 = async () => {
-    const other = otherTab("admin");
-    server.use(http.delete("/api/session", () => problem(401)));
-    await expect(other.signOut()).rejects.toThrow();
-  };
+  const otherFindsIt = () => otherTab("admin").check();
 
   it("turns an admin's page to the guest view", async () => {
     useAdminAnswers();
     const { client } = renderAt("/");
     expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
     useGuestAnswers();
-    await otherGetsA401();
+    await otherFindsIt();
     expect(await screen.findByText("Shown artist")).toBeInTheDocument();
     expect(screen.queryByText("Hidden artist")).toBeNull();
     expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
@@ -267,7 +281,7 @@ describe("a session that has ended, noticed in another tab", () => {
         return HttpResponse.json({ role: "admin" });
       }),
     );
-    await otherGetsA401();
+    tell("ended"); // of the session before
     await waitFor(() => {
       expect(asked).toBe(1);
     });
@@ -283,13 +297,13 @@ describe("a session that has ended, noticed in another tab", () => {
     expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
     client.setQueryData(["stats", "probe"], "the admin's");
     useGuestAnswers();
-    await otherGetsA401();
+    await otherFindsIt();
     expect(await screen.findByText("Shown artist")).toBeInTheDocument();
     expect(screen.queryByText("Hidden artist")).toBeNull();
     expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
   });
 
-  // A third tab has just signed in when the second one's 401, about the session before, arrives.
+  // A third tab has just signed in when the second one's notice, about the session before, arrives.
   it("doesn't keep a guest's page from a sign-in that came first", async () => {
     useGuestAnswers();
     const { client } = renderAt("/");
@@ -304,7 +318,7 @@ describe("a session that has ended, noticed in another tab", () => {
     );
     await third.signIn();
     useAdminAnswers();
-    await otherGetsA401();
+    tell("ended");
     expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
     await waitFor(() => {
       expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
@@ -324,6 +338,165 @@ it("works in a browser without BroadcastChannel", async () => {
     await other.signOut();
     expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
     expect(screen.getByText("Shown artist")).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+// What the reviews found (2026-12-28).
+describe("a notice in the less usual states", () => {
+  const slowFirstCheck = () => {
+    const answers: ((role: "admin" | "guest") => void)[] = [];
+    server.use(
+      http.get(
+        "/api/session",
+        () =>
+          new Promise<Response>((resolve) => {
+            answers.push((role) => {
+              resolve(HttpResponse.json({ role }));
+            });
+          }),
+      ),
+    );
+    return answers;
+  };
+
+  // A tab that is slow to say it may be overtaken by another one's sign-in.
+  it("asks the server at a sign-out too, which may be older than a sign-in", async () => {
+    useAdminAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    let asked = 0;
+    server.use(
+      http.get("/api/session", () => {
+        asked++;
+        return HttpResponse.json({ role: "admin" });
+      }),
+    );
+    tell("signed-out");
+    await waitFor(() => {
+      expect(asked).toBe(1);
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    });
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+  });
+
+  // Nothing on this page but its cards reads the session, so removing the answers alone would leave them on the screen.
+  it("empties an admin's Rewind at a sign-out", async () => {
+    useAdminAnswers();
+    useRewindPeriods();
+    useRewind();
+    const { client } = renderAt("/rewind/2025");
+    await screen.findByRole("heading", { level: 1, name: "2025" });
+    await waitFor(() => {
+      expect(client.isFetching()).toBe(0);
+    });
+    const other = otherTab();
+    let asked = 0;
+    server.use(
+      http.get("/api/rewind/2025", () => {
+        asked++;
+        return new Promise<never>(() => undefined);
+      }),
+    );
+    await other.signOut();
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    expect(screen.queryByRole("article")).toBeNull();
+  });
+
+  it("keeps a page that is still loading from believing in the end of an older session", async () => {
+    const answers = slowFirstCheck();
+    const { client } = renderAt("/import");
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    tell("ended");
+    await waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    expect(client.getQueryData(sessionKey)).toBeUndefined();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("drops a guest's answers of a page that is still loading at a sign-in", async () => {
+    const answers = slowFirstCheck();
+    const { client } = renderAt("/");
+    await waitFor(() => {
+      expect(answers).toHaveLength(1);
+    });
+    client.setQueryData(["stats", "probe"], "the guest's");
+    const other = otherTab();
+    server.use(http.post("/api/session", () => HttpResponse.json({ role: "admin" })));
+    await other.signIn();
+    await waitFor(() => {
+      expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
+    });
+  });
+
+  it.each(["ended", "signed-in"])(
+    "ignores a check asked for before the notice %s",
+    async (notice) => {
+      useAdminAnswers();
+      const { client } = renderAt("/");
+      expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+      client.setQueryData(["stats", "probe"], "the admin's");
+      const answers = slowFirstCheck();
+      void client.refetchQueries({ queryKey: sessionKey });
+      await waitFor(() => {
+        expect(answers).toHaveLength(1);
+      });
+      tell(notice);
+      await waitFor(() => {
+        expect(answers).toHaveLength(2);
+      });
+      await act(async () => {
+        answers[0]?.("guest"); // about the older session
+        await new Promise((r) => setTimeout(r, 50));
+        answers[1]?.("admin");
+        await new Promise((r) => setTimeout(r, 50));
+      });
+      expect(client.getQueryData(["stats", "probe"])).toBe("the admin's");
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    },
+  );
+
+  // The overview answers a guest too, so there a check finds the end of the session, not a 401.
+  it("is told of an end that another tab's check found, once", async () => {
+    useGuestAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    client.setQueryData(["stats", "probe"], "the admin's");
+    const heard: unknown[] = [];
+    const ear = new BroadcastChannel("cassetta-session");
+    ear.onmessage = (e: MessageEvent<unknown>) => heard.push(e.data);
+    try {
+      const other = otherTab("admin");
+      await other.check();
+      await waitFor(() => {
+        expect(client.getQueryData(["stats", "probe"])).toBeUndefined();
+      });
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(heard).toEqual(["ended"]);
+    } finally {
+      ear.close();
+    }
+  });
+});
+
+// Firefox has BroadcastChannel but refuses it where cookies and site data are blocked.
+it("works in a browser that refuses BroadcastChannel", async () => {
+  vi.stubGlobal(
+    "BroadcastChannel",
+    vi.fn(function () {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    }),
+  );
+  try {
+    useGuestAnswers();
+    renderAt("/");
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
   } finally {
     vi.unstubAllGlobals();
   }

@@ -24,6 +24,12 @@ export function useSession(role: Schemas["Session"]["role"]) {
   server.use(http.get("/api/session", () => HttpResponse.json({ role })));
 }
 
+// sessionEnded is the 401 of a server on which the admin's session has ended: from then on it answers as to a guest.
+export function sessionEnded() {
+  server.use(http.get("/api/session", () => HttpResponse.json({ role: "guest" })));
+  return problem(401);
+}
+
 export function useSetup(complete: boolean) {
   server.use(http.get("/api/setup", () => HttpResponse.json({ complete })));
 }

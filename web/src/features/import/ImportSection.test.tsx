@@ -7,6 +7,7 @@ import {
   conflict,
   importJob,
   problem,
+  sessionEnded,
   useRestore,
   useSession,
   useSettings,
@@ -215,7 +216,7 @@ describe("ImportSection (Settings › Data)", () => {
 
   // The upload is no query or mutation (XMLHttpRequest), so its 401 needs the same handling as theirs.
   it("goes to Sign in, to come back, when the session has ended (401)", async () => {
-    server.use(http.post("/api/imports", () => problem(401)));
+    server.use(http.post("/api/imports", () => sessionEnded()));
     const { client } = renderAt(
       DATA,
       <>
