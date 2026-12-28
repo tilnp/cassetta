@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 
 import {
   problem,
+  sessionEnded,
   useCharts,
   useHeatmap,
   useRestore,
@@ -18,7 +19,8 @@ import {
   viewer,
 } from "../test/handlers";
 import { renderAt } from "../test/render";
-import { sessionKey } from "./session";
+import { ApiError } from "./errors";
+import { endSessionOn401, sessionKey } from "./session";
 import { viewerKey } from "./viewer";
 import { server } from "../test/server";
 
@@ -29,7 +31,7 @@ describe("a session that has ended on the server", () => {
     useSession("admin");
     useSetup(true);
     useSyncs();
-    server.use(http.get("/api/settings", () => problem(401)));
+    server.use(http.get("/api/settings", () => sessionEnded()));
     renderAt("/settings/account");
     // The Settings › Sign in tab, which comes back to the page (docs/design.md, Settings).
     const tab = await screen.findByRole("region", { name: "Sign in" });
@@ -48,7 +50,7 @@ describe("a session that has ended on the server", () => {
     useSetup(true);
     useSyncs();
     server.use(
-      http.get("/api/settings", () => problem(401)),
+      http.get("/api/settings", () => sessionEnded()),
       // Asked for again as the guest: that answer must not come before the check below.
       http.get("/api/viewer", () => new Promise<never>(() => undefined)),
     );
@@ -71,12 +73,47 @@ describe("a session that has ended on the server", () => {
     useSyncs();
     server.use(
       http.get("/api/settings", () => new Promise<never>(() => undefined)),
-      http.delete("/api/session", () => problem(401)),
+      http.delete("/api/session", () => sessionEnded()),
     );
     renderAt("/settings/account");
     const account = await screen.findByRole("region", { name: "Account" });
     await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
+  });
+});
+
+// A 401 may be about a session that a newer sign-in in another tab has replaced: the server is asked before the page goes.
+describe("a 401 while the session is good", () => {
+  it("keeps the admin's page and an unsaved choice", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/guest-access");
+    const heatmap = () => screen.getByRole("checkbox", { name: "Activity heatmap" });
+    await waitFor(() => {
+      expect(heatmap()).toBeEnabled(); // the skeleton's is disabled
+    });
+    await userEvent.click(heatmap());
+    await act(async () => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    expect(heatmap()).not.toBeChecked();
+  });
+
+  it("gives the page up when the server can't be asked", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/account");
+    await screen.findByRole("region", { name: "Account" });
+    server.use(http.get("/api/session", () => problem(500)));
+    act(() => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+    });
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
   });
 });
 

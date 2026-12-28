@@ -8,6 +8,7 @@ import { useLocation, useNavigate } from "react-router";
 import { AppRoutes } from "../../AppRoutes";
 import {
   problem,
+  sessionEnded,
   settings,
   useRestore,
   useSession,
@@ -268,7 +269,7 @@ describe("SettingsPage for the admin", () => {
   });
 
   it("lands on Sign in when the session has ended (401), to come back", async () => {
-    server.use(http.get("/api/settings", () => problem(401)));
+    server.use(http.get("/api/settings", () => sessionEnded()));
     renderWithAddress("/settings/timezone");
     await waitFor(() => {
       expect(address().textContent).toBe(signInTo("/settings/timezone"));
@@ -417,7 +418,10 @@ describe("SettingsPage for a guest", () => {
     useSyncs();
     renderWithAddress("/settings/sync");
     await typePassword();
-    expect(await screen.findByRole("region", { name: "Sync with ListenBrainz" })).toBeVisible();
+    // The skeleton has the same region, which the loaded one replaces.
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "Sync with ListenBrainz" })).toBeVisible();
+    });
     expect(address().textContent).toBe("/settings/sync");
   });
 
