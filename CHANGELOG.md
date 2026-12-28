@@ -15,6 +15,7 @@ Choose which cards Rewind has, and dialogs that keep the page behind them still.
 - **Going back to 0.4 keeps your current data,** but shows every card of Rewind again, to guests within what Settings › Guest access allows them
   ([how](docs/deploy.md#going-back-to-an-older-version)). Your choice is kept for when you upgrade again.
 - **0.4 can't restore a backup made by this version.** This version restores backups made by 0.3 and 0.4, with every card on.
+- **From 0.3 or older,** read [the notes for 0.4.0](CHANGELOG.md#040---2026-12-27) too: guests may see Rewind right after the upgrade.
 - **Change the image's tag** to `0.5`, in your `docker` commands or in `compose.yaml`. The tag `0.4` stays with the old version.
 
 ### Added
