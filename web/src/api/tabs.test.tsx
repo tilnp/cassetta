@@ -18,7 +18,9 @@ import {
 } from "../test/handlers";
 import { renderAt, testQueryClient } from "../test/render";
 import { server } from "../test/server";
+import { ApiError } from "./errors";
 import {
+  endSessionOn401,
   sessionKey,
   useFollowTabs,
   useLogin,
@@ -51,7 +53,7 @@ const checkHangs = () => {
 };
 
 // otherTab is another tab of this browser: a query client of its own, which signs in and out.
-function otherTab(role?: "admin") {
+function otherTab(role?: "admin" | "guest") {
   server.use(
     http.post("/api/session", () => {
       useAdminAnswers();
@@ -382,6 +384,32 @@ describe("a notice in the less usual states", () => {
   });
 
   // Nothing on this page but its cards reads the session, so removing the answers alone would leave them on the screen.
+  // The notice replaces the check that the 401 asked for, so that one's outcome no longer decides anything.
+  it("gives an admin's page up after a 401, also when a notice asks again and the server can't answer", async () => {
+    useAdminAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    let asked = 0;
+    server.use(
+      http.get("/api/session", () => {
+        asked++;
+        return asked === 1
+          ? new Promise<never>(() => undefined)
+          : HttpResponse.json({ status: 500 }, { status: 500 });
+      }),
+      chart("Shown artist"),
+    );
+    act(() => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+    });
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    tell("signed-in");
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+  });
+
   it("empties an admin's Rewind at a sign-out", async () => {
     useAdminAnswers();
     useRewindPeriods();
@@ -461,6 +489,33 @@ describe("a notice in the less usual states", () => {
       expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
     },
   );
+
+  it("doesn't tell the others of an end that two of them have told it of", async () => {
+    useAdminAnswers();
+    const { client } = renderAt("/");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    const heard: unknown[] = [];
+    const ear = new BroadcastChannel("cassetta-session");
+    ear.onmessage = (e: MessageEvent<unknown>) => heard.push(e.data);
+    try {
+      const answers = slowFirstCheck();
+      for (const n of [1, 2]) {
+        tell("ended");
+        await waitFor(() => {
+          expect(answers).toHaveLength(n);
+        });
+      }
+      await act(() => new Promise((r) => setTimeout(r, 50))); // the first check, replaced, has come to its end
+      answers[1]?.("guest");
+      await waitFor(() => {
+        expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+      });
+      await act(() => new Promise((r) => setTimeout(r, 50)));
+      expect(heard).toEqual(["ended", "ended"]);
+    } finally {
+      ear.close();
+    }
+  });
 
   // The overview answers a guest too, so there a check finds the end of the session, not a 401.
   it("is told of an end that another tab's check found, once", async () => {
