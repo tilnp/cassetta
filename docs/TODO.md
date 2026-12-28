@@ -71,6 +71,9 @@ Updated in every change that starts, finishes or defers something.
 
 Finished milestones, reviews, the fix phase and all 50 questions with their answers: [docs/history/](history/README.md).
 
+M10 (Rewind) done, v0.4.0 released 2026-12-27, and v0.5.0 (choosing the cards, the page behind a modal) released 2026-12-28 → [M10 Rewind](#m10-rewind),
+[#33](https://github.com/tilnp/cassetta/issues/33).
+
 M9 (backup and restore) done, v0.3.0 released 2026-12-25 → [docs/history/m9-backup.md](history/m9-backup.md), [#32](https://github.com/tilnp/cassetta/issues/32).
 
 M12 (cover art) done, v0.2.0 released 2026-12-25 → [docs/history/m12-cover-art.md](history/m12-cover-art.md), [#31](https://github.com/tilnp/cassetta/issues/31).
@@ -381,7 +384,7 @@ and the tests already known.
 
 ### The page behind a modal stays where it is ([#153](https://github.com/tilnp/cassetta/issues/153))
 
-Done: [#162](https://github.com/tilnp/cassetta/pull/162), branch `fix/modal-scroll`. Each slice's test failed first in Chromium, Firefox and WebKit. Still to do by hand: touch on a real iPhone.
+Done: [#162](https://github.com/tilnp/cassetta/pull/162), branch `fix/modal-scroll`. Each slice's test failed first in Chromium, Firefox and WebKit. Not tested: touch on a real iPhone, [#163](https://github.com/tilnp/cassetta/issues/163).
 
 - [x] S1. The page doesn't scroll while a modal is open. `modal-scroll.spec.ts`: wheel and keys on a long and a short modal in full, one of each on the others.
 - [x] S2. The page is where it was after closing, however it is closed; giving the focus back doesn't scroll it. Same file.

@@ -5,12 +5,17 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
+Choose which cards Rewind has, and dialogs that keep the page behind them still.
+
 **Before you upgrade:**
 
 - **Every card of Rewind stays on.** Nothing changes until you switch one off.
 - **Going back to 0.4 keeps your current data,** but shows every card of Rewind again, to guests within what Settings › Guest access allows them
   ([how](docs/deploy.md#going-back-to-an-older-version)). Your choice is kept for when you upgrade again.
 - **0.4 can't restore a backup made by this version.** This version restores backups made by 0.3 and 0.4, with every card on.
+- **Change the image's tag** to `0.5`, in your `docker` commands or in `compose.yaml`. The tag `0.4` stays with the old version.
 
 ### Added
 
@@ -145,7 +150,8 @@ The first release.
 - One Docker image for amd64 and arm64, with health checks and `cassetta check` for the database.
 - Guides for [using](docs/usage.md) and [running](docs/deploy.md) Cassetta.
 
-[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.4.0...main
+[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.5.0...main
+[0.5.0]: https://github.com/tilnp/cassetta/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tilnp/cassetta/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tilnp/cassetta/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tilnp/cassetta/releases/tag/v0.2.0
