@@ -11,7 +11,10 @@ Choose which cards Rewind has, and dialogs that keep the page behind them still.
 
 **Before you upgrade:**
 
-- **Every card of Rewind stays on.** Nothing changes until you switch one off.
+- **Every card of Rewind stays on** until you switch one off.
+- **Guests read slightly more in Rewind's dates right after the upgrade:** the week or month that is still running, if weeks or months are open to them
+  ([known limit](SECURITY.md#known-limits)). If you don't want that, turn off both Week and Month under "Rewind" in Settings › Guest access before you upgrade. That closes those
+  Rewinds to guests too.
 - **Going back to 0.4 keeps your current data,** but shows every card of Rewind again, to guests within what Settings › Guest access allows them
   ([how](docs/deploy.md#going-back-to-an-older-version)). Your choice is kept for when you upgrade again.
 - **0.4 can't restore a backup made by this version.** This version restores backups made by 0.3 and 0.4, with every card on.
@@ -37,6 +40,7 @@ Choose which cards Rewind has, and dialogs that keep the page behind them still.
 - **The page behind an open dialog no longer scrolls or shifts,** in "Show more", the help in Settings and "Restore a backup". When the dialog closes, the page is where you left it.
   Only a restore that has started may scroll the page, to show its progress.
 - **A long dialog scrolls with the keyboard** in every browser: press Tab once, then Space, Page Down, the arrows or End.
+- **Settings could show the old values again** right after a save.
 
 ## [0.4.0] - 2026-12-27
 
