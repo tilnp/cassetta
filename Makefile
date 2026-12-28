@@ -99,10 +99,9 @@ actionlint: ## Check the GitHub Actions workflows
 	go tool -modfile=tools/actionlint/go.mod actionlint -shellcheck= -pyflakes= $(WORKFLOWS)
 
 # The race detector needs cgo and a C compiler for the tests only; the shipped binary stays CGO_ENABLED=0 (ADR-0003).
-# -timeout: internal/api comes close to Go's default of 10 minutes per package on a slow CI machine (#165).
 go-test: $(WEB_DIST) ## Go tests with the race detector, and the e2e build's own files (-tags e2e)
-	CGO_ENABLED=1 go test -race -timeout 20m -count=1 $(GO_PKGS)
-	CGO_ENABLED=1 go test -race -timeout 20m -count=1 -tags e2e $(E2E_GO_PKGS)
+	CGO_ENABLED=1 go test -race -count=1 $(GO_PKGS)
+	CGO_ENABLED=1 go test -race -count=1 -tags e2e $(E2E_GO_PKGS)
 
 # ADR-0013: 1M synthetic listens; fails below the ingest floor. Not part of make check (minutes, machine-dependent).
 bench: $(WEB_DIST) ## Benchmarks at 1M listens: ingest (>= 10,000 listens/s), bulk operations, import heap (<= 64 MiB), backup and restore, stats and Rewind p95 (CASSETTA_BENCH_EXPORT: also a real export)
