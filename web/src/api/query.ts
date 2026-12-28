@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient, type DefaultOptions } from "@tanstack/react-query";
 
 import { shouldRetry } from "./errors";
-import { endSessionOn401 } from "./session";
+import { answered, endSessionOn401 } from "./session";
 
 // createQueryClient is the app's query cache. A 401 from any query or mutation ends the admin view (endSessionOn401).
 // Requests are sent also while the browser says it is offline (networkMode): held back, a view would load forever and
@@ -12,7 +12,12 @@ export function createQueryClient(overrides: DefaultOptions = {}): QueryClient {
     endSessionOn401(client, error);
   };
   const client: QueryClient = new QueryClient({
-    queryCache: new QueryCache({ onError }),
+    queryCache: new QueryCache({
+      onError,
+      onSuccess: (_, query) => {
+        answered(query);
+      },
+    }),
     mutationCache: new MutationCache({ onError }),
     defaultOptions: {
       queries: {

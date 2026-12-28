@@ -116,8 +116,8 @@ describe("a 401 while the session is good", () => {
     expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
   });
 
-  // Two requests are refused at once, after a background check that had failed: the first 401's check is replaced by the
-  // second's, so what it leaves behind, the older check's error, says nothing.
+  // Two requests are refused at once, after a background check that had failed. That check's error says nothing about the
+  // session, and one check answers for both.
   it("keeps the page when a check had failed before two 401s", async () => {
     useSession("admin");
     useSetup(true);
@@ -132,11 +132,11 @@ describe("a 401 while the session is good", () => {
     await act(() => client.refetchQueries({ queryKey: sessionKey }));
     expect(client.getQueryState(sessionKey)?.status).toBe("error");
     let checks = 0;
-    useSession("admin");
     server.use(
-      http.get("/api/session", () => {
+      http.get("/api/session", async () => {
         checks++;
-        return checks === 1 ? new Promise<never>(() => undefined) : undefined; // else the handler before answers
+        await new Promise((r) => setTimeout(r, 100));
+        return HttpResponse.json({ role: "admin" });
       }),
     );
     await act(async () => {
@@ -145,10 +145,55 @@ describe("a 401 while the session is good", () => {
         expect(checks).toBe(1);
       });
       endSessionOn401(client, new ApiError(401, undefined, undefined));
-      await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 200));
     });
+    expect(checks).toBe(1);
     expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
     expect(heatmap()).not.toBeChecked();
+  });
+
+  // A proxy in front with a sign-in of its own answers so; Cassetta never does.
+  it("gives the page up when the check itself is refused, without asking for ever", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/account");
+    await screen.findByRole("region", { name: "Account" });
+    let checks = 0;
+    server.use(
+      http.get("/api/session", () => {
+        checks++;
+        return problem(401);
+      }),
+    );
+    void client.refetchQueries({ queryKey: sessionKey });
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+    await act(() => new Promise((r) => setTimeout(r, 100)));
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "guest" });
+    expect(checks).toBe(2);
+  });
+
+  // A page that asks every second is refused again before a slow check is answered.
+  it("gives the page up although 401s come faster than the check's answer", async () => {
+    useSession("admin");
+    useSetup(true);
+    useSettings();
+    const { client } = renderAt("/settings/account");
+    await screen.findByRole("region", { name: "Account" });
+    server.use(
+      http.get("/api/session", async () => {
+        await new Promise((r) => setTimeout(r, 150));
+        return HttpResponse.json({ role: "guest" });
+      }),
+    );
+    const refusals = setInterval(() => {
+      endSessionOn401(client, new ApiError(401, undefined, undefined));
+    }, 50);
+    try {
+      expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+    } finally {
+      clearInterval(refusals);
+    }
   });
 
   it("asks again for what was refused, once", async () => {
@@ -163,7 +208,15 @@ describe("a 401 while the session is good", () => {
         return asked <= refuse ? problem(401) : undefined; // else the handler before answers
       }),
     );
-    const { unmount } = renderAt("/settings/guest-access");
+    const { client, unmount } = renderAt("/settings/guest-access");
+    await waitFor(() => {
+      expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toBeEnabled();
+    });
+    expect(asked).toBe(2);
+
+    // Once for every answer: it has had one since, although a restore, say, has reset it.
+    asked = 0;
+    await act(() => client.resetQueries({ queryKey: ["settings"] }));
     await waitFor(() => {
       expect(screen.getByRole("checkbox", { name: "Activity heatmap" })).toBeEnabled();
     });
