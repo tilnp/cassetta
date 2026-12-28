@@ -155,6 +155,7 @@ A guest's tab can keep statistics it asked for while another tab of the same bro
       admin's request is sent after a check has found the end. The same test files.
 - [x] 4c. What the second re-review found: a 401 waits for the check that is already running, so a check that is refused itself (a proxy's sign-in), or 401s faster than its answer, still come to an end; what was
       refused is asked for again once for every answer. `staleSession.test.tsx`, `tabs.test.tsx`.
+- [x] 4d. What the third re-review found (minor only): a check that gets no answer within 15 s counts as failed; a 401 during a check that finds the session good is checked once more. `staleSession.test.tsx`.
 - [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
 
 ### Part 2: backups on the server
