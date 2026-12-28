@@ -153,6 +153,8 @@ A guest's tab can keep statistics it asked for while another tab of the same bro
       loading; a browser that refuses `BroadcastChannel`; `/login` keeps its `next`. `tabs.test.tsx`, `staleSession.test.tsx`, `LoginPage.test.tsx`.
 - [x] 4b. What the re-review found: only the newest check decides, so a replaced one never ends a good session; what a stale 401 refused is asked for again, once; an end that other tabs told of isn't told again; no
       admin's request is sent after a check has found the end. The same test files.
+- [x] 4c. What the second re-review found: a 401 waits for the check that is already running, so a check that is refused itself (a proxy's sign-in), or 401s faster than its answer, still come to an end; what was
+      refused is asked for again once for every answer. `staleSession.test.tsx`, `tabs.test.tsx`.
 - [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
 
 ### Part 2: backups on the server
