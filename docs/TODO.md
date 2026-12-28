@@ -151,6 +151,8 @@ A guest's tab can keep statistics it asked for while another tab of the same bro
 - [x] 4. Two real tabs, in three browsers. `auth.spec.ts`.
 - [x] 4a. What `/code-review` and a `bug-reviewer` found: a role change empties every view, Rewind's too; the server is asked after every notice and after a 401; a check that was replaced changes nothing; a page still
       loading; a browser that refuses `BroadcastChannel`; `/login` keeps its `next`. `tabs.test.tsx`, `staleSession.test.tsx`, `LoginPage.test.tsx`.
+- [x] 4b. What the re-review found: only the newest check decides, so a replaced one never ends a good session; what a stale 401 refused is asked for again, once; an end that other tabs told of isn't told again; no
+      admin's request is sent after a check has found the end. The same test files.
 - [ ] 5. `/code-review`, `/security-review`, `bug-reviewer`, fixes, `make e2e-browsers`, `make docker-test`, CHANGELOG, the PR, the handoff on [#34](https://github.com/tilnp/cassetta/issues/34).
 
 ### Part 2: backups on the server
