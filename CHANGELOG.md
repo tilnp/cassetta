@@ -14,7 +14,7 @@ Guest access without calendar periods in the API, and Settings that no longer un
 - **Guests get no calendar periods from the API any more:** no single year, month, week or day in `/api/stats/*`. If someone uses your API without signing in, for example for a widget, only
   the last 24 hours, 7, 30 and 365 days, all time and custom ranges remain, as far as you allow them. The pages stay the same, and so does what guests may open in Rewind.
 - **For scripts that use the API:** `PUT /api/settings/guest-access` answers 400 if `timeframes` has `year`, `month`, `week` or `day`. A settings page that was opened before the upgrade may
-  need a reload before it can save the guest access.
+  need a reload before it can save the guest access. From 0.3 or older, the request also needs `rewind`, as since 0.4.
 - **Going back to 0.5, 0.4 or 0.3 keeps your current data** ([how](docs/deploy.md#going-back-to-an-older-version)). If you haven't saved the guest access on this version, the older one's API
   answers guests the calendar periods you allowed before. 0.4 shows every card of Rewind again, also those you switched off.
 - **0.5 restores backups made by this version. 0.4 and 0.3 can't.** This version restores backups made by 0.3, 0.4 and 0.5.
