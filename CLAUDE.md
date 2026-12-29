@@ -163,7 +163,7 @@ its input exclusions are in `.graphifyignore`.)
   `main` is never rewritten; an unmerged feature branch may be rewritten (force-push with
   `--force-with-lease`) only on the owner's explicit instruction, never otherwise.
   GitHub rebase-merge is limited to 100 commits per PR. Before opening or extending a PR, check
-  `git rev-list --count main..HEAD`; keep PRs under 80 commits and split work into several PRs instead. Review
+  `git rev-list --count main..HEAD`; keep PRs under 80 commits and split work into several PRs instead. The
   findings of a full-area review are fixed in separate PRs grouped by area, not on the review branch; the
   commit limit applies to them too.
 - **Staging:** never `git add -A` or `git add .`; stage explicit paths only, and check `git status` before every
