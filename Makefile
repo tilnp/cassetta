@@ -40,7 +40,8 @@ REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 help: ## List the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
-# CI runs the two parts at the same time (ADR-0032). A new check goes into one of them, never into check itself.
+# CI runs the two parts at the same time (ADR-0032). A new check goes into one of them, never into check itself:
+# TestCIRunsEverything fails if CI misses a command of check or of e2e-browsers.
 check: check-go check-web ## Everything that must pass before a push
 	@echo "make check: all green"
 
