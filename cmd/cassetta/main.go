@@ -20,6 +20,7 @@ import (
 	"github.com/tilnp/cassetta/internal/config"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/lbclient"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/art"
 	"github.com/tilnp/cassetta/internal/services/auth"
@@ -114,6 +115,9 @@ func serve(stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
+	if err := prepareDataDir(ctx, cfg.DataDir, logger); err != nil {
+		return startupFailed(ctx, logger, "database unavailable", err)
+	}
 	db, err := openDB(ctx, cfg.DataDir, cfg.Timezone)
 	if err != nil {
 		return startupFailed(ctx, logger, "database unavailable", err)
@@ -306,13 +310,33 @@ func finishLeftovers(ctx context.Context, rulesDone <-chan struct{}, names *inge
 	return done
 }
 
-// openDB creates the data directory if needed, opens the database, applies the embedded migrations and seeds the
+// makePrivate is how the database's files get their mode (ADR-0015). The tests replace it with that of a file system that keeps none.
+var makePrivate = func(create bool, path string) error {
+	if create {
+		return sqlite.CreatePrivate(path)
+	}
+	return sqlite.MakePrivate(path)
+}
+
+// prepareDataDir creates the data directory if needed and makes the files with the database's content readable by their owner only: the
+// password's hash is in them (ADR-0015). Some network drives can't do that, which is a warning, not a failed start.
+func prepareDataDir(ctx context.Context, dataDir string, logger *slog.Logger) error {
+	if err := os.MkdirAll(dataDir, 0o750); err != nil {
+		return fmt.Errorf("create the data directory: %w", err)
+	}
+	safetyCopy := filepath.Join(dataDir, safetyCopyFile)
+	err := errors.Join(makePrivate(true, filepath.Join(dataDir, dbFile)), makePrivate(false, safetyCopy),
+		makePrivate(false, safetyCopy+persistence.UnplacedSuffix))
+	if err != nil {
+		logger.WarnContext(ctx, "other users of this computer may be able to read the database's files, which hold the password's hash", "err", err.Error())
+	}
+	return nil
+}
+
+// openDB opens the database in the data directory, applies the embedded migrations and seeds the
 // settings that are unset (the timezone from CASSETTA_TIMEZONE). A database with a newer schema than the binary's is
 // refused before anything is written to it (ADR-0029).
 func openDB(ctx context.Context, dataDir string, tz *time.Location) (*sqlite.DB, error) {
-	if err := os.MkdirAll(dataDir, 0o750); err != nil {
-		return nil, fmt.Errorf("create the data directory: %w", err)
-	}
 	db, err := sqlite.Open(ctx, filepath.Join(dataDir, dbFile))
 	if err != nil {
 		return nil, err

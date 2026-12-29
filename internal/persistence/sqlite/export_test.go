@@ -45,3 +45,6 @@ func SetMaxPages(ctx context.Context, f persistence.FreshDatabase, n int) error 
 	_, err := f.(*Fresh).db.Write.ExecContext(ctx, "PRAGMA max_page_count = "+strconv.Itoa(n))
 	return err
 }
+
+// MakePrivateWith is MakePrivate on a file system whose chmod is the given one.
+var MakePrivateWith = makePrivate
