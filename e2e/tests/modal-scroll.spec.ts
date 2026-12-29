@@ -236,9 +236,8 @@ const focused = (page: Page) =>
     return el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName;
   });
 
-// expectRing expects the 2 CSS pixels of the focus ring at the middle of each edge of the modal's scrolling part. All four are read from
-// one picture of the window, as it is seen: a picture of only the few pixels at the bottom once lacked a row of the ring, in Firefox,
-// while the video of that run showed all of it. A failure says which pixels there were.
+// expectRing expects the 2 CSS pixels of the focus ring at the middle of each edge of the modal's scrolling part, all four read from one
+// picture of the window. A failure says which pixels there were.
 async function expectRing(page: Page) {
   const box = await body(page).boundingBox();
   if (!box) throw new Error("no box");
@@ -250,6 +249,12 @@ async function expectRing(page: Page) {
     return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
   });
   const density = await page.evaluate(() => window.devicePixelRatio);
+  // While the page behind is scrolled by half a pixel or more beyond a whole one, Playwright's picture of Firefox has a modal 1 px too low;
+  // the window itself doesn't (seen in a trace's video). How far it is scrolled depends on the page's texts and the fonts.
+  await page.evaluate(() => {
+    window.scrollTo(0, Math.round(window.scrollY));
+  });
+  await settled(page);
   const { width, height, data } = decodePng(await page.screenshot());
   const [midX, midY] = [box.x + box.width / 2, box.y + box.height / 2];
   // 5 px across each edge, from 1 px outside it, hold the ring's 2 px: the first of them, and the way to the next.
