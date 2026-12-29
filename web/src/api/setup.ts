@@ -7,9 +7,16 @@ import { signedIn } from "./session";
 
 export const setupKey = ["setup"] as const;
 
+// useSetupStatus is how far the first-run setup is. Until it is done it is asked for again every minute and each time the tab becomes visible: the
+// admin may finish it in another browser, and SetupGate would keep a visitor's page out until then.
 export function useSetupStatus() {
   const api = useApi();
-  return useQuery({ queryKey: setupKey, queryFn: () => call(api.GET("/api/setup")) });
+  return useQuery({
+    queryKey: setupKey,
+    queryFn: () => call(api.GET("/api/setup")),
+    refetchInterval: (q) => (q.state.data?.complete ? false : 60_000),
+    refetchOnWindowFocus: (q) => (q.state.data?.complete ? false : "always"),
+  });
 }
 
 // useSetFirstPassword sets the admin's password with the setup code and signs this browser in, as useLogin does. A 409 means that one is set

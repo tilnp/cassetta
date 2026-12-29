@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { useIsAdmin } from "../../api/session";
 import { useSetupStatus } from "../../api/setup";
+import { ErrorView } from "../../components/ViewState";
 import { RequireAdmin } from "../auth/RequireAdmin";
 import { FirstPasswordPage } from "./FirstPasswordPage";
 import { SetupPage } from "./SetupPage";
@@ -23,6 +24,9 @@ export function SetupRoute() {
       </p>
     );
   }
+  // A visitor who may be needed for the first password: the sign-in would refuse everything.
+  if (status.isError && !status.data && !admin)
+    return <ErrorView error={status.error} onRetry={() => void status.refetch()} />;
   return (
     <RequireAdmin>
       <SetupPage focusFirst={cameFromPassword} />
