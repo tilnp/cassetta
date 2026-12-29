@@ -245,7 +245,8 @@ sign-in and never keeps it, so a new password counts at once. `CASSETTA_ADMIN_PA
 - An empty data directory is a new installation, whatever the reason. A volume that isn't mounted therefore opens a setup, on an empty database that exposes nothing.
 
 **The setup code.** On a new installation `serve` makes a code of 120 random bits and logs it once, as soon as it listens, whatever the log level (ADR-0020). It is written as 24 characters in
-six groups of four; case, spaces and dashes don't matter. It exists only in memory, works once, has no expiry, and a restart makes another one. Reading the log is the proof that somebody runs the server.
+six groups of four; case, spaces and dashes don't matter, and an O counts as 0, an I or an L as 1, since no code has these letters. It exists only in memory, works once, has no expiry,
+and a restart makes another one. Reading the log is the proof that somebody runs the server.
 
 **`POST /api/setup/password`** is public: it takes the code and the password, stores the hash and signs this browser in. It passes the same checks as the sign-in (CSRF header, origin, body size).
 
