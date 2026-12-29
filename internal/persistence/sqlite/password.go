@@ -94,6 +94,36 @@ func (s *Store) AdoptPassword(ctx context.Context, h password.Hash) error {
 	})
 }
 
+// EndSessionsOfAnotherPassword compares and writes in one transaction: `cassetta set-password` can store another password meanwhile.
+func (s *Store) EndSessionsOfAnotherPassword(ctx context.Context) (ended int64, changed bool, err error) {
+	err = s.finish(ctx, func(ctx context.Context, t *Tx) error {
+		h, err := storedPassword(ctx, t.q)
+		if errors.Is(err, errs.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		credential, err := setting(ctx, t.q, persistence.SettingAdminCredential)
+		if err != nil && !errors.Is(err, errs.ErrNotFound) {
+			return err
+		}
+		fingerprint := `"` + h.Fingerprint() + `"` // hex needs no escaping
+		if string(credential) == fingerprint {
+			return nil
+		}
+		changed = true
+		if ended, err = t.q.DeleteAllSessions(ctx); err != nil {
+			return fmt.Errorf("sqlite: delete all sessions: %w", err)
+		}
+		return t.SetSetting(ctx, persistence.SettingAdminCredential, json.RawMessage(fingerprint))
+	})
+	if err != nil {
+		return 0, false, err
+	}
+	return ended, changed, nil
+}
+
 // setPassword stores h and its fingerprint.
 func (t *Tx) setPassword(ctx context.Context, h password.Hash) error {
 	for key, value := range map[string]string{

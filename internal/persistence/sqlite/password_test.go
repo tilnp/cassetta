@@ -219,6 +219,48 @@ func TestAdoptPassword(t *testing.T) {
 	}
 }
 
+// Sessions end when their fingerprint isn't the stored password's: a start of 0.6 stored its own (ADR-0029). Without a password nothing
+// changes, else a new installation wouldn't be one any more.
+func TestEndSessionsOfAnotherPassword(t *testing.T) {
+	h := newHash(t, "stored")
+	hash := `INSERT INTO settings (key, value) VALUES ('admin_password_hash', '"` + h.Encode() + `"')`
+	fingerprint := func(fp string) string {
+		return `INSERT INTO settings (key, value) VALUES ('admin_credential', '"` + fp + `"')`
+	}
+	for name, c := range map[string]struct {
+		stmts   []string
+		changed bool
+		failure error
+	}{
+		"the password's":          {[]string{hash, fingerprint(h.Fingerprint())}, false, nil},
+		"another one's":           {[]string{hash, fingerprint(newHash(t, "stored").Fingerprint())}, true, nil},
+		"no fingerprint":          {[]string{hash}, true, nil},
+		"no password":             {nil, false, nil},
+		"a fingerprint, no hash":  {[]string{fingerprint(h.Fingerprint())}, false, nil},
+		"a damaged password hash": {[]string{fingerprint(h.Fingerprint()), `INSERT INTO settings (key, value) VALUES ('admin_password_hash', '{')`}, false, persistence.ErrPasswordDamaged},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, db := passwordStore(t, c.stmts...)
+			for _, n := range []string{"a", "b"} {
+				if err := sqlite.PlantSession(t.Context(), s, newSession(n, time.Unix(1, 0))); err != nil {
+					t.Fatal(err)
+				}
+			}
+			stored, ended := credentials(t, db), int64(0)
+			if c.changed {
+				stored, ended = want(h), 2
+			}
+			n, changed, err := s.EndSessionsOfAnotherPassword(t.Context())
+			if n != ended || changed != c.changed || !errors.Is(err, c.failure) {
+				t.Errorf("EndSessionsOfAnotherPassword = %d, %t, %v; want %d, %t, %v", n, changed, err, ended, c.changed, c.failure)
+			}
+			if got := credentials(t, db); got != stored {
+				t.Errorf("stored %s\nwant   %s", got, stored)
+			}
+		})
+	}
+}
+
 // All or nothing, whichever statement fails.
 func TestAPasswordWriteThatFailsStoresNothing(t *testing.T) {
 	h := newHash(t, "new")
@@ -226,6 +268,7 @@ func TestAPasswordWriteThatFailsStoresNothing(t *testing.T) {
 		setup    []string
 		write    func(s *sqlite.Store) error
 		triggers []string
+		keeps    bool // writes no hash
 	}{
 		"CreatePassword": {
 			nil,
@@ -233,6 +276,7 @@ func TestAPasswordWriteThatFailsStoresNothing(t *testing.T) {
 				return s.CreatePassword(t.Context(), h, newSession("new", time.Unix(1, 0)))
 			},
 			[]string{"INSERT ON sessions"},
+			false,
 		},
 		"SetPassword": {
 			[]string{
@@ -241,16 +285,30 @@ func TestAPasswordWriteThatFailsStoresNothing(t *testing.T) {
 			},
 			func(s *sqlite.Store) error { _, err := s.SetPassword(t.Context(), h); return err },
 			[]string{"DELETE ON sessions"},
+			false,
 		},
 		"AdoptPassword": {
 			[]string{`INSERT INTO settings (key, value) VALUES ('admin_credential', '"` + h.Fingerprint() + `"')`},
 			func(s *sqlite.Store) error { return s.AdoptPassword(t.Context(), h) },
 			nil,
+			false,
+		},
+		"EndSessionsOfAnotherPassword": {
+			[]string{
+				`INSERT INTO settings (key, value) VALUES ('admin_password_hash', '"` + h.Encode() + `"'), ('admin_credential', '"old"')`,
+				`INSERT INTO sessions (token_hash, created_at, expires_at, last_seen_at) VALUES (x'` + strings.Repeat("ab", 32) + `', 1, 2, 1)`,
+			},
+			func(s *sqlite.Store) error { _, _, err := s.EndSessionsOfAnotherPassword(t.Context()); return err },
+			[]string{"DELETE ON sessions"},
+			true,
 		},
 	}
 	for name, w := range writes {
-		for _, on := range append(w.triggers,
-			"INSERT ON settings WHEN NEW.key = 'admin_password_hash'", "INSERT ON settings WHEN NEW.key = 'admin_credential'") {
+		triggers := append(w.triggers, "INSERT ON settings WHEN NEW.key = 'admin_credential'")
+		if !w.keeps {
+			triggers = append(triggers, "INSERT ON settings WHEN NEW.key = 'admin_password_hash'")
+		}
+		for _, on := range triggers {
 			t.Run(name+" "+on, func(t *testing.T) {
 				s, db := passwordStore(t, w.setup...)
 				exec(t, db, "CREATE TRIGGER fails BEFORE "+on+" BEGIN SELECT RAISE(ABORT, 'disk full'); END")
@@ -295,6 +353,10 @@ func TestAPasswordWriteWaitsForTheWriterOnlyAsLongAsItsContext(t *testing.T) {
 		"CreatePassword": func(ctx context.Context) error { return s.CreatePassword(ctx, h, newSession("a", time.Unix(1, 0))) },
 		"SetPassword":    func(ctx context.Context) error { _, err := s.SetPassword(ctx, h); return err },
 		"AdoptPassword":  func(ctx context.Context) error { return s.AdoptPassword(ctx, h) },
+		"EndSessionsOfAnotherPassword": func(ctx context.Context) error {
+			_, _, err := s.EndSessionsOfAnotherPassword(ctx)
+			return err
+		},
 	} {
 		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		if err := write(ctx); !errors.Is(err, context.DeadlineExceeded) {

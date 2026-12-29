@@ -96,12 +96,3 @@ func (s *Store) DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.
 		return nil
 	})
 }
-
-// DeleteAllSessions deletes every session.
-func (s *Store) DeleteAllSessions(ctx context.Context) (int64, error) {
-	n, err := s.writeQ.DeleteAllSessions(ctx)
-	if err != nil {
-		return 0, fmt.Errorf("sqlite: delete all sessions: %w", err)
-	}
-	return n, nil
-}

@@ -2,12 +2,7 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-
-	"github.com/tilnp/cassetta/internal/domain/errs"
-	"github.com/tilnp/cassetta/internal/persistence"
 )
 
 // EnsureCredential ends every session when the stored password isn't the one that the stored fingerprint (admin_credential) was made
@@ -16,32 +11,12 @@ import (
 // new installation must stay one until its first password is set. When the sessions can't be deleted the fingerprint isn't stored, so
 // the next start tries again.
 func (s *Service) EnsureCredential(ctx context.Context) error {
-	h, err := s.store.Password(ctx)
-	if errors.Is(err, errs.ErrNotFound) {
-		return nil
-	}
+	n, changed, err := s.store.EndSessionsOfAnotherPassword(ctx)
 	if err != nil {
-		return fmt.Errorf("auth: read the password: %w", err)
+		return fmt.Errorf("auth: end the sessions of another password: %w", err)
 	}
-	value, err := json.Marshal(h.Fingerprint())
-	if err != nil {
-		return fmt.Errorf("auth: credential fingerprint: %w", err)
+	if changed {
+		s.log.InfoContext(ctx, "the admin password changed: sessions ended", "sessions", n)
 	}
-	stored, err := s.store.Setting(ctx, persistence.SettingAdminCredential)
-	switch {
-	case errors.Is(err, errs.ErrNotFound):
-	case err != nil:
-		return fmt.Errorf("auth: read the credential fingerprint: %w", err)
-	case string(stored) == string(value):
-		return nil
-	}
-	n, err := s.store.DeleteAllSessions(ctx)
-	if err != nil {
-		return fmt.Errorf("auth: end the sessions of the previous password: %w", err)
-	}
-	if err := s.store.SetSetting(ctx, persistence.SettingAdminCredential, value); err != nil {
-		return fmt.Errorf("auth: store the credential fingerprint: %w", err)
-	}
-	s.log.InfoContext(ctx, "the admin password changed: sessions ended", "sessions", n)
 	return nil
 }

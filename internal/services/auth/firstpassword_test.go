@@ -44,8 +44,8 @@ func (f *fixture) assertOpen(t *testing.T) {
 	if _, err := f.store.Password(t.Context()); !errors.Is(err, errs.ErrNotFound) || f.storedFingerprint(t) != "" {
 		t.Errorf("a password was stored: %v", err)
 	}
-	if n, err := f.store.DeleteAllSessions(t.Context()); err != nil || n != 0 {
-		t.Errorf("%d sessions were stored, %v", n, err)
+	if n := f.sessions(t); n != 0 {
+		t.Errorf("%d sessions were stored", n)
 	}
 }
 
