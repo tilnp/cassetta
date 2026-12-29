@@ -521,6 +521,29 @@ describe("GuestAccessCard", () => {
       expect(screen.queryByText("Guest access saved.")).toBeNull();
     });
 
+    it("doesn't open to guests what was closed elsewhere after a save here failed", async () => {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((r) => {
+        release = r;
+      });
+      const { elsewhere } = show();
+      server.use(
+        http.put("/api/settings/guest-access", async () => {
+          await held;
+          return problem(500);
+        }),
+      );
+      await userEvent.click(detail("Activity heatmap"));
+      await save();
+      await userEvent.click(detail("Activity heatmap")); // on again, as it is stored
+      release();
+      await screen.findByRole("alert");
+      await elsewhere({ guestAccess: { ...start, heatmap: false } });
+      await waitFor(() => {
+        expect(detail("Activity heatmap")).not.toBeChecked();
+      });
+    });
+
     it("shows the number that was saved in place of a text that couldn't be sent", async () => {
       show();
       await userEvent.clear(back("Months back"));
