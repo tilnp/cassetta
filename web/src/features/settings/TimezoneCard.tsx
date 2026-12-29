@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useMemo, useRef, type SubmitEvent } from "react";
 
 import type { Schemas } from "../../api/client";
 import { ApiError } from "../../api/errors";
@@ -10,11 +10,11 @@ import { useSetTimezone, useSettings } from "../../api/settings";
 import { FormMessage, SelectField } from "../../components/form";
 import { Button, Card } from "../../components/ui";
 import { viewerKey } from "../../api/viewer";
+import { useChoices } from "./useChoices";
 
-function zones(current: string | undefined): string[] {
-  const list = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
-  if (current) list.add(current);
-  return [...list].sort();
+// zones are those the browser lists, with the given ones, which it may not know.
+function zones(...given: string[]): string[] {
+  return [...new Set(["UTC", ...Intl.supportedValuesOf("timeZone"), ...given])].sort();
 }
 
 function RebuildStatus({ rebuild }: { rebuild: Schemas["TimezoneRebuild"] | undefined }) {
@@ -44,8 +44,7 @@ export function TimezoneCard({
 }) {
   const live = useSettings(pollMs);
   const current = live.data ?? settings;
-  const [zone, setZone] = useState(settings?.timezone ?? "UTC");
-  const options = useMemo(() => zones(settings?.timezone), [settings?.timezone]);
+  const stored = current?.timezone ?? "UTC";
   const change = useSetTimezone();
   const admin = useIsAdmin();
   const client = useQueryClient();
@@ -54,6 +53,9 @@ export function TimezoneCard({
   // A finished rebuild changed every local day: refetch the statistics.
   const wasRunning = useRef(false);
   const running = rebuild?.state === "running";
+  const { values, choose, saving } = useChoices({ timezone: stored }, change.isPending || running);
+  const zone = values.timezone;
+  const options = useMemo(() => zones(stored, zone), [stored, zone]);
   useEffect(() => {
     if (wasRunning.current && !running) {
       void client.invalidateQueries({ queryKey: ["stats"] });
@@ -62,6 +64,14 @@ export function TimezoneCard({
     wasRunning.current = running;
   }, [running, client]);
 
+  // An accepted change is stored only when its rebuild is done: until then, and after one that failed, the zone sent stays a choice.
+  const sent = useRef<{ zone: string; saved: () => void }>(null);
+  useEffect(() => {
+    if (running || sent.current?.zone !== stored) return;
+    sent.current.saved();
+    sent.current = null;
+  }, [running, stored]);
+
   const zoneError = fieldErrors(change.error).has("/timezone")
     ? "Cassetta doesn't know this zone."
     : undefined;
@@ -69,6 +79,7 @@ export function TimezoneCard({
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
+    sent.current = { zone, saved: saving() };
     change.mutate(zone);
   }
 
@@ -87,7 +98,7 @@ export function TimezoneCard({
             disabled={!settings}
             className="min-w-0 flex-1"
             onChange={(e) => {
-              setZone(e.target.value);
+              choose({ timezone: e.target.value });
             }}
           >
             {options.map((z) => (

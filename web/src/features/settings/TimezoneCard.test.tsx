@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
@@ -6,6 +6,7 @@ import type { Schemas } from "../../api/client";
 import { problem, settings, useSettings } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
+import { renderStored } from "../../test/storedSettings";
 import { TimezoneCard } from "./TimezoneCard";
 
 function renderCard(s: Schemas["Settings"] = settings()) {
@@ -92,5 +93,87 @@ describe("TimezoneCard", () => {
     useSettings();
     renderCard(settings({ timezone: "Etc/GMT+5" }));
     expect(screen.getByRole("combobox", { name: "Timezone" })).toHaveValue("Etc/GMT+5");
+  });
+
+  // Another tab or device: the zone it set shows, and a save here doesn't undo it (#155).
+  describe("as the zone changes elsewhere", () => {
+    type Rebuild = Schemas["TimezoneRebuild"];
+    const zone = () => screen.getByRole("combobox", { name: "Timezone" });
+    const change = () => screen.getByRole("button", { name: "Change timezone" });
+    const start = "Europe/Ljubljana";
+
+    // show renders the card; a change is accepted and runs until the test stores its end.
+    function show() {
+      const sent: string[] = [];
+      const page = renderStored((s) => <TimezoneCard settings={s} pollMs={20} />, {
+        timezone: start,
+      });
+      server.use(
+        http.put("/api/settings/timezone", async ({ request }) => {
+          const { timezone } = (await request.json()) as { timezone: string };
+          sent.push(timezone);
+          const timezoneRebuild: Rebuild = { state: "running", zone: timezone };
+          page.store({ timezoneRebuild });
+          return HttpResponse.json(timezoneRebuild, { status: 202 });
+        }),
+      );
+      return { ...page, sent };
+    }
+
+    it("follows the stored zone, also one the browser doesn't list", async () => {
+      const { elsewhere, sent } = show();
+      await elsewhere({ timezone: "Etc/GMT+5" });
+      await waitFor(() => {
+        expect(zone()).toHaveValue("Etc/GMT+5");
+      });
+      await userEvent.click(change());
+      await screen.findByText("Rebuilding local times for Etc/GMT+5…");
+      expect(sent).toEqual(["Etc/GMT+5"]);
+    });
+
+    it("keeps a choice until it is the stored zone", async () => {
+      const { store, elsewhere } = show();
+      await userEvent.selectOptions(zone(), "Asia/Tokyo");
+      await elsewhere({ timezone: "UTC" });
+      expect(zone()).toHaveValue("Asia/Tokyo");
+      await userEvent.click(change());
+      await screen.findByText("Rebuilding local times for Asia/Tokyo…");
+      expect(zone()).toHaveValue("Asia/Tokyo"); // the stored one is still UTC
+      store({ timezone: "Asia/Tokyo", timezoneRebuild: { state: "ok", zone: "Asia/Tokyo" } });
+      await screen.findByText("Timezone changed to Asia/Tokyo.");
+      expect(zone()).toHaveValue("Asia/Tokyo");
+      // Stored, it is a choice no more: the next change elsewhere shows too.
+      await elsewhere({ timezone: "America/New_York" });
+      await waitFor(() => {
+        expect(zone()).toHaveValue("America/New_York");
+      });
+    });
+
+    it("keeps the choice after a rebuild that failed", async () => {
+      const { store, elsewhere } = show();
+      await userEvent.selectOptions(zone(), "Asia/Tokyo");
+      await userEvent.click(change());
+      await screen.findByText("Rebuilding local times for Asia/Tokyo…");
+      store({ timezoneRebuild: { state: "failed", zone: "Asia/Tokyo" } });
+      await screen.findByText("The change to Asia/Tokyo failed; the old zone stays.");
+      expect(zone()).toHaveValue("Asia/Tokyo");
+      // Nor does another tab's change end it.
+      await elsewhere({ timezone: "UTC", timezoneRebuild: { state: "running", zone: "UTC" } });
+      await screen.findByText("Rebuilding local times for UTC…");
+      store({ timezoneRebuild: { state: "ok", zone: "UTC" } });
+      await screen.findByText("Timezone changed to UTC.");
+      expect(zone()).toHaveValue("Asia/Tokyo");
+    });
+
+    it("keeps a zone chosen while the rebuild runs", async () => {
+      const { store } = show();
+      await userEvent.selectOptions(zone(), "Asia/Tokyo");
+      await userEvent.click(change());
+      await screen.findByText("Rebuilding local times for Asia/Tokyo…");
+      await userEvent.selectOptions(zone(), start); // the stored one, until the rebuild is done
+      store({ timezone: "Asia/Tokyo", timezoneRebuild: { state: "ok", zone: "Asia/Tokyo" } });
+      await screen.findByText("Timezone changed to Asia/Tokyo.");
+      expect(zone()).toHaveValue(start);
+    });
   });
 });
