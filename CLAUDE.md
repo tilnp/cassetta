@@ -146,8 +146,9 @@ go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/... ./web  
 
 Go 1.27 (`go.mod`; `toolchain go1.27.5` for GO-2026-6859 and GO-2026-7037 to -7052), Node 24 (`web/package.json` engines).
 
-Use graphify queries for codebase questions where they help, instead of reading many files. Refresh the graph at
-the start of each PR of the plan if it's stale. (graphify is a local tool; its output, `graphify-out/`, is gitignored and
+Use graphify queries for codebase questions where they help, instead of reading many files. **Refresh the graph only when the
+owner asks for it** (about once per version), never on your own, not even at the start of a PR: the last refresh cost 836,000
+tokens. So it can be older than the code: check what it says there. (graphify is a local tool; its output, `graphify-out/`, is gitignored and
 its input exclusions are in `.graphifyignore`.)
 
 ## Rules
