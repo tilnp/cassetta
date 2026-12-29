@@ -96,8 +96,8 @@ func placeCopy(path string) error {
 // Replace holds, so nothing in the process changes it until the swap is done.
 //
 // db_generation becomes one that neither database had, so no statistic cached for the old data is served for the new
-// (ADR-0013); covers computed for from's data stay current (ADR-0022). The sessions are the live ones, and so is the password's
-// fingerprint, which says whom they belong to (ADR-0015).
+// (ADR-0013); covers computed for from's data stay current (ADR-0022). The sessions are the live ones, and so are the password's hash
+// and its fingerprint, which says whom they belong to (ADR-0015): a restore never changes the password.
 func carryOver(ctx context.Context, live *sqlcgen.Queries, from *DB) error {
 	old, err := dbGeneration(ctx, live)
 	if err != nil {
@@ -107,12 +107,14 @@ func carryOver(ctx context.Context, live *sqlcgen.Queries, from *DB) error {
 	if err != nil {
 		return fmt.Errorf("sessions: %w", err)
 	}
-	credential, err := setting(ctx, live, persistence.SettingAdminCredential)
-	if err != nil && !errors.Is(err, errs.ErrNotFound) {
-		return err
+	credentials := map[string]json.RawMessage{persistence.SettingAdminPasswordHash: nil, persistence.SettingAdminCredential: nil}
+	for key := range credentials {
+		if credentials[key], err = setting(ctx, live, key); err != nil && !errors.Is(err, errs.ErrNotFound) {
+			return err
+		}
 	}
 	return NewStore(from, nil).write(ctx, func(t *Tx) error {
-		if err := keepSessions(ctx, t, sessions, credential); err != nil {
+		if err := keepSessions(ctx, t, sessions, credentials); err != nil {
 			return err
 		}
 		g, err := dbGeneration(ctx, t.q)
@@ -135,8 +137,8 @@ func carryOver(ctx context.Context, live *sqlcgen.Queries, from *DB) error {
 	})
 }
 
-// keepSessions makes sessions the only ones in the database t writes to, and credential its admin_credential (nil: none).
-func keepSessions(ctx context.Context, t *Tx, sessions []sqlcgen.Session, credential json.RawMessage) error {
+// keepSessions makes sessions the only ones in the database t writes to, and credentials the settings of the password they belong to (nil: unset).
+func keepSessions(ctx context.Context, t *Tx, sessions []sqlcgen.Session, credentials map[string]json.RawMessage) error {
 	if _, err := t.q.DeleteAllSessions(ctx); err != nil {
 		return fmt.Errorf("sessions: %w", err)
 	}
@@ -145,11 +147,16 @@ func keepSessions(ctx context.Context, t *Tx, sessions []sqlcgen.Session, creden
 			return fmt.Errorf("sessions: %w", err)
 		}
 	}
-	if credential != nil {
-		return t.SetSetting(ctx, persistence.SettingAdminCredential, credential)
-	}
-	if err := t.q.DeleteSetting(ctx, persistence.SettingAdminCredential); err != nil {
-		return fmt.Errorf("admin_credential: %w", err)
+	for key, value := range credentials {
+		if value == nil {
+			if err := t.q.DeleteSetting(ctx, key); err != nil {
+				return fmt.Errorf("%s: %w", key, err)
+			}
+			continue
+		}
+		if err := t.SetSetting(ctx, key, value); err != nil {
+			return err
+		}
 	}
 	return nil
 }

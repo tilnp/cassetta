@@ -216,6 +216,8 @@ func TestReplaceKilled(t *testing.T) {
 			fillCatalog(t, live)
 			fillArtists(t, live, "old", 100)
 			fillArtists(t, fresh, "new", 5000)
+			exec(t, live, `INSERT INTO settings (key, value) VALUES ('admin_password_hash', '"live"'), ('admin_credential', '"live"')`)
+			exec(t, fresh, `INSERT INTO settings (key, value) VALUES ('admin_password_hash', '"fresh"')`)
 			if err := errors.Join(live.Close(), fresh.Close()); err != nil {
 				t.Fatal(err)
 			}
@@ -243,6 +245,9 @@ func TestReplaceKilled(t *testing.T) {
 			live = openMigrated(t, filepath.Join(dir, "live.db"))
 			if o, n := artistsNamed(t, live.Read, "old"), artistsNamed(t, live.Read, "new"); o != want.old || n != want.fresh {
 				t.Errorf("%d old and %d new artists, want %d and %d", o, n, want.old, want.fresh)
+			}
+			if got := queryStrings(t, live, `SELECT value FROM settings WHERE key LIKE 'admin_%' ORDER BY key`); !slices.Equal(got, []string{`"live"`, `"live"`}) {
+				t.Errorf("the password's settings are %v, want the live ones, whichever database it is", got)
 			}
 			if got := brokenBesidesFiller(t, live); len(got) != 0 {
 				t.Errorf("violations: %v", got)
@@ -293,7 +298,7 @@ func TestReplaceGeneration(t *testing.T) {
 }
 
 // TestReplaceKeepsSessions: whoever is signed in stays so, one who signed out before the swap stays out, and the password's
-// fingerprint stays the one these sessions belong to. What the fresh database had of either is gone (ADR-0015).
+// hash and fingerprint stay the ones these sessions belong to. What the fresh database had of either is gone (ADR-0015).
 func TestReplaceKeepsSessions(t *testing.T) {
 	live, fresh := migrated(t), migrated(t)
 	s, f := sqlite.NewStore(live, sqlite.EmbeddedMigrations()), sqlite.NewStore(fresh, sqlite.EmbeddedMigrations())
@@ -307,6 +312,8 @@ func TestReplaceKeepsSessions(t *testing.T) {
 		f.StartSession(t.Context(), foreign, nil),
 		s.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"live"`)),
 		f.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"fresh"`)),
+		s.SetSetting(t.Context(), persistence.SettingAdminPasswordHash, json.RawMessage(`"live hash"`)),
+		f.SetSetting(t.Context(), persistence.SettingAdminPasswordHash, json.RawMessage(`"fresh hash"`)),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -329,18 +336,23 @@ func TestReplaceKeepsSessions(t *testing.T) {
 	if v, err := s.Setting(t.Context(), persistence.SettingAdminCredential); err != nil || string(v) != `"live"` {
 		t.Errorf("admin_credential %s, %v; want the live one", v, err)
 	}
+	if v, err := s.Setting(t.Context(), persistence.SettingAdminPasswordHash); err != nil || string(v) != `"live hash"` {
+		t.Errorf("admin_password_hash %s, %v; want the live one", v, err)
+	}
 }
 
-// TestReplaceWithoutCredential: a live database without a fingerprint takes none from the other one.
+// TestReplaceWithoutCredential: a live database without a password's hash or fingerprint takes none from the other one.
 func TestReplaceWithoutCredential(t *testing.T) {
 	live, fresh := migrated(t), migrated(t)
 	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
-	exec(t, fresh, `INSERT INTO settings (key, value) VALUES ('admin_credential', '"fresh"')`)
+	exec(t, fresh, `INSERT INTO settings (key, value) VALUES ('admin_credential', '"fresh"'), ('admin_password_hash', '"fresh"')`)
 	if err := sqlite.Replace(t.Context(), s, fresh, safetyPath(t)); err != nil {
 		t.Fatal(err)
 	}
-	if v, err := s.Setting(t.Context(), persistence.SettingAdminCredential); !errors.Is(err, errs.ErrNotFound) {
-		t.Errorf("admin_credential %s, %v; want none", v, err)
+	for _, key := range []string{persistence.SettingAdminCredential, persistence.SettingAdminPasswordHash} {
+		if v, err := s.Setting(t.Context(), key); !errors.Is(err, errs.ErrNotFound) {
+			t.Errorf("%s %s, %v; want none", key, v, err)
+		}
 	}
 }
 

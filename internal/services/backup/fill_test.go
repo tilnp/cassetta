@@ -114,6 +114,8 @@ func TestRestoreRefusesAccountsAndSettings(t *testing.T) {
 		"an unknown zone":       {rob, set("timezone", `"Mars/Olympus_Mons"`)},
 		"a setting twice":       {rob, zone, zone},
 		"an unknown setting":    {rob, zone, set("unheard_of", `1`)},
+		"a password's hash":     {rob, zone, set("admin_password_hash", `"$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0c2FsdA$a2V5a2V5a2V5a2V5a2V5a2V5a2V5a2V5a2V5a2V5a2U"`)},
+		"a fingerprint":         {rob, zone, set("admin_credential", `"x"`)},
 		"a setting left out":    {rob, zone, set("art_key", `"AAAA"`)},
 		"an unknown kind":       {rob, zone, set("guest_timeframes", `["fortnight"]`)},
 		"an unoffered interval": {rob, zone, set("sync_schedule", `{"enabled":true,"intervalHours":5}`)},
