@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, type Page, test } from "@playwright/test";
 
-import { lbUser } from "../playwright.config";
-import { csrf, signIn } from "../tests/helpers";
+import { dataDir, lbUser } from "../playwright.config";
+import { csrf, setPassword, signIn } from "../tests/helpers";
 
 const images = "../docs/images";
 const desktop = { width: 1440, height: 940 };
@@ -83,6 +83,7 @@ test("the docs' screenshots", async ({ browser, page }) => {
   const file = process.env["E2E_DEMO_EXPORT"];
   if (!file) throw new Error("E2E_DEMO_EXPORT is not set: run make screenshots");
 
+  setPassword(dataDir);
   await signIn(page);
   const schedule = await page.request.put("/api/settings/sync-schedule", {
     headers: csrf,

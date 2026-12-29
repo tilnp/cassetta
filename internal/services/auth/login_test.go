@@ -2,6 +2,7 @@ package auth_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/password"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/auth"
 )
 
@@ -24,14 +26,11 @@ const (
 
 var cheap = password.Params{MemoryKiB: password.MinMemoryKiB, Passes: 1, Lanes: 1, SaltLen: 16, KeyLen: 32}
 
-// loginFixture is a fixture whose service knows thePassword's hash and counts verifications.
+// loginFixture is a fixture whose stored password is h and whose service counts verifications.
 func loginFixture(t *testing.T, h password.Hash) (*fixture, *atomic.Int64) {
 	t.Helper()
 	f := newFixture(t)
-	f.svc = auth.NewService(f.store, auth.Options{
-		Hash: h, Now: f.clock.Now,
-		Logger: slog.New(slog.NewJSONHandler(f.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
-	})
+	f.setPassword(t, h)
 	var verified atomic.Int64
 	auth.WrapVerify(f.svc, func(next func(string) bool) func(string) bool {
 		return func(pw string) bool { verified.Add(1); return next(pw) }
@@ -76,9 +75,15 @@ func TestEveryLoginFailureIsTheSame(t *testing.T) {
 		{"empty password", good, ""},
 		{"over-long password", good, thePassword + strings.Repeat("x", 1024)},
 		{"invalid UTF-8", good, thePassword + "\xff"},
-		{"malformed stored hash", password.Hash{}, thePassword},
 	}
-	var first string
+	first := failedLogin(t, "no password set", func(f *fixture) { f.store.passwordErr = errs.ErrNotFound })
+	if damaged := failedLogin(t, "a damaged stored hash", func(f *fixture) {
+		if err := f.store.SetSetting(t.Context(), persistence.SettingAdminPasswordHash, json.RawMessage(`"$argon2id$"`)); err != nil {
+			t.Fatal(err)
+		}
+	}); damaged != first {
+		t.Fatalf("error %q differs from %q", damaged, first)
+	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _ := loginFixture(t, tc.hash)
@@ -86,9 +91,7 @@ func TestEveryLoginFailureIsTheSame(t *testing.T) {
 			if !errors.Is(err, errs.ErrUnauthorized) || is.Token != "" {
 				t.Fatalf("Login = %+v, %v; want ErrUnauthorized and no token", is, err)
 			}
-			if first == "" {
-				first = err.Error()
-			} else if err.Error() != first {
+			if err.Error() != first {
 				t.Fatalf("error %q differs from %q", err, first)
 			}
 			assertNoLoginInput(t, f.log.String())
@@ -96,6 +99,90 @@ func TestEveryLoginFailureIsTheSame(t *testing.T) {
 				t.Fatalf("the log holds the password: %s", f.log)
 			}
 		})
+	}
+}
+
+// failedLogin is the error of a sign-in with thePassword after breaking changed what is stored.
+func failedLogin(t *testing.T, name string, breaking func(*fixture)) string {
+	t.Helper()
+	f, verified := loginFixture(t, hashOfThePassword(t))
+	breaking(f)
+	is, err := f.svc.Login(t.Context(), client, thePassword, "")
+	if !errors.Is(err, errs.ErrUnauthorized) || is.Token != "" || verified.Load() != 0 {
+		t.Fatalf("%s: Login = %+v, %v after %d verifications; want ErrUnauthorized, no token, none", name, is, err, verified.Load())
+	}
+	assertNoLoginInput(t, f.log.String())
+	return err.Error()
+}
+
+// A damaged hash is the admin's to repair: the log says how, without the stored text. A database that can't be read is a server error,
+// not a wrong password.
+func TestLoginSaysWhatIsWrongWithTheStoredPassword(t *testing.T) {
+	f, _ := loginFixture(t, hashOfThePassword(t))
+	if err := f.store.SetSetting(t.Context(), persistence.SettingAdminPasswordHash, json.RawMessage(`"$argon2id$secret"`)); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.svc.Login(t.Context(), client, thePassword, "")
+	if log := f.log.String(); !strings.Contains(log, "cassetta set-password") || strings.Contains(log, "secret") {
+		t.Errorf("log %s: want how to repair it, and not what is stored", log)
+	}
+	f.store.passwordErr = errors.New("disk I/O error")
+	if _, err := f.svc.Login(t.Context(), client, thePassword, ""); err == nil || errors.Is(err, errs.ErrUnauthorized) {
+		t.Errorf("Login = %v while the database can't be read, want a server error", err)
+	}
+}
+
+// Another process can store a password while the server runs (`cassetta set-password`): the new one counts at the next sign-in, the old one
+// doesn't any more.
+func TestANewPasswordCountsAtOnce(t *testing.T) {
+	f, _ := loginFixture(t, hashOfThePassword(t))
+	old, err := f.svc.Login(t.Context(), client, thePassword, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := password.NewWithParams("another password, longer", cheap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.setPassword(t, h)
+	if f.role(t, old.Token) != access.Guest {
+		t.Error("a session of the old password still counts")
+	}
+	if _, err := f.svc.Login(t.Context(), client, thePassword, ""); !errors.Is(err, errs.ErrUnauthorized) {
+		t.Errorf("the old password: %v, want ErrUnauthorized", err)
+	}
+	if is, err := f.svc.Login(t.Context(), client, "another password, longer", ""); err != nil || f.role(t, is.Token) != access.Admin {
+		t.Errorf("the new password: %v", err)
+	}
+}
+
+// A sign-in with the old password that is under way while a new one is stored gets no session, and its attempt counts as a wrong one.
+func TestAPasswordReplacedDuringTheSignIn(t *testing.T) {
+	f, _ := loginFixture(t, hashOfThePassword(t))
+	replace := false
+	auth.WrapVerify(f.svc, func(next func(string) bool) func(string) bool {
+		return func(pw string) bool {
+			ok := next(pw)
+			if replace {
+				f.setPassword(t, hashOfThePassword(t))
+			}
+			return ok
+		}
+	})
+	for i := range 5 {
+		replace = true
+		if is, err := f.svc.Login(t.Context(), client, thePassword, ""); !errors.Is(err, errs.ErrUnauthorized) || is.Token != "" {
+			t.Fatalf("sign-in %d = %+v, %v; want ErrUnauthorized", i+1, is, err)
+		}
+	}
+	replace = false
+	var limited *errs.RateLimitedError
+	if _, err := f.svc.Login(t.Context(), client, thePassword, ""); !errors.As(err, &limited) {
+		t.Fatalf("the 6th attempt: %v, want it limited", err)
+	}
+	f.clock.Set(t0.Add(time.Minute))
+	if _, err := f.svc.Login(t.Context(), client, thePassword, ""); err != nil {
+		t.Fatalf("a sign-in after it: %v", err)
 	}
 }
 
@@ -323,7 +410,7 @@ func TestALoginWaitingForASlotAtAShutdownIsRefused(t *testing.T) {
 		stopping, stop := context.WithCancel(t.Context())
 		defer stop()
 		f.svc = auth.NewService(f.store, auth.Options{
-			Hash: hashOfThePassword(t), Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
+			Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
 		})
 		release := make(chan struct{})
 		entered := make(chan struct{}, 2)

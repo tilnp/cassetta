@@ -1,8 +1,19 @@
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+
 import { expect, type Page, type Route } from "@playwright/test";
 
 import { adminPassword } from "../playwright.config";
 
 export const csrf = { "X-Cassetta-CSRF": "1" };
+
+// setPassword stores adminPassword in the database of the server on dir, while that runs, with the command that the admin has for it.
+export function setPassword(dir: string): void {
+  execFileSync(join(import.meta.dirname, "../../bin/cassetta-e2e"), ["set-password"], {
+    input: `${adminPassword}\n`,
+    env: { CASSETTA_DATA_DIR: dir },
+  });
+}
 
 // signIn starts an admin session in the page's browser context (page.request shares its cookies).
 export async function signIn(page: Page): Promise<void> {

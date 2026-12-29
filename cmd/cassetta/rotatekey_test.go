@@ -23,7 +23,7 @@ func runRotate(t *testing.T, dir string, args ...string) (code int, stdout, stde
 func TestRotateArtKeyOnARunningServer(t *testing.T) {
 	setServeEnv(t)
 	dir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	useFakeCAA(t).AddCover(coverMBID)
 	addr, stderr, _ := startServe(t)
 	base := "http://" + addr

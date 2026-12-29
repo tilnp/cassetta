@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { adminPassword, lbUser } from "../playwright.config";
-import { expectAccessible } from "./helpers";
+import { adminPassword, dataDir, lbUser } from "../playwright.config";
+import { expectAccessible, setPassword } from "./helpers";
 
 // Runs first (the first-run project), on the fresh data directory: the admin signs in, is sent to setup, names the
 // ListenBrainz account and lands on the empty overview.
 test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
+  setPassword(dataDir);
   expect(await (await page.request.get("/api/setup")).json()).toMatchObject({
     complete: false,
   });

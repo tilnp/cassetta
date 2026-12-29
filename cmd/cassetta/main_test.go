@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -111,25 +112,44 @@ func waitUntil(t *testing.T, state string, ok func() bool) {
 	}
 }
 
-// testAdminPassword is the password of the hash setServeEnv configures.
+// testAdminPassword is the admin's password in the data directories of useDataDir.
 const testAdminPassword = "correct horse battery staple"
 
-// testAdminHash hashes testAdminPassword with the cheapest parameters the configuration accepts.
-func testAdminHash(t *testing.T) string {
+// testAdminHash hashes testAdminPassword with the cheapest accepted parameters.
+func testAdminHash(t *testing.T) password.Hash {
 	t.Helper()
 	h, err := password.NewWithParams(testAdminPassword,
 		password.Params{MemoryKiB: password.MinMemoryKiB, Passes: 1, Lanes: 1, SaltLen: 16, KeyLen: 32})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return h.Encode()
+	return h
 }
 
+// setServeEnv configures a server on a data directory of its own, with testAdminPassword and nothing else set up.
 func setServeEnv(t *testing.T) {
 	t.Helper()
 	t.Setenv("CASSETTA_LISTEN_ADDR", "127.0.0.1:0")
-	t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
-	t.Setenv("CASSETTA_ADMIN_PASSWORD_HASH", testAdminHash(t))
+	useDataDir(t, t.TempDir())
+}
+
+// useDataDir configures dir as the data directory and stores testAdminPassword in its database, which it creates if there is none; it never
+// migrates one that is there.
+func useDataDir(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("CASSETTA_DATA_DIR", dir)
+	open := func() (*sqlite.DB, error) { return sqlite.Open(t.Context(), filepath.Join(dir, dbFile)) }
+	if _, err := os.Stat(filepath.Join(dir, dbFile)); errors.Is(err, fs.ErrNotExist) {
+		open = func() (*sqlite.DB, error) { return openDB(t.Context(), dir, time.UTC) }
+	}
+	db, err := open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if _, err := sqlite.NewStore(db, sqlite.EmbeddedMigrations()).SetPassword(t.Context(), testAdminHash(t)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestServeExitsZeroOnSIGTERM(t *testing.T) {
@@ -153,20 +173,6 @@ func TestServeExitsZeroOnSIGTERM(t *testing.T) {
 		}
 	case <-time.After(api.ShutdownTimeout):
 		t.Fatal("serve did not exit within the shutdown timeout")
-	}
-}
-
-// ADR-0015: serve refuses to start without the admin's hash; the message says how to make one, and nothing starts.
-func TestServeRequiresTheAdminPasswordHash(t *testing.T) {
-	setServeEnv(t)
-	t.Setenv("CASSETTA_ADMIN_PASSWORD_HASH", "")
-	var stderr syncBuffer
-	if code := run([]string{"serve"}, io.Discard, &stderr); code != 1 {
-		t.Fatalf("exit code = %d, want 1", code)
-	}
-	if !strings.Contains(stderr.String(), "CASSETTA_ADMIN_PASSWORD_HASH") ||
-		!strings.Contains(stderr.String(), "cassetta hash-password") || strings.Contains(stderr.String(), "listening") {
-		t.Fatalf("stderr = %q, want the variable named, how to make it, and no listener", stderr.String())
 	}
 }
 

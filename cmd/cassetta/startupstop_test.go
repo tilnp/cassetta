@@ -19,7 +19,7 @@ import (
 func TestServeStoppedDuringStartupExitsZero(t *testing.T) {
 	setServeEnv(t)
 	dir := checkDir(t, "DELETE FROM settings WHERE key = 'guest_heatmap'") // there is something to seed
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	other, err := sqlite.Open(t.Context(), filepath.Join(dir, dbFile))
 	if err != nil {
 		t.Fatal(err)

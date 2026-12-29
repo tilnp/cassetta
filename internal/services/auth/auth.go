@@ -41,11 +41,11 @@ var tokenEncoding = base64.RawURLEncoding.Strict()
 type Store interface {
 	persistence.SessionStore
 	persistence.SettingsStore
+	persistence.PasswordStore
 }
 
 // Options configure a Service. Zero values are the defaults.
 type Options struct {
-	Hash   password.Hash    // the admin's password hash; the zero Hash lets nobody in
 	Now    func() time.Time // the clock; time.Now when nil
 	Logger *slog.Logger     // nil discards
 	// Stopping is done once the server is told to stop: a login still waiting for a verification slot, and a login or
@@ -53,15 +53,14 @@ type Options struct {
 	Stopping context.Context
 }
 
-// Service signs the admin in and out and manages sessions.
+// Service signs the admin in and out and manages sessions. It reads the password's hash from the store at every sign-in and never
+// keeps it: a new password counts at once, whichever process stored it (ADR-0015).
 type Service struct {
 	store      Store
 	now        func() time.Time
 	log        *slog.Logger
 	backoff    *Backoff
-	hashOK     bool
-	verify     func(pw string) bool
-	credential string        // the SHA-256 of the configured hash, hex
+	verify     func(h password.Hash, pw string) bool
 	slots      chan struct{} // one per verification that may run
 	verifyWait time.Duration
 	writerWait time.Duration   // boundwait.WriterLimit, shorter in tests
@@ -71,9 +70,7 @@ type Service struct {
 // NewService returns the auth service.
 func NewService(store Store, opts Options) *Service {
 	s := &Service{
-		store: store, now: opts.Now, log: opts.Logger, verify: opts.Hash.Verify,
-		hashOK:     opts.Hash.Params() != password.Params{}, // the zero Hash: none configured
-		credential: fingerprint(opts.Hash),
+		store: store, now: opts.Now, log: opts.Logger, verify: password.Hash.Verify,
 		slots:      make(chan struct{}, maxVerifications),
 		verifyWait: verifyWait,
 		writerWait: boundwait.WriterLimit,
@@ -95,10 +92,11 @@ type Issued struct {
 	ExpiresAt time.Time
 }
 
-// startSession stores a new session and returns its token; the session of the token previous ("" for none), which it
+// startSession stores a new session for who gave the password of the hash verified, and returns its token; one replaced meanwhile is
+// persistence.ErrPasswordChanged. The session of the token previous ("" for none), which it
 // replaces, is deleted in the same transaction: a sign-in never leaves it behind, and one that fails doesn't end it. It waits for the database's writer at most
 // boundwait.WriterLimit, and not once the server is told to stop: then errs.ErrUnavailable.
-func (s *Service) startSession(ctx context.Context, previous string) (Issued, error) {
+func (s *Service) startSession(ctx context.Context, previous string, verified password.Hash) (Issued, error) {
 	raw := make([]byte, tokenBytes)
 	_, _ = rand.Read(raw) // crypto/rand.Read never returns an error
 	created := s.now().Truncate(time.Second)
@@ -106,7 +104,7 @@ func (s *Service) startSession(ctx context.Context, previous string) (Issued, er
 	se := persistence.Session{TokenHash: h[:], CreatedAt: created, ExpiresAt: created.Add(AbsoluteTimeout), LastSeenAt: created}
 	old, _ := tokenHash(previous) // nil for a token that can't be one of ours
 	err := boundwait.Write(ctx, s.stopping, s.writerWait, func(ctx context.Context) error {
-		return s.store.StartSession(ctx, se, old)
+		return s.store.StartSession(ctx, se, old, verified)
 	})
 	if err != nil {
 		return Issued{}, fmt.Errorf("auth: start a session: %w", err)

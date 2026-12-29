@@ -3,8 +3,8 @@ package auth_test
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
-	"log/slog"
 	"strings"
 	"testing"
 
@@ -15,11 +15,12 @@ import (
 	"github.com/tilnp/cassetta/internal/services/auth"
 )
 
-// withHash is f's store under a service configured with h, as a restart with another hash would be.
-func (f *fixture) withHash(h password.Hash) *auth.Service {
-	return auth.NewService(f.store, auth.Options{
-		Hash: h, Now: f.clock.Now, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
-	})
+// previousRelease is a start of 0.6 on f's database with the password h in its variable: it stores only the fingerprint.
+func (f *fixture) previousRelease(t *testing.T, h password.Hash) {
+	t.Helper()
+	if err := f.store.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"`+h.Fingerprint()+`"`)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (f *fixture) storedFingerprint(t *testing.T) string {
@@ -34,43 +35,40 @@ func (f *fixture) storedFingerprint(t *testing.T) string {
 	return string(v)
 }
 
-// ADR-0015 amendment: replacing the password (its hash) and restarting ends every session; the same hash keeps them.
-func TestAPasswordChangeEndsEverySession(t *testing.T) {
+// A start keeps the sessions of the stored password, and ends those of another one: 0.6 has run on the database in between, with the
+// password of its variable (ADR-0029).
+func TestSessionsOfAnotherPasswordEndAtTheStart(t *testing.T) {
 	f := newFixture(t)
-	a, b := hashOfThePassword(t), hashOfThePassword(t) // one password, two salts: another hash
-	s := f.withHash(a)
-	early := f.start(t)
-	if err := s.EnsureCredential(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if f.exists(t, early.Token) {
-		t.Fatal("a session from before any fingerprint was stored survived")
-	}
 	stored := f.storedFingerprint(t)
-	if stored == "" {
-		t.Fatal("no fingerprint stored")
-	}
-
 	kept := f.start(t)
-	if err := f.withHash(a).EnsureCredential(t.Context()); err != nil {
+	if err := f.svc.EnsureCredential(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if f.role(t, kept.Token) != access.Admin || f.storedFingerprint(t) != stored {
-		t.Fatal("a restart with the same hash ended a session or changed the fingerprint")
+		t.Fatal("a start with the same password ended a session or changed the fingerprint")
 	}
 
-	other := f.start(t)
-	if err := f.withHash(b).EnsureCredential(t.Context()); err != nil {
+	f.previousRelease(t, hashOfThePassword(t)) // the same password, another salt
+	if err := f.svc.EnsureCredential(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if f.exists(t, kept.Token) || f.exists(t, other.Token) {
-		t.Fatal("a session survived a password change")
-	}
-	if fp := f.storedFingerprint(t); fp == stored || fp == "" {
-		t.Fatalf("fingerprint %s after the change, was %s", fp, stored)
+	if f.exists(t, kept.Token) || f.storedFingerprint(t) != stored {
+		t.Fatal("a session of another password survived, or the fingerprint isn't the stored password's")
 	}
 	if !strings.Contains(f.log.String(), "sessions ended") {
 		t.Fatalf("no log line for the ended sessions: %s", f.log)
+	}
+}
+
+// While no password is set the start stores no fingerprint: with one, the installation wouldn't be new any more, and nobody could ever
+// set the first password (ADR-0015).
+func TestNoFingerprintWithoutAPassword(t *testing.T) {
+	f := newEmptyFixture(t)
+	if err := f.svc.EnsureCredential(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if needed, err := f.store.PasswordNeeded(t.Context()); err != nil || !needed || f.storedFingerprint(t) != "" {
+		t.Fatalf("PasswordNeeded = %t, %v, fingerprint %q; want a new installation still", needed, err, f.storedFingerprint(t))
 	}
 }
 
@@ -78,9 +76,7 @@ func TestAPasswordChangeEndsEverySession(t *testing.T) {
 func TestTheFingerprintHoldsNoHash(t *testing.T) {
 	f := newFixture(t)
 	h := hashOfThePassword(t)
-	if err := f.withHash(h).EnsureCredential(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	f.setPassword(t, h)
 	fp := f.storedFingerprint(t)
 	parts := strings.Split(h.Encode(), "$")
 	for _, s := range []string{h.Encode(), parts[4], parts[5]} {
@@ -105,11 +101,13 @@ func (deleteFails) DeleteAllSessions(context.Context) (int64, error) {
 func TestAFailedRevocationIsRetried(t *testing.T) {
 	f := newFixture(t)
 	early := f.start(t)
-	s := auth.NewService(deleteFails{f.store}, auth.Options{Hash: hashOfThePassword(t), Now: f.clock.Now})
+	f.previousRelease(t, hashOfThePassword(t))
+	before := f.storedFingerprint(t)
+	s := auth.NewService(deleteFails{f.store}, auth.Options{Now: f.clock.Now})
 	if err := s.EnsureCredential(t.Context()); err == nil {
 		t.Fatal("EnsureCredential = nil although the sessions weren't deleted")
 	}
-	if f.storedFingerprint(t) != "" || !f.exists(t, early.Token) {
+	if f.storedFingerprint(t) != before || !f.exists(t, early.Token) {
 		t.Fatal("a fingerprint was stored although the sessions survived")
 	}
 }

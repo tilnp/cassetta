@@ -78,7 +78,7 @@ func hourlyInKolkata(m map[string]any) bool {
 func TestServeRestores(t *testing.T) {
 	setServeEnv(t)
 	dir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	fake := useFakeCAA(t)
 	fake.AddCover(coverMBID)
 	leftover := filepath.Join(dir, "tmp", "restore-1.db") // a crash left it
@@ -144,7 +144,7 @@ func TestServeRestores(t *testing.T) {
 
 	t.Run("on an empty installation", func(t *testing.T) {
 		dir := t.TempDir()
-		t.Setenv("CASSETTA_DATA_DIR", dir)
+		useDataDir(t, dir)
 		addr, stderr, _ := startServe(t)
 		base := "http://" + addr
 		waitForReady(t, addr, stderr)
@@ -231,7 +231,7 @@ func manyListens(t *testing.T, n int) []byte {
 func TestBackupCommandWhileImporting(t *testing.T) {
 	setServeEnv(t)
 	dir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	addr, stderr, stop := startServe(t)
 	base := "http://" + addr
 	waitForReady(t, addr, stderr)
@@ -262,7 +262,7 @@ func TestBackupCommandWhileImporting(t *testing.T) {
 	}
 	stop()
 
-	t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
+	useDataDir(t, t.TempDir())
 	addr, stderr, _ = startServe(t)
 	base = "http://" + addr
 	waitForReady(t, addr, stderr)

@@ -306,10 +306,10 @@ func TestReplaceKeepsSessions(t *testing.T) {
 	kept, signedOut, foreign := newSession("kept", at), newSession("signed out", at), newSession("foreign", at)
 	kept.LastSeenAt = kept.CreatedAt.Add(time.Hour)
 	for _, err := range []error{
-		s.StartSession(t.Context(), kept, nil),
-		s.StartSession(t.Context(), signedOut, nil),
-		f.StartSession(t.Context(), signedOut, nil),
-		f.StartSession(t.Context(), foreign, nil),
+		sqlite.PlantSession(t.Context(), s, kept),
+		sqlite.PlantSession(t.Context(), s, signedOut),
+		sqlite.PlantSession(t.Context(), f, signedOut),
+		sqlite.PlantSession(t.Context(), f, foreign),
 		s.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"live"`)),
 		f.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"fresh"`)),
 		s.SetSetting(t.Context(), persistence.SettingAdminPasswordHash, json.RawMessage(`"live hash"`)),
@@ -380,7 +380,7 @@ func TestSafetyCopy(t *testing.T) {
 	if err := os.WriteFile(path, []byte("the previous copy"), 0o644); err != nil { //nolint:gosec // readable, to see that the new one isn't
 		t.Fatal(err)
 	}
-	if err := s.StartSession(t.Context(), newSession("a", time.Unix(1_700_000_000, 0)), nil); err != nil {
+	if err := sqlite.PlantSession(t.Context(), s, newSession("a", time.Unix(1_700_000_000, 0))); err != nil {
 		t.Fatal(err)
 	}
 	steps := 0

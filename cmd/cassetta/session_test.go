@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,7 +19,6 @@ import (
 
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/config"
-	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/auth"
@@ -141,19 +141,28 @@ func TestServeSignsTheAdminInAndOut(t *testing.T) {
 	}
 }
 
-// A changed admin password hash ends every session at the next start (ADR-0015 amendment).
-func TestServeEndsSessionsWhenTheHashChanges(t *testing.T) {
+// Sessions of another password than the stored one end at the start: 0.6 had one in its variable and has run on the database in between
+// (ADR-0029).
+func TestServeEndsTheSessionsOfAnotherPassword(t *testing.T) {
 	setServeEnv(t)
 	addr, _, stopServe := startServe(t)
 	cookie := login(t, "http://"+addr)
 	stopServe()
 
-	t.Setenv("CASSETTA_ADMIN_PASSWORD_HASH", testAdminHash(t)) // the same password, a new salt
+	db, err := openDB(t.Context(), os.Getenv("CASSETTA_DATA_DIR"), time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprint := json.RawMessage(`"` + testAdminHash(t).Fingerprint() + `"`) // the same password, a new salt
+	err = sqlite.NewStore(db, sqlite.EmbeddedMigrations()).SetSetting(t.Context(), persistence.SettingAdminCredential, fingerprint)
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
 	addr, stderr, _ := startServe(t)
 	if got := role(t, "http://"+addr, cookie); got != `{"role":"guest"}` {
-		t.Fatalf("a session from before the change: %s", got)
+		t.Fatalf("a session of another password: %s", got)
 	}
-	waitForLog(t, stderr, "the admin password hash changed: sessions ended")
+	waitForLog(t, stderr, "the admin password changed: sessions ended")
 }
 
 // The real server runs the first-run setup: admin only, once.
@@ -193,7 +202,7 @@ func TestServeRunsTheSetup(t *testing.T) {
 func TestServeRepairsAnInvalidStoredZone(t *testing.T) {
 	setServeEnv(t)
 	dir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	db, err := openDB(t.Context(), dir, time.UTC)
 	if err != nil {
 		t.Fatal(err)
@@ -236,7 +245,7 @@ func TestServeAnswersAJSONBodyAtShutdown(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			setServeEnv(t)
-			t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
+			useDataDir(t, t.TempDir())
 			addr, stderr, stopServe := startServe(t)
 			waitForReady(t, addr, stderr)
 			conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", addr)
@@ -298,7 +307,7 @@ func TestServeAnswersAJSONBodyAtShutdown(t *testing.T) {
 // (ADR-0020).
 func TestServeStopsForAClientThatNeverReads(t *testing.T) {
 	setServeEnv(t)
-	t.Setenv("CASSETTA_DATA_DIR", t.TempDir())
+	useDataDir(t, t.TempDir())
 	addr, stderr, stopServe := startServe(t)
 	waitForReady(t, addr, stderr)
 	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", addr)
@@ -325,15 +334,14 @@ func TestServerStopsWhileASignOutWaits(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-	hash, err := password.Parse(testAdminHash(t))
-	if err != nil {
+	if _, err := store.SetPassword(t.Context(), testAdminHash(t)); err != nil {
 		t.Fatal(err)
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	logger := slog.New(slog.DiscardHandler)
 	srv := api.NewHTTPServer(newHandler(ctx, config.Config{SecureCookies: true}, logger, services{
-		auth: auth.NewService(store, auth.Options{Hash: hash, Logger: logger, Stopping: ctx}),
+		auth: auth.NewService(store, auth.Options{Logger: logger, Stopping: ctx}),
 	}), logger)
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", "127.0.0.1:0")

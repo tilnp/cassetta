@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
@@ -34,8 +35,12 @@ func sessionExists(t *testing.T, s *sqlite.Store, name string) bool {
 func TestSessionRoundTrip(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
+	h := newHash(t, "a password")
+	if _, err := s.SetPassword(t.Context(), h); err != nil {
+		t.Fatal(err)
+	}
 	want := newSession("a", now)
-	if err := s.StartSession(t.Context(), want, nil); err != nil {
+	if err := s.StartSession(t.Context(), want, nil, h); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.SessionByHash(t.Context(), tokenHash("a"))
@@ -49,7 +54,7 @@ func TestSessionRoundTrip(t *testing.T) {
 	if _, err := s.SessionByHash(t.Context(), tokenHash("b")); !errors.Is(err, errs.ErrNotFound) {
 		t.Fatalf("unknown hash: %v, want ErrNotFound", err)
 	}
-	if err := s.StartSession(t.Context(), want, nil); !errors.Is(err, errs.ErrConflict) {
+	if err := s.StartSession(t.Context(), want, nil, h); !errors.Is(err, errs.ErrConflict) {
 		t.Fatalf("the same hash twice: %v, want ErrConflict", err)
 	}
 }
@@ -57,7 +62,7 @@ func TestSessionRoundTrip(t *testing.T) {
 func TestTouchSessionOnlyMovesForward(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
-	if err := s.StartSession(t.Context(), newSession("a", now), nil); err != nil {
+	if err := sqlite.PlantSession(t.Context(), s, newSession("a", now)); err != nil {
 		t.Fatal(err)
 	}
 	later := now.Add(time.Hour)
@@ -80,7 +85,7 @@ func TestDeleteSession(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	for _, n := range []string{"a", "b"} {
-		if err := s.StartSession(t.Context(), newSession(n, now), nil); err != nil {
+		if err := sqlite.PlantSession(t.Context(), s, newSession(n, now)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -109,7 +114,7 @@ func TestDeleteExpiredSessions(t *testing.T) {
 	}
 	for name, r := range rows {
 		r.TokenHash, r.CreatedAt = tokenHash(name), now.Add(-time.Hour)
-		if err := s.StartSession(t.Context(), r, nil); err != nil {
+		if err := sqlite.PlantSession(t.Context(), s, r); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -127,13 +132,17 @@ func TestDeleteExpiredSessions(t *testing.T) {
 func TestStartSessionReplacesThePreviousOne(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
+	h := newHash(t, "a password")
+	if _, err := s.SetPassword(t.Context(), h); err != nil {
+		t.Fatal(err)
+	}
 	for _, n := range []string{"previous", "other"} {
-		if err := s.StartSession(t.Context(), newSession(n, now), nil); err != nil {
+		if err := sqlite.PlantSession(t.Context(), s, newSession(n, now)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// "other" exists already: the insert fails after the delete, which must be undone.
-	err := s.StartSession(t.Context(), newSession("other", now), tokenHash("previous"))
+	err := s.StartSession(t.Context(), newSession("other", now), tokenHash("previous"), h)
 	if !errors.Is(err, errs.ErrConflict) {
 		t.Fatalf("a token that exists already: %v, want ErrConflict", err)
 	}
@@ -142,7 +151,7 @@ func TestStartSessionReplacesThePreviousOne(t *testing.T) {
 			t.Fatalf("a failed start deleted the session %q", n)
 		}
 	}
-	if err := s.StartSession(t.Context(), newSession("new", now), tokenHash("previous")); err != nil {
+	if err := s.StartSession(t.Context(), newSession("new", now), tokenHash("previous"), h); err != nil {
 		t.Fatal(err)
 	}
 	if sessionExists(t, s, "previous") || !sessionExists(t, s, "other") || !sessionExists(t, s, "new") {
@@ -150,11 +159,43 @@ func TestStartSessionReplacesThePreviousOne(t *testing.T) {
 	}
 }
 
+// A session belongs to the password that was verified for it (ADR-0015): one replaced meanwhile, or gone, starts none, and the
+// session that the sign-in came with stays.
+func TestStartSessionOnlyForTheStoredPassword(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	verified := newHash(t, "a password")
+	for name, stored := range map[string]string{
+		"replaced by another password":    newHash(t, "another password").Encode(),
+		"replaced by the same, new salt":  newHash(t, "a password").Encode(),
+		"damaged":                         "$argon2id$",
+		"gone":                            "",
+		"the zero hash, of an empty text": password.Hash{}.Encode(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, db := passwordStore(t)
+			if err := sqlite.PlantSession(t.Context(), s, newSession("previous", now)); err != nil {
+				t.Fatal(err)
+			}
+			if stored != "" {
+				exec(t, db, `INSERT INTO settings (key, value) VALUES ('admin_password_hash', '"`+stored+`"')`)
+			}
+			for _, h := range []password.Hash{verified, {}} {
+				if err := s.StartSession(t.Context(), newSession("new", now), tokenHash("previous"), h); !errors.Is(err, persistence.ErrPasswordChanged) {
+					t.Errorf("StartSession = %v, want ErrPasswordChanged", err)
+				}
+			}
+			if !sessionExists(t, s, "previous") || sessionExists(t, s, "new") {
+				t.Error("a refused session was stored, or ended the previous one")
+			}
+		})
+	}
+}
+
 func TestDeleteAllSessions(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	for _, n := range []string{"a", "b", "c"} {
-		if err := s.StartSession(t.Context(), newSession(n, now), nil); err != nil {
+		if err := sqlite.PlantSession(t.Context(), s, newSession(n, now)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -172,12 +213,14 @@ func TestSessionWritesDontBumpTheGeneration(t *testing.T) {
 	s := migratedStore(t)
 	now := time.Unix(1_700_000_000, 0)
 	before := generation(t, s)
+	h := newHash(t, "a password")
 	steps := []func() error{
-		func() error { return s.StartSession(t.Context(), newSession("a", now), nil) },
-		func() error { return s.StartSession(t.Context(), newSession("b", now), nil) },
+		func() error { _, err := s.SetPassword(t.Context(), h); return err },
+		func() error { return sqlite.PlantSession(t.Context(), s, newSession("a", now)) },
+		func() error { return sqlite.PlantSession(t.Context(), s, newSession("b", now)) },
 		func() error { return s.TouchSession(t.Context(), tokenHash("a"), now.Add(time.Minute)) },
 		func() error { _, err := s.DeleteSession(t.Context(), tokenHash("a")); return err },
-		func() error { return s.StartSession(t.Context(), newSession("c", now), tokenHash("b")) },
+		func() error { return s.StartSession(t.Context(), newSession("c", now), tokenHash("b"), h) },
 		func() error {
 			return s.DeleteExpiredSessions(t.Context(), now.Add(time.Hour), now)
 		},

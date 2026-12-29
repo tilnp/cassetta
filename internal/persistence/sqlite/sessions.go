@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite/sqlcgen"
 )
@@ -15,10 +16,16 @@ import (
 // Session writes never call StatsChanged: they never bump db_generation (ADR-0013).
 // Errors never include a token hash.
 
-// StartSession deletes the previous session and stores se, both or neither (persistence.SessionStore).
-// ctx bounds only the wait for the writer (finish).
-func (s *Store) StartSession(ctx context.Context, se persistence.Session, previous []byte) error {
+// StartSession deletes the previous session and stores se, both or neither, if verified is still the stored password
+// (persistence.SessionStore). ctx bounds only the wait for the writer (finish).
+func (s *Store) StartSession(ctx context.Context, se persistence.Session, previous []byte, verified password.Hash) error {
 	return s.finish(ctx, func(ctx context.Context, t *Tx) error {
+		switch stored, err := storedPassword(ctx, t.q); {
+		case errors.Is(err, errs.ErrNotFound), errors.Is(err, persistence.ErrPasswordDamaged), err == nil && stored.Encode() != verified.Encode():
+			return fmt.Errorf("sqlite: start session: %w", persistence.ErrPasswordChanged)
+		case err != nil:
+			return err
+		}
 		if previous != nil {
 			if _, err := t.q.DeleteSession(ctx, previous); err != nil {
 				return fmt.Errorf("sqlite: delete the previous session: %w", err)

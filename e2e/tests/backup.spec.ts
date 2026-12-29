@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
-import { adminPassword, baseURL, emptyBaseURL, lbUser } from "../playwright.config";
-import { csrf, expectAccessible, signIn } from "./helpers";
+import { adminPassword, baseURL, emptyBaseURL, emptyDataDir, lbUser } from "../playwright.config";
+import { csrf, expectAccessible, setPassword, signIn } from "./helpers";
 import { oneMoreListen } from "./zip";
 
 // Runs last (the backup project): a restore replaces everything the other tests look at (ADR-0019).
@@ -101,6 +101,7 @@ test("the setup page of an empty server restores the backup of another one", asy
   const listens = await plays(other);
   await other.dispose();
 
+  setPassword(emptyDataDir);
   await page.goto(`${emptyBaseURL}/login`);
   await page.getByLabel("Password").fill(adminPassword);
   await page.getByRole("button", { name: "Sign in" }).click();

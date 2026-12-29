@@ -78,7 +78,7 @@ func v5DataDir(t *testing.T) string {
 func TestCoversAfterUpgrade(t *testing.T) {
 	setServeEnv(t)
 	dir := v5DataDir(t)
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	addr, stderr, stop := startServe(t)
 	waitForReady(t, addr, stderr)
 	waitForLog(t, stderr, "covers computed")
@@ -94,7 +94,7 @@ func TestCoversAfterUpgrade(t *testing.T) {
 func TestATimezoneChangeComputesTheCovers(t *testing.T) {
 	setServeEnv(t)
 	dir := v5DataDir(t)
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	addr, stderr, stop := startServe(t)
 	base := "http://" + addr
 	waitForReady(t, addr, stderr)
@@ -115,7 +115,7 @@ func TestATimezoneChangeComputesTheCovers(t *testing.T) {
 func TestServeKeepsTheArtKey(t *testing.T) {
 	setServeEnv(t)
 	dir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	var keys []string
 	for range 2 {
 		addr, stderr, stop := startServe(t)
@@ -211,7 +211,7 @@ func smallCover(t *testing.T, base, chart string) string {
 func TestServeShowsCovers(t *testing.T) {
 	setServeEnv(t)
 	dir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	t.Setenv("CASSETTA_CONTACT", "https://example.org/contact")
 	fake := useFakeCAA(t)
 	fake.AddCover(coverMBID)
@@ -255,7 +255,7 @@ func TestServeShowsCovers(t *testing.T) {
 func TestServeRunsWithoutAnArtCache(t *testing.T) {
 	setServeEnv(t)
 	dir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	if err := os.WriteFile(filepath.Join(dir, "cache"), []byte("a file, not a directory"), 0o600); err != nil {
 		t.Fatal(err)
 	}
