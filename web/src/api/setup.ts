@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import type { Schemas } from "./client";
 import { ApiError, call } from "./errors";
@@ -17,6 +18,14 @@ export function useSetupStatus() {
     refetchInterval: (q) => (q.state.data?.complete ? false : 60_000),
     refetchOnWindowFocus: (q) => (q.state.data?.complete ? false : "always"),
   });
+}
+
+// useUnanswered is why the status isn't known, or null once it was: a later failure changes nothing on the page. It stays while the status is asked
+// for again, which would otherwise take the error and its Try again away for that time.
+export function useUnanswered({ data, error }: ReturnType<typeof useSetupStatus>): Error | null {
+  const [last, setLast] = useState<Error | null>(null);
+  if (error && error !== last) setLast(error);
+  return data ? null : (error ?? last);
 }
 
 // useSetFirstPassword sets the admin's password with the setup code and signs this browser in, as useLogin does. A 409 means that one is set

@@ -5,7 +5,7 @@ import { useRestore } from "../../api/backup";
 import { ApiError } from "../../api/errors";
 import { fieldErrors } from "../../api/problems";
 import { useIsAdmin } from "../../api/session";
-import { useRunSetup, useSetupStatus } from "../../api/setup";
+import { useRunSetup, useSetupStatus, useUnanswered } from "../../api/setup";
 import { FormMessage, TextField } from "../../components/form";
 import { Page } from "../../components/Page";
 import { Button, Card } from "../../components/ui";
@@ -31,6 +31,7 @@ function usernameError(rule: string | undefined): string | undefined {
 // the focus, is gone, so the first field gets it.
 export function SetupPage({ focusFirst = false }: { focusFirst?: boolean }) {
   const status = useSetupStatus();
+  const unanswered = useUnanswered(status);
   const run = useRunSetup();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -111,7 +112,7 @@ export function SetupPage({ focusFirst = false }: { focusFirst?: boolean }) {
           {!restoring && <RestoreForm replacing={false} onStarted={showProgress} />}
         </div>
       </Card>
-      {status.isError && <ErrorView error={status.error} onRetry={() => void status.refetch()} />}
+      {unanswered && <ErrorView error={unanswered} onRetry={() => void status.refetch()} />}
     </Page>
   );
 }

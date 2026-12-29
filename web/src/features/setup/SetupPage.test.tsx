@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import { setupKey } from "../../api/setup";
 import {
   conflict,
   problem,
@@ -13,7 +14,7 @@ import {
   useSyncs,
   useTotals,
 } from "../../test/handlers";
-import { renderAt } from "../../test/render";
+import { failRefetch, renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
 async function submit(name: string) {
@@ -55,6 +56,24 @@ describe("first-run setup", () => {
     await userEvent.click(within(account).getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(signedOut).toBe(true);
+  });
+
+  // The status is asked for every minute until the setup is done; one that fails must not disturb whoever types.
+  it("keeps the page as it is when asking for the status again fails", async () => {
+    const { client } = renderAt("/setup");
+    const username = await screen.findByLabelText("ListenBrainz username");
+    await userEvent.type(username, "rob");
+    server.use(http.get("/api/setup", () => problem(503)));
+    await failRefetch(client, setupKey);
+    expect(username).toHaveValue("rob");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says when the status can't be read at all", async () => {
+    server.use(http.get("/api/setup", () => problem(503)));
+    renderAt("/setup");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByLabelText("ListenBrainz username")).toBeInTheDocument();
   });
 
   it("saves the username and shows the empty overview", async () => {
