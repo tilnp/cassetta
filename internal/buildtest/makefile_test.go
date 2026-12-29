@@ -312,16 +312,18 @@ func TestCheckRunsNoBench(t *testing.T) {
 
 // TestE2EBrowsers: make e2e-browsers runs the Playwright suite in Firefox and in WebKit (owner, 2026-12-23), and installs them
 // itself. make check runs it in Chromium only, also with an E2E_BROWSER exported by the caller: the gate would otherwise pass
-// without Chromium. -n prints the commands make would run.
+// without Chromium. An exported SHARD changes nothing either: only make's own argument runs a part. -n prints the commands make
+// would run.
 func TestE2EBrowsers(t *testing.T) {
 	if _, err := exec.LookPath("make"); err != nil {
 		t.Skip("make is not installed")
 	}
 	t.Setenv("E2E_BROWSER", "firefox")
-	playwright := func(target string) []string {
-		out, code := makeIn(t, webFixture(t), "-n", target)
+	t.Setenv("SHARD", "1/9")
+	playwright := func(args string) []string {
+		out, code := makeIn(t, webFixture(t), append([]string{"-n"}, strings.Fields(args)...)...)
 		if code != 0 {
-			t.Fatalf("make -n %s: exit %d\n%s", target, code, out)
+			t.Fatalf("make -n %s: exit %d\n%s", args, code, out)
 		}
 		var commands []string
 		for line := range strings.Lines(out) {
@@ -332,17 +334,28 @@ func TestE2EBrowsers(t *testing.T) {
 		}
 		return commands
 	}
-	for target, want := range map[string][]string{
-		"check": {"cd e2e && E2E_BROWSER=chromium npx playwright test"},
-		"e2e":   {"cd e2e && E2E_BROWSER=chromium npx playwright test"},
+	for args, want := range map[string][]string{
+		"check":     {"cd e2e && E2E_BROWSER=chromium npx playwright test"},
+		"check-go":  nil,
+		"check-web": {"cd e2e && E2E_BROWSER=chromium npx playwright test"},
+		"e2e":       {"cd e2e && E2E_BROWSER=chromium npx playwright test"},
 		"e2e-browsers": {
-			"cd e2e && npx playwright install firefox webkit",
+			"cd e2e && npx playwright install firefox",
 			"cd e2e && E2E_BROWSER=firefox npx playwright test",
+			"cd e2e && npx playwright install webkit",
 			"cd e2e && E2E_BROWSER=webkit npx playwright test",
 		},
+		"e2e-firefox": {
+			"cd e2e && npx playwright install firefox",
+			"cd e2e && E2E_BROWSER=firefox npx playwright test",
+		},
+		"e2e-webkit SHARD=2/3": {
+			"cd e2e && npx playwright install webkit",
+			"cd e2e && E2E_BROWSER=webkit npx playwright test --shard=2/3",
+		},
 	} {
-		if got := playwright(target); !slices.Equal(got, want) {
-			t.Errorf("make %s runs %q, want %q", target, got, want)
+		if got := playwright(args); !slices.Equal(got, want) {
+			t.Errorf("make %s runs %q, want %q", args, got, want)
 		}
 	}
 }

@@ -32,16 +32,21 @@ SQLC_CONFIG := internal/persistence/sqlite/sqlc.yaml
 # Tracked files must not mention the private predecessor project. The brackets keep this line from matching itself.
 REF_PATTERN := lb[-]wrapped|listenbrainz[-]wrapped
 
-.PHONY: help check test fmt build gen tzdata notices hooks refcheck cfcheck sqlc-check actionlint \
+.PHONY: help check check-go check-web test fmt build gen tzdata notices hooks refcheck cfcheck sqlc-check actionlint \
         go-build go-test go-lint go-fmt-check go-vuln \
         web-check web-test web-lint web-typecheck web-format-check web-audit \
-        e2e e2e-browsers e2e-bin e2e-check screenshots docker docker-test hooks-bash32 web-src-names bench
+        e2e e2e-browsers e2e-firefox e2e-webkit e2e-bin e2e-check screenshots docker docker-test hooks-bash32 web-src-names bench
 
 help: ## List the targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-17s %s\n", $$1, $$2}'
 
-check: refcheck cfcheck actionlint sqlc-check go-fmt-check go-lint go-test go-vuln web-check e2e-check e2e ## Everything that must pass before a push
+# CI runs the two parts at the same time (ADR-0032). A new check goes into one of them, never into check itself.
+check: check-go check-web ## Everything that must pass before a push
 	@echo "make check: all green"
+
+check-go: refcheck cfcheck actionlint sqlc-check go-fmt-check go-lint go-test go-vuln ## The first part of check: the repository's own rules, and Go
+
+check-web: web-check e2e-check e2e ## The second part of check: web, and the browser tests in Chromium
 
 test: go-test web-test ## All tests
 
@@ -156,11 +161,21 @@ e2e-bin: $(WEB_DIST) ## Build bin/cassetta-e2e (-tags e2e)
 e2e: e2e-bin $(E2E_DEPS) ## Playwright smoke and flow tests against bin/cassetta-e2e, in Chromium
 	cd $(E2E) && E2E_BROWSER=chromium npx playwright test
 
-# Not in `make check` (owner, 2026-12-23), but before every PR. The install does nothing once the browsers are there.
-e2e-browsers: e2e-bin $(E2E_DEPS) ## The same tests in Firefox and in WebKit: before opening every PR
-	cd $(E2E) && npx playwright install firefox webkit
-	cd $(E2E) && E2E_BROWSER=firefox npx playwright test
-	cd $(E2E) && E2E_BROWSER=webkit npx playwright test
+# SHARD=1/2 runs the first half of a browser's tests (CI, ADR-0032). Only make's own argument counts: one exported by the
+# caller must not leave tests out.
+SHARD :=
+SHARD_ARG = $(if $(SHARD), --shard=$(SHARD))
+
+# Not in `make check` (owner, 2026-12-23), but before every PR. The install does nothing once the browser is there.
+e2e-browsers: e2e-firefox e2e-webkit ## The same tests in Firefox and in WebKit: before opening every PR
+
+e2e-firefox: e2e-bin $(E2E_DEPS) ## The same tests in Firefox; SHARD=1/2: only the first half
+	cd $(E2E) && npx playwright install firefox
+	cd $(E2E) && E2E_BROWSER=firefox npx playwright test$(SHARD_ARG)
+
+e2e-webkit: e2e-bin $(E2E_DEPS) ## The same tests in WebKit; SHARD=1/2: only the first half
+	cd $(E2E) && npx playwright install webkit
+	cd $(E2E) && E2E_BROWSER=webkit npx playwright test$(SHARD_ARG)
 
 # e2e-bin: servers.test.ts starts the servers, and kills their Playwright runner.
 e2e-check: e2e-bin $(E2E_DEPS) ## Format and type checks of the e2e tests, and their helpers' unit tests
