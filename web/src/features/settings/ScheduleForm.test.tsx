@@ -2,9 +2,11 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import type { Schemas } from "../../api/client";
 import { problem, settings } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
+import { renderStored } from "../../test/storedSettings";
 import { ScheduleForm } from "./ScheduleForm";
 
 describe("ScheduleForm", () => {
@@ -106,6 +108,39 @@ describe("ScheduleForm", () => {
     renderAt("/settings", <ScheduleForm settings={settings()} />, "admin");
     await userEvent.click(screen.getByRole("button", { name: "Save schedule" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
+  });
+
+  // Another tab or device: what it stored shows, and a save here doesn't undo it (#155).
+  it("follows what is stored, and keeps the choices that aren't saved yet", async () => {
+    const sent: Schemas["SyncSchedule"][] = [];
+    const { store, elsewhere } = renderStored((s) => <ScheduleForm settings={s} />, {
+      syncSchedule: { enabled: true, intervalHours: 6 },
+    });
+    server.use(
+      http.put("/api/settings/sync-schedule", async ({ request }) => {
+        const syncSchedule = (await request.json()) as Schemas["SyncSchedule"];
+        sent.push(syncSchedule);
+        store({ syncSchedule });
+        return HttpResponse.json(syncSchedule);
+      }),
+    );
+    const on = screen.getByRole("checkbox", { name: "Sync on a schedule" });
+    const every = screen.getByRole("combobox", { name: "Every" });
+    await userEvent.selectOptions(every, "12");
+    await elsewhere({ syncSchedule: { enabled: false, intervalHours: 3 } });
+    await waitFor(() => {
+      expect(on).not.toBeChecked();
+    });
+    expect(every).toHaveValue("12");
+    await userEvent.click(screen.getByRole("button", { name: "Save schedule" }));
+    await screen.findByText("Schedule saved.");
+    expect(sent).toEqual([{ enabled: false, intervalHours: 12 }]);
+    // Saved, the interval is a choice no more: the next change elsewhere shows too.
+    await elsewhere({ syncSchedule: { enabled: true, intervalHours: 1 } });
+    await waitFor(() => {
+      expect(every).toHaveValue("1");
+    });
+    expect(on).toBeChecked();
   });
 
   it("is disabled while the settings load", () => {
