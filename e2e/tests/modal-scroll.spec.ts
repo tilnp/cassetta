@@ -236,8 +236,10 @@ const focused = (page: Page) =>
     return el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName;
   });
 
-// ringed is how many CSS pixels of the focus ring show at the middle of each edge of the modal's scrolling part.
-async function ringed(page: Page): Promise<Record<string, number>> {
+// expectRing expects the 2 CSS pixels of the focus ring at the middle of each edge of the modal's scrolling part. All four are read from
+// one picture of the window, as it is seen: a picture of only the few pixels at the bottom once lacked a row of the ring, in Firefox,
+// while the video of that run showed all of it. A failure says which pixels there were.
+async function expectRing(page: Page) {
   const box = await body(page).boundingBox();
   if (!box) throw new Error("no box");
   const ring = await page.evaluate(() => {
@@ -247,26 +249,35 @@ async function ringed(page: Page): Promise<Record<string, number>> {
     ctx.fillRect(0, 0, 1, 1);
     return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
   });
-  const [midX, midY] = [box.x + box.width / 2, box.y + box.height / 2];
-  // The 5 px from just outside each edge inwards hold the ring's 2 px.
-  const edges = {
-    top: { x: midX, y: box.y - 1, width: 1, height: 5 },
-    right: { x: box.x + box.width - 4, y: midY, width: 5, height: 1 },
-    bottom: { x: midX, y: box.y + box.height - 4, width: 1, height: 5 },
-    left: { x: box.x - 1, y: midY, width: 5, height: 1 },
-  };
   const density = await page.evaluate(() => window.devicePixelRatio);
+  const { width, height, data } = decodePng(await page.screenshot());
+  const [midX, midY] = [box.x + box.width / 2, box.y + box.height / 2];
+  // 5 px across each edge, from 1 px outside it, hold the ring's 2 px: the first of them, and the way to the next.
+  const edges = {
+    top: [midX, box.y - 1, 0, 1],
+    right: [box.x + box.width - 4, midY, 1, 0],
+    bottom: [midX, box.y + box.height - 4, 0, 1],
+    left: [box.x - 1, midY, 1, 0],
+  } as const;
   const seen: Record<string, number> = {};
-  for (const [edge, { x, y, width, height }] of Object.entries(edges)) {
-    const clip = { x: Math.max(0, Math.round(x)), y: Math.round(y), width, height };
-    const { data } = decodePng(await page.screenshot({ clip }));
-    const pixels = Array.from({ length: data.length / 4 }, (_, i) => i * 4);
-    const pixelsOfRing = pixels.filter((at) =>
-      ring.every((v, c) => Math.abs((data[at + c] ?? 0) - v) <= 40),
-    ).length;
-    seen[edge] = pixelsOfRing / density ** 2;
+  const pixels: string[] = [];
+  for (const [edge, [x, y, right, down]] of Object.entries(edges)) {
+    const line: number[][] = [];
+    for (let i = 0; i < 5 * density; i++) {
+      const [px, py] = [Math.round(x) * density + i * right, Math.round(y) * density + i * down];
+      if (px < 0 || py < 0 || px >= width || py >= height) continue; // the modal ends where the window does
+      const at = (py * width + px) * 4;
+      line.push([...data.subarray(at, at + 3)]);
+    }
+    seen[edge] =
+      line.filter((pixel) => ring.every((v, c) => Math.abs((pixel[c] ?? 0) - v) <= 40)).length /
+      density;
+    pixels.push(`${edge} ${line.map((pixel) => pixel.join(",")).join(" ")}`);
   }
-  return seen;
+  expect(
+    seen,
+    `the ring is ${ring.join(",")}, the box ${JSON.stringify(box)}, the picture ${String(width)} × ${String(height)}; its pixels, left to right or downwards: ${pixels.join("; ")}`,
+  ).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
 }
 
 // docs/design.md (Modals): the focus starts on Close; where the modal scrolls, one Tab moves it to the scrolling part, and the
@@ -396,7 +407,7 @@ test.describe("the keyboard", () => {
       await openScrolled(page, LONG);
       await page.keyboard.press("Tab");
       await expect(body(page)).toBeFocused();
-      expect(await ringed(page)).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
+      await expectRing(page);
       await expectAccessible(page);
     });
 
@@ -409,7 +420,7 @@ test.describe("the keyboard", () => {
       el.scrollTop = 100; // the lead cover crosses the top edge
     });
     await settled(page);
-    expect(await ringed(page)).toEqual({ top: 2, right: 2, bottom: 2, left: 2 });
+    await expectRing(page);
   });
 });
 
