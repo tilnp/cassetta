@@ -19,7 +19,7 @@ func TestAccessFromKinds(t *testing.T) {
 		kinds []timeframe.Kind
 		want  rewind.Access
 	}{
-		{"the defaults of a new installation", timeframe.DefaultGuestKinds(), rewind.Access{Year: year, Month: month, Week: off(week)}},
+		{"the defaults of 0.3", []timeframe.Kind{timeframe.Last30Days, timeframe.Month, timeframe.Year, timeframe.AllTime}, rewind.Access{Year: year, Month: month, Week: off(week)}},
 		{"nothing for guests", nil, rewind.Access{Year: off(year), Month: off(month), Week: off(week)}},
 		{"every kind", timeframe.Kinds(), rewind.Access{Year: year, Month: month, Week: week}},
 		{"only the week", []timeframe.Kind{timeframe.Week, timeframe.Day}, rewind.Access{Year: off(year), Month: off(month), Week: week}},
@@ -27,6 +27,17 @@ func TestAccessFromKinds(t *testing.T) {
 		if got := rewind.AccessFromKinds(c.kinds); got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}
+	}
+}
+
+// A new installation opens years and months, whatever the overview's periods for guests are (ADR-0034).
+func TestDefaultAccess(t *testing.T) {
+	want := rewind.Access{
+		Year: rewind.KindAccess{Enabled: true, Reach: rewind.Reach{Previous: 5}}, Month: rewind.KindAccess{Enabled: true, Reach: rewind.Reach{Previous: 12}},
+		Week: rewind.KindAccess{Reach: rewind.Reach{Previous: 4}},
+	}
+	if got := rewind.DefaultAccess(); got != want {
+		t.Errorf("%+v, want %+v", got, want)
 	}
 }
 

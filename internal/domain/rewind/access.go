@@ -27,9 +27,13 @@ type KindAccess struct {
 // MaxPrevious is the largest number of previous periods a reach can name; more is every one.
 const MaxPrevious = 999
 
-// AccessFromKinds is the access of an installation that has none yet, from the timeframe kinds its guests may use: a calendar
-// kind that is off for them stays off, one that is on gets the default reach, everything else starts off. For the default kinds
-// it is the default of a new installation.
+// DefaultAccess is what guests may see on a new installation: years and months, as far back as AccessFromKinds has them.
+func DefaultAccess() Access {
+	return AccessFromKinds([]timeframe.Kind{timeframe.Year, timeframe.Month})
+}
+
+// AccessFromKinds is the access of an installation from before Rewind (0.3 and older), or of a backup of one, from the timeframe kinds its
+// guests could use: a calendar kind that is off for them stays off, one that is on gets the default reach, everything else starts off.
 func AccessFromKinds(guests []timeframe.Kind) Access {
 	kind := func(k timeframe.Kind, previous int) KindAccess {
 		return KindAccess{Enabled: slices.Contains(guests, k), Reach: Reach{Previous: previous}}
