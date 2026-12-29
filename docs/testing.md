@@ -63,6 +63,9 @@ go test ./internal/version -run TestStringDefaultsToDev
 make e2e-bin && (cd e2e && npx playwright test tests/smoke.spec.ts)
 ```
 
+Playwright first runs the tests that prepare the server, whichever test you name. Only the backup tests need them named too:
+`npx playwright test covers.spec.ts backup.spec.ts`.
+
 The Go tests need the built frontend once: `make web/dist/index.html`. To fuzz for longer than the seeds:
 
 ```bash
