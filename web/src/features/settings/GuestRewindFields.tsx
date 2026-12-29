@@ -2,13 +2,7 @@ import { Link } from "react-router";
 
 import { CheckboxField, TextField } from "../../components/form";
 import { ListeningHabitsHelp, SingleDaysHelp } from "./guestHelp";
-import {
-  finerReachesFurther,
-  REWIND_KINDS,
-  type KindDraft,
-  type RewindDraft,
-  type RewindKind,
-} from "./guestRewind";
+import { finerReachesFurther, kindOf, REWIND_KINDS, type RewindDraft } from "./guestRewind";
 
 // GuestRewindFields: what guests may open in Rewind (docs/design.md, Guest access; ADR-0034). Each kind is on or
 // off and reaches a number of periods back, or to the first listen; then the two revealing details of its cards. habitsOff: both cards of the
@@ -23,11 +17,8 @@ export function GuestRewindFields({
   value: RewindDraft;
   habitsOff: boolean;
   disabled: boolean;
-  onChange: (next: RewindDraft) => void;
+  onChange: (change: Partial<RewindDraft>) => void;
 }) {
-  const setKind = (kind: RewindKind, change: Partial<KindDraft>) => {
-    onChange({ ...value, [kind]: { ...value[kind], ...change } });
-  };
   return (
     <fieldset className="flex flex-col gap-1" aria-describedby="guest-rewind-hint">
       <legend className="text-sm font-medium">Rewind</legend>
@@ -36,7 +27,7 @@ export function GuestRewindFields({
         one. A year opens on 25 December.
       </p>
       {REWIND_KINDS.map(({ kind, label, back, every }) => {
-        const { enabled, unlimited, lookback } = value[kind];
+        const { enabled, unlimited, lookback } = kindOf(value, kind);
         return (
           <div key={kind} className="mb-2 flex flex-wrap items-end gap-x-3 gap-y-1">
             <CheckboxField
@@ -45,7 +36,7 @@ export function GuestRewindFields({
               checked={enabled}
               disabled={disabled}
               onChange={(e) => {
-                setKind(kind, { enabled: e.target.checked });
+                onChange({ [`${kind}.enabled`]: e.target.checked });
               }}
             />
             <TextField
@@ -60,7 +51,7 @@ export function GuestRewindFields({
               value={lookback}
               disabled={disabled || !enabled || unlimited}
               onChange={(e) => {
-                setKind(kind, { lookback: e.target.value });
+                onChange({ [`${kind}.lookback`]: e.target.value });
               }}
             />
             <CheckboxField
@@ -69,7 +60,7 @@ export function GuestRewindFields({
               checked={unlimited}
               disabled={disabled || !enabled}
               onChange={(e) => {
-                setKind(kind, { unlimited: e.target.checked });
+                onChange({ [`${kind}.unlimited`]: e.target.checked });
               }}
             />
           </div>
@@ -84,7 +75,7 @@ export function GuestRewindFields({
         checked={value.allTime}
         disabled={disabled}
         onChange={(e) => {
-          onChange({ ...value, allTime: e.target.checked });
+          onChange({ allTime: e.target.checked });
         }}
       />
       <CheckboxField
@@ -94,7 +85,7 @@ export function GuestRewindFields({
         checked={value.singleDays}
         disabled={disabled}
         onChange={(e) => {
-          onChange({ ...value, singleDays: e.target.checked });
+          onChange({ singleDays: e.target.checked });
         }}
       />
       <CheckboxField
@@ -117,7 +108,7 @@ export function GuestRewindFields({
         checked={value.listeningHabits}
         disabled={disabled}
         onChange={(e) => {
-          onChange({ ...value, listeningHabits: e.target.checked });
+          onChange({ listeningHabits: e.target.checked });
         }}
       />
     </fieldset>
