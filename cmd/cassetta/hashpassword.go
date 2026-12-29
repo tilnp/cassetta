@@ -44,7 +44,7 @@ func hashPassword(args []string, in passwordInput, stdout, stderr io.Writer) int
 		_, _ = fmt.Fprintf(stderr, "cassetta hash-password: %v\n", err)
 		return 1
 	}
-	if err := checkPassword(pw); err != nil {
+	if err := password.Check(pw); err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta hash-password: %v\n", err)
 		return 1
 	}
@@ -97,41 +97,16 @@ func readLine(r io.Reader) (string, error) {
 	switch {
 	case errors.Is(err, io.EOF):
 	case errors.Is(err, bufio.ErrBufferFull):
-		return "", errTooLong
+		return "", password.ErrTooLong
 	case err != nil:
 		return "", errors.New("reading the password from standard input failed")
 	}
 	if len(line) > maxPasswordLine {
-		return "", errTooLong
+		return "", password.ErrTooLong
 	}
 	line = bytes.TrimSuffix(line, []byte("\n"))
 	if len(line) > 0 && line[len(line)-1] == '\r' && err == nil {
 		line = line[:len(line)-1] // a CRLF line ending
 	}
 	return string(line), nil
-}
-
-var errTooLong = fmt.Errorf("the password is longer than %d characters", password.MaxChars)
-
-// checkPassword applies the length rules to the characters of the password's normalized form, which is what
-// password.New hashes (NFC, ADR-0015). The messages are fixed text: none names a character of the password.
-func checkPassword(pw string) error {
-	n, err := password.Chars(pw)
-	switch {
-	case errors.Is(err, password.ErrNotUTF8):
-		return errors.New("the password is not valid UTF-8")
-	case errors.Is(err, password.ErrUnassigned):
-		return fmt.Errorf("the password has a character Unicode %s does not assign", password.UnicodeVersion)
-	case errors.Is(err, password.ErrLongMarkRun):
-		return errors.New("the password has more than 30 combining marks in a row")
-	case err != nil:
-		return errors.New("the password can't be normalized")
-	case n == 0:
-		return errors.New("the password is empty")
-	case n < password.MinChars:
-		return fmt.Errorf("the password is shorter than %d characters", password.MinChars)
-	case n > password.MaxChars:
-		return errTooLong
-	}
-	return nil
 }
