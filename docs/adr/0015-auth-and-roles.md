@@ -9,7 +9,8 @@
   [Amendment](#amendment-2026-12-25-sessions-survive-a-restore),
   [Amendment](#amendment-2026-12-25-guest-access-to-rewind)) and 2026-12-27 (see
   [Amendment](#amendment-2026-12-27-the-cards-of-rewind)) and 2026-12-29 (see
-  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests))
+  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests),
+  [Amendment](#amendment-2026-12-29-the-password-in-the-database))
 - **Date:** 2026-12-04
 
 ## Context
@@ -20,8 +21,8 @@ reachable from the internet behind a reverse proxy, so every request must be ass
 ## Decision
 
 - **Roles:** admin and guest. No accounts for guests, no web signup.
-- **Admin credential:** an argon2id hash in `CASSETTA_ADMIN_PASSWORD_HASH` (or `_FILE`), generated with
-  `cassetta hash-password`. The password can't be set through the web UI, so there is no "first visitor becomes
+- **Admin credential:** an argon2id hash. Until 0.6 it came from `CASSETTA_ADMIN_PASSWORD_HASH`; since 0.7 it is in the database and set with a
+  one-time code from the log ([Amendment](#amendment-2026-12-29-the-password-in-the-database)), so there is still no "first visitor becomes
   admin" race.
 - **Sessions:** random 256-bit tokens; the database stores only their SHA-256 (`sessions.token_hash`), with
   created / expires / last-seen times. The cookie is `HttpOnly`, `Secure` (unless explicitly disabled for plain HTTP
@@ -36,8 +37,7 @@ reachable from the internet behind a reverse proxy, so every request must be ass
 
 ## Consequences
 
-- Changing the admin password means changing an env value and restarting; existing sessions end when they
-  expire or when their rows are deleted (a revoke command can follow later).
+- Changing the admin password means running `cassetta set-password` (until 0.6: changing an env value and restarting), which ends every session.
 - No user table, no password reset flow, no email.
 
 ## Amendment (2026-12-07): M4 details
@@ -219,3 +219,59 @@ reads the setting for each request of a Rewind and fails closed, for the admin t
 
 `services/period` refuses a guest every calendar kind of the statistics API, whatever `guest_timeframes` holds, and `GET /api/viewer` doesn't name one to a guest. `PUT
 /api/settings/guest-access` takes only the overview's kinds, and answers another one with 400. The reasons, and what happens to stored values, are in ADR-0014's amendment of the same day.
+
+## Amendment (2026-12-29): the password in the database
+
+Owner decisions for v0.7.0 ([#154](https://github.com/tilnp/cassetta/issues/154)). Installing began with making a hash and putting it, full of `$` signs, into a variable. Now the admin sets
+the password in the browser, and it is stored in the database only. This replaces "Configuration" and "Password change ends every session" of the amendment for M4, `cassetta hash-password`,
+and the reason the amendment on restores gives for keeping the sessions.
+
+**Where it is.** The PHC string is the setting `admin_password_hash`. Its fingerprint stays in `admin_credential`, always written in the same transaction. The server reads the hash at every
+sign-in and never keeps it, so a new password counts at once. `CASSETTA_ADMIN_PASSWORD_HASH` and its `_FILE` form are no settings any more.
+
+**At the start.** An installation is new when it has no account, no `admin_credential` (every start with a password has written it since 0.1) and no stored hash.
+
+| Stored hash | New | What happens |
+|---|---|---|
+| valid | – | It counts |
+| none | yes | The first-run setup is open |
+| none | no | If the hash in `CASSETTA_ADMIN_PASSWORD_HASH` (or `_FILE`) is the one `admin_credential` was made from, it is stored once and the sessions stay: the upgrade from 0.6. Else `serve` refuses to start |
+| damaged | – | `serve` refuses to start; a damaged hash is never treated as none, and the variable isn't used instead |
+
+- A variable that is still set gives a warning that it can be removed. Only the upgrade reads its value, so an invalid or unreadable one can't stop a start that doesn't need it. v1.0.0 can
+  remove this step.
+- The refusal says what is wrong and names `docker run … set-password` on the same volume, since `docker exec` needs a running container. It changes no session and no setting, and never opens
+  the setup: an installation with data can't be claimed because its password got lost.
+- An empty data directory is a new installation, whatever the reason. A volume that isn't mounted therefore opens a setup, on an empty database that exposes nothing.
+
+**The setup code.** On a new installation `serve` makes a code of 120 random bits and logs it once, as soon as it listens, whatever the log level (ADR-0020). It is written as 24 characters in
+six groups of four; case, spaces and dashes don't matter. It exists only in memory, works once, has no expiry, and a restart makes another one. Reading the log is the proof that somebody runs the server.
+
+**`POST /api/setup/password`** is public: it takes the code and the password, stores the hash and signs this browser in. It passes the same checks as the sign-in (CSRF header, origin, body size).
+
+1. Once the setup is closed, every request gets 409, whatever its code.
+2. A wrong code gets 401 and is limited like a wrong password, by a limiter of its own, so that wrong codes don't slow sign-ins down. The right code is accepted even while a client waits: 120
+   bits can't be guessed, and nobody can lock the admin out.
+3. The password must have 15 to 1,024 code points of its NFC form. A 400 keeps the code valid.
+4. The hash is made in one of the two verification slots, only after the right code.
+5. One transaction checks again that the installation is new and stores the hash, its fingerprint and the session, or nothing. Of several requests at once, one succeeds and the others get 409. The
+   code is spent only when this has committed.
+
+**First-run setup, the rest of it.** The ListenBrainz username or a backup comes after the password and stays admin-only. If the browser is closed in between, the next visit leads to the sign-in and
+then on: a stored password closes this first step for good, also after a restart. Until a password is set, every address of the web app leads to the setup page.
+
+**`cassetta set-password`** changes the password, and is the way back from a forgotten or damaged one. It reads the password as `hash-password` did (standard input, twice and without echo on a
+terminal, never an argument).
+
+- It takes the job lock first (ADR-0017), for up to 30 s, and gives up when a job holds it. A restore carries the live password into the database that replaces everything; a password stored by another
+  process in between would be lost.
+- One transaction stores the hash and its fingerprint and deletes every session, so everybody is signed out at once, without a restart.
+- It works beside a running server and on the volume of a stopped one. It creates and migrates no database.
+
+**Sessions belong to a password.** Storing a sign-in's session checks in its transaction that the stored hash is still the one that was verified: a sign-in with the old password that was under way
+during a change gets the 401. At the start, sessions whose fingerprint isn't the stored hash's end; that happens after a start of 0.6 on the same database.
+
+**A restore keeps the live password** as it keeps the sessions: the swap carries the hash over. Putting `before-restore.db` back by hand brings back the password and the sessions of that time.
+
+**Where the hash can be read.** In the database's files (`cassetta.db`, its write-ahead log, `before-restore.db`, a restore's working files) and in every copy of them, which until 0.6 held only the
+fingerprint. So `serve` creates them with mode 0600 and changes existing ones. Where the file system can't do that, it warns and starts. The hash is never in a backup (ADR-0019), an answer or a log.

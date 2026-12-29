@@ -36,7 +36,7 @@ The app is internet-facing behind a TLS reverse proxy and should be treated as a
   operation needs them for diagnosis, never in error responses (ADR-0025).
 - **Dependencies:** `govulncheck` and `npm audit --omit=dev` in `make check`; versions pinned (Go modules, exact npm
   versions with a lockfile).
-- **Secrets** only through env or `_FILE` (ADR-0024); `.env` is gitignored and `.env.example` has placeholders.
+- **Secrets** only through env or `_FILE` (ADR-0024), except the admin's password hash, which is in the database (ADR-0015); `.env` is gitignored and `.env.example` has placeholders.
 
 ## Consequences
 
@@ -119,3 +119,13 @@ Owner decisions at the start of M12 (ADR-0022).
   nothing to click.
 - **The e2e build** reads `CASSETTA_E2E_CAA_BASE_URL` and adds the command `cassetta-e2e fake-caa` (`internal/caafake`). Neither
   exists in the release binary.
+
+## Amendment (2026-12-29): the setup code in the log
+
+One line is an exception to "logs never contain secrets": a new installation logs its setup code (ADR-0015). It is the only way to show it to whoever runs the server and to nobody else.
+
+- It is written once per start, only while the installation has no password, and past the level filter, since `CASSETTA_LOG_LEVEL=error` would otherwise hide the only way in.
+- It is in no other line, not even at debug, and in no answer. Its type never formats or logs itself, like the password hash's.
+- Whoever can read the log before the setup is done can claim the installation. After it, the code in an old log is worthless.
+
+The database's files hold the password hash, so they are made with mode 0600 (ADR-0015).
