@@ -161,7 +161,7 @@ func TestServeRunsTheSetup(t *testing.T) {
 	setServeEnv(t)
 	addr, stderr, stopServe := startServe(t)
 	base := "http://" + addr
-	if r := call(t, http.MethodGet, base+"/api/setup", "", ""); r.body != `{"complete":false}` {
+	if r := call(t, http.MethodGet, base+"/api/setup", "", ""); r.body != `{"complete":false,"passwordNeeded":false,"secureCookies":true}` {
 		t.Fatalf("a fresh installation: %d %s", r.status, r.body)
 	}
 	if r := call(t, http.MethodPost, base+"/api/setup", "", `{"lbUsername":"rob"}`); r.status != 401 {
@@ -174,7 +174,7 @@ func TestServeRunsTheSetup(t *testing.T) {
 	if r := call(t, http.MethodPost, base+"/api/setup", cookie, `{"lbUsername":"rob"}`); r.status != 409 {
 		t.Fatalf("a second setup: %d, want 409", r.status)
 	}
-	if r := call(t, http.MethodGet, base+"/api/setup", "", ""); r.body != `{"complete":true}` {
+	if r := call(t, http.MethodGet, base+"/api/setup", "", ""); r.body != `{"complete":true,"passwordNeeded":false,"secureCookies":true}` {
 		t.Fatalf("after setup: %s", r.body)
 	}
 	if r := call(t, http.MethodGet, base+"/api/settings", cookie, ""); r.status != 200 ||

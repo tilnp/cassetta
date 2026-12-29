@@ -6,7 +6,9 @@ import { expectAccessible } from "./helpers";
 // Runs first (the first-run project), on the fresh data directory: the admin signs in, is sent to setup, names the
 // ListenBrainz account and lands on the empty overview.
 test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
-  expect(await (await page.request.get("/api/setup")).json()).toEqual({ complete: false });
+  expect(await (await page.request.get("/api/setup")).json()).toMatchObject({
+    complete: false,
+  });
 
   await page.goto("/");
   await page
@@ -37,5 +39,7 @@ test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No listens yet" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Import an export" })).toBeVisible();
-  expect(await (await page.request.get("/api/setup")).json()).toEqual({ complete: true });
+  expect(await (await page.request.get("/api/setup")).json()).toMatchObject({
+    complete: true,
+  });
 });

@@ -8,7 +8,9 @@ import { lbExport } from "../tests/zip";
 // and the overview shows it, to the admin and to a guest. Secure cookies stay on, as in production (Chromium treats
 // 127.0.0.1 as a secure origin).
 test("setup → import → the overview, in the container", async ({ page, browser }) => {
-  expect(await (await page.request.get("/api/setup")).json()).toEqual({ complete: false });
+  expect(await (await page.request.get("/api/setup")).json()).toMatchObject({
+    complete: false,
+  });
 
   await page.goto("/login");
   await page.getByLabel("Password").fill(adminPassword);

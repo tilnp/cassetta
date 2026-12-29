@@ -21,7 +21,12 @@ func (s strictServer) GetSetup(ctx context.Context, _ gen.GetSetupRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetSetup200JSONResponse{Complete: done}, nil
+	return gen.GetSetup200JSONResponse{Complete: done, SecureCookies: s.secureCookies}, nil
+}
+
+// SetFirstPassword sets the admin's password with the setup code. Until the server has one to compare with, it is unavailable.
+func (s strictServer) SetFirstPassword(context.Context, gen.SetFirstPasswordRequestObject) (gen.SetFirstPasswordResponseObject, error) {
+	return nil, errs.ErrUnavailable
 }
 
 // RunSetup answers with the name as stored, which is as submitted.

@@ -14,8 +14,8 @@ import (
 // Operations open to guests, as "METHOD path" (ADR-0015 amendment). Adding one is a security decision: it changes
 // this list in the same diff, where review sees it.
 var (
-	publicOperations = []string{"GET /livez", "GET /readyz", "POST /api/session", "GET /api/setup"} // security: []
-	mixedOperations  = []string{                                                                    // security: [{}, {session: []}]
+	publicOperations = []string{"GET /livez", "GET /readyz", "POST /api/session", "GET /api/setup", "POST /api/setup/password"} // security: []
+	mixedOperations  = []string{                                                                                                // security: [{}, {session: []}]
 		"GET /api/session", "DELETE /api/session", "GET /api/stats/top-artists", "GET /api/stats/top-tracks",
 		"GET /api/stats/top-releases", "GET /api/stats/heatmap", "GET /api/stats/totals", "GET /api/stats/streaks",
 		"GET /api/viewer", "GET /api/art/{kind}/{id}", "GET /api/rewind", "GET /api/rewind/{period}",
