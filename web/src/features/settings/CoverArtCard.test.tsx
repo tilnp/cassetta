@@ -2,10 +2,12 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import type { Schemas } from "../../api/client";
 import { settingsKey } from "../../api/settings";
 import { problem, settings } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
+import { renderStored } from "../../test/storedSettings";
 import { CoverArtCard } from "./CoverArtCard";
 
 const box = () => screen.getByRole("checkbox", { name: "Show covers" });
@@ -76,6 +78,38 @@ describe("CoverArtCard", () => {
     await userEvent.click(save());
     expect(await screen.findByRole("alert")).toHaveTextContent("req-500");
     expect(screen.queryByText("Cover art saved.")).toBeNull();
+  });
+
+  // Another tab or device: what it stored shows, and a save here doesn't undo it (#155).
+  it("follows what is stored, and keeps a choice that isn't saved yet", async () => {
+    const sent: Schemas["CoverArt"][] = [];
+    const { store, elsewhere } = renderStored((s) => <CoverArtCard settings={s} />, {
+      coverArt: { enabled: true },
+    });
+    server.use(
+      http.put("/api/settings/cover-art", async ({ request }) => {
+        const coverArt = (await request.json()) as Schemas["CoverArt"];
+        sent.push(coverArt);
+        store({ coverArt });
+        return HttpResponse.json(coverArt);
+      }),
+    );
+    const covers = screen.getByRole("checkbox", { name: "Show covers" });
+    await elsewhere({ coverArt: { enabled: false } });
+    await waitFor(() => {
+      expect(covers).not.toBeChecked();
+    });
+    await userEvent.click(covers);
+    await elsewhere({ timezone: "UTC" }); // read again, with covers still off
+    expect(covers).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Save cover art" }));
+    await screen.findByText("Cover art saved.");
+    expect(sent).toEqual([{ enabled: true }]);
+    // Saved, it is a choice no more: the next change elsewhere shows too.
+    await elsewhere({ coverArt: { enabled: false } });
+    await waitFor(() => {
+      expect(covers).not.toBeChecked();
+    });
   });
 
   it("is disabled while the settings load", () => {

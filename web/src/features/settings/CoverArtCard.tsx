@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { type SubmitEvent } from "react";
 
 import type { Schemas } from "../../api/client";
 import { genericFailure } from "../../api/messages";
@@ -6,20 +6,21 @@ import { useIsAdmin } from "../../api/session";
 import { useSaveCoverArt } from "../../api/settings";
 import { CheckboxField, FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
+import { useChoices } from "./useChoices";
 
 // CoverArtCard is Settings › Cover art (docs/design.md, Settings): whether covers are fetched and shown (ADR-0022), and
 // what the Cover Art Archive learns by it.
 export function CoverArtCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
-  const [enabled, setEnabled] = useState(settings?.coverArt.enabled ?? true);
-  // "Saved" describes the choice only until it changes, during the save or after it (as in ScheduleForm).
-  const [changed, setChanged] = useState(false);
   const save = useSaveCoverArt();
+  const { values, changed, choose, saving } = useChoices<Schemas["CoverArt"]>(
+    settings?.coverArt ?? { enabled: true },
+    save.isPending,
+  );
   const admin = useIsAdmin();
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    setChanged(false);
-    save.mutate({ enabled });
+    save.mutate(values, { onSuccess: saving() });
   }
 
   return (
@@ -38,11 +39,10 @@ export function CoverArtCard({ settings }: { settings?: Schemas["Settings"] | un
           <CheckboxField
             label="Show covers"
             className="min-h-9"
-            checked={enabled}
+            checked={values.enabled}
             disabled={!settings}
             onChange={(e) => {
-              setChanged(true);
-              setEnabled(e.target.checked);
+              choose({ enabled: e.target.checked });
             }}
           />
           <Button type="submit" disabled={!settings || save.isPending}>
