@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -73,6 +74,9 @@ func storePassword(dataDir string, in passwordInput, stderr io.Writer) error {
 		return err
 	}
 	defer func() { _ = release() }()
+	if err := makePrivate(false, filepath.Join(dataDir, dbFile)); err != nil { // before the hash is in it
+		_, _ = fmt.Fprintf(stderr, "cassetta set-password: warning: %s: %v\n", notPrivate, err)
+	}
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 	begin := time.Now()
 	_, err = store.SetPassword(ctx, h)
