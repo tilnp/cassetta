@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from "react";
+import { type SubmitEvent } from "react";
 
 import type { Schemas } from "../../api/client";
 import { genericFailure } from "../../api/messages";
@@ -7,18 +7,18 @@ import { useIsAdmin } from "../../api/session";
 import { useSaveSchedule } from "../../api/settings";
 import { CheckboxField, FormMessage, SelectField } from "../../components/form";
 import { Button, Card } from "../../components/ui";
+import { useChoices } from "./useChoices";
 
 const INTERVALS = [1, 2, 3, 4, 6, 8, 12, 24] as const;
 type Interval = (typeof INTERVALS)[number];
 
 // ScheduleForm: whether incremental syncs run on their own, and how often (they align to local midnight, ADR-0017).
 export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | undefined }) {
-  const stored = settings?.syncSchedule ?? { enabled: true, intervalHours: 6 };
-  const [enabled, setEnabled] = useState(stored.enabled);
-  const [interval, setIntervalHours] = useState<Interval>(stored.intervalHours);
-  // "Saved" describes the choices only until one changes, during the save or after it (as in GuestAccessCard).
-  const [changed, setChanged] = useState(false);
   const save = useSaveSchedule();
+  const { values, changed, choose, saving } = useChoices<Schemas["SyncSchedule"]>(
+    settings?.syncSchedule ?? { enabled: true, intervalHours: 6 },
+    save.isPending,
+  );
   const admin = useIsAdmin();
   const errors = fieldErrors(save.error);
   const intervalError = errors.has("/intervalHours")
@@ -28,8 +28,7 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    setChanged(false);
-    save.mutate({ enabled, intervalHours: interval });
+    save.mutate(values, { onSuccess: saving() });
   }
 
   return (
@@ -38,21 +37,19 @@ export function ScheduleForm({ settings }: { settings?: Schemas["Settings"] | un
         <CheckboxField
           label="Sync on a schedule"
           className="min-h-9"
-          checked={enabled}
+          checked={values.enabled}
           disabled={!settings}
           onChange={(e) => {
-            setChanged(true);
-            setEnabled(e.target.checked);
+            choose({ enabled: e.target.checked });
           }}
         />
         <SelectField
           label="Every"
-          value={String(interval)}
-          disabled={!settings || !enabled}
+          value={String(values.intervalHours)}
+          disabled={!settings || !values.enabled}
           error={intervalError}
           onChange={(e) => {
-            setChanged(true);
-            setIntervalHours(Number(e.target.value) as Interval);
+            choose({ intervalHours: Number(e.target.value) as Interval });
           }}
         >
           {INTERVALS.map((h) => (
