@@ -13,7 +13,7 @@ import { SetupFirst } from "../setup/SetupFirst";
 export function DownloadBackup() {
   const download = useDownloadBackup();
   const admin = useIsAdmin();
-  const setup = useSetupStatus(admin);
+  const setup = useSetupStatus();
 
   function failure(error: unknown): ReactNode {
     if (!(error instanceof ApiError) || error.status !== 409) return genericFailure(error, admin);

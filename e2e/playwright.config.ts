@@ -45,13 +45,18 @@ export const caaBaseURL = `http://127.0.0.1:${caaPort}`;
 export const emptyBaseURL = `http://127.0.0.1:${emptyPort}`;
 export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
 
-// The admin's password on both servers (ADR-0015), which a test stores in their databases: tests/helpers.ts, setPassword.
+// The admin's password on both servers (ADR-0015): first-run sets it with the setup code, backup with `cassetta set-password`.
 export const adminPassword = "e2e admin password, test only";
 
-// app is a Cassetta server of its own at url, on the data directory dir.
+// logOf is the file beside a server's data directory that has its log too: the admin reads the setup code there (ADR-0015).
+export const logOf = (dir: string) => `${dir}.log`;
+
+// app is a Cassetta server of its own at url, on the data directory dir. tee ends with it.
 function app(url: string, dir: string) {
   return {
-    command: endsWithRunner("../bin/cassetta-e2e serve"),
+    command: endsWithRunner(
+      `bash -c 'exec ../bin/cassetta-e2e serve 2> >(exec tee "$0" >&2)' '${logOf(dir)}'`,
+    ),
     url: `${url}/readyz`,
     reuseExistingServer: false,
     timeout: 30_000,

@@ -1,28 +1,45 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { adminPassword, dataDir, lbUser } from "../playwright.config";
-import { expectAccessible, setPassword } from "./helpers";
+import { expectAccessible, setupCode } from "./helpers";
 
-// Runs first (the first-run project), on the fresh data directory: the admin signs in, is sent to setup, names the
-// ListenBrainz account and lands on the empty overview.
-test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
-  setPassword(dataDir);
+const setupPage = (page: Page) => page.getByRole("heading", { level: 1, name: "Set up Cassetta" });
+
+// Runs first (the first-run project), on the fresh data directory: the admin sets the password with the code from the log and closes the
+// browser. Another one goes on with the sign-in, never asks for a code, names the ListenBrainz account and lands on the empty overview.
+test("fresh start: the code, the password, the sign-in, the account, the empty overview", async ({
+  page,
+  browser,
+}) => {
   expect(await (await page.request.get("/api/setup")).json()).toMatchObject({
     complete: false,
+    passwordNeeded: true,
   });
 
+  const first = await browser.newContext();
+  const interrupted = await first.newPage();
+  await interrupted.goto("/rewind"); // every address leads to the setup
+  await expect(setupPage(interrupted)).toBeVisible();
+  const code = interrupted.getByLabel("Setup code");
+  await code.fill("0000-0000-0000-0000-0000-0000");
+  await expectAccessible(interrupted);
+  await interrupted.getByLabel("New password").fill(adminPassword);
+  await interrupted.getByLabel("Repeat the password").fill(adminPassword);
+  await interrupted.keyboard.press("Enter");
+  await expect(code).toHaveAccessibleDescription(/^Wrong code\./);
+  await expect(code).toBeFocused();
+  await expectAccessible(interrupted);
+  await code.fill(setupCode(dataDir));
+  await interrupted.getByRole("button", { name: "Set the password" }).click();
+  await expect(interrupted.getByLabel("ListenBrainz username")).toBeFocused();
+  await first.close();
+
   await page.goto("/");
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Settings" })
-    .click();
-  await page
-    .getByRole("navigation", { name: "Settings sections" })
-    .getByRole("link", { name: "Sign in" })
-    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   await page.getByLabel("Password").fill(adminPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Set up Cassetta" })).toBeVisible();
+  await expect(setupPage(page)).toBeVisible();
+  await expect(page.getByLabel("Setup code")).toHaveCount(0);
   // Settled first (a11y.spec.ts).
   await expect(page.getByLabel("Backup (.zip)")).toBeVisible();
   await expect(page.getByText("Checking for a restore…")).toBeHidden();
@@ -42,5 +59,6 @@ test("fresh start: sign in, set up, the empty overview", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Import an export" })).toBeVisible();
   expect(await (await page.request.get("/api/setup")).json()).toMatchObject({
     complete: true,
+    passwordNeeded: false,
   });
 });

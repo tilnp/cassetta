@@ -1,4 +1,4 @@
-import { useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 
 import { useRestore } from "../../api/backup";
@@ -27,12 +27,19 @@ function usernameError(rule: string | undefined): string | undefined {
   }
 }
 
-// SetupPage names the account (ADR-0015), or restores a backup that names it (ADR-0019).
-export function SetupPage() {
+// SetupPage names the account (ADR-0015), or restores a backup that names it (ADR-0019). focusFirst: the step before it, whose button had
+// the focus, is gone, so the first field gets it.
+export function SetupPage({ focusFirst = false }: { focusFirst?: boolean }) {
   const status = useSetupStatus();
   const run = useRunSetup();
   const navigate = useNavigate();
   const [name, setName] = useState("");
+
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const first = focusFirst && form.current?.elements.namedItem("lbUsername");
+    if (first instanceof HTMLInputElement) first.focus();
+  }, [focusFirst]);
 
   const progress = useRef<HTMLDivElement>(null);
   const showProgress = () => progress.current?.focus(); // the form, which has the focus, goes
@@ -60,6 +67,7 @@ export function SetupPage() {
     <Page title="Set up Cassetta" narrow>
       {!restoring && (
         <form
+          ref={form}
           onSubmit={submit}
           className="border-border bg-surface flex flex-col gap-4 rounded-lg border p-5 sm:p-6"
         >

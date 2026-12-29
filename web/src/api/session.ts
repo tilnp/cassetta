@@ -205,14 +205,19 @@ export function useFollowTabs() {
   );
 }
 
+// signedIn is what a tab does once the server has started a session for it.
+export function signedIn(client: QueryClient, session: Schemas["Session"]) {
+  switchRole(client, session);
+  tellTabs(client, "signed-in");
+}
+
 export function useLogin() {
   const api = useApi();
   const client = useQueryClient();
   return useMutation({
     mutationFn: (password: string) => call(api.POST("/api/session", { body: { password } })),
     onSuccess: (session) => {
-      switchRole(client, session);
-      tellTabs(client, "signed-in");
+      signedIn(client, session);
     },
   });
 }
