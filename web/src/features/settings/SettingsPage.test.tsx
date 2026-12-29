@@ -251,7 +251,7 @@ describe("SettingsPage for the admin", () => {
       });
       server.use(http.get("/api/settings", () => rebuild("ok")));
       await vi.advanceTimersByTimeAsync(1000);
-      expect(await screen.findByText("Timezone changed to Asia/Tokyo.")).toBeInTheDocument();
+      expect(await screen.findByText("Timezone set to Asia/Tokyo.")).toBeInTheDocument();
       await waitFor(() => {
         expect(client.getQueryState(["stats", "probe"])?.isInvalidated).toBe(true);
       });

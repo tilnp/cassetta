@@ -50,7 +50,7 @@ describe("TimezoneCard", () => {
     expect(
       await screen.findByText("Rebuilding local times for America/New_York…"),
     ).toBeInTheDocument();
-    expect(await screen.findByText("Timezone changed to America/New_York.")).toBeInTheDocument();
+    expect(await screen.findByText("Timezone set to America/New_York.")).toBeInTheDocument();
     expect(body).toEqual({ timezone: "America/New_York" });
   });
 
@@ -140,7 +140,7 @@ describe("TimezoneCard", () => {
       await screen.findByText("Rebuilding local times for Asia/Tokyo…");
       expect(zone()).toHaveValue("Asia/Tokyo"); // the stored one is still UTC
       store({ timezone: "Asia/Tokyo", timezoneRebuild: { state: "ok", zone: "Asia/Tokyo" } });
-      await screen.findByText("Timezone changed to Asia/Tokyo.");
+      await screen.findByText("Timezone set to Asia/Tokyo.");
       expect(zone()).toHaveValue("Asia/Tokyo");
       // Stored, it is a choice no more: the next change elsewhere shows too.
       await elsewhere({ timezone: "America/New_York" });
@@ -161,7 +161,7 @@ describe("TimezoneCard", () => {
       await elsewhere({ timezone: "UTC", timezoneRebuild: { state: "running", zone: "UTC" } });
       await screen.findByText("Rebuilding local times for UTC…");
       store({ timezoneRebuild: { state: "ok", zone: "UTC" } });
-      await screen.findByText("Timezone changed to UTC.");
+      await screen.findByText("Timezone set to UTC.");
       expect(zone()).toHaveValue("Asia/Tokyo");
     });
 
@@ -172,7 +172,7 @@ describe("TimezoneCard", () => {
       await screen.findByText("Rebuilding local times for Asia/Tokyo…");
       await userEvent.selectOptions(zone(), start); // the stored one, until the rebuild is done
       store({ timezone: "Asia/Tokyo", timezoneRebuild: { state: "ok", zone: "Asia/Tokyo" } });
-      await screen.findByText("Timezone changed to Asia/Tokyo.");
+      await screen.findByText("Timezone set to Asia/Tokyo.");
       expect(zone()).toHaveValue(start);
     });
   });

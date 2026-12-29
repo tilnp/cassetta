@@ -23,7 +23,7 @@ function RebuildStatus({ rebuild }: { rebuild: Schemas["TimezoneRebuild"] | unde
     case "running":
       return <span>Rebuilding local times for {rebuild.zone}…</span>;
     case "ok":
-      return <span className="text-success">Timezone changed to {rebuild.zone}.</span>;
+      return <span className="text-success">Timezone set to {rebuild.zone}.</span>;
     case "failed":
       return (
         <span className="text-danger">
