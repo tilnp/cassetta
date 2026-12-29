@@ -95,26 +95,3 @@ export function ShowMoreHelp({ disabled }: { disabled: boolean }) {
     </HelpButton>
   );
 }
-
-export function CalendarHelp({ disabled }: { disabled: boolean }) {
-  return (
-    <HelpButton about="Overview: calendar periods" disabled={disabled}>
-      <Text>
-        <p>
-          A calendar period is a fixed one: the year 2025, March 2025, a week from Monday to Sunday
-          or a single day. The periods of the overview move with today instead, such as the last 30
-          days.
-        </p>
-        <p>
-          Guests see no difference on the pages. This decides what Cassetta&apos;s API answers when
-          someone who isn&apos;t signed in asks it for the statistics of such a period, however far
-          back.
-        </p>
-        <p>
-          If nobody needs that, you can turn all of them off. What guests may open in Rewind has its
-          own settings, below.
-        </p>
-      </Text>
-    </HelpButton>
-  );
-}

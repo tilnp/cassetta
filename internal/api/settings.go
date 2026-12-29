@@ -68,7 +68,7 @@ func (s strictServer) SetGuestAccess(ctx context.Context, req gen.SetGuestAccess
 }
 
 func guestAccessOut(ga settings.GuestAccess) gen.GuestAccess {
-	return gen.GuestAccess{Timeframes: kindsOut(ga.Timeframes), Heatmap: ga.Heatmap, ShowMore: ga.ShowMore, Rewind: rewindOut(ga.Rewind)}
+	return gen.GuestAccess{Timeframes: kindsOut[gen.GuestTimeframeKind](ga.Timeframes), Heatmap: ga.Heatmap, ShowMore: ga.ShowMore, Rewind: rewindOut(ga.Rewind)}
 }
 
 func rewindIn(r gen.GuestRewind) rewind.Access {
@@ -90,10 +90,10 @@ func rewindOut(a rewind.Access) gen.GuestRewind {
 }
 
 // kindsOut is a list of timeframe kinds in the API's form; never nil (an empty list is [], not null).
-func kindsOut(ks []timeframe.Kind) []gen.TimeframeKind {
-	out := make([]gen.TimeframeKind, len(ks))
+func kindsOut[T gen.TimeframeKind | gen.GuestTimeframeKind](ks []timeframe.Kind) []T {
+	out := make([]T, len(ks))
 	for i, k := range ks {
-		out[i] = gen.TimeframeKind(k)
+		out[i] = T(k)
 	}
 	return out
 }

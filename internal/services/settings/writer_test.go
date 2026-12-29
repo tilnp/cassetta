@@ -25,7 +25,7 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 			return err
 		},
 		"guest access": func(ctx context.Context, s *settings.Service) error {
-			_, err := s.SetGuestAccess(ctx, settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: &yes, ShowMore: &yes, Rewind: new(rewind.Access)})
+			_, err := s.SetGuestAccess(ctx, settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: &yes, ShowMore: &yes, Rewind: new(rewind.Access)})
 			return err
 		},
 		"the cards of Rewind": func(ctx context.Context, s *settings.Service) error {

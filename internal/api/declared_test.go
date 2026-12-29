@@ -16,7 +16,7 @@ var validBodies = map[string]string{
 	"POST /api/session":               `{"password":"right"}`,
 	"POST /api/setup":                 `{"lbUsername":"rob"}`,
 	"PUT /api/settings/timezone":      `{"timezone":"UTC"}`,
-	"PUT /api/settings/guest-access":  `{"timeframes":["year"],"heatmap":false}`,
+	"PUT /api/settings/guest-access":  `{"timeframes":["custom"],"heatmap":false}`,
 	"PUT /api/settings/sync-schedule": `{"enabled":true,"intervalHours":6}`,
 	"PUT /api/settings/cover-art":     `{"enabled":false}`,
 	"PUT /api/settings/rewind-cards":  `{"off":["duo"]}`,

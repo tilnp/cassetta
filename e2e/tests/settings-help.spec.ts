@@ -7,13 +7,7 @@ import { expectAccessible, settled, signIn } from "./helpers";
 
 // The help of the guest-access settings (docs/design.md, Guest access): the texts and the numbers are in GuestAccessCard.test.tsx;
 // here is what only a browser has: the modal, the focus, the layout and the colors.
-const HELP = [
-  "Overview: calendar periods",
-  "Single days",
-  "Listening habits",
-  "Activity heatmap",
-  "Show more (top 25)",
-];
+const HELP = ["Single days", "Listening habits", "Activity heatmap", "Show more (top 25)"];
 
 async function openSettings(page: Page) {
   await signIn(page);

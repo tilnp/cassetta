@@ -18,7 +18,8 @@ const (
 	SettingDBGeneration  = "db_generation" // bumped by every stats-changing write (ADR-0013)
 	SettingSeparators    = "separators"    // the credit separators (ADR-0008)
 	SettingNeverSplit    = "never_split"   // artist names that contain a separator but are one artist (ADR-0008)
-	// SettingGuestTimeframes lists the timeframe kinds guests may use (ADR-0014, ADR-0015).
+	// SettingGuestTimeframes lists the timeframe kinds guests may use (ADR-0014, ADR-0015). A calendar kind in it is from 0.5 or older, opens
+	// nothing, and goes with the next save.
 	SettingGuestTimeframes = "guest_timeframes"
 	// SettingGuestHeatmap is whether guests may see the heatmap, plays per day (a JSON boolean; ADR-0014 amendment
 	// 2026-12-13).

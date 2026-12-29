@@ -8,16 +8,13 @@ import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
 import { GuestAccessCard } from "./GuestAccessCard";
 
-// docs/design.md (Guest access, owner review of PR #12; ADR-0034): the overview's periods (rolling, so named), its
-// calendar periods, what guests may open in Rewind, then the revealing details.
+// docs/design.md (Guest access, owner review of PR #12; ADR-0034): the overview's periods (rolling, so named), what guests may open in Rewind,
+// then the revealing details. Guests get no calendar periods outside Rewind (ADR-0014 amendment 2026-12-29).
 const OVERVIEW = ["Day", "Week", "Month", "Year", "All time", "Custom range"];
-const CALENDAR = ["Year", "Month", "Week", "Day"];
-const CALENDAR_LEGEND = "Overview: calendar periods";
 
 const group = (name: string) => screen.getByRole("group", { name });
 const overview = (name: string) =>
   within(group("Overview periods")).getByRole("checkbox", { name });
-const calendar = (name: string) => within(group(CALENDAR_LEGEND)).getByRole("checkbox", { name });
 const rewind = (name: string) => within(group("Rewind")).getByRole("checkbox", { name });
 const back = (name: string) => within(group("Rewind")).getByRole("spinbutton", { name });
 const detail = (name: string) => within(group("Revealing details")).getByRole("checkbox", { name });
@@ -42,17 +39,17 @@ function captureSave() {
 }
 
 describe("GuestAccessCard", () => {
-  it("has the overview's periods, the calendar ones, Rewind, then the revealing details, the stored ones checked", () => {
+  it("has the overview's periods, Rewind, then the revealing details, the stored ones checked", () => {
     renderAt(
       "/settings",
-      <GuestAccessCard settings={access(["last-365-days", "all-time", "month"], true)} />,
+      <GuestAccessCard settings={access(["last-365-days", "all-time"], true)} />,
     );
     const labels = (group: HTMLElement) =>
       Array.from(group.querySelectorAll("input[type=checkbox]")).map(
         (b) => (b as HTMLInputElement).labels?.[0]?.textContent,
       );
     expect(labels(group("Overview periods"))).toEqual(OVERVIEW);
-    expect(labels(group(CALENDAR_LEGEND))).toEqual(CALENDAR);
+    expect(screen.getAllByRole("group")).toHaveLength(3);
     expect(labels(group("Rewind"))).toEqual([
       "Year",
       "Every year",
@@ -68,21 +65,19 @@ describe("GuestAccessCard", () => {
     expect(overview("Year")).toBeChecked(); // the last 365 days
     expect(overview("All time")).toBeChecked();
     expect(overview("Month")).not.toBeChecked(); // the last 30 days
-    expect(calendar("Month")).toBeChecked(); // a calendar month
-    expect(calendar("Year")).not.toBeChecked();
     expect(detail("Activity heatmap")).toBeChecked();
     expect(detail("Show more (top 25)")).not.toBeChecked();
   });
 
   it("hints what each choice reveals or means", () => {
     renderAt("/settings", <GuestAccessCard settings={access([])} />);
-    for (const box of [overview("Day"), overview("Week"), calendar("Week"), calendar("Day")])
+    for (const box of [overview("Day"), overview("Week")])
       expect(box).toHaveAccessibleDescription("Reveals daily listening habits.");
-    for (const box of [overview("Month"), overview("Year"), overview("All time"), calendar("Year")])
+    for (const box of [overview("Month"), overview("Year"), overview("All time")])
       expect(box).not.toHaveAccessibleDescription();
     expect(overview("Day")).toHaveAccessibleName("Day");
     expect(overview("Custom range")).toHaveAccessibleDescription(
-      "A guest's range covers whole calendar months.",
+      "A guest's range covers whole calendar months, however far back: Rewind's limits don't apply to it.",
     );
     expect(detail("Activity heatmap")).toHaveAccessibleDescription(
       "Shows plays per day, so it reveals daily listening habits.",
@@ -93,33 +88,30 @@ describe("GuestAccessCard", () => {
     expect(group("Overview periods")).toHaveAccessibleDescription(
       "Day, Week, Month and Year are the last 24 hours, 7, 30 and 365 days.",
     );
-    expect(group(CALENDAR_LEGEND)).toHaveAccessibleDescription(
-      "Any calendar year, month, week or day, however far back: how far guests may go back in Rewind doesn't apply here. The overview has no control for these periods, but Cassetta's API answers them.",
-    );
   });
 
   // ADR-0012 (amendment 2026-12-20): an accepted limit, which the settings say.
   it("says that turning off Day doesn't keep a single day secret", () => {
     renderAt("/settings", <GuestAccessCard settings={access([])} />);
     expect(
-      screen.getByText(
+      within(group("Overview periods")).getByText(
         "Turning off Day removes that period for guests, but a single day's activity can still be worked out by comparing other periods.",
       ),
     ).toBeVisible();
   });
 
-  it("saves the kinds in the API's order with the details, in one request", async () => {
+  it("saves the periods with the details, in one request", async () => {
     const sent = captureSave();
     renderAt("/settings", <GuestAccessCard settings={access(["all-time"])} />);
     await userEvent.click(overview("Week"));
-    await userEvent.click(calendar("Week"));
+    await userEvent.click(overview("Custom range"));
     await userEvent.click(detail("Activity heatmap"));
     await userEvent.click(detail("Show more (top 25)"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     expect(await screen.findByText("Guest access saved.")).toBeInTheDocument();
     expect(sent).toEqual([
       {
-        timeframes: ["last-7-days", "week", "all-time"],
+        timeframes: ["last-7-days", "all-time", "custom"],
         heatmap: true,
         showMore: true,
         rewind: storedRewind,
@@ -135,19 +127,16 @@ describe("GuestAccessCard", () => {
     expect(overview("Day")).not.toBeChecked();
     expect(overview("Week")).not.toBeChecked();
     expect(overview("Custom range")).not.toBeChecked();
-    expect(calendar("Year")).toBeChecked();
-    expect(calendar("Month")).toBeChecked();
-    expect(calendar("Week")).not.toBeChecked();
     expect(detail("Activity heatmap")).toBeChecked();
     expect(detail("Show more (top 25)")).not.toBeChecked();
   });
 
   it("stops saying saved once a choice changes again", async () => {
     captureSave();
-    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "month"])} />);
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "last-30-days"])} />);
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
-    await userEvent.click(calendar("Month"));
+    await userEvent.click(overview("Month"));
     expect(screen.queryByText("Guest access saved.")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
@@ -157,11 +146,11 @@ describe("GuestAccessCard", () => {
 
   it("keeps Save disabled while a save is on its way, even if a choice changes", async () => {
     server.use(http.put("/api/settings/guest-access", () => new Promise<never>(() => undefined)));
-    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "month"])} />);
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "last-30-days"])} />);
     const button = screen.getByRole("button", { name: "Save guest access" });
     await userEvent.click(button);
     expect(button).toBeDisabled();
-    await userEvent.click(calendar("Month"));
+    await userEvent.click(overview("Month"));
     expect(button).toBeDisabled();
   });
 
@@ -177,10 +166,10 @@ describe("GuestAccessCard", () => {
         return HttpResponse.json(body);
       }),
     );
-    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "day"])} />);
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "last-24-hours"])} />);
     const button = screen.getByRole("button", { name: "Save guest access" });
     await userEvent.click(button);
-    await userEvent.click(calendar("Day"));
+    await userEvent.click(overview("Day"));
     release();
     await waitFor(() => {
       expect(button).toBeEnabled();
@@ -190,34 +179,33 @@ describe("GuestAccessCard", () => {
 
   it("turns the heatmap off", async () => {
     const sent = captureSave();
-    renderAt("/settings", <GuestAccessCard settings={access(["year"], true)} />);
+    renderAt("/settings", <GuestAccessCard settings={access(["custom"], true)} />);
     await userEvent.click(detail("Activity heatmap"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
     expect(sent).toEqual([
-      { timeframes: ["year"], heatmap: false, showMore: false, rewind: storedRewind },
+      { timeframes: ["custom"], heatmap: false, showMore: false, rewind: storedRewind },
     ]);
   });
 
   it("keeps the stored show more when another choice is saved", async () => {
     const sent = captureSave();
-    renderAt("/settings", <GuestAccessCard settings={access(["year"], true, true)} />);
+    renderAt("/settings", <GuestAccessCard settings={access(["custom"], true, true)} />);
     await userEvent.click(detail("Activity heatmap"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
     expect(sent).toEqual([
-      { timeframes: ["year"], heatmap: false, showMore: true, rewind: storedRewind },
+      { timeframes: ["custom"], heatmap: false, showMore: true, rewind: storedRewind },
     ]);
   });
 
   it("says guests see no statistics on the overview when none of its periods is chosen", async () => {
     const sent = captureSave();
-    renderAt("/settings", <GuestAccessCard settings={access(["all-time", "year"])} />);
+    renderAt("/settings", <GuestAccessCard settings={access(["all-time"])} />);
     const warning = "Guests see no statistics on the overview.";
     expect(screen.queryByText(warning)).toBeNull();
     await userEvent.click(overview("All time"));
     expect(within(group("Overview periods")).getByText(warning)).toBeInTheDocument();
-    await userEvent.click(calendar("Year"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
     expect(sent).toEqual([
@@ -227,12 +215,12 @@ describe("GuestAccessCard", () => {
 
   it("turns show more on and off", async () => {
     const sent = captureSave();
-    renderAt("/settings", <GuestAccessCard settings={access(["year"], true, true)} />);
+    renderAt("/settings", <GuestAccessCard settings={access(["custom"], true, true)} />);
     await userEvent.click(detail("Show more (top 25)"));
     await userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
     await screen.findByText("Guest access saved.");
     expect(sent).toEqual([
-      { timeframes: ["year"], heatmap: true, showMore: false, rewind: storedRewind },
+      { timeframes: ["custom"], heatmap: true, showMore: false, rewind: storedRewind },
     ]);
   });
 
@@ -448,7 +436,7 @@ describe("GuestAccessCard", () => {
     expect(screen.getByRole("button", { name: "Save guest access" })).toBeDisabled();
     // The card is put in anew when they are there, which would close an open help.
     const help = screen.getAllByRole("button", { name: /^Help: / });
-    expect(help).toHaveLength(5);
+    expect(help).toHaveLength(4);
     for (const button of help) expect(button).toBeDisabled();
   });
 
@@ -514,22 +502,11 @@ describe("GuestAccessCard", () => {
       expect(card.queryByRole("button")).toBeNull(); // its days open nothing
     });
 
-    it.each([
-      ["Show more (top 25)", "18 covers instead of 9"],
-      ["Overview: calendar periods", "Cassetta's API"],
-    ])("explains %s in words", async (about, text) => {
+    it("explains Show more in words", async () => {
       renderAt("/settings", <GuestAccessCard settings={access([])} />);
-      const help = await openHelp(about);
-      expect(help.getByText(text, { exact: false })).toBeVisible();
+      const help = await openHelp("Show more (top 25)");
+      expect(help.getByText("18 covers instead of 9", { exact: false })).toBeVisible();
       expect(help.queryByRole("figure")).toBeNull();
-    });
-
-    it("leaves the group's name as it is", () => {
-      renderAt("/settings", <GuestAccessCard settings={access([])} />);
-      expect(within(group(CALENDAR_LEGEND)).getByRole("button")).toHaveAccessibleName(
-        `Help: ${CALENDAR_LEGEND}`,
-      );
-      expect(within(group("Overview periods")).queryByRole("button")).toBeNull();
     });
 
     it("keeps the choices that aren't saved yet, and saves nothing", async () => {
