@@ -171,11 +171,11 @@ func TestALoginWaitingForTheWriter(t *testing.T) {
 	}
 }
 
-// A sign-in that waits as long as it may for a slot and then for the writer is still answered: the server's time to answer
-// is longer.
+// A first password that waits as long as it may, to see whether the setup is open, for a slot and then for the writer, is still
+// answered: the server's time to answer is longer. A sign-in waits for the last two only.
 func TestTheLongestSignInFitsTheWriteTimeout(t *testing.T) {
-	if sum := auth.VerifyWait + boundwait.WriterLimit; sum+10*time.Second > api.WriteTimeout {
-		t.Fatalf("a sign-in may wait %v of the server's %v to answer", sum, api.WriteTimeout)
+	if sum := 2*auth.VerifyWait + boundwait.WriterLimit; sum+10*time.Second > api.WriteTimeout {
+		t.Fatalf("a first password may wait %v of the server's %v to answer", sum, api.WriteTimeout)
 	}
 }
 

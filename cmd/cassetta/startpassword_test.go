@@ -79,8 +79,8 @@ func TestServeRefusesWithoutAPassword(t *testing.T) {
 				if !strings.Contains(log, "docker run --rm -it -v cassetta-data:/data <image> set-password") {
 					t.Errorf("the refusal doesn't say how to go on: %s", log)
 				}
-				if strings.Contains(log, "listening") || strings.Contains(log, "secret") || strings.Contains(log, "$argon2id") {
-					t.Errorf("the log has a listener, or a value: %s", log)
+				if strings.Contains(log, "listening") || strings.Contains(log, "setupCode") || strings.Contains(log, "secret") || strings.Contains(log, "$argon2id") {
+					t.Errorf("the log has a listener, a setup code or a value: %s", log)
 				}
 				if after := dump(t, dir); after != before {
 					t.Errorf("the refused start changed the database.\nbefore:\n%s\nafter:\n%s", before, after)

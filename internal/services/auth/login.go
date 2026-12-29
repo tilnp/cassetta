@@ -89,18 +89,28 @@ func (s *Service) passwordAndSlot(ctx context.Context) (h password.Hash, err err
 		if h, err = s.store.Password(ctx); err != nil {
 			return fmt.Errorf("auth: read the password: %w", err)
 		}
-		select {
-		case s.slots <- struct{}{}:
-			return nil
-		case <-ctx.Done():
-			return fmt.Errorf("auth: wait for a verification slot: %w", ctx.Err())
-		}
+		return s.takeSlot(ctx)
 	})
+	s.logRefused(ctx, err)
+	return h, err
+}
+
+// takeSlot waits for a verification slot, which the caller gives back.
+func (s *Service) takeSlot(ctx context.Context) error {
+	select {
+	case s.slots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("auth: wait for a verification slot: %w", ctx.Err())
+	}
+}
+
+// logRefused logs why a request got no verification slot, if err says that its wait was ended.
+func (s *Service) logRefused(ctx context.Context, err error) {
 	switch {
 	case errors.Is(err, boundwait.ErrStopping):
-		s.log.InfoContext(ctx, "login refused: the server is stopping")
+		s.log.InfoContext(ctx, "password refused unread: the server is stopping")
 	case errors.Is(err, boundwait.ErrLimit):
-		s.log.WarnContext(ctx, "login refused: the server is too busy to verify a password")
+		s.log.WarnContext(ctx, "password refused unread: the server is too busy to hash it")
 	}
-	return h, err
 }

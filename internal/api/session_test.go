@@ -64,6 +64,12 @@ func (f *fakeAuth) Login(ctx context.Context, client, pw, previous string) (auth
 	}
 }
 
+func (f *fakeAuth) PasswordNeeded(context.Context) (bool, error) { return false, nil }
+
+func (f *fakeAuth) SetFirstPassword(context.Context, string, string, string) (auth.Issued, error) {
+	return auth.Issued{}, errs.ErrConflict
+}
+
 func (f *fakeAuth) Logout(_ context.Context, token string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

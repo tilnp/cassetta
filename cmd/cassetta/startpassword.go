@@ -3,9 +3,11 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/setupcode"
 	"github.com/tilnp/cassetta/internal/persistence"
 )
 
@@ -44,4 +46,13 @@ func ensurePassword(ctx context.Context, store persistence.PasswordStore, env ol
 			"`cassetta set-password` changes the password")
 	}
 	return needed, nil
+}
+
+const setupCodeMsg = "Cassetta is new and has no password yet: open it in a browser and enter this setup code there; " +
+	"it works once, and only until the next restart"
+
+// logSetupCode writes the one line that shows the setup code, whatever the log level is: without it nobody could set Cassetta up. It is the
+// only secret that a log line may hold (ADR-0020).
+func logSetupCode(stderr io.Writer, code setupcode.Code) {
+	slog.New(slog.NewJSONHandler(stderr, nil)).Warn(setupCodeMsg, "setupCode", code.Reveal())
 }
