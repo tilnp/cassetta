@@ -11,7 +11,7 @@ import (
 )
 
 // Length rules of a password, in characters of its normalized form (code points, as NIST SP 800-63B-4 counts them;
-// ADR-0015): NIST's minimum for a single-factor password, which hash-password enforces, and the longest one checked.
+// ADR-0015): NIST's minimum for a single-factor password, which Check enforces for a new one, and the longest one checked.
 const (
 	MinChars = 15
 	MaxChars = 1024
