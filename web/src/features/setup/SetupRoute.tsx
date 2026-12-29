@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { useIsAdmin } from "../../api/session";
-import { useSetupStatus } from "../../api/setup";
+import { useSetupStatus, useUnanswered } from "../../api/setup";
 import { ErrorView } from "../../components/ViewState";
 import { RequireAdmin } from "../auth/RequireAdmin";
 import { FirstPasswordPage } from "./FirstPasswordPage";
@@ -10,6 +10,7 @@ import { SetupPage } from "./SetupPage";
 // SetupRoute is /setup: the admin's password first, for whoever has the code, then the account, for the admin.
 export function SetupRoute() {
   const status = useSetupStatus();
+  const unanswered = useUnanswered(status);
   const admin = useIsAdmin();
   const [cameFromPassword, setCameFromPassword] = useState(false);
 
@@ -17,6 +18,9 @@ export function SetupRoute() {
     if (!cameFromPassword) setCameFromPassword(true);
     return <FirstPasswordPage secureCookies={status.data.secureCookies} />;
   }
+  // Without the status a visitor may be the one who has to set the password, and the sign-in would refuse everything.
+  if (unanswered && !admin)
+    return <ErrorView error={unanswered} onRetry={() => void status.refetch()} />;
   if (status.isPending && !admin) {
     return (
       <p role="status" className="text-muted">
@@ -24,9 +28,6 @@ export function SetupRoute() {
       </p>
     );
   }
-  // A visitor who may be needed for the first password: the sign-in would refuse everything.
-  if (status.isError && !status.data && !admin)
-    return <ErrorView error={status.error} onRetry={() => void status.refetch()} />;
   return (
     <RequireAdmin>
       <SetupPage focusFirst={cameFromPassword} />

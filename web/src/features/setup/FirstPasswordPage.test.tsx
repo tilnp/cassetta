@@ -1,7 +1,7 @@
 // @vitest-environment-options { "url": "http://cassetta.lan:8080/" }
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 import { setupKey } from "../../api/setup";
 import {
@@ -202,6 +202,25 @@ describe("the first password", () => {
     useSetup(false, { passwordNeeded: true });
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByLabelText("Setup code")).toBeInTheDocument();
+  });
+
+  it("keeps that error, and its button, while the status is asked for again", async () => {
+    server.use(http.get("/api/setup", () => problem(503)));
+    const { client } = renderAt("/setup");
+    const again = await screen.findByRole("button", { name: "Try again" });
+    let asked = 0;
+    server.use(
+      http.get("/api/setup", async () => {
+        asked++;
+        await delay("infinite");
+      }),
+    );
+    showTab(true);
+    await waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    expect(client.getQueryState(setupKey)?.status).toBe("pending");
+    expect(again).toBeInTheDocument();
   });
 
   it("tells the browser's other tabs", async () => {
