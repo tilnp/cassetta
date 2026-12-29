@@ -104,16 +104,60 @@ func TestAuthorizePerKind(t *testing.T) {
 		}
 	}
 	check(timeframe.DefaultGuestKinds())
-	setGuestKinds(t, store, "day", "custom")
-	check([]timeframe.Kind{timeframe.Day, timeframe.Custom})
+	setGuestKinds(t, store, "last-24-hours", "custom")
+	check([]timeframe.Kind{timeframe.Last24Hours, timeframe.Custom})
 	setGuestKinds(t, store)
 	check(nil)
 	var all []string
-	for _, k := range timeframe.Kinds() {
+	for _, k := range timeframe.GuestKinds() {
 		all = append(all, string(k))
 	}
 	setGuestKinds(t, store, all...)
-	check(timeframe.Kinds())
+	check(timeframe.GuestKinds())
+}
+
+// The calendar kinds aren't for guests (ADR-0014 amendment 2026-12-29), also where an older version or a backup of one stored them: no
+// statistic, not among what the viewer may use, and no cover for them alone. The kinds beside them count as before, the admin has them all, and
+// Rewind, which has a setting of its own, stays as it is.
+func TestStoredCalendarKindsOpenNothing(t *testing.T) {
+	store := seeded(t)
+	svc := period.NewService(store, at("2025-03-14T12:00:00Z"))
+	before, err := svc.Viewer(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeKinds := func(kinds string) {
+		t.Helper()
+		if err := store.SetSetting(t.Context(), persistence.SettingGuestTimeframes, json.RawMessage(kinds)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	storeKinds(`["last-24-hours","last-7-days","last-30-days","last-365-days","day","week","month","year","custom","all-time"]`)
+	for _, k := range timeframe.Kinds() {
+		calendar := slices.Contains([]timeframe.Kind{timeframe.Day, timeframe.Week, timeframe.Month, timeframe.Year}, k)
+		if err := svc.Authorize(t.Context(), spec(t, k)); errors.Is(err, errs.ErrForbidden) != calendar || (err != nil) != calendar {
+			t.Errorf("a guest, %s: %v, want refused: %v", k, err, calendar)
+		}
+		if err := svc.Authorize(asAdmin(t), spec(t, k)); err != nil {
+			t.Errorf("the admin, %s: %v", k, err)
+		}
+	}
+	got, err := svc.Viewer(t.Context())
+	if want := []timeframe.Kind{"last-24-hours", "last-7-days", "last-30-days", "last-365-days", "custom", "all-time"}; err != nil ||
+		!slices.Equal(got.Timeframes, want) {
+		t.Errorf("a guest may use %v, %v; want %v", got.Timeframes, err, want)
+	}
+	if !reflect.DeepEqual(got.Rewind, before.Rewind) || len(got.Rewind) == 0 {
+		t.Errorf("Rewind for a guest: %+v, want %+v", got.Rewind, before.Rewind)
+	}
+	storeKinds(`["day","week","month","year"]`)
+	if err := svc.AuthorizeAny(t.Context()); err != nil {
+		t.Errorf("covers with Rewind open: %v", err)
+	}
+	setRewind(t, store, rewind.Access{})
+	if err := svc.AuthorizeAny(t.Context()); !errors.Is(err, errs.ErrForbidden) {
+		t.Errorf("covers with nothing open but calendar kinds: %v, want ErrForbidden", err)
+	}
 }
 
 func TestAuthorizeRefusesAnUnknownKind(t *testing.T) {
@@ -158,8 +202,8 @@ func TestAuthorizeFailsClosed(t *testing.T) {
 			}
 		})
 	}
-	st := brokenStore{value: json.RawMessage(`["decade","year"]`)}
-	if err := period.NewService(st, period.Options{}).Authorize(t.Context(), spec(t, timeframe.Year)); err != nil {
+	st := brokenStore{value: json.RawMessage(`["decade","all-time"]`)}
+	if err := period.NewService(st, period.Options{}).Authorize(t.Context(), spec(t, timeframe.AllTime)); err != nil {
 		t.Fatalf("a known kind next to an unknown one: %v", err)
 	}
 }
@@ -210,10 +254,10 @@ func TestAuthorizeAny(t *testing.T) {
 		store brokenStore
 		want  error // nil: allowed; errs.ErrForbidden; else an internal error
 	}{
-		"one open":   {store: brokenStore{value: json.RawMessage(`["year"]`)}},
+		"one open":   {store: brokenStore{value: json.RawMessage(`["all-time"]`)}},
 		"unset":      {store: brokenStore{err: errs.ErrNotFound}, want: errAny},
 		"read fails": {store: brokenStore{err: errors.New("database is locked")}, want: errAny},
-		"not a list": {store: brokenStore{value: json.RawMessage(`"year"`)}, want: errAny},
+		"not a list": {store: brokenStore{value: json.RawMessage(`"all-time"`)}, want: errAny},
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc := period.NewService(tc.store, period.Options{})
@@ -235,7 +279,7 @@ func TestAuthorizeAnyCountsRewind(t *testing.T) {
 	store := seeded(t)
 	svc := period.NewService(store, period.Options{})
 	year, month, week := rewind.KindAccess{Enabled: true}, rewind.KindAccess{Enabled: true}, rewind.KindAccess{Enabled: true}
-	for _, kinds := range []string{`[]`, `["decade"]`} {
+	for _, kinds := range []string{`[]`, `["decade"]`, `["year"]`} {
 		if err := store.SetSetting(t.Context(), persistence.SettingGuestTimeframes, json.RawMessage(kinds)); err != nil {
 			t.Fatal(err)
 		}
@@ -329,13 +373,13 @@ func TestViewer(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("a guest, by default: %+v, %v; want %+v", got, err, want)
 	}
-	setGuestKinds(t, store, "custom", "day")
+	setGuestKinds(t, store, "custom", "last-24-hours")
 	setGuestHeatmap(t, store, true)
 	setGuestShowMore(t, store, `true`)
 	setRewind(t, store, rewind.Access{AllTime: true})
 	got, err = svc.Viewer(t.Context())
 	want = period.Viewer{
-		Timeframes: []timeframe.Kind{timeframe.Day, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true,
+		Timeframes: []timeframe.Kind{timeframe.Last24Hours, timeframe.Custom}, Heatmap: true, CustomRangeWholeMonths: true,
 		TopListLimit: 25, Rewind: []rewind.Opening{{Kind: timeframe.AllTime}}, Today: day(t, "2025-03-14"),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {

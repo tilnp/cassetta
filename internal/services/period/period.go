@@ -61,8 +61,8 @@ func Zone(ctx context.Context, set persistence.SettingReader) (*time.Location, e
 var unknownKind = &errs.ValidationError{Fields: []errs.FieldError{{Path: "timeframe", Rule: "enum"}}}
 
 // Authorize allows the admin every timeframe, and a guest only a kind in the guest_timeframes setting (ADR-0014
-// amendment) and only a custom range of whole calendar months (ADR-0014 amendment 2026-12-13: never finer than the
-// month kind, so ranges can't be differenced to a day); a refusal is errs.ErrForbidden. Every stats operation (M7)
+// amendment), never a calendar kind, and only a custom range of whole calendar months (ADR-0014 amendment 2026-12-13: never finer than a
+// month, so ranges can't be differenced to a day); a refusal is errs.ErrForbidden. Every stats operation (M7)
 // calls it with the parsed timeframe before it reads anything. A kind that isn't one is a *errs.ValidationError
 // naming "timeframe". It fails closed: a guest whose setting can't be read gets an error (a 500), never the
 // statistics.
@@ -97,7 +97,7 @@ func (s *Service) AuthorizeAny(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if len(timeframe.Canonical(shown)) > 0 {
+	if len(shown) > 0 {
 		return nil
 	}
 	rewinds, err := guestRewind(ctx, s.store)
@@ -110,7 +110,8 @@ func (s *Service) AuthorizeAny(ctx context.Context) error {
 	return nil
 }
 
-// guestKinds reads the guest_timeframes setting. Its errors never wrap a typed one: an unset setting is a 500.
+// guestKinds reads the guest_timeframes setting, without the calendar kinds that 0.5 and older stored there: they aren't for guests any more
+// (ADR-0014 amendment 2026-12-29). Every rule for guests reads the kinds here. Its errors never wrap a typed one: an unset setting is a 500.
 func (s *Service) guestKinds(ctx context.Context) ([]timeframe.Kind, error) {
 	raw, err := s.store.Setting(ctx, persistence.SettingGuestTimeframes)
 	if errors.Is(err, errs.ErrNotFound) {
@@ -123,7 +124,7 @@ func (s *Service) guestKinds(ctx context.Context) ([]timeframe.Kind, error) {
 	if err := json.Unmarshal(raw, &shown); err != nil {
 		return nil, fmt.Errorf("period: %s is malformed (%T)", persistence.SettingGuestTimeframes, err)
 	}
-	return shown, nil
+	return timeframe.ForGuests(shown), nil
 }
 
 // AuthorizeHeatmap allows the admin the heatmap, and a guest only when the guest_heatmap setting is on (it shows
@@ -205,7 +206,7 @@ type Viewer struct {
 
 // Viewer answers what the caller may use, by the rules Authorize, AuthorizeHeatmap, TopListLimit and AuthorizeRewind enforce: the admin
 // every kind, the heatmap, any custom range and MaxTopListLimit (one page: the admin's lists have no cap, so never
-// TopListLimit's NoTopListCap, which the spec's maximum of 500 refuses); a guest the guest access settings (a kind
+// TopListLimit's NoTopListCap, which the spec's maximum of 500 refuses); a guest the guest access settings (a calendar kind and one
 // this binary doesn't know left out) and custom ranges of whole calendar months. Both get today in the configured zone, the day the statistics' current
 // periods end with. It fails closed like them, and on a zone it can't read.
 func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
@@ -224,7 +225,7 @@ func (s *Service) Viewer(ctx context.Context) (Viewer, error) {
 			return Viewer{}, err
 		}
 		v = Viewer{
-			Timeframes: timeframe.Canonical(kinds), Heatmap: heatmap, CustomRangeWholeMonths: true, TopListLimit: limit,
+			Timeframes: kinds, Heatmap: heatmap, CustomRangeWholeMonths: true, TopListLimit: limit,
 		}
 	}
 	rv, err := s.RewindViewer(ctx)

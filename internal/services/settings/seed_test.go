@@ -41,7 +41,7 @@ func TestDefaults(t *testing.T) {
 		persistence.SettingDBGeneration:    `0`,
 		persistence.SettingSeparators:      `[", ","•"," feat. "," ft. "," featuring "]`,
 		persistence.SettingNeverSplit:      `["Tyler, The Creator","Earth, Wind & Fire","Crosby, Stills, Nash & Young"]`,
-		persistence.SettingGuestTimeframes: `["last-30-days","last-365-days","month","year","all-time"]`,
+		persistence.SettingGuestTimeframes: `["last-30-days","last-365-days","all-time"]`,
 		persistence.SettingGuestHeatmap:    `true`,
 		persistence.SettingGuestShowMore:   `false`,
 		persistence.SettingGuestRewind: `{"year":{"enabled":true,"unlimited":false,"lookback":5},"month":{"enabled":true,"unlimited":false,"lookback":12},` +

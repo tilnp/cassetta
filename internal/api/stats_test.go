@@ -114,8 +114,12 @@ func TestStatsThroughTheAPI(t *testing.T) {
 			Name                    string
 		}
 	}
-	if code := getStats(t, h, "/api/stats/top-artists?timeframe=year&anchor=2025&limit=2", false, &artists); code != 200 {
+	year := "/api/stats/top-artists?timeframe=year&anchor=2025&limit=2"
+	if code := getStats(t, h, year, true, &artists); code != 200 {
 		t.Fatalf("top artists: %d", code)
+	}
+	if code := getStats(t, h, year, false, nil); code != 403 {
+		t.Errorf("a calendar year for a guest: %d, want 403 (ADR-0014)", code)
 	}
 	if *artists.Timeframe.Kind != "year" || *artists.Timeframe.First != "2025-01-01" || *artists.Timeframe.Last != "2025-12-31" ||
 		artists.Total != 2 || len(artists.Artists) != 2 || artists.Artists[0].Name != "Alpha" ||
@@ -192,7 +196,7 @@ func TestStatsThroughTheAPI(t *testing.T) {
 		streaks.ActiveDays != 5 || streaks.AverageDailyPlays != 5.0/166 {
 		t.Fatalf("a guest's streaks: %+v", streaks)
 	}
-	getStats(t, h, "/api/stats/streaks?timeframe=year&anchor=2024", false, &streaks)
+	getStats(t, h, "/api/stats/streaks?timeframe=year&anchor=2024", true, &streaks)
 	if streaks.Longest.Days != 0 || streaks.Longest.First != nil || streaks.Current != nil {
 		t.Fatalf("2024's streaks: %+v", streaks)
 	}

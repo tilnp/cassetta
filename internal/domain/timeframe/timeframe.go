@@ -28,10 +28,20 @@ func Kinds() []Kind { return slices.Clone(kinds) }
 // Valid reports whether k is a kind.
 func (k Kind) Valid() bool { return slices.Contains(kinds, k) }
 
-// DefaultGuestKinds are the kinds guests may use on a new installation (ADR-0014 amendment 2026-12-14): the
-// overview's last 30 and 365 days and all time, Rewind's month and year. Finer kinds show when and how often the
-// owner listened, so guests get them only once the admin turns them on.
-func DefaultGuestKinds() []Kind { return []Kind{Last30Days, Last365Days, Month, Year, AllTime} }
+// GuestKinds are the kinds guests may be allowed (ADR-0014 amendment 2026-12-29): the overview's. The calendar anchors are the admin's; what
+// guests may open in Rewind is a setting of its own (ADR-0034).
+func GuestKinds() []Kind {
+	return []Kind{Last24Hours, Last7Days, Last30Days, Last365Days, Custom, AllTime}
+}
+
+// ForGuests returns the kinds of ks that guests may be allowed, in the order of Kinds, each once; never nil.
+func ForGuests(ks []Kind) []Kind {
+	return slices.DeleteFunc(Canonical(ks), func(k Kind) bool { return !slices.Contains(GuestKinds(), k) })
+}
+
+// DefaultGuestKinds are the kinds guests may use on a new installation (ADR-0014 amendments 2026-12-14 and 2026-12-29): the last 30 and 365
+// days and all time. Finer kinds show when and how often the owner listened, so guests get them only once the admin turns them on.
+func DefaultGuestKinds() []Kind { return []Kind{Last30Days, Last365Days, AllTime} }
 
 // Canonical returns the valid kinds of ks in the order of Kinds, each once; never nil.
 func Canonical(ks []Kind) []Kind {

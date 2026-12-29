@@ -43,12 +43,25 @@ func TestWindowDays(t *testing.T) {
 	}
 }
 
-// The defaults are the overview's month, year and all time (rolling) and Rewind's month and year (ADR-0014 amendment
-// 2026-12-14), in canonical order.
+// The defaults are the overview's month, year (both rolling) and all time (ADR-0014 amendments 2026-12-14 and 2026-12-29), in canonical order.
 func TestDefaultGuestKinds(t *testing.T) {
-	want := []timeframe.Kind{"last-30-days", "last-365-days", "month", "year", "all-time"}
+	want := []timeframe.Kind{"last-30-days", "last-365-days", "all-time"}
 	if got := timeframe.DefaultGuestKinds(); !slices.Equal(got, want) {
 		t.Fatalf("DefaultGuestKinds = %v", got)
+	}
+}
+
+// Guests get the overview's periods at most, never a calendar kind (ADR-0014 amendment 2026-12-29); a list is put in the order of Kinds.
+func TestForGuests(t *testing.T) {
+	want := []timeframe.Kind{"last-24-hours", "last-7-days", "last-30-days", "last-365-days", "custom", "all-time"}
+	if got := timeframe.GuestKinds(); !slices.Equal(got, want) {
+		t.Errorf("GuestKinds = %v, want %v", got, want)
+	}
+	if got := timeframe.ForGuests([]timeframe.Kind{"all-time", "year", "day", "decade", "week", "month", "last-7-days"}); !slices.Equal(got, []timeframe.Kind{"last-7-days", "all-time"}) {
+		t.Errorf("ForGuests = %v", got)
+	}
+	if got := timeframe.ForGuests([]timeframe.Kind{"year"}); got == nil || len(got) != 0 {
+		t.Errorf("ForGuests of a calendar kind = %#v, want an empty list", got)
 	}
 }
 
