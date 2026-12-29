@@ -20,8 +20,8 @@ import (
 )
 
 // ErrKeyVersion means the catalog was derived with key rules other than the binary's, so new listens would be keyed
-// differently from the stored ones; `cassetta rebuild` re-derives it first (ADR-0028).
-var ErrKeyVersion = errors.New("ingest: the catalog's key version differs from the binary's: run cassetta rebuild")
+// differently from the stored ones. Restoring a backup derives the catalog again with the binary's (ADR-0010, ADR-0028).
+var ErrKeyVersion = errors.New("ingest: the catalog's key version differs from the binary's: make a backup and restore it with this version")
 
 // Service stores listens through one path for import and sync.
 type Service struct {
