@@ -161,14 +161,14 @@ test("only the WebKit run switches Cross-Origin-Opener-Policy off", () => {
   }
 });
 
-// ADR-0023 (A wide font): a second run is worth its time only for a test whose outcome the text's width can change.
-test("the wide-font run has the tests of what fits, not of fixed sizes or behaviour", () => {
-  const out = execFileSync("npx", ["playwright", "test", "--list"], {
+// listTests lists the tests that a run in the browser would have: "[chromium] › home.spec.ts:56:3 › the custom range …".
+function listTests(browser: string, ...args: string[]): string[] {
+  const out = execFileSync("npx", ["playwright", "test", "--list", ...args], {
     cwd: import.meta.dirname,
     encoding: "utf8",
     env: {
       ...process.env,
-      E2E_BROWSER: "chromium",
+      E2E_BROWSER: browser,
       E2E_DATA_DIR: "/nonexistent/data",
       E2E_PORT: "18090",
       E2E_LB_PORT: "18091",
@@ -176,11 +176,84 @@ test("the wide-font run has the tests of what fits, not of fixed sizes or behavi
       E2E_EMPTY_PORT: "18093",
     },
   });
-  // "  [chromium] › home.spec.ts:56:3 › the custom range …", without the line.
+  return out
+    .split("\n")
+    .filter((line) => line.startsWith("  ["))
+    .map((line) => line.trim());
+}
+
+// ADR-0023: CI runs a browser's tests in shards. Playwright never divides the projects that another one depends on: when `backup`
+// depended on all the others, shard 1 ran everything and shard 2 nothing, without a word.
+test("the shards of a browser run every test, each its own part", () => {
+  const shared = /^\[(first-run|import|guest-access|rewind-cards|covers|backup)\]/;
+  const whole = listTests("webkit");
+  const own = whole.filter((line) => !shared.test(line));
+  assert.ok(own.length > 500, `${own.length} tests in the browser's projects`);
+  for (const total of [2, 3]) {
+    const shards = Array.from({ length: total }, (_, i) =>
+      listTests("webkit", `--shard=${i + 1}/${total}`),
+    );
+    for (const [i, shard] of shards.entries()) {
+      const name = `shard ${i + 1}/${total}`;
+      // What prepares the server, and the backup after it, run in full in each.
+      assert.deepEqual(
+        shard.filter((line) => shared.test(line)),
+        whole.filter((line) => shared.test(line)),
+        name,
+      );
+      const part = shard.filter((line) => !shared.test(line)).length;
+      assert.ok(part > own.length / total / 2, `${name} has only ${part} of ${own.length} tests`);
+    }
+    assert.deepEqual(
+      shards
+        .flat()
+        .filter((line) => !shared.test(line))
+        .sort(),
+      [...own].sort(),
+      `${total} shards: every test once`,
+    );
+  }
+});
+
+// A restore replaces everything the other tests look at (ADR-0019), so `backup` runs after all of them: Playwright runs a
+// teardown when its project and all that depend on that one, directly or not, have finished.
+test("backup is the last project", () => {
+  const script = `
+    const { default: config } = await import("./playwright.config.ts");
+    console.log(JSON.stringify(config.projects.map(({ name, dependencies, teardown }) => ({ name, dependencies, teardown }))));
+  `;
+  const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], {
+    cwd: import.meta.dirname,
+    encoding: "utf8",
+    env: { ...process.env, E2E_BROWSER: "webkit", E2E_DATA_DIR: "/nonexistent/data" },
+  });
+  const projects = JSON.parse(out) as {
+    name: string;
+    dependencies?: string[];
+    teardown?: string;
+  }[];
+  const [setup, ...others] = projects.filter((p) => p.teardown === "backup");
+  assert.ok(setup, "no project has backup as its teardown");
+  assert.deepEqual(others, []);
+  const byName = new Map(projects.map((p) => [p.name, p]));
+  const waitsFor = (name: string, on: string): boolean =>
+    (byName.get(name)?.dependencies ?? []).some((d) => d === on || waitsFor(d, on));
+  for (const { name } of projects) {
+    if (name === "backup" || name === setup.name) continue;
+    assert.ok(
+      waitsFor(name, setup.name) || waitsFor(setup.name, name),
+      `backup doesn't wait for ${name}`,
+    );
+  }
+});
+
+// ADR-0023 (A wide font): a second run is worth its time only for a test whose outcome the text's width can change.
+test("the wide-font run has the tests of what fits, not of fixed sizes or behaviour", () => {
+  const list = listTests("chromium");
+  // "home.spec.ts › the custom range …", without the line.
   const testsOf = (project: string) =>
-    out
-      .split("\n")
-      .filter((line) => line.startsWith(`  [${project}] › `))
+    list
+      .filter((line) => line.startsWith(`[${project}] › `))
       .map((line) => line.replace(/^.*?\] › /, "").replace(/:\d+:\d+/, ""));
   const all = testsOf("chromium");
   const wide = testsOf("chromium-wide-font");
