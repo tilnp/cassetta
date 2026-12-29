@@ -87,6 +87,7 @@ export default defineConfig<Fonts>({
   // more in a wide font (tests/fixtures.ts), and last backup (a restore replaces everything, the import that the others look at with it).
   // backup is a teardown, not a project that depends on the browser's: Playwright divides only projects that no other one depends on,
   // so --shard (CI, ADR-0023) would put every test into the first shard. As it is, the browser's two are divided and the rest runs in each.
+  // But alone, backup has nothing that prepares its server: `npx playwright test covers.spec.ts backup.spec.ts`.
   projects: [
     { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...browser.device } },
     {

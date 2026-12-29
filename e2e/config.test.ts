@@ -162,6 +162,7 @@ test("only the WebKit run switches Cross-Origin-Opener-Policy off", () => {
 });
 
 // listTests lists the tests that a run in the browser would have: "[chromium] › home.spec.ts:56:3 › the custom range …".
+// args are options, or the files of tests to run.
 function listTests(browser: string, ...args: string[]): string[] {
   const out = execFileSync("npx", ["playwright", "test", "--list", ...args], {
     cwd: import.meta.dirname,
@@ -245,6 +246,17 @@ test("backup is the last project", () => {
       `backup doesn't wait for ${name}`,
     );
   }
+});
+
+// Playwright adds a teardown to the project it belongs to, but not the other way round (docs/testing.md, "Running one test").
+test("the backup tests run by themselves with the covers' named too", () => {
+  const list = listTests("chromium", "covers.spec.ts", "backup.spec.ts");
+  for (const project of ["first-run", "import", "covers", "backup"])
+    assert.ok(
+      list.some((line) => line.startsWith(`[${project}] › `)),
+      project,
+    );
+  assert.ok(!list.some((line) => line.startsWith("[chromium")));
 });
 
 // ADR-0023 (A wide font): a second run is worth its time only for a test whose outcome the text's width can change.
