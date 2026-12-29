@@ -5,8 +5,9 @@
   [Amendment](#amendment-2026-12-08-long-runs-of-combining-marks)) and twice on 2026-12-20 (see
   [Amendment](#amendment-2026-12-20-dashes-after-leading-feat-parts-a-pre-v010-exception) and
   [Amendment](#amendment-2026-12-20-every-feat-fix-in-the-shared-parser)), both implemented 2026-12-21 (`fix/a5-keys`),
-  2026-12-22 (see [Amendment](#amendment-2026-12-22-known-limits-of-the-feat-parser)) and 2026-12-24 (see
-  [Amendment](#amendment-2026-12-24-the-separator-before-a-feat-part))
+  2026-12-22 (see [Amendment](#amendment-2026-12-22-known-limits-of-the-feat-parser)), 2026-12-24 (see
+  [Amendment](#amendment-2026-12-24-the-separator-before-a-feat-part)) and 2026-12-29 (see
+  [Amendment](#amendment-2026-12-29-how-a-key-change-reaches-a-database))
 - **Date:** 2026-12-04
 
 ## Context
@@ -27,12 +28,13 @@ noise that doesn't change the song: remaster tags, featured-artist parts, editio
 - **Release title key** strips bracketed or dashed edition labels: Deluxe, Super Deluxe, Expanded, Remastered or
   Remaster (+ year), Anniversary, Special, Collector's, Bonus Track Version.
 - If stripping leaves nothing, the unstripped fold is used ("Remastered" as a whole title stays).
-- The displayed name is the most-played raw spelling (or an admin rename). It is recounted at the end of the job that
+- The displayed name is the most-played raw spelling. It is recounted at the end of the job that
   stored or removed listens, not per batch, so it can be out of date while a job runs (amended 2026-12-22, ADR-0018).
 - Artists parsed from a stripped feat. part are credited (ADR-0008).
 - A **golden table** of examples (including non-English titles, nested brackets, whole-title tags) pins version 1.
-- **SearchFold** is separate: identity fold + diacritics removed, used only for search (ADR-0027).
-- Any change to key output bumps `keys.Version` and is applied through the rebuild path (ADR-0028).
+- **SearchFold** is separate: identity fold + diacritics removed, only for search (ADR-0027, parked).
+- Any change to key output bumps `keys.Version`, and the catalog is derived again (ADR-0028; how, in the
+  [amendment of 2026-12-29](#amendment-2026-12-29-how-a-key-change-reaches-a-database)).
 
 ## Consequences
 
@@ -137,14 +139,13 @@ Owner decision on the iteration 1 review (area A5, open question 42). Implemente
 - **What changes:** the track title key of titles that start with two or more feat. parts, each followed by a dash, and
   the title a guest sees for them. Artist and release keys, and the feat. names credited, don't change.
 - **Pre-v0.1.0 exception:** this stays **key version 1**. The key output changes without a version bump and without
-  `cassetta rebuild`, because nothing is deployed and no database needs keeping (as for question 23, 2026-12-08). The
+  the catalog derived again, because nothing is deployed and no database needs keeping (as for question 23, 2026-12-08). The
   golden table is re-pinned in the same change.
 - **No recompute on upgrade:** keys are stored in `track_keys`, and `listens.track_id` points at the track a key chose.
   A database made before the fix keeps such a title's old track, apart from the plain title's, until it is created
   anew with a fresh import.
-- **From v0.1.0 on** this ADR and ADR-0028 apply as written: any change to key output bumps `keys.Version` and goes
-  through `cassetta rebuild`. Ingest refuses a catalog of another key version, so no such change can ship before
-  that command exists (M11a).
+- **From v0.1.0 on** this ADR and ADR-0028 apply as written: any change to key output bumps `keys.Version`. How it then
+  reaches an existing database is in the [amendment of 2026-12-29](#amendment-2026-12-29-how-a-key-change-reaches-a-database).
 
 ## Amendment (2026-12-20): every feat. fix in the shared parser
 
@@ -241,3 +242,23 @@ brackets, then outside them too.
   else left (the last known limit above).
 - **Still key version 1**, under the pre-v0.1.0 exception of 2026-12-20: no version bump, no recompute of stored keys;
   rows were added to the golden table and none changed.
+
+## Amendment (2026-12-29): how a key change reaches a database
+
+Checked in the code. It replaces the sentence that no key change can ship before a command `cassetta rebuild` exists: a restore does
+what is needed (ADR-0028).
+
+- **What an upgrade alone does:** nothing to the catalog. `serve` starts on a database of another key version and shows its statistics
+  under the old keys. Imports and syncs are refused (`ingest.ErrKeyVersion`), so new listens don't arrive until the catalog is
+  derived again.
+- **What brings it over:** a backup, restored with the new version. The backup can be made before the upgrade or after it, because it holds
+  only listens, settings, accounts and sync runs, and writing it doesn't look at the key version. The restored database gets every
+  key from the new rules and the new `key_version`, and accepts listens again.
+- **What it costs the admin:** it is a step by hand, with the time and the free disk space a restore needs (ADR-0019), and entity ids and
+  cover addresses change.
+- **What shipping one therefore needs:** a release that says so in the CHANGELOG and the upgrade guide, and an app that tells the admin
+  why syncs stop. Neither exists yet, because no key change has been made since v0.1.0. The change that needs them brings them.
+- **Credit rules have no version** (ADR-0008). A change in how names are split applies to new listens at once and to stored ones only
+  after a restore, without anything refusing the mix. So a change of the credit rules has to bump `keys.Version` too, or accept that.
+  The lists of separators and never-split names are stored at the first start and aren't in a backup: an upgrade keeps the stored lists,
+  and a restore takes the version's own.
