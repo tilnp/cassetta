@@ -178,12 +178,12 @@ func putGuestAccess(t *testing.T, h http.Handler, body string) (int, string) {
 
 func TestSetGuestAccessThroughTheAPI(t *testing.T) {
 	h, _ := settingsHandler(t)
-	code, body := putGuestAccess(t, h, `{"timeframes":["all-time","day","last-7-days"],"heatmap":true,"showMore":true,"rewind":`+otherRewind+`}`)
-	if code != 200 || body != `{"heatmap":true,"rewind":`+otherRewind+`,"showMore":true,"timeframes":["last-7-days","day","all-time"]}` {
+	code, body := putGuestAccess(t, h, `{"timeframes":["all-time","last-24-hours","last-7-days"],"heatmap":true,"showMore":true,"rewind":`+otherRewind+`}`)
+	if code != 200 || body != `{"heatmap":true,"rewind":`+otherRewind+`,"showMore":true,"timeframes":["last-24-hours","last-7-days","all-time"]}` {
 		t.Fatalf("PUT = %d %s", code, body)
 	}
 	_, body = getSettings(t, h, asAdminReq(newReq(t, http.MethodGet, "/api/settings", nil)))
-	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"rewind":`+otherRewind+`,"showMore":true,"timeframes":["last-7-days","day","all-time"]},`) {
+	if !strings.Contains(body, `"guestAccess":{"heatmap":true,"rewind":`+otherRewind+`,"showMore":true,"timeframes":["last-24-hours","last-7-days","all-time"]},`) {
 		t.Fatalf("settings: %s", body)
 	}
 	if code, body := putGuestAccess(t, h, `{"timeframes":[],"heatmap":false,"showMore":false,"rewind":`+defaultRewind+`}`); code != 200 ||
@@ -222,19 +222,20 @@ func TestSetGuestAccessRefusals(t *testing.T) {
 func TestSetGuestAccessValidatesThroughTheAPI(t *testing.T) {
 	h, _ := settingsHandler(t)
 	for body, path := range map[string]string{
-		`{"timeframes":["year","decade"],"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:  "/timeframes/1",
-		`{"timeframes":["year","year"],"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:    "/timeframes",
-		`{"timeframes":null,"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:               "/timeframes",
-		`{"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:                                 "/timeframes",
-		`{"timeframes":"all-time","heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:         "/timeframes",
-		`{"timeframes":["year"],"showMore":true,"rewind":` + defaultRewind + `}`:                          "/heatmap",
-		`{"timeframes":["year"],"heatmap":"decade","showMore":true,"rewind":` + defaultRewind + `}`:       "/heatmap",
-		`{"timeframes":["year"],"heatmap":null,"showMore":true,"rewind":` + defaultRewind + `}`:           "/heatmap",
-		`{"timeframes":["year"],"heatmap":true,"rewind":` + defaultRewind + `}`:                           "/showMore",
-		`{"timeframes":["year"],"heatmap":true,"showMore":"decade","rewind":` + defaultRewind + `}`:       "/showMore",
-		`{"timeframes":["year"],"heatmap":true,"showMore":null,"rewind":` + defaultRewind + `}`:           "/showMore",
-		`{"timeframes":["year"],"heatmap":true,"showMore":true,"other":1,"rewind":` + defaultRewind + `}`: "",
-		`{"timeframes":["year"],"heatmap":true,"showMore":true}`:                                          "/rewind",
+		`{"timeframes":["custom","decade"],"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:  "/timeframes/1",
+		`{"timeframes":["all-time","year"],"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:  "/timeframes/1", // not for guests (ADR-0014)
+		`{"timeframes":["custom","custom"],"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:  "/timeframes",
+		`{"timeframes":null,"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:                 "/timeframes",
+		`{"heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:                                   "/timeframes",
+		`{"timeframes":"all-time","heatmap":true,"showMore":true,"rewind":` + defaultRewind + `}`:           "/timeframes",
+		`{"timeframes":["custom"],"showMore":true,"rewind":` + defaultRewind + `}`:                          "/heatmap",
+		`{"timeframes":["custom"],"heatmap":"decade","showMore":true,"rewind":` + defaultRewind + `}`:       "/heatmap",
+		`{"timeframes":["custom"],"heatmap":null,"showMore":true,"rewind":` + defaultRewind + `}`:           "/heatmap",
+		`{"timeframes":["custom"],"heatmap":true,"rewind":` + defaultRewind + `}`:                           "/showMore",
+		`{"timeframes":["custom"],"heatmap":true,"showMore":"decade","rewind":` + defaultRewind + `}`:       "/showMore",
+		`{"timeframes":["custom"],"heatmap":true,"showMore":null,"rewind":` + defaultRewind + `}`:           "/showMore",
+		`{"timeframes":["custom"],"heatmap":true,"showMore":true,"other":1,"rewind":` + defaultRewind + `}`: "",
+		`{"timeframes":["custom"],"heatmap":true,"showMore":true}`:                                          "/rewind",
 	} {
 		code, resp := putGuestAccess(t, h, body)
 		if code != http.StatusBadRequest || !strings.Contains(resp, `"path":"`+path+`"`) || strings.Contains(resp, "decade") {
@@ -268,22 +269,23 @@ func TestSetGuestAccessValidatesThroughTheAPI(t *testing.T) {
 	}
 }
 
-// The spec's TimeframeKind is domain/timeframe's list, in order.
+// The spec's TimeframeKind and GuestTimeframeKind are domain/timeframe's lists, in order.
 func TestSpecTimeframeKindsAreTheDomains(t *testing.T) {
 	spec, err := gen.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var got []string
-	for _, v := range spec.Components.Schemas["TimeframeKind"].Value.Enum {
-		got = append(got, fmt.Sprint(v))
-	}
-	var want []string
-	for _, k := range timeframe.Kinds() {
-		want = append(want, string(k))
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("spec kinds %v, domain kinds %v", got, want)
+	for schema, kinds := range map[string][]timeframe.Kind{"TimeframeKind": timeframe.Kinds(), "GuestTimeframeKind": timeframe.GuestKinds()} {
+		var got, want []string
+		for _, v := range spec.Components.Schemas[schema].Value.Enum {
+			got = append(got, fmt.Sprint(v))
+		}
+		for _, k := range kinds {
+			want = append(want, string(k))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: spec %v, domain %v", schema, got, want)
+		}
 	}
 }
 

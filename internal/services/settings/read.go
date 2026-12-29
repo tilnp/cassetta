@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/tilnp/cassetta/internal/domain/access"
@@ -94,7 +95,7 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 	if err := read(ctx, set, persistence.SettingGuestTimeframes, &out.GuestAccess.Timeframes); err != nil {
 		return Settings{}, err
 	}
-	out.GuestAccess.Timeframes = timeframe.Canonical(out.GuestAccess.Timeframes) // an unknown kind shows nothing
+	out.GuestAccess.Timeframes = timeframe.ForGuests(out.GuestAccess.Timeframes) // an unknown kind, or a calendar one of 0.5 and older, shows nothing
 	if out.GuestAccess.Heatmap, err = readBool(ctx, set, persistence.SettingGuestHeatmap); err != nil {
 		return Settings{}, err
 	}
@@ -120,7 +121,7 @@ func (s *Service) Read(ctx context.Context) (Settings, error) {
 
 // SetGuestAccess stores what guests may see (ADR-0014 amendments 2026-12-13 and 2026-12-14), its four settings in one
 // transaction, and returns it with the kinds in canonical order; admin only. A missing field is a *errs.ValidationError naming it
-// ("required"), an unknown kind names its item ("enum"), a repeated one "uniqueItems", a reach
+// ("required"), an unknown kind and a calendar one, which isn't for guests, names its item ("enum"), a repeated one "uniqueItems", a reach
 // out of bounds its member ("minimum", "maximum"); an empty list of kinds is
 // allowed (guests see no statistics). Access isn't statistics: the change bumps no db_generation.
 func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (GuestAccess, error) {
@@ -148,7 +149,7 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 		kind := timeframe.Kind(k)
 		path := "/timeframes/" + strconv.Itoa(i)
 		switch {
-		case !kind.Valid():
+		case !slices.Contains(timeframe.GuestKinds(), kind):
 			fields = append(fields, errs.FieldError{Path: path, Rule: "enum"})
 		case seen[kind]:
 			fields = append(fields, errs.FieldError{Path: path, Rule: "uniqueItems"})
@@ -159,7 +160,7 @@ func (s *Service) SetGuestAccess(ctx context.Context, in GuestAccessInput) (Gues
 	if len(fields) > 0 {
 		return GuestAccess{}, &errs.ValidationError{Fields: fields}
 	}
-	out := GuestAccess{Timeframes: timeframe.Canonical(list), Heatmap: *in.Heatmap, ShowMore: *in.ShowMore, Rewind: *in.Rewind}
+	out := GuestAccess{Timeframes: timeframe.ForGuests(list), Heatmap: *in.Heatmap, ShowMore: *in.ShowMore, Rewind: *in.Rewind}
 	kinds, err := json.Marshal(out.Timeframes)
 	if err != nil {
 		return GuestAccess{}, fmt.Errorf("settings: %w", err)

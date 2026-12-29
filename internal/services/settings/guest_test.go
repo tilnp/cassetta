@@ -35,10 +35,10 @@ func TestSetGuestAccessRoundTrips(t *testing.T) {
 	}{
 		{
 			settings.GuestAccessInput{
-				Timeframes: []string{"all-time", "day", "last-7-days"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind,
+				Timeframes: []string{"all-time", "last-24-hours", "last-7-days"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind,
 			},
 			settings.GuestAccess{
-				Timeframes: []timeframe.Kind{"last-7-days", "day", "all-time"}, Heatmap: true, ShowMore: true, Rewind: someRewind,
+				Timeframes: []timeframe.Kind{"last-24-hours", "last-7-days", "all-time"}, Heatmap: true, ShowMore: true, Rewind: someRewind,
 			},
 		},
 		{ // guests see no statistics
@@ -47,10 +47,9 @@ func TestSetGuestAccessRoundTrips(t *testing.T) {
 		},
 		{
 			settings.GuestAccessInput{Timeframes: []string{
-				"last-24-hours", "last-7-days", "last-30-days", "last-365-days", "day", "week", "month", "year", "custom",
-				"all-time",
+				"last-24-hours", "last-7-days", "last-30-days", "last-365-days", "custom", "all-time",
 			}, Heatmap: on(true), ShowMore: on(false), Rewind: &someRewind},
-			settings.GuestAccess{Timeframes: timeframe.Kinds(), Heatmap: true, Rewind: someRewind},
+			settings.GuestAccess{Timeframes: timeframe.GuestKinds(), Heatmap: true, Rewind: someRewind},
 		},
 	} {
 		got, err := svc.SetGuestAccess(admin(t), tc.in)
@@ -70,12 +69,16 @@ func TestSetGuestAccessValidates(t *testing.T) {
 		in   settings.GuestAccessInput
 		want []errs.FieldError
 	}{
+		{ // the calendar kinds aren't for guests (ADR-0014 amendment 2026-12-29)
+			settings.GuestAccessInput{Timeframes: []string{"day", "all-time", "week", "month", "year"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
+			[]errs.FieldError{{Path: "/timeframes/0", Rule: "enum"}, {Path: "/timeframes/2", Rule: "enum"}, {Path: "/timeframes/3", Rule: "enum"}, {Path: "/timeframes/4", Rule: "enum"}},
+		},
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year", "decade"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
+			settings.GuestAccessInput{Timeframes: []string{"all-time", "decade"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/timeframes/1", Rule: "enum"}},
 		},
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year", "Year", "year"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
+			settings.GuestAccessInput{Timeframes: []string{"custom", "Custom", "custom"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/timeframes/1", Rule: "enum"}, {Path: "/timeframes/2", Rule: "uniqueItems"}},
 		},
 		{
@@ -83,11 +86,11 @@ func TestSetGuestAccessValidates(t *testing.T) {
 			[]errs.FieldError{{Path: "/timeframes", Rule: "required"}},
 		},
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year"}, ShowMore: on(true), Rewind: &someRewind},
+			settings.GuestAccessInput{Timeframes: []string{"custom"}, ShowMore: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/heatmap", Rule: "required"}},
 		},
 		{
-			settings.GuestAccessInput{Timeframes: []string{"year"}, Heatmap: on(true), Rewind: &someRewind},
+			settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: on(true), Rewind: &someRewind},
 			[]errs.FieldError{{Path: "/showMore", Rule: "required"}},
 		},
 		{
@@ -122,9 +125,34 @@ func TestSetGuestAccessValidates(t *testing.T) {
 	}
 }
 
+// The calendar kinds of an older version (0.5 and before) are never shown to the admin, and the next save drops them (ADR-0014 amendment
+// 2026-12-29).
+func TestStoredCalendarKindsGoWithTheNextSave(t *testing.T) {
+	store := seededStore(t)
+	svc := settings.NewService(store)
+	if err := store.SetSetting(t.Context(), persistence.SettingGuestTimeframes, json.RawMessage(`["last-30-days","day","month","year"]`)); err != nil {
+		t.Fatal(err)
+	}
+	read, err := svc.Read(admin(t))
+	if want := []timeframe.Kind{"last-30-days"}; err != nil || !slices.Equal(read.GuestAccess.Timeframes, want) {
+		t.Fatalf("Read = %v, %v; want %v", read.GuestAccess.Timeframes, err, want)
+	}
+	if _, err := svc.SetGuestAccess(admin(t), settings.GuestAccessInput{
+		Timeframes: []string{"last-30-days"}, Heatmap: on(true), ShowMore: on(false), Rewind: &read.GuestAccess.Rewind,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := store.Setting(t.Context(), persistence.SettingGuestTimeframes); err != nil || string(raw) != `["last-30-days"]` {
+		t.Errorf("stored: %s, %v", raw, err)
+	}
+	if raw, err := store.Setting(t.Context(), persistence.SettingGuestRewind); err != nil || string(raw) != string(settings.Defaults(nil)[persistence.SettingGuestRewind]) {
+		t.Errorf("guest_rewind: %s, %v; want it as it was", raw, err)
+	}
+}
+
 func TestSetGuestAccessIsAdminOnly(t *testing.T) {
 	svc := settings.NewService(seededStore(t))
-	in := settings.GuestAccessInput{Timeframes: []string{"day"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind}
+	in := settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind}
 	if _, err := svc.SetGuestAccess(t.Context(), in); !errors.Is(err, errs.ErrUnauthorized) {
 		t.Fatalf("a guest: %v, want ErrUnauthorized", err)
 	}
@@ -156,7 +184,7 @@ func (r *recording) SetSetting(ctx context.Context, k string, v json.RawMessage)
 func TestSetGuestAccessWritesAllAtOnce(t *testing.T) {
 	rec := &recording{Store: seededStore(t)}
 	svc := settings.NewService(rec)
-	in := settings.GuestAccessInput{Timeframes: []string{"day"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind}
+	in := settings.GuestAccessInput{Timeframes: []string{"custom"}, Heatmap: on(true), ShowMore: on(true), Rewind: &someRewind}
 	if _, err := svc.SetGuestAccess(admin(t), in); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +201,7 @@ func TestSetGuestAccessWritesAllAtOnce(t *testing.T) {
 		t.Fatalf("a failed write: %v, want an internal error", err)
 	}
 	read, err := svc.Read(admin(t))
-	if err != nil || !reflect.DeepEqual(read.GuestAccess, settings.GuestAccess{Timeframes: []timeframe.Kind{"day"}, Heatmap: true, ShowMore: true, Rewind: someRewind}) {
+	if err != nil || !reflect.DeepEqual(read.GuestAccess, settings.GuestAccess{Timeframes: []timeframe.Kind{"custom"}, Heatmap: true, ShowMore: true, Rewind: someRewind}) {
 		t.Fatalf("after a failed write: %+v, %v", read.GuestAccess, err)
 	}
 }

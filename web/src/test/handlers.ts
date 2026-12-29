@@ -244,7 +244,7 @@ export function settings(over: Partial<Schemas["Settings"]> = {}): Schemas["Sett
     timezone: "Europe/Ljubljana",
     timezoneRebuild: { state: "idle", zone: null },
     guestAccess: {
-      timeframes: ["last-30-days", "last-365-days", "month", "year", "all-time"],
+      timeframes: ["last-30-days", "last-365-days", "all-time"],
       heatmap: true,
       showMore: false,
       rewind: guestRewind(),

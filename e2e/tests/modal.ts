@@ -37,7 +37,6 @@ export const OTHERS: Modal[] = [
   topList("tracks"),
   guestHelp("Listening habits"),
   guestHelp("Activity heatmap"),
-  guestHelp("Overview: calendar periods"),
   { name: "Top artists", path: "/settings/rewind", opener: "Help: Top artists" },
   RESTORE,
 ];

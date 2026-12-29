@@ -3,20 +3,6 @@ import type { Schemas } from "./api/client";
 export type TimeframeKind = Schemas["TimeframeKind"];
 type Viewer = Schemas["Viewer"];
 
-// Every kind in the API's order (TimeframeKind in docs/api/openapi.yaml), with its label.
-export const TIMEFRAME_KINDS: readonly (readonly [TimeframeKind, string])[] = [
-  ["last-24-hours", "Last 24 hours"],
-  ["last-7-days", "Last 7 days"],
-  ["last-30-days", "Last 30 days"],
-  ["last-365-days", "Last 365 days"],
-  ["day", "Any day"],
-  ["week", "Any week"],
-  ["month", "Any month"],
-  ["year", "Any year"],
-  ["custom", "Custom range"],
-  ["all-time", "All time"],
-];
-
 // The overview's kinds in the picker's order (docs/design.md, ADR-0014 amendment 2026-12-14): the rolling windows,
 // labelled simply, then all time and a custom range; each with its segment label and its full name. The calendar
 // kinds are Rewind's.

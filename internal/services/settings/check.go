@@ -15,7 +15,10 @@ import (
 var ErrInvalid = errors.New("settings: not a valid value of a setting the admin can change")
 
 // Check returns value, the JSON of the setting key, as the settings API would store it. ErrInvalid for one it would refuse, and
-// for a key it doesn't offer. Only cards of Rewind that this version doesn't know are left out, not refused: a later version may have stored them. A restore stores no other (ADR-0019).
+// for a key it doesn't offer. A restore stores no other (ADR-0019). Two exceptions:
+//   - The calendar kinds of guest_timeframes, which 0.5 and older offered, stay in it: Seed fills guest_rewind from them when a backup, or
+//     the database it was made from, has none (ADR-0034).
+//   - Cards of Rewind that this version doesn't know are left out, not refused: a later version may have stored them.
 func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 	switch key {
 	case persistence.SettingTimezone:
@@ -36,7 +39,7 @@ func Check(key string, value json.RawMessage) (json.RawMessage, error) {
 		if len(canonical) != len(kinds) {
 			return nil, ErrInvalid
 		}
-		return mustJSON(canonical), nil
+		return mustJSON(canonical), nil // the calendar ones too
 	case persistence.SettingGuestHeatmap, persistence.SettingGuestShowMore, persistence.SettingCoverArt:
 		on, err := strictly[bool](value)
 		if err != nil {

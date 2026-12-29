@@ -186,8 +186,9 @@ export interface paths {
          * @description The timeframe kinds guests may use, whether they see the heatmap (plays per day) and whether they may load a
          *     top list's top 25, and what they may open in Rewind (ADR-0034), stored together in one transaction (ADR-0014,
          *     ADR-0015 amendment 2026-12-14). The timeframe kinds and Rewind are independent. The admin may always use every kind and the heatmap. An empty list of kinds shows
-         *     guests no statistics. A guest's custom range is whole calendar months, whatever this says. Kinds are stored
-         *     and returned in the order of `TimeframeKind`.
+         *     guests no statistics but Rewind's. A calendar kind (`day`, `week`, `month`, `year`) is never for guests: 400
+         *     (`enum`). A guest's custom range is whole calendar months, whatever this says, however far back: how far guests may go back in Rewind doesn't apply to it. Kinds are stored
+         *     and returned in the order of `GuestTimeframeKind`.
          */
         put: operations["setGuestAccess"];
         post?: never;
@@ -746,8 +747,14 @@ export interface components {
          * @enum {string}
          */
         TimeframeKind: "last-24-hours" | "last-7-days" | "last-30-days" | "last-365-days" | "day" | "week" | "month" | "year" | "custom" | "all-time";
+        /**
+         * @description A kind of timeframe guests may be allowed (ADR-0014 amendment 2026-12-29): the overview's. The calendar anchors are the
+         *     admin's; what guests may open in Rewind is `GuestRewind`.
+         * @enum {string}
+         */
+        GuestTimeframeKind: "last-24-hours" | "last-7-days" | "last-30-days" | "last-365-days" | "custom" | "all-time";
         Viewer: {
-            /** @description The timeframe kinds the viewer may use, in the order of `TimeframeKind`. */
+            /** @description The timeframe kinds the viewer may use, in the order of `TimeframeKind`; a guest never a calendar anchor. */
             timeframes: components["schemas"]["TimeframeKind"][];
             /** @description Whether the viewer may see the heatmap. */
             heatmap: boolean;
@@ -814,7 +821,7 @@ export interface components {
         /** @description What guests may see (ADR-0014). */
         GuestAccess: {
             /** @description The timeframe kinds guests may use. */
-            timeframes: components["schemas"]["TimeframeKind"][];
+            timeframes: components["schemas"]["GuestTimeframeKind"][];
             /** @description Whether guests see the heatmap, plays per day. */
             heatmap: boolean;
             /**
@@ -1793,7 +1800,7 @@ export interface components {
          *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
          *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
          *     ranges name local days. A guest may use only the kinds in the guest
-         *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
+         *     access settings, never a calendar anchor (day, week, month, year), and only a custom range of whole calendar months, from a month's first day to a month's
          *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
          */
         Timeframe: components["schemas"]["TimeframeKind"];
@@ -2457,7 +2464,7 @@ export interface operations {
                  *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
                  *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
                  *     ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
+                 *     access settings, never a calendar anchor (day, week, month, year), and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
@@ -2512,7 +2519,7 @@ export interface operations {
                  *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
                  *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
                  *     ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
+                 *     access settings, never a calendar anchor (day, week, month, year), and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
@@ -2567,7 +2574,7 @@ export interface operations {
                  *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
                  *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
                  *     ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
+                 *     access settings, never a calendar anchor (day, week, month, year), and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
@@ -2622,7 +2629,7 @@ export interface operations {
                  *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
                  *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
                  *     ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
+                 *     access settings, never a calendar anchor (day, week, month, year), and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
@@ -2669,7 +2676,7 @@ export interface operations {
                  *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
                  *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
                  *     ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
+                 *     access settings, never a calendar anchor (day, week, month, year), and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
@@ -2716,7 +2723,7 @@ export interface operations {
                  *     last 24 hours of local time up to now (23 or 25 real hours the night of a DST change), its days the one it
                  *     starts in and today; the other rolling presets are whole local days ending with today; anchors and custom
                  *     ranges name local days. A guest may use only the kinds in the guest
-                 *     access settings, and only a custom range of whole calendar months, from a month's first day to a month's
+                 *     access settings, never a calendar anchor (day, week, month, year), and only a custom range of whole calendar months, from a month's first day to a month's
                  *     last (ADR-0014; 403 otherwise, before anything is read); the admin every kind and range.
                  */
                 timeframe: components["parameters"]["Timeframe"];
