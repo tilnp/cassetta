@@ -17,6 +17,7 @@ import (
 type workflow struct {
 	On          any            `yaml:"on"`
 	Permissions any            `yaml:"permissions"`
+	Env         any            `yaml:"env"`
 	Concurrency map[string]any `yaml:"concurrency"`
 	Defaults    struct {
 		Run struct {
@@ -28,6 +29,7 @@ type workflow struct {
 
 type workflowJob struct {
 	Name        string `yaml:"name"`
+	Env         any    `yaml:"env"`
 	If          string `yaml:"if"`
 	Needs       any    `yaml:"needs"`
 	RunsOn      any    `yaml:"runs-on"`
