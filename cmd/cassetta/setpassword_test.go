@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -254,6 +255,28 @@ func TestSetPasswordAndTheWriter(t *testing.T) {
 	time.AfterFunc((sqlite.BusyTimeoutMS+500)*time.Millisecond, release) // longer than one of SQLite's waits
 	if code, _, errOut := runSetPassword(t, dir, pipe(newPassword+"\n")); code != 0 {
 		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	assertStored(t, dir)
+}
+
+// The hash never goes into a file that others can read: a database of 0.6, or a copy that was put back, may be one until serve starts.
+func TestSetPasswordMakesTheDatabasePrivate(t *testing.T) {
+	path := func(dir string) string { return filepath.Join(dir, dbFile) }
+	dir := checkDir(t)
+	if err := os.Chmod(path(dir), 0o644); err != nil { //nolint:gosec // what the command must change
+		t.Fatal(err)
+	}
+	if code, _, errOut := runSetPassword(t, dir, pipe(newPassword+"\n")); code != 0 || errOut != "" {
+		t.Fatalf("exit %d, stderr %q", code, errOut)
+	}
+	if fi, err := os.Stat(path(dir)); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v, %v; want 0600", fi.Mode(), err)
+	}
+	defer func(f func(bool, string) error) { makePrivate = f }(makePrivate)
+	makePrivate = func(bool, string) error { return errors.New("sqlite: cassetta.db: operation not permitted") }
+	code, _, errOut := runSetPassword(t, dir, pipe(newPassword+"\n"))
+	if code != 0 || !strings.Contains(errOut, "warning: "+notPrivate+": sqlite: cassetta.db: operation not permitted\n") {
+		t.Errorf("a file system without modes: exit %d, stderr %q", code, errOut)
 	}
 	assertStored(t, dir)
 }

@@ -333,6 +333,8 @@ var makePrivate = func(create bool, path string) error {
 	return sqlite.MakePrivate(path)
 }
 
+const notPrivate = "other users of this computer may be able to read the database's files, which hold the password's hash"
+
 // prepareDataDir creates the data directory if needed and makes the files with the database's content readable by their owner only: the
 // password's hash is in them (ADR-0015). Some network drives can't do that, which is a warning, not a failed start.
 func prepareDataDir(ctx context.Context, dataDir string, logger *slog.Logger) error {
@@ -343,7 +345,7 @@ func prepareDataDir(ctx context.Context, dataDir string, logger *slog.Logger) er
 	err := errors.Join(makePrivate(true, filepath.Join(dataDir, dbFile)), makePrivate(false, safetyCopy),
 		makePrivate(false, safetyCopy+persistence.UnplacedSuffix))
 	if err != nil {
-		logger.WarnContext(ctx, "other users of this computer may be able to read the database's files, which hold the password's hash", "err", err.Error())
+		logger.WarnContext(ctx, notPrivate, "err", err.Error())
 	}
 	return nil
 }
