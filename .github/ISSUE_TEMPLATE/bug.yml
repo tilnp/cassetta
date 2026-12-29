@@ -7,7 +7,7 @@ body:
       value: |
         **A security weakness?** Please don't report it here: see [SECURITY.md](https://github.com/tilnp/cassetta/blob/main/SECURITY.md).
 
-        Issues are public. Leave out your password hash, your address and any listens you want to keep to yourself.
+        Issues are public. Leave out your address, the line with `setupCode` (it lets anybody set up a new installation) and any listens you want to keep to yourself.
   - type: textarea
     id: what
     attributes:
@@ -40,5 +40,5 @@ body:
     id: logs
     attributes:
       label: Log lines
-      description: From `docker logs cassetta`. When you are signed in, an error shows its request id, which finds the right line.
+      description: From `docker logs cassetta`, without the line that has `setupCode`. When you are signed in, an error shows its request id, which finds the right line.
       render: text
