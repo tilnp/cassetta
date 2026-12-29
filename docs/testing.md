@@ -50,7 +50,7 @@ the same time: `make check-go` and `make check-web`, `make e2e-firefox` and `mak
 | Repository | `internal/buildtest` | The Makefile, the git hooks, the scripts, the rules for the workflows and the `Dockerfile`, and the links in these documents |
 | Views | `web/src`, with Vitest, Testing Library and MSW | Every view in each of its states: loading, empty, error and so on ([ADR-0005](adr/0005-frontend-stack-and-view-states.md)) |
 | End to end | `e2e/tests`, with Playwright and axe | Whole flows and accessibility, in a real browser |
-| Image | `scripts/docker-test.sh`, `e2e/docker` | The Docker image: its user, its health check, the licenses, and setup to overview in a browser |
+| Image | `scripts/docker-test.sh`, `e2e/docker` | The Docker image: its user, its health check, the licenses, the upgrade from the published 0.6.0, a start without a password, and setup to overview in a browser |
 
 The end-to-end tests run against `bin/cassetta-e2e`, built with `-tags e2e`. Only that build can talk to the fake ListenBrainz, so
 **no test ever asks the real one**. Listens in tests are made up; [internal/synth](../internal/synth) makes any number of them.

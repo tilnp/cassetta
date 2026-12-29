@@ -553,6 +553,10 @@ The eight states (ADR-0005) keep their behaviour; the look:
   keyboard opens a 640 px modal titled like the setting; nothing opens on hover.
 - **Sign in (`/login`) and first-run setup (`/setup`):** a centred 400 px card on `bg` with the brand mark above it;
   the navigation still shows, so the way back is obvious.
+  - *The first password,* for every visitor while none is set: one line that says where the code is, then the fields Setup code, New password and Repeat the password, and "Set the
+    password". A wrong code or a refused password is said at its field, which gets the focus. Then the username's step follows in place, with the focus in its field.
+  - *Over plain HTTP* a box in `warning` tone stands above the fields, before anything is typed: the page isn't encrypted. At `localhost` it is one `muted` line, about Safari. Neither
+    shows over HTTPS, or when the server runs without secure cookies on purpose.
 - **Import:** the Data page of Settings (owner, PR #11: inside the settings layout like every other section, the
   section index showing with Data marked); `/import` redirects to `/settings/data`, and the import in progress and
   its report keep their job in the address (`/settings/data?job=N`). A dropzone

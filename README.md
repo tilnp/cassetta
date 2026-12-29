@@ -38,38 +38,32 @@ export, keeps up with new listens and shows what you listened to, in any period.
 
 The screenshots show made-up listens.
 
-**Planned next:** an easier password setup, themes, keyboard shortcuts, and Cassetta as an app on your phone. The
+**Planned next:** changing the password in Settings, themes, keyboard shortcuts, and Cassetta as an app on your phone. The
 [milestones](https://github.com/tilnp/cassetta/milestones) say what comes in which version.
 
 ## Quick start
 
 This runs Cassetta on your own computer, to try it. You need Docker, on an amd64 or arm64 machine. To put it on a server, follow [docs/deploy.md](docs/deploy.md) instead.
 
-1. Choose an admin password of at least 15 characters and make its hash. The command asks for the password twice:
+> **These steps are for version 0.7, which isn't released yet.** For 0.6 follow [its own quick start](https://github.com/tilnp/cassetta/blob/v0.6.0/README.md#quick-start).
+
+1. Start it, with [your timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones):
 
    ```bash
-   docker run --rm -it ghcr.io/tilnp/cassetta:0.6 hash-password
+   docker run -d --name cassetta -p 127.0.0.1:8080:8080 -v cassetta-data:/data \
+     -e CASSETTA_TIMEZONE=Europe/Ljubljana ghcr.io/tilnp/cassetta:0.7
    ```
 
-2. Create the file `cassetta.env` with the line it printed after the `=`, and [your timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones):
-
-   ```text
-   CASSETTA_ADMIN_PASSWORD_HASH=$argon2id$v=19$m=65536,t=3,p=4$...
-   CASSETTA_TIMEZONE=Europe/Ljubljana
-   ```
-
-3. Start it:
+2. Get the setup code from its log. If there are several, the last one counts:
 
    ```bash
-   docker run -d --name cassetta -p 127.0.0.1:8080:8080 -v cassetta-data:/data --env-file cassetta.env \
-     ghcr.io/tilnp/cassetta:0.6
+   docker logs cassetta 2>&1 | grep setupCode
    ```
 
-4. **Before you sign in: without HTTPS this works only at `http://localhost:8080`, in Chrome or Firefox.** In Safari, or at any other
-   address, the sign-in seems to work, but the next page load signs you out.
-   [Signing in needs HTTPS](docs/deploy.md#before-you-start) has the ways out.
+3. **Without HTTPS this works only at `http://localhost:8080`, in Chrome or Firefox.** In Safari, or at any other address, the next page load
+   signs you out. [Signing in needs HTTPS](docs/deploy.md#before-you-start) has the ways out.
 
-5. Open <http://localhost:8080>, choose Settings › Sign in, and enter your ListenBrainz username. Then upload your export under
+4. Open <http://localhost:8080>, enter the code and choose an admin password of at least 15 characters. Then enter your ListenBrainz username, and upload your export under
    Settings › Data. [docs/usage.md](docs/usage.md#first-run) continues from here.
 
 To remove it all again, with its data: `docker rm -f cassetta`, then `docker volume rm cassetta-data`.

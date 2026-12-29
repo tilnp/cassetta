@@ -3,10 +3,10 @@
 Cassetta is one Go binary that serves a React single-page app and a JSON API, stores everything in one SQLite file,
 and pulls listens from ListenBrainz and covers from the Cover Art Archive. This page is the map; the reasons are in the [ADRs](adr/README.md).
 
-> Status: M10 (Rewind). `cmd/cassetta` has `serve`, `backup`, `check`, `healthcheck`, `hash-password`, `rotate-art-key` and
+> Status: M10 (Rewind). `cmd/cassetta` has `serve`, `backup`, `check`, `healthcheck`, `rotate-art-key`, `set-password` and
 > `version` (and `fake-lb` and `fake-caa` in the e2e build); `internal/config`, `internal/api` (with the gate: roles and CSRF;
 > the streamed upload), the web scaffold, the iteration-1 schema and its SQLite store, `services/ingest` (the one
-> path for import and sync), `services/auth` (sessions, login backoff), `services/setup`, `services/settings`,
+> path for import and sync), `services/auth` (the password, sessions, login backoff), `services/setup`, `services/settings`,
 > `services/period` (guest access: timeframes, custom ranges, heatmap), `services/stats` (charts, heatmap, totals, streaks and their cache), `services/rewind` (Rewind's cards),
 > `services/timezone` (also as a background job), `services/importexport`
 > (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/backup` (backup and restore), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
@@ -33,7 +33,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
  internal/domain     types, typed errors (domain/errs, mapped to problem+json by api), Period; pure logic: keys,
                      credits (split), mbid (canonical MBIDs), resolve (one listen → entity keys), time (LocalTS), search (SearchFold),
                      listen (the raw listen and its identity rules, ADR-0006), access (roles in a context),
-                     password (argon2id PHC hashes), account (LB username rules), timeframe (kinds);
+                     password (its rules, argon2id PHC hashes), setupcode (the first start's one-time code), account (LB username rules), timeframe (kinds);
                      importable by every layer, imports nothing outside internal/domain
  internal/api/opener the Cross-Origin-Opener-Policy header: always sent, but an e2e build can leave it out (ADR-0023)
  internal/config     CASSETTA_* environment → typed, validated Config (ADR-0024)
@@ -50,7 +50,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
  internal/diskspace  how much a process can still write to a file system
  internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
- cmd/cassetta        serve | backup | healthcheck | hash-password | check | rotate-art-key | version (+ fake-lb and
+ cmd/cassetta        serve | backup | healthcheck | check | rotate-art-key | set-password | version (+ fake-lb and
                      fake-caa in the e2e build)
 ```
 
@@ -218,11 +218,12 @@ views that show them; removing them would leave a view that doesn't render again
 preference (`src/theme.ts`, kept in the browser) and a sign-in link, the admin every section plus Data (the import)
 and Account (sign out); the navigation holds Home and Settings only. `RequireAdmin` sends a guest at an admin page to
 `/login?next=…` (a `next` that isn't a path of the app, or is `/login` itself, goes home); the server enforces the role anyway (ADR-0015).
-`SetupGate` sends the admin to `/setup` until `GET /api/setup` is complete, except from `/login` and `/settings` (signing
+`SetupGate` sends everybody to `/setup` while no password is set (`passwordNeeded` of `GET /api/setup`), where `FirstPasswordPage` takes the code and the password. After that, until the setup is
+complete, it sends the admin to `/setup` and a guest to `/login`, except from `/login` and `/settings` (signing
 out lives only in Settings, so it stays reachable); signing in while setup isn't done leads to `/setup` whatever
 `next` says. The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
-so the projects run in order: `first-run` (sign in, setup), `import` (an export of the fake ListenBrainz's listens,
+so the projects run in order: `first-run` (the code from the server's log, the password, setup), `import` (an export of the fake ListenBrainz's listens,
 built by `e2e/tests/zip.ts`), `guest-access`, `rewind-cards`, `covers`, then the rest, and last `backup`, as a teardown, so that CI can run the rest in shards (ADR-0023). They run
 in Chromium (`make e2e`) and, before a PR, in Firefox and WebKit (`make e2e-browsers`; `e2e/browser.ts`). `e2e/tests/skeleton.spec.ts` holds a page's
 API answers back, records the box of every `[data-geometry]` element of the loading layout, lets them through and
@@ -241,7 +242,7 @@ may carry usernames or secrets (ADR-0020); a method that is no standard one is l
 `requestId` of a problem body, so a user's report leads to the log line (ADR-0025). A 5xx logs the error chain (`request failed`) and a
 panic logs its value and stack (`panic`); the response body stays generic. Sign-ins log `admin signed in`,
 `login failed`, `login rate limited` and `admin signed out`, never the password, the token or the client's address;
-`setup complete` logs the account id, never the username. A sync logs `sync finished` or `sync failed` with its run
+the one line that shows a secret is the setup code's, which passes the level filter (ADR-0015); `setup complete` logs the account id, never the username. A sync logs `sync finished` or `sync failed` with its run
 id, mode, counts and error class, and the scheduler `next scheduled sync`; never the username, a listen or
 ListenBrainz's answers. A panic after the response has started
 aborts the connection (`http.ErrAbortHandler`), so the client never takes a truncated body for a complete one. A
@@ -263,6 +264,9 @@ connection, which never goes into a log (ADR-0020).
   body still being received is not waited for: it gets a 503 at once, and an answer not sent
   after 6 s, as to a client that never reads, is cut off (ADR-0020). A running timezone
   change is waited for (it can outlast that), and none starts once shutdown has begun (503).
+- **The password at the start** (`cmd/cassetta/startpassword.go`, ADR-0015): before it listens, `serve` needs a stored password, or takes over the one of 0.6's variable
+  (`oldvariable.go`, which v1.0.0 can remove), or finds a new installation and logs a setup code. Anything else is a refusal. The server never keeps the hash: it is read at every sign-in, so
+  `cassetta set-password`, another process, changes it without a restart. That command takes the job lock first, since a restore carries the live password over.
 - One writer means that a request's write may have to wait for a job's transaction. The sign-out, the sign-in's new session
   and the saves of the sync schedule, guest access and Rewind's cards do so through `internal/services/boundwait`: at most 30 s, and not once
   the server is told to stop, then the generic 503. Once such a write has the writer it is
