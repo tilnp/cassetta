@@ -1,6 +1,6 @@
 # 0024. Configuration
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-29 (see [Amendment](#amendment-2026-12-29-the-password-is-no-configuration))
 - **Date:** 2026-12-04
 
 ## Context
@@ -23,3 +23,8 @@ guest visibility, sync schedule, theme) change at different times and by differe
 ## Consequences
 
 - One place to look for every deployment knob; a typo fails at boot, not at first use.
+
+## Amendment (2026-12-29): the password is no configuration
+
+`CASSETTA_ADMIN_PASSWORD_HASH` and `CASSETTA_ADMIN_PASSWORD_HASH_FILE` are no settings any more: the password is in the database (ADR-0015). `serve` warns when one of them is still set. Its value is read only
+to take over the password of an installation from 0.6 or older, outside the `Config`, so an invalid one stops no start that doesn't need it. No variable is required now.

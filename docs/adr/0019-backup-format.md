@@ -2,7 +2,8 @@
 
 - **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art) and
   [Amendment](#amendment-2026-12-25-the-design-for-m9) and [Amendment](#amendment-2026-12-25-format-version-2)) and 2026-12-27 (see
-  [Amendment](#amendment-2026-12-27-format-version-3)) and 2026-12-29 (see [Amendment](#amendment-2026-12-29-still-format-version-3))
+  [Amendment](#amendment-2026-12-27-format-version-3)) and 2026-12-29 (see [Amendment](#amendment-2026-12-29-still-format-version-3) and
+  [Amendment](#amendment-2026-12-29-the-password-in-the-database))
 - **Date:** 2026-12-04
 
 ## Context
@@ -15,7 +16,7 @@ untrusted database file (a large attack surface) and would tie backups to the sc
 - A backup is a **logical zip**: `manifest.json` (format version, app version, created at, per-table row counts and
   SHA-256 checksums) plus one NDJSON file per table.
 - Contents: replaced by the design for M9 (below): accounts, listens, settings and sync runs, not the catalog. Not included: sessions and the image
-  cache (rebuildable), the admin credential (env).
+  cache (rebuildable), the admin credential.
 - **Restore** streams the zip with the same limits as the import (ADR-0018) into a **fresh database**, validates
   counts and checksums, runs migrations (older format versions are converted) and the invariant checks, then swaps
   it in atomically. The live database is untouched until the swap. An uploaded SQLite file is never opened. Restore
@@ -50,7 +51,7 @@ its origin), the settings the admin can change, and the finished sync runs, from
 one ingest path. A crafted file therefore can't plant catalog rows or references, and a change of the key rules or of the catalog's tables
 doesn't touch old backups.
 
-**What it never holds:** sessions; the admin's password hash (it is configuration, ADR-0024) or its fingerprint; the key that signs cover
+**What it never holds:** sessions; the admin's password hash or its fingerprint (ADR-0015); the key that signs cover
 addresses; covers; the import jobs. The separators, the never-split list and the split overrides join it with the first version that
 can change them.
 
@@ -128,3 +129,10 @@ the other way round.
 
 **Calendar kinds in a backup are taken and kept,** though the settings API refuses them. A backup of version 1 has no `guest_rewind`, which is filled from them. The same goes for a backup
 that `cassetta backup` of this version makes of a database 0.3 left: it is of version 3, but has no `guest_rewind` either.
+
+## Amendment (2026-12-29): the password in the database
+
+The admin's password hash is a setting since 0.7 (`admin_password_hash`, ADR-0015). It stays out of the backup: a backup gets passed around and kept in other places, and whoever has the hash can test
+guesses against it. So the format's version stays 3, and a file that names the setting is refused like any other unknown one.
+
+A restore keeps the live password. The swap carries the hash over with its fingerprint and the sessions. `before-restore.db` holds the hash of its time, as it holds the sessions; it is made with mode 0600.

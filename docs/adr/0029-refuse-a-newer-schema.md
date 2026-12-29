@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; implemented 2026-12-23; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-way-back-with-a-backup)
   and [Amendment](#amendment-2026-12-25-from-04-back-to-03)) and 2026-12-27 ([Amendment](#amendment-2026-12-27-from-05-back-to-04)) and 2026-12-29
-  ([Amendment](#amendment-2026-12-29-from-06-back-to-05))
+  ([Amendment](#amendment-2026-12-29-from-06-back-to-05), [Amendment](#amendment-2026-12-29-from-07-back-to-06))
 - **Date:** 2026-12-20
 
 ## Context
@@ -73,3 +73,16 @@ After a save, and on an installation that began with 0.6, they are off there.
 
 **From 0.6 straight back to 0.4 or 0.3** (tried for the release, with the published 0.4.0 and 0.3.0 images): both start on the database, keep the listens, import new ones and pass
 `cassetta check`, and both refuse a backup made by 0.6 as `backup-too-new`. What guests get of the statistics API depends on the save in the same way.
+
+## Amendment (2026-12-29): from 0.7 back to 0.6
+
+0.7 keeps the password in the database (ADR-0015), in a setting that 0.6 ignores and leaves as it is. 0.6 needs `CASSETTA_ADMIN_PASSWORD_HASH`, made with its own `hash-password`, or it doesn't start. Its first
+start ends the sessions, since that hash isn't the one they belong to.
+
+Back on 0.7, what counts depends on what happened on 0.6:
+
+| On 0.6 | On 0.7 again |
+|---|---|
+| No restore | The password 0.7 had stored counts, not the one set for 0.6. The sessions end |
+| A restore, the variable still set | The restore took the stored hash away with the old database. The variable's hash is taken over, as in an upgrade, and the sessions stay |
+| A restore, the variable removed or changed since | 0.7 refuses to start until `cassetta set-password` |

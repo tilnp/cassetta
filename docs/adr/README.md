@@ -19,21 +19,21 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted (amended: guests, credits, where statistics show, single days, cover art, Rewind; no calendar periods for guests) |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark; limits on a request; Rewind) |
 | [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests; Rewind's periods; no calendar periods for guests; the same timezone again) |
-| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown; the wait for the writer; accepted limits of the limiter; a restore keeps the sessions; guest access to Rewind; the cards of Rewind) |
+| [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown; the wait for the writer; accepted limits of the limiter; a restore keeps the sessions; guest access to Rewind; the cards of Rewind; the password in the database, set with a code from the log) |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted (amended: the user change is planned for v1.0.0; another user's backup) |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted (amended: the implementation; one undecodable listen; the follow-up work and the outcome; the account read under the job lock) |
 | [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked; the implementation and review decisions; the outcome and `ANALYZE`; the guard shared with a restore) |
-| [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key; the design for M9; format versions 2 and 3) |
-| [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method; cover art) |
+| [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key; the design for M9; format versions 2 and 3; the password stays out) |
+| [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method; cover art; the setup code in the log) |
 | [0021](0021-health-checks.md) | Health checks | Accepted |
 | [0022](0022-cover-art.md) | Cover art | Accepted (amended: the design for M12) |
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted (amended: the gate enforced; cfcheck; the gate on a clean checkout; when a re-review is needed; findings become issues; Firefox and WebKit; CI; its parts) |
-| [0024](0024-config.md) | Configuration | Accepted |
+| [0024](0024-config.md) | Configuration | Accepted (amended: the password is no configuration) |
 | [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups; a 400 lists at most 100 failures; problem types of their own) |
 | [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge; tracking in GitHub issues; a draft PR to show CI green; the plan by version, outside the repository) |
 | [0027](0027-search.md) | Search | Parked, not built |
 | [0028](0028-edits-survive-rebuilds.md) | The catalog is derived from the listens | Accepted (amended: cover art; a restore derives again; edits and the rebuild command parked) |
-| [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup; from 0.4 back to 0.3, from 0.5 to 0.4, and from 0.6 to 0.5) |
+| [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup; from 0.4 back to 0.3, from 0.5 to 0.4, from 0.6 to 0.5, and from 0.7 to 0.6) |
 | [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: planned for v0.7.0) |
 | [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |
 | [0032](0032-releases-and-ci.md) | Releases, CI and their supply chain | Accepted (amended: the checks run in parts) |
