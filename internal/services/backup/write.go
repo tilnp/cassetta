@@ -25,7 +25,7 @@ var keptSettings = []string{
 }
 
 // leftSettings are left out: secrets, what belongs to one database or binary, and the credit rules, which nothing can change
-// before M11.
+// yet.
 var leftSettings = []string{
 	persistence.SettingAdminCredential, persistence.SettingArtKey, persistence.SettingCoversGeneration, persistence.SettingDBGeneration,
 	persistence.SettingKeyVersion, persistence.SettingLastRestore, persistence.SettingNeverSplit, persistence.SettingSeparators, persistence.SettingTimezoneRules,

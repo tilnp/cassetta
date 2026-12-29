@@ -134,7 +134,7 @@ func (f *fixture) add(ls ...listen.Raw) {
 	}
 }
 
-// change runs statements that change the statistics (editing arrives in M11).
+// change runs statements that change the statistics (nothing in the app edits the catalog).
 func (f *fixture) change(stmts ...string) {
 	f.t.Helper()
 	for _, s := range stmts {

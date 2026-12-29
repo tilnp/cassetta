@@ -121,7 +121,7 @@ func (f *fixture) add(ls ...listen.Raw) {
 	}
 }
 
-// exec runs statements on the writer, e.g. to hide an entity (editing arrives in M11).
+// exec runs statements on the writer, e.g. to hide an entity (nothing in the app can).
 func (f *fixture) exec(stmts ...string) {
 	f.t.Helper()
 	for _, s := range stmts {

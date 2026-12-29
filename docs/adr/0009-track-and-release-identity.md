@@ -20,27 +20,25 @@ a different artist on every track; grouping a compilation by track artist splits
   MusicBrainz mapping can be wrong, and correcting wrong matches is what this app is for. A listen without a
   submitted release name has no release (`release_id` NULL).
 - `release_group_mbid` (sent by some submitters in `additional_info`; LB's mapping has no release-group fields) and
-  the mapping's `release_mbid` are attributes and merge-suggestion signals only (ADR-0007). There is no
+  the mapping's `release_mbid` are attributes only (ADR-0007). There is no
   release-group name to use: no source carries one.
 - The album artist is, in order:
   1. the submitted `additional_info.release_artist_name` / `release_artist_names`, stored raw on the listen as
      `release_artist_name`;
   2. later, optionally, the MusicBrainz release-group artist (needs MusicBrainz lookups; turning it on is a key
-     change and goes through the rebuild path, ADR-0028);
+     change, ADR-0010);
   3. the track's primary artist.
 - "Various Artists" (MusicBrainz id `89ad4ac3-39f7-470e-963a-56509c546377`, or that name) is an ordinary artist; its
   releases get `is_compilation = 1`.
-- Admin operation "set album artist" is a replayable edit (ADR-0011, ADR-0028).
-- Merge suggestion: the same release-group MBID under three or more primary artists is "probably a compilation".
 
 ## Consequences
 
-- Top tracks merges a song's single and album versions; top albums keeps releases apart unless edited.
+- Top tracks merges a song's single and album versions; top albums keeps releases apart.
 - **Known limitation: different songs with one primary artist and one title are one track.** The key holds only
   the primary artist and the title key, so co-artists and MBIDs never split a track (ADR-0007). In the M2 key
   report (2026-12-06) David Guetta's "Together" with Hypaton and Bonnie Tyler (30 plays) and his "Together" with
-  MORTEN (1 play), two songs, are one track. The owner accepted this on 2026-12-06: the repair is the admin's
-  **split-off** edit (M11), which is replayable, so it survives a rebuild (ADR-0028).
+  MORTEN (1 play), two songs, are one track. The owner accepted this on 2026-12-06. There is no repair
+  ([#167](https://github.com/tilnp/cassetta/issues/167), parked).
 
 ## Amendment (2026-12-05)
 
@@ -53,7 +51,7 @@ The M2 export scan of a real ListenBrainz export (50,000 listens, a demo count: 
 - **Album artist of a multi-artist string** (owner decision, 2026-12-05): 34.3 % of listens send a
   `release_artist_name` naming several artists ("A, B"). Taken whole it would create composite artists, so the album
   artist is the **first artist** of `release_artist_name` split by the credit rules (override, separators,
-  never-split; ADR-0008). Only the stored column is used, so a rebuild resolves the same way (ADR-0028); ingest
+  never-split; ADR-0008). Only the stored column is used, so deriving again resolves the same way (ADR-0028); ingest
   stores `release_artist_names` joined with `", "` when only the list is sent. The raw string stays on the listen.
 - "Various Artists" is recognised by the folded name of the album artist, or by its MBID. No source sends a
   release-artist MBID, so the album artist takes the MBID of the credited artist with the same key (the same artist

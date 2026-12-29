@@ -12,8 +12,6 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
 > (the export import, a background job), `services/uploads` (the upload guard, for exports and backups), `services/backup` (backup and restore), `services/lbsync` (the sync and its scheduler), `services/art` (covers), `services/check`,
 > `internal/outbound`, `internal/lbclient`, `internal/lbfake`, `internal/lbexport`, `internal/safezip`, `internal/backupfile`, `internal/caaclient`, `internal/caafake`, `internal/joblock`,
 > `internal/diskspace`, `internal/ratelimit` and `internal/synth` exist.
-> The layout below is the plan for all milestones: M1–M8 build iteration 1; changes, search
-> and `rebuild` are still to come.
 
 ## Layers
 
@@ -25,7 +23,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
                      role, admin-only → 401), body cap, validation · problem+json · SPA + bootstrap JSON
                                │  calls
  internal/services   use cases: setup, auth, settings, ingest, importexport, uploads, lbsync (sync and scheduler), stats,
-                     period, timezone, check, art, rewind, changes, search, backup, health
+                     period, timezone, check, art, rewind, backup, health
                                │  through interfaces
  internal/persistence          Store / Tx interfaces
         ▲
@@ -52,7 +50,7 @@ and pulls listens from ListenBrainz and covers from the Cover Art Archive. This 
  internal/joblock    the global job lock: an exclusive non-blocking flock on <data dir>/cassetta.lock (ADR-0017)
  internal/diskspace  how much a process can still write to a file system
  internal/ratelimit  a token bucket (burst, then one per interval) for rate-limited operations (ADR-0020)
- cmd/cassetta        serve | backup | healthcheck | hash-password | check | rotate-art-key | rebuild | version (+ fake-lb and
+ cmd/cassetta        serve | backup | healthcheck | hash-password | check | rotate-art-key | version (+ fake-lb and
                      fake-caa in the e2e build)
 ```
 
@@ -95,8 +93,8 @@ changed, they are updated and the listen is re-resolved through these same steps
 listens are deleted, the MBIDs no listen carries any more dropped, and the compilation flags of the re-resolved
 releases queued for a recount (ADR-0017). So are the names of entities the batch spelled another way or took listens from
 (`stale_entities`); at the end of the job, before its outcome is stored, `ingest.Recount` recounts each once, in short
-transactions: the most-played spelling, then the one heard first, then byte order, so an incremental database and a
-rebuild agree once the queue is empty (ADR-0010, ADR-0018, ADR-0028). What a shutdown or crash left queued, the next
+transactions: the most-played spelling, then the one heard first, then byte order, so an incremental database and one
+derived from scratch agree once the queue is empty (ADR-0010, ADR-0018, ADR-0028). What a shutdown or crash left queued, the next
 start recounts in the background under the job lock. Batches of ~1,000 in one transaction through the single writer
 (12k listens/s at 1M with the recount, ADR-0013). Every write that can change a statistic bumps `db_generation`, a
 `settings` row (ADR-0013), and a bulk write ends with `AfterBulkWrite` (`ANALYZE` or `PRAGMA optimize`, ADR-0003).
@@ -121,10 +119,10 @@ artists; ranks are `RANK() OVER` plays. The heatmap walks the days that have lis
 instead of sorting every listen by day. Charts leave hidden entities out, and tracks and releases filed under a
 hidden artist; one totals query counts distinct entities both ways (all, the admin's; charted, a guest's), so a
 count never reveals a hidden entity (ADR-0012). Results are cached in memory (at most 1,024 and
-32 MiB together, least recently used dropped) under the `db_generation` read from the database on every request, so any stats-changing write, a CLI
-rebuild's too, invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached.
+32 MiB together, least recently used dropped) under the `db_generation` read from the database on every request, so any stats-changing write
+invalidates them (ADR-0013); the last 24 hours, whose range moves every second, are never cached.
 Requests for one result at the same time share its read; each gets at most 55 s, and a 503 at once at a shutdown. An import or sync that changed listens, a
-restore, a timezone change and a start end by warming the all-time totals (`WarmTotals`) and Rewind (Apply joins in M11). Before setup every statistic is empty.
+restore, a timezone change and a start end by warming the all-time totals (`WarmTotals`) and Rewind. Before setup every statistic is empty.
 
 **Rewind** (`services/rewind`, ADR-0033, ADR-0034): `domain/rewind` has what needs no database: the periods and their addresses, what a period is
 compared with, which ones a guest may open, the one function every date passes through, and two scans over the listens in the order they were heard.
@@ -142,10 +140,6 @@ itself is never sent, and a signature over kind, id and that value. `Cover` answ
 signature, the entity's current cover, what the caller may see, the stored file, and only then a fetch. The fetcher shares equal requests, keeps the archive's pace
 and pauses when the archive asks for it. Files live in `<data dir>/cache/art` through an `os.Root`; bytes are checked to be a
 JPEG when they arrive, and a stored file again the first time it is served after a start or a change. A middleware puts the stricter headers on everything under `/api/art/`.
-
-**Edits** (iteration 2): staged in a draft changeset, previewed inside a SAVEPOINT, applied in one transaction after a
-`VACUUM INTO` snapshot taken outside the transaction while holding the writer (ADR-0011). Payloads hold natural
-references so `cassetta rebuild` can replay them (ADR-0028).
 
 ## Middleware
 
@@ -276,7 +270,7 @@ connection, which never goes into a log (ADR-0020).
   which waits at most 1 s and only logs a failure. The queued sign-in's 10 s wait for a verification slot uses it too
   (ADR-0015).
 - `/data` (volume): `cassetta.db` (+ WAL; one writer connection with `BEGIN IMMEDIATE`, a query-only read pool of
-  8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `snapshots/` (pre-apply, keep 5), `tmp/` (uploads), `cache/art/`.
+  8; `foreign_keys`, `busy_timeout`, WAL and `synchronous=NORMAL` set in the DSN for every connection), `tmp/` (uploads), `cache/art/`.
   SQLite's own temp files for large sorts go there too (`SQLITE_TMPDIR=/data` in the image, ADR-0018).
 - Migrations: goose SQL files embedded from `internal/persistence/sqlite/migrations` (`00001_init.sql` creates the
   iteration-1 schema),
@@ -294,8 +288,8 @@ connection, which never goes into a log (ADR-0020).
   other files are `no-cache`; API and health responses and problems are `no-store`. Bundle files are always sent
   whole (`Range` and `If-Match`/`If-Unmodified-Since`/`If-Range` are ignored), and any error status the file server
   writes becomes the generic problem, never a library's plain-text message.
-- Long jobs (import, sync, timezone rebuild, Apply, restore, `cassetta rebuild`) are mutually exclusive through one
-  OS file lock, `/data/cassetta.lock`, shared by the server and the CLI (ADR-0017).
+- Long jobs (import, sync, timezone rebuild, restore) are mutually exclusive through one
+  OS file lock, `/data/cassetta.lock` (ADR-0017).
 - An export upload (`POST /api/imports`) is streamed, never buffered or validated as a body, to `/data/tmp`
   (owner only) and read in place by a background import (ADR-0018); its temp file is deleted when the import ends.
   It holds no job lock while it is received: the import service's own guard admits one upload with its import at a

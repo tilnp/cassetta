@@ -4,7 +4,7 @@ import { csrf, signIn } from "./helpers";
 
 // Runs in its own project after the import (3 listens of "E2E Artist" on 2023-11-14) and before the shared tests: it
 // changes the guest access and puts the default back. The guest sees only what the admin allows, and the server
-// refuses the rest (ADR-0012, ADR-0014). Hiding an entity needs M11's edits; until then the Go API test of admin and
+// refuses the rest (ADR-0012, ADR-0014). Nothing in the app can hide an entity, so the Go API test of admin and
 // guest counts with a hidden artist (internal/api TestStatsThroughTheAPI) covers it.
 
 // The default of a new installation (ADR-0034).

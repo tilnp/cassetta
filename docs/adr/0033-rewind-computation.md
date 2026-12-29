@@ -8,7 +8,7 @@
 
 Rewind (M10) shows one week, month, year or all time as a page of cards: totals, top lists, discoveries, comebacks, milestones and more. Several
 cards need everything heard before the period (what is new, how long an artist was away, which listen was the 50,000th), so a single query over the
-period can't answer them. The first idea was a table of stored snapshots. It would have to be invalidated for every sync, edit, timezone change
+period can't answer them. The first idea was a table of stored snapshots. It would have to be invalidated for every sync, timezone change
 and restore, beside the result cache that already does this (ADR-0013).
 
 ## Decision
@@ -49,7 +49,7 @@ connection, within the time a request has (ADR-0013), and leave when their clien
 and so is a period without listens on its days and on those it is compared with, which the history knows.
 
 **The order of listens** is their local time; at the same local second `listened_at`, then ListenBrainz's id (`recording_msid`). Nothing depends on row ids, so
-a rebuild gives the same 50,000th listen (ADR-0028).
+a restore gives the same 50,000th listen (ADR-0028).
 
 Among equals the one heard first in the period comes first, except in the top lists, which are the overview's (by name).
 
@@ -87,7 +87,7 @@ heard. Its own address is still treated like one in the future.
 
 ## Consequences
 
-- No second store to keep in step with merges, hiding and rebuilds: the edits of M11 raise `db_generation`, and Rewind needs nothing more.
+- No second store to keep in step: whatever changes the statistics raises `db_generation`, and Rewind needs nothing more.
 - The first request after a sync pays for the computation unless it is warm. The benchmark guards how long that takes (ADR-0013).
 - Accepted limit: sessions use local time, so the night of a clock change can split a session or join two.
 - Tests: the history equals a plain recount of random listens; a table of when each kind is available and of comparison spans; a preview that changes from one day to the next without new listens; for each card its numbers, when it is absent, and what a guest gets.

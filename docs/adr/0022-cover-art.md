@@ -16,7 +16,6 @@ vector.
 - Outbound requests follow the allowlist and redirect rules of ADR-0020 (CAA and archive.org).
 - Cached files live under `/data/cache/art` with an LRU size cap (`image_cache.last_accessed`); the cache is not
   backed up.
-- The admin can override an entity's art (stored by entity ref, ADR-0028, so it survives a rebuild).
 - Until M12, the UI shows generated placeholders.
 
 ## Consequences
@@ -27,7 +26,7 @@ vector.
 ## Amendment (2026-12-25): the design for M12
 
 Owner decisions at the start of M12. They replace the decision above where they say otherwise: there is no `image_cache`
-table, the client's request carries a signature, and the admin's own choice of a cover moves to M11.
+table, the client's request carries a signature, and the admin can't choose a cover.
 
 **Where covers come from.** Only the Cover Art Archive, and only for the release ListenBrainz names in a listen's
 `caa_release_mbid`. Cassetta looks nothing up itself. Browsers get covers only from Cassetta, so the app's CSP stays as it is.
@@ -43,7 +42,7 @@ table, the client's request carries a signature, and the admin's own choice of a
 The three tables (`release_covers`, `track_covers`, `artist_covers`) are recomputed as a whole at the end of an import, a sync
 or a change of the timezone (which can turn a tie around), and at startup when they are older than the statistics
 (`covers_generation` differs from `db_generation`): after an upgrade, or a job that was killed. One pass over everything can't
-differ from what a rebuild computes.
+differ from what a restore computes.
 
 **The address and its signature.** `/api/art/{kind}/{id}?size=…&cover=…&sig=…`. Both values are HMAC-SHA-256 with a key only the
 server has. `cover` stands for the cover: it is made from the kind, the id and the cover's release MBID. `sig` signs the kind, the
@@ -61,7 +60,7 @@ id and `cover`. Neither has a nonce or an expiry, so a cover keeps its address a
 **The key** is 32 random bytes, made at the first start and stored in `settings`. A new key makes every address given out
 before invalid; pages get new ones with their next top list. It changes:
 
-- on every rebuild (M11) and every restore (M9; the key is never in a backup, ADR-0019);
+- on every restore (M9; the key is never in a backup, ADR-0019);
 - when the admin runs `cassetta rotate-art-key`. A running server uses the new key at once, without a restart.
 
 **Files.** Covers are stored in `/data/cache/art` as the archive sent them, at most 512 MiB. The one served longest ago goes
@@ -97,5 +96,4 @@ server errors. Only a shutdown answers 503.
 - What is printed on a visible cover can name a hidden artist (ADR-0012).
 - When the archive replaces the picture of the same release, Cassetta doesn't notice until the file is evicted or deleted.
 
-**Moved to M11:** the admin's own choice of a cover, with the `images` table. It needs natural references (ADR-0028) and the
-edit tray (ADR-0011).
+**Not built:** the admin's own choice of a cover ([#166](https://github.com/tilnp/cassetta/issues/166), parked).

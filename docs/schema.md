@@ -1,11 +1,13 @@
 # Database schema
 
-The target schema, designed up front so later features don't need a redesign. Migration `00001_init.sql` (M3,
-`internal/persistence/sqlite/migrations`) creates the iteration-1 tables below and `00002_import_progress.sql` (M5)
+The schema of the database. Migration `00001_init.sql` (M3,
+`internal/persistence/sqlite/migrations`) creates most of the tables below, `00002_import_progress.sql` (M5)
 adds `import_jobs.total`, `00004_stale_entities.sql` adds `stale_entities` and `00005_artist_indexes.sql` the indexes on
-the columns that name an artist, `00006_covers.sql` (M12) the three cover tables; later iterations add theirs in new
-migrations. The migrations are the source of truth and this page explains them; the later-iteration tables are still the
-plan. Reasons are in the ADRs referenced per table.
+the columns that name an artist, `00006_covers.sql` (M12) the three cover tables. Later versions add theirs in new
+migrations. The migrations are the source of truth and this page explains them. Reasons are in the ADRs referenced per table.
+
+A few columns and tables have rules that work but nothing in the app that sets them: `visibility` 1 and 2, `name_locked` and
+`title_locked`, bit 1 of `excluded`, `credit_split_overrides`.
 
 Conventions:
 - Times are unix seconds (UTC) unless named `local_ts`. JSON columns are `TEXT` holding JSON. JSON that is part of a
@@ -16,7 +18,7 @@ Conventions:
   rewritten. "LB mapping" columns may be updated by a sync (never by an import) when ListenBrainz re-maps a listen,
   which then re-resolves it (ADR-0017). Together they are the raw input. "Derived" columns are rebuildable (ADR-0028).
 
-## Iteration 1
+## Tables
 
 ```sql
 -- ADR-0016: the only place the ListenBrainz username lives.
@@ -57,7 +59,7 @@ CREATE TABLE tracks (
 );
 CREATE INDEX tracks_artist ON tracks(artist_id);      -- 00005
 
--- ADR-0007, ADR-0010: match keys (derived, produced by keys.Version = settings.key_version). Merges move keys.
+-- ADR-0007, ADR-0010: match keys (derived, produced by keys.Version = settings.key_version).
 CREATE TABLE artist_keys (
   key        TEXT    PRIMARY KEY,
   artist_id  INTEGER NOT NULL REFERENCES artists ON DELETE CASCADE
@@ -78,8 +80,8 @@ CREATE TABLE track_keys (
 ) WITHOUT ROWID;
 CREATE INDEX track_keys_track ON track_keys(track_id);
 
--- ADR-0007: MusicBrainz ids are attributes and a suggestion signal, never match keys. Polymorphic, so no FK:
--- merges and deletes maintain it; `cassetta check` asserts there are no orphans.
+-- ADR-0007: MusicBrainz ids are attributes, never match keys. Polymorphic, so no FK:
+-- ingest and the cleanup maintain it; `cassetta check` asserts there are no orphans.
 CREATE TABLE entity_mbids (
   kind       TEXT    NOT NULL CHECK (kind IN ('artist', 'release', 'track')),
   entity_id  INTEGER NOT NULL,
@@ -101,7 +103,7 @@ CREATE TABLE credits (
   primary_artist_id INTEGER NOT NULL REFERENCES artists ON DELETE RESTRICT,
   display_name      TEXT    NOT NULL,              -- "A, B"
   mb_match          TEXT    NOT NULL DEFAULT 'none' -- how mb_artists compares with the credit (credits.MBMatch),
-                    CHECK (mb_match IN ('none', 'agrees', 'reordered', 'disagrees')), -- for merge suggestions
+                    CHECK (mb_match IN ('none', 'agrees', 'reordered', 'disagrees')), -- stored, read by nothing yet
   UNIQUE (raw_name, artist_names, mb_artists, title_feats)
 );
 CREATE INDEX credits_primary_artist ON credits(primary_artist_id);  -- 00005
@@ -274,69 +276,13 @@ CREATE TABLE artist_covers (                         -- their own most-played sh
 CREATE INDEX artist_covers_release ON artist_covers(release_id);
 ```
 
-## Later iterations
-
-```sql
--- Iteration 2 (M11): staged edits, ADR-0011 / ADR-0028. Created by the M11 migration, not by 0001.
-CREATE TABLE changesets (
-  id            INTEGER PRIMARY KEY,
-  status        TEXT    NOT NULL CHECK (status IN ('draft', 'applied', 'discarded')),
-  created_at    INTEGER NOT NULL,
-  applied_at    INTEGER,
-  snapshot_path TEXT,
-  summary       TEXT
-);
-CREATE UNIQUE INDEX changesets_one_draft ON changesets(status) WHERE status = 'draft';
-CREATE TABLE changes (
-  id           INTEGER PRIMARY KEY,
-  changeset_id INTEGER NOT NULL REFERENCES changesets ON DELETE CASCADE,
-  seq          INTEGER NOT NULL,
-  op           TEXT    NOT NULL,                     -- rename, merge, hide, exclude, split_off, set_album_artist,
-                                                     -- move_track_release, …
-  key_version  INTEGER NOT NULL,
-  payload      TEXT    NOT NULL,                     -- JSON with natural entity refs, never only ids
-  UNIQUE (changeset_id, seq)
-);
--- Created only by the move_track_release op (ADR-0011); merges repoint them; RESTRICT so none is lost silently.
-CREATE TABLE track_release_rules (
-  track_id         INTEGER NOT NULL REFERENCES tracks   ON DELETE RESTRICT,
-  from_release_id  INTEGER NOT NULL REFERENCES releases ON DELETE RESTRICT,
-  to_release_id    INTEGER NOT NULL REFERENCES releases ON DELETE RESTRICT,
-  track_ref        TEXT    NOT NULL,                 -- natural refs (JSON), ADR-0028
-  from_release_ref TEXT    NOT NULL,
-  to_release_ref   TEXT    NOT NULL,
-  PRIMARY KEY (track_id, from_release_id)
-);
-
--- Iteration 2 (M11: images, the admin's own choice of a cover) / 3: art, pins, suggestions, themes. Each entity
--- reference also stores a *_ref JSON column (entity_ref, or a_ref / b_ref for pairs) so a rebuild can re-resolve it (ADR-0028).
-CREATE TABLE images (kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL, source TEXT NOT NULL,
-                     mbid TEXT, PRIMARY KEY (kind, entity_id));
-CREATE TABLE home_pins (slot INTEGER PRIMARY KEY, kind TEXT NOT NULL, entity_id INTEGER NOT NULL, entity_ref TEXT NOT NULL);
-CREATE TABLE suggestion_dismissals (kind TEXT NOT NULL, a_id INTEGER NOT NULL, b_id INTEGER NOT NULL,
-                                    a_ref TEXT NOT NULL, b_ref TEXT NOT NULL, PRIMARY KEY (kind, a_id, b_id));
-CREATE TABLE themes (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, tokens TEXT NOT NULL, builtin INTEGER NOT NULL);
-
--- Iteration 3: search, ADR-0027. Kept in sync by triggers on entity names and keys.
-CREATE VIRTUAL TABLE search_fts USING fts5(text, kind UNINDEXED, entity_id UNINDEXED, tokenize = 'trigram');
--- Queries under 3 characters (below the trigram length): prefix range scan on the folded search key.
-CREATE TABLE search_keys (
-  fold      TEXT    NOT NULL,                        -- SearchFold of a name or match key (ADR-0010)
-  kind      TEXT    NOT NULL,
-  entity_id INTEGER NOT NULL
-);
-CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
-```
-
 ## Invariants (`cassetta check`, from M3)
 
 - Every listen has a track and a credit; every credit has at least one `credit_artists` row and its
   `primary_artist_id` is the artist at position 0.
 - Keys are unique per scope and point at existing entities; `entity_mbids` has no orphans.
 - No orphaned entities: every track, release and credit is used by a listen of some account, and every artist by a
-  credit, a release, a track or a key scope (a key scoped under it after a merge still routes its listens)
-  (ADR-0016, ADR-0017). From M11: images, home pins, suggestion dismissals and
-  track release rules point only at existing entities.
+  credit, a release, a track or a key scope (ADR-0016, ADR-0017).
 - Credit JSON columns are in canonical form (re-serializing changes nothing).
 - A cover's MBID is canonical (a lowercase UUID), and the album a track or an artist takes its cover from is shown, as is
   its album artist (ADR-0022).
@@ -346,5 +292,4 @@ CREATE INDEX search_keys_fold ON search_keys(fold, kind, entity_id);
   `domain/time.LocalTS(listened_at, settings.timezone)` for every listen, with the zone's rules from the binary's
   embedded tzdata. `settings.timezone_rules` is `Same` as the binary's `domain/time.Fingerprint` of that zone (zone
   and digest; the releases may differ); `serve` repairs it at startup by rebuilding `local_ts` (ADR-0014).
-- At most one current account (also enforced by a partial unique index). From M11: at most one draft changeset
-  (likewise).
+- At most one current account (also enforced by a partial unique index).

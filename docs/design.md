@@ -1,8 +1,7 @@
 # Design
 
-How Cassetta looks and behaves: layout, navigation, components, tokens. It covers features that come later
-(search, Rewind, editing, cover art, themes) so the layout has room for them, but only what a milestone ships is
-built; everything marked with a milestone below exists in this document until then.
+How Cassetta looks and behaves: layout, navigation, components, tokens. It describes what is built. Where something planned
+is mentioned, the version it is planned for is named. "M8a", "M10" and the like name the part of the project a rule came with.
 
 ADR-0005 still rules: every view handles its eight states, skeletons are the real layout in a loading mode, WCAG AA
 contrast, full keyboard use, reduced motion. The CSP (`style-src 'self'`) means every style comes from the bundled
@@ -15,10 +14,9 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 2. **Square-rounded, not pill.** Small radii (4–14 px) on every shape; nothing is fully round except avatars and the
    heatmap legend dots. It reads as a tool, and it matches the cassette's rectangular shapes.
 3. **Borders over shadows.** Surfaces separate by one step of tone plus a 1 px border. Shadows only on what floats
-   (modals, popovers, the search palette).
+   (modals, popovers).
 4. **One accent, used sparingly.** The accent marks the current place (active nav, active timeframe, rank 1) and the
-   primary action. A second hue, `edit`, belongs to the admin's editing mode only, so it can never be mistaken for a
-   selection.
+   primary action.
 5. **Nothing dead.** A feature that isn't built has no link, no disabled icon, no "coming soon".
 
 ## Layout
@@ -31,11 +29,11 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 ├──────┤          ┌─────── content, max 87.5 rem, centred ───────┐  │
 │      │          │ h1 · page actions                            │  │
 │      │          │                                              │  │
-│  ⌕   │          │ page body                                    │  │
+│      │          │ page body                                    │  │
 │      │          │                                              │  │
 │  ▥   │          │                                              │  │
 │  ⏪  │          │                                              │  │
-│  ☰   │          │                                              │  │
+│      │          │                                              │  │
 │      │          │                                              │  │
 │      │          └──────────────────────────────────────────────┘  │
 │      │                                                            │
@@ -48,8 +46,7 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
   Its top 64 px are the page's `header` (`banner` landmark), which holds only the brand mark (a link home); the rest
   is the `nav` landmark named "Main".
 - **Two zones in the navigation:** the **primary group** centred vertically, the **utility group** (Settings) pinned
-  to the bottom. Items are 40 × 40 px tiles, 8 px apart. Search (when it exists) sits above Home with 24 px between
-  them, so it reads as a tool rather than a place.
+  to the bottom. Items are 40 × 40 px tiles, 8 px apart.
 - **Content:** to the right of the rail, centred, `max-width: 87.5rem` (1,400 px with its padding, as in the
   reference layout) up to a 1920 px window, then growing by an eighth of the extra width to 92.5 rem (1,480 px) at
   2560 px (Scale on large screens), padding 32 px (24 px at 768–1023 px). The overview uses the whole width; every other page keeps
@@ -80,7 +77,7 @@ which looked forced big): as in the reference at 1440p, the content stays a colu
 
 - The `header` becomes a 48 px top bar with the brand mark and the word "Cassetta".
 - The navigation becomes a **bottom bar**: 56 px plus the safe-area inset, `surface` with a top border, the same
-  items in the same order (Search, Home, Rewind, Admin, Settings) as icon-over-label tiles, labels 11 px (touch has
+  items in the same order (Home, Rewind, Settings) as icon-over-label tiles, labels 11 px (touch has
   no hover tooltips). The items share the width equally, so hidden items leave no gaps.
 - Content padding is 16 px, plus the bar's height at the bottom so nothing hides behind it.
 
@@ -93,29 +90,27 @@ within thumb reach.
 
 | Zone | Item | Admin | Guest | Icon (see Icons) | Route | When |
 |---|---|---|---|---|---|---|
-| primary | Search | always | never (admin only, ADR-0027) | magnifier | opens the palette (no route) | iteration 3 |
 | primary | Home | always | always | bars | `/` | M8a |
 | primary | Rewind | always | only if guests may open a period of Rewind | rewind | `/rewind` | M10 |
-| primary | Admin (the admin panel and edit tray) | always | never | stack | `/admin` | M11 |
 | utility | Settings | always | always (display preferences and sign-in only) | sliders | `/settings` | M8a |
 
 A guest's navigation is never more than Home,
 Rewind (when allowed) and Settings: a guest sees statistics only on the overview and Rewind, and any other page
-with statistics (search, artist or album pages) is admin-only (ADR-0012 amendment 2026-12-13).
+with statistics (such as artist or album pages) would be admin-only (ADR-0012 amendment 2026-12-13).
 
 ### Rules
 
 - **Five items at most.** The bottom bar has room for five, and the rail shows the same list, so the navigation never
   holds more than five items. A future feature gets a place inside an existing page (as Import lives in Settings →
-  Data, and edit mode in the admin panel); taking a sixth slot needs an owner decision that drops or merges another
+  Data); taking a sixth slot needs an owner decision that drops or merges another
   one. There is no "More" menu.
-- **Not-yet-built items are not rendered.** No disabled tile, no placeholder: an item appears in the milestone that
-  ships its route, in the same change.
+- **Not-yet-built items are not rendered.** No disabled tile, no placeholder: an item appears in the change that
+  ships its route.
 - **Hidden items leave no gaps.** An item the viewer may not use isn't in the DOM; the primary group stays centred
   around what's left, and the bottom bar shares its width among what's left.
 - **Visibility comes from the server.** Whether a guest sees Rewind comes from `GET /api/viewer` (what the current
-  viewer may use: timeframe kinds, the heatmap, and from M10 Rewind), never from guessing on the client. Admin-only
-  items (Search, Admin) depend on the session's role; the viewer answer has no search field. Items that depend on the
+  viewer may use: timeframe kinds, the heatmap, and from M10 Rewind), never from guessing on the client. An
+  admin-only item would depend on the session's role. Items that depend on the
   viewer render once it has answered (it's fetched with the session at startup); until then the rail shows the items
   every viewer has.
 - **Sign in and sign out live only in Settings** (the admin session lasts up to 30 days, so signing in is rare). The
@@ -127,8 +122,6 @@ with statistics (search, artist or album pages) is admin-only (ADR-0012 amendmen
   tile tinted `accent-soft`, the icon `accent`; `aria-current="page"`. Settings is also active under `/import`, its
   alias of Settings › Data.
 - **Hover:** tile `surface-2`, icon `fg`. Idle icons are `muted`.
-- **Badge** (M11): the Admin tile shows the number of staged edits as a small square-rounded badge at its top-right
-  (`edit` on `edit-fg`, 11 px tabular), part of its accessible name ("Admin, 3 staged edits").
 - **Tab order:** skip link, brand mark, the navigation top to bottom, then the content.
 
 ## Icons
@@ -140,11 +133,8 @@ Drawn for Cassetta as inline SVG components (no icon library): 24 × 24 grid, re
 | Name | Drawing |
 |---|---|
 | cassette (brand) | a rounded rectangle (r 3) with two hollow reels and a trapezoid window between them |
-| magnifier (search) | a circle and a short square-capped handle at 45° |
 | bars (home) | three vertical bars of rising height on a baseline |
 | rewind (Rewind) | two left-pointing triangles touching, the tape transport's ⏪ |
-| stack (admin panel) | three offset square-rounded sheets, the top one with a check mark |
-| pen (edit buttons, edit mode) | a pencil with a square-cut nib and a short line under it |
 | tray-in (import, in Settings → Data) | an open tray with an arrow dropping into it |
 | sliders (settings) | two horizontal tracks with square knobs at different positions |
 | sun / moon / half-disc (appearance) | the light, dark and system choices |
@@ -155,8 +145,8 @@ Drawn for Cassetta as inline SVG components (no icon library): 24 × 24 grid, re
 Colours are CSS variables (Tailwind's own palette is off, ADR-0005). Every token is a `light-dark(light, dark)`
 pair, so one declaration serves both schemes, and the root's `color-scheme` picks one: `light dark` (follow the
 system) by default, or `light` or `dark` when the viewer chose one in Settings → Appearance (stored in this browser,
-applied as the app starts). Themes (iteration 3) set the same variables under `:root[data-theme="…"]`; the
-token test checks every pair below for each theme.
+applied as the app starts). Themes (planned for v0.7.0) set the same variables under `:root[data-theme="…"]`; the
+token test then checks every pair below for each theme.
 
 | Token | Role | Light | Dark |
 |---|---|---|---|
@@ -171,26 +161,23 @@ token test checks every pair below for each theme.
 | `accent-fg` | text on `accent` | `#ffffff` | `#1b1208` |
 | `accent-soft` | active nav tile, active segment | `#fbe6d9` | `#3a2518` |
 | `focus` | focus ring | `#b3410e` | `#ff8f57` |
-| `edit` / `edit-fg` | edit mode only (M11) | `#6a48d7` / `#ffffff` | `#b39dff` / `#160f2e` |
 | `danger`, `success`, `warning` | status text and borders | `#b42318`, `#17723a`, `#8a5300` | `#ff7f73`, `#5fd394`, `#f2c14e` |
 | `skeleton` | loading blocks | `#e7e2db` | `#2a2724` |
 | `on-art` / `art-shade` | text over cover art / the gradient under it (lead tiles; the same in both schemes, as the art is) | `#ffffff` / `#000000` | `#ffffff` / `#000000` |
-| `scrim` | behind modals and the palette (with the first modal) | `#1b1916` at 50 % | `#000000` at 60 % |
+| `scrim` | behind modals | `#1b1916` at 50 % | `#000000` at 60 % |
 | `heat-0` … `heat-4` | heatmap ramp, empty to most (M8b) | `#e9e4dc` → `#a8400c` | `#26231f` → `#ff8f57` |
 
 Measured contrast: text pairs (`fg`, `muted`, `accent`, status colours on `bg`/`surface`/`surface-2`/`accent-soft`)
 are all ≥ 4.7:1 in both schemes; `control-border` on `surface` ≥ 3.4:1; `heat-4` on `heat-0` ≥ 4.8:1. The warm
-neutrals and orange accent are Cassetta's own (a cassette label's orange on brown tape); the `edit` violet sits far
-from it on the colour wheel.
+neutrals and orange accent are Cassetta's own (a cassette label's orange on brown tape).
 
 Other tokens:
 
 - **Radius:** `sm` 4 px (badges, cover thumbnails, heat cells 2 px), `md` 6 px (buttons, inputs, segments, nav
-  tiles 8 px), `lg` 10 px (cards, dropzone), `xl` 14 px (modals, palette, sheets).
+  tiles 8 px), `lg` 10 px (cards, dropzone), `xl` 14 px (modals, sheets).
 - **Spacing:** a 4 px base; the scale is 4, 8, 12, 16, 20, 24, 32, 48, 64. Cards pad 20 px (16 px on phones); grid
   gaps are 24 px (16 px on phones); stacked form fields are 16 px apart.
-- **Elevation:** `shadow-float` (0 12 32 / 24 % black, 0 2 6 / 12 %) only on modals, popovers, tooltips and the
-  palette.
+- **Elevation:** `shadow-float` (0 12 32 / 24 % black, 0 2 6 / 12 %) only on modals, popovers and tooltips.
 - **Motion:** 120 ms ease-out for hover and toggles, 180 ms for modals and sheets (fade + 8 px rise); none under
   reduced motion.
 
@@ -339,47 +326,6 @@ restore has started, the page scrolls to its progress if that is out of view.
 Modals are for confirming, for short tasks, for help with a setting, and for a closer look at something on the page (the top 25). One a
 person may want to link to or go back from keeps its state in the URL (`?top=artists`): back closes it, a reload
 reopens it. A settings section stays a page.
-
-### Search palette (iteration 3)
-
-- Opened by the Search tile, `Ctrl/⌘ K` and `/` (when focus isn't in a field).
-- A dialog 640 px wide, placed 15 vh from the top, over the `scrim` with an 8 px blur. A 48 px search field at the
-  top (magnifier icon, `Esc` hint at its right), results below in groups (Artists, Albums, Tracks), each row like a
-  ranked row without the rank: thumbnail, name, sub-line, plays.
-- Keyboard: arrows move the highlighted row (`aria-activedescendant` on the field, a `listbox` of results), Enter
-  opens it, Esc closes; the field keeps focus throughout. Results come from the search API debounced 150 ms; the
-  states are idle (recent searches, admin only), loading (skeleton rows, three per group), results, no results, and
-  an inline error.
-- Admin only (ADR-0027): a guest has no Search tile and the shortcuts don't open the palette for a guest.
-- On phones: a full-screen sheet with the field at the top.
-
-### Edit pattern (M11)
-
-The editable operations follow ADR-0011: rename, merge, hide, exclude, split off, set album artist, move track to
-release. Edits are staged in the tray and applied together, so the pattern is "stage, review, apply", never
-"save".
-
-1. **Edit mode.** The admin turns it on with a switch in the admin panel's header (the navigation's five slots are
-   taken, so it's not a tile of its own). While it's on, a slim sticky **edit bar** in `edit` tone runs along the
-   top of the content on every page: "Edit mode · 3 staged · Review · Turn off" (Review opens the tray), and every
-   entity row and lead tile gets an edit button at its right end: always visible in edit mode (not on hover only,
-   for touch and keyboard), absent otherwise. Outside edit mode the pages look exactly like the guest's, which is
-   also how the admin previews what guests see.
-2. **Edit panel.** The edit button opens a side panel from the right (440 px, full-screen sheet on phones), a modal
-   dialog, so the list stays visible beside it. Its URL carries `?edit=track:123`, so back closes it and a reload
-   reopens it. The panel's header names the entity and its kind; below, one section per operation that applies to
-   that kind:
-   - *Rename* (a field and "Stage rename");
-   - *Merge into…* (a search field for the target, the candidates as ranked rows, "Stage merge");
-   - *Visibility*: Hide or Exclude as a two-option choice with a one-line explanation each (hidden: out of charts,
-     still in totals; excluded: counted nowhere, ADR-0012);
-   - *Split off* (tracks), *Set album artist* (releases), *Move to release* (tracks).
-   Every action is "Stage …", in the secondary style tinted `edit`; a staged edit shows as a line in the panel's
-   footer ("2 edits staged for this track"), and the Admin tile's badge counts up.
-3. **Tray and apply.** The admin panel (`/admin`, M11) lists the staged edits in order, each removable, with the
-   SAVEPOINT preview of what changes (counts before and after, ADR-0011) and one primary **Apply** with a confirming
-   dialog that names the snapshot taken first. Hidden and merged items have their own tabs on the same page
-   (`/admin/hidden`, `/admin/merged`); merge suggestions join them in iteration 3.
 
 ## "Show more" in the top lists
 
@@ -638,7 +584,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
   section id; `#listenbrainz` → `/settings/account`), `/settings?job=N#data` → `/settings/data?job=N`, `/import` →
   `/settings/data`. An unknown section is not found.
   - **A guest's tabs:** *Appearance* (theme: System, Light or Dark as a segmented radio group, stored in this
-    browser; theme presets join it in iteration 3) and *Sign in* (the sign-in form, the same as `/login`'s). No admin
+    browser; theme presets are planned for v0.7.0) and *Sign in* (the sign-in form, the same as `/login`'s). No admin
     tab, not even disabled, and no request for the admin settings. A guest at an admin-only address (a bookmark, an
     ended session, the admin's sign-out) is sent to `/settings/sign-in?next=` that address, its search kept (an
     import's `?job=`), and signing in goes back to it; the admin at `/settings/sign-in` goes to its `next`, else to
@@ -694,7 +640,7 @@ three columns for top lists). Touch targets are at least 40 px on coarse pointer
 - Landmarks: `banner` (the header with the brand mark); `navigation "Main"` (the rail, or the bottom bar on phones);
   `main` (the skip link's target). No `contentinfo`: there is no footer.
 - Every icon-only control has a text name; tooltips repeat it and never hold anything else.
-- Focus is always visible (2 px `focus` ring, 2 px offset); modals and the palette trap focus and return it.
+- Focus is always visible (2 px `focus` ring, 2 px offset); modals trap focus and return it.
 - Colour is never the only signal: status labels carry text and an icon; the heatmap carries numbers in its
   tooltip.
 - Reduced motion turns off every transition and the skeleton pulse.
