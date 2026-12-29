@@ -56,6 +56,15 @@ func TestRunUnknownCommandFails(t *testing.T) {
 	}
 }
 
+// hash-password went away with 0.7 (ADR-0015): whoever still runs it finds set-password in the usage text.
+func TestHashPasswordIsGone(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := run([]string{"hash-password"}, &out, &errOut)
+	if said := errOut.String(); code != 2 || out.Len() != 0 || !strings.HasPrefix(said, `unknown command "hash-password"`) || !strings.Contains(said, "\n  set-password ") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), said)
+	}
+}
+
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("broken pipe") }
