@@ -39,6 +39,10 @@ func ciProblems(w workflow, commands func(args ...string) ([]string, error)) []s
 	var out []string
 	problem := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
 
+	// An environment can change what every command runs, without a trace in the command: MAKEFLAGS=-n runs nothing and passes.
+	if w.Env != nil {
+		problem("the workflow has an environment")
+	}
 	byName, known := map[string]string{}, map[string]bool{}
 	filling, artifacts := 0, map[any]bool{}
 	for _, id := range slices.Sorted(maps.Keys(w.Jobs)) {
@@ -47,7 +51,13 @@ func ciProblems(w workflow, commands func(args ...string) ([]string, error)) []s
 			problem("%s: the name %q is missing or taken: a required check goes by it", id, job.Name)
 		}
 		byName[job.Name] = id
+		if job.Env != nil {
+			problem("%s: an environment, which may change what it runs", id)
+		}
 		for _, s := range job.Steps {
+			if strings.Contains(s.Run, "GITHUB_ENV") || strings.Contains(s.Run, "GITHUB_PATH") {
+				problem("%s: a step sets the environment of the next ones", id)
+			}
 			switch action, _, _ := strings.Cut(s.Uses, "@"); action {
 			case "actions/setup-go":
 				if s.With["cache"] != false {
@@ -367,6 +377,9 @@ func TestCIProblems(t *testing.T) {
 		"a failure hidden":                {"run: make check-go", "run: make check-go || true", "in no job: lint"},
 		"a target that is gone":           {"run: make check-go", "run: make go-check", "no rule to make it"},
 		"a variable by environment":       {"run: make check-go", "run: make check-go\n        env: {MAKEFLAGS: -n}", "an environment of its own"},
+		"a job's environment":             {"    name: make check-go\n", "    name: make check-go\n    env: {MAKEFLAGS: -n}\n", "go: an environment"},
+		"the workflow's environment":      {"jobs:\n", "env: {MAKEFLAGS: -n}\njobs:\n", "the workflow has an environment"},
+		"a step's for the next ones":      {"      - run: make check-go", "      - run: echo MAKEFLAGS=-n >> \"$GITHUB_ENV\"\n      - run: make check-go", "go: a step sets the environment"},
 		"a shard missing":                 {"needs: [webkit-1, webkit-2]", "needs: [webkit-1]", "make e2e-browsers: no shard 2/2: WEBKIT"},
 		"a shard twice":                   {"SHARD=2/2", "SHARD=1/2", "no shard 2/2"},
 		"shards of different totals":      {"SHARD=2/2", "SHARD=2/3", "no shard 2/2, 1/3, 3/3"},
