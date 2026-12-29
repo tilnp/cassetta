@@ -37,6 +37,7 @@ type realAuth struct {
 	svc   *auth.Service
 	store *sqlite.Store
 	pw    string
+	hash  password.Hash
 }
 
 func newRealAuth(t *testing.T) *realAuth {
@@ -61,7 +62,10 @@ func newRealAuthOf(t *testing.T, pw string) *realAuth {
 		t.Fatal(err)
 	}
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-	return &realAuth{svc: auth.NewService(store, auth.Options{Hash: h}), store: store, pw: pw}
+	if _, err := store.SetPassword(t.Context(), h); err != nil {
+		t.Fatal(err)
+	}
+	return &realAuth{svc: auth.NewService(store, auth.Options{}), store: store, pw: pw, hash: h}
 }
 
 // adminToken signs in and returns the session token.
@@ -92,7 +96,7 @@ func (a *realAuth) planted(t *testing.T, absolute bool) string {
 		se.LastSeenAt = now.Add(-auth.IdleTimeout - time.Minute)
 		se.CreatedAt = se.LastSeenAt
 	}
-	if err := a.store.StartSession(t.Context(), se, nil); err != nil {
+	if err := a.store.StartSession(t.Context(), se, nil, a.hash); err != nil {
 		t.Fatal(err)
 	}
 	return base64.RawURLEncoding.EncodeToString(raw)

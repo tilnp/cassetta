@@ -108,7 +108,7 @@ func pollImport(t *testing.T, url, cookie string) importJob {
 func TestServeImportsAnExport(t *testing.T) {
 	setServeEnv(t)
 	dataDir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	useDataDir(t, dataDir)
 	db, err := openDB(t.Context(), dataDir, time.UTC) // a crash left a running import and its upload
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func TestServeImportsAnExport(t *testing.T) {
 func TestServeAsksToConfirmAnotherUsersExport(t *testing.T) {
 	setServeEnv(t)
 	dataDir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	useDataDir(t, dataDir)
 	db, err := openDB(t.Context(), dataDir, time.UTC)
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +223,7 @@ func TestServeAsksToConfirmAnotherUsersExport(t *testing.T) {
 func TestServeAnswersALockWaitAtShutdown(t *testing.T) {
 	setServeEnv(t)
 	dataDir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	useDataDir(t, dataDir)
 	db, err := openDB(t.Context(), dataDir, time.UTC)
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +306,7 @@ func TestServeAnswersAnUploadAtShutdown(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			setServeEnv(t)
 			dataDir := t.TempDir()
-			t.Setenv("CASSETTA_DATA_DIR", dataDir)
+			useDataDir(t, dataDir)
 			db, err := openDB(t.Context(), dataDir, time.UTC)
 			if err != nil {
 				t.Fatal(err)

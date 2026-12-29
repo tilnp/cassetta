@@ -12,7 +12,7 @@ import type { Fonts } from "./tests/fixtures.ts";
 // run, created once here (workers inherit it through the environment). It is left for the OS to clear with the rest
 // of its temp directory: a few kilobytes per run.
 // Playwright starts each server with this process's environment under the server's own (`{ ...process.env, ...env }`):
-// the caller's Cassetta config (a CASSETTA_ADMIN_PASSWORD_HASH_FILE exported after sourcing .env, a CASSETTA_TIMEZONE)
+// the caller's Cassetta config (a CASSETTA_LOG_LEVEL_FILE exported after sourcing .env, a CASSETTA_TIMEZONE)
 // must not reach them. Each inherited CASSETTA_ variable is undefined in the server's env, which Node's spawn leaves
 // out. process.env itself stays as it is: test files import this config too, and the docker smoke (make docker-test)
 // reads CASSETTA_DOCKER_URL.
@@ -30,7 +30,8 @@ function endsWithRunner(command: string): string {
   return `exec 3<&0; (read -r _ <&3; kill -KILL 0) >/dev/null 2>&1 & exec ${command} 3<&-`;
 }
 process.env["E2E_DATA_DIR"] ??= mkdtempSync(join(tmpdir(), "cassetta-e2e-"));
-const dataDir = process.env["E2E_DATA_DIR"];
+export const dataDir = process.env["E2E_DATA_DIR"];
+export const emptyDataDir = `${dataDir}-empty`;
 // The ports of the server, the fake ListenBrainz and the fake Cover Art Archive (`cassetta-e2e fake-lb` and `fake-caa`, an
 // e2e build only; the server syncs with the one and gets covers from the other, never from the real ones): E2E_PORT,
 // E2E_LB_PORT and E2E_CAA_PORT, else free ones picked once per run (workers inherit them too).
@@ -44,10 +45,8 @@ export const caaBaseURL = `http://127.0.0.1:${caaPort}`;
 export const emptyBaseURL = `http://127.0.0.1:${emptyPort}`;
 export const lbUser = "e2e_listener"; // fake-lb's user, with 3 listens
 
-// Test-only admin credentials (ADR-0015): the hash (cheapest accepted argon2id parameters) of this password.
+// The admin's password on both servers (ADR-0015), which a test stores in their databases: tests/helpers.ts, setPassword.
 export const adminPassword = "e2e admin password, test only";
-const adminPasswordHash =
-  "$argon2id$v=19$m=19456,t=1,p=1$Y2Fzc2V0dGEtZTJlLXNhbHQ$+/4HKQGVsHjMdC0C36BrUxoVA2gTrgRtblr5boA66yE";
 
 // app is a Cassetta server of its own at url, on the data directory dir.
 function app(url: string, dir: string) {
@@ -59,7 +58,6 @@ function app(url: string, dir: string) {
     stdout: "ignore" as const,
     stderr: "pipe" as const,
     env: serverEnv({
-      CASSETTA_ADMIN_PASSWORD_HASH: adminPasswordHash,
       CASSETTA_DATA_DIR: dir,
       CASSETTA_LISTEN_ADDR: new URL(url).host,
       CASSETTA_SECURE_COOKIES: "false",
@@ -153,7 +151,7 @@ export default defineConfig<Fonts>({
       stderr: "pipe",
       env: serverEnv({ CASSETTA_E2E_FAKE_CAA_ADDR: `127.0.0.1:${caaPort}` }),
     },
-    app(emptyBaseURL, `${dataDir}-empty`),
+    app(emptyBaseURL, emptyDataDir),
     app(baseURL, dataDir),
   ],
 });

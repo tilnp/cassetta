@@ -131,7 +131,7 @@ func TestServeSyncs(t *testing.T) {
 	const contact = "ops-contact@example.org"
 	t.Setenv("CASSETTA_CONTACT", contact)
 	dataDir := t.TempDir()
-	t.Setenv("CASSETTA_DATA_DIR", dataDir)
+	useDataDir(t, dataDir)
 	db, err := openDB(t.Context(), dataDir, time.UTC)
 	if err != nil {
 		t.Fatal(err)

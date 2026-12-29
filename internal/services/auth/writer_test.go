@@ -89,7 +89,7 @@ func (f *fixture) endedWait(t *testing.T, i int, request func(ctx context.Contex
 	ctx, hangUp := context.WithCancel(t.Context())
 	defer hangUp()
 	f.svc = auth.NewService(f.store, auth.Options{
-		Hash: hashOfThePassword(t), Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
+		Now: f.clock.Now, Stopping: stopping, Logger: slog.New(slog.NewJSONHandler(f.log, nil)),
 	})
 	release := f.holdWriter(t)
 	errc := make(chan error, 1)
@@ -162,7 +162,7 @@ func TestALoginWaitingForTheWriter(t *testing.T) {
 					t.Errorf("the log holds the password: %s", f.log)
 				}
 				// On a service of its own: endedWait has stopped f.svc, which may refuse any later sign-in.
-				svc := auth.NewService(f.store, auth.Options{Hash: hashOfThePassword(t), Now: f.clock.Now})
+				svc := auth.NewService(f.store, auth.Options{Now: f.clock.Now})
 				if _, err := svc.Login(t.Context(), client, thePassword, previous.Token); err != nil {
 					t.Errorf("a sign-in with the writer free again failed: %v", err)
 				}

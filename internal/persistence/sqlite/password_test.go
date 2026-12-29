@@ -167,7 +167,7 @@ func TestSetPasswordReplacesAndEndsEverySession(t *testing.T) {
 				exec(t, db, stored)
 			}
 			for _, n := range []string{"a", "b"} {
-				if err := s.StartSession(t.Context(), newSession(n, time.Unix(1, 0)), nil); err != nil {
+				if err := sqlite.PlantSession(t.Context(), s, newSession(n, time.Unix(1, 0))); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -201,7 +201,7 @@ func TestAdoptPassword(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, db := passwordStore(t, c.stmts...)
-			if err := s.StartSession(t.Context(), newSession("a", time.Unix(1, 0)), nil); err != nil {
+			if err := sqlite.PlantSession(t.Context(), s, newSession("a", time.Unix(1, 0))); err != nil {
 				t.Fatal(err)
 			}
 			before := credentials(t, db)

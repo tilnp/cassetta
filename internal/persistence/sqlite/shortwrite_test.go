@@ -42,6 +42,7 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0)
+	h := newHash(t, "a password")
 	for name, c := range map[string]struct {
 		trigger string
 		write   func(ctx context.Context, s *sqlite.Store) error
@@ -62,7 +63,7 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 		"StartSession": {
 			"CREATE TRIGGER during AFTER INSERT ON sessions WHEN NEW.token_hash <> x'" + hex.EncodeToString(tokenHash("a")) + "'",
 			func(ctx context.Context, s *sqlite.Store) error {
-				return s.StartSession(ctx, newSession("b", now), tokenHash("a"))
+				return s.StartSession(ctx, newSession("b", now), tokenHash("a"), h)
 			},
 			"SELECT count(*) FROM sessions WHERE token_hash = x'" + hex.EncodeToString(tokenHash("b")) + "'",
 		},
@@ -89,7 +90,10 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 					t.Fatal(err)
 				}
 				s := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
-				if err := s.StartSession(t.Context(), newSession("a", now), nil); err != nil {
+				if _, err := s.SetPassword(t.Context(), h); err != nil {
+					t.Fatal(err)
+				}
+				if err := sqlite.PlantSession(t.Context(), s, newSession("a", now)); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := db.Write.ExecContext(t.Context(), c.trigger+callsBack); err != nil {

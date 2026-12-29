@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 
-// The e2e servers must not inherit the caller's Cassetta config: a CASSETTA_ADMIN_PASSWORD_HASH_FILE exported in the
+// The e2e servers must not inherit the caller's Cassetta config: a CASSETTA_LOG_LEVEL_FILE exported in the
 // shell (after sourcing .env) made `serve` refuse its config, and CASSETTA_TIMEZONE changed the zone the tests assert
 // against. Playwright starts each web server with `{ ...process.env, ...env }` (Node's spawn skips undefined values),
 // so the config is loaded in a child process with both set and that merge is checked. Loading the config must not
@@ -24,7 +24,7 @@ test("the e2e servers get only the config's own CASSETTA_ variables", () => {
     encoding: "utf8",
     env: {
       ...process.env,
-      CASSETTA_ADMIN_PASSWORD_HASH_FILE: "/nonexistent/hash",
+      CASSETTA_LOG_LEVEL_FILE: "/nonexistent/level",
       CASSETTA_TIMEZONE: "Pacific/Kiritimati",
       CASSETTA_DOCKER_URL: "http://127.0.0.1:1",
       E2E_DATA_DIR: "/nonexistent/data", // no temp directory, no picked ports

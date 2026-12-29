@@ -18,39 +18,33 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tilnp/cassetta/internal/domain/password"
 	domaintime "github.com/tilnp/cassetta/internal/domain/time"
 )
 
 // Variable names.
 const (
-	VarAdminPasswordHash = "CASSETTA_ADMIN_PASSWORD_HASH" //nolint:gosec // a variable name, not a credential
-	VarDataDir           = "CASSETTA_DATA_DIR"
-	VarListenAddr        = "CASSETTA_LISTEN_ADDR"
-	VarTimezone          = "CASSETTA_TIMEZONE"
-	VarTrustedProxies    = "CASSETTA_TRUSTED_PROXIES"
-	VarSecureCookies     = "CASSETTA_SECURE_COOKIES"
-	VarLogLevel          = "CASSETTA_LOG_LEVEL"
-	VarContact           = "CASSETTA_CONTACT"
+	VarDataDir        = "CASSETTA_DATA_DIR"
+	VarListenAddr     = "CASSETTA_LISTEN_ADDR"
+	VarTimezone       = "CASSETTA_TIMEZONE"
+	VarTrustedProxies = "CASSETTA_TRUSTED_PROXIES"
+	VarSecureCookies  = "CASSETTA_SECURE_COOKIES"
+	VarLogLevel       = "CASSETTA_LOG_LEVEL"
+	VarContact        = "CASSETTA_CONTACT"
 )
 
 // Vars lists every variable Load reads.
 var Vars = []string{
-	VarAdminPasswordHash, VarDataDir, VarListenAddr, VarTimezone, VarTrustedProxies, VarSecureCookies, VarLogLevel,
-	VarContact,
+	VarDataDir, VarListenAddr, VarTimezone, VarTrustedProxies, VarSecureCookies, VarLogLevel, VarContact,
 }
 
 // Config is the validated deployment configuration.
 type Config struct {
-	// AdminPasswordHash is the admin's argon2id hash (ADR-0015); nil when unset, which only LoadServe refuses. It
-	// never formats or logs itself.
-	AdminPasswordHash *password.Hash
-	DataDir           string         // absolute, cleaned
-	ListenAddr        string         // host:port
-	Timezone          *time.Location // initial timezone; the admin's choice in the DB wins later (ADR-0014)
-	TrustedProxies    []netip.Prefix // proxies whose X-Forwarded-For is trusted
-	SecureCookies     bool           // Secure cookies and HSTS
-	LogLevel          slog.Level
+	DataDir        string         // absolute, cleaned
+	ListenAddr     string         // host:port
+	Timezone       *time.Location // initial timezone; the admin's choice in the DB wins later (ADR-0014)
+	TrustedProxies []netip.Prefix // proxies whose X-Forwarded-For is trusted
+	SecureCookies  bool           // Secure cookies and HSTS
+	LogLevel       slog.Level
 	// Contact is the operator's email address or http(s) URL for ListenBrainz's User-Agent (ADR-0017); "" when
 	// unset. It is never logged.
 	Contact string
@@ -73,24 +67,17 @@ type VarError struct {
 
 func (e *VarError) Error() string { return e.Var + ": " + e.Rule }
 
-// Load reads and validates every variable that is set and returns all errors at once (joined). The commands that
-// don't serve (check, healthcheck) use it: they need no admin password.
-func Load(src Source) (Config, error) { return load(src, false) }
-
-// LoadServe is Load for serve, which also requires CASSETTA_ADMIN_PASSWORD_HASH: without it nobody could sign in.
-func LoadServe(src Source) (Config, error) { return load(src, true) }
-
-func load(src Source, serve bool) (Config, error) {
+// Load reads and validates every variable that is set and returns all errors at once (joined). None is required.
+func Load(src Source) (Config, error) {
 	l := loader{src: src}
 	c := Config{
-		AdminPasswordHash: l.adminPasswordHash(serve),
-		DataDir:           l.dataDir(),
-		ListenAddr:        l.listenAddr(),
-		Timezone:          l.timezone(),
-		TrustedProxies:    l.trustedProxies(),
-		SecureCookies:     l.secureCookies(),
-		LogLevel:          l.logLevel(),
-		Contact:           l.contact(),
+		DataDir:        l.dataDir(),
+		ListenAddr:     l.listenAddr(),
+		Timezone:       l.timezone(),
+		TrustedProxies: l.trustedProxies(),
+		SecureCookies:  l.secureCookies(),
+		LogLevel:       l.logLevel(),
+		Contact:        l.contact(),
 	}
 	if len(l.errs) > 0 {
 		return Config{}, errors.Join(l.errs...)
@@ -124,32 +111,6 @@ func (l *loader) get(name string) (value, from string, ok bool) {
 	default:
 		return v, name, v != ""
 	}
-}
-
-// hashHelp says how to make a hash and how to keep a deployment tool from expanding its '$' signs.
-const hashHelp = "generate it with `cassetta hash-password`; in Docker Compose write each $ as $$, " +
-	"or put it in a file named by " + VarAdminPasswordHash + "_FILE"
-
-func (l *loader) adminPasswordHash(required bool) *password.Hash {
-	before := len(l.errs)
-	v, from, ok := l.get(VarAdminPasswordHash)
-	if !ok {
-		if required && len(l.errs) == before { // unset, not unreadable or set twice (get reported those)
-			l.fail(from, "required: the argon2id hash of the admin password; "+hashHelp)
-		}
-		return nil
-	}
-	h, err := password.Parse(v)
-	if err != nil {
-		var pe *password.ParseError
-		reason := "not an argon2id hash"
-		if errors.As(err, &pe) {
-			reason = pe.Reason // fixed text, never the value
-		}
-		l.fail(from, "must be an argon2id hash ("+reason+"); "+hashHelp)
-		return nil
-	}
-	return &h
 }
 
 func (l *loader) dataDir() string {

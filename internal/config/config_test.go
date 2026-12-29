@@ -2,12 +2,12 @@ package config_test
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -338,102 +338,20 @@ func readRepoFile(t *testing.T, name string) string {
 	return string(b)
 }
 
-// testHash is a valid argon2id hash (cheapest accepted parameters) of testPassword.
-const (
-	testPassword = "correct horse battery staple"
-	testHash     = "$argon2id$v=19$m=19456,t=1,p=1$c29tZXNhbHRzb21lc2FsdA$1F7f/avlE9WK1V5wroSxctBH4y0DAXPGmaVXtxYaaQ4"
-)
-
-func TestAdminPasswordHash(t *testing.T) {
-	c, err := load(t, map[string]string{"CASSETTA_ADMIN_PASSWORD_HASH": testHash})
+// The admin's password is no setting (ADR-0015): only the start of a database from 0.6 looks at its old variable, and one that is set wrong
+// stops nothing else.
+func TestThePasswordVariableIsNoSetting(t *testing.T) {
+	want, err := load(t, nil)
 	if err != nil {
-		t.Fatalf("Load: %v", err)
+		t.Fatal(err)
 	}
-	if c.AdminPasswordHash == nil || !c.AdminPasswordHash.Verify(testPassword) {
-		t.Fatal("the configured hash doesn't verify its password")
-	}
-	if strings.Contains(fmt.Sprintf("%v %+v %#v", c, c, c), "c29tZXNhbHRzb21lc2FsdA") {
-		t.Fatal("formatting the Config shows the hash")
-	}
-}
-
-func TestAdminPasswordHashFromAFile(t *testing.T) {
-	e := env{
-		vars:  map[string]string{"CASSETTA_ADMIN_PASSWORD_HASH_FILE": "/run/secrets/admin"},
-		files: map[string]string{"/run/secrets/admin": testHash + "\n"},
-	}
-	c, err := config.LoadServe(e.source())
-	if err != nil {
-		t.Fatalf("LoadServe: %v", err)
-	}
-	if c.AdminPasswordHash == nil || !c.AdminPasswordHash.Verify(testPassword) {
-		t.Fatal("the hash from the file doesn't verify its password")
-	}
-}
-
-// A hash that isn't one names the variable and the reason, never the value. Compose's interpolation turns
-// "$argon2id$v=19$m=…" into "=19=…", so the message points at it.
-func TestInvalidAdminPasswordHash(t *testing.T) {
-	for name, value := range map[string]string{
-		"not a hash":        secret,
-		"bcrypt":            "$2b$12$" + secret,
-		"weak parameters":   strings.Replace(testHash, "m=19456", "m=1024", 1),
-		"compose mangled":   "=19=19456,t=1,p=1" + secret,
-		"trailing space":    testHash + " ",
-		"secret inside":     "$argon2id$v=19$m=19456,t=1,p=1$" + secret + "$" + secret,
-		"plain password":    testPassword,
-		"argon2i, not id":   strings.Replace(testHash, "argon2id", "argon2i", 1),
-		"version 16":        strings.Replace(testHash, "v=19", "v=16", 1),
-		"key not base64":    testHash + "!",
-		"from serve's view": strings.TrimPrefix(testHash, "$"),
-	} {
-		t.Run(name, func(t *testing.T) {
-			for _, loadFn := range []func(config.Source) (config.Config, error){config.Load, config.LoadServe} {
-				_, err := loadFn(env{vars: map[string]string{"CASSETTA_ADMIN_PASSWORD_HASH": value}}.source())
-				assertVarError(t, err, "CASSETTA_ADMIN_PASSWORD_HASH")
-				if strings.Contains(err.Error(), testPassword) || strings.Contains(err.Error(), "c29tZXNhbHRz") {
-					t.Fatalf("message %q leaks the value", err)
-				}
-				if !strings.Contains(err.Error(), "cassetta hash-password") || !strings.Contains(err.Error(), "$$") {
-					t.Errorf("message %q doesn't say how to make one or how to escape it", err)
-				}
-			}
-		})
-	}
-}
-
-// serve needs the hash; the other commands (check, healthcheck) don't.
-func TestLoadServeRequiresTheAdminPasswordHash(t *testing.T) {
-	if _, err := load(t, nil); err != nil {
-		t.Fatalf("Load without the hash: %v", err)
-	}
-	_, err := config.LoadServe(env{}.source())
-	assertVarError(t, err, "CASSETTA_ADMIN_PASSWORD_HASH")
-	if !strings.Contains(err.Error(), "required") || !strings.Contains(err.Error(), "cassetta hash-password") {
-		t.Fatalf("message %q, want it required and how to make one", err)
-	}
-	// All errors at once: an invalid variable and the missing hash.
-	_, err = config.LoadServe(env{vars: map[string]string{"CASSETTA_LOG_LEVEL": "x"}}.source())
-	assertVarError(t, err, "CASSETTA_LOG_LEVEL")
-	assertVarError(t, err, "CASSETTA_ADMIN_PASSWORD_HASH")
-}
-
-// An unreadable hash file, or the hash set both ways, is reported once, as that: not also as missing.
-func TestAdminHashFileErrorIsNotAlsoRequired(t *testing.T) {
 	for name, vars := range map[string]map[string]string{
-		"an unreadable file": {"CASSETTA_ADMIN_PASSWORD_HASH_FILE": "/run/secrets/missing"},
-		"set both ways": {
-			"CASSETTA_ADMIN_PASSWORD_HASH": "x", "CASSETTA_ADMIN_PASSWORD_HASH_FILE": "/run/secrets/admin",
-		},
+		"not a hash": {"CASSETTA_ADMIN_PASSWORD_HASH": secret},
+		"no file":    {"CASSETTA_ADMIN_PASSWORD_HASH_FILE": "/run/secrets/missing"},
+		"set 2 ways": {"CASSETTA_ADMIN_PASSWORD_HASH": secret, "CASSETTA_ADMIN_PASSWORD_HASH_FILE": "/x"},
 	} {
-		t.Run(name, func(t *testing.T) {
-			_, err := config.LoadServe(env{vars: vars}.source())
-			if err == nil {
-				t.Fatal("LoadServe succeeded")
-			}
-			if n := len(flatten(err)); n != 1 || strings.Contains(err.Error(), "required") {
-				t.Fatalf("%d errors %q, want only the file's", n, err)
-			}
-		})
+		if got, err := load(t, vars); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: Load = %+v, %v; want the defaults", name, got, err)
+		}
 	}
 }

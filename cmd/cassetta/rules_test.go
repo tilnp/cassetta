@@ -104,7 +104,7 @@ func localTS(t *testing.T, dir string) map[int64]int64 {
 func TestServeRebuildsStaleRulesBeforeReady(t *testing.T) {
 	setServeEnv(t)
 	dir := staleDataDir(t)
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	release, err := joblock.New(dir).TryAcquire()
 	if err != nil {
 		t.Fatal(err)
@@ -145,7 +145,7 @@ func TestServeRebuildsStaleRulesBeforeReady(t *testing.T) {
 func TestServeRebuildsOnlyOnce(t *testing.T) {
 	setServeEnv(t)
 	dir := staleDataDir(t)
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	addr, stderr, stop := startServe(t)
 	waitForLog(t, stderr, "timezone rules changed, local_ts rebuilt")
 	waitForReady(t, addr, stderr)
@@ -180,7 +180,7 @@ func TestServeRebuildsOnlyOnce(t *testing.T) {
 func TestServeStopsWhileTheRebuildWaits(t *testing.T) {
 	setServeEnv(t)
 	dir := staleDataDir(t)
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 	before := localTS(t, dir)
 	release, err := joblock.New(dir).TryAcquire()
 	if err != nil {

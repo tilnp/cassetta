@@ -62,7 +62,7 @@ func storedTitle(t *testing.T, dir string) (title string, queued int) {
 func TestServeRecountsLeftoverNames(t *testing.T) {
 	setServeEnv(t)
 	dir := interruptedDataDir(t)
-	t.Setenv("CASSETTA_DATA_DIR", dir)
+	useDataDir(t, dir)
 
 	release, err := joblock.New(dir).TryAcquire()
 	if err != nil {

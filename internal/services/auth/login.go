@@ -8,6 +8,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/password"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
 
@@ -26,8 +27,8 @@ var errLoginFailed = fmt.Errorf("auth: login failed: %w", errs.ErrUnauthorized)
 // password, previous the session token the request came with ("" for none). In order: a client that must wait gets
 // a *errs.RateLimitedError and no password is checked; at most 2 verifications run at once (a login that waits more
 // than 10 s for a slot, or until the server is told to stop, gets errs.ErrUnavailable); a wrong, empty or over-long
-// password, one that can't be normalized (password.Normalize), or an unusable stored hash, is errLoginFailed. A success
-// clears the client's count and replaces the session of previous with a new one in one transaction (see startSession, also
+// password, one that can't be normalized (password.Normalize), one replaced before the session is stored, or no usable stored hash,
+// is errLoginFailed. A success clears the client's count and replaces the session of previous with a new one in one transaction (see startSession, also
 // for its errs.ErrUnavailable), then deletes the expired sessions, whose failure is only logged. Log lines never hold the
 // password, a token or the client.
 func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issued, error) {
@@ -35,7 +36,7 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 		s.log.WarnContext(ctx, "login rate limited", "retryAfterSeconds", int(wait.Round(time.Second)/time.Second))
 		return Issued{}, &errs.RateLimitedError{RetryAfter: wait}
 	}
-	ok, err := s.check(ctx, pw)
+	h, ok, err := s.check(ctx, pw)
 	if err != nil {
 		return Issued{}, err
 	}
@@ -43,8 +44,12 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 		s.log.WarnContext(ctx, "login failed")
 		return Issued{}, errLoginFailed
 	}
-	s.backoff.Succeed(client)
-	is, err := s.startSession(ctx, previous)
+	is, err := s.startSession(ctx, previous, h)
+	if errors.Is(err, persistence.ErrPasswordChanged) {
+		s.log.WarnContext(ctx, "login failed: the password was changed meanwhile")
+		return Issued{}, errLoginFailed
+	}
+	s.backoff.Succeed(client) // also when no session could be stored: the password was right
 	if err != nil {
 		return Issued{}, err
 	}
@@ -53,37 +58,49 @@ func (s *Service) Login(ctx context.Context, client, pw, previous string) (Issue
 	return is, nil
 }
 
-// check verifies pw against the admin's hash in a verification slot. A password that is empty, longer than
-// password.MaxChars characters once normalized (NFC, ADR-0015), or that can't be normalized is refused without
-// spending one; a hash from another tool may be shorter than password.MinChars, so that isn't checked here.
-func (s *Service) check(ctx context.Context, pw string) (bool, error) {
+// check verifies pw against the stored hash in a verification slot, and returns that hash if it is right. A password that is empty,
+// longer than password.MaxChars characters once normalized (NFC, ADR-0015), or that can't be normalized is refused without
+// spending one; an older hash may be of a password shorter than password.MinChars, so that isn't checked here.
+func (s *Service) check(ctx context.Context, pw string) (password.Hash, bool, error) {
 	if pw == "" || len(pw) > password.MaxBytes {
-		return false, nil
+		return password.Hash{}, false, nil
 	}
 	if n, err := password.Chars(pw); err != nil || n > password.MaxChars {
-		return false, nil
+		return password.Hash{}, false, nil
 	}
-	if !s.hashOK {
-		s.log.ErrorContext(ctx, "no usable admin password hash is configured: every login fails")
-		return false, nil
+	h, err := s.passwordAndSlot(ctx)
+	switch {
+	case errors.Is(err, errs.ErrNotFound): // a new installation, until its password is set
+		return password.Hash{}, false, nil
+	case errors.Is(err, persistence.ErrPasswordDamaged):
+		s.log.ErrorContext(ctx, "the stored admin password hash is damaged: every login fails until `cassetta set-password` stores a new one")
+		return password.Hash{}, false, nil
+	case err != nil:
+		return password.Hash{}, false, err
 	}
-	err := boundwait.Do(ctx, s.stopping, s.verifyWait, func(ctx context.Context) error {
+	defer func() { <-s.slots }()
+	return h, s.verify(h, pw), nil
+}
+
+// passwordAndSlot reads the stored hash and takes a verification slot, which the caller gives back, both within verifyWait. With an error
+// it holds no slot.
+func (s *Service) passwordAndSlot(ctx context.Context) (h password.Hash, err error) {
+	err = boundwait.Do(ctx, s.stopping, s.verifyWait, func(ctx context.Context) (err error) {
+		if h, err = s.store.Password(ctx); err != nil {
+			return fmt.Errorf("auth: read the password: %w", err)
+		}
 		select {
 		case s.slots <- struct{}{}:
 			return nil
 		case <-ctx.Done():
-			return ctx.Err()
+			return fmt.Errorf("auth: wait for a verification slot: %w", ctx.Err())
 		}
 	})
 	switch {
 	case errors.Is(err, boundwait.ErrStopping):
 		s.log.InfoContext(ctx, "login refused: the server is stopping")
 	case errors.Is(err, boundwait.ErrLimit):
-		s.log.WarnContext(ctx, "login refused: every password verification slot is busy")
+		s.log.WarnContext(ctx, "login refused: the server is too busy to verify a password")
 	}
-	if err != nil {
-		return false, fmt.Errorf("auth: wait for a verification slot: %w", err)
-	}
-	defer func() { <-s.slots }()
-	return s.verify(pw), nil
+	return h, err
 }

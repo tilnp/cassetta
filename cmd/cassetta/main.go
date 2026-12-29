@@ -108,7 +108,7 @@ var extraCommands = map[string]func(args []string, stdout, stderr io.Writer) int
 
 // serve runs the server until SIGTERM or SIGINT, then shuts down gracefully (exit 0), also while it still starts.
 func serve(stderr io.Writer) int {
-	cfg, err := config.LoadServe(config.OSSource())
+	cfg, err := config.Load(config.OSSource())
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "cassetta: invalid configuration:\n%v\n", err)
 		return 1
@@ -129,8 +129,18 @@ func serve(stderr io.Writer) int {
 	defer func() { _ = db.Close() }()
 	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
 
-	// Before the first request: a changed admin password hash ends every session (ADR-0015 amendment).
-	authSvc := auth.NewService(store, auth.Options{Hash: *cfg.AdminPasswordHash, Logger: logger, Stopping: ctx})
+	// Before the first request: an installation that isn't new has a password, or doesn't start, and the sessions of another one end.
+	needed, err := ensurePassword(ctx, store, readOldVariable(), logger)
+	if errors.As(err, new(refusal)) {
+		return startupFailed(ctx, logger, "refusing to start without an admin password", err)
+	}
+	if err != nil {
+		return startupFailed(ctx, logger, "database unavailable", err)
+	}
+	if needed {
+		logger.Warn("no admin password is set yet: store one with `cassetta set-password`, in Docker with `docker exec -it cassetta /cassetta set-password`")
+	}
+	authSvc := auth.NewService(store, auth.Options{Logger: logger, Stopping: ctx})
 	if err := authSvc.EnsureCredential(ctx); err != nil {
 		return startupFailed(ctx, logger, "database unavailable", err)
 	}

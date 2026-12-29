@@ -17,6 +17,7 @@ import (
 
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/domain/password"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/auth"
@@ -38,6 +39,7 @@ type store struct {
 	*sqlite.Store
 	lookups      atomic.Int64
 	touchErr     error
+	passwordErr  error
 	lookupErr    error
 	deleteBlocks bool // also of the expired ones
 }
@@ -68,6 +70,13 @@ func (s *store) SessionByHash(ctx context.Context, h []byte) (persistence.Sessio
 		return persistence.Session{}, s.lookupErr
 	}
 	return s.Store.SessionByHash(ctx, h)
+}
+
+func (s *store) Password(ctx context.Context) (password.Hash, error) {
+	if s.passwordErr != nil {
+		return password.Hash{}, s.passwordErr
+	}
+	return s.Store.Password(ctx)
 }
 
 func (s *store) TouchSession(ctx context.Context, h []byte, at time.Time) error {
@@ -101,7 +110,16 @@ type fixture struct {
 
 var t0 = time.Unix(1_800_000_000, 0)
 
+// newFixture is an installation whose password is thePassword.
 func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := newEmptyFixture(t)
+	f.setPassword(t, hashOfThePassword(t))
+	return f
+}
+
+// newEmptyFixture is a new installation.
+func newEmptyFixture(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
 	db, err := sqlite.Open(t.Context(), filepath.Join(dir, "cassetta.db"))
@@ -121,6 +139,14 @@ func newFixture(t *testing.T) *fixture {
 		Logger: slog.New(slog.NewJSONHandler(f.log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	return f
+}
+
+// setPassword stores h as `cassetta set-password` does, which ends every session.
+func (f *fixture) setPassword(t *testing.T, h password.Hash) {
+	t.Helper()
+	if _, err := f.store.SetPassword(t.Context(), h); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (f *fixture) start(t *testing.T) auth.Issued {

@@ -48,3 +48,8 @@ func SetMaxPages(ctx context.Context, f persistence.FreshDatabase, n int) error 
 
 // MakePrivateWith is MakePrivate on a file system whose chmod is the given one.
 var MakePrivateWith = makePrivate
+
+// PlantSession stores a session whatever the password is, also without one.
+func PlantSession(ctx context.Context, s *Store, se persistence.Session) error {
+	return s.finish(ctx, func(ctx context.Context, t *Tx) error { return createSession(ctx, t, se) })
+}

@@ -16,11 +16,14 @@ import (
 	"time"
 )
 
-// fakeDocker answers the docker commands scripts/docker-test.sh runs. FAKE_DOCKER=hang: a container started without
-// the admin's password hash never exits (the regression the check is for); exit0: it exits, but with 0; cpfail: docker
-// cp fails; nonotices, oldlicense: the image lacks THIRD_PARTY_NOTICES, or holds another LICENSE; else it exits 1 and names the variable. The run with the hash (-e) fails, which ends the script after the
-// refusal check; unhealthy: it starts, but its health check fails. FAKE_DOCKER_STATE holds a file per container and per anonymous volume (the image declares one, which
-// only docker rm -v removes with its container). FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
+// fakeDocker answers the docker commands scripts/docker-test.sh runs. FAKE_DOCKER=hang: a container of the image on a volume of 0.6.0
+// without a password never exits (the regression the check is for); exit0: it exits, but with 0; norefusal: it doesn't say what to
+// do; else it exits 1 and does. cpfail: docker cp fails; nonotices, oldlicense: the image lacks THIRD_PARTY_NOTICES, or holds another
+// LICENSE; unhealthy: a container's health check fails; nowarning: the image says nothing about the variable. With the fake curl,
+// lostsession: the image doesn't know the session of 0.6.0; lostpassword: nor its password; badpassword: nor that of set-password. The
+// container on an empty volume (--mount) doesn't start, which ends the script after these checks. FAKE_DOCKER_STATE holds a file per
+// container and per volume: an anonymous one (the image declares one, which only docker rm -v removes with its container) or one with a
+// name, which docker volume rm removes. FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
 // FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there. FAKE_DOCKER_LOG gets each build and pull;
 // nopull: a pull fails; absent: the image isn't there before it is pulled. The machine is an amd64 one, and so are the image and
 // its binary, version 1.2.3; otherarch: the image is arm64; otherbinary: its binary is; otherversion: its label says 1.2.4;
@@ -28,14 +31,29 @@ import (
 const fakeDocker = `#!/usr/bin/env bash
 args=" $* "
 container() { # the container of create and run: --name, else cid
-  local name=cid prev=""
-  for a in "$@"; do [ "$prev" = --name ] && name=$a; prev=$a; done
-  : > "$FAKE_DOCKER_STATE/$name"; : > "$FAKE_DOCKER_STATE/$name.volume"
+  local name=cid prev="" volume="" kind=""
+  for a in "$@"; do
+    [ "$prev" = --name ] && name=$a
+    [ "$prev" = -v ] && volume=${a%%:*}.named
+    prev=$a
+  done
+  : > "$FAKE_DOCKER_STATE/$name"; : > "$FAKE_DOCKER_STATE/${volume:-$name.volume}"
+  # What the container is: 0.6.0, the image with the variable, or without it on a volume with a stored password or with none.
+  case "$args" in
+    *"$old"*) kind=old ;;
+    *" -e "*) kind=upgraded; : > "$FAKE_DOCKER_STATE/$volume.password" ;;
+    *) if [ -e "$FAKE_DOCKER_STATE/$volume.password" ]; then kind=set; else kind=refused; fi ;;
+  esac
+  echo "$kind" > "$FAKE_DOCKER_STATE/$name"
 }
+old=@sha256:6f03f3271f1d
+kind() { cat "$FAKE_DOCKER_STATE/$1"; }
 case "$1" in
   build | pull)
     echo "$1 ${@: -1}" >> "${FAKE_DOCKER_LOG:-/dev/null}"
     if [ "$1 $FAKE_DOCKER" = "pull nopull" ]; then echo "fake docker: pull failed" >&2; exit 1; fi ;;
+  volume) for a in "${@:4}"; do rm -f "$FAKE_DOCKER_STATE/$a.named" "$FAKE_DOCKER_STATE/$a.named.password"; done ;;
+  port) echo "127.0.0.1:${@: -2:1}" ;; # the fake curl reads the container from it
   rm)
     if [ -n "${FAKE_DOCKER_SLOW_RM:-}" ] && [[ "$args" == *-refusal* ]]; then "$FAKE_DOCKER_SLOW_RM" || exit; fi
     for a in "$@"; do
@@ -64,24 +82,43 @@ case "$1" in
     else echo '{"Test":["CMD","/cassetta","healthcheck"]}'; fi ;;
   run)
     if [[ "$args" == *" version " ]]; then echo "cassetta 1.2.3"; exit; fi
-    if [[ "$args" == *" -e "* && "$FAKE_DOCKER" != unhealthy ]]; then echo "fake docker: no healthy run" >&2; exit 1; fi
+    if [[ "$args" == *" hash-password " ]]; then echo '$argon2id$'; exit; fi
+    if [[ "$args" == *" set-password " ]]; then : > "$FAKE_DOCKER_STATE/$(sed 's/.* -v \([^:]*\):.*/\1/' <<<"$args").named.password"; exit; fi
+    if [[ "$args" == *" --mount "* ]]; then echo "fake docker: no more runs" >&2; exit 1; fi
     if [[ "$args" != *" -d "* ]]; then # in the foreground
       [ "$FAKE_DOCKER" = hang ] && exec sleep 600
-      echo "CASSETTA_ADMIN_PASSWORD_HASH is required" >&2; exit 1
+      exit 1
     fi
     container "$@"
     if [ -n "${FAKE_DOCKER_LONG_RUN:-}" ]; then exec "$FAKE_DOCKER_LONG_RUN"; fi
     echo id ;;
   inspect)
     case "$args" in
-      *State.Health.Status*) echo unhealthy ;;
-      *State.Running*) if [ "$FAKE_DOCKER" = hang ]; then echo true; else echo false; fi ;;
+      *State.Health.Status*) if [ "$FAKE_DOCKER" = unhealthy ]; then echo unhealthy; else echo healthy; fi ;;
+      *State.Running*) if [[ "$FAKE_DOCKER" = hang || "$(kind "${@: -1}")" != refused ]]; then echo true; else echo false; fi ;;
       *State.ExitCode*) if [ "$FAKE_DOCKER" = exit0 ]; then echo 0; else echo 1; fi ;;
       *) exit 1 ;;
     esac ;;
-  logs) echo "CASSETTA_ADMIN_PASSWORD_HASH is required" >&2 ;;
+  logs)
+    case "$(kind "$2") $FAKE_DOCKER" in
+      refused*) [ "$FAKE_DOCKER" = norefusal ] || echo "store one with docker run --rm -it -v cassetta-data:/data <image> set-password" >&2 ;;
+      "upgraded nowarning") ;;
+      upgraded*) echo "CASSETTA_ADMIN_PASSWORD_HASH isn't used any more: remove it" >&2 ;;
+    esac ;;
   *) exit 1 ;;
 esac
+`
+
+// fakeCurl answers a sign-in with a session, and a question for the session with the admin's, of a container of fakeDocker.
+const fakeCurl = `#!/usr/bin/env bash
+address=${@: -1} container=${address#http://127.0.0.1:} container=${container%%/*}
+kind=$(cat "$FAKE_DOCKER_STATE/$container")
+if [[ " $* " == *" --data "* ]]; then
+  case "$FAKE_DOCKER $kind $container" in
+    "lostpassword set "*-upgrade | "badpassword set "*-refusal) printf 'HTTP/1.1 401 Unauthorized\r\n\r\n' ;;
+    *) printf 'HTTP/1.1 200 OK\r\nSet-Cookie: session=x; Path=/\r\n\r\n{"role":"admin"}' ;;
+  esac
+elif [[ "$FAKE_DOCKER" = lostsession || " $* " != *" Cookie: session=x "* ]]; then echo '{"role":"guest"}'; else echo '{"role":"admin"}'; fi
 `
 
 // TestMain: the fake docker runs this binary as longRun, then as slowRM.
@@ -158,6 +195,7 @@ func dockerTest(ctx context.Context, t *testing.T, mode string, env ...string) (
 	}
 	for name, body := range map[string]string{
 		"docker": fakeDocker,
+		"curl":   fakeCurl,
 		"go": "#!/usr/bin/env bash\narch=amd64; [ \"$FAKE_DOCKER\" = otherbinary ] && arch=arm64\n" +
 			"go=1.27.9; [ \"$FAKE_DOCKER\" = othergo ] && go=1.27.0\n" +
 			"printf 'bin/cassetta-docker-test: go%s\\n' \"$go\"\n" +
@@ -178,16 +216,16 @@ func dockerTest(ctx context.Context, t *testing.T, mode string, env ...string) (
 	return cmd, state
 }
 
-// TestDockerTestScript: scripts/docker-test.sh checks that `serve` refuses to start without
-// CASSETTA_ADMIN_PASSWORD_HASH (ADR-0015, ADR-0024). On that very regression the server serves forever: the check
+// TestDockerTestScript: scripts/docker-test.sh checks the upgrade from 0.6.0, and that `serve` refuses to start without a password on a
+// volume that isn't new (ADR-0015). On that very regression the server serves forever: the check
 // fails within its timeout (DOCKER_TEST_REFUSAL_TIMEOUT seconds) instead of hanging. However the script ends, it leaves
 // no container and no volume behind.
 func TestDockerTestScript(t *testing.T) {
 	for _, c := range []struct {
 		mode, want string
 	}{
-		{"hang", "docker-test: FAIL: the server started without CASSETTA_ADMIN_PASSWORD_HASH (still running after 2 s)"},
-		{"exit0", "docker-test: FAIL: the server started without CASSETTA_ADMIN_PASSWORD_HASH (exit code 0)"},
+		{"hang", "docker-test: FAIL: the server started without a password on a volume of 0.6.0 (still running after 2 s)"},
+		{"exit0", "docker-test: FAIL: the server started without a password on a volume of 0.6.0 (exit code 0)"},
 		{"cpfail", "fake docker: cp failed"},
 		{"nonotices", "docker-test: FAIL: the image has no /licenses/THIRD_PARTY_NOTICES"},
 		{"oldlicense", "docker-test: FAIL: the image's /licenses/LICENSE isn't the repository's"},
@@ -196,7 +234,13 @@ func TestDockerTestScript(t *testing.T) {
 		{"othergo", "docker-test: FAIL: the binary is built with go1.27.0, go.mod says go1.27.9"},
 		{"otherversion", "docker-test: FAIL: the label says version 1.2.4, the binary \"cassetta 1.2.3\""},
 		{"refuse", "docker-test: ok: version 1.2.3, for amd64"},
-		{"refuse", "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"},
+		{"refuse", "docker-test: ok: upgrades from 0.6.0, with its password and sessions"},
+		{"refuse", "docker-test: ok: refuses to start without a password, until set-password stores one"},
+		{"norefusal", "docker-test: FAIL: the refusal doesn't say how to set a password: "},
+		{"lostsession", "docker-test: FAIL: the upgrade ended the session of 0.6.0: {\"role\":\"guest\"}"},
+		{"nowarning", "docker-test: FAIL: 0 warnings about CASSETTA_ADMIN_PASSWORD_HASH after the upgrade, want 1"},
+		{"lostpassword", "docker-test: FAIL: the password of 0.6.0 doesn't sign in after the upgrade"},
+		{"badpassword", "docker-test: FAIL: the password of set-password doesn't sign in"},
 		{"unhealthy", "docker-test: FAIL: the container is unhealthy"},
 	} {
 		t.Run(c.mode, func(t *testing.T) {
@@ -222,13 +266,14 @@ func TestDockerTestScript(t *testing.T) {
 // TestDockerTestImage: DOCKER_TEST_IMAGE is tested instead of a new build. A digest is what a registry holds, so it is pulled;
 // a tag only if it isn't here, or an image built on this machine couldn't be tested. A failed pull fails.
 func TestDockerTestImage(t *testing.T) {
-	const passed = "docker-test: ok: refuses to start without CASSETTA_ADMIN_PASSWORD_HASH"
+	const passed = "docker-test: ok: refuses to start without a password, until set-password stores one"
+	const pullsOld = "pull ghcr.io/tilnp/cassetta@sha256:6f03f3271f1d54ad51b2336ed144de5d863b41a535484d9958dada33eea92a34\n"
 	digest := "ghcr.io/tilnp/cassetta@sha256:" + strings.Repeat("0a", 32)
 	for name, c := range map[string]struct{ mode, image, ran, want string }{
-		"not set":          {"refuse", "", "build .\n", passed},
-		"a digest":         {"refuse", digest, "pull " + digest + "\n", passed},
-		"a tag here":       {"refuse", "cassetta:dev", "", passed},
-		"a tag not here":   {"absent", "cassetta:dev", "pull cassetta:dev\n", passed},
+		"not set":          {"refuse", "", "build .\n" + pullsOld, passed},
+		"a digest":         {"refuse", digest, "pull " + digest + "\n" + pullsOld, passed},
+		"a tag here":       {"refuse", "cassetta:dev", pullsOld, passed},
+		"a tag not here":   {"absent", "cassetta:dev", "pull cassetta:dev\n" + pullsOld, passed},
 		"pull fails":       {"nopull", digest, "pull " + digest + "\n", "fake docker: pull failed"},
 		"looks like flags": {"refuse", "--all-tags", "", "docker-test: FAIL: DOCKER_TEST_IMAGE isn't an image: --all-tags"},
 	} {
@@ -303,7 +348,7 @@ func TestDockerTestCleansUpAfterASignal(t *testing.T) {
 			cmd.Stdout, cmd.Stderr = &out, &out
 			startWithSignals(t, cmd)
 			waitFor(t, running)
-			if _, err := os.Stat(filepath.Join(state, "cassetta-docker-test-"+strconv.Itoa(cmd.Process.Pid)+"-refusal.volume")); err != nil {
+			if _, err := os.Stat(filepath.Join(state, "cassetta-docker-test-"+strconv.Itoa(cmd.Process.Pid)+"-upgrade.named")); err != nil {
 				t.Error(err)
 			}
 			for i, sig := range []syscall.Signal{c.first, c.second} {
