@@ -214,8 +214,8 @@ func TestAFailedLoginKeepsThePreviousSession(t *testing.T) {
 				t.Error("the failed sign-in ended the previous session")
 			}
 			f.exec(t, "DROP TRIGGER refuse")
-			if n, err := f.store.DeleteAllSessions(t.Context()); err != nil || n != 1 {
-				t.Errorf("%d sessions are left (%v), want only the previous one", n, err)
+			if n := f.sessions(t); n != 1 {
+				t.Errorf("%d sessions are left, want only the previous one", n)
 			}
 		})
 	}

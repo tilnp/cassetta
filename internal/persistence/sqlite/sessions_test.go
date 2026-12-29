@@ -3,6 +3,7 @@ package sqlite_test
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -191,22 +192,6 @@ func TestStartSessionOnlyForTheStoredPassword(t *testing.T) {
 	}
 }
 
-func TestDeleteAllSessions(t *testing.T) {
-	s := migratedStore(t)
-	now := time.Unix(1_700_000_000, 0)
-	for _, n := range []string{"a", "b", "c"} {
-		if err := sqlite.PlantSession(t.Context(), s, newSession(n, now)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if n, err := s.DeleteAllSessions(t.Context()); err != nil || n != 3 {
-		t.Fatalf("DeleteAllSessions = %d, %v; want 3", n, err)
-	}
-	if sessionExists(t, s, "a") {
-		t.Fatal("a session survived")
-	}
-}
-
 // ADR-0013: sessions change no statistic, so none of their writes bumps db_generation (the promise of the M3
 // generation test).
 func TestSessionWritesDontBumpTheGeneration(t *testing.T) {
@@ -224,7 +209,16 @@ func TestSessionWritesDontBumpTheGeneration(t *testing.T) {
 		func() error {
 			return s.DeleteExpiredSessions(t.Context(), now.Add(time.Hour), now)
 		},
-		func() error { _, err := s.DeleteAllSessions(t.Context()); return err },
+		func() error {
+			if err := s.SetSetting(t.Context(), persistence.SettingAdminCredential, json.RawMessage(`"another"`)); err != nil {
+				return err
+			}
+			_, changed, err := s.EndSessionsOfAnotherPassword(t.Context())
+			if err == nil && !changed {
+				err = errors.New("nothing was written")
+			}
+			return err
+		},
 	}
 	for i, step := range steps {
 		if err := step(); err != nil {

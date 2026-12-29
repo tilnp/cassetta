@@ -111,6 +111,7 @@ func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return 
 type fixture struct {
 	svc   *auth.Service
 	store *store
+	db    *sqlite.DB
 	clock *clock
 	dir   string
 	log   *syncBuffer
@@ -139,7 +140,7 @@ func newEmptyFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f := &fixture{
-		store: &store{Store: sqlite.NewStore(db, sqlite.EmbeddedMigrations())},
+		store: &store{Store: sqlite.NewStore(db, sqlite.EmbeddedMigrations())}, db: db,
 		clock: &clock{now: t0}, dir: dir, log: &syncBuffer{},
 	}
 	f.svc = auth.NewService(f.store, auth.Options{
@@ -155,6 +156,15 @@ func (f *fixture) setPassword(t *testing.T, h password.Hash) {
 	if _, err := f.store.SetPassword(t.Context(), h); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// sessions counts the stored sessions.
+func (f *fixture) sessions(t *testing.T) (n int) {
+	t.Helper()
+	if err := f.db.Read.QueryRowContext(t.Context(), "SELECT count(*) FROM sessions").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func (f *fixture) start(t *testing.T) auth.Issued {

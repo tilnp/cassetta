@@ -34,6 +34,4 @@ type SessionStore interface {
 	// DeleteExpiredSessions deletes every session whose expiry is at or before now or that was last seen at or before
 	// idleCutoff.
 	DeleteExpiredSessions(ctx context.Context, now, idleCutoff time.Time) error
-	// DeleteAllSessions deletes every session and returns how many.
-	DeleteAllSessions(ctx context.Context) (int64, error)
 }

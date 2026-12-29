@@ -26,4 +26,7 @@ type PasswordStore interface {
 	// AdoptPassword stores h, the hash the sessions belong to already, and keeps them. errs.ErrConflict, and nothing is stored, when h isn't
 	// the one the stored fingerprint was made from, or when a hash is stored, a damaged one included.
 	AdoptPassword(ctx context.Context, h password.Hash) error
+	// EndSessionsOfAnotherPassword deletes every session and stores the fingerprint of the stored password, when the stored fingerprint is
+	// another one's or missing. It reports whether it was, and how many sessions ended. Without a password it does nothing.
+	EndSessionsOfAnotherPassword(ctx context.Context) (ended int64, changed bool, err error)
 }
