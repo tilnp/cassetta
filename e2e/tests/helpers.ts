@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Page, type Route } from "@playwright/test";
 
-import { adminPassword } from "../playwright.config";
+import { adminPassword, logOf } from "../playwright.config";
 
 export const csrf = { "X-Cassetta-CSRF": "1" };
 
@@ -13,6 +14,14 @@ export function setPassword(dir: string): void {
     input: `${adminPassword}\n`,
     env: { CASSETTA_DATA_DIR: dir },
   });
+}
+
+// setupCode is the code in the log of the server on dir, the last one if there are several.
+export function setupCode(dir: string): string {
+  const codes = [...readFileSync(logOf(dir), "utf8").matchAll(/"setupCode":"([^"]+)"/g)];
+  const code = codes.at(-1)?.[1];
+  if (code === undefined) throw new Error("no setup code in the log");
+  return code;
 }
 
 // signIn starts an admin session in the page's browser context (page.request shares its cookies).
@@ -112,7 +121,8 @@ export async function expectAccessible(page: Page): Promise<void> {
       ),
     ).toEqual([]);
   }
-  await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+  await page.emulateMedia({ colorScheme: null }); // at once too: a second run may follow right away
+  await page.emulateMedia({ reducedMotion: null });
 }
 
 // settled waits until the page has been laid out for a new width: measured, rendered and painted.

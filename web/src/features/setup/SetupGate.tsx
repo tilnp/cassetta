@@ -9,14 +9,14 @@ import { useSetupStatus } from "../../api/setup";
 const OPEN = new Set(["/setup", "/login", "/settings"]);
 const open = (path: string) => OPEN.has(path) || path.startsWith("/settings/");
 
-// SetupGate sends the admin to /setup until first-run setup is done (ADR-0015), except from the pages above; guests
-// see the app as it is.
+// SetupGate leads everyone through the first-run setup until it is done (ADR-0015): to /setup from every page while no password is set, and
+// after that, from all but the pages above, the admin to /setup and a guest to the sign-in, which goes on there.
 export function SetupGate({ children }: { children: ReactNode }) {
-  const session = useSession();
-  const admin = session.data?.role === "admin";
-  const setup = useSetupStatus(admin);
+  const role = useSession().data?.role;
+  const setup = useSetupStatus().data;
   const { pathname } = useLocation();
-  if (admin && setup.data?.complete === false && !open(pathname))
-    return <Navigate to="/setup" replace />;
+  if (setup?.passwordNeeded && pathname !== "/setup") return <Navigate to="/setup" replace />;
+  if (setup && !setup.complete && !setup.passwordNeeded && role && !open(pathname))
+    return <Navigate to={role === "admin" ? "/setup" : "/login"} replace />;
   return <>{children}</>;
 }

@@ -12,7 +12,7 @@ import { HomePage } from "./features/home/HomePage";
 import { RewindLanding, RewindPage } from "./features/rewind/RewindPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { SetupGate } from "./features/setup/SetupGate";
-import { SetupPage } from "./features/setup/SetupPage";
+import { SetupRoute } from "./features/setup/SetupRoute";
 
 // The import is Settings › Data (owner, PR #11; its own page since 2026-12-15); /import stays as an alias, keeping its
 // ?job=.
@@ -42,14 +42,7 @@ export function AppRoutes() {
         <Route path="rewind" element={<RewindLanding />} />
         <Route path="rewind/:period" element={<RewindPage />} />
         <Route path="login" element={<LoginPage />} />
-        <Route
-          path="setup"
-          element={
-            <RequireAdmin>
-              <SetupPage />
-            </RequireAdmin>
-          }
-        />
+        <Route path="setup" element={<SetupRoute />} />
         <Route
           path="import"
           element={
