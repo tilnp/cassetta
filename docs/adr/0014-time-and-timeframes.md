@@ -8,7 +8,8 @@
   [Amendment](#amendment-2026-12-15-rolling-windows-average-and-the-last-24-hours-on-a-dst-night)) and 2026-12-23 (see
   [Amendment](#amendment-2026-12-23-the-lint-and-the-hosts-zone)) and 2026-12-25 (see
   [Amendment](#amendment-2026-12-25-rewinds-periods)) and 2026-12-29 (see
-  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests))
+  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests) and
+  [Amendment](#amendment-2026-12-29-the-same-timezone-again))
 - **Date:** 2026-12-04
 
 ## Context
@@ -200,3 +201,13 @@ a guest any year or month, however far back, also where Rewind was limited to a 
 - **The custom range stays as it is,** off by default: a guest's range is whole calendar months, however far back. So where it is on, a guest can still ask for any past month or year.
   Rewind's limits don't apply to it; its hint and `SECURITY.md` say so.
 - **Covers** follow (ADR-0022): where only calendar periods were open to guests, they get none any more. No page showed them any.
+
+## Amendment (2026-12-29): the same timezone again
+
+[#42](https://github.com/tilnp/cassetta/issues/42). Setting the zone that is already set rebuilt every `local_ts` and raised `db_generation`, so every cached statistic was computed
+again although nothing had changed.
+
+- **Setting the same zone changes nothing** while the stored `timezone_rules` are the `Same` as the binary's: no rebuild, no `db_generation`, and nothing that follows a change (`ANALYZE`,
+  covers, the plan of the scheduled syncs, the warm-up). It is the same check as at a start, made in the write transaction under the job lock.
+- **It still rebuilds** while the stored rules are missing or others. So setting the zone again stays a way to repair it.
+- **The API answers as before:** 202, then `ok`. The settings page says "Timezone set to …", which is true either way.

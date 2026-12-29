@@ -597,6 +597,8 @@ The eight states (ADR-0005) keep their behaviour; the look:
     to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
     admin lands on Sign in, which would bring them back to Account).
+  - **A form follows what is stored:** it shows a change from another tab or device as soon as the page has read the settings again, and keeps only the choices not saved yet, each
+    on its own (`useChoices.ts`). "… saved." goes away with the next choice. A timezone stays chosen while its rebuild runs and after one that failed.
   - **Guest access** has three groups and one Save (owner, review of PR #12; Rewind's from M10, ADR-0034):
     - **Overview periods**, one checkbox each: Day, Week, Month, Year (the rolling last 24 hours, 7, 30 and 365 days, so named), All time, Custom range
       (its hint: a guest's covers whole calendar months, however far back, and Rewind's limits don't apply to it). Day and Week say "Reveals daily listening habits." Below, one line
