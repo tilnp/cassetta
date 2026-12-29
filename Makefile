@@ -168,6 +168,9 @@ SHARD :=
 SHARD_ARG = $(if $(SHARD), --shard=$(SHARD))
 
 # Not in `make check` (owner, 2026-12-23), but before every PR. The install does nothing once the browser is there.
+# One browser after the other, also with make -j: each run empties e2e/test-results first. (make before 4.4 then runs everything
+# one by one.)
+.NOTPARALLEL: e2e-browsers
 e2e-browsers: e2e-firefox e2e-webkit ## The same tests in Firefox and in WebKit: before opening every PR
 
 e2e-firefox: e2e-bin $(E2E_DEPS) ## The same tests in Firefox; SHARD=1/2: only the first half

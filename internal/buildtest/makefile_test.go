@@ -360,6 +360,36 @@ func TestE2EBrowsers(t *testing.T) {
 	}
 }
 
+// TestE2EBrowsersOneAfterTheOther: also with make -j (or a MAKEFLAGS=-j exported), Firefox and WebKit don't run at the same time:
+// Playwright empties e2e/test-results at a run's start, with the other's traces, and two suites at once are too slow for some tests.
+func TestE2EBrowsersOneAfterTheOther(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("make is not installed")
+	}
+	stubs := t.TempDir()
+	log := filepath.Join(stubs, "log")
+	for name, body := range map[string]string{
+		"go": "", "npm": "",
+		"npx": `if [ "$2" = test ]; then echo "$E2E_BROWSER starts" >> "$RUN_LOG"; sleep 0.3; echo "$E2E_BROWSER ends" >> "$RUN_LOG"; fi`,
+	} {
+		if err := os.WriteFile(filepath.Join(stubs, name), []byte("#!/usr/bin/env bash\n"+body+"\n"), 0o700); err != nil { //nolint:gosec // an executable test stub
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("RUN_LOG", log)
+	if out, code := makeIn(t, webFixture(t), "-j8", "e2e-browsers"); code != 0 {
+		t.Fatalf("make -j8 e2e-browsers: exit %d\n%s", code, out)
+	}
+	got, err := os.ReadFile(log) //nolint:gosec // a file in the test's temp dir
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "firefox starts\nfirefox ends\nwebkit starts\nwebkit ends\n"; string(got) != want {
+		t.Errorf("the runs overlap or change places:\n%swant\n%s", got, want)
+	}
+}
+
 // TestMakeHelpListsEveryTarget: the README says that `make help` lists all targets, so each one with a ## text is there,
 // also one with a digit in its name (e2e, hooks-bash32).
 func TestMakeHelpListsEveryTarget(t *testing.T) {
