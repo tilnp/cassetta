@@ -5,16 +5,24 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-29
+
+Guest access without calendar periods in the API, and Settings that no longer undo a change made in another tab or on another device.
+
 **Before you upgrade:**
 
 - **Guests get no calendar periods from the API any more:** no single year, month, week or day in `/api/stats/*`. If someone uses your API without signing in, for example for a widget, only
   the last 24 hours, 7, 30 and 365 days, all time and custom ranges remain, as far as you allow them. The pages stay the same, and so does what guests may open in Rewind.
-- **For scripts that use the API:** `PUT /api/settings/guest-access` answers 400 if `timeframes` has `year`, `month`, `week` or `day`. A settings page that is still open from 0.5 needs a
-  reload before it can save the guest access.
-- **Going back to 0.5 keeps your current data** ([how](docs/deploy.md#going-back-to-an-older-version)). If you haven't saved the guest access on this version, its API answers guests the
-  calendar periods you allowed before. 0.5 also restores backups made by this version.
-- **From 0.3 or older,** read [the notes for 0.4.0](CHANGELOG.md#040---2026-12-27) too: guests may see Rewind right after the upgrade. Each of year, month and week that you allow them under
+- **For scripts that use the API:** `PUT /api/settings/guest-access` answers 400 if `timeframes` has `year`, `month`, `week` or `day`. A settings page that was opened before the upgrade may
+  need a reload before it can save the guest access.
+- **Going back to 0.5, 0.4 or 0.3 keeps your current data** ([how](docs/deploy.md#going-back-to-an-older-version)). If you haven't saved the guest access on this version, the older one's API
+  answers guests the calendar periods you allowed before. 0.4 shows every card of Rewind again, also those you switched off.
+- **0.5 restores backups made by this version. 0.4 and 0.3 can't.** This version restores backups made by 0.3, 0.4 and 0.5.
+- **From 0.4 or older,** read [the notes for 0.5.0](CHANGELOG.md#050---2026-12-28) too: guests read slightly more in Rewind's dates right after the upgrade, unless you close weeks and months to
+  them first.
+- **From 0.3 or older,** read [the notes for 0.4.0](CHANGELOG.md#040---2026-12-27) as well: guests may see Rewind right after the upgrade. Each of year, month and week that you allow them under
   "Rewind periods" opens that Rewind to them, as it did in 0.4.
+- **Change the image's tag** to `0.6`, in your `docker` commands or in `compose.yaml`. The tag `0.5` stays with the old version.
 
 ### Removed
 
@@ -180,7 +188,8 @@ The first release.
 - One Docker image for amd64 and arm64, with health checks and `cassetta check` for the database.
 - Guides for [using](docs/usage.md) and [running](docs/deploy.md) Cassetta.
 
-[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.5.0...main
+[Unreleased]: https://github.com/tilnp/cassetta/compare/v0.6.0...main
+[0.6.0]: https://github.com/tilnp/cassetta/releases/tag/v0.6.0
 [0.5.0]: https://github.com/tilnp/cassetta/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tilnp/cassetta/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tilnp/cassetta/releases/tag/v0.3.0
