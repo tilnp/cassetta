@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  notifyManager,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 
 import type { Schemas } from "./client";
 
@@ -21,11 +27,15 @@ export function useSettings(pollMs?: number) {
 }
 
 // stored puts what a save answered into the cached settings. A read that began before it would bring the old ones back, so it is dropped, and
-// they are read again: another save's effect may have been in it, such as what guests get of each card of Rewind.
+// they are read again: another save's effect may have been in it, such as what guests get of each card of Rewind. It ends once the page has
+// been told, so a form never sees its save over with the settings from before it (useChoices).
 async function stored(client: QueryClient, saved: Partial<Schemas["Settings"]>) {
   await client.cancelQueries({ queryKey: settingsKey });
   client.setQueryData<Schemas["Settings"]>(settingsKey, (old) => old && { ...old, ...saved });
   void client.invalidateQueries({ queryKey: settingsKey });
+  await new Promise<void>((told) => {
+    notifyManager.schedule(told); // after the news of setQueryData, which it schedules the same way
+  });
 }
 
 export function useSaveSchedule() {

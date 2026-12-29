@@ -11,25 +11,25 @@ export interface Choices<T extends object> {
 
 // useChoices keeps the fields of a settings form that were changed since the last save, over what is stored: every other field follows the
 // stored settings, also when another tab or device changes them while the form is open, so a save never brings back a value the page knows to be
-// old. pending is whether a save is running.
+// old. pending is whether a save is running: what is stored after it isn't known before its end. At any other time a choice that equals what is
+// stored is none, however it came to be: switched back, saved, or stored by another device.
 export function useChoices<T extends object>(stored: T, pending: boolean): Choices<T> {
   const [choices, setChoices] = useState<Partial<T>>({});
   const [changed, setChanged] = useState(false);
-  const values = { ...stored, ...choices };
+  const open = pending ? choices : without(choices, (key, value) => stored[key] === value);
+  if (Object.keys(open).length < Object.keys(choices).length) setChoices(open); // renders again at once
+  const values = { ...stored, ...open };
   return {
     values,
     changed,
     choose: (change) => {
       setChanged(true);
-      setChoices((old) =>
-        // Back at what is stored, it is no choice; during a save, what will be stored is known only at its end.
-        without({ ...old, ...change }, (key, value) => !pending && stored[key] === value),
-      );
+      setChoices((old) => ({ ...old, ...change }));
     },
     saving: () => {
       setChanged(false);
       return () => {
-        // What was sent is stored now; a field changed away from it during the save stays a choice.
+        // What was sent is stored now, a text maybe in other words ("012" as 12); a field changed away from it during the save stays a choice.
         setChoices((now) => without(now, (key, value) => values[key] === value));
       };
     },

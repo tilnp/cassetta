@@ -53,7 +53,8 @@ export function TimezoneCard({
   // A finished rebuild changed every local day: refetch the statistics.
   const wasRunning = useRef(false);
   const running = rebuild?.state === "running";
-  const { values, choose, saving } = useChoices({ timezone: stored }, change.isPending || running);
+  // An accepted change is stored only when its rebuild is done: until then, and after one that failed, the zone sent stays a choice.
+  const { values, choose } = useChoices({ timezone: stored }, change.isPending || running);
   const zone = values.timezone;
   const options = useMemo(() => zones(stored, zone), [stored, zone]);
   useEffect(() => {
@@ -64,14 +65,6 @@ export function TimezoneCard({
     wasRunning.current = running;
   }, [running, client]);
 
-  // An accepted change is stored only when its rebuild is done: until then, and after one that failed, the zone sent stays a choice.
-  const sent = useRef<{ zone: string; saved: () => void }>(null);
-  useEffect(() => {
-    if (running || sent.current?.zone !== stored) return;
-    sent.current.saved();
-    sent.current = null;
-  }, [running, stored]);
-
   const zoneError = fieldErrors(change.error).has("/timezone")
     ? "Cassetta doesn't know this zone."
     : undefined;
@@ -79,7 +72,6 @@ export function TimezoneCard({
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    sent.current = { zone, saved: saving() };
     change.mutate(zone);
   }
 
