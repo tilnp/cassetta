@@ -1,4 +1,4 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { useId, type SubmitEvent } from "react";
 import { Link } from "react-router";
 
 import type { Schemas } from "../../api/client";
@@ -10,45 +10,27 @@ import { Button, Card, Skeleton } from "../../components/ui";
 import { CardHelp } from "./cardExamples";
 import { guestStatus } from "./guestStatus";
 import { CARD_GROUPS, CARD_NAMES, KIND_NAMES, type RewindCardId } from "./rewindCards";
+import { useChoices } from "./useChoices";
 
 type Period = Schemas["RewindCardPeriod"];
 
 // RewindCardsCard is Settings › Rewind (docs/design.md, Settings): which cards Rewind has, for everyone (ADR-0033). The server leaves the
 // others out; this only chooses.
 export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] | undefined }) {
-  // choices are the cards switched since the last save; the others are as stored, also when another tab or device changes them meanwhile.
-  const [choices, setChoices] = useState<ReadonlyMap<RewindCardId, boolean>>(new Map());
-  // "Saved" describes the choices only until one changes, during the save or after it (as in ScheduleForm).
-  const [changed, setChanged] = useState(false);
   const save = useSaveRewindCards();
   const admin = useIsAdmin();
   const known = new Map(settings?.rewindCards.map((c) => [c.card, c]));
-  const isOn = (card: RewindCardId) => choices.get(card) ?? known.get(card)?.on ?? true;
+  const { values, changed, choose, saving } = useChoices<Partial<Record<RewindCardId, boolean>>>(
+    Object.fromEntries(settings?.rewindCards.map((c) => [c.card, c.on]) ?? []),
+    save.isPending,
+  );
+  const isOn = (card: RewindCardId) => values[card] ?? true;
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!settings) return; // the button waits for them
-    setChanged(false);
     const off = settings.rewindCards.map((c) => c.card).filter((c) => !isOn(c));
-    save.mutate(
-      { off },
-      {
-        onSuccess: () => {
-          // What was sent is stored now; a card switched away from it during the save stays a choice.
-          setChoices((now) => new Map([...now].filter(([c, on]) => on === off.includes(c))));
-        },
-      },
-    );
-  }
-
-  function toggle(card: RewindCardId, on: boolean) {
-    setChanged(true);
-    setChoices((old) => {
-      const next = new Map(old).set(card, on);
-      // Back at what is stored, it is no choice; during a save, what will be stored is known only at its end.
-      if (!save.isPending && known.get(card)?.on === on) next.delete(card);
-      return next;
-    });
+    save.mutate({ off }, { onSuccess: saving() });
   }
 
   return (
@@ -73,7 +55,9 @@ export function RewindCardsCard({ settings }: { settings?: Schemas["Settings"] |
                 on={isOn(card)}
                 coverArt={settings?.coverArt.enabled ?? true}
                 periods={known.get(card)?.periods}
-                onToggle={toggle}
+                onToggle={(on) => {
+                  choose({ [card]: on });
+                }}
               />
             ))}
           </fieldset>
@@ -105,7 +89,7 @@ function Row({
   on: boolean;
   coverArt: boolean;
   periods: readonly Period[] | undefined;
-  onToggle: (card: RewindCardId, on: boolean) => void;
+  onToggle: (on: boolean) => void;
 }) {
   const id = useId();
   const { text, switched } = !on
@@ -125,7 +109,7 @@ function Row({
         disabled={!periods}
         aria-describedby={periods && id}
         onChange={(e) => {
-          onToggle(card, e.target.checked);
+          onToggle(e.target.checked);
         }}
       />
       {periods ? (
