@@ -85,6 +85,8 @@ export default defineConfig<Fonts>({
   // guest access and puts the default back), then rewind-cards (which switches cards of Rewind off, and on again), then covers (which takes the fake archive down and switches covers off, and puts
   // both back), then everything else, in a project named after the browser, and beside it the tests of what fits (LAYOUT) once
   // more in a wide font (tests/fixtures.ts), and last backup (a restore replaces everything, the import that the others look at with it).
+  // backup is a teardown, not a project that depends on the browser's: Playwright divides only projects that no other one depends on,
+  // so --shard (CI, ADR-0023) would put every test into the first shard. As it is, the browser's two are divided and the rest runs in each.
   projects: [
     { name: "first-run", testMatch: /first-run\.spec\.ts$/, use: { ...browser.device } },
     {
@@ -109,6 +111,7 @@ export default defineConfig<Fonts>({
       name: "covers",
       testMatch: /covers\.spec\.ts$/,
       dependencies: ["rewind-cards"],
+      teardown: "backup",
       use: { ...browser.device },
     },
     {
@@ -127,7 +130,6 @@ export default defineConfig<Fonts>({
     {
       name: "backup",
       testMatch: /backup\.spec\.ts$/,
-      dependencies: [browser.name, `${browser.name}-wide-font`],
       use: { ...browser.device },
     },
   ],
