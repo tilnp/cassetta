@@ -274,4 +274,4 @@ during a change gets the 401. At the start, sessions whose fingerprint isn't the
 **A restore keeps the live password** as it keeps the sessions: the swap carries the hash over. Putting `before-restore.db` back by hand brings back the password and the sessions of that time.
 
 **Where the hash can be read.** In the database's files (`cassetta.db`, its write-ahead log, `before-restore.db`, a restore's working files) and in every copy of them, which until 0.6 held only the
-fingerprint. So `serve` creates them with mode 0600 and changes existing ones. Where the file system can't do that, it warns and starts. The hash is never in a backup (ADR-0019), an answer or a log.
+fingerprint. So `serve` creates them with mode 0600 and changes existing ones, and `set-password` changes the database's before it stores the hash. Where the file system can't do that, they warn and go on. The hash is never in a backup (ADR-0019), an answer or a log.
