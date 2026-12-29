@@ -1,6 +1,6 @@
 # 0032. Releases, CI and their supply chain
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-29 (the checks of a pull request run in parts)
 - **Date:** 2026-12-24
 
 ## Context
@@ -31,6 +31,20 @@ runners. Actions and base images are other people's code too, and their tags can
 
 - **`ci.yml` runs on pull requests only:** `make check`, `make e2e-browsers`, and `make docker-test` if the pull request goes into `main`. A new push
   cancels the older run of the same pull request. No retries: a flaky test is fixed.
+- **`make check` and `make e2e-browsers` run in parts, at the same time** (owner, 2026-12-29, [#173](https://github.com/tilnp/cassetta/issues/173)):
+
+  | Required check | Its parts |
+  |---|---|
+  | `make check` | `make check-go`; `make check-web` (web, and the browser tests in Chromium) |
+  | `make e2e-browsers` | `make e2e-firefox`; `make e2e-webkit` in two shards |
+  | `make docker-test` | none, one job |
+
+  - The rules of `main` ask for a job by its name. So each of the two has a final job with that name, which waits for the parts and passes only if all of them succeeded.
+  - **The final job always runs** (`if: always()`) and fails if a part failed, was canceled or was skipped. Otherwise GitHub would skip it after a failure, and it counts a skipped
+    required check as passed.
+  - A part is a target of the Makefile, so the workflow doesn't say itself what is checked.
+  - The parts are chosen by measuring: as few as make a pull request clearly faster. Web has no job of its own, because Go takes longer than web and Chromium together.
+  - One job fills the Go cache, `make check-go`, which builds the most.
 - A pull request that is moved onto `main` later gets its `docker-test` with its next push. GitHub counts the skipped job as passed.
 - The pre-push hook stays (ADR-0023): it is the early check, CI the required one.
 
@@ -67,6 +81,8 @@ runners. Actions and base images are other people's code too, and their tags can
 - **GitHub-hosted runners** of a fixed version, and a time limit for every job.
 - **Nothing is skipped quietly:** no `continue-on-error`, no condition on a step (but to keep traces after a failure), nothing left out of a matrix. A skipped
   step leaves its job green.
+- **Nothing is left out of a pull request's checks:** `ci.yml`'s jobs run every command of `make check` and `make e2e-browsers`, and every shard of one that is divided. The final
+  jobs wait for all of them, and their script is tested with every result a part can have.
 - **Fixed concurrency groups:** all workflows share the groups' names, so a pull request must not be able to pick that of a running release.
 - **No cache in `release.yml`:** a cache is filled by other runs.
 - `actionlint` checks the workflows' syntax. Its shellcheck integration is off: it depends on what a machine has installed.

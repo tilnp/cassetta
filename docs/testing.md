@@ -33,8 +33,9 @@ How Cassetta is tested, which command runs what, and where a new test goes. The 
 | `make e2e-check`, `make e2e` | The browser tests' own format, types and helpers, and that their servers end with the run; then the tests in Chromium |
 
 A pull request runs `make check` and `make e2e-browsers` on GitHub, and `make docker-test` if it goes into `main`
-([ADR-0032](adr/0032-releases-and-ci.md)). They must pass before it is merged. The same commands on your machine find a problem earlier. After a failed browser test the
-run keeps Playwright's traces for 7 days. A pull request that is moved onto `main` later gets its `make docker-test` with its next push.
+([ADR-0032](adr/0032-releases-and-ci.md)). They must pass before it is merged. The same commands on your machine find a problem earlier. The first two run there in parts, at
+the same time: `make check-go` and `make check-web`, `make e2e-firefox` and `make e2e-webkit` in two shards. If `make check` or `make e2e-browsers` is red, the part that failed says why.
+**A new check** goes into `check-go` or `check-web` in the Makefile, so that GitHub runs it too. After a failed browser test the run keeps Playwright's traces for 7 days. A pull request that is moved onto `main` later gets its `make docker-test` with its next push.
 
 ## The kinds of tests
 
@@ -80,10 +81,11 @@ go test ./internal/domain/keys -run '^$' -fuzz FuzzFeats -fuzztime 30s
 ## The browsers
 
 `make check` uses Chromium only, because it runs before every push. `make e2e-browsers` runs the same tests in Firefox and in WebKit, the engine of
-Safari, and installs both when they are missing. For one of them alone:
+Safari, and installs both when they are missing. For one of them alone, or for one shard of it as on GitHub:
 
 ```bash
-make e2e-bin && (cd e2e && E2E_BROWSER=firefox npx playwright test)
+make e2e-firefox
+make e2e-webkit SHARD=2/2
 ```
 
 In WebKit the test server leaves out the `Cross-Origin-Opener-Policy` header, because a WebKit bug makes some page loads stall on it
