@@ -38,7 +38,8 @@ export, keeps up with new listens and shows what you listened to, in any period.
 
 The screenshots show made-up listens.
 
-**Planned next:** search, and editing: merging, renaming and hiding artists, albums and tracks. [docs/TODO.md](docs/TODO.md) has the details.
+**Planned next:** an easier password setup, themes, keyboard shortcuts, and Cassetta as an app on your phone. The
+[milestones](https://github.com/tilnp/cassetta/milestones) say what comes in which version.
 
 ## Quick start
 
@@ -80,7 +81,7 @@ To remove it all again, with its data: `docker rm -f cassetta`, then `docker vol
 | Using it, and its API | [docs/usage.md](docs/usage.md), [docs/api/openapi.yaml](docs/api/openapi.yaml) |
 | Running it on a server | [docs/deploy.md](docs/deploy.md): HTTPS, settings, backups and restores, upgrades |
 | How it is built | [docs/architecture.md](docs/architecture.md), [docs/schema.md](docs/schema.md), [docs/design.md](docs/design.md), the [decisions](docs/adr/README.md) |
-| What is done and what comes next | [docs/TODO.md](docs/TODO.md), [how iteration 1 was built](docs/history/README.md) |
+| What is done and what comes next | [CHANGELOG.md](CHANGELOG.md), the [milestones](https://github.com/tilnp/cassetta/milestones) |
 
 ## Contributing and security
 

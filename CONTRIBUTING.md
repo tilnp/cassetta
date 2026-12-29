@@ -4,7 +4,7 @@ Thank you for helping. Bug reports are as welcome as code: use the [issue forms]
 goes through [SECURITY.md](SECURITY.md) instead, never into an issue.
 
 **Ask before you build something bigger.** Open an issue first, so that nobody writes code for an idea that doesn't fit. Small fixes can go
-straight into a pull request. [docs/TODO.md](docs/TODO.md) shows what is planned.
+straight into a pull request. The [milestones](https://github.com/tilnp/cassetta/milestones) show what is planned for which version.
 
 ## Setting up
 
@@ -45,7 +45,7 @@ schedule in Settings › Schedule first: that name may belong to a real ListenBr
 [ADRs](docs/adr/README.md): if your change goes against one, say so in the issue, because the ADR has to change first.
 
 [CLAUDE.md](CLAUDE.md) holds the working rules for the maintainer's sessions with AI agents. Its rules about the code apply to everybody, those about
-milestones, sessions and handoffs don't.
+the plan, sessions and handoffs don't.
 
 ## Making a change
 
