@@ -24,18 +24,22 @@ func (s *Store) StartSession(ctx context.Context, se persistence.Session, previo
 				return fmt.Errorf("sqlite: delete the previous session: %w", err)
 			}
 		}
-		err := t.q.CreateSession(ctx, sqlcgen.CreateSessionParams{
-			TokenHash: se.TokenHash, CreatedAt: se.CreatedAt.Unix(), ExpiresAt: se.ExpiresAt.Unix(),
-			LastSeenAt: se.LastSeenAt.Unix(),
-		})
-		if isUniqueViolation(err) {
-			return fmt.Errorf("sqlite: create session: %w", errs.ErrConflict)
-		}
-		if err != nil {
-			return fmt.Errorf("sqlite: create session: %w", err)
-		}
-		return nil
+		return createSession(ctx, t, se)
 	})
+}
+
+func createSession(ctx context.Context, t *Tx, se persistence.Session) error {
+	err := t.q.CreateSession(ctx, sqlcgen.CreateSessionParams{
+		TokenHash: se.TokenHash, CreatedAt: se.CreatedAt.Unix(), ExpiresAt: se.ExpiresAt.Unix(),
+		LastSeenAt: se.LastSeenAt.Unix(),
+	})
+	if isUniqueViolation(err) {
+		return fmt.Errorf("sqlite: create session: %w", errs.ErrConflict)
+	}
+	if err != nil {
+		return fmt.Errorf("sqlite: create session: %w", err)
+	}
+	return nil
 }
 
 // SessionByHash reads a session from the read pool; errs.ErrNotFound when there is none.

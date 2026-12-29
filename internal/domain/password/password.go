@@ -4,8 +4,10 @@ package password
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -193,6 +195,13 @@ func (h Hash) Encode() string {
 	p := h.params
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		version, p.MemoryKiB, p.Passes, p.Lanes, b64.EncodeToString(h.salt), b64.EncodeToString(h.key))
+}
+
+// Fingerprint is the SHA-256 of the PHC string, in hex: which hash it is, to compare with another. It can't be used to sign in or to
+// test password guesses, since the salt and the key can't be recovered from it.
+func (h Hash) Fingerprint() string {
+	sum := sha256.Sum256([]byte(h.Encode()))
+	return hex.EncodeToString(sum[:])
 }
 
 // Verify reports whether password is the hashed one. It derives the key of password's normalized form (Normalize)
