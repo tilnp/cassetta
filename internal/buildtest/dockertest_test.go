@@ -21,7 +21,8 @@ import (
 // do; else it exits 1 and does. cpfail: docker cp fails; nonotices, oldlicense: the image lacks THIRD_PARTY_NOTICES, or holds another
 // LICENSE; unhealthy: a container's health check fails; nowarning: the image says nothing about the variable. With the fake curl,
 // lostsession: the image doesn't know the session of 0.6.0; lostpassword: nor its password; badpassword: nor that of set-password. The
-// container on an empty volume (--mount) doesn't start, which ends the script after these checks. FAKE_DOCKER_STATE holds a file per
+// container on an empty volume (--mount) doesn't start, which ends the script after these checks, but for nocode, twocodes, codeagain
+// and forgets: it starts and logs no setup code, two, or one more after a restart, or the restart forgets the password. FAKE_DOCKER_STATE holds a file per
 // container and per volume: an anonymous one (the image declares one, which only docker rm -v removes with its container) or one with a
 // name, which docker volume rm removes. FAKE_DOCKER_SLOW_RM: the cleanup's rm runs slowRM first.
 // FAKE_DOCKER_LONG_RUN: a detached run becomes longRun once its container is there. FAKE_DOCKER_LOG gets each build and pull;
@@ -40,6 +41,7 @@ container() { # the container of create and run: --name, else cid
   : > "$FAKE_DOCKER_STATE/$name"; : > "$FAKE_DOCKER_STATE/${volume:-$name.volume}"
   # What the container is: 0.6.0, the image with the variable, or without it on a volume with a stored password or with none.
   case "$args" in
+    *" --mount "*) kind=new ;;
     *"$old"*) kind=old ;;
     *" -e "*) kind=upgraded; : > "$FAKE_DOCKER_STATE/$volume.password" ;;
     *) if [ -e "$FAKE_DOCKER_STATE/$volume.password" ]; then kind=set; else kind=refused; fi ;;
@@ -84,7 +86,7 @@ case "$1" in
     if [[ "$args" == *" version " ]]; then echo "cassetta 1.2.3"; exit; fi
     if [[ "$args" == *" hash-password " ]]; then echo '$argon2id$'; exit; fi
     if [[ "$args" == *" set-password " ]]; then : > "$FAKE_DOCKER_STATE/$(sed 's/.* -v \([^:]*\):.*/\1/' <<<"$args").named.password"; exit; fi
-    if [[ "$args" == *" --mount "* ]]; then echo "fake docker: no more runs" >&2; exit 1; fi
+    if [[ "$args" == *" --mount "* && " nocode twocodes codeagain forgets " != *" $FAKE_DOCKER "* ]]; then echo "fake docker: no more runs" >&2; exit 1; fi
     if [[ "$args" != *" -d "* ]]; then # in the foreground
       [ "$FAKE_DOCKER" = hang ] && exec sleep 600
       exit 1
@@ -99,8 +101,13 @@ case "$1" in
       *State.ExitCode*) if [ "$FAKE_DOCKER" = exit0 ]; then echo 0; else echo 1; fi ;;
       *) exit 1 ;;
     esac ;;
+  restart) echo restarted > "$FAKE_DOCKER_STATE/$2" ;;
   logs)
+    line='{"level":"WARN","msg":"Cassetta is new","setupCode":"AAAA-BBBB"}'
     case "$(kind "$2") $FAKE_DOCKER" in
+      "new nocode") ;;
+      "new twocodes" | "restarted codeagain") echo "$line" >&2; echo "$line" >&2 ;;
+      new* | restarted*) echo "$line" >&2 ;;
       refused*) [ "$FAKE_DOCKER" = norefusal ] || echo "store one with docker run --rm -it -v cassetta-data:/data <image> set-password" >&2 ;;
       "upgraded nowarning") ;;
       upgraded*) echo "CASSETTA_ADMIN_PASSWORD_HASH isn't used any more: remove it" >&2 ;;
@@ -115,7 +122,7 @@ address=${@: -1} container=${address#http://127.0.0.1:} container=${container%%/
 kind=$(cat "$FAKE_DOCKER_STATE/$container")
 if [[ " $* " == *" --data "* ]]; then
   case "$FAKE_DOCKER $kind $container" in
-    "lostpassword set "*-upgrade | "badpassword set "*-refusal) printf 'HTTP/1.1 401 Unauthorized\r\n\r\n' ;;
+    "lostpassword set "*-upgrade | "badpassword set "*-refusal | "forgets restarted "*) printf 'HTTP/1.1 401 Unauthorized\r\n\r\n' ;;
     *) printf 'HTTP/1.1 200 OK\r\nSet-Cookie: session=x; Path=/\r\n\r\n{"role":"admin"}' ;;
   esac
 elif [[ "$FAKE_DOCKER" = lostsession || " $* " != *" Cookie: session=x "* ]]; then echo '{"role":"guest"}'; else echo '{"role":"admin"}'; fi
@@ -193,9 +200,13 @@ func dockerTest(ctx context.Context, t *testing.T, mode string, env ...string) (
 	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module x\n\ngo 1.27\n\ntoolchain go1.27.9\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Mkdir(filepath.Join(repo, "e2e"), 0o750); err != nil {
+		t.Fatal(err)
+	}
 	for name, body := range map[string]string{
 		"docker": fakeDocker,
 		"curl":   fakeCurl,
+		"npx":    "#!/usr/bin/env bash\n[ \"$CASSETTA_SETUP_CODE\" = AAAA-BBBB ] || { echo \"fake npx: no setup code\" >&2; exit 1; }\n",
 		"go": "#!/usr/bin/env bash\narch=amd64; [ \"$FAKE_DOCKER\" = otherbinary ] && arch=arm64\n" +
 			"go=1.27.9; [ \"$FAKE_DOCKER\" = othergo ] && go=1.27.0\n" +
 			"printf 'bin/cassetta-docker-test: go%s\\n' \"$go\"\n" +
@@ -241,6 +252,10 @@ func TestDockerTestScript(t *testing.T) {
 		{"nowarning", "docker-test: FAIL: 0 warnings about CASSETTA_ADMIN_PASSWORD_HASH after the upgrade, want 1"},
 		{"lostpassword", "docker-test: FAIL: the password of 0.6.0 doesn't sign in after the upgrade"},
 		{"badpassword", "docker-test: FAIL: the password of set-password doesn't sign in"},
+		{"nocode", "docker-test: FAIL: 0 setup codes in the log of a new installation, want 1"},
+		{"twocodes", "docker-test: FAIL: 2 setup codes in the log of a new installation, want 1"},
+		{"codeagain", "docker-test: FAIL: 2 setup codes in the log after a restart, want still 1"},
+		{"forgets", "docker-test: FAIL: the password of the setup doesn't sign in after a restart"},
 		{"unhealthy", "docker-test: FAIL: the container is unhealthy"},
 	} {
 		t.Run(c.mode, func(t *testing.T) {

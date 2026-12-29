@@ -4,18 +4,22 @@ import { adminPassword, lbUser } from "../playwright.config";
 import { csrf, expectAccessible } from "../tests/helpers";
 import { lbExport } from "../tests/zip";
 
-// The image's smoke (make docker-test): on a container's empty /data, the admin signs in, sets up, imports an export,
-// and the overview shows it, to the admin and to a guest. Secure cookies stay on, as in production (Chromium treats
-// 127.0.0.1 as a secure origin).
+// The image's smoke (make docker-test): on a container's empty /data, the admin sets a password with the code from the
+// container's log (CASSETTA_SETUP_CODE), names the account and imports an export, and the overview shows it, to the admin
+// and to a guest. Secure cookies stay on, as in production (Chromium treats 127.0.0.1 as a secure origin).
 test("setup → import → the overview, in the container", async ({ page, browser }) => {
   expect(await (await page.request.get("/api/setup")).json()).toMatchObject({
     complete: false,
+    passwordNeeded: true,
+    secureCookies: true,
   });
 
-  await page.goto("/login");
-  await page.getByLabel("Password").fill(adminPassword);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Set up Cassetta" })).toBeVisible();
+  await page.goto("/");
+  await page.getByLabel("Setup code").fill(process.env["CASSETTA_SETUP_CODE"] ?? "");
+  await page.getByLabel("New password").fill(adminPassword);
+  await page.getByLabel("Repeat the password").fill(adminPassword);
+  await page.getByRole("button", { name: "Set the password" }).click();
+  await expect(page.getByLabel("ListenBrainz username")).toBeVisible();
 
   // No scheduled sync: the container would ask the real ListenBrainz.
   const schedule = await page.request.put("/api/settings/sync-schedule", {
