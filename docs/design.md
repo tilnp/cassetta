@@ -597,12 +597,10 @@ The eight states (ADR-0005) keep their behaviour; the look:
     to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
     *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
     admin lands on Sign in, which would bring them back to Account).
-  - **Guest access** has four groups and one Save (owner, review of PR #12; Rewind's from M10, ADR-0034):
+  - **Guest access** has three groups and one Save (owner, review of PR #12; Rewind's from M10, ADR-0034):
     - **Overview periods**, one checkbox each: Day, Week, Month, Year (the rolling last 24 hours, 7, 30 and 365 days, so named), All time, Custom range
-      (a guest's covers whole calendar months).
-    - **Overview: calendar periods**: Year, Month, Week, Day. The hint says that how far guests may go back in Rewind doesn't apply here, and that the
-      API answers these periods, since the overview has no control for them. Below, one line says that turning off Day removes that period, but a single
-      day's activity can still be worked out by comparing other periods (ADR-0012, accepted). Day and Week in both period groups say "Reveals daily listening habits."
+      (its hint: a guest's covers whole calendar months, however far back, and Rewind's limits don't apply to it). Day and Week say "Reveals daily listening habits." Below, one line
+      says that turning off Day removes that period, but a single day's activity can still be worked out by comparing other periods (ADR-0012, accepted).
     - **Rewind**: Year, Month and Week, each with a number of periods back (0 to 999, counted from the newest one that is over, a year from 25 December; 0 is only that one) or "Every year / month / week"; both are disabled
       while the kind is off, the number also while every period is open. The browser refuses a number out of range on Save. A warning, never a block, when a
       shorter period reaches further back than a longer one, or is on while the longer one is off. Then All time, "Single days" (its hint says that turning it off hides the views by day, not every way to work out a day) and "Listening habits".
@@ -611,9 +609,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
       without it a guest sees at most 10 entries per top list).
     - **Help** (owner, 2026-12-26): a help button beside a setting whose name doesn't say what guests see. The modal says what they see with it and what without,
       then "Example with made-up numbers": the real cards, not pictures of them. "Single days": plays by day and top days of one March; "Listening habits": the clock and
-      the weekdays; "Activity heatmap": the heatmap, whose days open nothing here. "Show more (top 25)" and "Overview: calendar periods" are text only.
+      the weekdays; "Activity heatmap": the heatmap, whose days open nothing here. "Show more (top 25)" is text only.
 
-    Defaults: overview All time, Year and Month; calendar Year and Month; Rewind the years 5 back and the months 12 back, nothing else.
+    Defaults: overview All time, Year and Month; Rewind the years 5 back and the months 12 back, nothing else.
   - **Rewind** (ADR-0033): "Cards on Rewind", which cards there are, for everyone. One checkbox per card but "In numbers", in the groups Most played, Over time, What
     changed, Milestones and Records, and one Save. The text above says that a card's information may still be in other cards and pages, and leads to Guest access.
     - **Its periods** beside the name, on phones under it: small `muted` tags on `surface-2`, without a border or a tick, as there is nothing to choose. "Plays by day, month or

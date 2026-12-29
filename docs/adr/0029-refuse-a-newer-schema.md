@@ -1,7 +1,8 @@
 # 0029. Refuse a database with a newer schema
 
 - **Status:** Accepted; implemented 2026-12-23; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-way-back-with-a-backup)
-  and [Amendment](#amendment-2026-12-25-from-04-back-to-03)) and 2026-12-27 ([Amendment](#amendment-2026-12-27-from-05-back-to-04))
+  and [Amendment](#amendment-2026-12-25-from-04-back-to-03)) and 2026-12-27 ([Amendment](#amendment-2026-12-27-from-05-back-to-04)) and 2026-12-29
+  ([Amendment](#amendment-2026-12-29-from-06-back-to-05))
 - **Date:** 2026-12-20
 
 ## Context
@@ -60,3 +61,12 @@ guest access, imports new listens, and its `cassetta check` passes. It ignores `
 
 A backup is no way back from 0.5 to 0.4 unless 0.4 or older made it: 0.5 writes format version 3 (ADR-0019), which 0.4 refuses as `backup-too-new`, changing nothing. 0.5
 restores a backup of 0.4 with every card on.
+
+## Amendment (2026-12-29): from 0.6 back to 0.5
+
+0.6 adds no migration and no setting; it only stops opening calendar periods to guests (ADR-0014). So 0.5 starts on a database that 0.6 has used and keeps the current data. Tested in both
+directions with the published 0.5.0 image and an image of the change, on made-up listens: 0.5.0 becomes ready, imports new listens, restores backups made by 0.6, and its `cassetta check`
+passes. What guests may open in Rewind stays the same throughout, also after an upgrade straight from the published 0.3.0.
+
+**What guests get from 0.5's statistics API** depends on whether the guest access was saved on 0.6. Without a save, the calendar periods chosen on 0.5 are still stored, so it answers them again.
+After a save, and on an installation that began with 0.6, they are off there.
