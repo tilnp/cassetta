@@ -54,7 +54,7 @@ export function TimezoneCard({
   const wasRunning = useRef(false);
   const running = rebuild?.state === "running";
   // An accepted change is stored only when its rebuild is done: until then, and after one that failed, the zone sent stays a choice.
-  const { values, choose } = useChoices({ timezone: stored }, change.isPending || running);
+  const { values, choose, saving } = useChoices({ timezone: stored }, change.isPending || running);
   const zone = values.timezone;
   const options = useMemo(() => zones(stored, zone), [stored, zone]);
   useEffect(() => {
@@ -65,6 +65,15 @@ export function TimezoneCard({
     wasRunning.current = running;
   }, [running, client]);
 
+  // Once the server tells of a later change, the one sent from here is over. If the page didn't see its end, it follows what is stored.
+  const accepted = useRef<{ zone: string; saved: () => void }>(null);
+  const rebuildZone = rebuild?.zone;
+  useEffect(() => {
+    if (running && rebuildZone === accepted.current?.zone) return;
+    if (rebuildZone !== accepted.current?.zone) accepted.current?.saved();
+    accepted.current = null;
+  }, [running, rebuildZone]);
+
   const zoneError = fieldErrors(change.error).has("/timezone")
     ? "Cassetta doesn't know this zone."
     : undefined;
@@ -72,7 +81,12 @@ export function TimezoneCard({
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    change.mutate(zone);
+    const saved = saving();
+    change.mutate(zone, {
+      onSuccess: () => {
+        accepted.current = { zone, saved };
+      },
+    });
   }
 
   return (

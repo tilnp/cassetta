@@ -165,6 +165,27 @@ describe("TimezoneCard", () => {
       expect(zone()).toHaveValue("Asia/Tokyo");
     });
 
+    // A hidden tab doesn't poll: it may see nothing of its own change's end, only what another tab did after it.
+    it.each([
+      ["is done", { timezone: "UTC", timezoneRebuild: { state: "ok", zone: "UTC" } }],
+      ["runs", { timezone: "Asia/Tokyo", timezoneRebuild: { state: "running", zone: "UTC" } }],
+    ] as const)(
+      "follows the stored zone when the next change elsewhere %s before this one was seen to end",
+      async (_, seen) => {
+        const { store } = show();
+        await userEvent.selectOptions(zone(), "Asia/Tokyo");
+        await userEvent.click(change());
+        await screen.findByText("Rebuilding local times for Asia/Tokyo…");
+        store(seen);
+        await screen.findByText(/UTC[.…]$/);
+        store({ timezone: "UTC", timezoneRebuild: { state: "ok", zone: "UTC" } });
+        await screen.findByText("Timezone set to UTC.");
+        await waitFor(() => {
+          expect(zone()).toHaveValue("UTC");
+        });
+      },
+    );
+
     it("keeps a zone chosen while the rebuild runs", async () => {
       const { store } = show();
       await userEvent.selectOptions(zone(), "Asia/Tokyo");
