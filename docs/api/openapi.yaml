@@ -169,7 +169,7 @@ paths:
       operationId: getSetup
       tags: [setup]
       summary: Whether first-run setup is done
-      description: Public, so the app knows whether to ask the admin to sign in and set up.
+      description: Public, so the app knows whether to set the admin's password, to ask the admin to sign in and set up, or neither.
       security: []
       responses:
         "200":
@@ -216,6 +216,57 @@ paths:
           $ref: "#/components/responses/ContentTooLarge"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /api/setup/password:
+    post:
+      operationId: setFirstPassword
+      tags: [setup]
+      summary: Set the admin's password on a new installation
+      description: |
+        The first step of the first-run setup (ADR-0015): takes the one-time setup code from the server's log and the
+        password the admin chooses, and signs this browser in as `login` does. Open only while `passwordNeeded` is true.
+        In this order: 409 once a password is set, whatever the code; 401 for a wrong code, limited per client like a
+        sign-in (429 with Retry-After while the client waits), though the right code is accepted during a wait too; 400
+        naming `/password` for one that is shorter than 15 or longer than 1,024 characters in Unicode NFC (`minLength`,
+        `maxLength`) or can't be put in NFC (`pattern`). After a 400 or a 503 nothing is stored and the code is still
+        valid. Of several requests at once exactly one succeeds. 503 when too many passwords are being checked, the
+        database stays busy for 30 s or the server is stopping.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FirstPasswordRequest"
+      responses:
+        "200":
+          description: The password is set, and this browser is signed in.
+          headers:
+            Set-Cookie:
+              description: The new session cookie.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "413":
+          $ref: "#/components/responses/ContentTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
         "503":
@@ -1260,11 +1311,34 @@ components:
     SetupStatus:
       type: object
       additionalProperties: false
-      required: [complete]
+      required: [complete, passwordNeeded, secureCookies]
       properties:
         complete:
           type: boolean
           description: A ListenBrainz account is set.
+        passwordNeeded:
+          type: boolean
+          description: |
+            No admin password is set yet: the setup begins with `setFirstPassword`. When this and `complete` are both false,
+            the admin signs in and goes on.
+        secureCookies:
+          type: boolean
+          description: |
+            The session cookie is sent over HTTPS only (`CASSETTA_SECURE_COOKIES`), so signing in doesn't last over plain
+            HTTP. The setup page warns before a code or a password is typed there.
+    FirstPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [code, password]
+      properties:
+        code:
+          type: string
+          description: The setup code from the log. Case, white space and dashes don't matter.
+        password:
+          type: string
+          description: |
+            The admin's new password: 15 to 1,024 characters, counted as code points in Unicode NFC, in which it is hashed
+            and later compared (NIST SP 800-63B-4).
     SetupRequest:
       type: object
       additionalProperties: false

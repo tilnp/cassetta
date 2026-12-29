@@ -15,6 +15,7 @@ import (
 var validBodies = map[string]string{
 	"POST /api/session":               `{"password":"right"}`,
 	"POST /api/setup":                 `{"lbUsername":"rob"}`,
+	"POST /api/setup/password":        `{"code":"0000-0000-0000-0000-0000-0000","password":"a password to declare"}`,
 	"PUT /api/settings/timezone":      `{"timezone":"UTC"}`,
 	"PUT /api/settings/guest-access":  `{"timeframes":["custom"],"heatmap":false}`,
 	"PUT /api/settings/sync-schedule": `{"enabled":true,"intervalHours":6}`,

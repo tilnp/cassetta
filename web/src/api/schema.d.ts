@@ -88,7 +88,7 @@ export interface paths {
         };
         /**
          * Whether first-run setup is done
-         * @description Public, so the app knows whether to ask the admin to sign in and set up.
+         * @description Public, so the app knows whether to set the admin's password, to ask the admin to sign in and set up, or neither.
          */
         get: operations["getSetup"];
         put?: never;
@@ -100,6 +100,33 @@ export interface paths {
          *     setups exactly one succeeds.
          */
         post: operations["runSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the admin's password on a new installation
+         * @description The first step of the first-run setup (ADR-0015): takes the one-time setup code from the server's log and the
+         *     password the admin chooses, and signs this browser in as `login` does. Open only while `passwordNeeded` is true.
+         *     In this order: 409 once a password is set, whatever the code; 401 for a wrong code, limited per client like a
+         *     sign-in (429 with Retry-After while the client waits), though the right code is accepted during a wait too; 400
+         *     naming `/password` for one that is shorter than 15 or longer than 1,024 characters in Unicode NFC (`minLength`,
+         *     `maxLength`) or can't be put in NFC (`pattern`). After a 400 or a 503 nothing is stored and the code is still
+         *     valid. Of several requests at once exactly one succeeds. 503 when too many passwords are being checked, the
+         *     database stays busy for 30 s or the server is stopping.
+         */
+        post: operations["setFirstPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -678,6 +705,25 @@ export interface components {
         SetupStatus: {
             /** @description A ListenBrainz account is set. */
             complete: boolean;
+            /**
+             * @description No admin password is set yet: the setup begins with `setFirstPassword`. When this and `complete` are both false,
+             *     the admin signs in and goes on.
+             */
+            passwordNeeded: boolean;
+            /**
+             * @description The session cookie is sent over HTTPS only (`CASSETTA_SECURE_COOKIES`), so signing in doesn't last over plain
+             *     HTTP. The setup page warns before a code or a password is typed there.
+             */
+            secureCookies: boolean;
+        };
+        FirstPasswordRequest: {
+            /** @description The setup code from the log. Case, white space and dashes don't matter. */
+            code: string;
+            /**
+             * @description The admin's new password: 15 to 1,024 characters, counted as code points in Unicode NFC, in which it is hashed
+             *     and later compared (NIST SP 800-63B-4).
+             */
+            password: string;
         };
         SetupRequest: {
             /** @description The ListenBrainz username, as on listenbrainz.org. */
@@ -2010,6 +2056,41 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["ContentTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    setFirstPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description The password is set, and this browser is signed in. */
+            200: {
+                headers: {
+                    /** @description The new session cookie. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["ServiceUnavailable"];
         };

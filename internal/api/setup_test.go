@@ -13,8 +13,8 @@ import (
 	"github.com/tilnp/cassetta/internal/services/setup"
 )
 
-// setupHandler is the handler with a real setup service on a fresh database; issuedToken is the admin's session.
-func setupHandler(t *testing.T) (http.Handler, *sqlite.Store) {
+// newStore is the store of a fresh database.
+func newStore(t *testing.T) *sqlite.Store {
 	t.Helper()
 	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "cassetta.db"))
 	if err != nil {
@@ -24,7 +24,13 @@ func setupHandler(t *testing.T) (http.Handler, *sqlite.Store) {
 	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
 		t.Fatal(err)
 	}
-	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	return sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+}
+
+// setupHandler is the handler with a real setup service on a fresh database; issuedToken is the admin's session.
+func setupHandler(t *testing.T) (http.Handler, *sqlite.Store) {
+	t.Helper()
+	store := newStore(t)
 	return api.NewHandler(api.Options{Auth: &fakeAuth{}, Setup: setup.NewService(store, nil, nil)}), store
 }
 
@@ -41,14 +47,14 @@ func setupStatus(t *testing.T, h http.Handler) string {
 
 func TestSetupThroughTheAPI(t *testing.T) {
 	h, store := setupHandler(t)
-	if got := setupStatus(t, h); got != `{"complete":false}` {
+	if got := setupStatus(t, h); got != `{"complete":false,"passwordNeeded":false,"secureCookies":false}` {
 		t.Fatalf("a fresh installation: %s", got)
 	}
 	rec := serve(t, h, asAdminReq(jsonPost(t, "/api/setup", `{"lbUsername":"rob"}`)))
 	if rec.Code != http.StatusCreated || strings.TrimSpace(rec.Body.String()) != `{"lbUsername":"rob"}` {
 		t.Fatalf("setup = %d %s, want 201", rec.Code, rec.Body)
 	}
-	if got := setupStatus(t, h); got != `{"complete":true}` {
+	if got := setupStatus(t, h); got != `{"complete":true,"passwordNeeded":false,"secureCookies":false}` {
 		t.Fatalf("after setup: %s", got)
 	}
 	rec = serve(t, h, asAdminReq(jsonPost(t, "/api/setup", `{"lbUsername":"other"}`)))
@@ -152,6 +158,14 @@ func TestSetupRefusesInvalidUnicodeWhateverTheContentType(t *testing.T) {
 	}
 	if _, err := store.CurrentAccount(t.Context()); err == nil {
 		t.Fatal("an invalid name created an account")
+	}
+}
+
+// The setup page warns over plain HTTP only when the session cookie needs HTTPS.
+func TestSetupStatusSaysWhetherCookiesAreSecure(t *testing.T) {
+	h := api.NewHandler(api.Options{SecureCookies: true, Auth: &fakeAuth{}, Setup: setup.NewService(newStore(t), nil, nil)})
+	if got := setupStatus(t, h); got != `{"complete":false,"passwordNeeded":false,"secureCookies":true}` {
+		t.Fatalf("with secure cookies: %s", got)
 	}
 }
 

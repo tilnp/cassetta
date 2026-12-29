@@ -30,8 +30,10 @@ export function sessionEnded() {
   return problem(401);
 }
 
-export function useSetup(complete: boolean) {
-  server.use(http.get("/api/setup", () => HttpResponse.json({ complete })));
+// useSetup is the answer of GET /api/setup, by default that of an installation whose admin password is set.
+export function useSetup(complete: boolean, over: Partial<Schemas["SetupStatus"]> = {}) {
+  const status = { complete, passwordNeeded: false, secureCookies: false, ...over };
+  server.use(http.get("/api/setup", () => HttpResponse.json(status)));
 }
 
 export function totals(over: Partial<Schemas["Totals"]> = {}): Schemas["Totals"] {
