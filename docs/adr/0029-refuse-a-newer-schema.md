@@ -68,5 +68,8 @@ restores a backup of 0.4 with every card on.
 directions with the published 0.5.0 image and an image of the change, on made-up listens: 0.5.0 becomes ready, imports new listens, restores backups made by 0.6, and its `cassetta check`
 passes. What guests may open in Rewind stays the same throughout, also after an upgrade straight from the published 0.3.0.
 
+**From 0.6 straight back to 0.4 or 0.3** (tried for the release, with the published 0.4.0 and 0.3.0 images): both start on the database, keep the listens, import new ones and pass
+`cassetta check`, and both refuse a backup made by 0.6 as `backup-too-new`. What guests get of the statistics API depends on the save as above.
+
 **What guests get from 0.5's statistics API** depends on whether the guest access was saved on 0.6. Without a save, the calendar periods chosen on 0.5 are still stored, so it answers them again.
 After a save, and on an installation that began with 0.6, they are off there.
