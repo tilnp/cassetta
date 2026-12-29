@@ -28,6 +28,7 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
   signed out. An open admin page now also turns to the guest's view as soon as you sign out in another tab.
 - **Settings: a save no longer undoes what you changed in another tab or on another device.** Guest access, Sync schedule, Cover art and Timezone show the stored settings as soon as the page has read
   them again, and keep only the choices you haven't saved yet, as Settings › Rewind already did.
+- **Saving the timezone that is already set does nothing.** It used to compute every listen's local time again, and then every statistic.
 
 ## [0.5.0] - 2026-12-28
 

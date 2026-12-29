@@ -18,7 +18,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0011](0011-staged-edits.md) | Staged edits, Apply is final | Parked, not built |
 | [0012](0012-hidden-vs-excluded.md) | Hidden vs excluded | Accepted (amended: guests, credits, where statistics show, single days, cover art, Rewind; no calendar periods for guests) |
 | [0013](0013-stats-without-counters.md) | Stats without counters | Accepted (amended after the M0 benchmark; limits on a request; Rewind) |
-| [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests; Rewind's periods; no calendar periods for guests) |
+| [0014](0014-time-and-timeframes.md) | Time and timeframes | Accepted (amended: zone rules; timeframe kinds for guests; Rewind's periods; no calendar periods for guests; the same timezone again) |
 | [0015](0015-auth-and-roles.md) | Authentication and roles | Accepted (amended: M4 parameters; password NFC; shared verification queue; a queued login at a shutdown; the wait for the writer; accepted limits of the limiter; a restore keeps the sessions; guest access to Rewind; the cards of Rewind) |
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted (amended: the user change is planned for v1.0.0; another user's backup) |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted (amended: the implementation; one undecodable listen; the follow-up work and the outcome; the account read under the job lock) |
