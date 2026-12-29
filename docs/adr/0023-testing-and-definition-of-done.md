@@ -4,8 +4,9 @@
   [Amendment](#amendment-2026-12-22) and [Re-reviews](#amendment-2026-12-22-re-reviews)), 2026-12-23 (see
   [Findings](#amendment-2026-12-23-findings-become-github-issues) and
   [The gate's processes](#amendment-2026-12-23-the-gates-processes)), 2026-12-24 (see
-  [Firefox and WebKit](#amendment-2026-12-24-firefox-and-webkit) and [CI](#amendment-2026-12-24-ci)) and 2026-12-25 (see
-  [No opener policy in the WebKit tests](#amendment-2026-12-25-no-opener-policy-in-the-webkit-tests))
+  [Firefox and WebKit](#amendment-2026-12-24-firefox-and-webkit) and [CI](#amendment-2026-12-24-ci)), 2026-12-25 (see
+  [No opener policy in the WebKit tests](#amendment-2026-12-25-no-opener-policy-in-the-webkit-tests)) and 2026-12-29 (see
+  [CI runs the gate in parts](#amendment-2026-12-29-ci-runs-the-gate-in-parts))
 - **Date:** 2026-12-04
 
 ## Context
@@ -178,3 +179,18 @@ Considered: re-running a job that failed this way (loosens the rule against retr
 would be overlooked); no header at all (weakens the app for a bug in a browser).
 
 Limit: nothing tests Cassetta with this header in WebKit. A visitor with Safari could in principle meet the same stall.
+
+## Amendment (2026-12-29): CI runs the gate in parts
+
+Owner decision ([#173](https://github.com/tilnp/cassetta/issues/173)). A pull request waited 25 to 37 minutes for `make e2e-browsers` and 20 to 30 for `make check`.
+
+- **CI runs both commands in parts, at the same time** ([ADR-0032](0032-releases-and-ci.md)). On the author's machine and in the pre-push hook each stays one command.
+- **A new check becomes a prerequisite of `check-go` or `check-web`,** the two halves of `check` in the Makefile. `e2e-browsers` is `e2e-firefox` and `e2e-webkit`. A test
+  (`TestCIRunsEverything`) fails if CI misses a command that `make check` or `make e2e-browsers` runs, or a shard of one.
+- **WebKit, the slowest, runs in two shards:** `make e2e-webkit SHARD=1/2` and `SHARD=2/2`. Every test still runs. `SHARD` counts only as an argument of `make`, so an exported one
+  can't leave tests out.
+- **Each shard has a server of its own,** so the projects that prepare it (`first-run` to `covers`) and `backup` after them run in each. Only the browser's own project and its wide-font one are divided.
+- **No project may depend on the browser's projects.** Playwright doesn't divide a project that another one depends on: the first shard would run everything, the others nothing,
+  and all would pass. So `backup`, which must run last, is the teardown of `covers`. `e2e/config.test.ts` checks that the shards divide the tests and together have them all.
+
+Consequence: as a teardown, `backup` runs also after a failed test. If the setup itself failed, its tests fail too. The first failure is the one to look at.
