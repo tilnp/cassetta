@@ -5,6 +5,23 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+**Before you upgrade:**
+
+- **Guests get no calendar periods from the API any more:** no single year, month, week or day in `/api/stats/*`. If someone uses your API without signing in, for example for a widget, only
+  the last 24 hours, 7, 30 and 365 days, all time and custom ranges remain, as far as you allow them. The pages stay the same, and so does what guests may open in Rewind.
+- **For scripts that use the API:** `PUT /api/settings/guest-access` answers 400 if `timeframes` has `year`, `month`, `week` or `day`. A settings page that is still open from 0.5 needs a
+  reload before it can save the guest access.
+- **Going back to 0.5 keeps your current data** ([how](docs/deploy.md#going-back-to-an-older-version)). If you haven't saved the guest access on this version, its API answers guests the
+  calendar periods you allowed before. 0.5 also restores backups made by this version.
+- **From 0.3 or older,** read [the notes for 0.4.0](CHANGELOG.md#040---2026-12-27) too: guests may see Rewind right after the upgrade. Each of year, month and week that you allow them under
+  "Rewind periods" opens that Rewind to them, as it did in 0.4.
+
+### Removed
+
+- **"Overview: calendar periods"** in Settings › Guest access. It only decided what the API answered guests, however far back, also where you had limited Rewind to a few months. What guests may
+  see of a year, a month or a week is now only under "Rewind". Custom ranges stay, off by default: they are whole calendar months, however far back, and Rewind's limits don't apply to them
+  ([known limit](SECURITY.md#known-limits)).
+
 ### Fixed
 
 - **Tabs of the same browser follow a sign-in or sign-out at once.** Until now, a guest's page in another tab could keep showing statistics it had loaded while you were signed in, for up to a minute after you

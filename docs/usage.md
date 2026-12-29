@@ -154,17 +154,16 @@ sees initials ([ADR-0022](adr/0022-cover-art.md)).
 
 ## What guests see
 
-Anyone who can open the address and isn't signed in is a guest. A guest sees the overview and Rewind, and through the API also calendar
-periods. **Settings › Guest access** decides how much. The "?" beside a setting explains it, with an example of what guests see:
+Anyone who can open the address and isn't signed in is a guest. A guest sees the overview and Rewind.
+**Settings › Guest access** decides how much. The "?" beside a setting explains it, with an example of what guests see:
 
 | Setting | Default for guests |
 |---|---|
 | Periods on the overview | Month, Year, All. Not Day, Week or Custom |
-| Overview: calendar periods, any year, month, week or day | Year and Month. Only the API answers them |
 | Rewind: years, months, weeks, all time | The newest year and 5 before it, the newest month and 12 before it. A week or a month opens once it is over, a year on 25 December |
 | Rewind: single days (plays per day, top days, exact dates) | Not shown |
 | Rewind: listening habits (plays per hour and weekday) | Not shown |
-| Custom ranges, if you allow them | Whole calendar months only |
+| Custom ranges, if you allow them | Whole calendar months only, but however far back: Rewind's limits don't apply to them |
 | Activity heatmap, and the dates of the longest streak | Shown |
 | Entries per top list | 10. "Show more" raises it to 25 |
 
@@ -179,7 +178,7 @@ listen of a year, and which track was the 10,000th, are shown only to you.
 Turning off Day, or Rewind's single days, doesn't make single days secret: they can be worked out by comparing other periods, and on the first day of a running week or month its
 name is that exact day. This is a [known limit](../SECURITY.md#known-limits). If single days must stay private, close Rewind to guests.
 
-**To keep your statistics to yourself,** clear every period there, the calendar ones and Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
+**To keep your statistics to yourself,** clear every period there, Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
 statistics public.
 
 ## The API

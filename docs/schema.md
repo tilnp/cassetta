@@ -168,7 +168,8 @@ CREATE INDEX listens_credit  ON listens(account_id, credit_id,  local_ts, exclud
 CREATE TABLE settings (                              -- timezone, timezone_rules (ADR-0014: the fingerprint of
   key   TEXT PRIMARY KEY,                            -- the zone's rules local_ts follows: zone, digest, tzdata and
                                                      -- Go release), guest_timeframes (ADR-0014: the timeframe
-                                                     -- kinds guests may use), guest_heatmap (ADR-0014: whether
+                                                     -- kinds guests may use; calendar kinds in it, from 0.5 or
+                                                     -- older, open nothing), guest_heatmap (ADR-0014: whether
                                                      -- guests see plays per day), guest_show_more (ADR-0012:
                                                      -- guests' top lists go to 25, not 10), guest_rewind
                                                      -- (ADR-0034: which Rewinds guests may open and how far back,

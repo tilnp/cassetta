@@ -8,7 +8,8 @@
   [Amendment](#amendment-2026-12-23-accepted-limits-of-the-sign-in-limiter)) and 2026-12-25 (see
   [Amendment](#amendment-2026-12-25-sessions-survive-a-restore),
   [Amendment](#amendment-2026-12-25-guest-access-to-rewind)) and 2026-12-27 (see
-  [Amendment](#amendment-2026-12-27-the-cards-of-rewind))
+  [Amendment](#amendment-2026-12-27-the-cards-of-rewind)) and 2026-12-29 (see
+  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests))
 - **Date:** 2026-12-04
 
 ## Context
@@ -213,3 +214,8 @@ kinds of Rewind the viewer may open and from which period on. A guest who may op
 
 `PUT /api/settings/rewind-cards` (ADR-0033) is for the admin only, needs the CSRF header like every change, and waits for the database's writer as the other settings do. `services/period`
 reads the setting for each request of a Rewind and fails closed, for the admin too.
+
+## Amendment (2026-12-29): no calendar periods for guests
+
+`services/period` refuses a guest every calendar kind of the statistics API, whatever `guest_timeframes` holds, and `GET /api/viewer` doesn't name one to a guest. `PUT
+/api/settings/guest-access` takes only the overview's kinds, and answers another one with 400. The reasons, and what happens to stored values, are in ADR-0014's amendment of the same day.

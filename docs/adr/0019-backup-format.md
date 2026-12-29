@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art) and
   [Amendment](#amendment-2026-12-25-the-design-for-m9) and [Amendment](#amendment-2026-12-25-format-version-2)) and 2026-12-27 (see
-  [Amendment](#amendment-2026-12-27-format-version-3))
+  [Amendment](#amendment-2026-12-27-format-version-3)) and 2026-12-29 (see [Amendment](#amendment-2026-12-29-still-format-version-3))
 - **Date:** 2026-12-04
 
 ## Context
@@ -120,3 +120,11 @@ The setting `rewind_cards` (ADR-0033) joins the backup, so the format's version 
 doesn't know is left out of the list, when a backup is made and when one is restored: a list from a later version must not make the backup fail.
 
 Version 3 was released with v0.5.0, so the next change of the format makes version 4.
+
+## Amendment (2026-12-29): still format version 3
+
+`guest_timeframes` no longer opens calendar periods to guests (ADR-0014), and no table, setting or member joined the backup. So the version stays 3: 0.5 restores a backup of this version, and
+the other way round.
+
+**Calendar kinds in a backup are taken and kept,** though the settings API refuses them. A backup of version 1 has no `guest_rewind`, which is filled from them. The same goes for a backup
+that `cassetta backup` of this version makes of a database 0.3 left: it is of version 3, but has no `guest_rewind` either.

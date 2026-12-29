@@ -1,7 +1,8 @@
 # 0034. What guests see in Rewind
 
-- **Status:** Accepted; amended 2026-12-27
-  (see the amendments on [the cards](#amendment-2026-12-27-the-admin-chooses-the-cards) and on [the running week or month](#amendment-2026-12-27-the-week-or-month-that-is-still-running))
+- **Status:** Accepted; amended 2026-12-27 and 2026-12-29
+  (see the amendments on [the cards](#amendment-2026-12-27-the-admin-chooses-the-cards) and on [the running week or month](#amendment-2026-12-27-the-week-or-month-that-is-still-running),
+  and on [the statistics API](#amendment-2026-12-29-the-statistics-api-has-no-calendar-periods-for-guests))
 - **Date:** 2026-12-25
 
 ## Context
@@ -116,3 +117,19 @@ guest's date is:
   in the same month, a missing date, or, for a comeback, the day the artist was last heard, as its two dates come with the months between them. With weeks 4 back and months 12 back, as
   the settings begin, the only new exact day that one date tells by itself is the first day of a running week; a test compares every page day by day.
   Weeks and all time are off for guests by default, and whoever needs single days to stay private closes Rewind for guests.
+
+## Amendment (2026-12-29): the statistics API has no calendar periods for guests
+
+It replaces "The statistics API stays as it is" (owner, [#146](https://github.com/tilnp/cassetta/issues/146); ADR-0014 has the whole decision).
+
+- **`/api/stats/*` answers a guest no calendar period any more.** So a month or year too far back for a guest in Rewind isn't open in the API either.
+- **Accepted limit: the custom range.** Where the admin allows it (off by default), a guest may ask for any whole calendar months, however far back. Rewind's limits don't apply to it.
+- **Nothing changes for guests in Rewind:**
+
+| | `guest_rewind` |
+|---|---|
+| A new installation | the table above, now a default of its own (`rewind.DefaultAccess`): it came from the default timeframe kinds, which no longer have a year and a month |
+| An upgrade from 0.3 or older, a restore of its backup (format 1) | filled once from the calendar kinds stored in `guest_timeframes`, as before |
+| An upgrade from 0.4 or 0.5, a restore of their backups (formats 2 and 3) | stays as stored |
+
+- Tests have what guests may open in each of these cases as written-out values, so no change of a default moves them unseen.

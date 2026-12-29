@@ -38,8 +38,9 @@ These are decisions, not oversights. A report about one of them is welcome if it
   doesn't change that. Whoever needs single days to stay private turns off guest access ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)).
 - **Guests can work out when your history begins,** from the average daily plays of all time ([ADR-0012](docs/adr/0012-hidden-vs-excluded.md)).
 - **Rewind's cards use listens from outside the periods guests may open:** when an artist was first heard, how long it was away, which play was the 10,000th. A
-  comparison with the previous period says something about that one too. How far back guests may go in Rewind doesn't limit the statistics API's calendar periods;
-  those are switched off separately ([ADR-0034](docs/adr/0034-rewind-for-guests.md)).
+  comparison with the previous period says something about that one too ([ADR-0034](docs/adr/0034-rewind-for-guests.md)).
+- **Rewind's limits don't apply to a custom range.** If you allow guests custom ranges (off by default), they can ask for any whole calendar months, however far back, also ones that
+  are closed to them in Rewind ([ADR-0014](docs/adr/0014-time-and-timeframes.md)).
 - **Rewind names the week that is still running** to guests who may open weeks, or else the month, if they may open months. On its first day that is the exact day, and in the days
   after it one of a few. Where weeks are open to guests, this can also narrow a date down to one day in other ways: the date in that week, another date in the same month, a missing
   date, or, for a comeback, the day the artist was last heard. If single days must stay private, close Rewind to guests ([ADR-0034](docs/adr/0034-rewind-for-guests.md)).

@@ -6,7 +6,8 @@
   [Amendment](#amendment-2026-12-13-where-a-guest-sees-statistics)) and 2026-12-14 (see
   [Amendment](#amendment-2026-12-14-the-overview-redesign)) and 2026-12-20 (see
   [Amendment](#amendment-2026-12-20-the-day-timeframes-and-single-days)) and 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-cover-art-for-guests) and [Amendment](#amendment-2026-12-25-rewind))
+  [Amendment](#amendment-2026-12-25-cover-art-for-guests) and [Amendment](#amendment-2026-12-25-rewind)) and 2026-12-29 (see
+  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests))
 - **Date:** 2026-12-04
 
 ## Context
@@ -184,3 +185,9 @@ Owner decisions for M10; the whole list is in [ADR-0034](0034-rewind-for-guests.
 - **The cap on a guest's top lists** applies to the wall of covers too: 9, or 18 with `guest_show_more`.
 - **Accepted limits:** those of ADR-0034, and that Rewind's limits on how far back a guest may go don't apply to the statistics API, which answers the
   calendar kinds in `guest_timeframes`.
+
+## Amendment (2026-12-29): no calendar periods for guests
+
+The statistics API no longer answers guests calendar periods (ADR-0014). So Rewind's `day` kind of the amendment of 2026-12-20 is never open to them, and the limit above, that Rewind's limits
+don't apply to the statistics API, remains only for a custom range, where the admin allows one. The rest of that amendment stays: turning off the overview's "Day" doesn't keep a single day
+secret.

@@ -7,7 +7,8 @@
   [Amendment](#amendment-2026-12-14-the-last-24-hours-and-overview-and-rewind-periods)) and 2026-12-15 (see
   [Amendment](#amendment-2026-12-15-rolling-windows-average-and-the-last-24-hours-on-a-dst-night)) and 2026-12-23 (see
   [Amendment](#amendment-2026-12-23-the-lint-and-the-hosts-zone)) and 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-rewinds-periods))
+  [Amendment](#amendment-2026-12-25-rewinds-periods)) and 2026-12-29 (see
+  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests))
 - **Date:** 2026-12-04
 
 ## Context
@@ -180,3 +181,22 @@ Owner decisions for M10 (ADR-0033, ADR-0034). They replace what the amendments o
 - **The settings page** calls the calendar kinds of `guest_timeframes` "Overview: calendar periods" (they were "Rewind periods").
 - **Only periods that are over** can be opened in Rewind, a year from 25 December on as a preview (owner, 2026-12-26; ADR-0033). The preview ends with today and is compared with
   the same dates of the year before, today included.
+
+## Amendment (2026-12-29): no calendar periods for guests
+
+Owner decision on [#146](https://github.com/tilnp/cassetta/issues/146). It replaces what the amendments of 2026-12-07, 2026-12-14 and 2026-12-25 say about the calendar kinds in
+`guest_timeframes`.
+
+No page showed what the setting "Overview: calendar periods" did: the overview has no control for a calendar period, and Rewind has a setting of its own. But the statistics API answered
+a guest any year or month, however far back, also where Rewind was limited to a few months.
+
+- **Guests get the overview's kinds at most:** the rolling presets, all time and `custom`. `day`, `week`, `month` and `year` in `/api/stats/*` are 403 for a guest. The admin keeps every
+  kind.
+- **The setting is gone** from the settings page, and `PUT /api/settings/guest-access` answers a calendar kind with 400 (`enum`), so nobody believes that one is open.
+- **Defaults** of a new installation: the last 30 and 365 days and all time.
+- **What is stored stays.** An older version left calendar kinds in `guest_timeframes`, and a backup of one has them. They are only read differently: `services/period` and the settings
+  leave them out, in one place each (`timeframe.ForGuests`), and the next save drops them. Nothing rewrites them before, because `guest_rewind` is filled from them (ADR-0034). So the check of
+  a backup's settings (`settings.Check`) takes them too.
+- **The custom range stays as it is,** off by default: a guest's range is whole calendar months, however far back. So where it is on, a guest can still ask for any past month or year.
+  Rewind's limits don't apply to it; its hint and `SECURITY.md` say so.
+- **Covers** follow (ADR-0022): where only calendar periods were open to guests, they get none any more. No page showed them any.
