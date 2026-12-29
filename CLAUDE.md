@@ -5,35 +5,35 @@
 **Work in small slices.** Pick one small piece of code: write its tests, implement it, and run the tests, plus the
 whole suite for that layer. Only when everything is green, move on to the next piece. A regression then shows up
 right after the change that caused it. Never write several pieces before running tests. Break every larger task or
-TODO into small steps first, each one test → implement → green. Record the steps as sub-items in `docs/TODO.md`.
+TODO into small steps first, each one test → implement → green. Record the steps as sub-items in `local/TODO.md`.
 
 ## Session scope (very important)
 
-- One prompt = one unit of work. By default the unit is one milestone. A prompt may name a single TODO item instead;
-  that work continues on the milestone's branch (created by the first session of the milestone). Nothing more.
-- When that unit is done (all slices green, `make check` passes, pushed, docs/TODO.md updated), STOP and end the
-  session. The milestone's PR opens when the whole milestone is complete, not after a single TODO item. Do not start
-  the next milestone, even if it seems small or obvious.
-- Before stopping, write a short handoff as a comment on the unit's GitHub issue (docs/TODO.md links one per milestone):
-  what was done, the PR link (if any), what's next, and any open question. The slices and their ticks stay in
-  docs/TODO.md; a task's details, its handoffs and its review results are in its issue.
-- After opening a milestone's PR, push one final commit that marks the milestone done in docs/TODO.md with the PR
-  link; it becomes part of the PR, so the merge carries it to main. The next milestone's branch starts from main
-  without a bookkeeping commit.
+- **Where the plan is:** `local/TODO.md`, and nowhere else. It is organized by version (v0.6.0, v0.7.0, …): each version is a
+  list of PRs, and the PR being worked on has its slices there. `local/` is not in this repository (see Local-only files). On
+  GitHub, a version is a milestone with its issues. What a task is about stays in its issue.
+- One prompt = one unit of work. By default the unit is one PR of the plan. A prompt may name several, or a part of one; that
+  work continues on the PR's branch (created by its first session). Nothing more.
+- When that unit is done (all slices green, `make check` passes, pushed, the PR open), STOP and end the session. The PR opens
+  when it is complete, not after a single slice. Do not start the next one, even if it seems small or obvious.
+- Before stopping, write a short handoff to `local/handoff.md`: what was done, the PR link (if any), what's next, and any open
+  question. It replaces the previous one, so the file only ever holds the latest. Update `local/TODO.md` (the ticks, the PR's
+  link), then commit both in `local/`'s own repository. The next session marks a merged PR as done there.
+- Handoffs and review results no longer go into GitHub issues. Review results are in the PR's description, except what
+  `local/held-back.md` is for (see the review procedure).
 - If blocked (a failing test you can't fix, an unclear requirement, a decision that needs the owner): commit the work
   in progress, write the blocker in the handoff, push the branch, open a **draft** PR whose title starts with `WIP:`,
-  and stop. Only such a draft WIP PR may be pushed with `make check` failing (the handoff names the failing check); a
+  and stop. Only such a draft WIP PR may be pushed with `make check` failing (its description names the failing check); a
   PR marked ready always needs a green `make check`. Never guess on a decision that belongs in an ADR.
-- Once a milestone's PR is open (ready for review), never start work on that branch unless the prompt says to address
+- Once a PR is open (ready for review), never start work on its branch unless the prompt says to address
   review comments on it. A PR may first open as a draft without `WIP:` when only CI can prove its work (a workflow change); it
-  is marked ready once CI is green. Before that, sessions continue on the milestone branch; a draft WIP PR doesn't block the
-  session that resumes after the owner has resolved the blocker, and that PR becomes the milestone's PR when it is
-  marked ready.
-- First step of every milestone: re-check that milestone's slices against the ADRs and schema. Every slice must
-  name its test and a checkable done criterion, and be small. Fix docs/TODO.md in the first commit before any code.
-- After every green slice: commit, push the branch, and tick the slice's sub-item in docs/TODO.md. Never leave more
+  is marked ready once CI is green. Before that, sessions continue on its branch; a draft WIP PR doesn't block the
+  session that resumes after the owner has resolved the blocker, and the same PR is then marked ready.
+- First step of every PR of the plan: write or re-check its slices in `local/TODO.md` against the ADRs and schema. Every slice
+  must name its test and a checkable done criterion, and be small. Do that before any code.
+- After every green slice: commit, push the branch, and tick the slice in `local/TODO.md`. Never leave more
   than one slice of work unpushed.
-- When starting or resuming: check the branch, `git status` and the last handoff in the milestone's issue, run
+- When starting or resuming: read `local/handoff.md`, check the branch and `git status`, run
   `make check`, and only then continue with the first unticked slice. If there are uncommitted changes, finish that slice or discard it.
   Never build on top of work you haven't verified.
 
@@ -47,7 +47,7 @@ when "enough" bugs were found.
 - Before every PR: run `/code-review` on the branch diff. Run `/security-review` too when the diff touches auth,
   sessions, import/upload, backup/restore, outbound HTTP, SQL, or guest visibility.
 - Run `make docker-test` and `make e2e-browsers` before opening every PR (not only when the image or the frontend changes).
-- On request ("review area X") or at the end of each iteration: a full-area review using the steps below.
+- On request ("review area X") and before v1.0.0: a full-area review using the steps below.
 
 ### Steps (full-area review)
 
@@ -69,8 +69,8 @@ when "enough" bugs were found.
    finding; fixes for minor findings need only `make check`. When it is needed, launch a new `bug-reviewer` subagent
    (fresh context, never the one that found or fixed it) on the changed areas only.
 8. Repeat steps 4–7 on what the re-review finds, until step 7 asks for no further re-review (ADR-0023 defines when a
-   finding is accepted). Record the result (areas, passes, findings, fixed, dropped) as a comment on the milestone's
-   issue.
+   finding is accepted). Record the result (areas, passes, findings, fixed, dropped) in the PR's description, without
+   anything step 9 keeps out of public.
 9. Every finding that is neither fixed nor dropped becomes a GitHub issue of its own (one per finding; search for an
    existing one first): labels (`bug`, plus `security`, `chore` or `docs` where it fits), file:line, trigger, expected vs
    actual, severity, confidence, and "unverified" until a test reproduces it.
@@ -121,7 +121,7 @@ Cassetta is a self-hosted listening-statistics app for one ListenBrainz user: it
 syncs new listens from the ListenBrainz API, and shows dashboards and Rewind for any period, with an admin who fixes
 the catalog (merges, renames, hides) and controls what guests see. Go backend (api → services → persistence),
 SQLite, React frontend, one Docker image. Start with [README.md](README.md), [docs/architecture.md](docs/architecture.md),
-[docs/schema.md](docs/schema.md) and [docs/TODO.md](docs/TODO.md).
+[docs/schema.md](docs/schema.md) and, for what comes next, `local/TODO.md`.
 
 ## Commands
 
@@ -146,31 +146,30 @@ go tool -modfile=tools/go.mod golangci-lint run ./cmd/... ./internal/... ./web  
 Go 1.27 (`go.mod`; `toolchain go1.27.5` for GO-2026-6859 and GO-2026-7037 to -7052), Node 24 (`web/package.json` engines).
 
 Use graphify queries for codebase questions where they help, instead of reading many files. Refresh the graph at
-the start of each milestone if it's stale. (graphify is a local tool; its output, `graphify-out/`, is gitignored and
+the start of each PR of the plan if it's stale. (graphify is a local tool; its output, `graphify-out/`, is gitignored and
 its input exclusions are in `.graphifyignore`.)
 
 ## Rules
 
-- **Workflow** (ADR-0026): branch per milestone (`feat/m1-walking-skeleton`, …), never commit on `main`.
+- **Workflow** (ADR-0026): one branch per PR (`feat/password-setup`, …), never commit on `main`.
   Conventional Commits, one concern each. `make check` passes before every push; the pre-push hook runs it on a
   clean checkout (a temporary `git worktree`) of each pushed ref's tip, not on the working tree, and blocks a failing
   push (the only exception is a draft `WIP:` PR for blocked work, pushed with
-  `git push --no-verify`, see Session scope). One PR per milestone by default, with `gh`, opened when the milestone is
-  complete; then **pause** for the owner's review. A milestone that would exceed 80 commits is split by slice into
-  several PRs titled "<milestone> (part 1)", "(part 2)", … (no total), each opened when its slices are complete. The
+  `git push --no-verify`, see Session scope). A PR is one unit of the plan, opened with `gh` when it is
+  complete; then **pause** for the owner's review. One that would exceed 80 commits is split by slice into
+  several PRs titled "<title> (part 1)", "(part 2)", … (no total), each opened when its slices are complete. The
   owner merges with rebase merge (keeps the green slice commits for bisect); no squash, no merge commits. Never merge
   a PR. **Never push a tag without asking the owner first**, each time: a `v*` tag publishes a release (ADR-0032).
   `main` is never rewritten; an unmerged feature branch may be rewritten (force-push with
   `--force-with-lease`) only on the owner's explicit instruction, never otherwise.
   GitHub rebase-merge is limited to 100 commits per PR. Before opening or extending a PR, check
   `git rev-list --count main..HEAD`; keep PRs under 80 commits and split work into several PRs instead. Review
-  findings are fixed in separate PRs grouped by area, not on the review branch; those PRs are not milestones, but the
-  commit limit applies to them too. The closing commit ticks the PR's checkbox in docs/TODO.md, not only its status
-  line.
+  findings of a full-area review are fixed in separate PRs grouped by area, not on the review branch; the
+  commit limit applies to them too.
 - **Staging:** never `git add -A` or `git add .`; stage explicit paths only, and check `git status` before every
   commit.
 - **Definition of done** (ADR-0023): tests written (happy **and** error paths), implemented, the whole suite green,
-  and docs, README, OpenAPI and `docs/TODO.md` updated in the same change.
+  and docs, README and OpenAPI updated in the same change.
 - **Spec first** (ADR-0004): a new endpoint goes into `docs/api/openapi.yaml` before its handler.
 - **Error disclosure** (ADR-0025): a 5xx is one of a fixed set of generic problem+json responses (500 by default, 503
   "Service temporarily unavailable") with a `requestId`: no stack traces, SQL, paths, upstream or library messages.
@@ -188,8 +187,12 @@ its input exclusions are in `.graphifyignore`.)
   below in the same change. Never guess a decision that belongs in an ADR: ask the owner.
 - **No references to the private predecessor project** in tracked files, code, tests, commits or PRs. Justify
   decisions on their own terms. `make refcheck` and the pre-commit hook enforce it.
-- **Local-only files** go in the gitignored `local/` folder: the working plan (`local/PLAN.md`), machine notes
-  (`local/notes.md`), your own deploy scripts and setups (never committed). Docker, compose and proxy examples are documentation and
+- **Local-only files** go in the gitignored `local/` folder: the plan (`local/TODO.md`), the latest handoff
+  (`local/handoff.md`), weaknesses not fixed yet (`local/held-back.md`), how the finished parts were built
+  (`local/history/`), what is parked (`local/m11/`), machine notes (`local/notes.md`), your own deploy scripts and setups.
+  Nothing in it is ever committed here. It is a git repository of its own, for text files only (its `.gitignore` lists what it
+  takes; never exports, databases, secrets or `.env`): commit there at the end of every unit of work, and never push it to
+  GitHub. A document here names such a file in code style, never as a link. Docker, compose and proxy examples are documentation and
   go in `docs/deploy.md`, with placeholders only. Secrets
   only in `.env` (gitignored); `.env.example` holds placeholders.
 - Third-party code keeps its license notice. None is adapted from Koito today; if Koito code is ever adapted, keep its MIT
@@ -224,7 +227,7 @@ its input exclusions are in `.graphifyignore`.)
 | 0023 | TDD in small slices; error paths tested; `make check` (Go tests with `-race`) before every push, enforced by the pre-push hook on a clean worktree of each pushed ref's tip, not every commit in the range; CI on the PR (ADR-0032) is the required gate, the hook the early one, no retries; `make check` runs Playwright in Chromium, `make e2e-browsers` in Firefox and WebKit before every PR (a layout check may allow them up to 1 px; two groups of tests a browser can't run are skipped there with the owner's OK: sideways shift in headless Firefox, touch outside Chromium; the tests of what fits, tag `LAYOUT`, also in a bundled wide font), in WebKit without `Cross-Origin-Opener-Policy` (its bug, #134; the switch only in `e2e` builds, a default-build test asserts the header); plain `.githooks`, compatible with bash 3.2 (macOS) and without GNU coreutils; `cfcheck`: no raw Cf in any file, no raw combining mark or Cf in a Go literal; a finding is accepted at confidence ≥ 50 + a failing test; a fresh re-review only after fixes for a critical, major or security finding; a finding not fixed becomes a GitHub issue, but a weakness a guest or unauthenticated visitor can exploit is never described in public while unfixed. |
 | 0024 | Config from `CASSETTA_*` env (+ `_FILE`), validated at startup; runtime settings in the DB. |
 | 0025 | Fixed generic 5xx set (500, 503) with `requestId`; generic 4xx, a 400 lists at most 100 failures; problem types of their own, with fixed texts, only where the client can act on them (`username-mismatch`, `backup-too-new`; the 409s `job-running`, `setup-required`, `account-changed`, `not-enough-space`); details only in logs; a client's hang-up (its request's context canceled) is an aborted request at info, not a 500. |
-| 0026 | Conventional Commits, branch per milestone, one PR per milestone by default (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; one GitHub issue per finding, task or idea, handoffs in the milestone's issue, slices in docs/TODO.md; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/notes/deploy; pre-commit rejects files over 1 MiB or binary, except PNG screenshots of made-up data in `docs/images/` (at most 1 MiB); Docker, compose and proxy examples are documentation, personal setups stay in `local/`. |
+| 0026 | Conventional Commits, one branch and one PR per unit of the plan (over 80 commits: split by slice into "(part 1)", "(part 2)", …), opened when complete, then pause; planned by version, a GitHub milestone per version, one GitHub issue per finding, task or idea; the plan and its slices in `local/TODO.md`, the latest handoff in `local/handoff.md`, review results in the PR's description; the owner rebase-merges (no squash, no merge commits); draft WIP PR when blocked; `main` never rewritten, an unmerged feature branch only on the owner's explicit instruction; `local/` for plan/handoff/history/notes/deploy, a git repository of its own that never goes to GitHub; pre-commit rejects files over 1 MiB or binary, except PNG screenshots of made-up data in `docs/images/` (at most 1 MiB); Docker, compose and proxy examples are documentation, personal setups stay in `local/`. |
 | 0027 | Search: admin only (no guest search, no public-search setting, no viewer field; every operation admin by the spec's default); FTS5 trigram (confirmed in M0) → candidate ids, filtered server-side by current-account plays. |
 | 0028 | Entities are derived; edits store natural refs + key version; `cassetta rebuild` replays, recomputes the covers and makes a new cover key; incremental == rebuilt once the recount queue is empty. |
 | 0029 | `serve` refuses to start on a database with a newer schema than the binary's: checked before any write, the error names both versions, no override; rollback = without a migration in between just the older version on the current database, else the database copied before the upgrade and put back, or (between versions from M9 on) a backup restored on the older version's setup page, on an emptied volume. |

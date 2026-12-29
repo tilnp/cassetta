@@ -30,7 +30,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted (amended: the gate enforced; cfcheck; the gate on a clean checkout; when a re-review is needed; findings become issues; Firefox and WebKit; CI) |
 | [0024](0024-config.md) | Configuration | Accepted |
 | [0025](0025-error-handling-and-disclosure.md) | Error handling and disclosure | Accepted (amended: client hang-ups; a 400 lists at most 100 failures; problem types of their own) |
-| [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge; tracking in GitHub issues; a draft PR to show CI green) |
+| [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge; tracking in GitHub issues; a draft PR to show CI green; the plan by version, outside the repository) |
 | [0027](0027-search.md) | Search | Accepted |
 | [0028](0028-edits-survive-rebuilds.md) | Edits survive rebuilds | Accepted (amended: cover art; a restore derives again) |
 | [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup; from 0.4 back to 0.3, and from 0.5 to 0.4) |

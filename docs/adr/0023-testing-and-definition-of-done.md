@@ -28,7 +28,7 @@ regression must show up right after the change that caused it.
   every view's error state.
 - **`make check`** (tests, lint, format, types, vulnerability checks, the reference check, end-to-end tests once they
   exist) must pass locally before every push and every PR. The one exception is blocked work: it is pushed to a draft PR
-  titled `WIP: …` whose handoff names the failing check (ADR-0026); a PR marked ready needs a green `make check`. Go
+  titled `WIP: …` whose description names the failing check (ADR-0026); a PR marked ready needs a green `make check`. Go
   tests run with the race detector (`-race`), which needs cgo and a C compiler for the tests only; the shipped binary
   stays static (ADR-0003). Git hooks in `.githooks/` run the fast part on each commit and enforce Conventional Commits
   (`make hooks` enables them). Lefthook was planned for this but its dependencies conflict with the other pinned Go
@@ -38,8 +38,8 @@ regression must show up right after the change that caused it.
   manifest. A finding is **accepted** when its confidence is ≥ 50 and a failing test reproduces it; only accepted
   findings are fixed, and one that no test can reproduce is dropped as a false positive with the reason recorded. A
   review ends when a fresh pass finds no critical or major finding with confidence ≥ 50.
-- **Definition of done** for any item in `docs/TODO.md`: tests written (happy and error paths), implemented, the
-  whole suite green, and lint, types, docs, README, OpenAPI and TODO all updated.
+- **Definition of done** for any item of the plan (ADR-0026): tests written (happy and error paths), implemented, the
+  whole suite green, and lint, types, docs, README and OpenAPI all updated.
 
 ## Consequences
 
@@ -99,8 +99,8 @@ also when only minor findings had been fixed. Owner decision, which replaces tha
 Owner decision, with the move to GitHub issues in R1:
 
 - A finding that is neither fixed nor dropped (below confidence 50, or older than the change) gets a GitHub issue of its own,
-  marked as unverified until a failing test reproduces it. Review results are recorded in the milestone's issue, not in
-  `docs/TODO.md`.
+  marked as unverified until a failing test reproduces it. Review results are recorded in the PR's description (amended
+  2026-12-29; before, in the milestone's issue).
 - **A weakness that a guest or an unauthenticated visitor can exploit is never described in public while unfixed**: not in an
   issue, a comment, a PR or a tracked file. The owner decides whether it is fixed at once or goes into a private security
   advisory. One that only the admin can trigger is filed openly.

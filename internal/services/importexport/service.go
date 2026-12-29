@@ -61,7 +61,7 @@ type Coverer interface {
 	Recompute(ctx context.Context) error
 }
 
-// Defaults (ADR-0018, ADR-0020; docs/history/m5-export-import.md).
+// Defaults (ADR-0018, ADR-0020).
 const (
 	DefaultMaxUploadBytes = uploads.DefaultMaxBytes
 	DefaultMaxMalformed   = 1_000
