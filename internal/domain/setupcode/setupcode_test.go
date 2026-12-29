@@ -71,6 +71,35 @@ func TestMatchesTheSpellingsOfTheCode(t *testing.T) {
 	}
 }
 
+// Crockford's base 32: whoever types the code can take a 0 for an O, and a 1 for an I or an L. No code has these letters, so reading
+// them as the digits accepts no other code. A U, which it leaves out too, stands for nothing.
+func TestMatchesTheLettersThatLookLikeDigits(t *testing.T) {
+	shown := func(digit string) (setupcode.Code, string) {
+		for {
+			if c := setupcode.New(); strings.Contains(c.Reveal(), digit) {
+				return c, c.Reveal()
+			}
+		}
+	}
+	for letter, digit := range map[string]string{"O": "0", "o": "0", "I": "1", "i": "1", "L": "1", "l": "1"} {
+		c, code := shown(digit)
+		if !c.Matches(strings.ReplaceAll(code, digit, letter)) {
+			t.Errorf("%s for %s: refused", letter, digit)
+		}
+		other := map[string]string{"0": "1", "1": "0"}[digit]
+		if c, code := shown(other); c.Matches(strings.ReplaceAll(code, other, letter)) {
+			t.Errorf("%s for %s: accepted", letter, other)
+		}
+	}
+	for _, letter := range []string{"U", "u"} {
+		for _, char := range []string{"0", "1", "V"} {
+			if c, code := shown(char); c.Matches(strings.ReplaceAll(code, char, letter)) {
+				t.Errorf("%s for %s: accepted", letter, char)
+			}
+		}
+	}
+}
+
 func TestMatchesNothingElse(t *testing.T) {
 	c := setupcode.New()
 	shown := c.Reveal()

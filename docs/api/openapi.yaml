@@ -1333,7 +1333,9 @@ components:
       properties:
         code:
           type: string
-          description: The setup code from the log. Case, white space and dashes don't matter.
+          description: |
+            The setup code from the log. Case, white space and dashes don't matter. The letter O counts as 0, and I and L
+            count as 1: no code has these letters.
         password:
           type: string
           description: |

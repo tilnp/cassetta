@@ -47,8 +47,8 @@ func (c Code) Reveal() string {
 	return b.String()
 }
 
-// Matches reports whether input is the code. Case, white space and dashes don't matter. How long it takes tells nothing
-// about the code.
+// Matches reports whether input is the code. Case, white space and dashes don't matter, and an O counts as 0, an I and an L as 1: no
+// code has these letters. How long it takes tells nothing about the code.
 func (c Code) Matches(input string) bool {
 	if len(c.chars) != length {
 		return false
@@ -61,6 +61,12 @@ func (c Code) Matches(input string) bool {
 			continue
 		case b >= 'a' && b <= 'z':
 			b -= 'a' - 'A'
+		}
+		switch b {
+		case 'O':
+			b = '0'
+		case 'I', 'L':
+			b = '1'
 		}
 		if len(got) == length {
 			return false // too long

@@ -717,7 +717,10 @@ export interface components {
             secureCookies: boolean;
         };
         FirstPasswordRequest: {
-            /** @description The setup code from the log. Case, white space and dashes don't matter. */
+            /**
+             * @description The setup code from the log. Case, white space and dashes don't matter. The letter O counts as 0, and I and L
+             *     count as 1: no code has these letters.
+             */
             code: string;
             /**
              * @description The admin's new password: 15 to 1,024 characters, counted as code points in Unicode NFC, in which it is hashed
