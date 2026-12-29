@@ -60,7 +60,8 @@ var invalidZone = &errs.ValidationError{Fields: []errs.FieldError{{Path: "/timez
 
 // Set makes zone, an IANA name, the configured timezone: in one transaction every listen's local_ts is rebuilt with
 // domain/time.LocalTS, the setting and the fingerprint of the zone's rules stored and db_generation bumped
-// (ADR-0013), then the planner's statistics are refreshed (ADR-0003). It returns a *errs.ValidationError for a name
+// (ADR-0013), then the planner's statistics are refreshed (ADR-0003). The zone that is already set, with this binary's
+// rules, changes nothing (ADR-0014 amendment). It returns a *errs.ValidationError for a name
 // that isn't a zone and errs.ErrBusy while another job holds the lock; a failure leaves the old zone, rules and
 // values.
 func (s *Service) Set(ctx context.Context, zone string) (err error) {
@@ -68,31 +69,41 @@ func (s *Service) Set(ctx context.Context, zone string) (err error) {
 	if err != nil {
 		return err
 	}
-	value, err := json.Marshal(zone)
-	if err != nil {
-		return fmt.Errorf("timezone: %w", err)
-	}
 	release, err := s.acquire()
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, release()) }()
-	return s.set(ctx, value, loc)
+	_, err = s.set(ctx, zone, loc)
+	return err
 }
 
-// set stores the zone (its JSON value) and rebuilds every local_ts for loc in one transaction, then refreshes the
-// planner's statistics. The caller holds the job lock.
-func (s *Service) set(ctx context.Context, value json.RawMessage, loc *time.Location) error {
+// set stores the zone and rebuilds every local_ts for loc, zone's location, in one transaction, then refreshes the
+// planner's statistics. If the zone is set already and every local_ts is of its current rules, it does nothing and
+// reports false. The caller holds the job lock.
+func (s *Service) set(ctx context.Context, zone string, loc *time.Location) (rebuilt bool, err error) {
+	value, err := json.Marshal(zone)
+	if err != nil {
+		return false, fmt.Errorf("timezone: %w", err)
+	}
 	var changed int
 	if err := s.store.Write(ctx, func(tx persistence.Tx) error {
+		same, err := isSet(ctx, tx, zone, loc)
+		if err != nil || same {
+			return err
+		}
 		if err := tx.SetSetting(ctx, persistence.SettingTimezone, value); err != nil {
 			return err
 		}
-		var err error
+		rebuilt = true
 		changed, err = rebuild(ctx, tx, loc) // period boundaries move with the zone even where no listen changed
 		return err
 	}); err != nil {
-		return fmt.Errorf("timezone: rebuild: %w", err)
+		return false, fmt.Errorf("timezone: rebuild: %w", err)
+	}
+	if !rebuilt {
+		s.log.InfoContext(ctx, "timezone already set, nothing to do")
+		return false, nil
 	}
 	s.log.InfoContext(ctx, "timezone rebuild", "listens", changed)
 	s.afterRebuild(ctx)
@@ -100,7 +111,38 @@ func (s *Service) set(ctx context.Context, value json.RawMessage, loc *time.Loca
 	if s.onChange != nil {
 		s.onChange()
 	}
-	return nil
+	return true, nil
+}
+
+// isSet reports whether zone is the stored one and the stored rules are the Same as loc's, so that every local_ts is
+// what a rebuild would make of it.
+func isSet(ctx context.Context, tx persistence.Tx, zone string, loc *time.Location) (bool, error) {
+	v, err := tx.Setting(ctx, persistence.SettingTimezone)
+	if errors.Is(err, errs.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var stored string
+	if same := json.Unmarshal(v, &stored) == nil && stored == zone; !same {
+		return false, nil
+	}
+	_, current, err := storedRules(ctx, tx, loc)
+	return current, err
+}
+
+// storedRules reads the stored fingerprint and reports whether it is the Same as loc's; one that is absent or doesn't
+// decode isn't.
+func storedRules(ctx context.Context, tx persistence.Tx, loc *time.Location) (old domaintime.ZoneRules, current bool, err error) {
+	v, err := tx.Setting(ctx, persistence.SettingTimezoneRules)
+	if errors.Is(err, errs.ErrNotFound) {
+		return old, false, nil
+	}
+	if err != nil {
+		return old, false, err
+	}
+	return old, json.Unmarshal(v, &old) == nil && old.Same(domaintime.Fingerprint(loc)), nil
 }
 
 // OnChange registers fn, called after each committed change of the zone: it wakes the sync scheduler, whose runs
@@ -159,13 +201,9 @@ func (s *Service) EnsureRules(ctx context.Context) (rebuilt bool, err error) {
 			return err
 		}
 		current = domaintime.Fingerprint(loc)
-		v, err := tx.Setting(ctx, persistence.SettingTimezoneRules)
-		switch {
-		case errors.Is(err, errs.ErrNotFound):
-		case err != nil:
+		var same bool
+		if old, same, err = storedRules(ctx, tx, loc); err != nil || same {
 			return err
-		case json.Unmarshal(v, &old) == nil && old.Same(current):
-			return nil
 		}
 		rebuilt = true
 		changed, err = rebuild(ctx, tx, loc)

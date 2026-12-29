@@ -203,17 +203,71 @@ func TestSetStoresTheRules(t *testing.T) {
 	}
 }
 
-// TestSetSameZone: the same zone changes no listen, but still bumps the generation (rolling periods depend on
-// it) and is harmless.
+// TestSetSameZone: the zone that is already set, with this binary's rules, changes nothing at all: no local_ts, no db_generation, no ANALYZE
+// (#42). Whatever Go or tzdata release computed the values, as at startup.
 func TestSetSameZone(t *testing.T) {
 	f := newFixture(t)
-	gen, _ := f.store.DBGeneration(t.Context())
+	r := domaintime.Fingerprint(zone(t, "Europe/Ljubljana"))
+	r.TZData, r.Go = "2019a", "go1.20"
+	f.setRules(t, r)
+	before := f.state(t)
 	if err := f.svc.Set(t.Context(), "Europe/Ljubljana"); err != nil {
 		t.Fatal(err)
 	}
-	f.wantLocalTS(t, "Europe/Ljubljana")
-	if g, _ := f.store.DBGeneration(t.Context()); g != gen+1 {
-		t.Fatalf("db_generation %d, want %d", g, gen+1)
+	if after := f.state(t); !slices.Equal(before, after) || len(f.store.bulk) != 0 {
+		t.Fatalf("the same zone changed %q to %q, AfterBulkWrite calls %q", before, after, f.store.bulk)
+	}
+	release, err := f.lock.TryAcquire()
+	if err != nil {
+		t.Fatalf("the lock afterwards: %v", err)
+	}
+	_ = release()
+}
+
+// TestSetSameZoneWithOtherRules: the same zone rebuilds while the values are of other rules, or nothing says of which ones. That is how the zone
+// is repaired when the check at startup can't run.
+func TestSetSameZoneWithOtherRules(t *testing.T) {
+	for name, rules := range map[string]string{
+		"other": "", "missing": "DELETE FROM settings WHERE key = 'timezone_rules'",
+		"broken": `UPDATE settings SET value = '"x"' WHERE key = 'timezone_rules'`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.staleRules(t)
+			if rules != "" {
+				if _, err := f.db.Write.ExecContext(t.Context(), rules); err != nil {
+					t.Fatal(err)
+				}
+			}
+			gen := f.generation(t)
+			if err := f.svc.Set(t.Context(), "Europe/Ljubljana"); err != nil {
+				t.Fatal(err)
+			}
+			f.wantLocalTS(t, "Europe/Ljubljana")
+			if got, want := f.rules(t), domaintime.Fingerprint(zone(t, "Europe/Ljubljana")); got != want {
+				t.Fatalf("timezone_rules = %+v, want %+v", got, want)
+			}
+			if g := f.generation(t); g != gen+1 || !slices.Equal(f.store.bulk, []persistence.BulkKind{persistence.BulkTimezone}) {
+				t.Fatalf("db_generation %d, want %d; AfterBulkWrite calls %q", g, gen+1, f.store.bulk)
+			}
+		})
+	}
+}
+
+// TestSetOverABrokenZone: a stored zone that isn't one is replaced, also where its rules are the new zone's.
+func TestSetOverABrokenZone(t *testing.T) {
+	f := newFixture(t)
+	for _, v := range []string{`"Not/AZone"`, `7`} {
+		if err := f.store.SetSetting(t.Context(), persistence.SettingTimezone, json.RawMessage(v)); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.svc.Set(t.Context(), "Europe/Ljubljana"); err != nil {
+			t.Fatal(err)
+		}
+		got, err := f.store.Setting(t.Context(), persistence.SettingTimezone)
+		if err != nil || string(got) != `"Europe/Ljubljana"` {
+			t.Fatalf("over %s: the zone is %s, %v", v, got, err)
+		}
 	}
 }
 

@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"net/http"
 	"os"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -134,6 +137,41 @@ func TestServeRebuildsStaleRulesBeforeReady(t *testing.T) {
 		if want := domaintime.LocalTS(ts, loc); got[ts] != want {
 			t.Errorf("listen at %d: local_ts %d, want %d", ts, got[ts], want)
 		}
+	}
+}
+
+// TestServeRebuildsOnlyOnce: once the listens follow the zone's rules, neither a later start nor setting the same zone again changes a
+// local_ts or db_generation (ADR-0014, #42).
+func TestServeRebuildsOnlyOnce(t *testing.T) {
+	setServeEnv(t)
+	dir := staleDataDir(t)
+	t.Setenv("CASSETTA_DATA_DIR", dir)
+	addr, stderr, stop := startServe(t)
+	waitForLog(t, stderr, "timezone rules changed, local_ts rebuilt")
+	waitForReady(t, addr, stderr)
+	stop()
+	const generation = `SELECT value FROM settings WHERE key = 'db_generation'`
+	wantTS, wantGen := localTS(t, dir), oneValue(t, generation, dir)
+
+	addr, stderr, stop = startServe(t)
+	waitForReady(t, addr, stderr)
+	base := "http://" + addr
+	cookie := login(t, base)
+	waitUntil(t, "the change to be accepted", func() bool { // 409 while the work after the start holds the job lock
+		return call(t, http.MethodPut, base+"/api/settings/timezone", cookie, `{"timezone":"Europe/Ljubljana"}`).status == 202
+	})
+	waitUntil(t, "the end of the change", func() bool {
+		return strings.Contains(call(t, http.MethodGet, base+"/api/settings", cookie, "").body, `{"state":"ok","zone":"Europe/Ljubljana"}`)
+	})
+	stop()
+	if got := localTS(t, dir); !maps.Equal(got, wantTS) {
+		t.Errorf("local_ts %v, want %v", got, wantTS)
+	}
+	if got := oneValue(t, generation, dir); got != wantGen {
+		t.Errorf("db_generation %s, want %s", got, wantGen)
+	}
+	if log := stderr.String(); strings.Contains(log, "timezone rules changed") || strings.Contains(log, "timezone rebuild") {
+		t.Errorf("rebuilt again:\n%s", log)
 	}
 }
 
