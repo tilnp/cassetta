@@ -76,16 +76,16 @@ func (unreadable) CurrentAccount(context.Context) (persistence.Account, error) {
 }
 
 // A guest's hidden kind is refused (403) by every operation before anything is read; a shown kind and the admin's
-// every kind go on to read. Guest kinds come from the setting (ADR-0014).
+// every kind go on to read. Guest kinds come from the setting, and the calendar ones are always hidden (ADR-0014).
 func TestGuestTimeframesEnforcedPerKind(t *testing.T) {
 	f := newFixture(t)
-	if _, err := settings.NewService(f.store).SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{"day", "custom", "all-time"}, Heatmap: new(bool), ShowMore: new(bool), Rewind: new(rewind.Access)}); err != nil {
+	if _, err := settings.NewService(f.store).SetGuestAccess(admin(t), settings.GuestAccessInput{Timeframes: []string{"last-24-hours", "custom", "all-time"}, Heatmap: new(bool), ShowMore: new(bool), Rewind: new(rewind.Access)}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`true`)); err != nil {
 		t.Fatal(err)
 	}
-	shown := []timeframe.Kind{timeframe.Day, timeframe.Custom, timeframe.AllTime}
+	shown := []timeframe.Kind{timeframe.Last24Hours, timeframe.Custom, timeframe.AllTime}
 	svc := stats.NewService(unreadable{}, period.NewService(f.store, period.Options{}), stats.Options{Now: func() time.Time { return testNow }})
 	for name, op := range operations {
 		for _, kind := range timeframe.Kinds() {
@@ -147,7 +147,7 @@ func TestGuestHeatmapNeedsTheSetting(t *testing.T) {
 	if err := f.store.SetSetting(t.Context(), persistence.SettingGuestHeatmap, json.RawMessage(`true`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Heatmap(t.Context(), validQuery(timeframe.Year)); !errors.Is(err, errRead) {
+	if _, err := svc.Heatmap(t.Context(), validQuery(timeframe.Last365Days)); !errors.Is(err, errRead) {
 		t.Errorf("a guest, heatmap on: %v, want it read", err)
 	}
 }

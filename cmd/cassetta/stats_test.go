@@ -60,7 +60,7 @@ func TestServeAnswersTheViewer(t *testing.T) {
 		month := time.Date(now.Year()-1, now.Month()-1, 1, 0, 0, 0, 0, time.UTC)
 		return fmt.Sprintf(`{"customRangeWholeMonths":true,"heatmap":true,`+
 			`"rewind":[{"from":"%04d","kind":"year"},{"from":"%04d-%02d","kind":"month"}],`+
-			`"timeframes":["last-30-days","last-365-days","month","year","all-time"],"today":"%s","topListLimit":10}`,
+			`"timeframes":["last-30-days","last-365-days","all-time"],"today":"%s","topListLimit":10}`,
 			year-5, month.Year(), month.Month(), now.Format(time.DateOnly))
 	}
 	body := strings.TrimSpace(r.body)

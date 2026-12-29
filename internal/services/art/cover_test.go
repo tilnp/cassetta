@@ -232,7 +232,7 @@ func TestCoverWhileGuestsSeeNothing(t *testing.T) {
 	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
 		t.Fatal(err)
 	}
-	for _, kinds := range []string{`[]`, `null`, `["decade"]`} {
+	for _, kinds := range []string{`[]`, `null`, `["decade"]`, `["day","week","month","year"]`} {
 		f.exec(`UPDATE settings SET value = '` + kinds + `' WHERE key = 'guest_timeframes'`)
 		_, closed := f.cover(t.Context(), persistence.KindRelease, sig)
 		_, bad := f.cover(t.Context(), persistence.KindRelease, wrong)
@@ -243,7 +243,7 @@ func TestCoverWhileGuestsSeeNothing(t *testing.T) {
 			t.Errorf("%s: the admin: %v", kinds, err)
 		}
 	}
-	f.exec(`UPDATE settings SET value = '["year"]' WHERE key = 'guest_timeframes'`)
+	f.exec(`UPDATE settings SET value = '["all-time"]' WHERE key = 'guest_timeframes'`)
 	if _, err := f.cover(t.Context(), persistence.KindRelease, sig); err != nil {
 		t.Errorf("one timeframe is open: %v", err)
 	}
