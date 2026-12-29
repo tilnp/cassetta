@@ -14,7 +14,8 @@ What Cassetta does with your listens, and how to do the same things through its 
 
 ## First run
 
-1. Sign in with the admin password: Settings › Sign in.
+1. Enter the setup code from Cassetta's log ([where it is](deploy.md#docker)) and choose the admin password. If you close the browser after this, sign in with the password next
+   time, and go on with the next step.
 2. Enter your ListenBrainz username. Only the admin can do this, so nobody else can claim a new installation. The username
    can't be changed later.
 3. Set your timezone in Settings › Timezone. It decides which day a listen belongs to.

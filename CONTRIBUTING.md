@@ -26,15 +26,14 @@ make check
 `make hooks` turns on the repository's git hooks. `make check` runs everything that must pass; the first time it also installs the npm packages and
 Playwright's Chromium. On a fresh Linux, Chromium may need system libraries: `cd e2e && npx playwright install-deps chromium`.
 
-To run Cassetta from the source, make a password hash and start the server. The values are for your machine only:
+To run Cassetta from the source, build it and start the server. The values are for your machine only:
 
 ```bash
 make build
-bin/cassetta hash-password
-CASSETTA_ADMIN_PASSWORD_HASH='<the line it printed>' CASSETTA_DATA_DIR="$PWD/data" CASSETTA_SECURE_COOKIES=false bin/cassetta serve
+CASSETTA_DATA_DIR="$PWD/data" CASSETTA_SECURE_COOKIES=false bin/cassetta serve
 ```
 
-It answers at <http://localhost:8080>. After a change, to the frontend too, build and start it again: `npm run dev` in `web/` serves the pages without an API.
+It logs a setup code and answers at <http://localhost:8080>, where you enter the code and choose a password. After a change, to the frontend too, build and start it again: `npm run dev` in `web/` serves the pages without an API.
 A library to try things with: `go run ./internal/gen/demoexport demo.zip demo_user`, then import `demo.zip` as the user `demo_user`. Turn off the
 schedule in Settings › Schedule first: that name may belong to a real ListenBrainz user.
 

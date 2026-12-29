@@ -5,6 +5,38 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
+Installing gets shorter: no password hash to make, no variable to fill in.
+
+**Before you upgrade:**
+
+- **The admin password moves into the database.** Leave `CASSETTA_ADMIN_PASSWORD_HASH`, or its `_FILE` form, as it is for the first start of this version, and don't change the password in the
+  same step. Cassetta takes the password over, and you stay signed in. After that start, remove the variable: it isn't used any more, and Cassetta warns about it at each start.
+- **Without the variable, or with another password's hash in it,** the first start of this version is refused, and nothing is changed. The log says how to go on, and so does
+  [the deploy guide](docs/deploy.md#cassetta-doesnt-start-no-admin-password).
+- **From then on `cassetta set-password` changes the password** ([how](docs/deploy.md#the-admin-password)). A new hash in the variable does nothing.
+- **For scripts:** the command `hash-password` is gone.
+- **Going back to 0.6 keeps your current data,** but 0.6 needs the variable again. If you removed it, make a new hash with 0.6's own `hash-password`
+  ([how](docs/deploy.md#going-back-to-an-older-version)). When you upgrade again, the password you had set on this version counts.
+- **0.6 restores backups made by this version,** and this version restores those made by 0.3 and newer.
+- **The database files become readable by Cassetta's own user only.** If a script of yours reads them as another user, run it as root or use a [backup](docs/deploy.md#backups).
+- **Change the image's tag** to `0.7`, in your `docker` commands or in `compose.yaml`. The tag `0.6` stays with the old version.
+
+### Added
+
+- **Set the admin password in the browser.** A new installation writes a one-time setup code to its log. The setup page asks for it and for a password, then for your ListenBrainz username or a
+  backup, as before. Without the code nobody else can take over a new installation. Over plain HTTP the page warns you before you type anything.
+- **`cassetta set-password`** sets a new password, also while Cassetta runs, and signs everybody out. It is the way back if you forgot it.
+- **In the API:** `POST /api/setup/password`, and `passwordNeeded` and `secureCookies` in `GET /api/setup`.
+
+### Changed
+
+- **Undoing a restore with `before-restore.db` also brings back the password of that time.** The guide has [a step for it](docs/deploy.md#undoing-a-restore).
+- **Starting over with an empty database** asks for a setup code and a new password.
+
+### Removed
+
+- **`CASSETTA_ADMIN_PASSWORD_HASH`** as a setting, and the command `hash-password`.
+
 ## [0.6.0] - 2026-12-29
 
 Guest access without calendar periods in the API, and Settings that no longer undo a change made in another tab or on another device.
