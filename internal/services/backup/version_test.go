@@ -28,6 +28,13 @@ func version2(t *testing.T, guestRewind string) *backupfile.Archive {
 	return older(t, 2, "0.4.0", `["year"]`, `{"key":"guest_rewind","value":`+guestRewind+`}`+"\n")
 }
 
+// version3 is a backup as Cassetta 0.5 wrote it (format version 3): guests may also use the calendar periods of the statistics API, which 0.5 had
+// a setting for.
+func version3(t *testing.T, guestKinds, guestRewind string) *backupfile.Archive {
+	t.Helper()
+	return older(t, 3, "0.5.0", guestKinds, `{"key":"guest_rewind","value":`+guestRewind+`}`+"\n"+`{"key":"rewind_cards","value":["duo"]}`+"\n")
+}
+
 func older(t *testing.T, version int, app, guestKinds, guestRewind string) *backupfile.Archive {
 	t.Helper()
 	files := []struct{ name, data string }{
@@ -149,5 +156,47 @@ func TestRewindAccessRoundTrips(t *testing.T) {
 	}
 	if got, err := fresh.Setting(t.Context(), "guest_rewind"); err != nil || string(got) != chosenRewind {
 		t.Errorf("guest_rewind = %s, %v; want %s", got, err, chosenRewind)
+	}
+}
+
+// rewindOf03 is what guests may open of Rewind where those of 0.3 had months and weeks, and no years.
+const rewindOf03 = `{"year":{"enabled":false,"unlimited":false,"lookback":5},"month":{"enabled":true,"unlimited":false,"lookback":12},` +
+	`"week":{"enabled":true,"unlimited":false,"lookback":4},"allTime":false,"singleDays":false,"listeningHabits":false}`
+
+// Whatever version a backup is from, guests may open the same of Rewind after its restore as before the calendar periods of the statistics API
+// were taken from them (ADR-0034), written out here. The kinds are stored as they were: a restore only checks them.
+func TestRewindForGuestsAfterARestore(t *testing.T) {
+	const kinds = `["last-30-days","day","week","month"]`
+	db03 := func() *backupfile.Archive { // a database of 0.3, backed up by this version before its first start
+		store, db := testStore(t)
+		sqlExec(t, db, fillCatalog, `INSERT INTO settings (key, value) VALUES ('guest_timeframes', '`+kinds+`')`)
+		return opened(t, written(t, store))
+	}
+	for name, c := range map[string]struct {
+		file *backupfile.Archive
+		want string
+	}{
+		"format 1":          {version1(t, kinds), rewindOf03},
+		"format 2":          {older(t, 2, "0.4.0", kinds, `{"key":"guest_rewind","value":`+chosenRewind+`}`+"\n"), chosenRewind},
+		"format 3":          {version3(t, kinds, chosenRewind), chosenRewind},
+		"a database of 0.3": {db03(), rewindOf03},
+	} {
+		fresh := freshStore(t)
+		if err := backup.Fill(t.Context(), c.file, fresh); err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		for key, want := range map[string]string{"guest_rewind": c.want, "guest_timeframes": kinds} {
+			if got, err := fresh.Setting(t.Context(), key); err != nil || string(got) != want {
+				t.Errorf("%s: %s = %s, %v; want %s", name, key, got, err, want)
+			}
+		}
+	}
+}
+
+// The format of a backup is the one of 0.5, so 0.5 can restore a backup of this version (ADR-0019).
+func TestFormatVersion(t *testing.T) {
+	if backupfile.Version != 3 {
+		t.Errorf("format version %d: a new one needs a test of restoring version 3, and an amendment of ADR-0019", backupfile.Version)
 	}
 }

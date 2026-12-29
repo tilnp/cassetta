@@ -66,7 +66,7 @@ func TestOpenings(t *testing.T) {
 	}{
 		{"the admin", rewind.Viewer{Admin: true}, "[all-time year month week]"},
 		{"nothing", rewind.Viewer{Access: rewind.Access{SingleDays: true, ListeningHabits: true}}, "[]"},
-		{"the defaults", rewind.Viewer{Access: rewind.AccessFromKinds(timeframe.DefaultGuestKinds())}, "[year from 2021 month from 2025-11]"},
+		{"the defaults", rewind.Viewer{Access: rewind.DefaultAccess()}, "[year from 2021 month from 2025-11]"},
 		{"all time and every week", rewind.Viewer{Access: rewind.Access{
 			AllTime: true, Week: rewind.KindAccess{Enabled: true, Reach: rewind.Reach{All: true, Previous: 3}},
 		}}, "[all-time week]"},

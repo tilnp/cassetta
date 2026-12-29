@@ -20,7 +20,7 @@ func TestRewindAccessFromOldKinds(t *testing.T) {
 		name, old string // guest_timeframes as stored; "" on a fresh database
 		want      rewind.Access
 	}{
-		{"a fresh database", "", rewind.AccessFromKinds(timeframe.DefaultGuestKinds())},
+		{"a fresh database", "", rewind.DefaultAccess()},
 		{"nothing for guests", `[]`, rewind.AccessFromKinds(nil)},
 		{"no year", `["last-7-days","day","week","month"]`, rewind.AccessFromKinds([]timeframe.Kind{timeframe.Week, timeframe.Month})},
 		{"an unknown kind", `["year","fortnight"]`, rewind.AccessFromKinds([]timeframe.Kind{timeframe.Year})},

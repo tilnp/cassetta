@@ -20,7 +20,7 @@ import (
 // Defaults are the settings of a fresh installation. The timezone comes from CASSETTA_TIMEZONE (ADR-0014); the
 // credit rules are credits.DefaultRules (ADR-0008); key_version is the binary's (ADR-0028); guests may use
 // timeframe.DefaultGuestKinds and see the heatmap but only the top 10 of a top list (ADR-0014 amendment
-// 2026-12-14), and Rewind as rewind.AccessFromKinds has it (ADR-0034); every card of Rewind is on (ADR-0033); the sync runs every 6 hours (DefaultSyncSchedule); covers are shown (ADR-0022).
+// 2026-12-14), and Rewind as rewind.DefaultAccess has it (ADR-0034); every card of Rewind is on (ADR-0033); the sync runs every 6 hours (DefaultSyncSchedule); covers are shown (ADR-0022).
 func Defaults(tz *time.Location) map[string]json.RawMessage {
 	if tz == nil {
 		tz = time.UTC
@@ -35,7 +35,7 @@ func Defaults(tz *time.Location) map[string]json.RawMessage {
 		persistence.SettingGuestTimeframes: mustJSON(timeframe.DefaultGuestKinds()),
 		persistence.SettingGuestHeatmap:    mustJSON(true),
 		persistence.SettingGuestShowMore:   mustJSON(false),
-		persistence.SettingGuestRewind:     mustJSON(rewind.AccessFromKinds(timeframe.DefaultGuestKinds())),
+		persistence.SettingGuestRewind:     mustJSON(rewind.DefaultAccess()),
 		persistence.SettingRewindCards:     mustJSON([]rewind.Card{}),
 		persistence.SettingSyncSchedule:    mustJSON(DefaultSyncSchedule()),
 		persistence.SettingCoverArt:        mustJSON(true),
@@ -43,7 +43,8 @@ func Defaults(tz *time.Location) map[string]json.RawMessage {
 }
 
 // Seed stores every default whose setting is unset; the admin's values stay. What guests may see of Rewind starts from the
-// timeframe kinds they may use, if those are stored already: the installation is older than Rewind (ADR-0034).
+// timeframe kinds stored for them, if there are any but no guest_rewind: the installation, or the backup, is older than Rewind (ADR-0034). So
+// the calendar kinds, which do nothing else any more, must be stored as they were until then.
 func Seed(ctx context.Context, store persistence.SettingsStore, tz *time.Location) error {
 	values := Defaults(tz)
 	switch raw, err := store.Setting(ctx, persistence.SettingGuestTimeframes); {
