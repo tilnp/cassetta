@@ -3,6 +3,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import { setupKey } from "../../api/setup";
 import {
   problem,
   useRestore,
@@ -12,8 +13,10 @@ import {
   useSyncs,
   useTotals,
 } from "../../test/handlers";
-import { renderAt } from "../../test/render";
+import { renderAt, resetTab, showTab } from "../../test/render";
 import { server } from "../../test/server";
+
+afterEach(resetTab);
 
 const CODE = "0123-4567-89AB-CDEF-GHJK-MNPQ";
 const PASSWORD = "the admin's password";
@@ -190,6 +193,17 @@ describe("the first password", () => {
     other.close();
   });
 
+  // Without an answer nobody knows whether there is a password to sign in with.
+  it("says so when the status can't be read, and tries again", async () => {
+    server.use(http.get("/api/setup", () => problem(503)));
+    renderAt("/setup");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: "Sign in" })).toBeNull();
+    useSetup(false, { passwordNeeded: true });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Setup code")).toBeInTheDocument();
+  });
+
   it("tells the browser's other tabs", async () => {
     answers(useSet);
     const heard: unknown[] = [];
@@ -248,6 +262,39 @@ describe("a setup interrupted after the password", () => {
       expect(await screen.findByLabelText("ListenBrainz username")).toBeInTheDocument();
     },
   );
+
+  // The admin finishes the setup in another browser, which can't tell this one.
+  it("lets a visitor who was waiting in, once the setup is done", async () => {
+    useTotals();
+    const { client } = renderAt("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    useSetup(true);
+    showTab(true);
+    await waitFor(() => {
+      expect(client.getQueryData(setupKey)).toMatchObject({ complete: true });
+    });
+    await userEvent.click(screen.getByRole("link", { name: "Home" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
+  });
+
+  it("asks once a minute whether the setup is done, and no longer once it is", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { client } = renderAt("/login");
+      await screen.findByRole("heading", { level: 1, name: "Sign in" });
+      useSetup(true);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      await waitFor(() => {
+        expect(client.getQueryData(setupKey)).toMatchObject({ complete: true });
+      });
+      useSetup(false);
+      showTab(true);
+      await act(() => vi.advanceTimersByTimeAsync(120_000));
+      expect(client.getQueryData(setupKey)).toMatchObject({ complete: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("leaves Settings open", async () => {
     useSettings();
