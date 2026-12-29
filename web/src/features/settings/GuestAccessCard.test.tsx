@@ -2,10 +2,12 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 
+import type { Schemas } from "../../api/client";
 import { guestRewind, problem, settings } from "../../test/handlers";
 import { renderAt } from "../../test/render";
 import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
+import { renderStored } from "../../test/storedSettings";
 import { GuestAccessCard } from "./GuestAccessCard";
 
 // docs/design.md (Guest access, owner review of PR #12; ADR-0034): the overview's periods (rolling, so named), what guests may open in Rewind,
@@ -418,6 +420,114 @@ describe("GuestAccessCard", () => {
       expect(rewind("Week")).not.toBeChecked();
       expect(back("Weeks back")).toHaveValue(4);
       expect(rewind("Single days")).toBeDisabled();
+    });
+  });
+
+  // Another tab or device: what it stored shows, and a save here doesn't undo it (#155).
+  describe("as the settings change elsewhere", () => {
+    type Access = Schemas["GuestAccess"];
+    const save = () => userEvent.click(screen.getByRole("button", { name: "Save guest access" }));
+    const start: Access = {
+      timeframes: ["last-30-days", "all-time"],
+      heatmap: true,
+      showMore: false,
+      rewind: guestRewind({ singleDays: true }),
+    };
+
+    // show renders the card with start, and stores what is saved. hold, if given, is waited for before a save is answered.
+    function show(hold?: Promise<void>) {
+      const sent: Access[] = [];
+      const page = renderStored((s) => <GuestAccessCard settings={s} />, { guestAccess: start });
+      server.use(
+        http.put("/api/settings/guest-access", async ({ request }) => {
+          const body = (await request.json()) as Access;
+          sent.push(body);
+          await hold;
+          page.store({ guestAccess: body });
+          return HttpResponse.json(body);
+        }),
+      );
+      return { ...page, sent };
+    }
+
+    it("follows what is stored, and keeps the choices that aren't saved yet", async () => {
+      const { elsewhere, sent } = show();
+      await userEvent.click(overview("Custom range"));
+      await userEvent.click(detail("Show more (top 25)"));
+      await userEvent.clear(back("Months back"));
+      await userEvent.type(back("Months back"), "3");
+      const changed: Access = {
+        timeframes: ["all-time"],
+        heatmap: false,
+        showMore: false,
+        rewind: guestRewind({
+          year: { enabled: true, unlimited: false, lookback: 1 },
+          month: { enabled: true, unlimited: false, lookback: 6 },
+          week: { enabled: true, unlimited: true, lookback: 4 },
+          singleDays: false,
+        }),
+      };
+      await elsewhere({ guestAccess: changed });
+      await waitFor(() => {
+        expect(rewind("Single days")).not.toBeChecked();
+      });
+      expect(overview("Month")).not.toBeChecked();
+      expect(detail("Activity heatmap")).not.toBeChecked();
+      expect(back("Years back")).toHaveValue(1);
+      expect(rewind("Week")).toBeChecked();
+      expect(rewind("Every week")).toBeChecked();
+      expect(overview("Custom range")).toBeChecked();
+      expect(detail("Show more (top 25)")).toBeChecked();
+      expect(back("Months back")).toHaveValue(3);
+      await save();
+      await screen.findByText("Guest access saved.");
+      expect(sent).toEqual([
+        {
+          timeframes: ["all-time", "custom"],
+          heatmap: false,
+          showMore: true,
+          rewind: { ...changed.rewind, month: { enabled: true, unlimited: false, lookback: 3 } },
+        },
+      ]);
+      // Saved, they are choices no more: the next change elsewhere shows too.
+      await elsewhere({ guestAccess: start });
+      await waitFor(() => {
+        expect(overview("Custom range")).not.toBeChecked();
+      });
+      expect(detail("Show more (top 25)")).not.toBeChecked();
+      expect(back("Months back")).toHaveValue(12);
+      expect(rewind("Single days")).toBeChecked();
+    });
+
+    it("keeps a choice made while a save is running", async () => {
+      let release: () => void = () => undefined;
+      show(
+        new Promise<void>((r) => {
+          release = r;
+        }),
+      );
+      await userEvent.click(overview("Week"));
+      await userEvent.click(rewind("Single days"));
+      await save();
+      await userEvent.click(rewind("Single days")); // on again, as it is stored until the save is done
+      await userEvent.type(back("Years back"), "0"); // 50
+      release();
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Save guest access" })).toBeEnabled();
+      });
+      expect(overview("Week")).toBeChecked();
+      expect(rewind("Single days")).toBeChecked();
+      expect(back("Years back")).toHaveValue(50);
+      expect(screen.queryByText("Guest access saved.")).toBeNull();
+    });
+
+    it("shows the number that was saved in place of a text that couldn't be sent", async () => {
+      show();
+      await userEvent.clear(back("Months back"));
+      await userEvent.click(rewind("Month"));
+      await save();
+      await screen.findByText("Guest access saved.");
+      expect(back("Months back")).toHaveValue(12);
     });
   });
 
