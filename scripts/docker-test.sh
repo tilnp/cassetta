@@ -2,7 +2,8 @@
 # make docker-test: build the image and check it (ADR-0020, ADR-0021). Needs Docker; run before every PR.
 # Asserts: a non-root user, a static binary, built with go.mod's Go, of the image's architecture and version, the license files, a
 # HEALTHCHECK, the upgrade from the published 0.6.0, what a lost password looks like and how to set another one, and that a container on an empty
-# /data becomes healthy, and the Playwright smoke (setup → import → overview, e2e/docker) against it, then a backup of it with cassetta backup.
+# /data becomes healthy and logs one setup code, the Playwright smoke (setup with that code → import → overview, e2e/docker) against it, then a
+# restart, and a backup of it with cassetta backup.
 # DOCKER_TEST_IMAGE, a tag or a digest: check that image and build nothing. A release checks the digest it is about to tag,
 # and names the version in DOCKER_TEST_VERSION.
 set -euo pipefail
@@ -58,6 +59,9 @@ sign_in() {
   curl -sS -i --max-time 30 -H 'X-Cassetta-CSRF: 1' -H 'Content-Type: application/json' \
     --data "{\"password\":\"$2\"}" "$(url "$1")/api/session" | sed -n 's/^[Ss]et-[Cc]ookie: \([^;]*\);.*/\1/p'
 }
+
+# setup_codes prints every setup code in a container's log, one per line.
+setup_codes() { docker logs "$1" 2>&1 | sed -n 's/.*"setupCode":"\([^"]*\)".*/\1/p'; }
 
 if [ -z "${DOCKER_TEST_IMAGE:-}" ]; then
   docker build --quiet --build-arg VERSION=docker-test -t "$image" . >/dev/null
@@ -174,15 +178,25 @@ echo "docker-test: ok: refuses to start without a password, until set-password s
 docker run -d --name "$name" --mount type=volume,dst=/data -p 127.0.0.1::8080 "$image" >/dev/null
 healthy "$name"
 echo "docker-test: ok: healthy on an empty /data"
-# The password of e2e/playwright.config.ts.
-docker exec -i "$name" /cassetta set-password <<<"e2e admin password, test only" >/dev/null || fail "set-password failed beside the server"
+codes=$(setup_codes "$name")
+count=$(grep -c . <<<"$codes") || true
+[ "$count" = 1 ] || fail "$count setup codes in the log of a new installation, want 1"
 
 address=$(url "$name")
-if ! (cd e2e && CASSETTA_DOCKER_URL="$address" npx playwright test -c playwright.docker.config.ts); then
+if ! (cd e2e && CASSETTA_DOCKER_URL="$address" CASSETTA_SETUP_CODE="$codes" npx playwright test -c playwright.docker.config.ts); then
   docker logs "$name" >&2
   fail "the Playwright smoke failed"
 fi
-echo "docker-test: ok: the Playwright smoke (setup → import → overview)"
+echo "docker-test: ok: the Playwright smoke (setup with the code in the log → import → overview)"
+
+# ADR-0015: the setup stays done.
+docker restart "$name" >/dev/null
+healthy "$name"
+count=$(setup_codes "$name" | grep -c .) || true
+[ "$count" = 1 ] || fail "$count setup codes in the log after a restart, want still 1"
+# The password of e2e/playwright.config.ts.
+[ -n "$(sign_in "$name" "e2e admin password, test only")" ] || fail "the password of the setup doesn't sign in after a restart"
+echo "docker-test: ok: restarted, with the password and without another code"
 
 # ADR-0019: the command docs/deploy.md backs up with, beside the running server. A backup's manifest is its last file, so a
 # zip that has it, and whose files are whole, is complete. The smoke imported 3 listens.
