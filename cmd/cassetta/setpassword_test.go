@@ -273,10 +273,17 @@ func TestSetPasswordMakesTheDatabasePrivate(t *testing.T) {
 		t.Errorf("mode %v, %v; want 0600", fi.Mode(), err)
 	}
 	defer func(f func(bool, string) error) { makePrivate = f }(makePrivate)
-	makePrivate = func(bool, string) error { return errors.New("sqlite: cassetta.db: operation not permitted") }
+	before, seen := passwordRows(t, dir), ""
+	makePrivate = func(bool, string) error {
+		seen = passwordRows(t, dir)
+		return errors.New("sqlite: cassetta.db: operation not permitted")
+	}
 	code, _, errOut := runSetPassword(t, dir, pipe(newPassword+"\n"))
 	if code != 0 || !strings.Contains(errOut, "warning: "+notPrivate+": sqlite: cassetta.db: operation not permitted\n") {
 		t.Errorf("a file system without modes: exit %d, stderr %q", code, errOut)
+	}
+	if seen != before {
+		t.Error("the new hash was stored before the files were made private")
 	}
 	assertStored(t, dir)
 }
