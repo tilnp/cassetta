@@ -342,19 +342,20 @@ func TestOnChangeAfterACommittedChange(t *testing.T) {
 func TestAChangeComputesTheCovers(t *testing.T) {
 	f, log := jobFixture(t)
 	calls, fail := 0, error(nil)
+	var to string
 	f.svc.ComputeCovers(func(context.Context) error {
 		calls++
 		if _, err := f.lock.TryAcquire(); !errors.Is(err, errs.ErrBusy) {
 			t.Errorf("the job lock was free: %v", err)
 		}
-		f.wantLocalTS(t, "America/New_York")
+		f.wantLocalTS(t, to)
 		if got := f.svc.Status(); got.State != StateRunning {
 			t.Errorf("reported %+v before the covers were done", got)
 		}
 		return fail
 	})
-	for range 2 {
-		if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+	for _, to = range []string{"America/New_York", "Asia/Tokyo"} {
+		if err := f.svc.Start(adminCtx(t), to); err != nil {
 			t.Fatal(err)
 		}
 		f.svc.Wait()
@@ -369,6 +370,38 @@ func TestAChangeComputesTheCovers(t *testing.T) {
 	f.store.during = func() error { return errors.New("disk full") }
 	if err := f.svc.Set(t.Context(), "Europe/Ljubljana"); err == nil || calls != 2 {
 		t.Fatalf("a failed change: %v, computed %d times", err, calls)
+	}
+}
+
+// TestStartTheSameZoneAgain: the zone that is already set ends well at once and has nothing to follow it: no covers, no new plan of the
+// scheduled syncs, no warm-up (#42).
+func TestStartTheSameZoneAgain(t *testing.T) {
+	f, log := jobFixture(t)
+	var covers, changes, warmed atomic.Int32
+	f.svc.ComputeCovers(func(context.Context) error { covers.Add(1); return nil })
+	f.svc.OnChange(func() { changes.Add(1) })
+	f.svc.WarmWith(func(context.Context) error { warmed.Add(1); return nil })
+	var before []string
+	for i := range 2 {
+		if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+			t.Fatal(err)
+		}
+		f.svc.Wait()
+		if got, want := f.svc.Status(), (Status{State: StateOK, Zone: "America/New_York"}); got != want {
+			t.Fatalf("Status = %+v, want %+v", got, want)
+		}
+		if i == 0 {
+			before = f.state(t)
+		}
+	}
+	if after := f.state(t); !equal(before, after) || len(f.store.bulk) != 1 {
+		t.Errorf("the second change made %q of %q, AfterBulkWrite calls %q", after, before, f.store.bulk)
+	}
+	if c, o, w := covers.Load(), changes.Load(), warmed.Load(); c != 1 || o != 1 || w != 1 {
+		t.Errorf("covers %d, OnChange %d, warm-up %d times; want once each", c, o, w)
+	}
+	if n := strings.Count(log.String(), "timezone rebuild"); n != 1 {
+		t.Errorf("%d rebuilds logged: %s", n, log)
 	}
 }
 
@@ -415,8 +448,8 @@ func TestAChangeWarmsTheStatistics(t *testing.T) {
 		}
 		return fail
 	})
-	for range 2 {
-		if err := f.svc.Start(adminCtx(t), "America/New_York"); err != nil {
+	for _, to := range []string{"America/New_York", "Asia/Tokyo"} {
+		if err := f.svc.Start(adminCtx(t), to); err != nil {
 			t.Fatal(err)
 		}
 		f.svc.Wait()
