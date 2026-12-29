@@ -86,3 +86,7 @@ Back on 0.7, what counts depends on what happened on 0.6:
 | No restore | The password 0.7 had stored counts, not the one set for 0.6. The sessions end |
 | A restore, the variable still set | The restore took the stored hash away with the old database. The variable's hash is taken over, as in an upgrade, and the sessions stay |
 | A restore, the variable removed or changed since | 0.7 refuses to start until `cassetta set-password` |
+
+Tested in both directions with the published 0.6.0 image and an image of the change, on made-up listens: each row of the table; 0.6.0 without the variable refuses to start, and with it keeps
+the listens, imports new ones and restores a backup made by 0.7; `cassetta check` passes after every step, and no backup of either version holds the hash. An installation of 0.6.0 that goes to
+0.7 and back with the same variable keeps one password and its sessions throughout.
