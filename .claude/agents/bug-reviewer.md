@@ -41,15 +41,15 @@ other files only as far as you need to judge behaviour in your area. Don't revie
    JSON, parsing) often quote their input, so they are not logged as they are; nor are file system errors, which name a
    path taken from the request.
 4. **Auth and visibility:** every admin path enforced server-side; guests never see hidden or excluded data, counts
-   or totals, nor a hidden artist in a credit list, credit string or track title (ADR-0012/0015/0027).
+   or totals, nor a hidden artist in a credit list, credit string or track title (ADR-0012/0015).
 5. **Time:** DST, New Year, ISO week 53, timezone change rebuild (ADR-0014). Zone rules only from
    `domain/time.LoadZone` (the embedded toolchain tzdata), never `time.LoadLocation`, `$ZONEINFO` or the host's
    zoneinfo (lint `zones-only-in-domain-time`, which also forbids `time.Local` and `time.LoadLocationFromTZData`); a rules
    change rebuilds `local_ts` at startup.
-6. **Concurrency:** single writer, sync vs. import vs. Apply overlap, cancellation, goroutine leaks, data races.
+6. **Concurrency:** single writer, sync vs. import vs. restore overlap, cancellation, goroutine leaks, data races.
    What a job read before it took the job lock (the account, a setting) is read again under it: a restore may have
    replaced everything.
-7. **Merges:** every UNIQUE/PK collision rule (ADR-0011); edits survive rebuild (ADR-0028).
+7. **Derivation:** incremental ingest and a restore give the same catalog, covers included (ADR-0028).
 8. **Resources:** bounded memory, closed files/rows/bodies, timeouts on outbound HTTP.
    **Deadlines:** the one for a final write (a job's outcome) starts right before it, never before follow-up work that
    can use it up.

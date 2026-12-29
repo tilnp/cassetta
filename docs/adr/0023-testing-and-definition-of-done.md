@@ -18,7 +18,7 @@ regression must show up right after the change that caused it.
 - **Test first, in small slices:** one small piece at a time: write its tests, implement it, run them and the whole
   suite of that layer; only when green, move on.
 - **Go:** unit tests; integration tests on a temp SQLite file; property tests (`pgregory.net/rapid`) for keys,
-  credit splitting, resolution and merges; fuzz tests for parsers (zip, JSONL, timeframes); an architecture test
+  credit splitting and resolution; fuzz tests for parsers (zip, JSONL, timeframes); an architecture test
   (ADR-0002); API tests through the real router with response validation against the spec.
 - **Web:** Vitest + Testing Library + MSW; every view has a test per view state (ADR-0005).
 - **End to end:** Playwright with `@axe-core/playwright` for every user flow, against the binary built with the

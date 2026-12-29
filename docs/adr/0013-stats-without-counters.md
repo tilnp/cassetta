@@ -15,9 +15,9 @@ is applied, and need their own repair code.
 
 - No counters. Stats are live `GROUP BY` queries over covering indexes on `listens`, plus a result cache keyed by a
   `db_generation` number. It is bumped only by writes that can change a statistic: listens (ingest, sync, deletes),
-  entities, keys, credits, visibility, the timezone rebuild, Apply, restore and rebuild. Sessions and settings that
+  entities, keys, credits, visibility, the timezone rebuild and restore. Sessions and settings that
   don't affect stats (e.g. the theme) don't bump it. It is stored in the database (a `settings` row, bumped in the
-  same transaction as the write), so a CLI `cassetta rebuild` invalidates the server's cache too.
+  same transaction as the write), so the cache follows whoever wrote.
 - Top artists aggregates per `credit_id` first, then joins `credit_artists` (WITHOUT ROWID, clustered on
   `credit_id`).
 - Budget: **p95 ≤ 250 ms at 1M listens** for all-time and per-year top artists, releases and tracks and the
@@ -84,11 +84,11 @@ Accepted by the owner after the benchmark above:
    (migration 00003) puts `credit_id` right after `track_id` in the track index, for each top track's credit (see
    the M7 measurements).
 2. **Stay on modernc.org/sqlite** (static build, no cgo). The covering indexes meet the budget without the cgo driver.
-3. `ANALYZE` after an import and `PRAGMA optimize` after a sync or Apply, so the planner keeps choosing the right
+3. `ANALYZE` after an import and `PRAGMA optimize` after a sync, so the planner keeps choosing the right
    index per range (ADR-0003). Extended in the PR #1 review: `ANALYZE` after every bulk operation (import,
-   full/range-sync swap, restore, rebuild, timezone rebuild), `PRAGMA optimize` after an incremental sync or Apply.
+   full/range-sync swap, restore, timezone rebuild), `PRAGMA optimize` after an incremental sync.
 4. **Totals:** the all-time totals of the current account are **warmed into the result cache after every ingest
-   (import), sync and Apply**, so the dashboard normally reads them from the cache. Computing them cold has its own
+   (import) and sync**, so the dashboard normally reads them from the cache. Computing them cold has its own
    budget: **p95 ≤ 1 s at 1M listens** (measured 585 ms in M0).
 5. No rollup table.
 6. Ingest throughput is re-measured with the wider indexes in M3; the whole set, including the cold totals, in M7.
@@ -216,8 +216,8 @@ computation took 3.5 s instead of 2.1 s.
 
 ## Consequences
 
-- Stats are always consistent with edits; the cache is invalidated by every stats-changing write (generation bump),
-  and the writes that end an ingest, sync or Apply re-warm the all-time totals.
+- Stats are always consistent with the data; the cache is invalidated by every stats-changing write (generation bump),
+  and the writes that end an ingest or a sync re-warm the all-time totals.
 - Index design is part of the stats contract: M7 adds the benchmarks with these budgets (`make bench`), run before
   every PR that touches stats queries or listen indexes.
 

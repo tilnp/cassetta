@@ -1,5 +1,5 @@
-// Package joblock is the global job lock (ADR-0017): import, sync, timezone rebuild, Apply, restore and `cassetta
-// rebuild` are mutually exclusive across the server and the CLI. It is an exclusive, non-blocking flock on one file
+// Package joblock is the global job lock (ADR-0017): import, sync, timezone rebuild and restore are mutually
+// exclusive, also across processes. It is an exclusive, non-blocking flock on one file
 // in the data directory, which the kernel releases when its process dies, so a crash never leaves a stale lock.
 //
 // A flock belongs to an open file description, so two goroutines of one process that each call TryAcquire exclude

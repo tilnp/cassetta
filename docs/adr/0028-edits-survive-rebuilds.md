@@ -1,53 +1,42 @@
-# 0028. Edits survive rebuilds
+# 0028. The catalog is derived from the listens
 
-- **Status:** Accepted (the rebuild command lands with the changes engine, M11); amended 2026-12-25 (see
-  [Amendment](#amendment-2026-12-25-cover-art) and [Amendment](#amendment-2026-12-25-a-restore-derives-the-catalog-again))
+- **Status:** Accepted; amended 2026-12-25 (cover art; a restore derives the catalog again) and 2026-12-29 (see
+  [Amendment](#amendment-2026-12-29-edits-and-the-rebuild-command-are-parked)). Until then its title was "Edits survive rebuilds"
 - **Date:** 2026-12-04
 
 ## Context
 
 Key rules (ADR-0010) and credit splitting (ADR-0008) will improve over time. When they change, the catalog must be
-re-derived from raw listens, and the admin's edits must still apply. Edits that only stored entity ids would point
-at rows that no longer exist after a rebuild.
+derived again from the raw listens.
 
 ## Decision
 
-- Entities, keys and credits are a **materialization** of raw listens + applied edits. A raw listen is its
+- Entities, keys and credits are a **materialization** of the raw listens. A raw listen is its
   **submitted** columns, never rewritten, plus its **LB mapping** columns, which a sync may update when ListenBrainz
-  re-maps the listen; the listen is then re-resolved through the ingest path (ADR-0006, ADR-0017). A rebuild uses
+  re-maps the listen; the listen is then re-resolved through the ingest path (ADR-0006, ADR-0017). Deriving again uses
   the mapping as currently stored.
-- `keys.Version` is stored as `settings.key_version`.
-- Every change payload records **natural references**: entity kind, scope artist key, key under its version, and the
-  raw spellings involved at apply time. Ids are only a cache. The same holds for every other table that points at
-  entities, with one `*_ref` JSON column per referenced entity: `entity_ref` for art overrides (`images`) and home
-  pins, `a_ref` / `b_ref` for suggestion dismissals, `track_ref` / `from_release_ref` / `to_release_ref` for track
-  release rules.
-- **Rebuild** (`cassetta rebuild`): re-ingest all raw listens into fresh tables with the current key version, replay
-  the applied changesets in order (re-resolving refs through their raw spellings), re-attach art, pins, dismissals
-  and track release rules by their refs (rules are upserted by their key, so a replayed "move track to release"
-  and the re-attach can't duplicate one), run the invariant checks, then swap atomically. A ref that no longer
-  resolves is reported, not guessed. Rebuild takes the global job lock (ADR-0017), runs `ANALYZE` (ADR-0003) and
-  bumps `db_generation` in the database, so a running server's cache is invalidated (ADR-0013).
-- A rebuild never creates an entity without listens, so the incremental path must not keep one either: entities
+- `keys.Version` is stored as `settings.key_version`. Ingest refuses a catalog of another key version, so an import or a sync
+  can't mix two sets of rules.
+- **A restore derives the catalog again** (2026-12-25): a backup holds the listens, not the catalog (ADR-0019). So a restore
+  stores them through the one ingest path, with the rules and the key version of the Cassetta that restores: other entity ids, the
+  same statistics when the rules are the same. It is the only way to derive a whole catalog again. How a change of the key rules
+  can ship with it is in ADR-0010 (amendment of 2026-12-29).
+- Deriving never creates an entity without listens, so the incremental path must not keep one either: entities
   left with no listen after sync re-resolution or a full-sync swap are cleaned up (ADR-0016, ADR-0017).
-- Key test: after any sequence of ingests, syncs (including re-mapped listens) and edits, **incremental state equals
-  rebuilt state**, once the queue of names and compilation flags to recount (`stale_entities`) is empty.
-- From M3 on, nothing may depend on entity ids surviving a rebuild (URLs use ids but tolerate a 404 after a rebuild;
-  bookmarks resolve through refs where it matters).
+- Key test: after any sequence of ingests and syncs (including re-mapped listens), **incremental state equals
+  the state derived from scratch**, once the queue of names and compilation flags to recount (`stale_entities`) is empty.
+- **Covers** (2026-12-25, ADR-0022): which cover belongs to an album, a track or an artist is derived from the listens too, and the
+  equality holds for the cover tables. Deriving everything again makes a new key for the cover addresses, so an address from
+  before can't show another entity's cover.
+- Nothing may depend on entity ids surviving (URLs use ids but tolerate a 404 afterwards).
 
 ## Consequences
 
-- Changes carry more data than ids alone.
-- A key-rule change is a version bump + rebuild, never an in-place migration of keys.
+- A key-rule change is a version bump and a catalog derived again, never an in-place migration of keys.
+- "Rebuild" in the code's comments means deriving the catalog again from the listens.
 
-## Amendment (2026-12-25): cover art
+## Amendment (2026-12-29): edits and the rebuild command are parked
 
-Owner decisions at the start of M12 (ADR-0022). Which cover belongs to an album, a track or an artist is derived from the listens. A
-rebuild recomputes it and makes a new key for the cover addresses, so an address from before the rebuild can't show another
-entity's cover. Incremental equals rebuilt holds for the cover tables too. The admin's own choice of a cover (`images`, with its
-`entity_ref`) comes with M11.
-
-## Amendment (2026-12-25): a restore derives the catalog again
-
-A backup holds the listens, not the catalog (ADR-0019), so a restore is a rebuild from the backup's listens: other entity ids, the same statistics. From M11 on
-a backup also holds the applied changesets, and a restore replays them as `cassetta rebuild` does.
+This record also said how the admin's edits would survive: stored with natural references instead of ids, and replayed by a command
+`cassetta rebuild`. Editing is parked (ADR-0011), and the command was never built, so both are left out here. The text as it was is in the tag
+[v0.5.0](https://github.com/tilnp/cassetta/blob/v0.5.0/docs/adr/0028-edits-survive-rebuilds.md).

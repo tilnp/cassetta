@@ -17,20 +17,21 @@ count at all (white-noise tracks, a sleep playlist, test scrobbles).
 ## Decision
 
 - `visibility` on artists, releases and tracks: `0` shown, `1` hidden, `2` excluded.
-  - **Hidden:** not in top lists (search is admin-only, ADR-0027); its listens still count in play totals, heatmap
+  - **Hidden:** not in top lists; its listens still count in play totals, heatmap
     and time. For guests, **distinct counts** (artists, releases, tracks) leave hidden entities out, so a count
     never reveals that a hidden item exists; the admin's distinct counts include them.
   - **Excluded:** its listens don't count anywhere, including listens of it that arrive later.
 - Listens carry `excluded INTEGER NOT NULL`: bit 1 = excluded by hand (a single listen), bit 2 = excluded through an
   excluded entity. Stats filter `excluded = 0`.
-- Bit 2 has exactly two writers, ingest (new listens of excluded entities) and Apply, both through one function
-  `RecomputeExcluded(listenIDs)`. `cassetta check` and a property test assert after every ingest and Apply that
+- Bit 2 is written by ingest only (new listens of excluded entities), through one function,
+  `RecomputeExcluded(listenIDs)`. `cassetta check` and a property test assert after every ingest that
   bit 2 matches entity visibility.
 
 ## Consequences
 
 - Stats never join entity tables just to filter excluded listens.
-- Changing visibility is an edit (staged, ADR-0011) because it rewrites listen rows.
+- Changing visibility rewrites listen rows, so whatever sets it must go through that function too. Nothing in the app sets it yet
+  (ADR-0011, parked): everything is shown.
 
 ## Amendment (2026-12-07): display names
 
@@ -81,8 +82,8 @@ those would name a hidden artist where a guest sees it, against "a count never r
   service filters a copy for a guest; the cached entry serves both roles unchanged.
 
 Consequences: every response that shows a credit or a track title to guests (the overview's charts, Rewind) filters
-it in its service, with a test that a guest's answer leaves a hidden co-artist out and the admin's keeps it. Search
-and entity pages are admin-only (amendment of 2026-12-13 below), so they show the admin everything.
+it in its service, with a test that a guest's answer leaves a hidden co-artist out and the admin's keeps it. Any other
+page with statistics would be admin-only (amendment of 2026-12-13 below).
 
 ## Amendment (2026-12-13): what a guest sees besides entities
 
@@ -107,7 +108,7 @@ Owner decisions at the start of M8b.
   periods (ADR-0014), shared by both, and the revealing details, each its own toggle (the heatmap now; Rewind's in
   M10). A guest's only other page is Settings (appearance and "Sign in"). A guest's navigation is therefore Home,
   Rewind (when the admin allows it) and Settings.
-- **Everything else is admin-only.** Search (ADR-0027 amendment) and any later page with statistics, such as artist
+- **Everything else is admin-only.** A search (ADR-0027, parked) and any later page with statistics, such as artist
   or album pages, are admin-only unless a later decision says otherwise: their operations keep the spec's default
   admin security (ADR-0015), so `TestEveryOperationIsGuarded` covers each one as it lands, and the navigation
   never shows them to a guest.

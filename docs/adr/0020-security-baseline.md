@@ -23,7 +23,7 @@ The app is internet-facing behind a TLS reverse proxy and should be treated as a
 - **SQL:** parameterized only (sqlc).
 - **Output:** React escapes by default; no `dangerouslySetInnerHTML`. Server-rendered HTML (the SPA shell) uses
   `html/template`.
-- **Rate limits** on login, import, sync triggers and search.
+- **Rate limits** on login, import and sync triggers.
 - **Outbound HTTP** only to an allowlist (ListenBrainz API, Cover Art Archive, archive.org): no user-supplied URLs,
   redirects re-checked against the allowlist, private and loopback addresses refused after DNS resolution.
 - **End-to-end builds:** only a binary built with the build tag `e2e` reads `CASSETTA_E2E_LB_BASE_URL` (and, from

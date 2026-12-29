@@ -98,8 +98,8 @@ Scheduled backups, the disk space a restore needs, and how to undo one are in [d
 - **Results are cached** until the next import, sync or other change.
 
 **Hidden and excluded** ([ADR-0012](adr/0012-hidden-vs-excluded.md)): a hidden artist, album or track is left out of the top
-lists, but its plays still count in the totals. An excluded listen counts nowhere. The pages to hide and exclude things come
-with the editing features; until then nothing is hidden or excluded.
+lists, but its plays still count in the totals. An excluded listen counts nowhere. Cassetta has no page to
+hide or exclude anything yet, so nothing is hidden or excluded.
 
 ## Rewind
 

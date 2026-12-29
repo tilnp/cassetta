@@ -44,15 +44,13 @@ collaboration would become a separate "artist" and split its tracks from the sam
   `UNIQUE(credit_id, artist_id)`, `WITHOUT ROWID`, plus an index `(artist_id, credit_id)` for an artist's credits.
 - An override is keyed by the **raw string only** (`credit_split_overrides.raw_name`), on purpose: one fix applies to
   that string whatever list a scrobbler or LB sent alongside it.
-- Separators, the never-split list and overrides are admin settings; changing them re-splits credits through the
-  rebuild path (ADR-0028).
+- Separators, the never-split list and overrides are stored in the database, but nothing in the app changes them yet. A change
+  would need the credits split again, by deriving the catalog again (ADR-0028).
 
 ## Consequences
 
 - Top artists aggregates listens per credit first (thousands of rows), then fans out through `credit_artists`
   (ADR-0013).
-- Merging two artists that appear in the same credit must delete one `credit_artists` row before repointing
-  (ADR-0011).
 
 ## Amendment (2026-12-05)
 
@@ -89,7 +87,7 @@ matches is what this app is for, so the owner decided on 2026-12-06 (before any 
   3. **record a disagreement**: each credit stores how LB's list compares with its artists (title feats included),
      by identity fold: `none` (no list), `agrees` (same artists, same order), `reordered` (LB names only credited
      artists, in another order or fewer), `disagrees` (LB names an artist the credit lacks). It decides nothing;
-     it feeds future merge suggestions (`credits.mb_match`, docs/schema.md).
+     it is stored (`credits.mb_match`, docs/schema.md) and read by nothing yet.
 - The credit identity is unchanged: `mb_artists` stays part of it, because the MBIDs (and what else is derived from
   LB's list) come from it, and a sync that changes it re-resolves the listen (ADR-0017).
 - ~~Consequence: a submitter list that holds one combined name is one artist~~ (its entries are split since the
@@ -105,12 +103,11 @@ artists as one name ("Klangkarussell, GIVVEN", "zaichkou888, VØJ, IVOXYGEN, HXP
   MusicBrainz list never changes a split.
 - When an LB name of 2 to 8 parts appears whole (as separator-delimited parts, by identity fold) in a string being
   split (the artist field, the release artist, a title feat. part) and the never-split list doesn't hold it yet, it
-  is recorded as a **never-split suggestion** (`Resolved.NeverSplitSuggestions`, LB's spelling) for the suggestions
-  UI of iteration 3, where the admin can add it to the never-split list. Suggestions derive from the stored listen
-  columns, so they can be recomputed at any time.
+  is reported as a **never-split suggestion** (`Resolved.NeverSplitSuggestions`, LB's spelling). Nothing shows or stores the
+  suggestions yet. They derive from the stored listen columns, so they can be recomputed at any time.
 - The never-split list of a fresh installation is seeded with "Tyler, The Creator", "Earth, Wind & Fire" and
-  "Crosby, Stills, Nash & Young"; the admin adds more.
-- "Dream, Ivory" (a real duo) therefore splits by default until the admin accepts the suggestion.
+  "Crosby, Stills, Nash & Young".
+- "Dream, Ivory" (a real duo) is therefore split.
 - **Each entry of the submitter's `artist_names` is split** by the same separator rules (never-split list
   respected), and the names are deduped by fold across the list: some submitters send a combined entry
   (`["CARSTN feat. H. Kenneth"]` → CARSTN, H. Kenneth). `" & "` is not a separator, so `["01099, Zachi &

@@ -1,11 +1,11 @@
 # 0030. The service worker caches the app shell only
 
-- **Status:** Accepted; not implemented (iteration 3)
+- **Status:** Accepted; not implemented (planned for v0.7.0)
 - **Date:** 2026-12-23
 
 ## Context
 
-Iteration 3 makes Cassetta installable and lets it open without a network. The second part needs a service worker, and
+v0.7.0 is to make Cassetta installable and let it open without a network. The second part needs a service worker, and
 a service worker's cache works differently from everything the app stores today:
 
 - The Cache API ignores `Cache-Control: no-store`. Every `/api` answer is `no-store`, but whatever a service worker is

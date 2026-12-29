@@ -17,15 +17,14 @@ gain; a single file under `/data` is easy to back up and move.
 - Every pooled connection sets its pragmas through the DSN: `foreign_keys(1)`, `busy_timeout`, `journal_mode(WAL)`.
   A test checks `PRAGMA foreign_keys` on every connection of the pool.
 - Foreign keys: `ON DELETE CASCADE` only where the child is owned by its parent (listens, sync runs and import jobs
-  by their account, staging listens by their sync run, match keys by their entity, credit artists by their credit,
-  changes by their changeset). `RESTRICT` everywhere else (including `track_release_rules`, which edits maintain),
-  so a missed reference fails loudly instead of deleting data.
+  by their account, staging listens by their sync run, match keys by their entity, credit artists by their credit).
+  `RESTRICT` everywhere else, so a missed reference fails loudly instead of deleting data.
 - Schema changes are versioned `goose` migrations embedded in the binary. Never edit a released migration.
 - Queries are written in SQL and compiled with `sqlc` into typed Go. Parameterized SQL only; dynamic SQL is limited
   to choosing among fixed fragments (e.g. a sort column from an enum).
 - After bulk writes the store refreshes the planner's statistics, because the query planner's index choice depends
   on them (ADR-0013, amendment item 3): `ANALYZE` after every bulk operation (import, full/range-sync swap, restore,
-  rebuild, timezone rebuild), `PRAGMA optimize` after an incremental sync and after Apply. One store function,
+  timezone rebuild), `PRAGMA optimize` after an incremental sync. One store function,
   called with the operation's kind, chooses. Every connection, the read pool included, then plans with the new
   statistics: SQLite loads them with the schema, so the same transaction changes the schema and changes it back
   (found in the M3 review: a repeated `ANALYZE` reached only the writer).
