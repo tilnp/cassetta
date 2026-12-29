@@ -43,8 +43,11 @@ const (
 	SettingArtKey = "art_key"
 	// SettingLastRestore is the restore this database comes from (services/backup, ADR-0019); unset without one.
 	SettingLastRestore = "last_restore"
-	// SettingAdminCredential is the SHA-256 of the admin's configured hash (ADR-0015): another one at startup ends
-	// every session.
+	// SettingAdminPasswordHash is the argon2id hash of the admin's password as a PHC string (ADR-0015). A secret: never logged, sent or
+	// backed up (ADR-0019). PasswordStore reads and writes it, always with SettingAdminCredential.
+	SettingAdminPasswordHash = "admin_password_hash" //nolint:gosec // a setting key, not a credential
+	// SettingAdminCredential is the SHA-256 of the password hash the sessions belong to (ADR-0015): with another one at
+	// startup every session ends. Every start with a password has written it since 0.1.
 	SettingAdminCredential = "admin_credential" //nolint:gosec // a setting key, not a credential
 )
 

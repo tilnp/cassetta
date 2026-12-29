@@ -73,3 +73,15 @@ func (q *Queries) CurrentAccount(ctx context.Context) (Account, error) {
 	)
 	return i, err
 }
+
+const isNewInstallation = `-- name: IsNewInstallation :one
+SELECT CAST(NOT EXISTS (SELECT 1 FROM accounts)
+        AND NOT EXISTS (SELECT 1 FROM settings WHERE key IN ('admin_password_hash', 'admin_credential')) AS INTEGER) AS is_new
+`
+
+func (q *Queries) IsNewInstallation(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, isNewInstallation)
+	var is_new int64
+	err := row.Scan(&is_new)
+	return is_new, err
+}

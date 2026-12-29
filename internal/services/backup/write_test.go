@@ -124,7 +124,7 @@ func TestBackupLeavesOut(t *testing.T) {
 		INSERT INTO sync_runs (account_id, mode, status, started_at, error) VALUES (4, 'full', 'running', 5, 'leaked');
 		INSERT INTO import_jobs (account_id, status, created_at, error) VALUES (4, 'failed', 0, 'leaked')`)
 	for _, key := range []string{
-		"art_key", "admin_credential", "db_generation", "covers_generation", "timezone_rules", "key_version", "separators", "never_split", "unheard_of",
+		"art_key", "admin_credential", "admin_password_hash", "db_generation", "covers_generation", "timezone_rules", "key_version", "separators", "never_split", "unheard_of",
 	} {
 		sqlExec(t, db, `INSERT INTO settings (key, value) VALUES ('`+key+`', '"leaked"')`)
 	}
