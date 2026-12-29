@@ -16,6 +16,8 @@ type Authenticator interface {
 	SessionResolver
 	Login(ctx context.Context, client, password, previous string) (auth.Issued, error)
 	Logout(ctx context.Context, token string) error
+	PasswordNeeded(ctx context.Context) (bool, error)
+	SetFirstPassword(ctx context.Context, client, code, password string) (auth.Issued, error)
 }
 
 // sessionCookie is the Set-Cookie value for a session token (ADR-0015 amendment); maxAge < 0 clears the cookie.

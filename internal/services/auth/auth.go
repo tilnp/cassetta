@@ -15,6 +15,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/access"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/password"
+	"github.com/tilnp/cassetta/internal/domain/setupcode"
 	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/services/boundwait"
 )
@@ -48,6 +49,8 @@ type Store interface {
 type Options struct {
 	Now    func() time.Time // the clock; time.Now when nil
 	Logger *slog.Logger     // nil discards
+	// SetupCode is what SetFirstPassword asks for on a new installation; the zero Code lets nobody set a password.
+	SetupCode setupcode.Code
 	// Stopping is done once the server is told to stop: a login still waiting for a verification slot, and a login or
 	// sign-out waiting for the database's writer, are then refused (503). nil: never.
 	Stopping context.Context
@@ -56,21 +59,26 @@ type Options struct {
 // Service signs the admin in and out and manages sessions. It reads the password's hash from the store at every sign-in and never
 // keeps it: a new password counts at once, whichever process stored it (ADR-0015).
 type Service struct {
-	store      Store
-	now        func() time.Time
-	log        *slog.Logger
-	backoff    *Backoff
-	verify     func(h password.Hash, pw string) bool
-	slots      chan struct{} // one per verification that may run
-	verifyWait time.Duration
-	writerWait time.Duration   // boundwait.WriterLimit, shorter in tests
-	stopping   context.Context // see Options.Stopping
+	store   Store
+	now     func() time.Time
+	log     *slog.Logger
+	backoff *Backoff
+	// setupCode and its own limiter, apart from the sign-in's: wrong codes make no sign-in wait.
+	setupCode   setupcode.Code
+	codeBackoff *Backoff
+	verify      func(h password.Hash, pw string) bool
+	hash        func(pw string) (password.Hash, error)
+	slots       chan struct{} // one per verification that may run
+	verifyWait  time.Duration
+	writerWait  time.Duration   // boundwait.WriterLimit, shorter in tests
+	stopping    context.Context // see Options.Stopping
 }
 
 // NewService returns the auth service.
 func NewService(store Store, opts Options) *Service {
 	s := &Service{
-		store: store, now: opts.Now, log: opts.Logger, verify: password.Hash.Verify,
+		store: store, now: opts.Now, log: opts.Logger, verify: password.Hash.Verify, hash: password.New,
+		setupCode:  opts.SetupCode,
 		slots:      make(chan struct{}, maxVerifications),
 		verifyWait: verifyWait,
 		writerWait: boundwait.WriterLimit,
@@ -82,7 +90,7 @@ func NewService(store Store, opts Options) *Service {
 	if s.log == nil {
 		s.log = slog.New(slog.DiscardHandler)
 	}
-	s.backoff = NewBackoff(s.now, MaxClients)
+	s.backoff, s.codeBackoff = NewBackoff(s.now, MaxClients), NewBackoff(s.now, MaxClients)
 	return s
 }
 
@@ -97,11 +105,7 @@ type Issued struct {
 // replaces, is deleted in the same transaction: a sign-in never leaves it behind, and one that fails doesn't end it. It waits for the database's writer at most
 // boundwait.WriterLimit, and not once the server is told to stop: then errs.ErrUnavailable.
 func (s *Service) startSession(ctx context.Context, previous string, verified password.Hash) (Issued, error) {
-	raw := make([]byte, tokenBytes)
-	_, _ = rand.Read(raw) // crypto/rand.Read never returns an error
-	created := s.now().Truncate(time.Second)
-	h := sha256.Sum256(raw)
-	se := persistence.Session{TokenHash: h[:], CreatedAt: created, ExpiresAt: created.Add(AbsoluteTimeout), LastSeenAt: created}
+	is, se := s.newSession()
 	old, _ := tokenHash(previous) // nil for a token that can't be one of ours
 	err := boundwait.Write(ctx, s.stopping, s.writerWait, func(ctx context.Context) error {
 		return s.store.StartSession(ctx, se, old, verified)
@@ -109,7 +113,17 @@ func (s *Service) startSession(ctx context.Context, previous string, verified pa
 	if err != nil {
 		return Issued{}, fmt.Errorf("auth: start a session: %w", err)
 	}
-	return Issued{Token: tokenEncoding.EncodeToString(raw), ExpiresAt: se.ExpiresAt}, nil
+	return is, nil
+}
+
+// newSession makes a session: the token for the cookie, and what the store keeps of it.
+func (s *Service) newSession() (Issued, persistence.Session) {
+	raw := make([]byte, tokenBytes)
+	_, _ = rand.Read(raw) // crypto/rand.Read never returns an error
+	created := s.now().Truncate(time.Second)
+	h := sha256.Sum256(raw)
+	se := persistence.Session{TokenHash: h[:], CreatedAt: created, ExpiresAt: created.Add(AbsoluteTimeout), LastSeenAt: created}
+	return Issued{Token: tokenEncoding.EncodeToString(raw), ExpiresAt: se.ExpiresAt}, se
 }
 
 // deleteExpired clears the expired sessions away after a sign-in. That is only housekeeping, since they no longer count: a

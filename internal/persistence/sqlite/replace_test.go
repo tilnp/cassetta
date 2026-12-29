@@ -341,6 +341,47 @@ func TestReplaceKeepsSessions(t *testing.T) {
 	}
 }
 
+// TestReplaceKeepsTheSetupClosed: a restore on the setup page replaces a database that has a password but no account with one that has no password.
+// At no moment is it a new installation, where the setup code would set another password (ADR-0015).
+func TestReplaceKeepsTheSetupClosed(t *testing.T) {
+	live, fresh := migrated(t), migrated(t)
+	fillArtists(t, fresh, "new", 5000)
+	s := sqlite.NewStore(live, sqlite.EmbeddedMigrations())
+	h, another := newHash(t, "a password"), newHash(t, "another password")
+	if _, err := s.SetPassword(t.Context(), h); err != nil {
+		t.Fatal(err)
+	}
+	closed := func(when string) {
+		if needed, err := s.PasswordNeeded(t.Context()); err != nil || needed {
+			t.Errorf("%s: PasswordNeeded = %t, %v; want false", when, needed, err)
+		}
+	}
+	steps := 0
+	waiting := make(chan error, 1)
+	sqlite.SetAfterCopy(s, func(what string, _ int) {
+		if what != "swap" {
+			return
+		}
+		if steps++; steps == 1 { // it waits for the writer, and gets it right after the swap
+			go func() { waiting <- s.CreatePassword(t.Context(), another, newSession("a", time.Unix(1, 0))) }()
+		}
+		closed("during the swap")
+	})
+	if err := sqlite.Replace(t.Context(), s, fresh, safetyPath(t)); err != nil {
+		t.Fatal(err)
+	}
+	if steps < 2 {
+		t.Fatalf("swapped in %d steps: too little data to test it", steps)
+	}
+	closed("after it")
+	if err := <-waiting; !errors.Is(err, errs.ErrConflict) {
+		t.Errorf("a first password during the swap: %v, want ErrConflict", err)
+	}
+	if got, err := s.Password(t.Context()); err != nil || got.Encode() != h.Encode() {
+		t.Errorf("another password after the swap: %v", err)
+	}
+}
+
 // TestReplaceWithoutCredential: a live database without a password's hash or fingerprint takes none from the other one.
 func TestReplaceWithoutCredential(t *testing.T) {
 	live, fresh := migrated(t), migrated(t)

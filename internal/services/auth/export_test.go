@@ -39,3 +39,6 @@ func SetWriterWait(s *Service, d time.Duration) { s.writerWait = d }
 
 // VerifyWait is how long a login waits for a verification slot.
 const VerifyWait = verifyWait
+
+// SetHash replaces how a new password is hashed, for a cheaper hash or to do something meanwhile.
+func SetHash(s *Service, hash func(pw string) (password.Hash, error)) { s.hash = hash }

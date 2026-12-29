@@ -18,6 +18,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api"
 	"github.com/tilnp/cassetta/internal/caaclient"
 	"github.com/tilnp/cassetta/internal/config"
+	"github.com/tilnp/cassetta/internal/domain/setupcode"
 	"github.com/tilnp/cassetta/internal/joblock"
 	"github.com/tilnp/cassetta/internal/lbclient"
 	"github.com/tilnp/cassetta/internal/persistence"
@@ -137,10 +138,11 @@ func serve(stderr io.Writer) int {
 	if err != nil {
 		return startupFailed(ctx, logger, "database unavailable", err)
 	}
+	var code setupcode.Code
 	if needed {
-		logger.Warn("no admin password is set yet: store one with `cassetta set-password`, in Docker with `docker exec -it cassetta /cassetta set-password`")
+		code = setupcode.New()
 	}
-	authSvc := auth.NewService(store, auth.Options{Logger: logger, Stopping: ctx})
+	authSvc := auth.NewService(store, auth.Options{SetupCode: code, Logger: logger, Stopping: ctx})
 	if err := authSvc.EnsureCredential(ctx); err != nil {
 		return startupFailed(ctx, logger, "database unavailable", err)
 	}
@@ -192,6 +194,9 @@ func serve(stderr io.Writer) int {
 		return startupFailed(ctx, logger, "listen failed", err)
 	}
 	logger.Info("listening", "addr", ln.Addr().String(), "version", version.String())
+	if needed {
+		logSetupCode(stderr, code)
+	}
 
 	healthSvc := health.NewService(store, logger)
 	tzSvc := timezone.NewService(store, lock, logger) // one: a change wakes the startup check

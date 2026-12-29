@@ -40,6 +40,7 @@ type store struct {
 	lookups      atomic.Int64
 	touchErr     error
 	passwordErr  error
+	neededErr    error
 	lookupErr    error
 	deleteBlocks bool // also of the expired ones
 }
@@ -77,6 +78,13 @@ func (s *store) Password(ctx context.Context) (password.Hash, error) {
 		return password.Hash{}, s.passwordErr
 	}
 	return s.Store.Password(ctx)
+}
+
+func (s *store) PasswordNeeded(ctx context.Context) (bool, error) {
+	if s.neededErr != nil {
+		return false, s.neededErr
+	}
+	return s.Store.PasswordNeeded(ctx)
 }
 
 func (s *store) TouchSession(ctx context.Context, h []byte, at time.Time) error {
