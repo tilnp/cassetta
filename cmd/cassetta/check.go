@@ -63,11 +63,14 @@ func checkCmd(args []string, stdout, stderr io.Writer) int {
 	return 1
 }
 
+// errNoDatabase is an empty data directory, or another one than the server's.
+var errNoDatabase = errors.New("no database in the data directory")
+
 // openCurrent opens the database with open for a command that works on an existing one: it never creates or migrates it.
 func openCurrent(ctx context.Context, dataDir string, open func(context.Context, string) (*sqlite.DB, error)) (*sqlite.DB, error) {
 	path := filepath.Join(dataDir, dbFile)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return nil, errors.New("no database in the data directory")
+		return nil, errNoDatabase
 	} else if err != nil {
 		return nil, err
 	}
