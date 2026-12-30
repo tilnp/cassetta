@@ -100,7 +100,8 @@ start recounts in the background under the job lock. Batches of ~1,000 in one tr
 `settings` row (ADR-0013), and a bulk write ends with `AfterBulkWrite` (`ANALYZE` or `PRAGMA optimize`, ADR-0003).
 
 **Sync** (`services/lbsync`, ADR-0017): `lbclient.Walk` pages backward through the account's listens, newest first,
-at most one request a second. An incremental sync stores each page through `IngestBatch` (origin `api`) back to the
+at most one request a second; an answer that isn't what was asked for (LB sends an HTML page now and then) is asked for again
+inside `lbclient`, at most 10 times. An incremental sync stores each page through `IngestBatch` (origin `api`) back to the
 newest stored listen minus 7 days. A full or range sync stages the pages in `staging_listens`, then swaps them in
 one write transaction: the vanished-listens guard, the staged listens through `IngestTx`, the stored listens LB no
 longer has removed through `RemoveTx` (with what only they used), a full sync's count checked against the listens
@@ -247,7 +248,7 @@ may carry usernames or secrets (ADR-0020); a method that is no standard one is l
 panic logs its value and stack (`panic`); the response body stays generic. Sign-ins log `admin signed in`,
 `login failed`, `login rate limited` and `admin signed out`, never the password, the token or the client's address;
 the one line that shows a secret is the setup code's, which passes the level filter (ADR-0015); `setup complete` logs the account id, never the username. A sync logs `sync finished` or `sync failed` with its run
-id, mode, counts and error class, and the scheduler `next scheduled sync`; never the username, a listen or
+id, mode, counts and error class, and for `upstream` a `reason` from a fixed set of our own words (`lbclient.Reason`); the scheduler `next scheduled sync`; never the username, a listen or
 ListenBrainz's answers. A panic after the response has started
 aborts the connection (`http.ErrAbortHandler`), so the client never takes a truncated body for a complete one. A
 client that hangs up while its request waits (a cancellation error, and the request's own context canceled) is no

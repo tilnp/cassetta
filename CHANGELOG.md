@@ -40,6 +40,12 @@ Themes, and a shorter installation: no password hash to make, no variable to fil
 - **Undoing a restore with `before-restore.db` also brings back the password of that time.** The guide has [a step for it](docs/deploy.md#undoing-a-restore).
 - **Starting over with an empty database** asks for a setup code and a new password.
 
+### Fixed
+
+- **Syncs no longer fail at once when ListenBrainz sends a web page instead of listens,** as it often does at the moment, most likely to check for a browser. Cassetta asks again, up to 10 times
+  with growing waits. If a sync still fails, Settings says so more clearly, and the log line `sync failed` has a `reason`
+  ([#188](https://github.com/tilnp/cassetta/issues/188)).
+
 ### Removed
 
 - **`CASSETTA_ADMIN_PASSWORD_HASH`** as a setting, and the command `hash-password`.
