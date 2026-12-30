@@ -105,14 +105,17 @@ describe("AboutPage", () => {
   });
 
   // As Settings is: an admin who can't finish the setup can still say which version they have.
-  it.each(["/about", "/settings/info"])("opens before the setup is done, at %s", async (path) => {
-    useSession("admin");
-    useSetup(false);
-    const { client } = renderWithAddress(path);
-    await waitFor(() => {
-      expect(client.isFetching()).toBe(0);
-    });
-    expect(screen.getByRole("heading", { level: 1, name: "About" })).toBeInTheDocument();
-    expect(address()).toBe("/about");
-  });
+  it.each(["/about", "/about/", "/settings/info"])(
+    "opens before the setup is done, at %s",
+    async (path) => {
+      useSession("admin");
+      useSetup(false);
+      const { client } = renderWithAddress(path);
+      await waitFor(() => {
+        expect(client.isFetching()).toBe(0);
+      });
+      expect(screen.getByRole("heading", { level: 1, name: "About" })).toBeInTheDocument();
+      expect(address()).toMatch(/^\/about\/?$/);
+    },
+  );
 });

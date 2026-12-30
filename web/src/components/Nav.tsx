@@ -39,7 +39,7 @@ const items: Item[] = [
     to: "/about",
     label: "About",
     Icon: InfoIcon,
-    current: (path) => path === "/about",
+    current: (path) => path === "/about" || path.startsWith("/about/"),
     utility: true,
   },
 ];

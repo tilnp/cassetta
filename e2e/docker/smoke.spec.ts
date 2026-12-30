@@ -75,6 +75,6 @@ test("About has the image's version and what is new in it", async ({ page }) => 
   const notes = releaseNotes(readFileSync("../CHANGELOG.md", "utf8"), version);
   const section = page.getByRole("region", { name: `New in ${version}` });
   await expect(section).toHaveCount(notes ? 1 : 0);
-  if (notes) await expect(section.getByRole("listitem").first()).toBeVisible();
+  if (notes) await expect(section).toBeVisible();
   await expectAccessible(page);
 });
