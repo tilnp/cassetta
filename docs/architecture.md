@@ -215,9 +215,13 @@ when what the viewer may use changes (`src/api/viewer.ts`, asked for every minut
 and out in between. The tabs of a browser also tell each other at once (`src/api/tabs.ts`, a `BroadcastChannel`; a notice says what happened, never any data): at a sign-out
 the others drop every answer without waiting for a check, one still on its way too, and after every notice they ask the server for the session. Answers are dropped by resetting their queries, which empties the
 views that show them; removing them would leave a view that doesn't render again with what it held. `/settings` is for everyone: a guest gets the display
-theme (`src/theme/`, kept in the browser) and a sign-in link, the admin every section plus Data (the import)
+theme and a sign-in link, the admin every section plus Data (the import)
 and Account (sign out); the navigation holds Home and Settings only. `RequireAdmin` sends a guest at an admin page to
 `/login?next=…` (a `next` that isn't a path of the app, or is `/login` itself, goes home); the server enforces the role anyway (ADR-0015).
+**Themes** (ADR-0035) are in `src/theme/`: the built-in ones, the calculation of every colour token from six colours, the contrast check, what the browser keeps (`stored.ts`), theme files (`file.ts`), and
+the state all of it shares while the page is open (`page.ts`, which also follows the browser's other tabs). `boot.ts` is a script of its own, built as a classic one by the plugin `themeBoot` in
+`web/vite.config.ts` and put into the page's head: it sets the colours before the first paint. The admin's themes come from `src/api/themes.ts`, in a query of their own that the layout starts; a
+change writes custom properties and asks for no statistic again. On the server the rules are in `internal/domain/theme`, the setting in `internal/services/settings`.
 `SetupGate` sends everybody to `/setup` while no password is set (`passwordNeeded` of `GET /api/setup`), where `FirstPasswordPage` takes the code and the password. After that, until the setup is
 complete, it sends the admin to `/setup` and a guest to `/login`, except from `/login` and `/settings` (signing
 out lives only in Settings, so it stays reachable); signing in while setup isn't done leads to `/setup` whatever

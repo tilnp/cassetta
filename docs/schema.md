@@ -183,7 +183,10 @@ CREATE TABLE settings (                              -- timezone, timezone_rules
                                                      -- argon2id hash; never logged, sent or backed up),
                                                      -- admin_credential (ADR-0015: SHA-256 of that hash, always
                                                      -- written with it), last_restore (ADR-0019: when the last restore ended
-                                                     -- and what it restored), theme, separators, never-split list,
+                                                     -- and what it restored), themes (ADR-0035: the admin's chosen
+                                                     -- theme and own ones, {active, own: [{id, name, colors}]};
+                                                     -- active "" until the first choice),
+                                                     -- separators, never-split list,
                                                      -- key_version, db_generation (ADR-0013: bumped by
                                                      -- stats-changing writes only), …
   value TEXT NOT NULL                                -- JSON. Never the LB username (that is accounts).

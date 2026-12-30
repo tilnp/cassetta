@@ -590,9 +590,10 @@ No setting overrides this. Either run the newer version again, or go back in one
 - **With the copy of the database** from before the upgrade: the steps below. For 0.2 and older this is the only way to the data
   from before, because they can't restore a backup. From 0.7 to 0.6, from 0.6 to 0.5, 0.4 or 0.3, from 0.5 to 0.4, from 0.4 to 0.3, and from 0.3.0 to 0.2.0, you can also keep the current data: both use the same schema, so do only steps 1 and 3. What
   the older version doesn't know is kept for when you upgrade again. If you haven't saved the guest access on 0.6 or newer, the API of 0.5 and older answers guests the calendar periods you allowed before. 0.4 shows every card of Rewind, also those you switched off on a newer version, to guests within the guest access.
+  0.6 and older know no themes: each browser has the light or dark that was last chosen there.
 - **With a backup,** if the older version is 0.3 or newer: do step 1. In step 2 run the command below instead, which only moves the newer database aside. Do step 3, then open
   Cassetta, sign in, and choose "Restore a backup" on the setup page. Use a backup made before the upgrade: the older version may refuse one that
-  the newer version made. 0.6 restores those of 0.7, and 0.5 those of 0.6. 0.4 refuses every backup made by 0.5 or newer, and 0.3 every one made by 0.4 or newer. Step 4 is the same.
+  the newer version made. 0.5 restores those of 0.6. 0.6 refuses every backup made by 0.7 or newer, 0.4 every one made by 0.5 or newer, and 0.3 every one made by 0.4 or newer. Step 4 is the same.
 
   ```bash
   docker run --rm -v cassetta-data:/data busybox sh -c '
