@@ -1,27 +1,14 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useRef, useState, type SubmitEvent } from "react";
 
 import { ApiError, NetworkError } from "../../api/errors";
 import { fieldErrors } from "../../api/problems";
 import { useSetFirstPassword } from "../../api/setup";
 import { FormMessage, TextField } from "../../components/form";
-import { AlertIcon } from "../../components/icons";
 import { Page } from "../../components/Page";
 import { Button } from "../../components/ui";
-import { addressKind } from "./plainHTTP";
-
-function passwordError(rule: string | undefined): string | undefined {
-  switch (rule) {
-    case undefined:
-      return undefined;
-    case "required":
-    case "minLength":
-      return "At least 15 characters.";
-    case "maxLength":
-      return "At most 1,024 characters.";
-    default:
-      return "It has a character that can't be used. Try another password.";
-  }
-}
+import { useFocusOnError } from "../../components/useFocusOnError";
+import { NewPasswordFields } from "../auth/NewPasswordFields";
+import { AddressWarning } from "./AddressWarning";
 
 // failureText is what no field is to blame for. The visitor is a guest, so it has no request id (ADR-0012 amendment 2026-12-13).
 function failureText(error: unknown): string {
@@ -51,17 +38,15 @@ export function FirstPasswordPage({ secureCookies }: { secureCookies: boolean })
   const status = statusOf(set.error);
   const wrongCode =
     status === 401 ? "Wrong code. After a restart, Cassetta logs a new one." : undefined;
-  const refused = passwordError(fieldErrors(set.error).get("/password"));
-  const mismatch = differs ? "The two passwords differ." : undefined;
+  const refused = fieldErrors(set.error).get("/password");
   // A 409: somebody else has set it, and the page is on its way to the sign-in.
   const failed = set.isError && !wrongCode && !refused && status !== 409;
 
-  // The first field to correct gets the focus, once its error is there to be read out with it.
-  const wrongField = wrongCode ? "code" : refused ? "password" : mismatch ? "repeat" : undefined;
-  useEffect(() => {
-    const field = wrongField && form.current?.elements.namedItem(wrongField);
-    if (field instanceof HTMLInputElement) field.focus();
-  }, [wrongField, set.error]);
+  useFocusOnError(
+    form,
+    wrongCode ? "code" : refused ? "password" : differs ? "repeat" : undefined,
+    set.error,
+  );
 
   function submit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -82,7 +67,7 @@ export function FirstPasswordPage({ secureCookies }: { secureCookies: boolean })
           This Cassetta is new. Enter the setup code from its log and choose the admin&apos;s
           password. In Docker, <code>docker logs cassetta</code> shows the log.
         </p>
-        <AddressWarning secureCookies={secureCookies} />
+        <AddressWarning secureCookies={secureCookies} readable="the code and the password" />
         <TextField
           label="Setup code"
           name="code"
@@ -96,30 +81,13 @@ export function FirstPasswordPage({ secureCookies }: { secureCookies: boolean })
             setCode(e.target.value);
           }}
         />
-        <TextField
-          label="New password"
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          required
-          value={password}
-          error={refused}
-          hint="15 to 1,024 characters."
-          onChange={(e) => {
-            setPassword(e.target.value);
-          }}
-        />
-        <TextField
-          label="Repeat the password"
-          type="password"
-          name="repeat"
-          autoComplete="new-password"
-          required
-          value={repeat}
-          error={mismatch}
-          onChange={(e) => {
-            setRepeat(e.target.value);
-          }}
+        <NewPasswordFields
+          password={password}
+          repeat={repeat}
+          rule={refused}
+          differs={differs}
+          onPassword={setPassword}
+          onRepeat={setRepeat}
         />
         {failed && <FormMessage>{failureText(set.error)}</FormMessage>}
         <Button type="submit" variant="primary" disabled={set.isPending}>
@@ -127,27 +95,5 @@ export function FirstPasswordPage({ secureCookies }: { secureCookies: boolean })
         </Button>
       </form>
     </Page>
-  );
-}
-
-// AddressWarning is above the fields, so that it is read before anything is typed into them.
-function AddressWarning({ secureCookies }: { secureCookies: boolean }) {
-  const kind = addressKind(window.location, secureCookies);
-  if (kind === "ok") return null;
-  if (kind === "localhost")
-    return (
-      <p className="text-muted text-sm">
-        At this address it works in Chrome and Firefox, but not in Safari.
-      </p>
-    );
-  return (
-    <div className="border-warning flex gap-2 rounded-md border p-3 text-sm">
-      <AlertIcon size={16} className="text-warning mt-0.5 shrink-0" />
-      <p>
-        <strong>This page isn&apos;t encrypted.</strong> Others on the network can read the code and
-        the password, and your browser won&apos;t stay signed in. Open Cassetta at its https address
-        instead.
-      </p>
-    </div>
   );
 }
