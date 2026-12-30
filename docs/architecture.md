@@ -224,7 +224,7 @@ out lives only in Settings, so it stays reachable); signing in while setup isn't
 `next` says. The overview shows the all-time totals,
 or how to get listens, until M8b brings the timeframes, heatmap and charts. The Playwright tests share one server,
 so the projects run in order: `first-run` (the code from the server's log, the password, setup), `import` (an export of the fake ListenBrainz's listens,
-built by `e2e/tests/zip.ts`), `guest-access`, `rewind-cards`, `password`, `covers`, then the rest, and last `backup`, as a teardown, so that CI can run the rest in shards (ADR-0023). They run
+built by `e2e/tests/zip.ts`), `guest-access`, `rewind-cards`, `password`, `admin-theme`, `covers`, then the rest, and last `backup`, as a teardown, so that CI can run the rest in shards (ADR-0023). They run
 in Chromium (`make e2e`) and, before a PR, in Firefox and WebKit (`make e2e-browsers`; `e2e/browser.ts`). `e2e/tests/skeleton.spec.ts` holds a page's
 API answers back, records the box of every `[data-geometry]` element of the loading layout, lets them through and
 requires the same boxes loaded, at desktop and phone widths (ADR-0005). The import (Settings › Data) uploads with

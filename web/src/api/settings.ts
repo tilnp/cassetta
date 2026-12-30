@@ -26,6 +26,12 @@ export function useSettings(pollMs?: number) {
   });
 }
 
+// pageTold ends once the page has heard of a setQueryData before it, which is scheduled the same way.
+export const pageTold = () =>
+  new Promise<void>((told) => {
+    notifyManager.schedule(told);
+  });
+
 // stored puts what a save answered into the cached settings. A read that began before it would bring the old ones back, so it is dropped, and
 // they are read again: another save's effect may have been in it, such as what guests get of each card of Rewind. It ends once the page has
 // been told, so a form never sees its save over with the settings from before it (useChoices).
@@ -33,9 +39,7 @@ async function stored(client: QueryClient, saved: Partial<Schemas["Settings"]>) 
   await client.cancelQueries({ queryKey: settingsKey });
   client.setQueryData<Schemas["Settings"]>(settingsKey, (old) => old && { ...old, ...saved });
   void client.invalidateQueries({ queryKey: settingsKey });
-  await new Promise<void>((told) => {
-    notifyManager.schedule(told); // after the news of setQueryData, which it schedules the same way
-  });
+  await pageTold();
 }
 
 export function useSaveSchedule() {

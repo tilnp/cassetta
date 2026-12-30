@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { useSession, useSetup } from "../../test/handlers";
@@ -31,6 +31,7 @@ beforeEach(() => {
   useSession("guest");
 });
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
   localStorage.clear();
   readAgain();
@@ -89,7 +90,7 @@ describe("a guest's themes", () => {
     renderAt("/settings/appearance");
     const group = within(await themes());
     localStorage.setItem(CHOICE_KEY, "moss");
-    readAgain();
+    act(readAgain);
     await waitFor(() => {
       expect(group.getByRole("radio", { name: "Moss" })).toBeChecked();
     });

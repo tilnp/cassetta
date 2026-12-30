@@ -2,6 +2,7 @@ import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 
 import { useFollowRestore } from "./api/backup";
 import { useFollowTabs } from "./api/session";
+import { useFollowThemes } from "./api/themes";
 import { useViewer } from "./api/viewer";
 import { AppShell } from "./components/AppShell";
 import { Nav } from "./components/Nav";
@@ -25,6 +26,7 @@ function Layout() {
   useFollowTabs();
   useViewer(); // asked with the session at startup, so the pages that need it rarely wait (docs/design.md)
   useFollowRestore();
+  useFollowThemes();
   return (
     <AppShell nav={<Nav />}>
       <SetupGate>
