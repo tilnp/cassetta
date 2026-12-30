@@ -112,8 +112,8 @@ func (w *warmer) Warm(context.Context) error {
 	return nil
 }
 
-// flaky passes requests to the fake LB, except: from request failFrom on (1-based; 0: never) it answers 400, which
-// the client doesn't retry (the walk fails as upstream); failCount fails the listen-count requests alike; hangUp
+// flaky passes requests to the fake LB, except: from request failFrom on (1-based; 0: never) it answers 400 (the
+// walk fails as upstream, after the retries); failCount fails the listen-count requests alike; hangUp
 // closes every connection unanswered; from request blockFrom on it answers nothing until the client goes away,
 // signalling blocked once.
 type flaky struct {

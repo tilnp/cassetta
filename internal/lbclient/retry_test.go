@@ -80,6 +80,8 @@ func TestRetriesGiveUpAfterTheBound(t *testing.T) {
 	}{
 		{"429", limited("3"), lbclient.ErrRateLimited, []time.Duration{3 * time.Second, 3 * time.Second, 3 * time.Second, 3 * time.Second}},
 		{"500", lbfake.Response{Status: 500}, lbclient.ErrUpstream, []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second}},
+		{"403", lbfake.Response{Status: 403}, lbclient.ErrUpstream, []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second}},
+		{"204", lbfake.Response{Status: 204}, lbclient.ErrUpstream, []time.Duration{2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fake := lbfake.New()
@@ -119,19 +121,14 @@ func TestUnreachableGivesUpAfterTheBound(t *testing.T) {
 	}
 }
 
-// A 404 or another 4xx is not retried.
-func TestClientErrorsAreNotRetried(t *testing.T) {
+// A 404 is final: LB doesn't know the user, and won't in a moment.
+func TestA404IsNotRetried(t *testing.T) {
 	fake := lbfake.New()
-	fake.Enqueue(lbfake.Response{Status: 400})
-	c := serve(t, fake, newClock(), 0)
-	if _, err := c.Listens(t.Context(), "rob", 0); !errors.Is(err, lbclient.ErrUpstream) {
-		t.Fatalf("400: %v", err)
-	}
-	if _, err := c.Listens(t.Context(), "nobody", 0); !errors.Is(err, lbclient.ErrUserNotFound) {
+	if _, err := serve(t, fake, newClock(), 0).Listens(t.Context(), "nobody", 0); !errors.Is(err, lbclient.ErrUserNotFound) {
 		t.Fatalf("404: %v", err)
 	}
-	if n := len(fake.Requests()); n != 2 {
-		t.Fatalf("%d requests, want 2", n)
+	if n := len(fake.Requests()); n != 1 {
+		t.Fatalf("%d requests, want 1", n)
 	}
 }
 
