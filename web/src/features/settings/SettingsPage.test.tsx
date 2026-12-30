@@ -19,7 +19,9 @@ import {
 import { failRefetch, renderAt } from "../../test/render";
 import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
-import { SCHEME_KEY } from "../../theme";
+import { applyLook } from "../../theme/apply";
+import { AUTOMATIC } from "../../theme/builtin";
+import { CHOICE_KEY, SCHEME_KEY } from "../../theme/stored";
 
 // docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them, in
 // this order (owner, 2026-12-15, review 7).
@@ -78,7 +80,7 @@ async function loaded(region: string) {
 
 afterEach(() => {
   localStorage.clear();
-  document.documentElement.removeAttribute("data-scheme");
+  applyLook(AUTOMATIC);
 });
 
 describe("SettingsPage for the admin", () => {
@@ -557,14 +559,14 @@ describe("SettingsPage for a guest", () => {
 
     await userEvent.click(within(theme).getByRole("radio", { name: "Dark" }));
     expect(document.documentElement).toHaveAttribute("data-scheme", "dark");
-    expect(localStorage.getItem(SCHEME_KEY)).toBe("dark");
+    expect(localStorage.getItem(CHOICE_KEY)).toBe("default-dark");
 
     await userEvent.click(within(theme).getByRole("radio", { name: "System" }));
     expect(document.documentElement).not.toHaveAttribute("data-scheme");
-    expect(localStorage.getItem(SCHEME_KEY)).toBeNull();
+    expect(localStorage.getItem(CHOICE_KEY)).toBe(AUTOMATIC);
   });
 
-  it("shows the stored choice", async () => {
+  it("shows the choice made before there were themes", async () => {
     localStorage.setItem(SCHEME_KEY, "light");
     renderAt("/settings");
     const theme = await screen.findByRole("radiogroup", { name: "Theme" });
