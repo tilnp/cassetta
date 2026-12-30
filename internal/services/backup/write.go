@@ -21,7 +21,7 @@ import (
 var keptSettings = []string{
 	persistence.SettingCoverArt, persistence.SettingGuestHeatmap, persistence.SettingGuestRewind, persistence.SettingGuestShowMore,
 	persistence.SettingGuestTimeframes, persistence.SettingRewindCards,
-	persistence.SettingSyncSchedule, persistence.SettingTimezone,
+	persistence.SettingSyncSchedule, persistence.SettingThemes, persistence.SettingTimezone,
 }
 
 // leftSettings are left out: secrets, what belongs to one database or binary, and the credit rules, which nothing can change

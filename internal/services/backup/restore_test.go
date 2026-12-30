@@ -141,7 +141,7 @@ func (f restoreFixture) done(t *testing.T) backup.Restore {
 // newerFormat is a backup of the next format version, whose manifest has a member this one doesn't know.
 func newerFormat(t *testing.T) []byte {
 	t.Helper()
-	return zipOf(t, map[string]string{"manifest.json": `{"format":"cassetta-backup","version":4,"shape":"new"}`})
+	return zipOf(t, map[string]string{"manifest.json": fmt.Sprintf(`{"format":"cassetta-backup","version":%d,"shape":"new"}`, backupfile.Version+1)})
 }
 
 // TestStartRefuses: each refusal comes before anything is changed and leaves no file, no lock and no guard behind.
