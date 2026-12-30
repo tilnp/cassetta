@@ -67,6 +67,22 @@ describe("a theme's weak pairs", () => {
   });
 });
 
+it("a status text can be read on a background that is far from the surface", () => {
+  const colors = {
+    background: "#1b1916",
+    surface: "#8a8478",
+    border: "#8a8478",
+    text: "#ffffff",
+    mutedText: "#ffffff",
+    accent: "#ffffff",
+  };
+  expect(refusedColors(colors)).toEqual([]);
+  const { danger, success, warning } = calculate(colors);
+  for (const status of [danger, success, warning])
+    for (const on of [colors.background, colors.surface])
+      expect(contrast(status, on)).toBeGreaterThanOrEqual(REFUSE);
+});
+
 // Whatever six colors somebody picks: as long as the theme isn't refused, everything calculated from them can be read.
 it("calculated colors keep their contrast in any theme that isn't refused", () => {
   let seed = 7;
@@ -100,7 +116,11 @@ it("calculated colors keep their contrast in any theme that isn't refused", () =
       if (contrast(a, b) < min) throw new Error(`${a} on ${b} in ${JSON.stringify(c)}`);
     };
     least(t["accent-fg"], t.accent, 4.5);
-    for (const status of [t.danger, t.success, t.warning]) least(status, t.surface, 4.5);
+    // A status text reads as well as the theme's text does, up to 4.5 : 1.
+    const page = [t.bg, t.surface];
+    const reads = Math.min(4.5, ...page.map((on) => contrast(fg, on)));
+    for (const status of [t.danger, t.success, t.warning])
+      for (const on of page) least(status, on, reads);
     least(t.focus, t.bg, 3);
     least(t.focus, t.surface, 3);
     least(t["control-border"], t.surface, 3);

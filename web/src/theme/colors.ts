@@ -52,6 +52,27 @@ function toward(color: string, to: string, on: string, min: number): string {
   return to;
 }
 
+// status is a status text's color, moved as little as it takes to read on the background, a surface and a hovered button. Where no color reads on all of
+// them, it does on the first two; and where that is impossible too, it is the one that reads best there. The theme's text is among them, so it is no worse.
+function status(
+  color: string,
+  text: string,
+  [bg, surface, hover]: readonly [string, string, string],
+  min: number,
+): string {
+  if ([bg, surface, hover].every((on) => contrast(color, on) >= min)) return color; // nearly always
+  const steps: string[] = [];
+  for (let t = 0; t < 1; t += STEP)
+    for (const to of ["#000000", "#ffffff", text]) steps.push(mix(color, to, t));
+  steps.push(text);
+  const onPage = (c: string) => Math.min(contrast(c, bg), contrast(c, surface));
+  return (
+    steps.find((c) => onPage(c) >= min && contrast(c, hover) >= min) ??
+    steps.find((c) => onPage(c) >= min) ??
+    steps.reduce((best, c) => (onPage(c) > onPage(best) ? c : best))
+  );
+}
+
 // soft is the surface tinted with the accent, as far as both texts on it allow.
 function soft({ surface, text, accent }: Colors, min: number): string {
   for (let t = 16; t > 0; t--) {
@@ -78,13 +99,14 @@ export function calculate(colors: Colors, min = 4.5): Record<Token, string> {
   const heat0 = mix(surface, text, dark ? 0.06 : 0.09);
   const heat4 = toward(accent, blackOrWhite(heat0), heat0, Math.min(min, 4.5) + 0.05);
   const step = (n: number) => between(heat0, heat4, contrast(heat4, heat0) ** (n / 4));
-  const status = (light: string, onDark: string) =>
-    toward(dark ? onDark : light, blackOrWhite(surface), surface, min);
+  const hover = mix(surface, text, dark ? 0.05 : 0.075);
+  const says = (light: string, onDark: string) =>
+    status(dark ? onDark : light, text, [background, surface, hover], min);
   const visible = Math.min(contrast(accent, background), contrast(accent, surface)) >= 3;
   return {
     bg: background,
     surface,
-    "surface-2": mix(surface, text, dark ? 0.05 : 0.075),
+    "surface-2": hover,
     fg: text,
     muted: mutedText,
     border,
@@ -93,9 +115,9 @@ export function calculate(colors: Colors, min = 4.5): Record<Token, string> {
     "accent-fg": blackOrWhite(accent),
     "accent-soft": soft(colors, min),
     focus: visible ? accent : text,
-    danger: status("#b42318", "#ff7f73"),
-    success: status("#17723a", "#5fd394"),
-    warning: status("#8a5300", "#f2c14e"),
+    danger: says("#b42318", "#ff7f73"),
+    success: says("#17723a", "#5fd394"),
+    warning: says("#8a5300", "#f2c14e"),
     skeleton: mix(surface, text, dark ? 0.08 : 0.1),
     "heat-0": heat0,
     "heat-1": step(1),

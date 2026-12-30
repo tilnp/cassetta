@@ -69,9 +69,10 @@ describe("design tokens", () => {
     ["accent", "surface-2", 4.5], // the listening time's figure on its button's hover
     ["accent", "accent-soft", 4.5],
     ["accent-fg", "accent", 4.5],
-    ["danger", "surface", 4.5],
-    ["success", "surface", 4.5],
-    ["warning", "surface", 4.5],
+    // A status text is on a card, on the page itself (the custom range's error) or on a hovered button ("Delete theme").
+    ...["danger", "success", "warning"].flatMap((status) =>
+      ["bg", "surface", "surface-2"].map((on): [string, string, number] => [status, on, 4.5]),
+    ),
     ["focus", "bg", 3],
     ["focus", "surface", 3],
     ["control-border", "surface", 3],
