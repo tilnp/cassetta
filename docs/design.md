@@ -599,8 +599,11 @@ The eight states (ADR-0005) keep their behaviour; the look:
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* and *Rewind* (both below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Cover art* (whether covers are fetched and shown, and what is sent
     to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
-    *Account* (the ListenBrainz account, read-only, and Sign out; a failed sign-out says so in place, a signed-out
+    *Account* (the ListenBrainz account, read-only, Change the password, and Sign out; a failed sign-out says so in place, a signed-out
     admin lands on Sign in, which would bring them back to Account).
+  - **Change the password** (ADR-0015): Current password, New password, Repeat the password, the last two and their messages the same as on the setup page. A wrong current password or a refused
+    new one is said at its field, which gets the focus, and what was typed stays. After a success the fields are empty and a line says that all other devices are signed out; it goes away with the next
+    letter typed. The box about plain HTTP stands above the fields as on the setup page, without the line for `localhost`: who is signed in has a browser that works there.
   - **A form follows what is stored:** it shows a change from another tab or device as soon as the page has read the settings again, and keeps only the choices not saved yet, each
     on its own (`useChoices.ts`). "… saved." goes away with the next choice. A timezone stays chosen while its rebuild runs and after one that failed.
   - **Guest access** has three groups and one Save (owner, review of PR #12; Rewind's from M10, ADR-0034):

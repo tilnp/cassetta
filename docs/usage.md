@@ -182,6 +182,12 @@ name is that exact day. This is a [known limit](../SECURITY.md#known-limits). If
 **To keep your statistics to yourself,** clear every period there, Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
 statistics public.
 
+## Changing the password
+
+**Settings › Account** changes the admin password: enter the current one, then the new one twice (15 to 1,024 characters). All your other devices are signed out, and this browser stays signed in.
+
+If you forgot the password, set a new one on the server with [`cassetta set-password`](deploy.md#the-admin-password).
+
 ## The API
 
 Everything the web app does goes through the API, described in [openapi.yaml](api/openapi.yaml). Errors are
