@@ -105,7 +105,6 @@ func TestNoAnswerToAGuestHasTheUsername(t *testing.T) {
 		answers = append(answers, sent{method + " " + path, r})
 		return r
 	}
-	// A guest who signs in is one until the answer: that has nothing either.
 	in := ask(http.MethodPost, "/api/session", "", `{"password":"`+testAdminPassword+`"}`)
 	if in.status != 200 || len(in.cookies) != 1 {
 		t.Fatalf("sign-in: %d", in.status)
@@ -188,6 +187,10 @@ func TestNoAnswerToAGuestHasTheUsername(t *testing.T) {
 		}
 	}
 	// Refusals of the server itself, the pages, and the files they are made of.
+	// A guest who signs in is one until the answer: that has nothing either.
+	if r := ask(http.MethodPost, "/api/session", "", `{"password":"`+testAdminPassword+`"}`); r.status != 200 {
+		t.Errorf("sign-in after the setup: %d", r.status)
+	}
 	ask(http.MethodPost, "/api/session", "", `{"password":"wrong"}`)
 	ask(http.MethodPost, "/api/session", "", `{`)
 	ask(http.MethodPut, "/api/session", "", `{}`)
