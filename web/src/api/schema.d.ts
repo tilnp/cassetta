@@ -315,6 +315,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/themes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The admin's themes
+         * @description The theme the admin has chosen and the themes of their own (ADR-0035). The built-in themes are the web app's. A guest's choice and themes are only in
+         *     their browser, and no operation tells a guest anything about the admin's.
+         */
+        get: operations["getThemes"];
+        put?: never;
+        /**
+         * Save a new theme and choose it
+         * @description Adds a theme of the admin's own, which becomes the chosen one. 400, naming the field, for a name or a color that breaks the rules, rule `contrast` for a
+         *     text color (`text`, `mutedText`, `accent`) below 3 : 1 on `background` or `surface`, and rule `maxItems` when there are 20 already.
+         */
+        post: operations["createTheme"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/themes/{themeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a theme and choose it
+         * @description Replaces the name and the colors of one of the admin's own themes, by the rules of `createTheme`. It becomes the chosen one.
+         */
+        put: operations["changeTheme"];
+        post?: never;
+        /**
+         * Delete a theme
+         * @description Deletes one of the admin's own themes. If it was the chosen one, `automatic` is from then on.
+         */
+        delete: operations["deleteTheme"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose a theme
+         * @description The theme the admin sees, on every device. Guests don't. 400, rule `enum`, for one that is neither built in nor one of the admin's own.
+         */
+        put: operations["chooseTheme"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/backup": {
         parameters: {
             query?: never;
@@ -816,6 +886,43 @@ export interface components {
         CoverArt: {
             /** @description Whether covers are fetched and shown (ADR-0022). */
             enabled: boolean;
+        };
+        Themes: {
+            /**
+             * @description The chosen theme: `automatic` (the default colors, light or dark as the system is), the id of a built-in theme or of an own one. Null until the admin
+             *     chooses one for the first time; each browser then keeps what was chosen in it.
+             */
+            active: string | null;
+            /** @description The admin's own themes, oldest first. */
+            own: components["schemas"]["OwnTheme"][];
+        };
+        OwnTheme: {
+            id: string;
+            name: string;
+            colors: components["schemas"]["ThemeColors"];
+        };
+        ThemeInput: {
+            /**
+             * @description 1 to 40 characters, counted as code points, without white space around them and without control, invisible or line-breaking ones (rules `minLength`,
+             *     `maxLength`, `pattern`).
+             */
+            name: string;
+            colors: components["schemas"]["ThemeColors"];
+        };
+        /** @description A theme's six colors (ADR-0035). Every other color of the page is calculated from them. The theme is dark if white has more contrast on `background` than black. */
+        ThemeColors: {
+            background: components["schemas"]["ThemeColor"];
+            surface: components["schemas"]["ThemeColor"];
+            border: components["schemas"]["ThemeColor"];
+            text: components["schemas"]["ThemeColor"];
+            mutedText: components["schemas"]["ThemeColor"];
+            accent: components["schemas"]["ThemeColor"];
+        };
+        /** @description A color as `#rrggbb`, in lower case. */
+        ThemeColor: string;
+        ThemeChoice: {
+            /** @description `automatic`, or the id of a built-in or an own theme. */
+            theme: string;
         };
         SyncSchedule: {
             enabled: boolean;
@@ -1777,7 +1884,8 @@ export interface components {
                  *     range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
                  *     timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
                  *     "notBeforeFrom" (a custom timeframe's to before its from), "wrongPassword" (the current
-                 *     password is wrong), "samePassword" (the new password is the current one), "format" (a malformed or nonexistent
+                 *     password is wrong), "samePassword" (the new password is the current one), "contrast" (a theme's text color that can't be
+                 *     read on its background or surface), "format" (a malformed or nonexistent
                  *     day, week, month, year or instant, or a leap second), "invalid" (any other failure).
                  */
                 rule: string;
@@ -2358,6 +2466,153 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RewindCards"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getThemes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The themes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Themes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeInput"];
+            };
+        };
+        responses: {
+            /** @description The themes, the new one last. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Themes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    changeTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                themeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeInput"];
+            };
+        };
+        responses: {
+            /** @description The themes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Themes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["ContentTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                themeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The themes that are left. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Themes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    chooseTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThemeChoice"];
+            };
+        };
+        responses: {
+            /** @description The themes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Themes"];
                 };
             };
             400: components["responses"]["BadRequest"];

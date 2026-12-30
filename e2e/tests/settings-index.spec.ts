@@ -82,9 +82,10 @@ for (const section of PAGES) {
   });
 }
 
+// Not Appearance: its list of themes is about as tall as this window, and grows with one's own.
 test("a short page doesn't scroll", LAYOUT, async ({ page }) => {
   await signIn(page);
-  for (const section of ["appearance", "schedule", "info"]) {
+  for (const section of ["schedule", "info"]) {
     await page.goto(`/settings/${section}`);
     await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight), section).toBe(700);

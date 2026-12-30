@@ -3,6 +3,7 @@ package settings_test
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"testing/synctest"
@@ -11,6 +12,7 @@ import (
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/rewind"
 	"github.com/tilnp/cassetta/internal/persistence"
+	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 	"github.com/tilnp/cassetta/internal/services/boundwait"
 	"github.com/tilnp/cassetta/internal/services/settings"
 )
@@ -30,6 +32,14 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 		},
 		"the cards of Rewind": func(ctx context.Context, s *settings.Service) error {
 			_, err := s.SetRewindCards(ctx, []string{"duo"})
+			return err
+		},
+		"a new theme": func(ctx context.Context, s *settings.Service) error {
+			_, err := s.CreateTheme(ctx, "Sunset", sunset)
+			return err
+		},
+		"the chosen theme": func(ctx context.Context, s *settings.Service) error {
+			_, err := s.ChooseTheme(ctx, "moss")
 			return err
 		},
 		"cover art": func(ctx context.Context, s *settings.Service) error {
@@ -103,5 +113,43 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 				})
 			})
 		}
+	}
+}
+
+// Another process on the same file (an operator's sqlite3) can hold the write lock for all of busy_timeout. That is no failure of the server either.
+func TestAThemeWaitingForAnotherProcess(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cassetta.db")
+	open := func() *sqlite.DB {
+		db, err := sqlite.Open(t.Context(), path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = db.Close() })
+		return db
+	}
+	db, other := open(), open()
+	if err := sqlite.Migrate(t.Context(), db, sqlite.EmbeddedMigrations()); err != nil {
+		t.Fatal(err)
+	}
+	store := sqlite.NewStore(db, sqlite.EmbeddedMigrations())
+	if err := settings.Seed(t.Context(), store, time.UTC); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Write.ExecContext(t.Context(), "PRAGMA busy_timeout = 50"); err != nil {
+		t.Fatal(err)
+	}
+	lock, err := other.Write.BeginTx(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := settings.NewService(store)
+	if _, err := svc.ChooseTheme(admin(t), "moss"); !errors.Is(err, errs.ErrUnavailable) {
+		t.Errorf("got %v, want ErrUnavailable", err)
+	}
+	if err := lock.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ChooseTheme(admin(t), "moss"); err != nil {
+		t.Errorf("a save after the lock is gone: %v", err)
 	}
 }

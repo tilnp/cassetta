@@ -27,7 +27,7 @@ In scope is whatever lets somebody get more than they should have, for example:
 Out of scope: what the admin can do to their own server, a proxy or host that is set up against [docs/deploy.md](docs/deploy.md), plain HTTP after turning
 off secure cookies, floods that a rate limit at the proxy stops, and scanner reports without a way to exploit them.
 
-How Cassetta protects itself is in [ADR-0015](docs/adr/0015-auth-and-roles.md) (sign-in), [ADR-0018](docs/adr/0018-file-import-safety.md) (uploads), [ADR-0019](docs/adr/0019-backup-format.md) (backups),
+How Cassetta protects itself is in [ADR-0015](docs/adr/0015-auth-and-roles.md) (sign-in), [ADR-0018](docs/adr/0018-file-import-safety.md) (uploads), [ADR-0019](docs/adr/0019-backup-format.md) (backups), [ADR-0035](docs/adr/0035-themes.md) (theme files),
 [ADR-0022](docs/adr/0022-cover-art.md) (covers) and [ADR-0020](docs/adr/0020-security-baseline.md) (everything else).
 
 ## Known limits

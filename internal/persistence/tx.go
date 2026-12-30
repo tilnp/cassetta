@@ -29,6 +29,14 @@ type Writer interface {
 	GenerationReader
 }
 
+// ShortWriter runs the short write transactions of requests.
+type ShortWriter interface {
+	// WriteShort is Writer.Write for a request that only waits a while for the writer (ADR-0015). ctx bounds that wait, also for a lock that another
+	// process holds (then errs.ErrUnavailable). Once the transaction has begun it runs to its end, on the context that fn gets, so an error means that
+	// nothing was stored. fn must be quick: nothing interrupts it.
+	WriteShort(ctx context.Context, fn func(context.Context, Tx) error) error
+}
+
 // GenerationReader reads the cache generation.
 type GenerationReader interface {
 	// DBGeneration reads db_generation from the database (ADR-0013), so a bump by another process is seen too.

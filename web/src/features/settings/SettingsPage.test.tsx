@@ -19,7 +19,7 @@ import {
 import { failRefetch, renderAt } from "../../test/render";
 import { rewindCards } from "../../test/rewindCards";
 import { server } from "../../test/server";
-import { SCHEME_KEY } from "../../theme";
+import { readAgain } from "../../theme/page";
 
 // docs/design.md (Settings): the admin's sections are pages of their own, the index on the left linking them, in
 // this order (owner, 2026-12-15, review 7).
@@ -78,7 +78,7 @@ async function loaded(region: string) {
 
 afterEach(() => {
   localStorage.clear();
-  document.documentElement.removeAttribute("data-scheme");
+  readAgain();
 });
 
 describe("SettingsPage for the admin", () => {
@@ -548,29 +548,6 @@ describe("SettingsPage for a guest", () => {
     renderAt("/settings/sign-in");
     await typePassword("nope");
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong password.");
-  });
-
-  it("follows the system until a scheme is chosen, then keeps the choice", async () => {
-    renderAt("/settings");
-    const theme = await screen.findByRole("radiogroup", { name: "Theme" });
-    expect(within(theme).getByRole("radio", { name: "System" })).toBeChecked();
-
-    await userEvent.click(within(theme).getByRole("radio", { name: "Dark" }));
-    expect(document.documentElement).toHaveAttribute("data-scheme", "dark");
-    expect(localStorage.getItem(SCHEME_KEY)).toBe("dark");
-
-    await userEvent.click(within(theme).getByRole("radio", { name: "System" }));
-    expect(document.documentElement).not.toHaveAttribute("data-scheme");
-    expect(localStorage.getItem(SCHEME_KEY)).toBeNull();
-  });
-
-  it("shows the stored choice", async () => {
-    localStorage.setItem(SCHEME_KEY, "light");
-    renderAt("/settings");
-    const theme = await screen.findByRole("radiogroup", { name: "Theme" });
-    await waitFor(() => {
-      expect(within(theme).getByRole("radio", { name: "Light" })).toBeChecked();
-    });
   });
 });
 

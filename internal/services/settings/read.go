@@ -20,6 +20,7 @@ import (
 type Store interface {
 	persistence.SettingsStore
 	persistence.AccountStore
+	persistence.ShortWriter
 }
 
 // Service reads and changes the admin's settings (ADR-0024).

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted; implemented 2026-12-23; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-the-way-back-with-a-backup)
   and [Amendment](#amendment-2026-12-25-from-04-back-to-03)) and 2026-12-27 ([Amendment](#amendment-2026-12-27-from-05-back-to-04)) and 2026-12-29
-  ([Amendment](#amendment-2026-12-29-from-06-back-to-05), [Amendment](#amendment-2026-12-29-from-07-back-to-06))
+  ([Amendment](#amendment-2026-12-29-from-06-back-to-05), [Amendment](#amendment-2026-12-29-from-07-back-to-06)) and 2026-12-30 ([Amendment](#amendment-2026-12-30-themes-and-the-way-back-from-07))
 - **Date:** 2026-12-20
 
 ## Context
@@ -90,3 +90,14 @@ Back on 0.7, what counts depends on what happened on 0.6:
 Tested in both directions with the published 0.6.0 image and an image of the change, on made-up listens: each row of the table; 0.6.0 without the variable refuses to start, and with it keeps
 the listens, imports new ones and restores a backup made by 0.7; `cassetta check` passes after every step, and no backup of either version holds the hash. An installation of 0.6.0 that goes to
 0.7 and back with the same variable keeps one password and its sessions throughout.
+
+## Amendment (2026-12-30): themes, and the way back from 0.7
+
+The themes of 0.7 (ADR-0035) are a setting too, `themes`, and add no migration. So 0.6 still starts on a database that 0.7 has used; it ignores the setting and leaves it as it is, and each browser shows what was last
+chosen on 0.6.
+
+**A backup is no longer a way back from 0.7 to 0.6** unless 0.6 or older made it: 0.7 now writes format version 4 (ADR-0019), which 0.6 refuses as `backup-too-new`, changing nothing. The test of 2026-12-29, in which 0.6.0 restored a backup made
+by 0.7, was before this change.
+
+Tested in both directions with the published 0.6.0 image and an image of this change, on made-up listens: 0.6.0 refuses 0.7's backup and keeps its data; back on 0.7 the theme is still the chosen one, unless a backup was
+restored on 0.6.0, after which none is chosen; 0.7 restores a backup made by 0.6.0. The password's rows of the table above hold as before.

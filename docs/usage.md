@@ -186,6 +186,28 @@ name is that exact day. This is a [known limit](../SECURITY.md#known-limits). If
 **To keep your statistics to yourself,** clear every period there, Rewind's too, and the heatmap. Guests then read that the owner hasn't made any
 statistics public.
 
+## Themes
+
+![The themes in Settings, each with its colors](images/themes.png)
+
+**Settings › Appearance** has the colors of every page. "Automatic (system)" is light or dark as your system is; each other theme is always one of the two. A choice counts at once.
+
+| | You, signed in | A guest |
+|---|---|---|
+| The choice and themes of their own | On the server: the same on every device, and in a [backup](#backing-up-and-restoring) | In their browser only |
+| At the start | What this browser had before, until you choose for the first time | Automatic (system), whatever you have chosen |
+
+**New theme** starts from the theme you have now. You set six colors; the others, for example the edges of buttons and the steps of the heatmap, are calculated from them.
+
+- **The page keeps its colors until you save.** The sample at the top has the new ones. Reset goes back to where you started.
+- **A text that is hard to read** (a contrast below 4.5 : 1) is a warning, and you can save it. One that nobody can read (below 3 : 1) can't be saved.
+- **There can be 20,** and a name has up to 40 characters. The built-in themes can't be changed, but a new theme can start from any of them.
+
+**Export** saves a theme as a small file, and **Import theme** opens such a file in the editor. It is only kept once you save it. Cassetta takes nothing from the file but the name and the six
+colors, so a file from somebody else can't do anything but look bad.
+
+If you change your theme on one device, another one shows the old colors for a moment the next time you open Cassetta there.
+
 ## Changing the password
 
 **Settings › Account** changes the admin password: enter the current one, then the new one twice (15 to 1,024 characters). All your other devices are signed out, and this browser stays signed in.

@@ -5,7 +5,7 @@ What changes for the people who run or use Cassetta. The format is [Keep a Chang
 
 ## [Unreleased]
 
-Installing gets shorter: no password hash to make, no variable to fill in.
+Themes, and a shorter installation: no password hash to make, no variable to fill in.
 
 **Before you upgrade:**
 
@@ -17,18 +17,23 @@ Installing gets shorter: no password hash to make, no variable to fill in.
 - **For scripts:** the command `hash-password` is gone.
 - **Going back to 0.6 keeps your current data,** but 0.6 needs the variable again. If you removed it, make a new hash with 0.6's own `hash-password`
   ([how](docs/deploy.md#going-back-to-an-older-version)). When you upgrade again, the password you had set on this version counts.
-- **0.6 restores backups made by this version,** and this version restores those made by 0.3 and newer.
+- **0.6 and older can't restore a backup made by this version,** because it holds your themes. Keep one made by 0.6 until you are sure that you stay. This version restores backups made by 0.3 and newer.
 - **The database files become readable by Cassetta's own user only.** If a script of yours reads them as another user, run it as root or use a [backup](docs/deploy.md#backups).
 - **Change the image's tag** to `0.7`, in your `docker` commands or in `compose.yaml`. The tag `0.6` stays with the old version.
 
 ### Added
 
+- **Themes.** Settings › Appearance has eleven built-in ones instead of the switch for light and dark: the two you know and Midnight, Violet, Moss, Rose, Graphite, Sand, Mint and two with high contrast. "Automatic (system)"
+  still follows your system. The light or dark you had chosen stays.
+- **Themes of your own,** up to 20. Choose six colors with a sample beside them; Cassetta calculates the rest, and warns you when a text gets hard to read. You can export a theme as a file and import it elsewhere.
+- **Your theme follows you** to every device you sign in on, and is in the backup. Guests choose their own, which stays in their browser; they never see yours.
 - **Set the admin password in the browser.** A new installation writes a one-time setup code to its log. The setup page asks for it and for a password, then for your ListenBrainz username or a
   backup, as before. Without the code nobody else can take over a new installation. Over plain HTTP the page warns you before you type anything.
 - **Change the password in Settings › Account.** Enter the current one and a new one: all other devices are signed out, and this browser stays signed in. Wrong passwords there are slowed down
   together with failed sign-ins.
 - **`cassetta set-password`** sets a new password, also while Cassetta runs, and signs everybody out. It is the way back if you forgot it.
-- **In the API:** `POST /api/setup/password`, `PUT /api/settings/password`, and `passwordNeeded` and `secureCookies` in `GET /api/setup`.
+- **In the API:** `POST /api/setup/password`, `PUT /api/settings/password`, and `passwordNeeded` and `secureCookies` in `GET /api/setup`. For the admin's
+  themes `GET` and `POST /api/settings/themes`, `PUT` and `DELETE /api/settings/themes/{themeId}`, and `PUT /api/settings/theme`.
 
 ### Changed
 

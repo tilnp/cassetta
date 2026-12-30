@@ -16,6 +16,7 @@ import (
 	driver "modernc.org/sqlite"
 
 	"github.com/tilnp/cassetta/internal/domain/errs"
+	"github.com/tilnp/cassetta/internal/persistence"
 	"github.com/tilnp/cassetta/internal/persistence/sqlite"
 )
 
@@ -57,6 +58,15 @@ func TestAWriteThatHasTheWriterIsFinished(t *testing.T) {
 			"CREATE TRIGGER during AFTER INSERT ON settings",
 			func(ctx context.Context, s *sqlite.Store) error {
 				return s.SetSettings(ctx, map[string]json.RawMessage{"k": json.RawMessage(`1`)})
+			},
+			"SELECT count(*) FROM settings WHERE key = 'k'",
+		},
+		"WriteShort": {
+			"CREATE TRIGGER during AFTER INSERT ON settings",
+			func(ctx context.Context, s *sqlite.Store) error {
+				return s.WriteShort(ctx, func(ctx context.Context, tx persistence.Tx) error {
+					return tx.SetSetting(ctx, "k", json.RawMessage(`1`))
+				})
 			},
 			"SELECT count(*) FROM settings WHERE key = 'k'",
 		},

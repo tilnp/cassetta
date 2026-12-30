@@ -68,21 +68,23 @@ for (const [size, viewport] of [
   });
 }
 
-// Settings → Appearance: a chosen scheme wins over the system's, survives a reload, and System hands back.
-test("choosing Dark overrides a light system, and System follows it again", async ({ page }) => {
+// Settings → Appearance: a chosen theme wins over the system's scheme, survives a reload, and Automatic hands back.
+test("choosing Default dark overrides a light system, and Automatic follows it again", async ({
+  page,
+}) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/settings");
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const light = await background();
 
-  await page.getByRole("radio", { name: "Dark" }).check();
+  await page.getByRole("radio", { name: "Default dark" }).check();
   await expect.poll(background).not.toBe(light);
   await page.reload();
-  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Default dark" })).toBeChecked();
   await expect.poll(background).not.toBe(light);
   await expect(page.locator("html")).toHaveAttribute("data-scheme", "dark");
 
-  await page.getByRole("radio", { name: "System" }).check();
+  await page.getByRole("radio", { name: "Automatic (system)" }).check();
   await expect.poll(background).toBe(light);
   await expect(page.locator("html")).not.toHaveAttribute("data-scheme");
 });
