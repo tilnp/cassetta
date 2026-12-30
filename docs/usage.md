@@ -68,6 +68,10 @@ is normal (`lbBehind`), because that count can lag by days.
 ListenBrainz asks its clients not to page through whole histories, so a full sync is never scheduled. Run it rarely. Syncs
 started by hand are limited to 5, then one every 10 minutes.
 
+**Sometimes ListenBrainz sends a web page instead of listens,** most likely its "Verifying your browser" check. Cassetta then asks again, up to 10 times with growing waits, so a sync can
+take a few minutes longer. It never tries to get around the check. If a sync still fails with "ListenBrainz sent something other than listens", try again later, or wait for the next scheduled
+one. The log line `sync failed` says in `reason` what came instead, for example `html instead of json` or `status 403`.
+
 A failed sync never makes the server unready. Syncs only ever connect to `api.listenbrainz.org`, over HTTPS
 ([ADR-0017](adr/0017-sync.md), [ADR-0020](adr/0020-security-baseline.md)).
 
