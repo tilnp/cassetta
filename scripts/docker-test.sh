@@ -64,7 +64,8 @@ sign_in() {
 setup_codes() { docker logs "$1" 2>&1 | sed -n 's/.*"setupCode":"\([^"]*\)".*/\1/p'; }
 
 if [ -z "${DOCKER_TEST_IMAGE:-}" ]; then
-  docker build --quiet --build-arg VERSION=docker-test -t "$image" . >/dev/null
+  # A release candidate's version, so that the About page has the changelog's Unreleased section, as an rc's has.
+  docker build --quiet --build-arg VERSION=0.0.0-rc.1 -t "$image" . >/dev/null
   echo "docker-test: built $image"
 else
   [[ "$image" =~ ^[a-zA-Z0-9] ]] || fail "DOCKER_TEST_IMAGE isn't an image: $image"

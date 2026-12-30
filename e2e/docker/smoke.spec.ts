@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 
+import { releaseNotes } from "../../web/src/features/about/changelog.ts";
 import { adminPassword, lbUser } from "../playwright.config";
 import { csrf, expectAccessible } from "../tests/helpers";
 import { lbExport } from "../tests/zip";
@@ -62,4 +65,16 @@ test("setup → import → the overview, in the container", async ({ page, brows
     guest.getByRole("grid", { name: /^Plays per day, the last \d+ weeks$/ }),
   ).toBeVisible();
   await guest.close();
+});
+
+// The image's build hands its version and the changelog to the web app (Dockerfile). Right after a release an rc has nothing to say.
+test("About has the image's version and what is new in it", async ({ page }) => {
+  const { version } = (await (await page.request.get("/readyz")).json()) as { version: string };
+  await page.goto("/about");
+  await expect(page.getByRole("region", { name: "Info" })).toContainText(`Version${version}`);
+  const notes = releaseNotes(readFileSync("../CHANGELOG.md", "utf8"), version);
+  const section = page.getByRole("region", { name: `New in ${version}` });
+  await expect(section).toHaveCount(notes ? 1 : 0);
+  if (notes) await expect(section.getByRole("listitem").first()).toBeVisible();
+  await expectAccessible(page);
 });
