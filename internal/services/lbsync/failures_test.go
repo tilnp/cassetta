@@ -49,7 +49,9 @@ func TestFailureClasses(t *testing.T) {
 		{"5xx", func(f fixture) {
 			f.fake.Enqueue(times(lbclient.MaxAttempts, lbfake.Response{Status: http.StatusBadGateway, Body: secret})...)
 		}, ClassUpstream},
-		{"bad body", func(f fixture) { f.fake.Enqueue(lbfake.Response{Status: http.StatusOK, Body: secret}) }, ClassUpstream},
+		{"bad body", func(f fixture) {
+			f.fake.Enqueue(times(lbclient.MaxTotalAttempts, lbfake.Response{Status: http.StatusOK, Body: secret})...)
+		}, ClassUpstream},
 		{"hang-up", func(f fixture) { f.flaky.hangUp.Store(true) }, ClassUnreachable},
 		{"database", func(f fixture) { f.svc.ingester = failingIngest{f.ingest} }, ClassInternal},
 	} {

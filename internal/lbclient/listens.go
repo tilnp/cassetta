@@ -37,13 +37,9 @@ func (c *Client) Listens(ctx context.Context, user string, maxTS int64) ([]json.
 	if maxTS != 0 {
 		q.Set("max_ts", strconv.FormatInt(maxTS, 10)) // never min_ts as well (ADR-0017)
 	}
-	body, err := c.get(ctx, user, "listens", q)
+	page, err := get(ctx, c, user, "listens", q, func(body []byte) ([]json.RawMessage, bool) { return pageOf(body, c.page) })
 	if err != nil {
 		return nil, fmt.Errorf("lbclient: listens: %w", err)
-	}
-	page, ok := pageOf(body, c.page)
-	if !ok {
-		return nil, fmt.Errorf("lbclient: listens: the body is not a page of listens: %w", ErrUpstream)
 	}
 	return page, nil
 }
@@ -107,10 +103,15 @@ func enter(dec *jsontext.Decoder, name string) bool {
 
 // ListenCount returns how many listens LB stores for user (GET /1/user/{user}/listen-count).
 func (c *Client) ListenCount(ctx context.Context, user string) (int64, error) {
-	body, err := c.get(ctx, user, "listen-count", url.Values{})
+	n, err := get(ctx, c, user, "listen-count", url.Values{}, countOf)
 	if err != nil {
 		return 0, fmt.Errorf("lbclient: listen-count: %w", err)
 	}
+	return n, nil
+}
+
+// countOf reads a listen-count's body.
+func countOf(body []byte) (int64, bool) {
 	var env struct {
 		Payload *struct {
 			Count *int64 `json:"count"`
@@ -118,70 +119,88 @@ func (c *Client) ListenCount(ctx context.Context, user string) (int64, error) {
 	}
 	if err := jsonv2.Unmarshal(body, &env); err != nil || env.Payload == nil || env.Payload.Count == nil ||
 		*env.Payload.Count < 0 {
-		return 0, fmt.Errorf("lbclient: listen-count: the body is not a count: %w", ErrUpstream)
+		return 0, false
 	}
-	return *env.Payload.Count, nil
+	return *env.Payload.Count, true
 }
 
-// Pacing (LB's rate limiting rules).
+// Pacing (LB's rate limiting rules) and retries (ADR-0017).
 const (
 	MinInterval      = time.Second      // LB asks for at most one call per second
 	MaxRateLimitWait = 60 * time.Second // the longest wait for a rate-limit window to reset
-	MaxAttempts      = 5                // tries of one request: a 429, a 5xx or a network error is retried
-	firstBackoff     = 2 * time.Second  // the first retry's wait after a failure; it doubles
+	MaxAttempts      = 5                // tries of one request that may fail otherwise than with a wrong body
+	MaxTotalAttempts = 10               // tries of one request in all
+	firstBackoff     = 2 * time.Second  // the first retry's wait after a failure; it doubles up to maxBackoff
+	maxBackoff       = 30 * time.Second
 )
 
-// get sends GET /1/user/{user}/{endpoint}?q and returns the body of a 200. Requests are serialized and paced: at
-// least MinInterval apart, and after an exhausted window (X-RateLimit-Remaining: 0) not before it resets. A failure
-// worth retrying is sent again, up to MaxAttempts tries (see retryAfter).
-func (c *Client) get(ctx context.Context, user, endpoint string, q url.Values) ([]byte, error) {
+// errWrongBody is a 200 whose body isn't what the endpoint promises: now and then LB sends an HTML page that wants to check
+// the browser. The request is only sent again later, as it was: the check is never passed or avoided (ADR-0017).
+var errWrongBody = fmt.Errorf("the body is not what was asked for: %w", ErrUpstream)
+
+// get sends GET /1/user/{user}/{endpoint}?q and returns what read makes of a 200's body; read says whether the body is what
+// the endpoint promises. Requests are serialized and paced: at least MinInterval apart, and after an exhausted window
+// (X-RateLimit-Remaining: 0) not before it resets. A failure worth retrying is sent again until the MaxAttempts-th that is
+// no wrong body, or the MaxTotalAttempts-th in all: the last failure is the error.
+func get[T any](ctx context.Context, c *Client, user, endpoint string, q url.Values, read func([]byte) (T, bool)) (T, error) {
+	var none T
 	u := *c.base
 	u.Path = "/1/user/" + user + "/" + endpoint
 	u.RawPath = "/1/user/" + url.PathEscape(user) + "/" + endpoint
 	u.RawQuery = q.Encode()
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	others := 0 // the failures that are no wrong body
 	for attempt := 1; ; attempt++ {
 		if err := c.pace(ctx); err != nil {
-			return nil, err
+			return none, err
 		}
 		body, h, err := c.once(ctx, u.String())
 		if err == nil {
-			return body, nil
+			if v, ok := read(body); ok {
+				return v, nil
+			}
+			err = errWrongBody
+		} else {
+			others++
 		}
-		wait, retry := retryAfter(err, h, attempt)
-		if !retry || attempt == MaxAttempts {
-			return nil, err
+		if !retried(err) || others == MaxAttempts || attempt == MaxTotalAttempts {
+			return none, err
 		}
+		wait := retryAfter(err, h, attempt)
 		c.log.DebugContext(ctx, "ListenBrainz request retried", "attempt", attempt, "wait", wait.String(),
 			"reason", retryReason(err))
 		c.notBefore(wait)
 	}
 }
 
-// retryAfter says whether a failed request is sent again and after how long: a 429 after X-RateLimit-Reset-In
-// (else as a failure), a 5xx or a network error after 2, 4, 8, 16 s. Anything else is final.
-func retryAfter(err error, h http.Header, attempt int) (time.Duration, bool) {
-	backoff := firstBackoff << (attempt - 1)
+// retried says whether a request that failed with err is worth sending again: after a wrong body, a network error and any
+// status but 404. The rest is final: a 404, a body over the limit, a request the outbound policy refuses, a canceled context.
+func retried(err error) bool {
 	var se *statusError
-	switch {
-	case errors.As(err, &se) && se.code == http.StatusTooManyRequests:
+	return errors.Is(err, errWrongBody) || errors.Is(err, ErrUnreachable) || errors.As(err, &se)
+}
+
+// retryAfter is how long to wait after a request's attempt-th failure: a 429's X-RateLimit-Reset-In, else 2, 4, 8, 16, then
+// 30 s each.
+func retryAfter(err error, h http.Header, attempt int) time.Duration {
+	if errors.Is(err, ErrRateLimited) {
 		if d, ok := resetIn(h); ok {
-			return d, true
+			return d
 		}
-		return backoff, true
-	case errors.As(err, &se) && se.code >= 500, errors.Is(err, ErrUnreachable):
-		return backoff, true
 	}
-	return 0, false
+	return min(firstBackoff<<(attempt-1), maxBackoff)
 }
 
 // retryReason names why a request is retried, never with the error's text: a transport error can quote what the
 // server sent (ADR-0020).
 func retryReason(err error) string {
 	var se *statusError
-	if errors.As(err, &se) {
+	switch {
+	case errors.As(err, &se):
 		return se.Error()
+	case errors.Is(err, errWrongBody):
+		return "wrong body"
 	}
 	return "unreachable"
 }

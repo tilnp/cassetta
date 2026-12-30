@@ -1,6 +1,6 @@
 // Package lbclient reads a user's listens from the ListenBrainz API (ADR-0017) through the allowlisted outbound
 // client (ADR-0020): pages backward by max_ts, never with min_ts; requests at least a second apart, as LB asks;
-// 429s and failures retried a bounded number of times.
+// 429s, failures and answers that aren't what was asked for retried a bounded number of times.
 package lbclient
 
 import (

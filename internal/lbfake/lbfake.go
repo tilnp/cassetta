@@ -31,6 +31,15 @@ type Response struct {
 	Body   string
 }
 
+// HTMLPage is what LB sends now and then instead of JSON, with status 200 (ADR-0017): a page that wants to check the
+// browser. text is somewhere in it, for a test to look for.
+func HTMLPage(text string) Response {
+	return Response{
+		Status: http.StatusOK, Header: http.Header{"Content-Type": {"text/html; charset=utf-8"}},
+		Body: "<!DOCTYPE html>\n<html><head><title>Verifying your browser</title><script>" + text + "</script></head></html>\n",
+	}
+}
+
 // Request is a logged request.
 type Request struct {
 	Path      string

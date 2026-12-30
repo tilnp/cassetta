@@ -359,17 +359,25 @@ func TestWalkRefusesAPageLongerThanAskedFor(t *testing.T) {
 	}
 }
 
-// Decoding a page keeps no more than the listens asked for, however many the body holds.
+// Decoding a page keeps no more than the listens asked for, however many the body holds. The good answer to the retry ends
+// it there: what is measured is one such body.
 func TestListensOfAnEndlessListUsesBoundedMemory(t *testing.T) {
 	body := []byte(`{"payload":{"listens":[0` + strings.Repeat(",0", 4<<20) + `]}}`)
-	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) })
+	endless := 0
+	h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if endless++; endless == 1 {
+			_, _ = w.Write(body)
+			return
+		}
+		_, _ = w.Write([]byte(`{"payload":{"listens":[]}}`))
+	})
 	c := serve(t, h, newClock(), 0)
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
 	_, err := c.Listens(t.Context(), "rob", 0)
 	runtime.ReadMemStats(&after)
-	if !errors.Is(err, lbclient.ErrUpstream) {
-		t.Fatalf("err %v, want ErrUpstream", err)
+	if err != nil || endless != 2 {
+		t.Fatalf("err %v after %d requests, want the endless page refused once", err, endless)
 	}
 	if mib := (after.TotalAlloc - before.TotalAlloc) >> 20; mib > 96 { // the body's buffers as they grow
 		t.Fatalf("allocated %d MiB for a body of %d MiB", mib, len(body)>>20)
