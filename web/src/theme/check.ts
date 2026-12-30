@@ -36,10 +36,7 @@ export function weakPairs(colors: Colors): Weak[] {
   );
 }
 
-export const refusedColors = (colors: Colors): ColorName[] => [
-  ...new Set(
-    weakPairs(colors)
-      .filter((w) => w.refused)
-      .map((w) => w.color),
-  ),
-];
+// refusedColors are the texts that nobody can read on the background or the surface. It calculates no other color: the boot script asks this of every theme that the
+// browser keeps, before the first paint.
+export const refusedColors = ({ background, surface, ...colors }: Colors): ColorName[] =>
+  TEXTS.filter((c) => [background, surface].some((on) => contrast(colors[c], on) < REFUSE));
