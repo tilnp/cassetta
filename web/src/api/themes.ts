@@ -27,13 +27,13 @@ export function useThemes() {
 // copy of the admin's look. While neither is known (offline, a server that restarts) the page stays as it is. The layout uses it.
 export function useFollowThemes() {
   const client = useQueryClient();
-  const { data } = useThemes(); // renders again with every answer about the session (useIsAdmin)
+  const { data, dataUpdatedAt } = useThemes(); // renders again with every answer about the session (useIsAdmin)
   const role = client.getQueryData<Schemas["Session"]>(sessionKey)?.role;
   useEffect(() => {
     if (role === "guest") setAdminLook(undefined);
     else if (role === "admin" && data)
       setAdminLook(data.active === null ? undefined : lookOf(data.active, data.own));
-  }, [role, data]);
+  }, [role, data, dataUpdatedAt]); // also when an answer is the same as before: another tab may have drawn this one anew in between
 }
 
 // useThemeChange is a change of the admin's themes. The answer is all of them, so the page follows it without asking again. Changes run one after the other, so the
@@ -46,12 +46,13 @@ function useThemeChange<T>(send: (api: ApiClient, change: T) => Promise<Schemas[
     mutationFn: (change: T) => send(api, change),
     onSuccess: async (themes) => {
       await client.cancelQueries({ queryKey: themesKey }); // one that began before would bring the old ones back
-      client.setQueryData<Schemas["Themes"]>(themesKey, (old) => old && themes);
+      if (client.getQueryData(themesKey)) client.setQueryData(themesKey, themes);
+      else void client.invalidateQueries({ queryKey: themesKey }); // a restore, or the session's end, dropped them: ask again, if this is still the admin
       await pageTold(); // so a list never shows the change over with the themes from before it
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.status === 404)
-        void client.invalidateQueries({ queryKey: themesKey }); // deleted elsewhere
+      if (error instanceof ApiError && [400, 404].includes(error.status))
+        void client.invalidateQueries({ queryKey: themesKey }); // deleted elsewhere, or as many as there can be were made there
     },
   });
 }

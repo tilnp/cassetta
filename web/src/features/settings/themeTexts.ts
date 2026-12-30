@@ -64,3 +64,6 @@ export const FILE_ERRORS: Record<FileProblem, string> = {
   name: `The theme's name isn't one that Cassetta takes: 1 to ${String(MAX_NAME)} visible characters.`,
   colors: "The file doesn't hold exactly a theme's six colors, each as a # and six digits.",
 };
+
+export const DELETED =
+  "This theme was deleted in the meantime, in another tab or on another device";

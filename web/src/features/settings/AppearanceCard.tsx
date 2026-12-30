@@ -15,7 +15,7 @@ import { chooseHere, deleteHere, saveHere, useThemesHere } from "../../theme/pag
 import { colorsOf } from "../../theme/stored";
 import { ThemeEditor, TooManyThemes, type Draft } from "./ThemeEditor";
 import { ThemeList } from "./ThemeList";
-import { FILE_ERRORS, FULL } from "./themeTexts";
+import { DELETED, FILE_ERRORS, FULL } from "./themeTexts";
 
 // AppearanceCard is the viewer's theme (docs/design.md, Settings; ADR-0035): the admin's is on the server and follows them to every device, a guest's is their
 // browser's.
@@ -57,7 +57,13 @@ function AdminList({ themes }: { themes?: Schemas["Themes"] }) {
       note="Your choice and your own themes are for you, on every device you sign in on. Guests choose for themselves."
       ownNote="For you, on every device you sign in on."
     >
-      {choose.isError && <FormMessage>{genericFailure(choose.error, true)}</FormMessage>}
+      {choose.isError && (
+        <FormMessage>
+          {choose.error instanceof ApiError && choose.error.status === 400
+            ? `${DELETED}.`
+            : genericFailure(choose.error, true)}
+        </FormMessage>
+      )}
     </Themes>
   );
 }
@@ -118,6 +124,7 @@ function Themes({
   const [open, setOpen] = useState<Open>();
   const opener = useRef<HTMLButtonElement>(null);
   const create = useRef<HTMLButtonElement>(null);
+  // Only what is open now: a request that is answered after its dialog was closed must not close the next one.
   const close = useCallback(() => {
     setOpen((now) => (now === open ? undefined : now));
   }, [open]);
@@ -135,7 +142,6 @@ function Themes({
       <p id={labelId} className="mb-2 text-sm font-medium">
         Theme
       </p>
-  // Only what is open now: a request that is answered after its dialog was closed must not close the next one.
       <div className="flex flex-col gap-3">
         <ThemeList
           name={name}
@@ -181,12 +187,11 @@ function Themes({
             ref={create}
             disabled={disabled || full}
             onClick={(e) => {
-              const colors = colorsOf(chosen ?? "", own, systemIsDark());
-              show(e.currentTarget, {
-                kind: "edit",
-                title: "New theme",
-                start: { name: "", colors },
-              });
+              const start = {
+                name: "",
+                colors: colorsOf(chosen ?? "", own, systemIsDark()),
+              };
+              show(e.currentTarget, { kind: "edit", title: "New theme", start });
             }}
           >
             New theme
