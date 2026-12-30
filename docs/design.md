@@ -172,7 +172,7 @@ neutrals and orange accent are Cassetta's own (a cassette label's orange on brow
 
 ### Themes
 
-A theme is one palette, light or dark by its background (ADR-0035). Its six colours:
+A theme is one palette, light or dark by its background (ADR-0035). Its six colours, in the order of the list:
 
 | Theme | Background | Surface | Border | Text | Muted text | Accent |
 |---|---|---|---|---|---|---|
@@ -183,9 +183,10 @@ A theme is one palette, light or dark by its background (ADR-0035). Its six colo
 | Moss | `#0e140c` | `#161f13` | `#2a3824` | `#edf4e8` | `#9bab90` | `#9ccc5a` |
 | Rose | `#1b0f14` | `#27151d` | `#432633` | `#f9eaf0` | `#b894a2` | `#ff7fa8` |
 | Graphite | `#101214` | `#181b1e` | `#2c3135` | `#eef1f3` | `#99a1a8` | `#2fd0b0` |
-| High contrast dark | `#000000` | `#0b0b0b` | `#6e6e6e` | `#ffffff` | `#d6d6d6` | `#ffd84a` |
 | Sand | `#fbf8e6` | `#fffef6` | `#e6dfb8` | `#232010` | `#5f5a3c` | `#7a6200` |
+| Mint | `#edf7f2` | `#ffffff` | `#c9e2d6` | `#10231b` | `#4a6358` | `#0f6e50` |
 | High contrast light | `#ffffff` | `#ffffff` | `#767676` | `#000000` | `#333333` | `#0036b3` |
+| High contrast dark | `#000000` | `#0b0b0b` | `#6e6e6e` | `#ffffff` | `#d6d6d6` | `#ffd84a` |
 
 The other tokens are calculated in `web/src/theme/colors.ts`, for every theme but the two defaults, so what the test checks is what the page shows:
 
@@ -618,7 +619,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
     ended session, the admin's sign-out) is sent to `/settings/sign-in?next=` that address, its search kept (an
     import's `?job=`), and signing in goes back to it; the admin at `/settings/sign-in` goes to its `next`, else to
     the first tab.
-  - **Appearance** (both viewers, first; ADR-0035): one group of radios, Automatic, the ten built-in themes and one's own, in two columns from 640 px. Each has a swatch: a small card on the theme's
+  - **Appearance** (both viewers, first; ADR-0035): one group of radios, "Automatic (system)", the eleven built-in themes in the order above and one's own, in two columns from 640 px, read row by row, else in one. So the first twelve are six pairs (owner, 2026-12-30). Each has a swatch: a small card on the theme's
     background with a line of its text and one of its accent; Automatic shows both defaults. A choice counts at once, without a Save; the admin's is stored first, and if that fails the choice goes back and says so.
     Before the admin's first choice, the page may have a theme that a guest made in this browser: it isn't on the admin's list, so a line names it.
     - **One's own** come last, each on a line of its own with Edit, Export and Delete (which asks first). Below: "New theme", from the current theme's colours, and "Import theme". A line says where they are

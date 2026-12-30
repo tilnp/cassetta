@@ -38,7 +38,7 @@ const sunset = { id: "00112233aabbccdd", name: "Sunset", colors };
 // themes is the list once it is loaded; before, it is its own skeleton.
 async function themes() {
   await waitFor(() => {
-    expect(screen.getByRole("radio", { name: "Automatic" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Automatic (system)" })).toBeEnabled();
   });
   return screen.getByRole("radiogroup", { name: "Theme" });
 }

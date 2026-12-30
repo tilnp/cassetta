@@ -1,6 +1,6 @@
 import type { Colors } from "./colors";
 
-// The built-in themes, in the order they are listed (ADR-0035, docs/design.md). They can't be changed or removed.
+// The built-in themes, in the order they are listed (ADR-0035, docs/design.md): with Automatic before them, in pairs. They can't be changed or removed.
 export interface BuiltIn {
   id: string;
   name: string;
@@ -19,6 +19,7 @@ const colors = (
 
 // Automatic follows the system: DEFAULT_LIGHT or DEFAULT_DARK.
 export const AUTOMATIC = "automatic";
+export const AUTOMATIC_NAME = "Automatic (system)";
 
 // The two defaults. Their other colors aren't calculated: every token is written down in src/styles/index.css.
 export const DEFAULT_LIGHT: BuiltIn = {
@@ -61,20 +62,25 @@ export const BUILT_IN: readonly BuiltIn[] = [
     colors: colors("#101214", "#181b1e", "#2c3135", "#eef1f3", "#99a1a8", "#2fd0b0"),
   },
   {
-    id: "high-contrast-dark",
-    name: "High contrast dark",
-    colors: colors("#000000", "#0b0b0b", "#6e6e6e", "#ffffff", "#d6d6d6", "#ffd84a"),
-    min: 7,
-  },
-  {
     id: "sand",
     name: "Sand",
     colors: colors("#fbf8e6", "#fffef6", "#e6dfb8", "#232010", "#5f5a3c", "#7a6200"),
   },
   {
+    id: "mint",
+    name: "Mint",
+    colors: colors("#edf7f2", "#ffffff", "#c9e2d6", "#10231b", "#4a6358", "#0f6e50"),
+  },
+  {
     id: "high-contrast-light",
     name: "High contrast light",
     colors: colors("#ffffff", "#ffffff", "#767676", "#000000", "#333333", "#0036b3"),
+    min: 7,
+  },
+  {
+    id: "high-contrast-dark",
+    name: "High contrast dark",
+    colors: colors("#000000", "#0b0b0b", "#6e6e6e", "#ffffff", "#d6d6d6", "#ffd84a"),
     min: 7,
   },
 ];

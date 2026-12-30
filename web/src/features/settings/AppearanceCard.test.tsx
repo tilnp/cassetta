@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import { useSession, useSetup } from "../../test/handlers";
 import { renderAt } from "../../test/render";
-import { AUTOMATIC, BUILT_IN } from "../../theme/builtin";
+import { AUTOMATIC } from "../../theme/builtin";
 import type { OwnTheme } from "../../theme/own";
 import { chooseHere, readAgain, saveHere } from "../../theme/page";
 import { CHOICE_KEY, SCHEME_KEY } from "../../theme/stored";
@@ -46,8 +46,18 @@ describe("a guest's themes", () => {
     renderAt("/settings/appearance");
     const radios = within(await themes()).getAllByRole("radio");
     expect(radios.map((r) => r.closest("label")?.textContent)).toEqual([
-      "Automatic",
-      ...BUILT_IN.map((t) => t.name),
+      "Automatic (system)",
+      "Default light",
+      "Default dark",
+      "Midnight",
+      "Violet",
+      "Moss",
+      "Rose",
+      "Graphite",
+      "Sand",
+      "Mint",
+      "High contrast light",
+      "High contrast dark",
       "Sunset",
     ]);
     expect(radios[0]).toBeChecked();
@@ -64,7 +74,7 @@ describe("a guest's themes", () => {
     await userEvent.click(group.getByRole("radio", { name: "Moss" }));
     expect(group.getByRole("radio", { name: "Moss" })).toBeChecked();
     expect(background()).toBe("#0e140c");
-    await userEvent.click(group.getByRole("radio", { name: "Automatic" }));
+    await userEvent.click(group.getByRole("radio", { name: "Automatic (system)" }));
     expect(root).not.toHaveAttribute("data-scheme");
     expect(localStorage.getItem(CHOICE_KEY)).toBe(AUTOMATIC);
   });
@@ -72,10 +82,11 @@ describe("a guest's themes", () => {
   it("takes the arrow keys", async () => {
     renderAt("/settings/appearance");
     const group = within(await themes());
-    group.getByRole("radio", { name: "Automatic" }).focus();
+    group.getByRole("radio", { name: "Automatic (system)" }).focus();
+    const light = group.getByRole("radio", { name: "Default light" });
     await userEvent.keyboard("{ArrowDown}");
-    expect(group.getByRole("radio", { name: "Default light" })).toBeChecked();
-    expect(group.getByRole("radio", { name: "Default light" })).toHaveFocus();
+    expect(light).toBeChecked();
+    expect(light).toHaveFocus();
     expect(root).toHaveAttribute("data-scheme", "light");
   });
 

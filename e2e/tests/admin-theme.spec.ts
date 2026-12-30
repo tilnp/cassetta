@@ -85,7 +85,7 @@ test("the admin's own theme is on their other device, and in no answer to a gues
   await signIn(page);
   await choose(page, "automatic"); // the new theme starts from its colors
   await page.goto("/settings/appearance");
-  await expect(page.getByRole("radio", { name: "Automatic" })).toBeEnabled();
+  await expect(page.getByRole("radio", { name: "Automatic (system)" })).toBeEnabled();
   await page.getByRole("button", { name: "New theme" }).click();
   await page.getByLabel("Name").fill("Zebra crossing");
   await page.getByLabel("Hex code").fill("#f1e2d3");
@@ -138,7 +138,7 @@ test("the admin's own theme is on their other device, and in no answer to a gues
 
   await page.getByRole("button", { name: "Delete Zebra crossing" }).click();
   await page.getByRole("button", { name: "Delete theme" }).click();
-  await expect(page.getByRole("radio", { name: "Automatic" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Automatic (system)" })).toBeChecked();
   await expect.poll(() => background(page)).toBe(LIGHT);
 });
 

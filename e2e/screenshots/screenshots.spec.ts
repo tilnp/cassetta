@@ -141,7 +141,7 @@ test("the docs' screenshots", async ({ browser, page }) => {
       await expect(card.getByRole("checkbox").first()).toBeVisible();
       await card.screenshot({ path: `${images}/guest-access.png` });
       await shot.goto("/settings/appearance");
-      await expect(shot.getByRole("radio", { name: "Automatic" })).toBeEnabled();
+      await expect(shot.getByRole("radio", { name: "Automatic (system)" })).toBeEnabled();
       await shot
         .getByRole("region", { name: "Appearance" })
         .screenshot({ path: `${images}/themes.png` });

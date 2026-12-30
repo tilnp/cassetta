@@ -186,12 +186,12 @@ statistics public.
 
 ![The themes in Settings, each with its colors](images/themes.png)
 
-**Settings › Appearance** has the colors of every page. "Automatic" is light or dark as your system is; each other theme is always one of the two. A choice counts at once.
+**Settings › Appearance** has the colors of every page. "Automatic (system)" is light or dark as your system is; each other theme is always one of the two. A choice counts at once.
 
 | | You, signed in | A guest |
 |---|---|---|
 | The choice and themes of their own | On the server: the same on every device, and in a [backup](#backing-up-and-restoring) | In their browser only |
-| At the start | What this browser had before, until you choose for the first time | Automatic, whatever you have chosen |
+| At the start | What this browser had before, until you choose for the first time | Automatic (system), whatever you have chosen |
 
 **New theme** starts from the theme you have now. You set six colors; the others, for example the edges of buttons and the steps of the heatmap, are calculated from them.
 

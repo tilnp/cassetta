@@ -235,7 +235,7 @@ describe("a guest's theme editor", () => {
     renderAt("/settings/appearance");
     await open("Delete Sunset");
     expect(dialog()).toHaveTextContent(
-      "It is your current theme, so the page goes back to Automatic.",
+      "It is your current theme, so the page goes back to Automatic (system).",
     );
     await userEvent.click(button("Cancel"));
     expect(themesHere().own).toEqual([sunset]);
@@ -245,7 +245,7 @@ describe("a guest's theme editor", () => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
     expect(screen.queryByRole("radio", { name: "Sunset" })).toBeNull();
-    expect(screen.getByRole("radio", { name: "Automatic" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Automatic (system)" })).toBeChecked();
     expect(pageColor()).toBe("");
     expect(button("New theme")).toHaveFocus();
   });
