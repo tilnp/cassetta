@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -171,6 +172,25 @@ func TestDockerfileBuildsForEveryPlatform(t *testing.T) {
 	for _, i := range stages[2].instructions {
 		if strings.HasPrefix(i, "RUN ") {
 			t.Errorf("the runtime runs a command, which needs emulation for another architecture: %s", i)
+		}
+	}
+}
+
+// TestDockerfileReleaseNotes: the web bundle is built for the image's version, with the changelog, or the About page has no "New in".
+// The changelog and the version come after the packages are installed, so that they don't download those again.
+func TestDockerfileReleaseNotes(t *testing.T) {
+	web := repoStages(t)[0].instructions
+	last := -1
+	for _, want := range []string{"WORKDIR /src/web", "RUN npm ci --no-audit --no-fund", "COPY CHANGELOG.md ../", "ARG VERSION=dev", "RUN CASSETTA_BUILD_VERSION=${VERSION} npm run build"} {
+		at := slices.Index(web, want)
+		if at <= last {
+			t.Errorf("the web stage has %q at %d, want it after %d", want, at, last)
+		}
+		last = at
+	}
+	for line := range strings.Lines(readRepoFile(t, ".dockerignore")) {
+		if line = strings.TrimSpace(line); line == "*" || strings.HasSuffix(line, ".md") {
+			t.Errorf(".dockerignore has %q: is CHANGELOG.md still in the build?", line)
 		}
 	}
 }

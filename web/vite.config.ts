@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+
+import { releaseNotes } from "./src/features/about/changelog.ts";
 
 const BOOT = "src/theme/boot.ts";
 
@@ -44,8 +48,27 @@ function themeBoot(): Plugin {
   };
 }
 
+// aboutNotes writes what CASSETTA_BUILD_VERSION changed (the Dockerfile sets it) into the page's head as JSON, which readReleaseNotes
+// (src/features/about/releaseNotes.ts) reads. No version, or none with a section in the changelog: nothing.
+function aboutNotes(): Plugin {
+  return {
+    name: "cassetta:release-notes",
+    transformIndexHtml() {
+      const version = process.env["CASSETTA_BUILD_VERSION"];
+      if (!version) return [];
+      const changelog = readFileSync(`${import.meta.dirname}/../CHANGELOG.md`, "utf8");
+      const blocks = releaseNotes(changelog, version);
+      if (!blocks) return [];
+      // "<" can't be in the element's text: it could end it, or the page's head for the server, which writes its own element there.
+      const children = JSON.stringify({ version, blocks }).replaceAll("<", "\\u003c");
+      const attrs = { type: "application/json", id: "cassetta-release-notes" };
+      return [{ tag: "script", attrs, children, injectTo: "head" }];
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [themeBoot(), react(), tailwindcss()],
+  plugins: [themeBoot(), aboutNotes(), react(), tailwindcss()],
   test: {
     environment: "jsdom",
     globals: true,

@@ -9,7 +9,10 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
-RUN npm run build
+# The About page's "New in" is this version's section of the changelog. A development build has none.
+COPY CHANGELOG.md ../
+ARG VERSION=dev
+RUN CASSETTA_BUILD_VERSION=${VERSION} npm run build
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50 AS go
 WORKDIR /src
