@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { csrf, signIn } from "./helpers";
+import { csrf, received, signIn } from "./helpers";
 import { background, firstPaint, LIGHT, MOSS, SAND, store } from "./themes";
 
 // The admin's theme (ADR-0035): on every page and device of theirs, and on no guest's. In a project of its own, since the other tests share the server and
@@ -98,16 +98,7 @@ test("the admin's own theme is on their other device, and in no answer to a gues
 
   const away = await browser.newContext({ colorScheme: "light" });
   const guest = await away.newPage();
-  const answers: Promise<string>[] = [];
-  guest.on("response", (r) => {
-    const headers = JSON.stringify(r.headers());
-    answers.push(
-      r.text().then(
-        (body) => `${r.url()} ${headers} ${body}`,
-        () => `${r.url()} ${headers}`, // a redirect has no body
-      ),
-    );
-  });
+  const answers = received(guest);
   for (const path of ["/", "/rewind", "/rewind/2023", "/settings/appearance", "/about"]) {
     await guest.goto(path);
     await guest.waitForLoadState("networkidle");

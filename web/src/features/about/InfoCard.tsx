@@ -18,7 +18,7 @@ export function InfoCard() {
         <dt className="text-muted">Version</dt>
         <dd className="font-medium">{version}</dd>
         <dt className="text-muted">Source code</dt>
-        <dd>
+        <dd className="wrap-anywhere">
           <a
             href={REPOSITORY}
             target="_blank"
