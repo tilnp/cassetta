@@ -149,13 +149,13 @@ func useFakeCAA(t *testing.T) *caafake.Server {
 	return fake
 }
 
-// coverExport is an export of rob with one listen, whose release has the cover coverMBID.
-func coverExport(t *testing.T) []byte {
+// coverExport is username's export with one listen, whose release has the cover coverMBID.
+func coverExport(t *testing.T, username string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	w := zip.NewWriter(&buf)
 	for _, f := range [][2]string{
-		{"user.json", `{"user_id": 7, "username": "rob"}`},
+		{"user.json", fmt.Sprintf(`{"user_id": 7, "username": %q}`, username)},
 		{"listens/2023/3.jsonl", `{"listened_at": 1678376068, "recording_msid": "m", "track_metadata": ` +
 			`{"artist_name": "Artist", "track_name": "Song", "release_name": "Album", ` +
 			`"mbid_mapping": {"caa_release_mbid": "` + coverMBID + `"}}}` + "\n"},
@@ -180,7 +180,7 @@ func importCover(t *testing.T, base, cookie string) {
 	if r := call(t, http.MethodPost, base+"/api/setup", cookie, `{"lbUsername":"rob"}`); r.status/100 != 2 {
 		t.Fatalf("POST /api/setup: %d %s", r.status, r.body)
 	}
-	r := postExport(t, base+"/api/imports", cookie, coverExport(t))
+	r := postExport(t, base+"/api/imports", cookie, coverExport(t, "rob"))
 	if r.status != 202 {
 		t.Fatalf("POST /api/imports: %d %s", r.status, r.body)
 	}
