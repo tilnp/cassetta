@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { BUILT_IN, DEFAULT_DARK, DEFAULT_LIGHT } from "../theme/builtin";
 import { calculate, isDark, TOKENS } from "../theme/colors";
@@ -171,6 +172,32 @@ describe("the built-in themes", () => {
       ["high-contrast-dark", "High contrast dark", true],
       ["sand", "Sand", false],
       ["high-contrast-light", "High contrast light", false],
+    ]);
+  });
+});
+
+// ADR-0035: a color that isn't a token stays as it is when the theme changes.
+describe("colors that no theme reaches", () => {
+  const COLOR = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\([^)]*\)/gi;
+  const withoutComments = (code: string) =>
+    code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*/g, "");
+
+  it("are in no component", () => {
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .map((f) => join("src", f))
+      .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$|\.d\.ts$/.test(f))
+      .filter((f) => !/^src[\\/](theme|test)[\\/]/.test(f));
+    expect(files.length).toBeGreaterThan(50);
+    for (const f of files)
+      expect(withoutComments(readFileSync(f, "utf8")).match(COLOR), f).toBeNull();
+  });
+
+  it("are only shadows and the shade behind a modal of a dark theme in the stylesheet", () => {
+    const rest = withoutComments(css.replace(/--color-[a-z0-9-]+:[^;]+;/g, ""));
+    expect(rest.match(COLOR)).toEqual([
+      "rgb(0 0 0 / 0.24)",
+      "rgb(0 0 0 / 0.12)",
+      "rgb(0 0 0 / 0.6)",
     ]);
   });
 });

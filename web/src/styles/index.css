@@ -155,9 +155,12 @@ body {
 }
 
 /* The scrim behind a modal (docs/design.md, Modals): fg at 50 % in light, black at 60 % in dark, a 4 px blur. A
-   backdrop inherits the dialog's color-scheme, so light-dark picks the viewer's. */
+   backdrop inherits the dialog's color-scheme and tokens, so light-dark picks the viewer's, and fg is the theme's. */
 dialog::backdrop {
-  background-color: light-dark(rgb(27 25 22 / 0.5), rgb(0 0 0 / 0.6));
+  background-color: light-dark(
+    color-mix(in srgb, var(--color-fg) 50%, transparent),
+    rgb(0 0 0 / 0.6)
+  );
   backdrop-filter: blur(4px);
 }
 

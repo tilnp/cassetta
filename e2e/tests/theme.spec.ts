@@ -65,3 +65,26 @@ test("the admin's look is there at the first paint", async ({ page }) => {
   await store(page, "cassetta.admin-theme", '"sand"');
   expect(await firstPaint(page, "/")).toBe(SAND);
 });
+
+// The shade behind a modal was a fixed color before there were themes: now half the theme's text color, or black in a dark theme.
+for (const [theme, want] of [
+  ["default-light", [27, 25, 22, 0.5]],
+  ["default-dark", [0, 0, 0, 0.6]],
+  ["sand", [35, 32, 16, 0.5]],
+  ["moss", [0, 0, 0, 0.6]],
+] as const)
+  test(`the shade behind a modal: ${theme}`, async ({ page }) => {
+    await signIn(page); // a guest has no Show more
+    await page.goto("/settings/appearance");
+    await store(page, "cassetta.theme", theme);
+    await page.goto("/?top=artists");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const color = await page.evaluate(
+      () => getComputedStyle(document.querySelector("dialog")!, "::backdrop").backgroundColor,
+    );
+    const parts = (color.match(/[\d.]+/g) ?? []).map(Number);
+    const rgb = parts
+      .slice(0, 3)
+      .map((v) => (color.startsWith("color(") ? Math.round(v * 255) : v));
+    expect([...rgb, parts[3]]).toEqual(want);
+  });
