@@ -9,12 +9,13 @@ import { FormDialog } from "../../components/Dialog";
 import { FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
+import { fileName, readThemeFile, themeFile, type FileProblem } from "../../theme/file";
 import { MAX_OWN, newId, type OwnTheme } from "../../theme/own";
 import { chooseHere, deleteHere, saveHere, useThemesHere } from "../../theme/page";
 import { colorsOf } from "../../theme/stored";
 import { ThemeEditor, TooManyThemes, type Draft } from "./ThemeEditor";
 import { ThemeList } from "./ThemeList";
-import { FULL } from "./themeTexts";
+import { FILE_ERRORS, FULL } from "./themeTexts";
 
 // AppearanceCard is the viewer's theme (docs/design.md, Settings; ADR-0035): the admin's is on the server and follows them to every device, a guest's is their
 // browser's.
@@ -88,7 +89,8 @@ function GuestThemes() {
 }
 
 // What the card has open: the editor for a new theme or one of one's own, or the question before one is deleted.
-type Open = { kind: "edit"; id?: string; start: Draft } | { kind: "delete"; theme: OwnTheme };
+type Open =
+  { kind: "edit"; title: string; id?: string; start: Draft } | { kind: "delete"; theme: OwnTheme };
 
 function Themes({
   chosen,
@@ -147,10 +149,19 @@ function Themes({
                 aria-label={`Edit ${theme.name}`}
                 onClick={(e) => {
                   const { id, name: called, colors } = theme;
-                  show(e.currentTarget, { kind: "edit", id, start: { name: called, colors } });
+                  const start = { name: called, colors };
+                  show(e.currentTarget, { kind: "edit", title: `Edit ${called}`, id, start });
                 }}
               >
                 Edit
+              </Button>
+              <Button
+                aria-label={`Export ${theme.name}`}
+                onClick={() => {
+                  download(themeFile(theme), fileName(theme.name));
+                }}
+              >
+                Export
               </Button>
               <Button
                 aria-label={`Delete ${theme.name}`}
@@ -170,18 +181,28 @@ function Themes({
             disabled={disabled || full}
             onClick={(e) => {
               const colors = colorsOf(chosen ?? "", own, systemIsDark());
-              show(e.currentTarget, { kind: "edit", start: { name: "", colors } });
+              show(e.currentTarget, {
+                kind: "edit",
+                title: "New theme",
+                start: { name: "", colors },
+              });
             }}
           >
             New theme
           </Button>
+          <ImportTheme
+            disabled={disabled || full}
+            onImport={(button, start) => {
+              show(button, { kind: "edit", title: "Import theme", start });
+            }}
+          />
           {full && <p className="text-muted text-sm">{FULL}</p>}
         </div>
         <p className="text-muted text-sm">{note}</p>
       </div>
       {open?.kind === "edit" && (
         <ThemeEditor
-          title={open.id === undefined ? "New theme" : `Edit ${open.start.name}`}
+          title={open.title}
           start={open.start}
           note={ownNote}
           onSave={(draft) => onSave(open.id, draft)}
@@ -200,6 +221,64 @@ function Themes({
       )}
     </Card>
   );
+}
+
+// ImportTheme takes a theme's file into the editor, where it is saved like any other theme. The browser's file field is behind a button of the page's own.
+function ImportTheme({
+  disabled,
+  onImport,
+}: {
+  disabled: boolean;
+  onImport: (button: HTMLButtonElement, draft: Draft) => void;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState<FileProblem>();
+  async function take(file: File) {
+    setProblem(undefined);
+    const read = await readThemeFile(file);
+    if (typeof read === "string") setProblem(read);
+    else if (button.current) onImport(button.current, read);
+  }
+  return (
+    <>
+      <Button
+        ref={button}
+        disabled={disabled}
+        onClick={() => {
+          field.current?.click();
+        }}
+      >
+        Import theme
+      </Button>
+      <input
+        ref={field}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = ""; // so that the same file can be taken again
+          if (file) void take(file);
+        }}
+      />
+      {problem && (
+        <div className="order-last w-full">
+          <FormMessage>{FILE_ERRORS[problem]}</FormMessage>
+        </div>
+      )}
+    </>
+  );
+}
+
+function download(file: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  a.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(a.href); // not at once: Safari reads it later
+  }, 10_000);
 }
 
 const systemIsDark = () =>

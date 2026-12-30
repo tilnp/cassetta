@@ -1,5 +1,6 @@
 import { weakPairs, type Weak } from "../../theme/check";
 import type { ColorName, Colors } from "../../theme/colors";
+import type { FileProblem } from "../../theme/file";
 import { MAX_NAME, MAX_OWN } from "../../theme/own";
 
 // What the page calls a theme's colors, and what each is for.
@@ -54,3 +55,12 @@ export const NAME_ERRORS: Record<string, string> = {
 };
 
 export const FULL = `There are ${String(MAX_OWN)} themes of your own, as many as there can be. Delete one to make another.`;
+
+export const FILE_ERRORS: Record<FileProblem, string> = {
+  "too-large": "The file is over 8 KiB, more than a theme needs.",
+  unreadable: "The browser can't read the file. Choose it again.",
+  "no-theme": "This isn't a theme exported by Cassetta, or it is damaged.",
+  newer: "This theme was exported by a newer version of Cassetta.",
+  name: `The theme's name isn't one that Cassetta takes: 1 to ${String(MAX_NAME)} visible characters.`,
+  colors: "The file doesn't hold exactly a theme's six colors, each as a # and six digits.",
+};

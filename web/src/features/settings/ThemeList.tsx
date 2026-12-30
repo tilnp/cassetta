@@ -101,7 +101,10 @@ export function ThemeList({
         />
       ))}
       {own.map((t) => (
-        <div key={t.id} className="flex min-w-0 flex-wrap items-center gap-2 sm:col-span-2">
+        <div
+          key={t.id}
+          className="flex min-w-0 flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center"
+        >
           <ThemeOption
             {...option}
             id={t.id}
