@@ -33,13 +33,20 @@ async function askSession(api: ApiClient) {
 // While a tab changes the password, the server ends the browser's session before the answer brings the new cookie: a check in between is answered as a
 // guest's. So for a minute, or until the change is over, no tab believes that. The server decides on every request all the same.
 const RENEWING_MS = 60_000;
-const renewing = new WeakMap<QueryClient, number>(); // until when
+const renewing = new WeakMap<QueryClient, { changes: number; until: number }>(); // the changes that run, this tab's own among them
+
+const isRenewing = (client: QueryClient) => (renewing.get(client)?.until ?? 0) > Date.now();
 
 function expectRenewal(client: QueryClient) {
-  renewing.set(client, Date.now() + RENEWING_MS);
+  const running = isRenewing(client) ? (renewing.get(client)?.changes ?? 0) : 0;
+  renewing.set(client, { changes: running + 1, until: Date.now() + RENEWING_MS });
 }
 
-const isRenewing = (client: QueryClient) => (renewing.get(client) ?? 0) > Date.now();
+function renewalOver(client: QueryClient) {
+  const now = renewing.get(client);
+  if (now && now.changes > 1) renewing.set(client, { ...now, changes: now.changes - 1 });
+  else renewing.delete(client);
+}
 
 // useSessionOptions is the one definition of the session's query. When the answer's role isn't the cached one (the
 // session has ended on the server), every other cached answer goes first, so the page never shows the admin's answers
@@ -202,7 +209,8 @@ function heed(client: QueryClient, notice: Notice) {
     return;
   }
   // Not at the others: they may come from a tab that hasn't heard of the change, while it still runs.
-  if (notice === "renewed" || notice === "signed-out") renewing.delete(client);
+  if (notice === "renewed") renewalOver(client);
+  else if (notice === "signed-out") renewing.delete(client);
   const session = client.getQueryData<Schemas["Session"]>(sessionKey);
   if (session?.role === "admin") {
     if (notice === "signed-out") switchRole(client, { role: "guest" });
@@ -272,7 +280,7 @@ export function useChangePassword() {
         tellTabs(client, "renewed");
         throw error;
       } finally {
-        renewing.delete(client); // a 401 is asked about at once (endSessionOn401)
+        renewalOver(client); // a 401 is asked about at once (endSessionOn401)
       }
     },
     onSuccess: (session) => {
