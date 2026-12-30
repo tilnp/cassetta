@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strconv"
 
@@ -24,7 +25,9 @@ const (
 )
 
 // fakeLB serves the fake ListenBrainz API on CASSETTA_E2E_FAKE_LB_ADDR (default fakeLBAddr) until SIGTERM or
-// SIGINT, with fakeLBListens listens of fakeLBUser. It prints the address it listens on.
+// SIGINT, with fakeLBListens listens of fakeLBUser. It prints the address it listens on. Its own paths let a test steer it:
+// PUT /e2e/html answers the next request with an HTML page instead of JSON, as LB does now and then (ADR-0017), and GET
+// /e2e/queued is how many such pages it hasn't sent yet.
 func fakeLB(_ []string, _, stderr io.Writer) int {
 	addr := os.Getenv("CASSETTA_E2E_FAKE_LB_ADDR")
 	if addr == "" {
@@ -44,5 +47,11 @@ func fakeLB(_ []string, _, stderr io.Writer) int {
 			},
 		}))
 	}
-	return serveFake("fake-lb", addr, fake, stderr)
+	mux := http.NewServeMux()
+	mux.Handle("/", fake)
+	mux.HandleFunc("PUT /e2e/html", func(http.ResponseWriter, *http.Request) { fake.Enqueue(lbfake.HTMLPage("")) })
+	mux.HandleFunc("GET /e2e/queued", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, strconv.Itoa(fake.Queued()))
+	})
+	return serveFake("fake-lb", addr, mux, stderr)
 }

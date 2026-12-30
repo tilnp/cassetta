@@ -39,7 +39,7 @@ const { port, lbPort, caaPort, emptyPort } = e2ePorts(process.env);
 // The browser every project runs in (E2E_BROWSER), and its preset.
 const browser = e2eBrowser(process.env);
 export const baseURL = `http://127.0.0.1:${port}`;
-const lbBaseURL = `http://127.0.0.1:${lbPort}`;
+export const lbBaseURL = `http://127.0.0.1:${lbPort}`;
 export const caaBaseURL = `http://127.0.0.1:${caaPort}`;
 // A second server without an account, for the restore on the setup page (E2E_EMPTY_PORT, its data next to the other's).
 export const emptyBaseURL = `http://127.0.0.1:${emptyPort}`;
