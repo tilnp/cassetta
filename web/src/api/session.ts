@@ -201,7 +201,8 @@ function heed(client: QueryClient, notice: Notice) {
     expectRenewal(client);
     return;
   }
-  renewing.delete(client);
+  // Not at the others: they may come from a tab that hasn't heard of the change, while it still runs.
+  if (notice === "renewed" || notice === "signed-out") renewing.delete(client);
   const session = client.getQueryData<Schemas["Session"]>(sessionKey);
   if (session?.role === "admin") {
     if (notice === "signed-out") switchRole(client, { role: "guest" });
@@ -210,9 +211,16 @@ function heed(client: QueryClient, notice: Notice) {
   }
   told.add(client);
   void recheck(client).then(() => {
-    if (notice === "renewed" && isAdmin(client))
-      void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+    if (notice === "renewed" && isAdmin(client)) void askAllAgain(client);
   });
+}
+
+// askAllAgain asks again for everything the page shows, and keeps showing it until the answers are there. A request still on
+// its way is given up first: invalidating alone would wait for the answer to one that has none yet, and take a guest's.
+async function askAllAgain(client: QueryClient) {
+  const predicate = (q: { queryKey: readonly unknown[] }) => q.queryKey[0] !== sessionKey[0];
+  await client.cancelQueries({ predicate });
+  await client.invalidateQueries({ predicate });
 }
 
 // useFollowTabs heeds what the browser's other tabs say about the session. The layout uses it, so it works on every page.
@@ -249,7 +257,8 @@ export function useLogin() {
 }
 
 // useChangePassword changes the admin's password. The server then ends every session and gives this browser a new one. What this tab asked for with the old
-// cookie may have been answered as a guest's, so it goes, as at a sign-in; the other tabs are told before and after (heed).
+// cookie may have been answered as a guest's, so it goes, as at a sign-in; the other tabs are told before and after (heed), also
+// after a failure: the server may have changed the password although its answer was lost.
 export function useChangePassword() {
   const api = useApi();
   const client = useQueryClient();
@@ -259,6 +268,9 @@ export function useChangePassword() {
       tellTabs(client, "renewing");
       try {
         return await call(api.PUT("/api/settings/password", { body }));
+      } catch (error) {
+        tellTabs(client, "renewed");
+        throw error;
       } finally {
         renewing.delete(client); // a 401 is asked about at once (endSessionOn401)
       }

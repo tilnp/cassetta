@@ -22,6 +22,7 @@ import { ApiError } from "./errors";
 import {
   endSessionOn401,
   sessionKey,
+  useChangePassword,
   useFollowTabs,
   useLogin,
   useLogout,
@@ -73,13 +74,22 @@ function otherTab(role?: "admin" | "guest") {
     () => {
       useFollowTabs();
       useCurrentSession(); // as the layout does
-      return { login: useLogin(), logout: useLogout() };
+      return { login: useLogin(), logout: useLogout(), change: useChangePassword() };
     },
     { wrapper },
   );
   return {
     signIn: () => act(() => result.current.login.mutateAsync("a password long enough")),
     signOut: () => act(() => result.current.logout.mutateAsync()),
+    changePassword: () =>
+      act(() =>
+        result.current.change
+          .mutateAsync({
+            currentPassword: "the current one",
+            newPassword: "a new one, long enough",
+          })
+          .catch(() => undefined),
+      ),
     check: () => act(() => client.refetchQueries({ queryKey: sessionKey })),
   };
 }
@@ -401,6 +411,79 @@ describe("a change of the password in another tab", () => {
     await act(() => client.refetchQueries({ queryKey: sessionKey }));
     clock.mockRestore();
     expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  // A wrong current password, for example: nothing has changed, and the session may end like any other time.
+  it("believes the end of the session at once after a change that failed", async () => {
+    useSession("admin");
+    useSettings();
+    const { client } = renderAt("/settings/guest-access");
+    await screen.findByRole("checkbox", { name: "Activity heatmap" });
+    const other = otherTab("admin");
+    server.use(
+      http.put("/api/settings/password", () => HttpResponse.json({ status: 400 }, { status: 400 })),
+    );
+    await other.changePassword();
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    useSession("guest");
+    await act(() => client.refetchQueries({ queryKey: sessionKey }));
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  // A tab opened meanwhile hasn't heard of the change, so it takes the guest's answer for the end of the session. Neither
+  // may another tab's sign-in, whose session the change may end too, open the others to such an answer.
+  it.each(["ended", "signed-in"])(
+    "keeps an admin's page at the notice %s in between",
+    async (notice) => {
+      useSession("admin");
+      useSettings();
+      const { client } = renderAt("/settings/guest-access");
+      await screen.findByRole("checkbox", { name: "Activity heatmap" });
+      await told("renewing");
+      useSession("guest");
+      await told(notice);
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+      await act(() => client.refetchQueries({ queryKey: sessionKey }));
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+      useSession("admin");
+      await told("renewed");
+      expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    },
+  );
+
+  it("doesn't take a guest's answer to a first request that comes only after the change", async () => {
+    useSession("admin");
+    let answer: (() => void) | undefined;
+    server.use(
+      http.get(
+        "/api/stats/top-artists",
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = () => {
+              resolve(
+                HttpResponse.json({
+                  timeframe: { kind: "all-time", first: null, last: null },
+                  total: 1,
+                  artists: [{ rank: 1, id: 1, name: "Shown artist", plays: 9, durationMs: 0 }],
+                }),
+              );
+            };
+          }),
+      ),
+    );
+    renderAt("/?timeframe=all-time");
+    await told("renewing");
+    await waitFor(() => {
+      expect(answer).toBeDefined();
+    });
+    useAdminAnswers();
+    await told("renewed");
+    await act(async () => {
+      answer?.();
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    expect(screen.queryByText("Shown artist")).toBeNull();
   });
 
   it("believes a sign-out at once", async () => {
