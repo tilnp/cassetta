@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 
 import { dataDir, lbUser } from "../playwright.config";
-import { csrf, setPassword, signIn } from "../tests/helpers";
+import { csrf, runs, setPassword, signIn } from "../tests/helpers";
 
 const images = "../docs/images";
 const desktop = { width: 1440, height: 940 };
@@ -79,6 +79,36 @@ async function overview(page: Page): Promise<void> {
   await coversShown(page);
 }
 
+// A changelog made up for the picture of About: it doesn't change with a release.
+const CHANGELOG = `# Changelog
+
+## [1.2.0] - 2030-01-02
+
+This version is made up, for this picture. Here you read what is new in the version you run.
+
+### Added
+
+- **Something new,** with a sentence about what it is good for and a [link to its guide](docs/usage.md).
+- **A setting for it** in Settings:
+  - on, as it is at first
+  - off, if you don't want it
+
+### Changed
+
+- **Something you know** works a little differently now, and \`this\` is how code looks.
+
+### Fixed
+
+- A small mistake that you may have seen on your phone.
+`;
+
+// about opens About in the made-up version.
+async function about(page: Page): Promise<void> {
+  await runs(page, "1.2.0", CHANGELOG);
+  await page.goto("/about");
+  await expect(page.getByRole("region", { name: "New in 1.2.0" })).toBeVisible();
+}
+
 test("the docs' screenshots", async ({ browser, page }) => {
   const file = process.env["E2E_DEMO_EXPORT"];
   if (!file) throw new Error("E2E_DEMO_EXPORT is not set: run make screenshots");
@@ -145,6 +175,8 @@ test("the docs' screenshots", async ({ browser, page }) => {
       await shot
         .getByRole("region", { name: "Appearance" })
         .screenshot({ path: `${images}/themes.png` });
+      await about(shot);
+      await shot.screenshot({ path: `${images}/about.png` });
     }
     await context.close();
   }
@@ -160,5 +192,7 @@ test("the docs' screenshots", async ({ browser, page }) => {
   const guest = await phone.newPage();
   await overview(guest);
   await guest.screenshot({ path: `${images}/overview-phone.png` });
+  await about(guest);
+  await guest.screenshot({ path: `${images}/about-phone.png` });
   await phone.close();
 });

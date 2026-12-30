@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { expect, type Page, type Route } from "@playwright/test";
 
+import { releaseNotes } from "../../web/src/features/about/changelog.ts";
 import { adminPassword, logOf } from "../playwright.config";
 
 export const csrf = { "X-Cassetta-CSRF": "1" };
@@ -31,6 +32,31 @@ export async function signIn(page: Page): Promise<void> {
     data: { password: adminPassword },
   });
   expect(r.status()).toBe(200);
+}
+
+// runs has the server's pages say that they are a version of Cassetta, with its section of the changelog, as an image's build writes it
+// (web/vite.config.ts). The e2e build is a development build, which has none.
+export async function runs(
+  page: Page,
+  version: string,
+  changelog = readFileSync("../CHANGELOG.md", "utf8"),
+): Promise<void> {
+  const blocks = releaseNotes(changelog, version);
+  if (!blocks) throw new Error(`no notes for ${version}`);
+  const notes = JSON.stringify({ version, blocks }).replaceAll("<", "\\u003c");
+  await page.route("**/about", async (route) => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const body = html
+      .replace('{"version":"dev"}', JSON.stringify({ version }))
+      .replace(
+        "</head>",
+        () =>
+          `<script type="application/json" id="cassetta-release-notes">${notes}</script></head>`,
+      );
+    expect(body).toContain(`{"version":"${version}"}`);
+    await route.fulfill({ response, body });
+  });
 }
 
 // received collects every answer the page's browser gets from now on: its address, headers and body.
