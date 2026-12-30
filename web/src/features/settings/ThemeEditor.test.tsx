@@ -270,6 +270,37 @@ describe("a guest's theme editor", () => {
   });
 });
 
+describe("the focus after a dialog", () => {
+  it("is on the chosen theme when what opened it can't have it, since there are as many as there can be", async () => {
+    useSession("guest");
+    for (let i = 1; i < MAX_OWN; i++)
+      saveHere({ ...sunset, id: i.toString(16).padStart(16, "0"), name: `Theme ${String(i)}` });
+    renderAt("/settings/appearance");
+    await open("New theme");
+    await userEvent.type(within(dialog()).getByLabelText("Name"), "Harbor");
+    await userEvent.click(button("Save theme"));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(button("New theme")).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Harbor" })).toHaveFocus();
+  });
+
+  it("is on New theme when the theme it was for is gone, also when that was elsewhere", async () => {
+    useSession("admin");
+    const { stored } = useStoredThemes({ active: "moss", own: [sunset] });
+    renderAt("/settings/appearance");
+    await open("Delete Sunset");
+    stored.own = [];
+    await userEvent.click(button("Delete theme"));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(screen.queryByRole("radio", { name: "Sunset" })).toBeNull();
+    });
+    expect(button("New theme")).toHaveFocus();
+  });
+});
+
 describe("a theme's file", () => {
   const { name, colors } = sunset;
   const good = { format: "cassetta-theme", version: 1, name, colors };
