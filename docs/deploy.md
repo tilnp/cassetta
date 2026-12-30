@@ -280,20 +280,23 @@ to `SQLITE_TMPDIR`, which SQLite reads itself.
 
 ## The admin password
 
-You set the first one on the setup page. To change it, or if you forgot it, run this. It asks for the new password twice:
+You set the first one on the setup page. **To change it,** open Settings › Account and enter the current password, then the new one twice. The new password counts at once. Every other device is signed out, and
+this browser stays signed in. If something goes wrong, the page says so, and the old password still counts.
+
+**If you forgot it,** run this on the server. It doesn't ask for the old password, only for the new one, twice:
 
 ```bash
 docker exec -it cassetta /cassetta set-password
 ```
 
-The new password counts at once, without a restart, and **everybody is signed out**, you too. While an import, a sync, a restore or a timezone change runs, the command waits up
+This one counts at once too, without a restart, but **everybody is signed out**, you too. While an import, a sync, a restore or a timezone change runs, the command waits up
 to 30 seconds. If the job still runs then, it says so and changes nothing. In a script, leave out the `t` of `-it`: the command then reads the password from the first line of
 its standard input.
 
 A password has 15 to 1,024 characters. It is put into Unicode's NFC form before hashing, so an accented letter matches however your keyboard writes it.
 
 **Sessions** last 30 days, or until 7 days pass without a request. After 5 failed sign-ins from one address, each further attempt has to
-wait: 1 second at first, then twice as long each time, up to 15 minutes. There is no lockout.
+wait: 1 second at first, then twice as long each time, up to 15 minutes. A wrong current password in Settings counts as a failed sign-in. There is no lockout.
 
 ### Cassetta doesn't start: no admin password
 

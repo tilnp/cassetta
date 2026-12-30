@@ -266,8 +266,9 @@ connection, which never goes into a log (ADR-0020).
   change is waited for (it can outlast that), and none starts once shutdown has begun (503).
 - **The password at the start** (`cmd/cassetta/startpassword.go`, ADR-0015): before it listens, `serve` needs a stored password, or takes over the one of 0.6's variable
   (`oldvariable.go`, which v1.0.0 can remove), or finds a new installation and logs a setup code. Anything else is a refusal. The server never keeps the hash: it is read at every sign-in, so
-  `cassetta set-password`, another process, changes it without a restart. That command takes the job lock first, since a restore carries the live password over.
-- One writer means that a request's write may have to wait for a job's transaction. The sign-out, the sign-in's new session
+  `cassetta set-password`, another process, changes it without a restart. That command takes the job lock first, since a restore carries the live password over. A change in Settings
+  (`services/auth/changepassword.go`) needs no lock: in the server's own process the database's writer already keeps it apart from a restore's swap.
+- One writer means that a request's write may have to wait for a job's transaction. The sign-out, the sign-in's new session, a change of the password
   and the saves of the sync schedule, guest access and Rewind's cards do so through `internal/services/boundwait`: at most 30 s, and not once
   the server is told to stop, then the generic 503. Once such a write has the writer it is
   finished (`Store.finish`), so an error means that nothing was stored. A sign-in then deletes the expired sessions,

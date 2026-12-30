@@ -38,7 +38,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
 
 The screenshots show made-up listens.
 
-**Planned next:** changing the password in Settings, themes, keyboard shortcuts, and Cassetta as an app on your phone. The
+**Planned next:** themes, keyboard shortcuts, and Cassetta as an app on your phone. The
 [milestones](https://github.com/tilnp/cassetta/milestones) say what comes in which version.
 
 ## Quick start

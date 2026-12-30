@@ -53,7 +53,7 @@ These are decisions, not oversights. A report about one of them is welcome if it
 - **A browser keeps a cover for up to a day,** also when its album is hidden meanwhile ([ADR-0022](docs/adr/0022-cover-art.md)).
 - **Whoever can read the log of a new installation can set it up.** Until the first password is set, the setup code is in the container's log, on purpose: reading the log shows
   who runs the server. The code works once and only until the next restart, and wrong ones are slowed down like wrong passwords ([ADR-0015](docs/adr/0015-auth-and-roles.md)).
-- **All sign-ins share one queue** for checking passwords. A flood of them can delay the admin's own sign-in, never a session that exists.
+- **All sign-ins share one queue** for checking passwords. A flood of them can delay the admin's own sign-in, or a change of the password in Settings, never a session that exists.
   [Limit sign-ins at the proxy](docs/deploy.md#limit-sign-in-attempts-at-the-proxy) ([ADR-0015](docs/adr/0015-auth-and-roles.md)).
 - **The sign-in limiter's memory is bounded.** It keeps track of a limited number of clients, and forgets each one after a day
   ([ADR-0015](docs/adr/0015-auth-and-roles.md)).
