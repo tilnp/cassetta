@@ -17,7 +17,8 @@ How a version of Cassetta is published, for the maintainer. The rules behind it 
 2. **For a release, not an rc:** in [CHANGELOG.md](../CHANGELOG.md), give what is under `[Unreleased]` its own section
    `## [0.2.0] - YYYY-MM-DD`, with a link at the end of the file, and leave an empty `[Unreleased]` above it. This goes to `main` through a pull request.
    An rc takes its notes from `[Unreleased]`.
-3. **Look at the notes** as they will be published: `scripts/release.sh notes v0.2.0`.
+3. **Look at the notes** as they will be published: `scripts/release.sh notes v0.2.0`. The About page shows them too, to guests as well, without the paragraph that starts with "**Before you upgrade" and
+   the list after it. It knows `###` headings, paragraphs, lists, bold, code and links; `make check` fails if a section has anything else.
 4. **Tag the commit on `main`** and push the tag. This starts the release, and a tag is never moved or used twice. An AI agent asks the owner
    before it does this, each time.
 

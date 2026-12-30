@@ -10,6 +10,7 @@ What Cassetta does with your listens, and how to do the same things through its 
 - [What the statistics count](#what-the-statistics-count)
 - [Cover art](#cover-art)
 - [What guests see](#what-guests-see)
+- [Which version you have](#which-version-you-have)
 - [The API](#the-api)
 
 ## First run
@@ -159,7 +160,7 @@ sees initials ([ADR-0022](adr/0022-cover-art.md)).
 
 ## What guests see
 
-Anyone who can open the address and isn't signed in is a guest. A guest sees the overview and Rewind.
+Anyone who can open the address and isn't signed in is a guest. A guest sees the overview, Rewind and [About](#which-version-you-have).
 **Settings › Guest access** decides how much. The "?" beside a setting explains it, with an example of what guests see:
 
 | Setting | Default for guests |
@@ -175,6 +176,8 @@ Anyone who can open the address and isn't signed in is a guest. A guest sees the
 The server enforces these rules, not only the pages. Guests never see a hidden artist, also not in a credit or in a "feat." part
 of a title. If hiding an artist leaves nothing of a title, a guest reads "Untitled track" or "Untitled release". The cover of
 a hidden album, or of a hidden artist's album, is never sent to a guest; a name printed on another cover is a [known limit](../SECURITY.md#known-limits).
+
+Your ListenBrainz username is never sent to a guest, on any page or in the API. It is in Settings › Account, for you.
 
 In Rewind without "Single days", a guest reads a date as its week, if they may open that week, else as its month, if they may open that, else there is no date. The week that is still
 running is named too where weeks are open to guests; where they are off, the running month is, if months are open. Its own Rewind still opens when it is over. The first and last
@@ -213,6 +216,11 @@ If you change your theme on one device, another one shows the old colors for a m
 **Settings › Account** changes the admin password: enter the current one, then the new one twice (15 to 1,024 characters). All your other devices are signed out, and this browser stays signed in.
 
 If you forgot the password, set a new one on the server with [`cassetta set-password`](deploy.md#the-admin-password).
+
+## Which version you have
+
+**About,** the last icon of the navigation, has Cassetta's version, what is new in it, and links to the source code and the license. Guests can open it too. What to do before an upgrade isn't there but
+in the [CHANGELOG](../CHANGELOG.md).
 
 ## The API
 

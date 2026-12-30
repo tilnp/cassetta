@@ -7,7 +7,8 @@
   [Amendment](#amendment-2026-12-14-the-overview-redesign)) and 2026-12-20 (see
   [Amendment](#amendment-2026-12-20-the-day-timeframes-and-single-days)) and 2026-12-25 (see
   [Amendment](#amendment-2026-12-25-cover-art-for-guests) and [Amendment](#amendment-2026-12-25-rewind)) and 2026-12-29 (see
-  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests))
+  [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests) and
+  [Amendment](#amendment-2026-12-29-about-and-the-username))
 - **Date:** 2026-12-04
 
 ## Context
@@ -191,3 +192,12 @@ Owner decisions for M10; the whole list is in [ADR-0034](0034-rewind-for-guests.
 The statistics API no longer answers guests calendar periods (ADR-0014). So Rewind's `day` kind of the amendment of 2026-12-20 is never open to them, and the limit above, that Rewind's limits
 don't apply to the statistics API, remains only for a custom range, where the admin allows one. The rest of that amendment stays: turning off the overview's "Day" doesn't keep a single day
 secret.
+
+## Amendment (2026-12-29): About, and the username
+
+Owner decisions for the About page (#179).
+
+- **A guest's pages** are now Home, Rewind (when the admin allows it), Settings and About. About has no statistics: the app's name, version, source, license, and what the version changed.
+- **The ListenBrainz username is the admin's alone.** It is in Settings › Account. No page a guest sees has it, nor does any answer to a guest: not in a body, not in a header, not in an error.
+  `TestNoAnswerToAGuestHasTheUsername` asks the real server for every operation of the spec, the pages and their files, and a browser test looks at everything a guest's browser receives.
+- **What the version changed** is the same text for both, so "Before you upgrade", which is for whoever runs the server, is left out of it (ADR-0032).

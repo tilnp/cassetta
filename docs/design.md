@@ -45,15 +45,15 @@ CSS; no inline `<style>` or `style="…"` markup (React's `style` prop sets CSSO
 - **Rail:** a fixed vertical column, 64 px wide, full height, `surface` tone with a 1 px `border` on its right edge.
   Its top 64 px are the page's `header` (`banner` landmark), which holds only the brand mark (a link home); the rest
   is the `nav` landmark named "Main".
-- **Two zones in the navigation:** the **primary group** centred vertically, the **utility group** (Settings) pinned
-  to the bottom. Items are 40 × 40 px tiles, 8 px apart.
+- **Two zones in the navigation:** the **primary group** centred vertically, the **utility group** (Settings, then About)
+  pinned to the bottom. Items are 40 × 40 px tiles, 8 px apart.
 - **Content:** to the right of the rail, centred, `max-width: 87.5rem` (1,400 px with its padding, as in the
   reference layout) up to a 1920 px window, then growing by an eighth of the extra width to 92.5 rem (1,480 px) at
   2560 px (Scale on large screens), padding 32 px (24 px at 768–1023 px). The overview uses the whole width; every other page keeps
   its body within 75 rem, centred in it. Each page starts with its `h1` row: the title left, page actions right
   (the overview's `h1` is visually hidden, see Pages).
 - **No footer** (owner, 2026-12-15, review 7: it cost the overview 40 px): the version and the rest about the app are
-  in Settings › Info.
+  on the About page.
 
 ### Scale on large screens
 
@@ -77,7 +77,7 @@ which looked forced big): as in the reference at 1440p, the content stays a colu
 
 - The `header` becomes a 48 px top bar with the brand mark and the word "Cassetta".
 - The navigation becomes a **bottom bar**: 56 px plus the safe-area inset, `surface` with a top border, the same
-  items in the same order (Home, Rewind, Settings) as icon-over-label tiles, labels 11 px (touch has
+  items in the same order (Home, Rewind, Settings, About) as icon-over-label tiles, labels 11 px (touch has
   no hover tooltips). The items share the width equally, so hidden items leave no gaps.
 - Content padding is 16 px, plus the bar's height at the bottom so nothing hides behind it.
 
@@ -93,14 +93,15 @@ within thumb reach.
 | primary | Home | always | always | bars | `/` | M8a |
 | primary | Rewind | always | only if guests may open a period of Rewind | rewind | `/rewind` | M10 |
 | utility | Settings | always | always (display preferences and sign-in only) | sliders | `/settings` | M8a |
+| utility | About | always | always | info | `/about` | 0.7.0 |
 
 A guest's navigation is never more than Home,
-Rewind (when allowed) and Settings: a guest sees statistics only on the overview and Rewind, and any other page
+Rewind (when allowed), Settings and About: a guest sees statistics only on the overview and Rewind, and any other page
 with statistics (such as artist or album pages) would be admin-only (ADR-0012 amendment 2026-12-13).
 
 ### Rules
 
-- **Five items at most.** The bottom bar has room for five, and the rail shows the same list, so the navigation never
+- **Five items at most;** there are four. The bottom bar has room for five, and the rail shows the same list, so the navigation never
   holds more than five items. A future feature gets a place inside an existing page (as Import lives in Settings →
   Data); taking a sixth slot needs an owner decision that drops or merges another
   one. There is no "More" menu.
@@ -137,8 +138,9 @@ Drawn for Cassetta as inline SVG components (no icon library): 24 × 24 grid, re
 | rewind (Rewind) | two left-pointing triangles touching, the tape transport's ⏪ |
 | tray-in (import, in Settings → Data) | an open tray with an arrow dropping into it |
 | sliders (settings) | two horizontal tracks with square knobs at different positions |
+| info (About, the info button) | an "i" in a circle |
 | sun / moon / half-disc (appearance) | the light, dark and system choices |
-| close, chevrons, check, alert, info, external | utility glyphs in the same style |
+| close, chevrons, check, alert, external | utility glyphs in the same style |
 
 ## Theme tokens
 
@@ -603,9 +605,9 @@ The eight states (ADR-0005) keep their behaviour; the look:
     overview.
 - **Settings, for everyone:** one tabbed layout for the admin and a guest (owner, 2026-12-15, review 7), each tab a
   page with its own address. The admin's tabs, in this order: Appearance, Account, Sync, Schedule, Timezone, Guest
-  access, Rewind, Cover art, Data, Info (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
-  `/settings/timezone`, `/settings/guest-access`, `/settings/rewind`, `/settings/cover-art`, `/settings/data`, `/settings/info`); a guest's: Appearance, Sign in
-  (`/settings/sign-in`), Info; `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
+  access, Rewind, Cover art, Data (`/settings/appearance`, `/settings/account`, `/settings/sync`, `/settings/schedule`,
+  `/settings/timezone`, `/settings/guest-access`, `/settings/rewind`, `/settings/cover-art`, `/settings/data`); a guest's: Appearance, Sign in
+  (`/settings/sign-in`); `/settings` opens the viewer's first. Two columns at ≥ 1024 px: the section index on the
   left (links to the tabs, the current one marked `aria-current="page"`), the tab's page on the right, max 48 rem; on
   phones the index is a horizontal row of links under the title that scrolls sideways, and the current tab is
   scrolled fully into it whenever it changes (a tap, a key, the page's load; `scrollIntoView` with `nearest`,
@@ -613,7 +615,7 @@ The eight states (ADR-0005) keep their behaviour; the look:
   the tab ("Sync · Settings · Cassetta"). A page is as tall as its own content: it scrolls only when
   that is taller than the window. Old links land on their page: `/settings#sync` → `/settings/sync` (each old
   section id; `#listenbrainz` → `/settings/account`), `/settings?job=N#data` → `/settings/data?job=N`, `/import` →
-  `/settings/data`. An unknown section is not found.
+  `/settings/data`, `/settings/info` → `/about`. An unknown section is not found.
   - **A guest's tabs:** *Appearance* (below) and *Sign in* (the sign-in form, the same as `/login`'s). No admin
     tab, not even disabled, and no request for the admin settings. A guest at an admin-only address (a bookmark, an
     ended session, the admin's sign-out) is sent to `/settings/sign-in?next=` that address, its search kept (an
@@ -629,9 +631,6 @@ The eight states (ADR-0005) keep their behaviour; the look:
       where it leads. The page behind keeps its colours until the theme is saved.
     - **Contrast:** one line per text colour that is hard to read, at its worst place, with the ratio. An unreadable one is an error at its hex code; saving leads to it.
     - Reset goes back to what the editor opened with. A click beside it doesn't close it once something is changed.
-  - **Info** (both viewers, last): a line on what Cassetta is, then Name (Cassetta), Version (the server's, from the
-    bootstrap element; "dev" in a development build), Source code (the GitHub repository) and License (MIT, the
-    `LICENSE` file there), both links opening a new tab, `rel="noopener noreferrer"`.
   - **The admin's pages:** *Appearance*; *Timezone*; *Guest access* and *Rewind* (both below); *Sync* (start a sync, the latest runs);
     *Schedule* (scheduled syncs and their interval); *Cover art* (whether covers are fetched and shown, and what is sent
     to the Cover Art Archive for it, ADR-0022); *Data* (the import, above; Backup; Restore);
@@ -670,6 +669,14 @@ The eight states (ADR-0005) keep their behaviour; the look:
     - Rewind itself never says that a card is switched off, not to the admin either (owner, 2026-12-27).
   - Sync runs are a table (state, started, fetched, new, reconciliation) with the state as a coloured label (text
     plus icon, never colour alone).
+- **About (`/about`)** (owner, 2026-12-29; until 0.6 Settings › Info), the same for the admin and guests: one column, at most 48 rem. Everything on it came with the page, so it has no loading, empty or error state, and it opens
+  while the server fails and before the setup is done.
+  - **Info:** a line on what Cassetta is, then Name (Cassetta), Version (the server's, from the bootstrap element; "dev" in a development build), Source code (the GitHub repository) and License (MIT, the `LICENSE` file there), both links
+    opening a new tab, `rel="noopener noreferrer"`.
+  - **New in 0.7.0** (the running version): that version's section of the CHANGELOG, built into the page, so nothing is fetched for it; for a release candidate without a section of its own, "Unreleased", as in the release's notes. "Before you upgrade" is left
+    out: it is for whoever runs the server. Headings, paragraphs, lists, bold, code and links are drawn by our own components from data, never as HTML; a link opens a new tab, one to a file of the repository that file at this version. Without a section, as in a
+    development build, the card isn't there.
+  - The ListenBrainz username is never on it: it is in Settings › Account, for the admin only.
 - **Not found:** the centred block, with a link home.
 
 ## Responsive breakpoints
