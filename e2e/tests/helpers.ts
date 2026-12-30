@@ -33,6 +33,21 @@ export async function signIn(page: Page): Promise<void> {
   expect(r.status()).toBe(200);
 }
 
+// received collects every answer the page's browser gets from now on: its address, headers and body.
+export function received(page: Page): Promise<string>[] {
+  const answers: Promise<string>[] = [];
+  page.on("response", (r) => {
+    const headers = JSON.stringify(r.headers());
+    answers.push(
+      r.text().then(
+        (body) => `${r.url()} ${headers} ${body}`,
+        () => `${r.url()} ${headers}`, // a redirect has no body
+      ),
+    );
+  });
+  return answers;
+}
+
 export interface Box {
   x: number;
   y: number;
