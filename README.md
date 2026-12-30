@@ -25,7 +25,7 @@ export, keeps up with new listens and shows what you listened to, in any period.
 - **With covers.** Album covers come from the [Cover Art Archive](https://coverartarchive.org) through your server, so visitors' browsers never
   contact it. One switch turns them off.
 - **Your data stays yours.** A backup is one click or one command, while Cassetta runs, and a restore puts it back on any server.
-- **In your colors.** Ten themes, light, dark and with high contrast, or your own with an editor that checks how well it reads. Guests choose their own.
+- **In your colors.** Eleven themes, light, dark and with high contrast, or your own with an editor that checks how well it reads. Guests choose their own.
 - **Small.** One container and one SQLite file, for one ListenBrainz user. It connects to ListenBrainz and the Cover Art Archive, and nothing else.
 
 <picture>

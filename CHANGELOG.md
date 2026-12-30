@@ -23,7 +23,7 @@ Themes, and a shorter installation: no password hash to make, no variable to fil
 
 ### Added
 
-- **Themes.** Settings › Appearance has ten built-in ones instead of the switch for light and dark: the two you know and Midnight, Violet, Moss, Rose, Graphite, Sand and two with high contrast. "Automatic"
+- **Themes.** Settings › Appearance has eleven built-in ones instead of the switch for light and dark: the two you know and Midnight, Violet, Moss, Rose, Graphite, Sand, Mint and two with high contrast. "Automatic (system)"
   still follows your system. The light or dark you had chosen stays.
 - **Themes of your own,** up to 20. Choose six colors with a sample beside them; Cassetta calculates the rest, and warns you when a text gets hard to read. You can export a theme as a file and import it elsewhere.
 - **Your theme follows you** to every device you sign in on, and is in the backup. Guests choose their own, which stays in their browser; they never see yours.

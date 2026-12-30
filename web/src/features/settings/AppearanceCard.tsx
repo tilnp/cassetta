@@ -9,6 +9,7 @@ import { FormDialog } from "../../components/Dialog";
 import { FormMessage } from "../../components/form";
 import { Button, Card } from "../../components/ui";
 import { QueryView } from "../../components/ViewState";
+import { AUTOMATIC_NAME } from "../../theme/builtin";
 import { fileName, readThemeFile, themeFile, type FileProblem } from "../../theme/file";
 import type { Colors } from "../../theme/colors";
 import { MAX_OWN, newId, type OwnTheme } from "../../theme/own";
@@ -344,7 +345,7 @@ function DeleteTheme({
       <div className="flex flex-col gap-4">
         <p className="text-sm">
           Its colors are gone then.
-          {chosen && " It is your current theme, so the page goes back to Automatic."}
+          {chosen && ` It is your current theme, so the page goes back to ${AUTOMATIC_NAME}.`}
         </p>
         {failure !== undefined && <FormMessage>{genericFailure(failure, admin)}</FormMessage>}
         <div className="flex flex-wrap justify-end gap-2">

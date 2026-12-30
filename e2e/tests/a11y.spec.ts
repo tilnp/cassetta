@@ -84,7 +84,7 @@ test("choosing Default dark overrides a light system, and Automatic follows it a
   await expect.poll(background).not.toBe(light);
   await expect(page.locator("html")).toHaveAttribute("data-scheme", "dark");
 
-  await page.getByRole("radio", { name: "Automatic" }).check();
+  await page.getByRole("radio", { name: "Automatic (system)" }).check();
   await expect.poll(background).toBe(light);
   await expect(page.locator("html")).not.toHaveAttribute("data-scheme");
 });

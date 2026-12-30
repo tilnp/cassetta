@@ -16,9 +16,9 @@ passes around is untrusted input.
 
 **A theme is one palette, light or dark.** There is no separate switch for the mode. The list is:
 
-1. Automatic, the default: today's colours, light or dark as the system is.
+1. Automatic, the default ("Automatic (system)" on the page): today's colours, light or dark as the system is.
 2. Default light and Default dark: today's colours, whatever the system is.
-3. Eight more: Midnight, Violet, Moss, Rose, Graphite, High contrast dark, Sand and High contrast light.
+3. Nine more: Midnight, Violet, Moss, Rose, Graphite, Sand, Mint, High contrast light and High contrast dark. So with Automatic they are twelve, and in two columns none is left alone.
 4. Themes of one's own, at most 20.
 
 Built-in themes can't be changed or removed. Whether a theme counts as light or dark, which scrollbars and form fields follow, comes from its background: dark if white has

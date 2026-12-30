@@ -1,6 +1,12 @@
 import { type ReactNode } from "react";
 
-import { AUTOMATIC, BUILT_IN, DEFAULT_DARK, DEFAULT_LIGHT } from "../../theme/builtin";
+import {
+  AUTOMATIC,
+  AUTOMATIC_NAME,
+  BUILT_IN,
+  DEFAULT_DARK,
+  DEFAULT_LIGHT,
+} from "../../theme/builtin";
 import type { Colors } from "../../theme/colors";
 import type { OwnTheme } from "../../theme/own";
 
@@ -64,7 +70,7 @@ export function ThemeOption({
 }
 
 const LISTED: readonly { id: string; name: string; swatches: readonly Colors[] }[] = [
-  { id: AUTOMATIC, name: "Automatic", swatches: [DEFAULT_LIGHT.colors, DEFAULT_DARK.colors] },
+  { id: AUTOMATIC, name: AUTOMATIC_NAME, swatches: [DEFAULT_LIGHT.colors, DEFAULT_DARK.colors] },
   ...BUILT_IN.map(({ id, name, colors }) => ({ id, name, swatches: [colors] })),
 ];
 

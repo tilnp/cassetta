@@ -170,9 +170,10 @@ describe("the built-in themes", () => {
       ["moss", "Moss", true],
       ["rose", "Rose", true],
       ["graphite", "Graphite", true],
-      ["high-contrast-dark", "High contrast dark", true],
       ["sand", "Sand", false],
+      ["mint", "Mint", false],
       ["high-contrast-light", "High contrast light", false],
+      ["high-contrast-dark", "High contrast dark", true],
     ]);
   });
 });

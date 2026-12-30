@@ -28,7 +28,7 @@ const (
 
 // builtIn are the ids of web/src/theme/builtin.ts.
 var builtIn = []string{
-	"default-light", "default-dark", "midnight", "violet", "moss", "rose", "graphite", "high-contrast-dark", "sand", "high-contrast-light",
+	"default-light", "default-dark", "midnight", "violet", "moss", "rose", "graphite", "sand", "mint", "high-contrast-light", "high-contrast-dark",
 }
 
 // BuiltIn are the ids of the built-in themes, in the order they are listed.

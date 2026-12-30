@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
+import { LAYOUT, test } from "./fixtures";
 import { expectAccessible } from "./helpers";
 import { background, DARK, firstPaint, LIGHT, MOSS, store } from "./themes";
 
@@ -37,7 +38,7 @@ test("a theme chosen in one tab is the other's at once", async ({ page, context 
   const second = await context.newPage();
   await second.emulateMedia({ colorScheme: "light" });
   await second.goto("/settings/appearance");
-  await expect(second.getByRole("radio", { name: "Automatic" })).toBeChecked();
+  await expect(second.getByRole("radio", { name: "Automatic (system)" })).toBeChecked();
 
   await page.getByRole("radio", { name: "Moss" }).check();
   await expect.poll(() => background(page)).toBe(MOSS);
@@ -100,6 +101,82 @@ test("a theme goes out as a file and comes back in", async ({ page }) => {
   expect(refused).toEqual([]);
 });
 
+// The owner's: twelve in pairs, so none is left alone, one's own below, and the arrow keys go the way one reads.
+for (const [width, rows] of [
+  [
+    1280,
+    [
+      ["Automatic (system)", "Default light"],
+      ["Default dark", "Midnight"],
+      ["Violet", "Moss"],
+      ["Rose", "Graphite"],
+      ["Sand", "Mint"],
+      ["High contrast light", "High contrast dark"],
+      ["Sunset"],
+    ],
+  ],
+  [
+    390,
+    [
+      ["Automatic (system)"],
+      ["Default light"],
+      ["Default dark"],
+      ["Midnight"],
+      ["Violet"],
+      ["Moss"],
+      ["Rose"],
+      ["Graphite"],
+      ["Sand"],
+      ["Mint"],
+      ["High contrast light"],
+      ["High contrast dark"],
+      ["Sunset"],
+    ],
+  ],
+] as const)
+  test(
+    `the themes' places and the arrow keys' way at ${String(width)} px`,
+    LAYOUT,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/settings/appearance");
+      const colors = {
+        background: "#101010",
+        surface: "#202020",
+        border: "#303030",
+        text: "#f0f0f0",
+        mutedText: "#b0b0b0",
+        accent: "#ff9050",
+      };
+      await store(
+        page,
+        "cassetta.themes",
+        JSON.stringify([{ id: "00112233aabbccdd", name: "Sunset", colors }]),
+      );
+      await page.reload();
+      const radios = page.locator('#appearance input[type="radio"]'); // not by role: docs/testing.md, Firefox
+      await expect(radios).toHaveCount(13);
+      const tiles = await radios.evaluateAll((all) =>
+        all.map((r) => {
+          const { left, top, height } = (r.closest("label") ?? r).getBoundingClientRect();
+          return { name: r.closest("label")?.textContent ?? "", left, top, height };
+        }),
+      );
+      const seen = [...new Set(tiles.map((t) => t.top))]
+        .sort((a, b) => a - b)
+        .map((top) => tiles.filter((t) => t.top === top).sort((a, b) => a.left - b.left))
+        .map((row) => row.map((t) => t.name));
+      expect(seen).toEqual(rows);
+      expect(new Set(tiles.map((t) => t.height)).size, "one size").toBe(1);
+      await page.getByRole("radio", { name: "Automatic (system)" }).focus();
+      for (const name of rows.flat().slice(1)) {
+        await page.keyboard.press("ArrowDown");
+        await expect(page.getByRole("radio", { name })).toBeFocused();
+        await expect(page.getByRole("radio", { name })).toBeChecked();
+      }
+    },
+  );
+
 // The default colors are in a11y.spec.ts, on every page.
 for (const theme of [
   "midnight",
@@ -107,9 +184,10 @@ for (const theme of [
   "moss",
   "rose",
   "graphite",
-  "high-contrast-dark",
   "sand",
+  "mint",
   "high-contrast-light",
+  "high-contrast-dark",
 ])
   test(`axe in every theme: ${theme}`, async ({ page }) => {
     await page.goto("/settings/appearance");
