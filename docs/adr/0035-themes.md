@@ -33,7 +33,8 @@ exception: their 18 colours are written down in the stylesheet, as they were. Te
 - Every built-in theme meets each pair listed in `docs/design.md`, the calculated colours included; a test checks it. The two high contrast themes reach 7 : 1 for text.
 - For a theme of one's own, a pair of its text colours (text, muted text, accent) below 4.5 : 1 is a warning that names the pair and its ratio. It can be saved.
 - A text colour below 3 : 1 on the background or on the surface is refused, by the browser and by the server. So no theme, imported or not, makes the page unusable.
-- The calculated colours meet their minimum for every theme that isn't refused.
+- The calculated colours meet their minimum for every theme that isn't refused. One exception: where a theme's background and surface are too far apart for one colour to read well on both, its
+  status texts read on each at least as well as the theme's text.
 
 **Where it is kept.**
 

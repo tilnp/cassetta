@@ -193,7 +193,7 @@ The other tokens are calculated in `web/src/theme/colors.ts`, for every theme bu
 - `accent-fg`: black or white, whichever reads better. `accent-soft`: the surface with up to 16 % of the accent, less if the text or the accent on it would fall below 4.5 : 1.
 - `focus`: the accent, or the text where the accent has less than 3 : 1. `heat-4`: the accent, moved until 4.55 : 1 from `heat-0`; the steps between grow evenly in contrast.
 - `danger`, `success`, `warning`: the defaults' red, green and yellow, moved towards black, white or the text until 4.5 : 1 on the background, the surface and `surface-2`. In the two high contrast themes texts reach 7 : 1, these too.
-  Where an own theme's surfaces are too far apart for that, they read at least as well as its text does.
+  Where an own theme's surfaces are too far apart for that, they read on each of them at least as well as its text does.
 
 A colour stands nowhere but in `web/src/styles/index.css` and `web/src/theme/`; a test refuses a literal elsewhere. The browser's own bars take the surface (`theme-color`).
 
