@@ -4,7 +4,9 @@ import type { QueryClient } from "@tanstack/react-query";
 // all of them. Each tells the others at once over a BroadcastChannel, which reaches this browser and this origin only. A
 // notice says what happened and nothing else: no data, and nothing a tab would have to believe about its rights, which
 // the server decides on every request.
-const NOTICES = ["signed-in", "signed-out", "ended"] as const; // ended: a tab's check found it
+//
+// ended: a tab's check found it. renewing and renewed: a tab is about to get another session for the browser, or has it.
+const NOTICES = ["signed-in", "signed-out", "ended", "renewing", "renewed"] as const;
 export type Notice = (typeof NOTICES)[number];
 
 const isNotice = (x: unknown): x is Notice => (NOTICES as readonly unknown[]).includes(x);
