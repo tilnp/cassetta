@@ -105,6 +105,10 @@ theme is in the browser, which each test has for itself (`tests/theme.spec.ts`).
 
 `tests/backup.spec.ts` replaces the whole database, so it runs last. It also restores into a second server that starts empty.
 
+The tests run in several workers at once, and all sign in to one server. So that the limit on sign-ins doesn't take them for one impatient client, each worker names
+an address of its own in `X-Forwarded-For`, and the test servers trust that through `CASSETTA_TRUSTED_PROXIES`, as behind a reverse proxy. The limit itself is as in the
+released app; its tests are in `internal/services/auth` and `internal/api`.
+
 The test servers listen on free ports. `E2E_PORT`, `E2E_EMPTY_PORT`, `E2E_LB_PORT` and `E2E_CAA_PORT` fix them, for example to look at a running test instance. They end with the
 Playwright run that started them, also when it is killed.
 
