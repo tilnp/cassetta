@@ -1884,7 +1884,8 @@ export interface components {
                  *     range sync), "afterFrom" (a range sync's to not after its from), "anchorOnly" (an anchor for a
                  *     timeframe kind without one), "customOnly" (from or to for a timeframe that isn't custom),
                  *     "notBeforeFrom" (a custom timeframe's to before its from), "wrongPassword" (the current
-                 *     password is wrong), "samePassword" (the new password is the current one), "format" (a malformed or nonexistent
+                 *     password is wrong), "samePassword" (the new password is the current one), "contrast" (a theme's text color that can't be
+                 *     read on its background or surface), "format" (a malformed or nonexistent
                  *     day, week, month, year or instant, or a leap second), "invalid" (any other failure).
                  */
                 rule: string;

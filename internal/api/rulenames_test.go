@@ -19,7 +19,7 @@ import (
 var schemaKeywords = api.SchemaKeywords
 
 // ruleFuncs return a rule name from each of their string returns.
-var ruleFuncs = map[string]bool{"checkSingleJSONValue": true, "UsernameRule": true}
+var ruleFuncs = map[string]bool{"checkSingleJSONValue": true, "UsernameRule": true, "NameRule": true}
 
 // emittedRules collects the rule names the code under dirs puts into a 400: the value of a Rule field, the second
 // argument of the collector's add and of binding's field, and the string returns of ruleFuncs.
@@ -119,7 +119,7 @@ func ruleDescription(t *testing.T) string {
 func TestSpecNamesEveryRule(t *testing.T) {
 	desc := ruleDescription(t)
 	rules := emittedRules(t, ".", filepath.Join("..", "services"), filepath.Join("..", "domain"))
-	for _, want := range []string{"parse", "trailingData", "read", "invalid", "nonEmpty", "ianaZone", "pattern"} {
+	for _, want := range []string{"parse", "trailingData", "read", "invalid", "nonEmpty", "ianaZone", "pattern", "contrast"} {
 		if _, ok := rules[want]; !ok {
 			t.Fatalf("the scan missed %q (found %v): it no longer sees the code's rules", want, rules)
 		}
