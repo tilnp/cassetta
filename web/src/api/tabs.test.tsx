@@ -451,6 +451,21 @@ describe("a change of the password in another tab", () => {
     },
   );
 
+  it("waits for a change that still runs when another tab's has failed", async () => {
+    useSession("admin");
+    useSettings();
+    const { client } = renderAt("/settings/guest-access");
+    await screen.findByRole("checkbox", { name: "Activity heatmap" });
+    await told("renewing");
+    await told("renewing");
+    await told("renewed");
+    useSession("guest");
+    await act(() => client.refetchQueries({ queryKey: sessionKey }));
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    await told("renewed");
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+  });
+
   it("doesn't take a guest's answer to a first request that comes only after the change", async () => {
     useSession("admin");
     let answer: (() => void) | undefined;
