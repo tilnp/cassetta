@@ -299,7 +299,10 @@ Nothing is told that a sign-in doesn't tell: everything that makes a sign-in fai
 **A session that ended meanwhile is a 401.** Another change, `set-password` or a sign-out was faster. So of two changes at once one succeeds, and the other one gets the 401. It sets no cookie, since the browser may have a newer one by then.
 
 **After an error nothing has changed:** the old password counts and every session goes on. The wait for the database's writer has the limits of a sign-in's (30 s, at a shutdown at once), then the 503.
-An answer that gets lost on its way is the exception: the password may be changed then, and the web app says so.
+An answer that gets lost, on its way or behind a reverse proxy, is the exception: the password may be changed then, and the web app says so.
+
+**The browser's other tabs** share the cookie, but from the commit until the answer has brought the new one they are answered as guests. So the tab that changes the password tells them before and after. In between, for at most
+a minute, a tab doesn't take a guest's answer to its session check for the end of the session. Afterwards it asks again for what it shows, and keeps the page and what was typed into it. The server's checks don't change.
 
 **It takes no job lock.** A restore reads the live password while it holds the database's writer and keeps it until the swap has ended, so a change in the same process comes before that and is carried over, or after it.
 `set-password` needs the lock because it is another process.

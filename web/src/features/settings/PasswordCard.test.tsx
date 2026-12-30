@@ -11,6 +11,7 @@ import {
   useSetup,
   useSyncs,
 } from "../../test/handlers";
+import { sessionKey } from "../../api/session";
 import { renderAt } from "../../test/render";
 import { server } from "../../test/server";
 
@@ -187,8 +188,7 @@ describe("changing the password", () => {
     expect(await screen.findByText(DONE)).toBeInTheDocument();
   });
 
-  // The browser's other tabs have the new cookie too: they check, find the session good and go on.
-  it("tells the browser's other tabs", async () => {
+  it("tells the browser's other tabs before and after", async () => {
     answers(changed);
     const heard: unknown[] = [];
     const other = new BroadcastChannel("cassetta-session");
@@ -196,31 +196,32 @@ describe("changing the password", () => {
     renderAt("/settings/account");
     await fill();
     await waitFor(() => {
-      expect(heard).toEqual(["signed-in"]);
+      expect(heard).toEqual(["renewing", "renewed"]);
     });
     other.close();
   });
 
-  it("keeps what was typed when another tab has changed it", async () => {
-    renderAt("/settings/account");
-    await card();
-    await userEvent.type(field("Current password"), CURRENT);
-    let checks = 0;
+  // Once the server has the new password, the old cookie is a guest's, until the answer brings the new one.
+  it("isn't misled by a check that is answered as a guest's meanwhile", async () => {
+    const { client } = renderAt("/settings/account");
+    let answer: () => void = () => undefined;
     server.use(
-      http.get("/api/session", () => {
-        checks++;
-        return HttpResponse.json({ role: "admin" });
+      http.put("/api/settings/password", async () => {
+        await new Promise<void>((done) => {
+          answer = done;
+        });
+        return changed();
       }),
     );
-    const other = new BroadcastChannel("cassetta-session");
-    act(() => {
-      other.postMessage("signed-in");
+    await fill();
+    useSession("guest");
+    await act(async () => {
+      await client.refetchQueries({ queryKey: sessionKey });
+      await new Promise((r) => setTimeout(r, 50)); // time to leave the page, if it believed that
     });
-    await waitFor(() => {
-      expect(checks).toBe(1);
-    });
-    expect(field("Current password")).toHaveValue(CURRENT);
-    other.close();
+    useSession("admin");
+    answer();
+    expect(await screen.findByText(DONE)).toBeInTheDocument();
   });
 
   it("works when the settings can't be read", async () => {

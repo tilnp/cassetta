@@ -346,6 +346,75 @@ it("works in a browser without BroadcastChannel", async () => {
 });
 
 // What the reviews found (2026-12-28).
+// Another tab changes the password: from the server's commit until the browser has the new cookie, the old one is a guest's.
+describe("a change of the password in another tab", () => {
+  // The notice has arrived, and what follows from it is done.
+  const told = (notice: string) =>
+    act(async () => {
+      tell(notice);
+      await new Promise((r) => setTimeout(r, 50));
+    });
+
+  it("replaces what an admin's page was answered as a guest meanwhile", async () => {
+    useAdminAnswers();
+    const { client } = renderAt("/?timeframe=all-time");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+    await told("renewing");
+    useGuestAnswers();
+    await act(() => client.refetchQueries({ queryKey: ["stats"] }));
+    expect(await screen.findByText("Shown artist")).toBeInTheDocument();
+    useAdminAnswers();
+    await told("renewed");
+    expect(await screen.findByText("Hidden artist")).toBeInTheDocument();
+  });
+
+  it("keeps an admin's page and an unsaved choice, also when a check comes in between", async () => {
+    useSession("admin");
+    useSettings();
+    const { client } = renderAt("/settings/guest-access");
+    const heatmap = () => screen.getByRole("checkbox", { name: "Activity heatmap" });
+    await waitFor(() => {
+      expect(heatmap()).toBeEnabled();
+    });
+    await userEvent.click(heatmap());
+    await told("renewing");
+    useSession("guest");
+    await act(() => client.refetchQueries({ queryKey: sessionKey }));
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    expect(heatmap()).not.toBeChecked();
+    useSession("admin");
+    await told("renewed");
+    expect(client.getQueryData(sessionKey)).toEqual({ role: "admin" });
+    expect(heatmap()).not.toBeChecked();
+  });
+
+  // The other tab may be closed halfway, or its answer lost: the check counts again after a while, and at once after a sign-out.
+  it("believes the end of the session again after a minute", async () => {
+    useSession("admin");
+    useSettings();
+    const { client } = renderAt("/settings/guest-access");
+    await screen.findByRole("checkbox", { name: "Activity heatmap" });
+    await told("renewing");
+    useSession("guest");
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+    await act(() => client.refetchQueries({ queryKey: sessionKey }));
+    clock.mockRestore();
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+  });
+
+  it("believes a sign-out at once", async () => {
+    useSession("admin");
+    useSettings();
+    renderAt("/settings/guest-access");
+    await screen.findByRole("checkbox", { name: "Activity heatmap" });
+    await told("renewing");
+    useSession("guest");
+    await told("signed-out");
+    expect(await screen.findByRole("region", { name: "Sign in" })).toBeInTheDocument();
+  });
+});
+
 describe("a notice in the less usual states", () => {
   const slowFirstCheck = () => {
     const answers: ((role: "admin" | "guest") => void)[] = [];

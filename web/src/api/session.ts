@@ -30,6 +30,17 @@ async function askSession(api: ApiClient) {
   }
 }
 
+// While a tab changes the password, the server ends the browser's session before the answer brings the new cookie: a check in between is answered as a
+// guest's. So for a minute, or until the change is over, no tab believes that. The server decides on every request all the same.
+const RENEWING_MS = 60_000;
+const renewing = new WeakMap<QueryClient, number>(); // until when
+
+function expectRenewal(client: QueryClient) {
+  renewing.set(client, Date.now() + RENEWING_MS);
+}
+
+const isRenewing = (client: QueryClient) => (renewing.get(client) ?? 0) > Date.now();
+
 // useSessionOptions is the one definition of the session's query. When the answer's role isn't the cached one (the
 // session has ended on the server), every other cached answer goes first, so the page never shows the admin's answers
 // in the guest view. So they do when the first check failed: they were asked for without knowing the role. The other tabs
@@ -42,6 +53,7 @@ function useSessionOptions() {
       const before = client.getQueryData<Schemas["Session"]>(sessionKey);
       const session = await askSession(api);
       if (signal.aborted) return session; // canceled by switchRole or recheck: the answer no longer counts
+      if (before?.role === "admin" && session.role === "guest" && isRenewing(client)) return before;
       const unknown = !before && (client.getQueryState(sessionKey)?.errorUpdateCount ?? 0) > 0; // a check failed first
       if (unknown || (before && before.role !== session.role)) {
         client.setQueryData(sessionKey, session); // the views learn of the role before they ask again
@@ -182,7 +194,14 @@ function checkRefused(client: QueryClient) {
 // - A guest's page counts as a guest's until the check at a sign-in is answered, but what it asks for comes with the
 //   admin's cookie. So the end of a session drops its answers although its role stays the same.
 // - A page that doesn't know its role yet can't tell whose answers it has.
+// - A session that was renewed is the admin's still, but some answers may have come in between, as a guest's: an admin's page keeps
+//   all it shows, and asks for it again.
 function heed(client: QueryClient, notice: Notice) {
+  if (notice === "renewing") {
+    expectRenewal(client);
+    return;
+  }
+  renewing.delete(client);
   const session = client.getQueryData<Schemas["Session"]>(sessionKey);
   if (session?.role === "admin") {
     if (notice === "signed-out") switchRole(client, { role: "guest" });
@@ -190,7 +209,10 @@ function heed(client: QueryClient, notice: Notice) {
     dropAnswers(client);
   }
   told.add(client);
-  void recheck(client);
+  void recheck(client).then(() => {
+    if (notice === "renewed" && isAdmin(client))
+      void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== sessionKey[0] });
+  });
 }
 
 // useFollowTabs heeds what the browser's other tabs say about the session. The layout uses it, so it works on every page.
@@ -206,9 +228,13 @@ export function useFollowTabs() {
 }
 
 // signedIn is what a tab does once the server has started a session for it.
-export function signedIn(client: QueryClient, session: Schemas["Session"]) {
+export function signedIn(
+  client: QueryClient,
+  session: Schemas["Session"],
+  notice: Notice = "signed-in",
+) {
   switchRole(client, session);
-  tellTabs(client, "signed-in");
+  tellTabs(client, notice);
 }
 
 export function useLogin() {
@@ -222,16 +248,23 @@ export function useLogin() {
   });
 }
 
-// useChangePassword changes the admin's password. The server then ends every session and gives this browser a new one, so it is a sign-in to the tabs: what
-// was asked for with the old cookie may have been answered as a guest's, and goes.
+// useChangePassword changes the admin's password. The server then ends every session and gives this browser a new one. What this tab asked for with the old
+// cookie may have been answered as a guest's, so it goes, as at a sign-in; the other tabs are told before and after (heed).
 export function useChangePassword() {
   const api = useApi();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: Schemas["PasswordChange"]) =>
-      call(api.PUT("/api/settings/password", { body })),
+    mutationFn: async (body: Schemas["PasswordChange"]) => {
+      expectRenewal(client);
+      tellTabs(client, "renewing");
+      try {
+        return await call(api.PUT("/api/settings/password", { body }));
+      } finally {
+        renewing.delete(client); // a 401 is asked about at once (endSessionOn401)
+      }
+    },
     onSuccess: (session) => {
-      signedIn(client, session);
+      signedIn(client, session, "renewed");
     },
   });
 }
