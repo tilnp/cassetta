@@ -3,7 +3,7 @@
 - **Status:** Accepted; amended 2026-12-25 (see [Amendment](#amendment-2026-12-25-cover-art) and
   [Amendment](#amendment-2026-12-25-the-design-for-m9) and [Amendment](#amendment-2026-12-25-format-version-2)) and 2026-12-27 (see
   [Amendment](#amendment-2026-12-27-format-version-3)) and 2026-12-29 (see [Amendment](#amendment-2026-12-29-still-format-version-3) and
-  [Amendment](#amendment-2026-12-29-the-password-in-the-database))
+  [Amendment](#amendment-2026-12-29-the-password-in-the-database)) and 2026-12-30 (see [Amendment](#amendment-2026-12-30-format-version-4))
 - **Date:** 2026-12-04
 
 ## Context
@@ -136,3 +136,11 @@ The admin's password hash is a setting since 0.7 (`admin_password_hash`, ADR-001
 guesses against it. So the format's version stays 3, and a file that names the setting is refused like any other unknown one.
 
 A restore keeps the live password. The swap carries the hash over with its fingerprint and the sessions. `before-restore.db` holds the hash of its time, as it holds the sessions; it is made with mode 0600.
+
+## Amendment (2026-12-30): format version 4
+
+The setting `themes` (ADR-0035), the admin's own themes and which theme is in use, joins the backup, so the format's version becomes 4. A backup of version 1, 2 or 3 has none: after its restore there are no
+themes of one's own, and none is chosen, as after an upgrade. 0.6 and older refuse a backup of version 4 as `backup-too-new`.
+
+A restore holds the setting to the rules of the settings API. One exception, as with the cards of Rewind: a built-in theme that this version doesn't know becomes "none chosen", when a backup is made and when
+one is restored.

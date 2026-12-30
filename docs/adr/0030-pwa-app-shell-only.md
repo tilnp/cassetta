@@ -1,7 +1,7 @@
 # 0030. The service worker caches the app shell only
 
 - **Status:** Accepted; not implemented (planned for v0.7.0)
-- **Date:** 2026-12-23
+- **Date:** 2026-12-23; amended 2026-12-30 (see [Amendment](#amendment-2026-12-30-themes))
 
 ## Context
 
@@ -32,3 +32,8 @@ Today no statistics are on the device once the page is closed.
 - The CSP (ADR-0020) needs no change: the manifest and the service worker come from the same origin.
 - Tests, when it is built: after using the app as the admin, the Cache API holds only shell files and no `/api` address;
   opened offline, the app shows the "server unreachable" state; after an upgrade, the new shell loads with its own files.
+
+## Amendment (2026-12-30): themes
+
+The script that sets the theme before the first paint (ADR-0035) is one of the shell's hashed files. It reads the browser's storage and nothing from the server, and the page holds no user data, so the cached shell stays the
+same for the admin and guests.

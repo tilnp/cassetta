@@ -9,7 +9,7 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0002](0002-go-backend-three-layers.md) | Go backend in three layers | Accepted |
 | [0003](0003-sqlite-goose-sqlc.md) | SQLite with goose migrations and sqlc | Accepted (amended: replacing the database, reading it only) |
 | [0004](0004-openapi-spec-first-problem-json.md) | OpenAPI spec first, RFC 9457 errors | Accepted |
-| [0005](0005-frontend-stack-and-view-states.md) | Frontend stack and view-state model | Accepted (amended: own bar charts) |
+| [0005](0005-frontend-stack-and-view-states.md) | Frontend stack and view-state model | Accepted (amended: own bar charts; themes) |
 | [0006](0006-listen-identity.md) | Listen identity | Accepted (amended after the export scan) |
 | [0007](0007-entities-and-match-keys.md) | Entities and match keys | Accepted |
 | [0008](0008-artist-credits.md) | Artist credits | Accepted (amended after the export scan; feat. parts in artist names) |
@@ -23,8 +23,8 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0016](0016-lb-account-and-user-change.md) | ListenBrainz account and user change | Accepted (amended: the user change is planned for v1.0.0; another user's backup) |
 | [0017](0017-sync.md) | Sync with ListenBrainz | Accepted (amended: the implementation; one undecodable listen; the follow-up work and the outcome; the account read under the job lock) |
 | [0018](0018-file-import-safety.md) | File import safety | Accepted (amended: defaults checked; the implementation and review decisions; the outcome and `ANALYZE`; the guard shared with a restore) |
-| [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key; the design for M9; format versions 2 and 3; the password stays out) |
-| [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method; cover art; the setup code in the log) |
+| [0019](0019-backup-format.md) | Backup format | Accepted (amended: no covers and no cover key; the design for M9; format versions 2, 3 and 4; the password stays out) |
+| [0020](0020-security-baseline.md) | Security baseline | Accepted (amended: outbound HTTP, the e2e fake; request bodies, request targets, the logged method; cover art; the setup code in the log; themes) |
 | [0021](0021-health-checks.md) | Health checks | Accepted |
 | [0022](0022-cover-art.md) | Cover art | Accepted (amended: the design for M12) |
 | [0023](0023-testing-and-definition-of-done.md) | Testing and the definition of done | Accepted (amended: the gate enforced; cfcheck; the gate on a clean checkout; when a re-review is needed; findings become issues; Firefox and WebKit; CI; its parts) |
@@ -33,9 +33,10 @@ such. [CLAUDE.md](../../CLAUDE.md) keeps a one-line digest of each.
 | [0026](0026-repo-and-workflow.md) | Repository and workflow | Accepted (amended: rebase merge; tracking in GitHub issues; a draft PR to show CI green; the plan by version, outside the repository) |
 | [0027](0027-search.md) | Search | Parked, not built |
 | [0028](0028-edits-survive-rebuilds.md) | The catalog is derived from the listens | Accepted (amended: cover art; a restore derives again; edits and the rebuild command parked) |
-| [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup; from 0.4 back to 0.3, from 0.5 to 0.4, from 0.6 to 0.5, and from 0.7 to 0.6) |
-| [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: planned for v0.7.0) |
+| [0029](0029-refuse-a-newer-schema.md) | Refuse a database with a newer schema | Accepted (amended: the way back with a backup; from 0.4 back to 0.3, from 0.5 to 0.4, from 0.6 to 0.5, and from 0.7 to 0.6; themes) |
+| [0030](0030-pwa-app-shell-only.md) | The service worker caches the app shell only | Accepted (not implemented: planned for v0.7.0; amended: themes) |
 | [0031](0031-license-and-third-party-notices.md) | MIT license and third-party notices | Accepted |
 | [0032](0032-releases-and-ci.md) | Releases, CI and their supply chain | Accepted (amended: the checks run in parts) |
 | [0033](0033-rewind-computation.md) | Rewind: its periods and how it is computed | Accepted (amended: the admin chooses the cards) |
 | [0034](0034-rewind-for-guests.md) | What guests see in Rewind | Accepted (amended: the admin chooses the cards; the running week or month; no calendar periods in the statistics API) |
+| [0035](0035-themes.md) | Themes | Accepted |
