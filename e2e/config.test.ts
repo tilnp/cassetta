@@ -104,6 +104,7 @@ test("E2E_BROWSER picks the browser of every project, Chromium by default", () =
         "guest-access",
         "rewind-cards",
         "password",
+        "admin-theme",
         "covers",
         want,
         `${want}-wide-font`,
@@ -187,7 +188,8 @@ function listTests(browser: string, ...args: string[]): string[] {
 // ADR-0023: CI runs a browser's tests in shards. Playwright never divides the projects that another one depends on: when `backup`
 // depended on all the others, shard 1 ran everything and shard 2 nothing, without a word.
 test("the shards of a browser run every test, each its own part", () => {
-  const shared = /^\[(first-run|import|guest-access|rewind-cards|password|covers|backup)\]/;
+  const shared =
+    /^\[(first-run|import|guest-access|rewind-cards|password|admin-theme|covers|backup)\]/;
   const whole = listTests("webkit");
   const own = whole.filter((line) => !shared.test(line));
   assert.ok(own.length > 500, `${own.length} tests in the browser's projects`);

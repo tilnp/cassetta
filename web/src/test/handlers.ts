@@ -333,3 +333,51 @@ export const noRestore = restore({
 export function useRestore(over: Schemas["Restore"] = noRestore) {
   server.use(http.get("/api/restore", () => HttpResponse.json(over)));
 }
+
+// useStoredThemes is a server that keeps the admin's themes and answers every request about them as Cassetta does; requests lists them.
+export function useStoredThemes(start: Partial<Schemas["Themes"]> = {}) {
+  const stored: Schemas["Themes"] = { active: null, own: [], ...start };
+  const requests: string[] = [];
+  const answer = (request: Request, change: () => void = () => undefined, status = 200) => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+    change();
+    return HttpResponse.json(stored, { status });
+  };
+  const index = (id: unknown) => stored.own.findIndex((t) => t.id === id);
+  server.use(
+    http.get("/api/settings/themes", ({ request }) => answer(request)),
+    http.put("/api/settings/theme", async ({ request }) => {
+      const { theme } = (await request.json()) as Schemas["ThemeChoice"];
+      return answer(request, () => (stored.active = theme));
+    }),
+    http.post("/api/settings/themes", async ({ request }) => {
+      const theme = (await request.json()) as Schemas["ThemeInput"];
+      const id = (stored.own.length + 1).toString(16).padStart(16, "a");
+      return answer(
+        request,
+        () => {
+          stored.own = [...stored.own, { id, ...theme }];
+          stored.active = id;
+        },
+        201,
+      );
+    }),
+    http.put("/api/settings/themes/:id", async ({ request, params }) => {
+      const theme = (await request.json()) as Schemas["ThemeInput"];
+      const id = String(params["id"]);
+      if (index(id) < 0) return problem(404);
+      return answer(request, () => {
+        stored.own = stored.own.map((t) => (t.id === id ? { id, ...theme } : t));
+        stored.active = id;
+      });
+    }),
+    http.delete("/api/settings/themes/:id", ({ request, params }) => {
+      if (index(params["id"]) < 0) return problem(404);
+      return answer(request, () => {
+        stored.own = stored.own.filter((t) => t.id !== params["id"]);
+        if (stored.active === params["id"]) stored.active = "automatic";
+      });
+    }),
+  );
+  return { stored, requests };
+}
