@@ -104,7 +104,7 @@ func (c Colors) Broken() []Broken {
 		{"background", c.Background}, {"surface", c.Surface}, {"border", c.Border}, {"text", c.Text}, {"mutedText", c.MutedText}, {"accent", c.Accent},
 	} {
 		if !hex.MatchString(f.value) {
-			out = append(out, Broken{f.name, "pattern"})
+			out = append(out, Broken{Color: f.name, Rule: "pattern"})
 		}
 	}
 	if out != nil {
@@ -112,7 +112,7 @@ func (c Colors) Broken() []Broken {
 	}
 	for _, f := range []struct{ name, value string }{{"text", c.Text}, {"mutedText", c.MutedText}, {"accent", c.Accent}} {
 		if min(Contrast(f.value, c.Background), Contrast(f.value, c.Surface)) < MinContrast {
-			out = append(out, Broken{f.name, "contrast"})
+			out = append(out, Broken{Color: f.name, Rule: "contrast"})
 		}
 	}
 	return out

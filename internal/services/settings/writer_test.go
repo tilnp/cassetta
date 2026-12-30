@@ -32,6 +32,14 @@ func TestSavesWaitingForTheWriter(t *testing.T) {
 			_, err := s.SetRewindCards(ctx, []string{"duo"})
 			return err
 		},
+		"a new theme": func(ctx context.Context, s *settings.Service) error {
+			_, err := s.CreateTheme(ctx, "Sunset", sunset)
+			return err
+		},
+		"the chosen theme": func(ctx context.Context, s *settings.Service) error {
+			_, err := s.ChooseTheme(ctx, "moss")
+			return err
+		},
 		"cover art": func(ctx context.Context, s *settings.Service) error {
 			_, err := s.SetCoverArt(ctx, false)
 			return err

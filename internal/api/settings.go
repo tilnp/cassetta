@@ -7,6 +7,7 @@ import (
 	"github.com/tilnp/cassetta/internal/api/gen"
 	"github.com/tilnp/cassetta/internal/domain/errs"
 	"github.com/tilnp/cassetta/internal/domain/rewind"
+	"github.com/tilnp/cassetta/internal/domain/theme"
 	"github.com/tilnp/cassetta/internal/domain/timeframe"
 	"github.com/tilnp/cassetta/internal/services/settings"
 	"github.com/tilnp/cassetta/internal/services/timezone"
@@ -19,6 +20,11 @@ type SettingsService interface {
 	SetSyncSchedule(ctx context.Context, s settings.SyncSchedule) (settings.SyncSchedule, error)
 	SetCoverArt(ctx context.Context, on bool) (bool, error)
 	SetRewindCards(ctx context.Context, off []string) ([]settings.RewindCard, error)
+	Themes(ctx context.Context) (theme.Themes, error)
+	CreateTheme(ctx context.Context, name string, colors theme.Colors) (theme.Themes, error)
+	ChangeTheme(ctx context.Context, id, name string, colors theme.Colors) (theme.Themes, error)
+	DeleteTheme(ctx context.Context, id string) (theme.Themes, error)
+	ChooseTheme(ctx context.Context, id string) (theme.Themes, error)
 }
 
 func (s strictServer) GetSettings(ctx context.Context, _ gen.GetSettingsRequestObject) (gen.GetSettingsResponseObject, error) {
