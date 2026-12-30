@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { setAdminLook } from "../theme/page";
 import { lookOf } from "../theme/stored";
 import type { ApiClient, Schemas } from "./client";
-import { call } from "./errors";
+import { ApiError, call } from "./errors";
 import { useApi } from "./hooks";
 import { sessionKey, useIsAdmin } from "./session";
 import { pageTold } from "./settings";
@@ -49,8 +49,27 @@ function useThemeChange<T>(send: (api: ApiClient, change: T) => Promise<Schemas[
       client.setQueryData<Schemas["Themes"]>(themesKey, (old) => old && themes);
       await pageTold(); // so a list never shows the change over with the themes from before it
     },
+    onError: (error) => {
+      if (error instanceof ApiError && error.status === 404)
+        void client.invalidateQueries({ queryKey: themesKey }); // deleted elsewhere
+    },
   });
 }
+
+// useSaveTheme adds a theme, or changes the one with the id, and chooses it.
+export const useSaveTheme = () =>
+  useThemeChange((api, { id, ...body }: Schemas["ThemeInput"] & { id?: string | undefined }) =>
+    call(
+      id === undefined
+        ? api.POST("/api/settings/themes", { body })
+        : api.PUT("/api/settings/themes/{themeId}", { params: { path: { themeId: id } }, body }),
+    ),
+  );
+
+export const useDeleteTheme = () =>
+  useThemeChange((api, themeId: string) =>
+    call(api.DELETE("/api/settings/themes/{themeId}", { params: { path: { themeId } } })),
+  );
 
 export const useChooseTheme = () =>
   useThemeChange((api, theme: string) => call(api.PUT("/api/settings/theme", { body: { theme } })));

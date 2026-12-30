@@ -1,4 +1,4 @@
-import { AUTOMATIC, builtIn } from "./builtin";
+import { AUTOMATIC, builtIn, DEFAULT_DARK, DEFAULT_LIGHT } from "./builtin";
 import type { Colors } from "./colors";
 import { MAX_OWN, readColors, readOwnTheme, type OwnTheme } from "./own";
 
@@ -72,6 +72,10 @@ export const storeAdminLook = (look: Look | undefined) =>
 // lookOf is what the page is drawn with when id is chosen.
 export const lookOf = (id: string, own: readonly OwnTheme[]): Look =>
   own.find((t) => t.id === id)?.colors ?? (isListed(id) ? id : AUTOMATIC);
+
+// colorsOf is the six colors that id draws the page with; dark is the system's scheme, which Automatic follows.
+export const colorsOf = (id: string, own: readonly OwnTheme[], dark: boolean): Colors =>
+  (own.find((t) => t.id === id) ?? builtIn(id) ?? (dark ? DEFAULT_DARK : DEFAULT_LIGHT)).colors;
 
 // storedLook is what a page starts with: the admin's, as long as this browser is theirs, else its own choice.
 export function storedLook(): Look {
