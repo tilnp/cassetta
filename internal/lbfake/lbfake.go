@@ -133,6 +133,13 @@ func (s *Server) Enqueue(r ...Response) {
 	s.queue = append(s.queue, r...)
 }
 
+// Queued is how many queued answers the fake hasn't sent yet.
+func (s *Server) Queued() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.queue)
+}
+
 // Requests returns the requests so far.
 func (s *Server) Requests() []Request {
 	s.mu.Lock()

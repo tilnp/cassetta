@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/tilnp/cassetta/internal/domain/credits"
@@ -149,7 +150,10 @@ func TestListenCount(t *testing.T) {
 func TestEnqueuedResponsesAnswerFirst(t *testing.T) {
 	s := seeded(t, 100)
 	s.Enqueue(lbfake.Response{Status: 429, Header: http.Header{"X-Ratelimit-Reset-In": {"7"}}},
-		lbfake.Response{Status: 500, Body: "oops"})
+		lbfake.Response{Status: 500, Body: "oops"}, lbfake.HTMLPage("a script"))
+	if n := s.Queued(); n != 3 {
+		t.Fatalf("%d queued, want 3", n)
+	}
 	resp, _ := do(t, s, "/1/user/rob/listens?count=1")
 	if resp.StatusCode != 429 || resp.Header.Get("X-RateLimit-Reset-In") != "7" {
 		t.Fatalf("first: %d %v", resp.StatusCode, resp.Header)
@@ -157,9 +161,16 @@ func TestEnqueuedResponsesAnswerFirst(t *testing.T) {
 	if resp, _ := do(t, s, "/1/user/rob/listens"); resp.StatusCode != 500 {
 		t.Fatalf("second: %d", resp.StatusCode)
 	}
-	resp, body := do(t, s, "/1/user/rob/listens?max_ts=200")
+	resp, body := do(t, s, "/1/user/rob/listens")
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(string(body), "a script") {
+		t.Fatalf("an HTML page: %d %v %s", resp.StatusCode, resp.Header, body)
+	}
+	if n := s.Queued(); n != 0 {
+		t.Fatalf("%d queued, want none left", n)
+	}
+	resp, body = do(t, s, "/1/user/rob/listens?max_ts=200")
 	if resp.StatusCode != 200 || len(stamps(t, body)) != 1 {
-		t.Fatalf("third: %d %s", resp.StatusCode, body)
+		t.Fatalf("after them: %d %s", resp.StatusCode, body)
 	}
 	for _, h := range []string{"X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset-In"} {
 		if resp.Header.Get(h) == "" {
@@ -167,7 +178,7 @@ func TestEnqueuedResponsesAnswerFirst(t *testing.T) {
 		}
 	}
 	reqs := s.Requests()
-	if len(reqs) != 3 || reqs[2].Path != "/1/user/rob/listens" || reqs[2].Query.Get("max_ts") != "200" {
+	if len(reqs) != 4 || reqs[3].Path != "/1/user/rob/listens" || reqs[3].Query.Get("max_ts") != "200" {
 		t.Fatalf("requests: %+v", reqs)
 	}
 }
