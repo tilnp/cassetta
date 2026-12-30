@@ -136,6 +136,35 @@ func TestAFailedSyncLogsItsReason(t *testing.T) {
 	}
 }
 
+// unreachableAtShutdown is an LB whose request fails just as a shutdown ends the sync, with a transport error that quotes the
+// server.
+type unreachableAtShutdown struct {
+	LB
+	entered chan struct{}
+}
+
+func (l unreachableAtShutdown) Walk(ctx context.Context, _ string, _ lbclient.Window, _ func([]lbclient.Listen) error) error {
+	close(l.entered)
+	<-ctx.Done()
+	return fmt.Errorf("lbclient: listens: %w: %w", lbclient.ErrUnreachable, errors.New(secret))
+}
+
+// An interrupted sync logs its error, but never a transport error's text, which can quote what the server sent (ADR-0020).
+func TestAnInterruptedSyncLogsNoUpstreamText(t *testing.T) {
+	f := newFixture(t)
+	lb := unreachableAtShutdown{f.svc.lb, make(chan struct{})}
+	f.svc.lb = lb
+	if _, err := f.svc.Start(adminCtx(t), Request{Mode: persistence.SyncIncremental}); err != nil {
+		t.Fatal(err)
+	}
+	<-lb.entered
+	f.svc.Close() // returns once the job has ended
+	line := logLine(t, f, "sync failed")
+	if line["class"] != ClassInterrupted || line["err"] != "unreachable" || strings.Contains(f.log.String(), secret) {
+		t.Fatalf("line %v, want interrupted and unreachable, without the server's text", line)
+	}
+}
+
 // HTML pages in the middle of a sync, before several of its pages and the listen-count, change nothing: every listen is
 // stored, none counted twice.
 func TestHTMLPagesInTheMiddleOfASync(t *testing.T) {
