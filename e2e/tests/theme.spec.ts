@@ -69,6 +69,63 @@ test("a guest makes a theme, has it after a reload, and deletes it", async ({ pa
   await expect.poll(() => background(page)).toBe(before);
 });
 
+// The file goes through the browser's own download and file field, which the Content-Security-Policy must let through.
+test("a theme goes out as a file and comes back in", async ({ page }) => {
+  const refused: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error") refused.push(m.text());
+  });
+  await page.goto("/settings/appearance");
+  await page.getByRole("radio", { name: "Moss" }).check();
+  await page.getByRole("button", { name: "New theme" }).click();
+  await page.getByLabel("Name").fill("Fern & Co");
+  await page.getByRole("button", { name: "Save theme" }).click();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export Fern & Co" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("cassetta-theme-Fern-Co.json");
+  const file = await download.path();
+  await page.getByRole("button", { name: "Delete Fern & Co" }).click();
+  await page.getByRole("button", { name: "Delete theme" }).click();
+  await expect(page.getByRole("radio", { name: "Fern & Co" })).toHaveCount(0);
+
+  const choosing = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import theme" }).click();
+  await (await choosing).setFiles(file);
+  const editor = page.getByRole("dialog", { name: "Import theme" });
+  await expect(editor.getByLabel("Name")).toHaveValue("Fern & Co");
+  await editor.getByRole("button", { name: "Save theme" }).click();
+  await expect(page.getByRole("radio", { name: "Fern & Co" })).toBeChecked();
+  await expect.poll(() => background(page)).toBe(MOSS);
+  expect(refused).toEqual([]);
+});
+
+// The default colors are in a11y.spec.ts, on every page.
+for (const theme of [
+  "midnight",
+  "violet",
+  "moss",
+  "rose",
+  "graphite",
+  "high-contrast-dark",
+  "sand",
+  "high-contrast-light",
+])
+  test(`axe in every theme: ${theme}`, async ({ page }) => {
+    await page.goto("/settings/appearance");
+    await store(page, "cassetta.theme", theme);
+    for (const [path, region] of [
+      ["/?timeframe=all-time", "Top tracks"],
+      ["/rewind/2023", "Top artists"],
+      ["/settings/appearance", "Appearance"],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("region", { name: region, exact: true })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: /^Loading / })).toHaveCount(0);
+      await expectAccessible(page, ["light"]); // the system's scheme changes nothing in a chosen theme
+    }
+  });
+
 // The owner's: on a phone the sample stays in view while a color is changed, whatever is used to change it.
 for (const viewport of [
   { width: 390, height: 844 },
