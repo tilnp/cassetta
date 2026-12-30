@@ -452,6 +452,34 @@ describe("the admin's theme editor", () => {
     expect(await screen.findByRole("radio", { name: "Harbor" })).toBeChecked();
   });
 
+  it.each([
+    ["saved", "Edit Sunset", "Save theme", http.put],
+    ["deleted", "Delete Sunset", "Delete theme", http.delete],
+  ])(
+    "leaves another editor open when a theme is %s at last, after its dialog was closed",
+    async (_, opener, confirm, method) => {
+      useStoredThemes({ active: "moss", own: [sunset] });
+      let answer: () => void = () => undefined;
+      server.use(
+        method("/api/settings/themes/:id", async () => {
+          await new Promise<void>((r) => (answer = r));
+          return HttpResponse.json({ active: "rose", own: [] });
+        }),
+      );
+      renderAt("/settings/appearance");
+      await open(opener);
+      await userEvent.click(button(confirm));
+      await userEvent.click(button("Cancel"));
+      await open("New theme");
+      await userEvent.type(within(dialog()).getByLabelText("Name"), "Harbor");
+      answer();
+      await waitFor(() => {
+        expect(document.documentElement.style.getPropertyValue("--color-bg")).toBe("#1b0f14");
+      });
+      expect(within(dialog()).getByLabelText("Name")).toHaveValue("Harbor");
+    },
+  );
+
   it("says that a theme was deleted elsewhere, and asks for the list again", async () => {
     const { stored } = useStoredThemes({ active: "moss", own: [sunset] });
     renderAt("/settings/appearance");

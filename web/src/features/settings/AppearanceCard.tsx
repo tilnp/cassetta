@@ -119,8 +119,8 @@ function Themes({
   const opener = useRef<HTMLButtonElement>(null);
   const create = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => {
-    setOpen(undefined);
-  }, []);
+    setOpen((now) => (now === open ? undefined : now));
+  }, [open]);
   // What opened it may be gone with the theme it was for.
   const returnFocus = useCallback(() => {
     (opener.current?.isConnected ? opener.current : create.current)?.focus({ preventScroll: true });
@@ -135,6 +135,7 @@ function Themes({
       <p id={labelId} className="mb-2 text-sm font-medium">
         Theme
       </p>
+  // Only what is open now: a request that is answered after its dialog was closed must not close the next one.
       <div className="flex flex-col gap-3">
         <ThemeList
           name={name}
