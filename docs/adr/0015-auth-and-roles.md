@@ -10,7 +10,8 @@
   [Amendment](#amendment-2026-12-25-guest-access-to-rewind)) and 2026-12-27 (see
   [Amendment](#amendment-2026-12-27-the-cards-of-rewind)) and 2026-12-29 (see
   [Amendment](#amendment-2026-12-29-no-calendar-periods-for-guests),
-  [Amendment](#amendment-2026-12-29-the-password-in-the-database))
+  [Amendment](#amendment-2026-12-29-the-password-in-the-database)) and 2026-12-30 (see
+  [Amendment](#amendment-2026-12-30-changing-the-password-in-settings))
 - **Date:** 2026-12-04
 
 ## Context
@@ -37,7 +38,7 @@ reachable from the internet behind a reverse proxy, so every request must be ass
 
 ## Consequences
 
-- Changing the admin password means running `cassetta set-password` (until 0.6: changing an env value and restarting), which ends every session.
+- The admin changes the password in Settings, or with `cassetta set-password` on the server (until 0.6: by changing an env value and restarting). Either ends every session.
 - No user table, no password reset flow, no email.
 
 ## Amendment (2026-12-07): M4 details
@@ -276,3 +277,29 @@ during a change gets the 401. At the start, sessions whose fingerprint isn't the
 
 **Where the hash can be read.** In the database's files (`cassetta.db`, its write-ahead log, `before-restore.db`, a restore's working files) and in every copy of them, which until 0.6 held only the
 fingerprint. So `serve` creates them with mode 0600 and changes existing ones, and `set-password` changes the database's before it stores the hash. Where the file system can't do that, they warn and go on. The hash is never in a backup (ADR-0019), an answer or a log.
+
+## Amendment (2026-12-30): changing the password in Settings
+
+Owner decisions for v0.7.0 ([#178](https://github.com/tilnp/cassetta/issues/178)). The admin changes the password on Settings › Account with the current one and the new one. `cassetta set-password`
+stays the way back from a forgotten or damaged password, since it doesn't ask for the current one.
+
+**`PUT /api/settings/password`** is for the admin only and needs the CSRF header and the origin check like every change. In this order:
+
+1. The new password must keep the rules of the first one (`domain/password.Check`). A 400 at `/newPassword` for that costs no attempt.
+2. The current password is checked as at a sign-in: by the same limiter, so wrong ones here and there count together and a client that must wait gets 429, and in one of the two verification slots. A stolen session
+   therefore guesses at the password no faster than a visitor does.
+3. The new password must be another one than the current one, compared in NFC: else a 400 at `/newPassword`, rule `samePassword`. It is hashed in the slot that the check has already.
+4. One transaction checks that the session of this request still exists and that the stored hash is still the one that was verified. Then it stores the new hash and its fingerprint, deletes every session and stores a new
+   one, whose cookie the answer sets. The old cookie stops working everywhere, in this browser too.
+
+**A wrong current password is a 400** at `/currentPassword`, rule `wrongPassword`, not the 401 of a failed sign-in. To the web app a 401 on an admin's page means that the session has ended: it asks the server for the session,
+and shows the sign-in if it is gone. Here the session is good and one field is wrong, which is what a 400 says (ADR-0025). A 403 would say that the admin may not do this, and is already the answer to a missing CSRF header.
+Nothing is told that a sign-in doesn't tell: everything that makes a sign-in fail, a damaged stored hash included, is this one answer.
+
+**A session that ended meanwhile is a 401.** Another change, `set-password` or a sign-out was faster. So of two changes at once one succeeds, and the other one gets the 401. It sets no cookie, since the browser may have a newer one by then.
+
+**After an error nothing has changed:** the old password counts and every session goes on. The wait for the database's writer has the limits of a sign-in's (30 s, at a shutdown at once), then the 503.
+An answer that gets lost on its way is the exception: the password may be changed then, and the web app says so.
+
+**It takes no job lock.** A restore reads the live password while it holds the database's writer and keeps it until the swap has ended, so a change in the same process comes before that and is carried over, or after it.
+`set-password` needs the lock because it is another process.
